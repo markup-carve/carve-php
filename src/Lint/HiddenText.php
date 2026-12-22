@@ -27,6 +27,14 @@ final class HiddenText
      */
     private const ATOMS = ['code', 'math', 'literal_inline', 'raw_inline', 'comment', 'critic_comment'];
 
+    /**
+     * The longest rest of a line that is read again for each comment, with the kinds of the brackets open before it. A
+     * longer one is read once, with the count of the brackets only.
+     *
+     * @var int
+     */
+    private const LONGEST_REREAD = 256;
+
     private readonly string $source;
 
     /**
@@ -37,19 +45,14 @@ final class HiddenText
     private ?array $behindComments = null;
 
     /**
-     * The unmatched `]` behind the end of an atom that the parse does not hold.
+     * The unmatched `]` behind the end of an atom that the parse does not hold, by twice the end, plus one where no
+     * extension may start there.
      *
      * @var array<int, int>
      */
     private array $behindAtoms = [];
 
-    /**
-     * The places of each closer of an atom in source order, and under the percent signs the lines that a comment fills: no
-     * atom crosses one.
-     *
-     * @var array<string, list<int>>|null
-     */
-    private ?array $places = null;
+    private readonly SourceMarks $marks;
 
     /**
      * @param \MarkupCarve\Carve\Lint\BracketText $part
@@ -58,6 +61,7 @@ final class HiddenText
     public function __construct(private readonly BracketText $part, private readonly CaretReading $reading)
     {
         $this->source = $part->source;
+        $this->marks = new SourceMarks($part->source);
     }
 
     /**
@@ -72,12 +76,60 @@ final class HiddenText
     {
         // With the percent signs changed no comment starts in the text.
         $text = str_replace('%%', 'xx', substr($this->source, $from, $end - $from));
-        // The text closes no more brackets than it has `]`, so only that many are read before it.
-        $first = max($mark->note ?? 0, $mark->depth - substr_count($text, ']'));
-        $read = $this->read($text, $end, 'x ' . $brackets->spelling($first, $mark->depth) . 'x');
-        $behind = $read->next === $end ? ($this->behindComments()[$end] ?? 0) : $this->behindAtom($read->next);
+        // The text closes no more brackets than it has `]`, so only that many are read before it. Their kinds count only
+        // where a node or a label may start.
+        $note = $mark->note ?? 0;
+        $first = $this->isPlain($text) ? $mark->depth : max($note, $mark->depth - substr_count($text, ']'));
+        $read = $this->read($text, $end, 'x ' . $brackets->spelling($first, $mark->depth) . '.');
+        $needed = $first - $note + $read->before;
+        if ($read->next === $end) {
+            return $read->closers($this->behindComments()[$end] ?? 0) >= $needed;
+        }
 
-        return $read->closers($behind) >= $first - ($mark->note ?? 0) + $read->before;
+        if ($read->closed >= $needed) {
+            return true;
+        }
+        $needed += $read->opened - $read->closed;
+        $end = $this->lineEnd($read->next);
+        if ($end - $read->next > self::LONGEST_REREAD) {
+            return $this->behindAtom($read->next, $read->bars) >= $needed;
+        }
+        // The brackets the rest of the line may close: those of the part and, below them, those before it.
+        $closers = substr_count($this->source, ']', $read->next, $end - $read->next);
+        $depth = $read->brackets->depth();
+        $inPart = min($closers, $depth);
+        $outside = min($closers - $inPart, $first - $note);
+        $before = $brackets->spelling($first - $outside, $first) . $read->brackets->spelling($depth - $inPart, $depth);
+        $rest = $this->read(
+            substr($this->source, $read->next, $end - $read->next),
+            $end,
+            'x ' . $before . $this->glue($read->bars),
+        );
+
+        return $rest->closers($this->behindPart($rest, $end)) >= $needed - $inPart - $outside + $rest->before;
+    }
+
+    /**
+     * Whether no node in a text can hide a bracket.
+     */
+    private function isPlain(string $text): bool
+    {
+        return strpbrk($text, '`{<(:[%') === false;
+    }
+
+    /**
+     * What stands for the source before a text: a letter where no extension may start.
+     */
+    private function glue(bool $bars): string
+    {
+        return $bars ? 'x' : '.';
+    }
+
+    private function lineEnd(int $at): int
+    {
+        $feed = strpos($this->source, "\n", $at);
+
+        return $feed === false ? strlen($this->source) : $feed;
     }
 
     /**
@@ -90,26 +142,39 @@ final class HiddenText
      */
     private function read(string $text, int $end, string $before): HiddenPart
     {
-        // Without these no node in the text hides a bracket.
-        $plain = strpbrk($text, '`{<(:[%') === false;
+        $plain = $this->isPlain($text);
         $text = $before . $text;
         [$to, $next] = $this->openAtom($text, $end) ?? [strlen($text), $end];
         $text = substr($text, 0, $to);
         $nodes = $plain ? [] : (new BracketNode(Carve::parse($text)))->below();
         $part = new BracketText($text, 0, $to, $nodes);
+        [$brackets, $depth, $counts] = $this->brackets($part, strlen($before), $to);
+        $label = $brackets->cutLabel();
+        $close = $label === null ? null : $this->marks->labelClose($end);
+        if ($label !== null && $close !== null) {
+            [$to, $next] = [$label, $close + 1];
+            [$brackets, $depth, $counts] = $this->brackets($part, strlen($before), $to);
+        }
+        // A braced comment leaves what stands before it to decide.
+        $bars = $next !== $end && $close === null && $this->source[$next - 1] === '}' && $this->source[$next - 2] === '%'
+            && OpenBrackets::barsExtension($part->text, $to);
+
+        return new HiddenPart($brackets, $depth, $counts[0], $counts[1], $next, $bars);
+    }
+
+    /**
+     * The brackets of a part read to a byte, how many are open at its start, and the unmatched `]` and `[` from there on.
+     *
+     * @return array{\MarkupCarve\Carve\Lint\OpenBrackets, int, array{int, int}}
+     */
+    private function brackets(BracketText $part, int $start, int $to): array
+    {
         $brackets = new OpenBrackets($part, $this->reading);
-        $brackets->advance(strlen($before));
+        $brackets->advance($start);
         $depth = $brackets->depth();
         $counts = $brackets->advance($to);
-        $label = $brackets->cutLabel();
-        $close = $label === null ? null : (new LabelEnds($this->source))->close($end);
-        if ($label !== null && $close !== null) {
-            $brackets = new OpenBrackets($part, $this->reading);
-            $brackets->advance(strlen($before));
-            [$counts, $next] = [$brackets->advance($label), $close + 1];
-        }
 
-        return new HiddenPart($depth, $counts[0], $counts[1], $next);
+        return [$brackets, $depth, $counts];
     }
 
     /**
@@ -149,12 +214,11 @@ final class HiddenText
             return [];
         }
         preg_match_all(self::OPENER, $text, $openers);
-        $wall = $this->nextPlace('%%', $end) ?? PHP_INT_MAX;
         $ends = [];
         foreach (array_unique($openers[0]) as $opener) {
             $close = $this->closer($opener);
-            $at = $this->nextPlace($close, $end);
-            if ($at !== null && $at < $wall) {
+            $at = $this->marks->atomClose($close, $end);
+            if ($at !== null) {
                 $ends[$close] = $at + strlen($close);
             }
         }
@@ -167,61 +231,54 @@ final class HiddenText
         return $opener[0] === '{' ? $opener[1] . '}' : $opener;
     }
 
-    private function nextPlace(string $mark, int $from): ?int
-    {
-        if ($this->places === null) {
-            $this->places = [];
-            preg_match_all('/`+|[%#]\}|^[ \t>]*%%/m', $this->source, $found, PREG_OFFSET_CAPTURE);
-            foreach ($found[0] as [$text, $at]) {
-                $this->places[str_ends_with($text, '%%') ? '%%' : $text][] = $at;
-            }
-        }
-        $places = $this->places[$mark] ?? [];
-        [$low, $high] = [0, count($places)];
-        while ($low < $high) {
-            $middle = intdiv($low + $high, 2);
-            if ($places[$middle] < $from) {
-                $low = $middle + 1;
-            } else {
-                $high = $middle;
-            }
-        }
-
-        return $places[$low] ?? null;
-    }
-
     /**
      * The unmatched `]` behind an atom of the text. The parse read these lines with other atoms, so they are read anew up
      * to the end of a line comment, where both readings meet.
      */
-    private function behindAtom(int $at): int
+    private function behindAtom(int $at, bool $bars): int
     {
         $parts = [];
         $behind = 0;
         $length = strlen($this->source);
         while ($at < $length) {
-            if (isset($this->behindAtoms[$at])) {
-                $behind = $this->behindAtoms[$at];
+            $key = 2 * $at + (int)$bars;
+            if (isset($this->behindAtoms[$key])) {
+                $behind = $this->behindAtoms[$key];
 
                 break;
             }
-            $feed = strpos($this->source, "\n", $at);
-            $end = $feed === false ? $length : $feed;
-            $read = $this->read(substr($this->source, $at, $end - $at), $end, $this->source[$at - 1] === "\n" ? 'x ' : 'x');
-            $parts[$at] = $read;
+            $end = $this->lineEnd($at);
+            $read = $this->read(
+                substr($this->source, $at, $end - $at),
+                $end,
+                $this->source[$at - 1] === "\n" ? 'x ' : $this->glue($bars),
+            );
+            $parts[$key] = $read;
             if ($read->next === $end && isset($this->behindComments()[$end])) {
                 $behind = $this->behindComments()[$end];
 
                 break;
             }
-            $at = $read->next === $end ? $end + 1 : $read->next;
+            [$at, $bars] = $read->next === $end ? [$end + 1, false] : [$read->next, $read->bars];
         }
-        foreach (array_reverse($parts, true) as $start => $read) {
+        foreach (array_reverse($parts, true) as $key => $read) {
             $behind = $read->closers($behind);
-            $this->behindAtoms[$start] = $behind;
+            $this->behindAtoms[$key] = $behind;
         }
 
         return $behind;
+    }
+
+    /**
+     * The unmatched `]` behind a part that was read up to a line end or to an atom.
+     */
+    private function behindPart(HiddenPart $read, int $end): int
+    {
+        if ($read->next !== $end) {
+            return $this->behindAtom($read->next, $read->bars);
+        }
+
+        return $this->behindComments()[$end] ?? $this->behindAtom($end + 1, false);
     }
 
     /**

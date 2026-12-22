@@ -115,6 +115,14 @@ final class LabelCommentsTest extends TestCase
             ["^[a\n[^foo %% b] {% ]\nc\nd %% ] %}", 9],
             // A blank label is none (C2-I-079), so its brackets are a pair that takes the label.
             ["^[a [^n [x][ ][k\nz %% b]]", 18],
+            ["> ^[a [^n [x][ \n> ][k %% b]]", 21],
+            // `[]` behind a pair without a key is no collapsed reference.
+            ['^[a [^n [][][k %% b]]', 14],
+            // The second comment cuts the label, so its brackets stay on the stack.
+            ["^[a [^k %% b] {% x\nz %} [q][k [x %% c\n]]", 7],
+            // An extension may start behind the atom, and it takes no label.
+            ["^[a [^k %% b] {% x\nz %}:s[a][a[b]]", 7],
+            ["^[a [^k %% b]{% x\nz %}:s[a][a[b]]", 7],
         ];
         foreach ($cases as $case) {
             yield $case[0] => $case;
@@ -196,6 +204,9 @@ final class LabelCommentsTest extends TestCase
             '^[a [^n [x][q][k %% b]]',
             '^[a [^n ][q][k %% [k]]',
             "^[a [^n x][][k\nz %% b]]",
+            // The pair opens before the atom and takes a label behind it.
+            "^[a [u [^k %% b] {% x\nz %} c][a[b]]",
+            "^[a [^k %% b] x{% x\nz %}:s[a][a[b]]",
         ];
         foreach ($sources as $source) {
             yield $source => [$source];

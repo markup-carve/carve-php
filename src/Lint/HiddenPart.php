@@ -12,16 +12,20 @@ namespace MarkupCarve\Carve\Lint;
 final readonly class HiddenPart
 {
     /**
+     * @param \MarkupCarve\Carve\Lint\OpenBrackets $brackets The brackets at the end of the part.
      * @param int $before The open brackets before the part.
      * @param int $closed The unmatched `]` in it.
      * @param int $opened The unmatched `[` in it.
      * @param int $next Where to read on.
+     * @param bool $bars Whether no extension may start there.
      */
     public function __construct(
+        public OpenBrackets $brackets,
         public int $before,
-        private int $closed,
-        private int $opened,
+        public int $closed,
+        public int $opened,
         public int $next,
+        public bool $bars,
     ) {
     }
 

@@ -51,14 +51,19 @@ final class LabelEnds
     }
 
     /**
-     * C2-I-079, C2-I-087: whether only space stands from a byte to the `]` behind it, so that the `[` before it opens no
-     * label.
+     * Whether neither a `]` nor a line comment stands behind the byte asked for last.
+     */
+    public function reachEnd(): bool
+    {
+        return $this->bracket === $this->length && $this->comment === $this->length;
+    }
+
+    /**
+     * C2-I-079, C2-I-087: whether only space stands from a byte to the next `]`, so that the `[` before it opens no label.
      */
     public function isBlank(int $from): bool
     {
-        $close = $this->close($from - 1);
-
-        return $close !== null && $from + strspn($this->source, " \t\r\n", $from) >= $close;
+        return ($this->source[$from + strspn($this->source, " \t\n", $from)] ?? '') === ']';
     }
 
     /**

@@ -303,8 +303,9 @@ final class OpenBrackets
         // A caret pair read as an ordinary one may carry a label that is no node of the parse; it is passed whole (C2-I-076).
         $label = $this->reading !== CaretReading::Parsed && $this->pairEnd === $at - 1 && $next !== '@' && $next !== '^';
 
-        // `[]` makes the pair a collapsed reference.
-        $label = $label && $this->closesLabel($at) && ($next === ']' || !$this->ends->isBlank($at + 1));
+        // `[]` makes a pair with a key a collapsed reference.
+        $label = $label && $this->closesLabel($at)
+            && ($next === ']' ? !$this->endsBlankPair($at) : !$this->ends->isBlank($at + 1));
 
         return $label ? BracketKind::Label : BracketKind::Pair;
     }
@@ -325,12 +326,27 @@ final class OpenBrackets
         return $this->reading === CaretReading::Labels ? BracketKind::Label : BracketKind::Pair;
     }
 
+    /**
+     * Whether the pair that ends before a byte holds only space.
+     */
+    private function endsBlankPair(int $at): bool
+    {
+        $before = $at - 2;
+        while ($before > 0 && str_contains(" \t\n", $this->text[$before])) {
+            $before--;
+        }
+
+        return $before >= 0 && $this->text[$before] === '[' && !Support::escaped($this->text, $before);
+    }
+
     private function closesLabel(int $at): bool
     {
         if ($this->ends->close($at) !== null) {
             return true;
         }
-        $this->cutLabel ??= $at;
+        if ($this->ends->reachEnd()) {
+            $this->cutLabel ??= $at;
+        }
 
         return false;
     }
