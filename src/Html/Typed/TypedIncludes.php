@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
-use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Html\Escape;
 
 /**
@@ -42,8 +41,6 @@ final class TypedIncludes
     /**
      * C2-N-074: an expanded include writes its blocks; an unexpanded one its directive, then its caption as C2-H-165
      * writes the caption of a degraded block.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     public function block(IncludeNode $node, int $depth): string
     {
@@ -55,12 +52,8 @@ final class TypedIncludes
         if ($node->caption !== null) {
             $this->r->scanNotes();
         }
-        foreach ($node->caption->children ?? [] as $block) {
-            $inlines = $block instanceof Paragraph ? $block->children : throw new UnsupportedNode();
-            $html .= "\n" . $this->r->pad($depth) . '<p>' . Escape::text($this->r->plainOf($inlines)) . '</p>';
-        }
 
-        return $html;
+        return implode("\n", [$html, ...$this->r->degradedCaption($node->caption, $depth)]);
     }
 
     /**

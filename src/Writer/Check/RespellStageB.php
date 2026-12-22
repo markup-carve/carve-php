@@ -36,18 +36,18 @@ trait RespellStageB
         // C2-W-069 decides a paired node's alternate spelling without another trial parse.
         $alternate = ($node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong) && $c->compare()->hasOtherForm($node);
         $c->respelled[spl_object_id($node)] = $node;
+        if ($alternate && $this->pairedInside($node)) {
+            $c->compare()->changeForm($node);
+
+            return true;
+        }
         foreach (self::REPAIR_ROWS as $row) {
             if ($this->tableRepairRow($row, $es, $i)) {
                 return true;
             }
         }
         // An unheld construct can be escaped in the fallback and preserve the bare form.
-        $parsedConstruct = false;
-        foreach (array_slice($c->parsed, $c->parsedAt) as $parsed) {
-            $parsedConstruct = $parsedConstruct
-                || ($parsed->kind !== NodeType::Text && !$parsed->isBreak() && $parsed->type !== $node->type);
-        }
-        if ($alternate && $c->constructs === [] && !$parsedConstruct && !$c->compare()->repairedBracketBelow($node)) {
+        if ($alternate && $c->constructs === [] && !$this->parsesConstruct($node) && !$c->compare()->repairedBracketBelow($node)) {
             $c->compare()->changeForm($node);
 
             return true;
@@ -55,6 +55,65 @@ trait RespellStageB
 
         // Row one across the lines of the leaf block, where no row placed a backslash on this line.
         return $this->escapeBareBraceBeforeNode($es, $i, true);
+    }
+
+    /**
+     * Whether the unread parse holds a node other than text, breaks and nodes of the type of `$node`.
+     */
+    private function parsesConstruct(Node $node): bool
+    {
+        $parsed = $this->c->parsed;
+        for ($at = $this->c->parsedAt, $end = count($parsed); $at < $end; $at++) {
+            if ($parsed[$at]->kind !== NodeType::Text && !$parsed[$at]->isBreak() && $parsed[$at]->type !== $node->type) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * C2-W-088. The bare parse left the opening delimiter in text, read the initial
+     * children, then opened the same pair on a delimiter inside the content.
+     */
+    private function pairedInside(Node $node): bool
+    {
+        // A delimiter exposed only by later escapes belongs to the repair rows.
+        if ($this->c->w->escapes !== []) {
+            return false;
+        }
+        $at = $this->c->parsedAt;
+        $first = $this->c->parsed[$at] ?? null;
+        if ($first?->kind !== NodeType::Text) {
+            return false;
+        }
+        $mark = Compare::CLOSING_MARKS[$node->type];
+        $children = $node->children();
+        $leadingText = ($children[0]->kind ?? null) === NodeType::Text;
+        $prefix = $mark . ($leadingText ? $children[0]->value : '');
+        if (!str_ends_with($first->value ?? '', $prefix)) {
+            return false;
+        }
+
+        return $this->matchesPairPrefix($node, $leadingText ? 1 : 0, $at);
+    }
+
+    private function matchesPairPrefix(Node $node, int $i, int $at): bool
+    {
+        $children = $node->children();
+        $mark = Compare::CLOSING_MARKS[$node->type];
+        for (; isset($children[$i]); $i++) {
+            $child = $children[$i];
+            $parsed = $this->c->parsed[++$at] ?? null;
+            if ($child->kind === NodeType::Text) {
+                return $parsed?->kind === $node->kind && str_starts_with($child->value ?? '', $mark);
+            }
+            if ($parsed?->kind !== $child->kind) {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     /**

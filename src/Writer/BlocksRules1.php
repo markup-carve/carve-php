@@ -207,6 +207,10 @@ trait BlocksRules1
      */
     private function joinsGroup(?Node $before, Node $node, string $path): bool
     {
+        // C2-W-123 needs the sibling comment on every rewrite of the container.
+        if ($before !== null && $this->needsOpenFence($before, $node)) {
+            return true;
+        }
         if (isset($this->indentPlan[$path]) && $before !== null && $this->isOpenContainer($before)) {
             return true;
         }
@@ -652,7 +656,8 @@ trait BlocksRules1
         for ($next = $last + 1; $next < $count; $next++) {
             $before = $children[$next - 1];
             $comment = $children[$next];
-            if ($this->commentBlankLines($before, $comment) > 0) {
+            $beforePath = $path === null ? null : $path . '/children/' . ($next - 1);
+            if ($this->commentBlankLines($before, $comment, beforePath: $beforePath) > 0) {
                 return 'lazy';
             }
         }

@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeMemo;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Inline\LinkTail;
 
 /**
  * Source facts for inline lint rules, derived from parsed node boundaries.
@@ -142,16 +143,20 @@ final class InlineSourceFacts
             while (isset($maxEnds[$maskIndex]) && $maxEnds[$maskIndex] <= $line->start) {
                 $maskIndex++;
             }
+            // Append disjoint slices once, even for thousands of glued attribute blocks.
+            $cursor = 0;
+            $masked = '';
             for ($i = $maskIndex; isset($masks[$i]) && $masks[$i][0] < $line->end; $i++) {
                 [$from, $to] = $masks[$i];
-                $a = max(0, $from - $line->start);
+                $a = max($cursor, $from - $line->start);
                 $b = min(strlen($scan), $to - $line->start);
                 if ($a < $b) {
-                    $scan = substr_replace($scan, str_repeat("\0", $b - $a), $a, $b - $a);
-                    if ($a === 0 && $b === strlen($scan)) {
-                        break;
-                    }
+                    $masked .= substr($scan, $cursor, $a - $cursor) . str_repeat("\0", $b - $a);
+                    $cursor = $b;
                 }
+            }
+            if ($cursor > 0) {
+                $scan = $masked . substr($scan, $cursor);
             }
             $line->attribute_scan_text = $scan;
             if (!isset(self::TEXT_LEAVES[$line->leaf])) {
@@ -191,13 +196,19 @@ final class InlineSourceFacts
 
                 continue;
             }
-            if ($type === 'link') {
+            if ($type === 'link' && !isset($node->refForm)) {
                 $children = Support::kids($node);
                 $last = $children !== [] ? end($children) : null;
                 $from = $last !== null ? (Support::bounds($last)[1] ?? $bounds[0]) : $bounds[0];
                 $open = strpos($source, '](', $from);
                 if ($open !== false && $open < $bounds[1]) {
-                    $masks[] = [$open + 2, $bounds[1]];
+                    $end = $bounds[1];
+                    if (isset($node->attrs) && $source[$end - 1] === '}') {
+                        $tail = substr($source, $open + 1, $end - $open - 1);
+                        $end = $open + 1 + ((new LinkTail($tail, strlen($tail)))->read(0)[2] ?? strlen($tail));
+                        $this->attributeMasks($source, $node, [$end, $bounds[1]], $masks);
+                    }
+                    $masks[] = [$open + 2, $end];
 
                     continue;
                 }
@@ -235,7 +246,7 @@ final class InlineSourceFacts
         }
         $nextBrace = strpos($source, '{', $first + 1);
         if (($nextBrace === false || $nextBrace >= $limit) && $source[$limit - 1] === '}') {
-            $masks[] = [$first, $limit];
+            $masks[] = [$first, $limit - 1];
 
             return;
         }
@@ -244,21 +255,24 @@ final class InlineSourceFacts
         $from = $last !== null ? (Support::bounds($last)[1] ?? $bounds[0]) : $bounds[0];
         $allowEmpty = $node->type() === NodeType::Span || $node->type() === NodeType::InlineExtension;
         $memo = new AttributeMemo();
-        $first = strpos($source, '{', $from);
+        $first = strpos($source, '{', max($from, $bounds[0]));
         for ($at = $first; $at !== false && $at < $limit; $at = strpos($source, '{', $at + 1)) {
             $end = AttributeParser::read($source, $at, $limit, new Attrs(), $allowEmpty, $memo);
             if ($end < 0) {
                 continue;
             }
-            while (($source[$end] ?? '') === '{') {
+            // Each closing delimiter remains visible to a surrounding candidate (C2-W-107).
+            $run = [[$at, $end - 1]];
+            while ($end < $limit && $source[$end] === '{') {
                 $next = AttributeParser::read($source, $end, $limit, new Attrs(), $allowEmpty, $memo);
                 if ($next < 0) {
                     break;
                 }
+                $run[] = [$end, $next - 1];
                 $end = $next;
             }
             if ($end === $limit) {
-                $masks[] = [$at, $limit];
+                array_push($masks, ...$run);
 
                 return;
             }

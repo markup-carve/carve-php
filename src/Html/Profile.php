@@ -585,7 +585,7 @@ final class Profile
      *
      * @return array<string>
      */
-    private function captionList(Node $caption): array
+    public function captionList(Node $caption): array
     {
         $out = [];
         foreach ($caption->children ?? [] as $block) {

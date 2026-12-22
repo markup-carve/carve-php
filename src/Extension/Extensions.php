@@ -540,16 +540,18 @@ final class Extensions
     {
         $title = $div->f['title'] ?? null;
         $text = is_array($title) ? self::plainTitle($title) : null;
-        if (!is_array($title) || $text !== null) {
+        if ($div->kind !== NodeType::Div && (!is_array($title) || $text !== null)) {
             return self::described(BlockExtensionForm::Div, $name, ($this->body)($div), $text, $div);
         }
-        $core = new Node('div', $div->children ?? []);
-        $core->f['title'] = $title;
+        $core = new Node(NodeType::Div->value, $div->children ?? []);
+        if (is_array($title)) {
+            $core->f['title'] = $title;
+        }
         $holder = new Node('div', [$core]);
         $holder->file = $div->file;
         [$spelled, $body] = ExtensionSource::divParts(($this->body)($holder));
 
-        return self::described(BlockExtensionForm::Div, $name, $body, $spelled, $div);
+        return self::described(BlockExtensionForm::Div, $name, $body, is_array($title) ? ($text ?? $spelled) : null, $div);
     }
 
     /**

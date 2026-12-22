@@ -289,7 +289,7 @@ HELP;
     }
 
     /**
-     * The flags a command takes, without `--option`.
+     * The flags a command takes.
      *
      * @return array<string>
      */
@@ -469,7 +469,7 @@ HELP;
         if ($given === []) {
             return;
         }
-        $flags = [...self::commandFlags($command), 'option'];
+        $flags = self::commandFlags($command);
         foreach ($given as $arg) {
             if (!in_array(self::flagName($arg)[0], $flags, true)) {
                 throw new UsageError(self::SCOPE_MESSAGES[$arg] ?? 'unknown flag ' . explode('=', $arg, 2)[0] . ' for ' . $command);
@@ -506,6 +506,10 @@ HELP;
             $parsed['options']['strictLosses'] = $on;
         } elseif ($name === 'strip-authored-style') {
             $parsed['options']['stripAuthoredStyle'] = $on;
+        } elseif ($name === 'align-tables') {
+            $parsed['options']['alignTables'] = $on;
+        } elseif ($name === 'normalize' || $name === 'upgrade') {
+            $parsed['options'][$name] = $on;
         } elseif ($name === 'color') {
             $parsed['values']['color'] = $on;
         } elseif (in_array($name, ['raw-html', 'roundtrip', 'sections', 'smart-typography', 'source-lines', 'xhtml'], true)) {
@@ -579,7 +583,7 @@ HELP;
 
             return;
         }
-        if (in_array($name, ['labels', 'social', 'symbols'], true)) {
+        if (in_array($name, ['labels', 'platforms', 'rules', 'social', 'symbols'], true)) {
             $parsed['options'][$name] = self::json($name, $value);
 
             return;

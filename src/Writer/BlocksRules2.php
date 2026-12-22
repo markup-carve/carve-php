@@ -180,11 +180,16 @@ trait BlocksRules2
      * @param \MarkupCarve\Carve\Ast\Node $before
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param bool $openFence Whether `node` is a fence written open (C2-W-123).
+     * @param string|null $beforePath Layout of the preceding block during indentation planning.
      *
      * @return int
      */
-    private function commentBlankLines(Node $before, Node $node, bool $openFence = false): int
-    {
+    private function commentBlankLines(
+        Node $before,
+        Node $node,
+        bool $openFence = false,
+        ?string $beforePath = null,
+    ): int {
         $read = $this->w->read;
         if ($before instanceof CodeBlock && $this->hasCaption($before) && $read->form($node) === 'line') {
             return 0;
@@ -193,24 +198,25 @@ trait BlocksRules2
             if ($this->isRegionMarker($node)) {
                 // A region marker closes the container, so it follows a closed block directly, as at top level; a fence
                 // the container ends with keeps its closer and one blank line (C2-W-034, C2-W-123).
-                return $this->takesLineBelow($before) || $this->lastFence($before) !== null ? 1 : 0;
+                return $this->takesLineBelow($before, $beforePath) || $this->lastFence($before) !== null ? 1 : 0;
             }
 
             // C2-B-138: an ordinary comment line stays in the open container, unless it ends its final fence.
             return $this->lastFence($before) !== null ? 0 : 1;
         }
 
-        return $this->takesLineBelow($before) || $openFence ? 1 : 0;
+        return $this->takesLineBelow($before, $beforePath) || $openFence ? 1 : 0;
     }
 
     /**
      * Whether a comment-only line directly below `node` would be read into it (C2-B-024, C2-A-086).
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string|null $path
      *
      * @return bool
      */
-    private function takesLineBelow(Node $node): bool
+    private function takesLineBelow(Node $node, ?string $path = null): bool
     {
         $read = $this->w->read;
         $type = $read->kind($node);
@@ -218,12 +224,15 @@ trait BlocksRules2
             return true;
         }
         if (!$this->isOpenContainer($node)) {
-            return $type === NodeType::BlockQuote && !($this->fencedQuotes[spl_object_id($node)] ?? false);
+            return $type === NodeType::BlockQuote && !$this->fencedQuote($node, $path);
         }
         $children = $read->childList($node);
-        $last = end($children);
+        $last = array_key_last($children);
 
-        return $last instanceof Node && $this->takesLineBelow($last);
+        return $last !== null && $this->takesLineBelow(
+            $children[$last],
+            $path === null ? null : $path . '/children/' . $last,
+        );
     }
 
     /**
@@ -310,6 +319,12 @@ trait BlocksRules2
             && $read->form($at) === 'block') ? $at : null;
     }
 
+    private function needsOpenFence(Node $node, ?Node $next): bool
+    {
+        return $next !== null && $this->isCommentLine($next) && !$this->isRegionMarker($next)
+            && $this->isOpenContainer($node) && $this->lastFence($node) !== null;
+    }
+
     /**
      * C2-W-123: the fence an open container ends with is written open where a comment line follows the container.
      *
@@ -321,10 +336,7 @@ trait BlocksRules2
      */
     private function markFenceBeforeComment(Node $node, string $path, ?Node $next): void
     {
-        if (
-            $next === null || !$this->isCommentLine($next) || $this->isRegionMarker($next) || !$this->isOpenContainer($node)
-            || $this->lastFence($node) === null
-        ) {
+        if (!$this->needsOpenFence($node, $next)) {
             return;
         }
         $at = $node;

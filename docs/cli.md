@@ -34,8 +34,14 @@ writes `carve-php` and the package version, as `carve-php 0.2.3` (C2-T-081); a s
 takes the text after the first space.
 
 The flags of each command are the rows of the shared catalog `spec/data/cli.json`, plus the engine flags that catalog
-lists for carve-php (C2-T-003): `render --to`, `--color`, `--xhtml` (`-x`) and `--strip-authored-style`, and `import
---directory`, `--math`, `--highlight` and `--abbreviations`. PHP also accepts `--option=NAME=JSON` to set a named option on commands other than `import`. Unknown flags are usage errors.
+lists for carve-php (C2-T-003): `render --to`, `--color`, `--xhtml` (`-x`) and `--strip-authored-style`, `import
+--directory`, `--math`, `--highlight`, `--superscript` and `--abbreviations`, and `--option NAME=JSON` on every command but
+`import` and `merge`. Unknown flags are usage errors.
+
+`--option` sets an option of the [library](api.md) by its name, as in `carve lint --option 'platforms=["github"]'`. It may
+be repeated; where a name is given twice, or once as its own flag, the last one wins. A name the library does not know and
+an option the command does not read are usage errors (C2-T-005), and so are the options `extensions` and `renderers` next to
+`--extensions` or `--extension-options`. `migrate-ast` reads no option.
 
 `lint --llms` writes one summary of the findings of all files instead of one line per finding: the count, then per rule
 its clauses, a fix hint and up to eight `line:column` positions (C2-T-062). It does not change the exit status and

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
@@ -409,12 +410,25 @@ trait BlockHtml
         $html = $this->unexpandedInclude($node, $depth, false);
         $caption = $node->caption();
         // C2-N-074: the caption is written as C2-H-165 writes the caption of a degraded block.
-        foreach ($caption instanceof Node ? $caption->children ?? [] : [] as $block) {
-            $html .= "\n" . $this->state->pad($depth) . '<p>'
-                . Escape::text(PlainText::of($block->children ?? [], quotes: $this->o->textQuotes())) . '</p>';
+        foreach ($caption instanceof Node ? $this->degradedCaption($caption) : [] as $text) {
+            $html .= $text === '' ? '' : "\n" . $this->state->pad($depth) . '<p>' . $text . '</p>';
         }
 
         return $html;
+    }
+
+    /**
+     * @return array<string>
+     */
+    private function degradedCaption(Node $caption): array
+    {
+        $profile = $this->profile;
+        if ($profile === null) {
+            $profile = new Profile(RenderProfile::Full, $this->log, $this->o);
+            $profile->renderState = $this->state;
+        }
+
+        return $profile->captionList($caption);
     }
 
     /**

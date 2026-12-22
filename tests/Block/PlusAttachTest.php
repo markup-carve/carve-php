@@ -38,6 +38,46 @@ final class PlusAttachTest extends TestCase
         $this->assertSame(Carve::render($plusFree), Carve::render($input));
     }
 
+    /**
+     * C2-B-249, C2-B-250, C2-B-253: the lines that belong to the target, and the first line that does not.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function regionEnds(): array
+    {
+        return [
+            'description below a marker-line plus' => ["- +\n:: x\n: y\n", "- :: x\n  : y\n"],
+            'ordered item' => ["1. +\n:: x\n: y\n", "1. :: x\n   : y\n"],
+            'standalone plus' => ["- a\n+\n:: x\n: y\n", "- a\n\n  :: x\n  : y\n"],
+            'quote host' => ["> a\n+\n:: x\n: y\n", "> a\n>\n> :: x\n> : y\n"],
+            'second term' => ["- +\n:: x\n: y\n:: z\n: w\n", "- :: x\n  : y\n  :: z\n  : w\n"],
+            'text after a term' => ["- +\n:: x\nb\n", "- :: x\nb\n"],
+            'caption below a target without one' => ["- a\n+\n= h\n^ c\n", "- a\n\n  = h\n^ c\n"],
+            'caption below a description list' => ["- +\n:: x\n^ c\n", "- :: x\n^ c\n"],
+            'comment, then a caption of an open quote' => ["- a\n+\n> ***\n%% k\n^ c\n", "- a\n\n  > ***\n  %% k\n  ^ c\n"],
+            'comment inside an open description' => ["- +\n:: x\n: ***\n%% k\n: y\n", "- :: x\n  : ***\n  %% k\n  : y\n"],
+            'comment after an unclosed fence' => ["- a\n+\n- ```\n%% k\n    d\n", "- a\n\n  - ```\n%% k\n    d\n"],
+            'host sibling after an unclosed fence' => ["- a\n+\n- ```\n- l\n", "- a\n\n  - ```\n- l\n"],
+            'second plus after an unclosed fence' => ["- a\n+\n- ```\n+\nb\n", "- a\n\n  - ```\n\n    b\n"],
+            'lazy line of an open stanza' => ["> - +\n- ::: |\n  a\n> q\n", "> - - ::: |\n>     a\n> q\n"],
+        ];
+    }
+
+    #[DataProvider('regionEnds')]
+    public function testRegionTakesTheLinesOfItsTarget(string $input, string $plusFree): void
+    {
+        $this->assertSame(Carve::render($plusFree), Carve::render($input));
+        $this->assertSame(Carve::format($plusFree), Carve::format($input));
+    }
+
+    public function testDescriptionBelowAnAttachedTermRendersInTheItem(): void
+    {
+        $this->assertSame(
+            "<ul>\n  <li>\n    <dl>\n      <dt>x</dt>\n      <dd>y</dd>\n    </dl>\n  </li>\n</ul>",
+            Carve::render("- +\n:: x\n: y"),
+        );
+    }
+
     public function testPlusInsideAnOpenLineBlockIsALazyLine(): void
     {
         $input = "- ::: |\n  a\n+\nb\n";
@@ -55,6 +95,45 @@ final class PlusAttachTest extends TestCase
         $fixed = Fixer::fix($input, ['rules' => ['plus-attach' => 'on']]);
         $this->assertSame("> - \\+\n>   tail\n", $fixed);
         $this->assertSame(Carve::render($input), Carve::render($fixed));
+    }
+
+    public function testPlusInsideAttachedCodeKeepsItsSpelling(): void
+    {
+        foreach (["```\n- +\nb\n```", "::: note\nx `a\n- +\nb`\n:::"] as $target) {
+            $input = "> a\n+\n" . $target . "\n";
+            $fixed = Fixer::fix($input, ['rules' => ['plus-attach' => 'on']]);
+            $this->assertSame("> a\n>\n> " . str_replace("\n", "\n> ", $target) . "\n", $fixed);
+            $this->assertSame(Carve::render($input), Carve::render($fixed));
+        }
+    }
+
+    public function testPlusBesideAClosedFenceInAnAttachedDivIsEscaped(): void
+    {
+        foreach (["- x\n", "- ```\n"] as $above) {
+            $input = "> a\n+\n::: note\n" . $above . "- +\nb\n:::\n";
+            $fixed = Fixer::fix($input, ['rules' => ['plus-attach' => 'on']]);
+            $this->assertStringContainsString("\n> - \\+\n> b\n", $fixed);
+            $this->assertSame(Carve::render($input), Carve::render($fixed));
+        }
+    }
+
+    public function testProducedPlusBehindNestedMarkersIsEscaped(): void
+    {
+        $cases = [
+            "- +\n1. +\n- l\n" => "- 1. \\+\n- l\n",
+            "- +\n> - +\n```\n" => "- > - \\+\n```\n",
+            "> a\n+\n:: x\n: -{.c} +\nb\n" => "> a\n>\n> :: x\n> : -{.c} \\+\n> b\n",
+            "1. +\n- [x] +\nb\n" => "1. - [x] +\n   b\n",
+            "> a\n+\n- [x] +\nb\n" => "> a\n>\n> - [x] \\+\n> b\n",
+            "- +\n:: - +\nb\n" => "- :: - +\nb\n",
+            "- +\n> +\n- b\n" => "- > +\n- b\n",
+            "> a\n+\n:: x\n: - +\nb\n" => "> a\n>\n> :: x\n> : - \\+\n> b\n",
+        ];
+        foreach ($cases as $input => $expected) {
+            $fixed = Fixer::fix($input, ['rules' => ['plus-attach' => 'on']]);
+            $this->assertSame($expected, $fixed);
+            $this->assertSame(Carve::render($input), Carve::render($fixed));
+        }
     }
 
     public function testProducedPlusBehindABareDotMarkerIsEscaped(): void
@@ -106,5 +185,77 @@ final class PlusAttachTest extends TestCase
             }
         }
         $this->assertSame([$path], $paths);
+    }
+
+    /**
+     * C2-B-249, C2-B-250: a term or description at the target list's column stays in the region, and any other line
+     * that closes the list ends it. A caption line stays only below a target that takes a caption (C2-B-147).
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function descriptionTargets(): array
+    {
+        return [
+            'description' => ["- +\n:: x\n: y", "- :: x\n  : y\n"],
+            'ordered item' => ["1. +\n:: x\n: y\n", "1. :: x\n   : y\n"],
+            'standalone plus' => ["- a\n+\n:: x\n: y\n", "- a\n\n  :: x\n  : y\n"],
+            'quote host' => ["> a\n+\n:: x\n: y\n", "> a\n>\n> :: x\n> : y\n"],
+            'second term' => ["- +\n:: x\n:: z\n: y\n", "- :: x\n  :: z\n  : y\n"],
+            'comment below the term' => ["- +\n:: x\n%% c\n: y\n", "- :: x\n  %% c\n  : y\n"],
+            'text below the term' => ["- +\n:: x\nlazy\n", "- :: x\nlazy\n"],
+            'caption below the term' => ["- +\n:: x\n^ cap\n", "- :: x\n^ cap\n"],
+            'caption below a table' => ["- +\n| a |\n^ cap\n", "- | a |\n  ^ cap\n"],
+            'caption below an image' => ["- +\n![a](b)\n^ cap\n", "- ![a](b)\n  ^ cap\n"],
+        ];
+    }
+
+    #[DataProvider('descriptionTargets')]
+    public function testDescriptionListTargetTakesItsEntries(string $input, string $plusFree): void
+    {
+        $this->assertSame(Carve::render($plusFree), Carve::render($input));
+    }
+
+    public function testDescriptionStaysWithItsTerm(): void
+    {
+        $input = "- +\n:: x\n: y";
+        $this->assertSame(
+            "<ul>\n  <li>\n    <dl>\n      <dt>x</dt>\n      <dd>y</dd>\n    </dl>\n  </li>\n</ul>",
+            Carve::render($input),
+        );
+        $this->assertSame("- :: x\n  : y\n", Carve::format($input));
+    }
+
+    /**
+     * C2-B-190: a description that no longer fits is no entry of the target, so it ends the region; a term still fits.
+     */
+    public function testDescriptionPastTheNestingLimitEndsTheRegion(): void
+    {
+        $source = str_repeat('> ', 199) . "a\n+\n:: x\n";
+        $this->assertStringEndsWith("</blockquote>\n<p>: y</p>", Carve::render($source . ": y\n"));
+        $this->assertStringContainsString('<dt>z</dt>', Carve::render($source . ":: z\n"));
+        $this->assertStringEndsWith('</blockquote>', Carve::render($source . ":: z\n"));
+        $fits = str_repeat('> ', 198) . "a\n+\n:: x\n: y\n";
+        $this->assertStringContainsString('<dd>y</dd>', Carve::render($fits));
+    }
+
+    /**
+     * C2-B-137, C2-B-249: a comment line closes no container, so it stays in the region while the target is open.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function commentsInOpenTargets(): array
+    {
+        return [
+            'description list' => ["- +\n:: x\n: ***\n%% c\n: y\n", "- :: x\n  : ***\n  %% c\n  : y\n"],
+            'ordered list' => ["- +\n1. ***\n%% c\n2. k\n", "- 1. ***\n  %% c\n  2. k\n"],
+            'quote' => ["- a\n+\n> ***\n%% c\n> k\n", "- a\n\n  > ***\n  %% c\n  > k\n"],
+            'text below the comment' => ["- a\n+\n1. ***\n%% c\nz\n", "- a\n\n  1. ***\n  %% c\n\nz\n"],
+        ];
+    }
+
+    #[DataProvider('commentsInOpenTargets')]
+    public function testCommentKeepsAnOpenTarget(string $input, string $plusFree): void
+    {
+        $this->assertSame(Carve::render($plusFree), Carve::render($input));
     }
 }

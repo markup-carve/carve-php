@@ -26,9 +26,15 @@ final class NodeKeys
      */
     private WeakMap $documents;
 
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Writer\ReadbackScope, string>
+     */
+    private WeakMap $scopes;
+
     public function __construct()
     {
         $this->documents = new WeakMap();
+        $this->scopes = new WeakMap();
     }
 
     /**
@@ -88,6 +94,12 @@ final class NodeKeys
     {
         $out = [];
         foreach ($inputs as $at => $item) {
+            if ($item instanceof ReadbackScope) {
+                // All groups in a document share this immutable scope.
+                $out[$at] = $this->scopes[$item] ??= hash('xxh128', serialize($item), true);
+
+                continue;
+            }
             $out[$at] = $item instanceof Node
                 ? [self::KEYED, $item instanceof Document ? $this->documentKey($item) : $this->cached($item)]
                 : (is_array($item) ? $this->replaced($item) : $item);

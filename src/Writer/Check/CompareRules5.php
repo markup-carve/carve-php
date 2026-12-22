@@ -20,6 +20,7 @@ trait CompareRules5
      */
     private const PLAIN_BREAK_FIELDS = [
         'text' => ['value' => true],
+        'smart_punctuation' => ['kind' => true, 'source' => true, 'glyph' => true],
         'soft_break' => [],
         'hard_break' => [],
         'strong' => [],
@@ -364,15 +365,17 @@ trait CompareRules5
     private function writtenBreaks(array $es, int $end): int
     {
         $prior = $this->c->breakPrefix;
-        $changed = $this->c->changes();
+        // The count of a plain prefix comes from the tree alone, so a repair does not change it.
+        $state = [$this->c->changes(), count($this->c->w->escapes), count($this->c->w->forms)];
         $current = $prior !== null && $prior['head'] === ($es[0] ?? null) && $prior['length'] === count($es)
-            && $prior['end'] <= $end && $prior['changes'] === $changed
-            && $prior['escapes'] === count($this->c->w->escapes) && $prior['forms'] === count($this->c->w->forms)
-            && $prior['flags'] === $this->c->flags ? $prior : null;
+            && $prior['end'] <= $end && $prior['flags'] === $this->c->flags
+            && ($prior['state'] === $state || ($prior['plain'] && $this->c->w->lost === [])) ? $prior : null;
         $breaks = $current['breaks'] ?? 0;
+        $plain = $current['plain'] ?? true;
         for ($k = $current['end'] ?? 0; $k < $end; $k++) {
-            $breaks += $this->plainBreaks($es[$k])
-                ?? substr_count($this->c->w->spell->inline($this->c->w, $es[$k], $this->c->flags), "\n");
+            $count = $this->plainBreaks($es[$k]);
+            $plain = $plain && $count !== null;
+            $breaks += $count ?? substr_count($this->c->w->spell->inline($this->c->w, $es[$k], $this->c->flags), "\n");
         }
 
         $this->c->breakPrefix = [
@@ -380,9 +383,8 @@ trait CompareRules5
             'length' => count($es),
             'end' => $end,
             'breaks' => $breaks,
-            'changes' => $changed,
-            'escapes' => count($this->c->w->escapes),
-            'forms' => count($this->c->w->forms),
+            'plain' => $plain,
+            'state' => $state,
             'flags' => $this->c->flags,
         ];
 
@@ -391,7 +393,8 @@ trait CompareRules5
 
     /**
      * The line ends of a subtree whose spelling holds one per break and leaves the writer state as it is: text without
-     * a line end, breaks, and strong, emphasis and link nodes without attributes. Null for any other subtree.
+     * a line end, breaks, and smart punctuation, strong, emphasis and link nodes without attributes. Null for any other
+     * subtree.
      */
     private function plainBreaks(Node $root): ?int
     {
@@ -572,10 +575,10 @@ trait CompareRules5
      *
      * @return array<string, mixed>|null
      */
-    public static function withLostContentRead(WriterState $w, Node $tree): ?array
+    public static function withLostContentRead(WriterState $w, Node $tree, ?Compare $projection = null): ?array
     {
         $changed = false;
-        $read = self::lostContentRead($w, $tree, $changed);
+        $read = self::lostContentRead($w, $tree, $changed, $projection);
 
         return $changed ? $read : null;
     }
@@ -583,14 +586,20 @@ trait CompareRules5
     /**
      * @return array<string, mixed>
      */
-    private static function lostContentRead(WriterState $w, Node $node, bool &$changed): array
+    private static function lostContentRead(WriterState $w, Node $node, bool &$changed, ?Compare $projection): array
     {
         $array = $node->fieldMap();
         foreach ($node->slotLists() as $name => $list) {
             if ($name === 'caption' && count($list) === 1 && $list[0]->path === "{$node->path}/caption") {
-                $array[$name] = self::lostContentRead($w, $list[0], $changed);
+                $array[$name] = self::lostContentRead($w, $list[0], $changed, $projection);
 
                 continue;
+            }
+            // Compare the final parse to the supplied children. Parsing the wrapper alone loses its context.
+            if ($projection !== null) {
+                $expanded = $projection->withLostContent($list);
+                $changed = $changed || $expanded !== $list;
+                $list = $expanded;
             }
             $items = [];
             foreach ($list as $child) {
@@ -598,7 +607,7 @@ trait CompareRules5
                     $changed = true;
                     array_push($items, ...self::readAlone($w, $child));
                 } else {
-                    $items[] = self::lostContentRead($w, $child, $changed);
+                    $items[] = self::lostContentRead($w, $child, $changed, $projection);
                 }
             }
             $array[$name] = self::mergeTexts($items);

@@ -616,7 +616,11 @@ final class TypedClaims
                 return new BlockExtensionSource(BlockExtensionForm::Div, $name, $body, $spelled, $this->groupLabelOf($div));
             }
         }
-        $body = $div instanceof Div ? $this->written($div->children) : $this->writtenChildren($div);
+        if ($div instanceof Div) {
+            [, $body] = ExtensionSource::divParts($this->written([new Div($div->children, title: $title)]));
+        } else {
+            $body = $this->writtenChildren($div);
+        }
 
         return new BlockExtensionSource(BlockExtensionForm::Div, $name, $body, $text, $this->groupLabelOf($div));
     }

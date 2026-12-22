@@ -125,10 +125,25 @@ trait BlocksRules6
         $this->verbatim($lines, $prefix);
         $this->w->emit($prefix, $run);
         if ($withCaption) {
-            $this->caption($this->writtenCaption($node), $path . '/caption', $prefix);
+            $this->extensionCaption($node, $path, $prefix);
         }
 
         return true;
+    }
+
+    /**
+     * A claimed fence keeps the caption on its fallback code block. Lint repairs use that node's path.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     * @param string $prefix
+     */
+    private function extensionCaption(Node $node, string $path, string $prefix): void
+    {
+        if ($this->w->read->sourceForm($node) === 'fence' && $this->w->read->node($node, 'caption') === null) {
+            $path .= '/fallback/0';
+        }
+        $this->caption($this->writtenCaption($node), $path . '/caption', $prefix);
     }
 
     /**

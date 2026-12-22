@@ -51,6 +51,13 @@ final class PlusEvent
      */
     public array $lines = [];
 
+    /**
+     * Start offsets of the region lines that continued the open leaf, whose text is therefore no marker.
+     *
+     * @var array<int, true>
+     */
+    public array $literal = [];
+
     public function __construct(
         public readonly bool $marker,
         public readonly int $ls,

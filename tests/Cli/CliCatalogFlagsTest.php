@@ -84,6 +84,26 @@ final class CliCatalogFlagsTest extends TestCase
         self::assertStringStartsWith('carve[usage]:', $stderr);
     }
 
+    /**
+     * carve-php#7645: the help of a command lists each of its catalog flags once and no other.
+     */
+    public function testHelpListsEachCatalogFlagOnce(): void
+    {
+        foreach (['render', 'ast', 'diagnostics', 'lint', 'flatten', 'fmt', 'import', 'merge', 'migrate-ast'] as $command) {
+            $expected = [];
+            foreach (self::catalogRows() as [$row, $engineRow]) {
+                if (in_array($command, $row['commands'], true) && (!$engineRow || in_array(self::ENGINE, $row['engines'], true))) {
+                    $expected[] = $row['name'];
+                }
+            }
+            preg_match_all('/^  (?:-\w,|   ) --([\w-]+)/m', self::callCli([$command, '--help'])[1], $listed);
+            sort($expected);
+            sort($listed[1]);
+            self::assertSame($expected, $listed[1], $command);
+        }
+        self::assertSame(1, substr_count(self::callCli(['fix', '--help'])[1], '--option NAME=JSON'));
+    }
+
     public function testFormatIsNotACommand(): void
     {
         [$status, , $stderr] = self::callCli(['format', 'a.crv']);
@@ -217,6 +237,7 @@ final class CliCatalogFlagsTest extends TestCase
             'enum' => [$row['values'][0]],
             'json' => [$row['name'] === 'extensions' ? '[]' : '{}'],
             'count' => ['1'],
+            'option' => ['headingIds="ascii"'],
             'code' => ['import-element-dropped'],
             default => ['out.txt'],
         };

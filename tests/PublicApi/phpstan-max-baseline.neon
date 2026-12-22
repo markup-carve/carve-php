@@ -913,12 +913,6 @@ parameters:
 			path: ../../src/Lint/DataModel.php
 
 		-
-			message: '#^Parameter \#1 \$path of static method MarkupCarve\\Carve\\Lint\\DataModel\:\:pathParent\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Lint/DataModel.php
-
-		-
 			message: '#^Parameter \#1 \$string of function strlen expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 12

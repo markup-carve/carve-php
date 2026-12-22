@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use LogicException;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Delete;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -28,6 +29,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\Check\AuthoredSlots;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -416,17 +418,23 @@ trait WriteCandidateAndSourceRules
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
      */
-    public function bareSource(Node $tree, ?Layout $layout, array $options, array $escapes): string
-    {
+    public function bareSource(
+        Node $tree,
+        ?Layout $layout,
+        array $options,
+        array $escapes,
+        ?ReadbackScope $scope = null,
+    ): string {
         $active = $this->text->group->active();
-        $write = function () use ($tree, $layout, $options, $escapes, $active): array {
+        $write = function () use ($tree, $layout, $options, $escapes, $active, $scope): array {
             $trace = new RepairTrace($escapes, false);
-            $source = $this->writeInternal($tree, $layout, $options, $trace)->source;
+            $source = $this->writeInternal($tree, $layout, $options, $trace, $scope)->source;
 
             return [$active ? [$source, $this->text->group->diverged()] : $source, $trace->repaired];
         };
-        $written = $this->remembered('bare', [$tree, $layout, $options, $escapes], $write);
+        $written = $this->remembered('bare', [$tree, $layout, $options, $escapes, $scope], $write);
         if (!is_array($written)) {
             return $written;
         }
@@ -480,9 +488,15 @@ trait WriteCandidateAndSourceRules
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\RepairTrace|null $trace
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
      */
-    private function writeInternal(Node $tree, ?Layout $layout, array $options, ?RepairTrace $trace): WriteResult
-    {
+    private function writeInternal(
+        Node $tree,
+        ?Layout $layout,
+        array $options,
+        ?RepairTrace $trace,
+        ?ReadbackScope $scope = null,
+    ): WriteResult {
         $w = new State(
             $this->facts($layout),
             ($options['alignTables'] ?? false) === true,
@@ -494,7 +508,7 @@ trait WriteCandidateAndSourceRules
         $w->plan = $this->planFrom($options);
         $w->planMode = $this->planModeFrom($options, $w->plan);
         $w->planEscapes = $this->plannedEscapesFrom($options);
-        $w->checkForms = $this->checkFormsFrom($options);
+        $this->applyGroupOptions($w, $options);
         $w->caseEightLinks = array_fill_keys(array_filter(
             is_array($options['__caseEight'] ?? null) ? $options['__caseEight'] : [],
             is_string(...),
@@ -506,7 +520,9 @@ trait WriteCandidateAndSourceRules
         $keepRanges = $this->takeKeepRanges();
         $w->recordGroups = $this->recordsGroups($keepRanges);
         $w->extensions = is_array($options['extensions'] ?? null) ? $options['extensions'] : [];
-        $w->labels = $this->linkKeys($options);
+        $scope = $this->definitionScope($options, $scope);
+        $w->labels = $scope->linkKeys;
+        $w->abbreviations = $scope->abbreviations;
         $children = $this->nodeRead->childList($tree);
         $this->collect($children, $w);
         if ($tree instanceof Document) {
@@ -535,6 +551,25 @@ trait WriteCandidateAndSourceRules
         return new WriteResult($source, $w->losses);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
+     */
+    private function definitionScope(array $options, ?ReadbackScope $scope): ReadbackScope
+    {
+        if ($scope !== null) {
+            return $scope;
+        }
+        $keys = [];
+        foreach (is_array($options['linkKeys'] ?? null) ? $options['linkKeys'] : [] as $key => $_) {
+            if (is_string($key)) {
+                $keys[$key] = true;
+            }
+        }
+
+        return new ReadbackScope($keys, [], false);
+    }
+
     private function sourceMatchesLayout(?Layout $layout): bool
     {
         return $this->sourceForWrite !== null && $this->sourceForWrite === $this->text->layoutBytes($layout);
@@ -561,12 +596,14 @@ trait WriteCandidateAndSourceRules
      */
     private function blankFirst(string $source, ?Node $first): string
     {
-        $opener = LineShapes::frontmatter($source, 0, (int)strpos($source, "\n")) !== null;
-        if ($opener && !$this->nodeRead->is($first, NodeType::Frontmatter)) {
-            return "\n" . $source;
-        }
+        return $this->needsFirstBlank($source, $first) ? "\n" . $source : $source;
+    }
 
-        return str_starts_with($source, "\u{FEFF}") ? "\n" . $source : $source;
+    private function needsFirstBlank(string $source, ?Node $first): bool
+    {
+        $opener = LineShapes::frontmatter($source, 0, (int)strpos($source, "\n")) !== null;
+
+        return ($opener && !$this->nodeRead->is($first, NodeType::Frontmatter)) || str_starts_with($source, "\u{FEFF}");
     }
 
     /**
@@ -615,12 +652,18 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\State $w
      * @param array<string, DecodedValue> $options
      *
-     * @return array<string, bool>
+     * @throws \LogicException
      */
-    private function checkFormsFrom(array $options): array
+    private function applyGroupOptions(State $w, array $options): void
     {
+        $slots = $options['__authoredSlots'] ?? null;
+        if ($slots !== null && !$slots instanceof AuthoredSlots) {
+            throw new LogicException('Expected authored slots for the group rewrite.');
+        }
+        $w->authoredSlots = $slots;
         $forms = [];
         foreach (is_array($options['__checkForms'] ?? null) ? $options['__checkForms'] : [] as $path => $form) {
             if (is_string($path) && is_bool($form)) {
@@ -628,7 +671,7 @@ trait WriteCandidateAndSourceRules
             }
         }
 
-        return $forms;
+        $w->checkForms = $forms;
     }
 
     /**

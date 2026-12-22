@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Tables;
 use function count;
 use function in_array;
 use function strlen;
@@ -23,17 +24,11 @@ trait PlusLines
 
     private bool $virtual = false;
 
-    /**
-     * Whether an opaque body was open when the region line now being reread started.
-     */
-    private bool $bodyBefore = false;
-
     private function resetPlus(): void
     {
         $this->plus = null;
         $this->region = null;
         $this->virtual = false;
-        $this->bodyBefore = false;
         $this->plusEvents = [];
     }
 
@@ -66,7 +61,7 @@ trait PlusLines
         // C2-B-242: an open body has its turn first. An open stanza takes the plus as a lazy line (C2-B-024); a fence,
         // comment or line block body takes no other line its containers do not own, so the plus is tested.
         $leaf = $this->leaf;
-        if ($this->bodyBefore || ($leaf !== null && $leaf->kind === Frame::LINE_BLOCK && $this->stanzaOpen($leaf))) {
+        if ($leaf !== null && $leaf->kind === Frame::LINE_BLOCK && $this->stanzaOpen($leaf)) {
             return false;
         }
         $top = count($this->stack) - 1;
@@ -266,18 +261,19 @@ trait PlusLines
         $r = $this->region;
         assert($r !== null);
         $j = $ls + strspn($this->source, " \t", $ls, $le - $ls);
-        $body = $this->regionBodyOpen($r);
-        if (($j >= $le && !$body) || (!$body && $j < $le && $r->target !== null && $this->continuesList($r->host, $ls, $le))) {
+        if (!$this->regionBodyTakes($r, $ls, $le) && ($j >= $le || ($r->target !== null && $this->continuesList($r->host, $ls, $le)))) {
             $this->endRegion($ls, $le);
 
             return;
         }
         $r->event->lines[] = [$ls, $le];
+        $leaf = $this->leaf;
         $this->virtual = true;
-        $this->bodyBefore = $this->leaf !== null && isset(self::OPAQUE[$this->leaf->kind]);
         $this->line($ls, $le);
         $this->virtual = false;
-        $this->bodyBefore = false;
+        if ($leaf !== null && $leaf === $this->leaf) {
+            $r->event->literal[$ls] = true;
+        }
         if ($this->region === $r && $r->target === null) {
             $this->detectTarget($r);
         }
@@ -301,9 +297,7 @@ trait PlusLines
         if ($last !== null && $r->event->lines[$last][0] === $ls) {
             array_pop($r->event->lines);
         }
-        $taken = $this->plusLine($ls, $le);
-        $this->bodyBefore = false;
-        if (!$taken) {
+        if (!$this->plusLine($ls, $le)) {
             $this->feed($ls, $le);
         }
     }
@@ -320,25 +314,33 @@ trait PlusLines
     }
 
     /**
-     * C2-B-248: an open fence, comment, line block or div body of the region takes every line.
+     * C2-B-248: an open fence, comment, line block or div body of the region takes the lines its containers own, and a
+     * comment block its closer.
      *
      * @param \MarkupCarve\Carve\Block\PlusRegion $r
+     * @param int $ls
+     * @param int $le
      *
      * @return bool
      */
-    private function regionBodyOpen(PlusRegion $r): bool
+    private function regionBodyTakes(PlusRegion $r, int $ls, int $le): bool
     {
         $leaf = $this->leaf;
-        if ($leaf !== null && ($leaf->kind === Frame::CODE || $leaf->kind === Frame::COMMENT_BLOCK || $leaf->kind === Frame::LINE_BLOCK)) {
-            return true;
+        $top = count($this->stack) - 1;
+        $opaque = $leaf !== null && isset(self::OPAQUE[$leaf->kind]);
+        $div = $r->host + 1;
+        while ($div <= $top && $this->stack[$div]->kind !== Frame::DIV) {
+            $div++;
         }
-        for ($k = count($this->stack) - 1; $k > $r->host; $k--) {
-            if ($this->stack[$k]->kind === Frame::DIV) {
-                return true;
-            }
+        if (!$opaque && $div > $top) {
+            return false;
         }
+        $this->virtual = true;
+        $this->lineAt($ls, $le, $ls, 0, 0);
+        $owner = $this->matchContainers();
+        $this->virtual = false;
 
-        return false;
+        return $owner >= $div || ($opaque && ($owner === $top || $this->closesComment($leaf, $le)));
     }
 
     /**
@@ -370,7 +372,7 @@ trait PlusLines
 
     /**
      * C2-B-249: after the target opened, a comment-only line in the host belongs to the region only while the target
-     * takes it or stays eligible for a caption.
+     * is open or stays eligible for a caption.
      *
      * @param int $owner
      *
@@ -380,7 +382,7 @@ trait PlusLines
     {
         $r = $this->region;
         assert($r !== null);
-        if ($r->target === null || $owner > $r->host) {
+        if ($r->target === null || $owner > $r->host || in_array($r->target, $this->stack, true)) {
             return false;
         }
         $leaf = $this->leaf;
@@ -393,14 +395,15 @@ trait PlusLines
 
     /**
      * C2-B-250: a line that would open a block next to the target in the host ends the region, unless it is a caption
-     * of the target or an item of a target list (C2-B-249).
+     * of the target, an item of a target list or an entry of a target description list (C2-B-249).
      *
      * @param int $owner
      * @param int $j
+     * @param int $c
      *
      * @return bool
      */
-    private function opensBesideTarget(int $owner, int $j): bool
+    private function opensBesideTarget(int $owner, int $j, int $c): bool
     {
         $r = $this->region;
         assert($r !== null);
@@ -410,10 +413,13 @@ trait PlusLines
         }
         if (
             LineShapes::caption($this->source, $j, $this->le) >= 0
-            && ($this->leaf === $target || in_array($target, $this->stack, true)
-                || ($this->closed === $target && $this->captionable($target)))
+            && ($this->captionable($target) || ($target->kind === Frame::PARAGRAPH && $this->role($target) !== null))
+            && ($this->leaf === $target || $this->closed === $target || in_array($target, $this->stack, true))
         ) {
             return false;
+        }
+        if ($this->source[$j] === ':' && $this->descInterrupts($owner, $j, $c)) {
+            return !$this->entryFits($owner + 1, $j);
         }
         $next = $this->stack[$owner + 1] ?? null;
         if ($next !== null && $next->kind === Frame::LIST && $next->marker !== null) {
@@ -423,6 +429,19 @@ trait PlusLines
         }
 
         return true;
+    }
+
+    /**
+     * C2-B-190: whether the description list at `$list` has room for the entry; a term opens no container.
+     *
+     * @param int $list
+     * @param int $j
+     *
+     * @return bool
+     */
+    private function entryFits(int $list, int $j): bool
+    {
+        return $this->source[$j + 1] === ':' || count($this->stack) - 1 > $list || $this->depth < Tables::BLOCK_DEPTH;
     }
 
     /**

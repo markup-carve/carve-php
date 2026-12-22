@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
@@ -253,6 +254,22 @@ trait TypedHtmlRareBlocks
     public function table(Table $table, int $depth): string
     {
         return $this->tables->table($table, $depth);
+    }
+
+    /**
+     * C2-N-074: the caption of an unexpanded include, under any profile.
+     *
+     * @return array<string>
+     */
+    public function degradedCaption(?Caption $caption, int $depth): array
+    {
+        if ($caption === null) {
+            return [];
+        }
+        $degrade = $this->degrade
+            ?? new TypedDegrade($this, new TypedProfile($this->o->profile), $this->inline->plain, "<br>\n", $this->inline);
+
+        return $degrade->caption($caption, $depth);
     }
 
     /**
