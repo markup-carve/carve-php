@@ -4,13 +4,22 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Writer\Check\WriterState;
+use WeakMap;
 
 /**
  * @internal
  */
 trait WriteAuthoredLeafLines
 {
+    /**
+     * The leaves of each authored read; every group written alone asks for those of the same document.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Writer\AuthoredLeaves>|null
+     */
+    private ?WeakMap $authoredLeaves = null;
+
     /**
      * A caption can extend beyond an intervening comment that is last in tree order.
      *
@@ -52,14 +61,42 @@ trait WriteAuthoredLeafLines
             return null;
         }
         $read = $this->compare->withForms($parsed->tree);
-        $authoredRead = null;
+        $authoredLeaves = null;
         $taken = [];
         foreach ($this->leafPaths($authoredLayout->tree, '') as $path => $leaf) {
             if (isset($from[$path], $to[$path])) {
-                $taken[$path] = $this->authoredBlock($authored, $from[$path], $authoredRead, $options, $written, $to[$path], $read, $path);
+                $taken[$path] = $this->authoredBlock(
+                    $authored,
+                    $from[$path],
+                    $authoredLeaves,
+                    $options,
+                    $written,
+                    $to[$path],
+                    $read,
+                    $path,
+                );
             }
         }
 
         return explode("\n", substr($this->withBlocks($written, $to, $taken), 0, -1));
+    }
+
+    private function authoredLeaves(Document $read): AuthoredLeaves
+    {
+        $this->authoredLeaves ??= new WeakMap();
+        $known = $this->authoredLeaves[$read] ?? null;
+        if ($known !== null) {
+            return $known;
+        }
+        $leaves = [];
+        foreach ($this->leafPaths($read, '') as $leaf) {
+            $range = $this->inlineRange($leaf);
+            if ($range !== null) {
+                $leaves[$range[0]] = [...$range, $leaf];
+            }
+        }
+        ksort($leaves);
+
+        return $this->authoredLeaves[$read] = new AuthoredLeaves(array_values($leaves));
     }
 }
