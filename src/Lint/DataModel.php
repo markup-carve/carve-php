@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\CaptionNumber;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
@@ -16,6 +17,7 @@ use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\CriticComment;
+use MarkupCarve\Carve\Ast\Node\FigureGroup;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Heading;
@@ -1173,6 +1175,9 @@ final class DataModel
     private function walked(string $path, AstNode $node, string $parent, int $index): WalkedNode
     {
         $type = $node instanceof Comment && $node->form === CommentForm::Block ? 'comment_block' : $this->context->nodeTypes[$path];
+        if ($node instanceof FigureGroup || $node instanceof BlockExtension) {
+            $node = (new PanelView())->of($node);
+        }
         $pos = Support::pos($node);
 
         return $pos === null

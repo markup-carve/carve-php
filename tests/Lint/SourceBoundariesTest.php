@@ -39,6 +39,18 @@ final class SourceBoundariesTest extends TestCase
         ], $this->entries(":::details\n[k]: u\n:::", 'carve.details'));
     }
 
+    public function testClaimedPanelUsesItsFenceCaption(): void
+    {
+        foreach (['img' => 'carve.imgFence.img', 'math' => 'carve.mathBlock'] as $name => $extension) {
+            $source = ":::figure\n```" . $name . "\n```\n^ #\n:::";
+            $this->assertSame([
+                ['figure-group-panel-number', 10, strlen($source) - 4, '/children/0/children/0'],
+            ], $this->entries($source, $extension));
+            $this->assertSame([], $this->entries(str_replace('#', 'Caption', $source), $extension));
+            $this->assertSame('figure-group-empty', $this->entries(str_replace("^ #\n", '', $source), $extension)[0][0]);
+        }
+    }
+
     public function testUnexpandedCaptionKeepsReferenceText(): void
     {
         $source = "{{ b @code }}\n^ </#a>";
