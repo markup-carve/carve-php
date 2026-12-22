@@ -6,12 +6,20 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Writer\Check\WriterState;
+use WeakMap;
 
 /**
  * @internal
  */
 trait WriteAuthoredLeafLines
 {
+    /**
+     * The leaves of each authored read; every group written alone asks for those of the same document.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Writer\AuthoredLeaves>|null
+     */
+    private ?WeakMap $authoredLeaves = null;
+
     /**
      * A caption can extend beyond an intervening comment that is last in tree order.
      *
@@ -75,15 +83,20 @@ trait WriteAuthoredLeafLines
 
     private function authoredLeaves(Document $read): AuthoredLeaves
     {
+        $this->authoredLeaves ??= new WeakMap();
+        $known = $this->authoredLeaves[$read] ?? null;
+        if ($known !== null) {
+            return $known;
+        }
         $leaves = [];
         foreach ($this->leafPaths($read, '') as $leaf) {
             $range = $this->inlineRange($leaf);
             if ($range !== null) {
-                $leaves[] = [...$range, $leaf];
+                $leaves[$range[0]] = [...$range, $leaf];
             }
         }
-        usort($leaves, fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        ksort($leaves);
 
-        return new AuthoredLeaves($leaves);
+        return $this->authoredLeaves[$read] = new AuthoredLeaves(array_values($leaves));
     }
 }
