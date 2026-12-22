@@ -105,26 +105,15 @@ final class NamedOption7646Test extends TestCase
         self::assertSame($plain, self::callCli(['fmt', '--align-tables', '--option', 'alignTables=false'], self::TABLE));
     }
 
-    public function testTheLastExtensionListWins(): void
+    public function testANamedExtensionListRefusesTheExtensionFlags(): void
     {
-        $flag = ['--extensions', '["carve.wiki"]'];
-        $option = ['--option', 'extensions=[]'];
-        $source = ":wiki[Main]\n";
-        $with = self::callCli(['render', ...$flag], $source);
-        $without = self::callCli(['render', ...$option], $source);
-
-        self::assertNotSame($with, $without);
-        self::assertSame($without, self::callCli(['render', ...$flag, ...$option], $source));
-        self::assertSame($with, self::callCli(['render', ...$option, ...$flag], $source));
-
-        $tabs = "::: tabs\n:::: tab \"a\"\nx\n::::\n:::\n";
-        $settings = ['--extension-options', '{"carve.tabs":{"mode":"aria"}}'];
-        $aria = self::callCli(['render', '--extensions', '["carve.tabs"]', ...$settings], $tabs);
-        self::assertSame(0, $aria[0]);
-        self::assertStringContainsString('role="tab', $aria[1]);
-        $named = ['--option', 'extensions=["carve.tabs"]', ...$settings];
-        self::assertSame($aria, self::callCli(['render', ...$named], $tabs));
-        self::assertSame($aria, self::callCli(['render', ...$flag, ...$named], $tabs));
+        foreach (['extensions=[]' => 'extensions', 'renderers={}' => 'renderers'] as $setting => $name) {
+            foreach ([['--extensions', '["carve.wiki"]'], ['--extension-options', '{}']] as $flag) {
+                $message = "carve[usage]: --option {$name} cannot be combined with --extensions or --extension-options\n";
+                self::assertSame([2, '', $message], self::callCli(['render', ...$flag, '--option', $setting], "a\n"));
+                self::assertSame([2, '', $message], self::callCli(['render', '--option', $setting, ...$flag], "a\n"));
+            }
+        }
     }
 
     public function testLintReadsRulesFromTheOption(): void
