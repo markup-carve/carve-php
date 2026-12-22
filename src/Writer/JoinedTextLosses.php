@@ -327,12 +327,15 @@ final class JoinedTextLosses
             $bare = !$lost || $node instanceof SmallCaps;
             $leaves->exact = $leaves->exact && $bare;
             $this->openExact = $this->openExact && $node instanceof SmallCaps;
+            $changed = $lost && !$node instanceof SmallCaps && $this->open !== null ? $this->changed : null;
             $aligned = $this->inlines($this->read->childList($node), $path . '/children', $leaves, false);
+            // The loss of a node that a comment took covers its texts.
+            $this->changed = $changed ?? $this->changed;
             $leaves->exact = $leaves->exact && $bare;
             $this->openExact = $this->openExact && $node instanceof SmallCaps;
 
             return $aligned;
-        } elseif (($this->open ?? '') !== '' && !$node instanceof SmallCaps) {
+        } elseif (($this->open ?? '') !== '' && $this->onOneLine($node)) {
             $this->openExact = false;
         } elseif (!$node instanceof SmallCaps) {
             $this->open = null;
@@ -340,6 +343,16 @@ final class JoinedTextLosses
         }
 
         return true;
+    }
+
+    /**
+     * Whether the spelling of an atom surely has no line end, so that an open line comment goes on behind it.
+     */
+    private function onOneLine(Node $node): bool
+    {
+        $value = $this->read->string($node, 'value');
+
+        return $value !== null && !str_contains($value, "\n") && !$this->read->has($node, 'attrs');
     }
 
     private function ruby(Ruby $node, string $path, ReadLeaves $leaves, bool $lost): bool

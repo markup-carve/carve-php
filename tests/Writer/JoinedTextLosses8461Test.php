@@ -433,6 +433,11 @@ final class JoinedTextLosses8461Test extends TestCase
         $group = ['type' => 'citation_group', 'raw' => 'b', 'children' => []];
 
         self::assertSame(['/children/0/children/0'], self::paths([$group, ...self::texts(' b')]));
+        $note = ['type' => 'comment', 'form' => 'line', 'value' => 'hi'];
+        self::assertSame(
+            ['/children/0/children/2'],
+            self::paths([...self::texts('a'), $note, ['raw' => "xy\n"] + $group, ...self::texts('x', 'y')]),
+        );
     }
 
     /**
