@@ -219,20 +219,23 @@ trait PassesRules2
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      * @param int $reported
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $parsed
+     * @param \MarkupCarve\Carve\Writer\Check\Compare|null $projection
      */
-    private function onlyUnspelledLost(array $group, bool $first, int $reported): bool
+    private function onlyUnspelledLost(array $group, bool $first, int $reported, ?Node $parsed = null, ?Compare $projection = null): bool
     {
         foreach (array_slice($this->w->lossLog, $reported) as [$node]) {
             if (!Compare::hasNoSpelling($this->w, $node)) {
                 return false;
             }
         }
-        $parsed = Compare::parseChunk($this->w, $this->w->roundState()->source($first && !$this->w->blankFirst))->children();
-        if (count($parsed) !== count($group)) {
+        $parsed ??= Compare::parseChunk($this->w, $this->w->roundState()->source($first && !$this->w->blankFirst));
+        $blocks = $parsed->children();
+        if (count($blocks) !== count($group)) {
             return false;
         }
-        foreach ($parsed as $index => $block) {
-            $read = Compare::withLostContentRead($this->w, $group[$index]);
+        foreach ($blocks as $index => $block) {
+            $read = Compare::withLostContentRead($this->w, $group[$index], $projection);
             if (($read === null ? $group[$index]->print() : TreeEquality::fingerprint($read)) !== $block->print()) {
                 return false;
             }

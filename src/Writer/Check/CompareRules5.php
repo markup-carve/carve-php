@@ -575,10 +575,10 @@ trait CompareRules5
      *
      * @return array<string, mixed>|null
      */
-    public static function withLostContentRead(WriterState $w, Node $tree): ?array
+    public static function withLostContentRead(WriterState $w, Node $tree, ?Compare $projection = null): ?array
     {
         $changed = false;
-        $read = self::lostContentRead($w, $tree, $changed);
+        $read = self::lostContentRead($w, $tree, $changed, $projection);
 
         return $changed ? $read : null;
     }
@@ -586,14 +586,20 @@ trait CompareRules5
     /**
      * @return array<string, mixed>
      */
-    private static function lostContentRead(WriterState $w, Node $node, bool &$changed): array
+    private static function lostContentRead(WriterState $w, Node $node, bool &$changed, ?Compare $projection): array
     {
         $array = $node->fieldMap();
         foreach ($node->slotLists() as $name => $list) {
             if ($name === 'caption' && count($list) === 1 && $list[0]->path === "{$node->path}/caption") {
-                $array[$name] = self::lostContentRead($w, $list[0], $changed);
+                $array[$name] = self::lostContentRead($w, $list[0], $changed, $projection);
 
                 continue;
+            }
+            // Compare the final parse to the supplied children. Parsing the wrapper alone loses its context.
+            if ($projection !== null) {
+                $expanded = $projection->withLostContent($list);
+                $changed = $changed || $expanded !== $list;
+                $list = $expanded;
             }
             $items = [];
             foreach ($list as $child) {
@@ -601,7 +607,7 @@ trait CompareRules5
                     $changed = true;
                     array_push($items, ...self::readAlone($w, $child));
                 } else {
-                    $items[] = self::lostContentRead($w, $child, $changed);
+                    $items[] = self::lostContentRead($w, $child, $changed, $projection);
                 }
             }
             $array[$name] = self::mergeTexts($items);

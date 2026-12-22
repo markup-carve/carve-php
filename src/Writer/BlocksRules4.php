@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
@@ -82,7 +83,7 @@ trait BlocksRules4
                 if (!$part instanceof ReadonlyText) {
                     $this->w->lose($path, 'code_block', 'title');
                 }
-                $title .= $read->value($part);
+                $title .= $part instanceof ReadonlyText ? $part->value : Carve::plainText($part);
             }
             if (str_contains($title, Atom::TICK)) {
                 $this->w->lose($path, 'code_block', 'title');

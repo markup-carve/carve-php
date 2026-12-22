@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\AttributeMemo;
+use MarkupCarve\Carve\AttributeParser;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Lint\RegexDialect;
@@ -131,10 +136,50 @@ final class TextLintEscapes
     }
 
     /**
+     * C2-X-023 replaces an unspellable extension with zero or more core blocks.
+     * Each block keeps its fallback path, including any loss on the block itself.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param array<string, true> $unspellable
+     *
+     * @return list<string>
+     */
+    private function writtenPaths(AstNode $tree, array $unspellable): array
+    {
+        if (!$tree instanceof Document || $unspellable === []) {
+            return [];
+        }
+        $paths = [];
+        foreach ($this->original ?: array_keys($tree->children) as $owner) {
+            $this->appendWrittenPaths($tree->children[$owner] ?? null, "/children/{$owner}", $unspellable, $paths);
+        }
+
+        return $paths;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\BlockContent|null $host
+     * @param string $path
+     * @param array<string, true> $unspellable
+     * @param list<string> $paths
+     */
+    private function appendWrittenPaths(?BlockContent $host, string $path, array $unspellable, array &$paths): void
+    {
+        if (!$host instanceof BlockExtension || !isset($unspellable[$path])) {
+            $paths[] = $path;
+
+            return;
+        }
+        foreach ($host->fallback as $index => $block) {
+            $this->appendWrittenPaths($block, "{$path}/fallback/{$index}", $unspellable, $paths);
+        }
+    }
+
+    /**
      * A loss elsewhere in the retry must not undo the checked escape of an independent block. Accept
      * only backslash changes in corresponding block spans. The caller verifies the assembled document.
      */
-    public function merge(WriteResult $written, Document $read, string $retry, Document $after): string
+    public function merge(WriteResult $written, Document $read, string $retry, Document $after, AstNode $tree): string
     {
         $source = $written->source;
         if (count($read->children) !== count($after->children)) {
@@ -147,11 +192,12 @@ final class TextLintEscapes
                 $unspellable[$diagnostic->path] = true;
             }
         }
+        $owners = $this->writtenPaths($tree, $unspellable);
         $out = '';
         $at = 0;
         foreach ($read->children as $index => $block) {
-            $owner = $this->original[$index] ?? $index;
-            if (isset($unspellable["/children/{$owner}"])) {
+            $path = $owners[$index] ?? '/children/' . ($this->original[$index] ?? $index);
+            if (isset($unspellable[$path])) {
                 continue;
             }
             $before = $block->pos ?? null;
@@ -256,8 +302,9 @@ final class TextLintEscapes
         $places = [];
         // Pair and caret escapes can change the next set of text findings, or make its readback fail. A run of
         // simple tags does not depend on them, so it is still batched next to pair requests (carve-php#7563).
+        $ordered = $this->shieldsSyntax($source);
         $tagRuns = $asked !== [];
-        $batchText = $batch && (!$tagRuns || (str_contains($source, '<') && !$this->competingMarks($source)));
+        $batchText = $batch && !$ordered && (!$tagRuns || (str_contains($source, '<') && !$this->competingMarks($source)));
         $masked = $batchText && str_contains($source, '<') ? '' : null;
         foreach ((new Linter())->writerFindings($prefix . $source, $tree, $masked) as $entry) {
             if ($entry->range !== null) {
@@ -265,13 +312,17 @@ final class TextLintEscapes
             }
         }
         // An attribute warning can remove the pair's closer in this very round.
-        if ($batch && $asked !== [] && !$this->removesCloser($source, $places)) {
+        // Without another text finding, chains of word openers cannot hide a simultaneous tag escape.
+        if ($batch && (!$ordered || $places === []) && $asked !== [] && !$this->removesCloser($source, $places)) {
             $count = count($asked);
             $asked = $this->sharedClosers($w, $asked);
             $this->batched = $this->batched || count($asked) !== $count;
         }
         if ($places === []) {
             return $asked;
+        }
+        if (!$ordered) {
+            $places = $this->independentPrefix($source, $places, $asked === []);
         }
         $visible = $masked === null ? $source : substr($masked, strlen($prefix));
 
@@ -304,7 +355,6 @@ final class TextLintEscapes
         foreach ($asked as $escape) {
             $seen[spl_object_id($escape->node)][$escape->at] = true;
         }
-        $places = $this->independentPrefix($source, $places, $asked === []);
         // Next to pair requests a round only counts as batched once its tag run grew.
         $this->batched = $this->batched || ($visible !== null && !$tagRuns);
         $direct = new LintTextRanges();
@@ -525,6 +575,52 @@ final class TextLintEscapes
         }
 
         return $places;
+    }
+
+    /**
+     * The first escape in a literal attribute can expose a link or either end of a span.
+     * Check that round before another escape can hide the new construct (C2-W-146).
+     */
+    private function shieldsSyntax(string $source): bool
+    {
+        $at = strpos($source, '{');
+        if ($at === false) {
+            return false;
+        }
+        $memo = new AttributeMemo();
+        $limit = strlen($source);
+        while ($at !== false) {
+            $end = AttributeParser::read($source, $at, $limit, new Attrs(), memo: $memo);
+            if ($end > $at && $this->hiddenConstruct(substr($source, $at, $end - $at))) {
+                return true;
+            }
+            $at = strpos($source, '{', max($end, $at + 1));
+        }
+
+        return false;
+    }
+
+    private function hiddenConstruct(string $block): bool
+    {
+        // A word-internal mark or a plain tag alone cannot become a span or an autolink.
+        // Consume complete quoted values, including their escaped punctuation, as opaque text.
+        $at = 0;
+        $end = strlen($block);
+        while ($at < $end) {
+            $length = strcspn($block, "'\"", $at);
+            $bare = substr($block, $at, $length);
+            if (preg_match('%\{[*/_~=+\-]|[*/_~=+\-]\}|<[^<>\s]*[:@]|[*/]%', $bare)) {
+                return true;
+            }
+            $at += $length;
+            if ($at === $end) {
+                break;
+            }
+            $value = '';
+            $at = AttributeParser::quoted($block, $at, $end, $value);
+        }
+
+        return false;
     }
 
     /**
