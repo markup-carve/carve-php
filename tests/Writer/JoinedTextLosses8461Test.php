@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -426,6 +428,22 @@ final class JoinedTextLosses8461Test extends TestCase
             '/children/0/children/0/children/2/value',
             self::paths([['type' => 'inline_extension', 'name' => 'a', 'children' => $children]]),
         );
+    }
+
+    /**
+     * A text that a list marker lost stays a lost node beside a block that is left out.
+     */
+    public function testATextLostWithoutACommentStaysALostNode(): void
+    {
+        $tree = Carve::parse("- \r");
+        $lost = Writer::writeWithDiagnostics($tree)->diagnostics[0];
+        $result = Writer::writeWithDiagnostics($tree->withChildren([...$tree->children, new Paragraph([])]));
+
+        self::assertSame('structure-unspellable', $lost->code->value);
+        self::assertContains([$lost->code->value, $lost->path], array_map(
+            static fn (Diagnostic $d): array => [$d->code->value, $d->path],
+            $result->diagnostics,
+        ));
     }
 
     public function testALostNodeWithTheCharactersOfTheNextTextIsNotThatText(): void

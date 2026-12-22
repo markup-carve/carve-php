@@ -42,6 +42,13 @@ final class JoinedTextLosses
     private array $changed = [];
 
     /**
+     * The paths of the texts that a comment took.
+     *
+     * @var array<string, true>
+     */
+    private array $taken = [];
+
+    /**
      * What an open line comment still holds of the following source, without its backslashes.
      */
     private ?string $open = null;
@@ -114,10 +121,10 @@ final class JoinedTextLosses
         foreach ($diagnostics as $at => $entry) {
             $path = (string)$entry->path;
             // A text a comment took is a changed value, not a lost node.
-            if ($entry->code->value === 'structure-unspellable' && ($this->changed[$path] ?? null) === 'text') {
+            if ($entry->code->value === 'structure-unspellable' && isset($this->taken[$path])) {
                 unset($diagnostics[$at]);
             } else {
-                $known[$path] = true;
+                $known[$entry->code->value === 'structure-unspellable' ? $path . '/value' : $path] = true;
             }
         }
         foreach ($this->changed as $path => $kind) {
@@ -190,11 +197,13 @@ final class JoinedTextLosses
                 continue;
             }
             $changed = $this->changed;
+            $this->changed = [];
             $aligned = $this->content($node, $below, $leaves);
             // A lost block without content has one loss, its own.
-            if ($this->lost[$below] ?? true) {
-                $this->changed = $changed;
+            foreach (($this->lost[$below] ?? true) ? [] : $this->changed as $field => $kind) {
+                $changed[$field] = $kind;
             }
+            $this->changed = $changed;
             if (!$aligned) {
                 return;
             }
@@ -328,6 +337,7 @@ final class JoinedTextLosses
             $leaves->exact = $leaves->exact && $bare;
             $this->openExact = $this->openExact && $node instanceof SmallCaps;
             $changed = $lost && !$node instanceof SmallCaps && $this->open !== null ? $this->changed : null;
+            $this->changed = $changed === null ? $this->changed : [];
             $aligned = $this->inlines($this->read->childList($node), $path . '/children', $leaves, false);
             // The loss of a node that a comment took covers its texts.
             $this->changed = $changed ?? $this->changed;
@@ -513,6 +523,9 @@ final class JoinedTextLosses
             $end = $start + strlen($run[$at]);
             if (max($start, $from) < $end) {
                 $this->changed[$path . '/' . $at] = 'text';
+                if ($this->open !== null) {
+                    $this->taken[$path . '/' . $at] = true;
+                }
             }
             $start = $end;
         }
