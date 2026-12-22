@@ -143,9 +143,9 @@ final class ParseMessages
     private static function unclosedCode(string $s, ParseMessageAnchor $node, int $start): string
     {
         $ending = match (true) {
-            $node->plusEnded => self::plusEnding($s, $node),
+            $node->plusEnded => $node->plusEnding($s),
             self::toEnd($s, $node) => 'it runs to the end of the document',
-            default => 'it ends at the end of its container on line ' . self::endLine($s, $node),
+            default => 'it ends at the end of its container on line ' . $node->endLine($s),
         };
 
         return Message::fill('unclosed-code-fence', ['marker' => self::run($s, $start), 'ending' => $ending]);
@@ -155,21 +155,11 @@ final class ParseMessages
     {
         $run = self::run($s, $start);
         if ($node->plusEnded) {
-            return "The {$run} comment fence opened here has no closing fence; " . self::plusEnding($s, $node)
+            return "The {$run} comment fence opened here has no closing fence; " . $node->plusEnding($s)
                 . ". Add a closing {$run} where the comment should stop.";
         }
 
         return Message::fill('unclosed-comment-fence', ['opener' => $run]);
-    }
-
-    private static function endLine(string $s, ParseMessageAnchor $node): int
-    {
-        return $node->linesAbove + substr_count($s, "\n", 0, $node->end) + 1;
-    }
-
-    private static function plusEnding(string $s, ParseMessageAnchor $node): string
-    {
-        return 'a continuation marker on line ' . (self::endLine($s, $node) + 1) . ' ends it';
     }
 
     private static function unclosedContainer(string $s, ParseMessageAnchor $node, int $start): string
