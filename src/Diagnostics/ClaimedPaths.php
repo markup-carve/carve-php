@@ -19,7 +19,7 @@ use function strlen;
 
 /**
  * The paths of parse findings once the claim pass ran (C2-X-005). A claim replaces its node in place, so a path
- * outside every claimed node stays. The engine builds a claimed node's content anew, so a finding on or below it has
+ * on it or outside every claimed node stays. The engine builds a claimed node's content anew, so a finding below it has
  * no node, and finds duplicate ids after the claims, in the view resolution visits (C2-X-032): the slots of an
  * extension with a renderer, the fallback of one without.
  *
@@ -72,14 +72,14 @@ final class ClaimedPaths
     }
 
     /**
-     * The path of a parse finding's node: unchanged outside the claimed nodes; none on or below one, since the engine
-     * builds the claimed content anew.
+     * The path of a parse finding's node: unchanged outside the claimed nodes and on one, whose extension node takes
+     * its place; none below one, since the engine builds the claimed content anew.
      */
     public function of(Node $target): ?string
     {
         $path = $this->pathOf($target);
 
-        return $path === null || $this->claimedAt($path) ? null : $path;
+        return $path === null || $this->claimedAt($path, true) ? null : $path;
     }
 
     /**
@@ -171,12 +171,12 @@ final class ClaimedPaths
     }
 
     /**
-     * Whether a path of the tree before the claims is a claimed node or lies below one.
+     * Whether a path of the tree before the claims is a claimed node or lies below one; `$below` leaves out the node.
      */
-    private function claimedAt(string $path): bool
+    private function claimedAt(string $path, bool $below = false): bool
     {
         foreach ($this->claimed as $at) {
-            if ($path === $at || str_starts_with($path, $at . '/')) {
+            if (!$below && $path === $at || str_starts_with($path, $at . '/')) {
                 return true;
             }
         }
