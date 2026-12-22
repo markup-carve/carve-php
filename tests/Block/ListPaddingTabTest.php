@@ -52,4 +52,26 @@ final class ListPaddingTabTest extends TestCase
             self::assertStringContainsString('<p>a</p>', Carve::render($prefix . "::: |\n\ta\n\t:::"));
         }
     }
+
+    /**
+     * C2-B-004, C2-B-154: the heading stands at column four, so a line at that column does not continue it.
+     */
+    public function testLineAtTheHeadingColumnEndsTheHeading(): void
+    {
+        foreach (["\t", '    '] as $indent) {
+            $source = "- \t= a\n" . $indent . 'b';
+            self::assertSame("<ul>\n  <li>\n    <h1 id=\"a\">a</h1>\n    <p>b</p>\n  </li>\n</ul>", Carve::render($source));
+            self::assertSame("- = a\n\n  b\n", Carve::format($source));
+        }
+        self::assertStringContainsString("<h1 id=\"a-b\">a\nb</h1>", Carve::render("- \t= a\n     b"));
+    }
+
+    /**
+     * C2-B-029: a body line loses the column of its opener, through the tab.
+     */
+    public function testBodyLineLosesTheOpenerColumn(): void
+    {
+        self::assertSame("- %%%\n  a\n  %%%\n", Carve::format("- \t%%%\n\ta"));
+        self::assertStringContainsString("<code>a\n</code>", Carve::render("- \t```\n\ta\n\t```"));
+    }
 }
