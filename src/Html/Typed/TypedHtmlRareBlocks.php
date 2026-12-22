@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
@@ -256,6 +257,22 @@ trait TypedHtmlRareBlocks
     }
 
     /**
+     * C2-N-074: the caption of an unexpanded include, under any profile.
+     *
+     * @return array<string>
+     */
+    public function degradedCaption(?Caption $caption, int $depth): array
+    {
+        if ($caption === null) {
+            return [];
+        }
+        $degrade = $this->degrade
+            ?? new TypedDegrade($this, new TypedProfile($this->o->profile), $this->inline->plain, "<br>\n", $this->inline);
+
+        return $degrade->caption($caption, $depth);
+    }
+
+    /**
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      */
     public function plainOf(array $nodes): string
@@ -263,15 +280,5 @@ trait TypedHtmlRareBlocks
         $this->glyphs ??= new TypedPlainText(false, $this->o->smartTypography ? $this->o->quotes : null);
 
         return $this->glyphs->of($nodes);
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
-     */
-    public function includeCaptionText(array $nodes): string
-    {
-        $quotes = $this->o->smartTypography ? $this->o->quotes : null;
-
-        return (new TypedPlainText(false, $quotes, references: $this->inline))->of($nodes);
     }
 }
