@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
@@ -11,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -222,7 +224,8 @@ final class JoinedTextLosses
     {
         foreach ($children as $child) {
             if (!$child instanceof Comment) {
-                return in_array($child->type(), NodeType::INLINE, true);
+                return $child instanceof SnippetUse ? $child->mode === SnippetMode::Inline
+                    : in_array($child->type(), NodeType::INLINE, true);
             }
         }
 

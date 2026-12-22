@@ -141,6 +141,8 @@ trait InlineRules3
         $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
             $c->lineTail = $this->followingLineTail($following) ?? $this->splitCaretTail($nodes, $at, $c);
+            // C2-W-117: a text keeps its blanks before small caps, also where their content starts with a break.
+            $after = $followingType === NodeType::SmallCaps && $after === 10 ? Marks::LBRACE_CODE : $after;
         }
         if (
             isset(self::PAIRED[$type->value ?? '']) && $followingType === $type && ($following instanceof Node)

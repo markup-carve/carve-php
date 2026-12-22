@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Writer\Writer;
@@ -474,6 +475,29 @@ final class JoinedTextLosses8461Test extends TestCase
             ['/children/0/children/1/value', '/children/0/children/2', '/children/0/children/3/value'],
             self::paths([...self::texts('a'), $line, ['type' => 'ruby', 'pairs' => [$pair]], ...self::texts(' foo')]),
         );
+    }
+
+    /**
+     * C2-W-022: only a text keeps its blanks before small caps that start with a break.
+     */
+    public function testANonBreakingSpaceBeforeABreakInSmallCapsIsNoHardBreak(): void
+    {
+        $caps = ['type' => 'small_caps', 'children' => [['type' => 'soft_break'], ...self::texts('b')]];
+
+        self::assertSame(
+            ['/children/0/children/1', '/children/0/children/2'],
+            self::paths([...self::texts('a'), ['type' => 'non_breaking_space'], $caps]),
+        );
+    }
+
+    public function testABlockSnippetDoesNotMakeItsSiblingsInline(): void
+    {
+        $tree = Carve::parse("{{ \$s }}\n");
+        $paragraphs = [new Paragraph([new Text('foo ')]), new Paragraph([new Text(' a')])];
+        $result = Writer::writeWithDiagnostics($tree->withChildren([...$tree->children, ...$paragraphs]));
+
+        self::assertSame("{{ \$s }}\n\nfoo\n\n a\n", $result->source);
+        self::assertSame(['/children/2/children/0/value'], array_column($result->diagnostics, 'path'));
     }
 
     /**
