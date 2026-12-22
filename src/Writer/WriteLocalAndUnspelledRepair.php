@@ -392,7 +392,7 @@ trait WriteLocalAndUnspelledRepair
         $verbatimIndex = $this->layoutIndex($this->verbatimLayout);
         $authored = $this->authoredSource($layout);
         $sourceBytes = $authored !== null ? strlen($authored) : 0;
-        $blockSpans = $this->blockSpans($layout);
+        $blockSpans = $this->authoredSpans($children, $layout, $parseOptions);
         $planWhy = $this->passesPlanWhy($tree, $layout, $options, $children, $nodes, $authored);
         $charged = 0;
         $rewritten = 0;

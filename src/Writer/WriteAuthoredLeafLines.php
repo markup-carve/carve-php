@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\WriterState;
 use WeakMap;
 
 /**
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WriteAuthoredLeafLines
@@ -19,6 +21,67 @@ trait WriteAuthoredLeafLines
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Writer\AuthoredLeaves>|null
      */
     private ?WeakMap $authoredLeaves = null;
+
+    /**
+     * The byte span of each top-level block in the authored source, by path. C2-L-004: the paths of a sidecar name other
+     * blocks once a block of the tree was removed, so the position of a node goes first (carve-js
+     * `authoredGroupSource`). Without positions, a tree with fewer blocks than the source takes the span of the next
+     * equal block. A caller takes no text from a span that does not read back as the block.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     *
+     * @return array<string, array{int, int}>
+     */
+    private function authoredSpans(array $children, ?Layout $layout, array $options): array
+    {
+        $spans = $this->blockSpans($layout);
+        $placed = 0;
+        foreach ($children as $at => $child) {
+            $offsets = $this->nodeRead->offsets($child);
+            if ($offsets !== null) {
+                $spans["/children/{$at}"] = $offsets;
+                $placed++;
+            }
+        }
+        $source = $placed < count($children) && isset($spans['/children/' . count($children)]) ? $layout?->bytes() : null;
+
+        return $source === null ? $spans : $this->matchedSpans($children, $source, $options);
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param string $source
+     * @param array<string, DecodedValue> $options
+     *
+     * @return array<string, array{int, int}>
+     */
+    private function matchedSpans(array $children, string $source, array $options): array
+    {
+        $prints = $this->compare->prints();
+        $places = [];
+        $blocks = array_values($this->nodeRead->childList($this->compare->read($source, $options)));
+        foreach ($blocks as $place => $block) {
+            $places[$prints->printNode($block)][] = $place;
+        }
+        $spans = [];
+        $from = 0;
+        foreach ($children as $at => $child) {
+            $print = $prints->printNode($child);
+            while (($places[$print][0] ?? $from) < $from) {
+                array_shift($places[$print]);
+            }
+            $place = $places[$print][0] ?? null;
+            $offsets = $place === null ? null : $this->nodeRead->offsets($blocks[$place]);
+            if ($place !== null && $offsets !== null) {
+                $spans["/children/{$at}"] = $offsets;
+                $from = $place + 1;
+            }
+        }
+
+        return $spans;
+    }
 
     /**
      * A caption can extend beyond an intervening comment that is last in tree order.
