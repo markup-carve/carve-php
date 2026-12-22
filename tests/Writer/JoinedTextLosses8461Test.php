@@ -422,7 +422,7 @@ final class JoinedTextLosses8461Test extends TestCase
         self::assertSame(['/children/0/children/0', ...$value(1, 2)], self::paths([$note, ...self::texts('x', ' y')]));
         self::assertSame(
             [...$value(1), '/children/0/children/2', ...$value(3, 4)],
-            self::paths([...self::texts('a'), $note, $code, ...self::texts('x', ' y')]),
+            self::paths([...self::texts('a'), $note, $code, ...self::texts('x', ' y ')]),
         );
         $children = [...self::texts('a'), $note, ...self::texts('x', ' y'), ['type' => 'soft_break'], ...self::texts('z')];
         self::assertContains(
@@ -488,6 +488,8 @@ final class JoinedTextLosses8461Test extends TestCase
             ['/children/0/children/1', '/children/0/children/2'],
             self::paths([...self::texts('a'), ['type' => 'non_breaking_space'], $caps]),
         );
+        $group = ['type' => 'citation_group', 'raw' => '', 'children' => []];
+        self::assertContains('/children/0/children/2/value', self::paths([...self::texts('a'), $group, ...self::texts("\r"), $caps]));
     }
 
     public function testABlockSnippetDoesNotMakeItsSiblingsInline(): void

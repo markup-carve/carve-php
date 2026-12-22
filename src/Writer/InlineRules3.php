@@ -141,8 +141,7 @@ trait InlineRules3
         $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
             $c->lineTail = $this->followingLineTail($following) ?? $this->splitCaretTail($nodes, $at, $c);
-            // C2-W-117: a text keeps its blanks before small caps, also where their content starts with a break.
-            $after = $followingType === NodeType::SmallCaps && $after === 10 ? Marks::LBRACE_CODE : $after;
+            $after = $after === 10 && $followingType === NodeType::SmallCaps ? $this->beforeInnerBreak($node, $c) : $after;
         }
         if (
             isset(self::PAIRED[$type->value ?? '']) && $followingType === $type && ($following instanceof Node)
@@ -170,6 +169,15 @@ trait InlineRules3
         $redo = $snapshot === null ? null : [strlen($out), strlen($part), $snapshot];
 
         return $part;
+    }
+
+    /**
+     * C2-W-117: a text keeps its blanks before small caps, also where their content starts with a break. Outside a
+     * cell the break takes a carriage return.
+     */
+    private function beforeInnerBreak(Node $node, Context $c): int
+    {
+        return !$c->inCell && str_ends_with($this->read->value($node), "\r") ? 10 : Marks::LBRACE_CODE;
     }
 
     /**

@@ -51,8 +51,8 @@ final class OpenComment
         if ($from === false || !$this->holds($text, $from)) {
             // The end of the line has no blanks.
             $text = rtrim($text, self::BLANK . "\r");
-            $from = $this->at;
-            if (strlen($this->text) - $from !== strlen($text) || !$this->holds($text, $from)) {
+            $from = strlen($this->text) - strlen($text);
+            if ($from < $this->at || ($this->exact && $from > $this->at) || !$this->holds($text, $from)) {
                 return false;
             }
         }
