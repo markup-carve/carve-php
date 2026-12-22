@@ -7,9 +7,6 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
-use MarkupCarve\Carve\Extension\ExtensionDefinition;
-use MarkupCarve\Carve\Extension\ExtensionProvider;
-use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
@@ -121,6 +118,9 @@ final class ExtensionSource
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         $form = self::str($source, 'form');
         $keys = $state === null ? [] : $state->labels;
+        // C2-X-024: a transform reads the language too, which stands in the attribute block (C2-W-076).
+        $lang = isset($node['lang']) ? '{:' . self::str($node, 'lang') . '}' : '';
+        $text = $form === 'inline' ? $text . $lang : ($lang === '' ? $text : $lang . "\n" . $text);
         $probe = self::withDefinitions($text, $keys, $state) . self::abbreviationsOf($text, $state === null ? [] : $state->abbreviations);
         $state?->chargeRepair($path, 'extension-core', $probe);
         $core = self::parse($probe, [], $state);
@@ -128,7 +128,8 @@ final class ExtensionSource
         if ($claimed === null || !self::isClaimed($claimed, $source, $keys)) {
             return false;
         }
-        if (!self::owned($node, $extensions)) {
+        $registered = array_filter($extensions, static fn ($extension): bool => is_object($extension) || is_string($extension));
+        if (!(new RegisteredMatchers($registered))->has(self::str($node, 'name'))) {
             return true;
         }
         $state?->chargeRepair($path, 'extension-registered', $probe);
@@ -371,34 +372,7 @@ final class ExtensionSource
     }
 
     /**
-     * C2-X-049: only a writer with the matcher of the node's extension can test its source by the transform.
-     *
-     * @param array<string, mixed> $node
-     * @param array<mixed> $extensions Definitions, providers and catalog names.
-     *
-     * @return bool
-     */
-    private static function owned(array $node, array $extensions): bool
-    {
-        $name = self::str($node, 'name');
-        foreach ($extensions as $extension) {
-            $definitions = match (true) {
-                $extension instanceof ExtensionProvider => $extension->definitions(),
-                is_string($extension) => Standard::definitions($extension) ?? [],
-                default => [$extension],
-            };
-            foreach ($definitions as $definition) {
-                if ($definition instanceof ExtensionDefinition && $definition->name === $name && $definition->matcher !== null) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * The node without the attributes and the language, which the writer spells apart from the source form (C2-X-027).
+     * The node without the attributes, which the writer spells apart from the source form (C2-X-027).
      *
      * @param array<mixed> $node
      *
@@ -406,7 +380,7 @@ final class ExtensionSource
      */
     private static function bare(array $node): array
     {
-        unset($node['attrs'], $node['lang']);
+        unset($node['attrs']);
         $fallback = $node['fallback'] ?? null;
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         if (

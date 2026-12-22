@@ -440,7 +440,7 @@ enum Name: string
                 return $fence instanceof CodeBlock ? new BlockExtension(
                     children: [],
                     name: $name,
-                    fallback: [$fence],
+                    fallback: [$fence->withAttrs(null)->withLang(null)],
                     version: '1',
                     props: new JsonValue(json_encode(
                         ['body' => $claim->source->body],

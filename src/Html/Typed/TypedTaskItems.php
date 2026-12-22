@@ -33,8 +33,11 @@ use MarkupCarve\Carve\Html\TaskName;
  */
 final class TypedTaskItems
 {
+    private readonly TaskName $names;
+
     public function __construct(private TypedHtmlRenderer $r, private TypedInlineRenderer $inline, private AttrWriter $aw)
     {
+        $this->names = new TaskName($r->o);
     }
 
     /**
@@ -113,13 +116,13 @@ final class TypedTaskItems
             $title = $node instanceof Admonition || $node instanceof Div || $node instanceof Directive || $node instanceof CodeBlock
                 ? $node->title : null;
             if ($title !== null) {
-                $text = TaskName::trim($this->inline->plain->of($title));
+                $text = $this->names->trim($this->inline->plain->of($title));
                 if ($text !== '') {
                     $parts[] = $text;
                 }
             }
             if ($node instanceof SnippetUse && $node->mode === SnippetMode::Block) {
-                $text = TaskName::trim($this->text($node));
+                $text = $this->names->trim($this->text($node));
                 if ($text !== '') {
                     $parts[] = $text;
                 }
@@ -135,7 +138,7 @@ final class TypedTaskItems
                 default => null,
             };
             if ($inlines !== null) {
-                $text = TaskName::trim($this->inline->plain->of($inlines));
+                $text = $this->names->trim($this->inline->plain->of($inlines));
                 if ($text !== '') {
                     $parts[] = $text;
                 }

@@ -49,13 +49,13 @@ final class TaskName
             return false;
         }
 
-        return self::trim($text) === '';
+        return $this->trim($text) === '';
     }
 
     /**
      * The text without Unicode White_Space at its ends (C2-I-122); a U+FEFF inside the source is content (C2-B-165).
      */
-    public static function trim(string $text): string
+    public function trim(string $text): string
     {
         return preg_replace(['/\A' . self::WHITE_SPACE . '+/u', '/' . self::WHITE_SPACE . '+\z/u'], '', $text)
             ?? trim($text, " \t\n\v\f\r");
@@ -95,7 +95,7 @@ final class TaskName
                 $parts[] = $title;
             }
             if (in_array($node->type, ['paragraph', 'heading', 'definition_term', 'cell_paragraph', 'line', 'leaf_extension'], true)) {
-                $text = self::trim($this->written($node->children ?? []));
+                $text = $this->trim($this->written($node->children ?? []));
                 if ($text !== '') {
                     $parts[] = $text;
                 }
@@ -111,7 +111,7 @@ final class TaskName
 
     private function title(Node $node): string
     {
-        return self::trim($this->written($node->titleNodes()));
+        return $this->trim($this->written($node->titleNodes()));
     }
 
     /**

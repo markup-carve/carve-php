@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Extension\CodeCallouts;
 use MarkupCarve\Carve\Extension\Details;
 use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Extension\MathBlock;
+use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Extension\Wikilinks;
@@ -30,6 +31,7 @@ final class ClaimedLanguage8434Test extends TestCase
     {
         $math = MathBlock::bundle()->withoutRenderers()->definitions();
         $mermaid = FencedRender::mermaid()->withoutRenderers()->definitions();
+        $plantuml = Name::Plantuml->create()->withoutRenderers()->definitions();
         $wiki = Wikilinks::bundle()->withoutRenderers()->definitions();
         $details = Details::bundle()->withoutRenderers()->definitions();
         $spoiler = Spoiler::bundle()->withoutRenderers()->definitions();
@@ -47,6 +49,10 @@ final class ClaimedLanguage8434Test extends TestCase
             'diagram' => [
                 $mermaid, "{:fr}\n```mermaid\nx\n```\n^ c\n", '/children/0', 'fr',
                 "<figure lang=\"fr\">\n  <pre><code class=\"language-mermaid\">x\n</code></pre>\n  <figcaption>c</figcaption>\n</figure>",
+            ],
+            'plantuml' => [
+                $plantuml, "{.x :de}\n```puml\na\n```\n", '/children/0', 'de',
+                "<div class=\"x\" lang=\"de\">\n  <pre><code class=\"language-puml\">a\n</code></pre>\n</div>",
             ],
             'inline' => [$wiki, ":wiki[x]{:}\n", '/children/0/children/0', '', '<p><span lang="">x</span></p>'],
             'inline with a class' => [

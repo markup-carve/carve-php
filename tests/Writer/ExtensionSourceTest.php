@@ -4,9 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClosureTransform;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Test\Support\WriterGate;
@@ -256,6 +264,34 @@ final class ExtensionSourceTest extends TestCase
         $tree = self::doc([['type' => 'paragraph', 'children' => [$inline]]]);
         $tree['extensions'][0]['name'] = 'carve.wiki';
         $this->assertSame(['structure-unspellable'], Writer::writeWithDiagnostics($tree, null, ['extensions' => ['carve.wiki']])->codes());
+    }
+
+    /**
+     * C2-X-024, C2-X-049: a transform that declines a language claims no source beside one.
+     */
+    public function testTheClaimIsTestedWithTheLanguage(): void
+    {
+        $definition = new ExtensionDefinition(
+            'org.example.k',
+            '1',
+            [],
+            matcher: new Matcher(BlockExtensionForm::Fence, 'k'),
+            transform: new ClosureTransform(static function (Claim $claim): ?BlockExtension {
+                $fence = $claim->typedNode();
+
+                return $fence instanceof CodeBlock && $fence->lang === null
+                    ? new BlockExtension([], 'org.example.k', [$fence], '1') : null;
+            }),
+        );
+        $options = new Options(extensions: [$definition]);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("```k\nx\n```\n", $options)), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($tree);
+        $this->assertSame([], Writer::writeWithDiagnostics($tree, null, ['extensions' => [$definition]])->codes());
+        $tree['children'][0]['lang'] = 'de';
+        $this->assertSame(
+            ['structure-unspellable'],
+            Writer::writeWithDiagnostics($tree, null, ['extensions' => [$definition]])->codes(),
+        );
     }
 
     /**
