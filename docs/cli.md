@@ -40,7 +40,8 @@ lists for carve-php (C2-T-003): `render --to`, `--color`, `--xhtml` (`-x`) and `
 
 `--option` sets an option of the [library](api.md) by its name, as in `carve lint --option 'platforms=["github"]'`. It may
 be repeated; where a name is given twice, or once as its own flag, the last one wins. A name the library does not know and
-an option the command does not read are usage errors (C2-T-005). `migrate-ast` reads no option.
+an option the command does not read are usage errors (C2-T-005), and so are the options `extensions` and `renderers` next to
+`--extensions` or `--extension-options`. `migrate-ast` reads no option.
 
 `lint --llms` writes one summary of the findings of all files instead of one line per finding: the count, then per rule
 its clauses, a fix hint and up to eight `line:column` positions (C2-T-062). It does not change the exit status and

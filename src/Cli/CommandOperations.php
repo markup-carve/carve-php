@@ -49,7 +49,8 @@ trait CommandOperations
         if (!is_string($list) && !is_string($settings)) {
             return;
         }
-        $names = self::listedExtensions(is_string($list) ? $list : null, $parsed['options']);
+        self::assertNoNamedExtensions($parsed['options']);
+        $names = array_values(array_unique(self::extensionNames(is_string($list) ? $list : '[]')));
         $byName = is_string($settings) ? self::extensionSettings($settings, $names) : [];
         $parsed['options']['extensions'] = $names;
         if ($parsed['command'] !== 'render') {
@@ -75,18 +76,17 @@ trait CommandOperations
     }
 
     /**
-     * The names `--extensions` lists, else those of `--option extensions=`, which `--extension-options` configures too.
+     * `--extensions` and `--extension-options` build these options themselves, so a named one would be dropped.
      *
-     * @param string|null $list
      * @param array<string, mixed> $options
      *
-     * @return array<string>
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      */
-    private static function listedExtensions(?string $list, array $options): array
+    private static function assertNoNamedExtensions(array $options): void
     {
-        $list ??= (string)json_encode($options['extensions'] ?? []);
-
-        return array_values(array_unique(self::extensionNames($list)));
+        foreach (array_intersect(['extensions', 'renderers'], array_keys($options)) as $name) {
+            throw new UsageError('--option ' . $name . ' cannot be combined with --extensions or --extension-options');
+        }
     }
 
     /**
