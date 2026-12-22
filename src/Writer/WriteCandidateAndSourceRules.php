@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use LogicException;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Delete;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -652,12 +653,17 @@ trait WriteCandidateAndSourceRules
 
     /**
      * @param \MarkupCarve\Carve\Writer\State $w
-     * @param array<string, DecodedValue|\MarkupCarve\Carve\Writer\Check\AuthoredSlots> $options
+     * @param array<string, DecodedValue> $options
+     *
+     * @throws \LogicException
      */
     private function applyGroupOptions(State $w, array $options): void
     {
         $slots = $options['__authoredSlots'] ?? null;
-        $w->authoredSlots = $slots instanceof AuthoredSlots ? $slots : null;
+        if ($slots !== null && !$slots instanceof AuthoredSlots) {
+            throw new LogicException('Expected authored slots for the group rewrite.');
+        }
+        $w->authoredSlots = $slots;
         $forms = [];
         foreach (is_array($options['__checkForms'] ?? null) ? $options['__checkForms'] : [] as $path => $form) {
             if (is_string($path) && is_bool($form)) {

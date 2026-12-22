@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -43,6 +44,11 @@ final class AuthoredSlotsTest extends TestCase
             'lint sibling' => ["::: warning \"\\---->\"\na <i> b\n:::\n", "::: warning \"\\---->\"\na \\<i> b\n:::\n"],
             'final comment' => ["| \\----> |\n^ \\----> %% hi \t \n", "| \\----> |\n^ \\----> %% hi\n"],
             'indent' => ["| \\----> |\n^ \\---->\n     x\n", "| \\----> |\n^ \\---->\n  x\n"],
+            'cell break' => ["| \\---->\\  |\n", "| \\---->\\  |\n"],
+            'title break' => ["::: warning \"\\---->\\ \"\n|a|\n:::\n", "::: warning \"\\---->\\ \"\n| a |\n:::\n"],
+            'label break' => ["::a[\\---->\\ ]\n", "::a[\\---->\\ ]\n"],
+            'caption after comment' => ["```\nx\n```\n%% x\n^ \\---->\n", "```\nx\n```\n%% x\n^ \\---->\n"],
+            'attribute before comment' => ["{.foo}\n%% abc\n|a|\n^ \\---->\n", "%% abc\n\n{.foo}\n| a |\n^ \\---->\n"],
             'many lines' => [$wide, str_replace('|a|', '| a |', $wide)],
         ];
     }
@@ -75,5 +81,12 @@ final class AuthoredSlotsTest extends TestCase
     {
         $source = "| \\----> |\n| abcdef |\n";
         $this->assertSame($source, Carve::format($source, Opts::of(['alignTables' => true])));
+    }
+
+    public function testClaimedFence(): void
+    {
+        $source = "```mermaid\nx\n```\n^ \\---->\n";
+        $options = Opts::of(['extensions' => [FencedRender::mermaid()]]);
+        $this->assertSame($source, Carve::format($source, $options));
     }
 }

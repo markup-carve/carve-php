@@ -424,7 +424,7 @@ trait WriteLocalAndUnspelledRepair
                 $planWhy,
             );
             $groupNodes = array_slice($nodes, $first, $last - $first + 1);
-            $span = [$blockSpans["/children/{$first}"][0] ?? null, $blockSpans["/children/{$last}"][1] ?? null];
+            $span = $this->authoredExtent($blockSpans, $first, $last);
             // The whole-document write already guarded line one against frontmatter and a leading BOM.
             $guarded = !$written && $start === 1 && $bare[0] === "\n";
             $authoredLines = $this->passGroup(

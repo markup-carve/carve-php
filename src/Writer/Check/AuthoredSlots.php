@@ -49,14 +49,19 @@ final class AuthoredSlots
                     continue;
                 }
             }
-            if (str_contains($slice, "\n")) {
-                $slice = $this->trimComments($slice, $before);
-            }
-            if ($last->kind === NodeType::Comment || $last->isBreak()) {
-                $slice = rtrim($slice, " \t");
-            }
-            $this->content[$path] = $slice;
+            $this->content[$path] = $this->terminal($this->trimComments($slice, $before), $last, $host, $path);
         }
+    }
+
+    private function terminal(string $slice, Node $last, Node $host, string $path): string
+    {
+        if ($last->kind !== NodeType::Comment && !$last->isBreak()) {
+            return $slice;
+        }
+        $closed = $host->kind === NodeType::LeafExtension || $host->kind === NodeType::CellParagraph
+            || str_ends_with($path, '/title');
+
+        return rtrim($slice, " \t") . ($closed && $last->kind === NodeType::HardBreak ? ' ' : '');
     }
 
     /**
@@ -67,6 +72,9 @@ final class AuthoredSlots
      */
     private function trimComments(string $slice, array $nodes): string
     {
+        if (!str_contains($slice, "\n")) {
+            return $slice;
+        }
         $lines = explode("\n", $slice);
         foreach ($nodes as $node) {
             if ($node->kind === NodeType::Comment && $node->string('form') === 'line') {
@@ -83,13 +91,14 @@ final class AuthoredSlots
     /**
      * @return \Generator<string, array{\MarkupCarve\Carve\Writer\Check\Node, Inlines, list<\MarkupCarve\Carve\Writer\Check\Node>, Inlines}>
      */
-    private function pairs(Node $from, Node $to, Node $expected, string $path): Generator
+    private function pairs(Node $from, ?Node $to, Node $expected, string $path): Generator
     {
-        if ($from->kind !== $expected->kind || $to->kind !== $expected->kind) {
+        if ($from->kind !== $expected->kind) {
             return;
         }
         $slots = new KindSlots();
-        $lists = $slots->inlineLists($to);
+        $to = $to?->kind === $expected->kind ? $to : null;
+        $lists = $to === null ? [] : $slots->inlineLists($to);
         $wanted = $slots->inlineLists($expected);
         foreach ($slots->inlineLists($from) as $index => $before) {
             if ($before === [] || empty($wanted[$index])) {
@@ -103,19 +112,36 @@ final class AuthoredSlots
             yield $path . $key => [$from, $before, $lists[$index] ?? [], $wanted[$index]];
         }
         if (!Compare::isInlineParent($expected)) {
-            $children = $to->children();
-            $targets = $expected->children();
-            foreach ($from->children() as $index => $child) {
-                if (isset($children[$index], $targets[$index])) {
-                    yield from $this->pairs($child, $children[$index], $targets[$index], $path . '/children/' . $index);
-                }
-            }
+            yield from $this->childPairs($from, $to, $expected, $path);
         }
         $caption = $slots->caption($from);
-        $read = $slots->caption($to);
         $target = $slots->caption($expected);
-        if ($caption !== null && $read !== null && $target !== null) {
-            yield from $this->pairs($caption, $read, $target, $path . '/caption');
+        if ($caption !== null && $target !== null) {
+            $read = $to === null ? null : $slots->caption($to);
+            $suffix = $expected->kind === NodeType::BlockExtension ? '/fallback/0/caption' : '/caption';
+
+            yield from $this->pairs($caption, $read, $target, $path . $suffix);
+        }
+    }
+
+    /**
+     * Attribute lines can extend a host's slice across comments already emitted by another group.
+     *
+     * @return \Generator<string, array{\MarkupCarve\Carve\Writer\Check\Node, Inlines, list<\MarkupCarve\Carve\Writer\Check\Node>, Inlines}>
+     */
+    private function childPairs(Node $from, ?Node $to, Node $expected, string $path): Generator
+    {
+        $children = $from->children();
+        $written = $to?->children() ?? [];
+        $at = 0;
+        foreach ($expected->children() as $index => $target) {
+            while ($target->kind !== NodeType::Comment && ($children[$at]->kind ?? null) === NodeType::Comment) {
+                $at++;
+            }
+            if (isset($children[$at])) {
+                yield from $this->pairs($children[$at], $written[$index] ?? null, $target, $path . '/children/' . $index);
+            }
+            $at++;
         }
     }
 
