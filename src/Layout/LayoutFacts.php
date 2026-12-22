@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Layout;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
-use MarkupCarve\Carve\Block\JoinedText;
 use WeakMap;
 
 /**
@@ -31,11 +30,8 @@ final class LayoutFacts
      */
     private WeakMap $unplaced;
 
-    public readonly JoinedText $joinedText;
-
     public function __construct()
     {
-        $this->joinedText = new JoinedText();
         $this->unplaced = new WeakMap();
     }
 
@@ -46,6 +42,16 @@ final class LayoutFacts
     public function addUnplaced(Node $node, array $facts): void
     {
         $this->unplaced[$node] = $facts;
+    }
+
+    /**
+     * A copy of a node without a position keeps its facts.
+     */
+    public function replaced(Node $before, Node $after): void
+    {
+        if (isset($this->unplaced[$before])) {
+            $this->unplaced[$after] = $this->unplaced[$before];
+        }
     }
 
     /**

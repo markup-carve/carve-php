@@ -35,6 +35,7 @@ use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\LintResult;
 use MarkupCarve\Carve\Option\LintRule;
@@ -115,6 +116,7 @@ final class Linter
         ]);
         $context = new Context($source, [], $catalog);
         $context->writerRangesOnly = true;
+        $context->joinedText = TypedSources::origin($tree)?->joinedText;
         self::measureRoot($tree, $context);
         $ignored = [];
         foreach ($context->layout->nodes() as $path => $node) {

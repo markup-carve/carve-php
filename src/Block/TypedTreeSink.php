@@ -116,6 +116,8 @@ final class TypedTreeSink implements Sink
      */
     public array $ownAbbreviations = [];
 
+    public readonly ?TypedPositions $positions;
+
     /**
      * @param string $source
      * @param bool $positions
@@ -157,15 +159,19 @@ final class TypedTreeSink implements Sink
         if ($positions) {
             $this->claimScope = null;
         }
-        $scoped = $this->claimScope === null ? null : new TypedPositions($source, scope: $this->claimScope);
+        $this->positions = match (true) {
+            $included?->positions !== null => $included->positions,
+            $this->claimScope !== null => new TypedPositions($source, scope: $this->claimScope),
+            $positions => new TypedPositions($source, texts: $textPositions),
+            default => null,
+        };
         $this->leaves = new TypedLeafFactory(
             $source,
-            $positions || $scoped !== null,
+            $positions || $this->claimScope !== null,
             $this->findings,
             $layout,
             $ownLines,
-            $included->positions ?? $scoped,
-            $textPositions,
+            $this->positions,
         );
     }
 

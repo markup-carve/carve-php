@@ -385,7 +385,7 @@ final class DataModel
             }
             $type = $item->type;
             if ($item->startLine === 0 && $item->node instanceof TableRow) {
-                $holders = $this->withJoinedRow($item, $holders);
+                $this->holdJoinedRow($item, $holders);
             }
             if ($item->startLine === 0 || !isset(self::LEAVES[$type])) {
                 continue;
@@ -403,14 +403,12 @@ final class DataModel
      *
      * @param \MarkupCarve\Carve\Lint\WalkedNode $item
      * @param array<int, array{string, string, \MarkupCarve\Carve\Lint\WalkedNode}|null> $holders
-     *
-     * @return array<int, array{string, string, \MarkupCarve\Carve\Lint\WalkedNode}|null>
      */
-    private function withJoinedRow(WalkedNode $item, array $holders): array
+    private function holdJoinedRow(WalkedNode $item, array &$holders): void
     {
         $span = $this->joinedRowSpan($item->path);
         if ($span === null) {
-            return $holders;
+            return;
         }
         [$start, $end, $first, $last] = $span;
         $row = new WalkedNode($item->node, $item->path, $item->parent, $item->index, $item->type, $start, $end, $first, $last);
@@ -419,8 +417,6 @@ final class DataModel
                 $holders[$n - 1] = [$item->path, $item->type, $row];
             }
         }
-
-        return $holders;
     }
 
     /**

@@ -42,6 +42,11 @@ final class JoinedCellLintTest extends TestCase
                 [['markdown-strong-double-star', $cell, 9, 14]],
                 "| x |\n+ y |\n+ \\*\\*x** |\n",
             ],
+            'a tag in a header row of a body' => [
+                "{body-rows=1 body-header-rows=1}\n|<x>|\n+y|\n|z|",
+                [['bare-html-tag', $row, 34, 37]],
+                "{body-rows=1 body-header-rows=1}\n| \\<x> |\n+ y |\n| z |\n",
+            ],
             'a pair split over two pieces is none' => ["|**x|\n+x**|", [], "| **x |\n+ x** |\n"],
             'a tag in a quoted row' => [
                 "> |<x>|\n> +x|",
@@ -70,6 +75,13 @@ final class JoinedCellLintTest extends TestCase
         self::assertSame($formatted, Carve::format($source));
         self::assertSame($formatted, Carve::format($formatted));
         self::assertSame([], Carve::lint($formatted));
+    }
+
+    public function testAnEmphasisMarkerBeforeAttributesReadsAsInAnOrdinaryRow(): void
+    {
+        self::assertSame(self::entries(Carve::lint('|~{v}|')), self::entries(Carve::lint("|~{v}|\n+x|")));
+        self::assertSame("| \\~{v} |\n+ x |\n", Carve::format("|~{v}|\n+x|"));
+        self::assertSame("| \\~{v} |\n+ x |\n", Carve::format("| \\~{v} |\n+ x |\n"));
     }
 
     public function testTheRowOfADelimitedTableIsNoJoinedRow(): void

@@ -29,8 +29,8 @@ final readonly class ParseOrigin
      *   positions (C2-H-062).
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs its heading ids
      *   resolved with, those of the render it was parsed for.
-     * @param \MarkupCarve\Carve\Block\JoinedText|null $joinedText The pieces of the joined table texts of a parse with a
-     *   source layout.
+     * @param \MarkupCarve\Carve\Block\JoinedText|null $joinedText The pieces of the joined table texts of a parse with
+     *   positions.
      */
     public function __construct(
         public ?string $source,

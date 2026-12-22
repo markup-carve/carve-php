@@ -380,6 +380,7 @@ final class TypedTableFactory
         foreach ($row->children as $cell) {
             if ($cell instanceof ClosedCell && $cell->span === null) {
                 $header = $cell->withHeader(true);
+                $this->layout?->replaced($cell, $header);
                 if ($cell->attrs?->id !== null) {
                     $this->findings?->replaced($cell, $header);
                 }
@@ -392,6 +393,7 @@ final class TypedTableFactory
         if ($row->attrs?->id !== null) {
             $this->findings?->replaced($row, $closed);
         }
+        $this->layout?->replaced($row, $closed);
         if (isset($this->joinedRowRanges[spl_object_id($row)])) {
             $this->joinedRowRanges[spl_object_id($closed)] = $this->joinedRowRanges[spl_object_id($row)];
         }
@@ -636,8 +638,9 @@ final class TypedTableFactory
                     $this->positions->local($node->pos->endOffset),
                 ) : null;
         $children[$last] = $prior->withValue($prior->value . $node->value)->withPos($position);
-        if ($position === null) {
-            $this->layout?->joinedText->join($children[$last], $prior, $node);
+        if ($position === null && $this->positions !== null) {
+            $this->positions->joinedText ??= new JoinedText();
+            $this->positions->joinedText->join($children[$last], $prior, $node);
         }
     }
 

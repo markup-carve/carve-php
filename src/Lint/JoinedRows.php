@@ -24,9 +24,10 @@ final class JoinedRows
         if ($table->pos === null || !in_array(false, $rows, true)) {
             return [];
         }
+        $paths = array_keys($rows);
         $spans = [];
         foreach ($this->written($source, $table->pos->startOffset, $table->pos->endOffset) as $at => [$start, $end]) {
-            $row = array_keys($rows)[$at] ?? null;
+            $row = $paths[$at] ?? null;
             if ($row !== null && !$rows[$row]) {
                 $spans[$row] = ['startOffset' => $start, 'endOffset' => $end];
             }

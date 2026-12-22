@@ -227,7 +227,7 @@ final readonly class TypedParse
             }
         }
         [$entries, $suppressed] = Cap::apply($entries, $this->options, false);
-        $this->remember($doc, $positions ? $source : null, $snippets, $expander, $claimed !== null, $ownLines, $layout);
+        $this->remember($doc, $positions ? $source : null, $snippets, $expander, $claimed !== null, $ownLines, $sink);
 
         return new ParseResult($doc, $entries, $suppressed);
     }
@@ -239,7 +239,7 @@ final readonly class TypedParse
         ?TypedExpander $expander,
         bool $claimed,
         ?OwnLines $ownLines,
-        ?LayoutFacts $layout,
+        TypedTreeSink $sink,
     ): void {
         TypedSources::remember(
             $doc,
@@ -251,7 +251,7 @@ final readonly class TypedParse
             $claimed ? [] : null,
             $source === null ? null : $ownLines,
             $this->renderQuotes,
-            $layout?->joinedText,
+            $sink->positions?->joinedText,
         );
     }
 

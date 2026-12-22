@@ -75,6 +75,8 @@ final class TypedPositions
 
     private int $lineTo;
 
+    public ?JoinedText $joinedText = null;
+
     /**
      * @param string $source The whole file the offsets count in.
      * @param int $delta Added to every offset: where the parsed text starts in `$source` (an include selection, a BOM).
