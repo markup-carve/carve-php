@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
-use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -70,72 +68,6 @@ final class NodeRulesB
     ];
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     * @param string $path
-     * @param \MarkupCarve\Carve\Lint\Context $c
-     *
-     * @return void
-     */
-    public static function commentInLabel(Node $node, string $path, Context $c): void
-    {
-        $pos = Support::pos($node);
-        if (!$node instanceof Comment || $node->form !== CommentForm::Line || $pos === null) {
-            return;
-        }
-        $parent = Support::parent($path);
-        if ($parent !== null && ($c->nodeTypes[$parent] ?? null) === 'inline_footnote') {
-            return;
-        }
-        $line = $c->lines[$pos->startLine - 1] ?? null;
-        $range = Support::bounds($node);
-        if ($line === null || $range === null) {
-            return;
-        }
-        // C2-I-076 and C2-I-077 require an unescaped closer in the comment itself.
-        $comment = $range[0] - $line->start;
-        $at = $comment;
-        while (($at = strpos($line->text, ']', $at)) !== false) {
-            if (!self::escaped($line->text, $at)) {
-                if (self::inReferenceLabel($line->text, $comment)) {
-                    $c->report('comment-in-reference-label', $range[0], $range[1], $path);
-                }
-
-                return;
-            }
-            $at++;
-        }
-    }
-
-    /**
-     * Track whether each unmatched bracket opens an inline note. Only an ordinary
-     * pair can introduce a full reference, and notes cannot nest (C2-I-072, C2-I-087).
-     */
-    private static function inReferenceLabel(string $line, int $comment): bool
-    {
-        $notes = [];
-        $pairEnd = -1;
-        $full = $footnote = false;
-        for ($at = 0; $at < $comment; $at++) {
-            $at += strcspn($line, '[]', $at, $comment - $at);
-            if ($at === $comment || self::escaped($line, $at)) {
-                continue;
-            }
-            if ($line[$at] === ']') {
-                $pairEnd = array_pop($notes) === false ? $at : -1;
-                $full = $footnote = false;
-
-                continue;
-            }
-            $note = $at > 0 && $line[$at - 1] === '^' && !self::escaped($line, $at - 1);
-            $notes[] = $note;
-            $full = $pairEnd >= 0 && $pairEnd === $at - 1;
-            $footnote = $line[$at + 1] === '^';
-        }
-
-        return $full || ($footnote && !in_array(true, $notes, true));
-    }
-
-    /**
      * C2-I-059: a braced opener left as text in a bare strong or emphasis, reported when a braced closer of its mark in
      * the same content would pair with it. A port of the carve-js scan (`lint/structure.ts`).
      *
@@ -171,24 +103,6 @@ final class NodeRulesB
         foreach ($c->closerStarts[$leaf][$path] ?? [] as $at) {
             $c->report('braced-span-opener-as-text', $at, $at + 2, $path);
         }
-    }
-
-    /**
-     * Whether an odd run of backslashes stands right before a byte.
-     *
-     * @param string $text
-     * @param int $at
-     *
-     * @return bool
-     */
-    private static function escaped(string $text, int $at): bool
-    {
-        $escapes = 0;
-        while ($at - 1 - $escapes >= 0 && $text[$at - 1 - $escapes] === '\\') {
-            $escapes++;
-        }
-
-        return $escapes % 2 === 1;
     }
 
     /**
@@ -354,7 +268,7 @@ final class NodeRulesB
     {
         $memo = new AttributeMemo();
         for ($at = $range[0]; $at + 1 < $range[1]; $at++) {
-            if ($source[$at] !== '{' || self::escaped($source, $at)) {
+            if ($source[$at] !== '{' || Support::escaped($source, $at)) {
                 continue;
             }
             // C2-I-043: a valid attribute block at a brace comes before a braced opener.
@@ -388,7 +302,7 @@ final class NodeRulesB
         [$from, $end] = $range;
         $memo = new AttributeMemo();
         for ($at = $from; $at < $end; $at++) {
-            if ($source[$at] !== '{' || self::escaped($source, $at)) {
+            if ($source[$at] !== '{' || Support::escaped($source, $at)) {
                 continue;
             }
             $after = self::attributeBlockEnd($source, $at, $end, $memo);

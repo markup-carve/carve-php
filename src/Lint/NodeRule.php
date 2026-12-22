@@ -47,11 +47,19 @@ enum NodeRule: string
             self::SubstitutionArrow => ['strike'],
             self::BidiControl => ['text', 'code', 'code_block', 'math'],
             self::PlatformIssue, self::PlatformMention => PlatformRules::NODES,
-            self::CommentInLabel => ['comment'],
+            self::CommentInLabel => LabelComments::NODES,
             self::BracedSpanAsText => ['text'],
             self::NonDescriptiveLink => ['link'],
             self::DeprecatedSemanticName => [NodeType::InlineExtension->value],
         };
+    }
+
+    /**
+     * Whether the rule runs on the source of a lint: its options turn it on and the source could hold a finding.
+     */
+    public function runs(Context $c): bool
+    {
+        return $c->active($this->value) && ($this !== self::CommentInLabel || $c->labelComments()->possible());
     }
 
     public function check(Node $node, string $path, Context $c): void
@@ -61,10 +69,17 @@ enum NodeRule: string
             self::BidiControl => NodeRulesA::bidiControl($node, $path, $c),
             self::PlatformIssue => PlatformRules::issue($node, $path, $c),
             self::PlatformMention => PlatformRules::mention($node, $path, $c),
-            self::CommentInLabel => NodeRulesB::commentInLabel($node, $path, $c),
+            self::CommentInLabel => $this->commentInLabel($node, $path, $c),
             self::BracedSpanAsText => NodeRulesB::bracedSpanAsText($node, $path, $c),
             self::NonDescriptiveLink => NodeRulesB::nonDescriptiveLink($node, $path, $c),
             self::DeprecatedSemanticName => (new SemanticNameForm())->check($node, $path, $c),
         };
+    }
+
+    private function commentInLabel(Node $node, string $path, Context $c): void
+    {
+        if ($c->labelComments()->interrupts($node)) {
+            Support::reportNode($this->value, $node, $path, $c);
+        }
     }
 }

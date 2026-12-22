@@ -18,6 +18,19 @@ use Normalizer;
 final class Support
 {
     /**
+     * Whether an odd run of backslashes stands right before a byte.
+     */
+    public static function escaped(string $text, int $at): bool
+    {
+        $slashes = 0;
+        while ($at > $slashes && $text[$at - 1 - $slashes] === '\\') {
+            $slashes++;
+        }
+
+        return $slashes % 2 === 1;
+    }
+
+    /**
      * The byte range of a node, or null when it has no position.
      *
      * @return array{0: int, 1: int}|null
