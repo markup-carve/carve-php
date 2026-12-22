@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use Closure;
 use Generator;
+use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * C2-W-088. Copy changed inline ranges into the written group, retaining its markers and canonical siblings.
@@ -17,7 +19,11 @@ final class AuthoredSlots
 {
     private readonly KindSlots $slots;
 
-    public function __construct(private readonly WriterState $w)
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param \Closure(string): string $trimLine
+     */
+    public function __construct(private readonly WriterState $w, private readonly Closure $trimLine)
     {
         $this->slots = new KindSlots();
     }
@@ -41,9 +47,11 @@ final class AuthoredSlots
                 continue;
             }
             $slice = substr($source, $start, $end - $start);
-            // Container prefixes inside multiline atoms need the block fallback's prefix handling.
-            if (str_contains($slice, "\n") && substr_count($slice, "\n") !== $this->breakCount($before)) {
-                continue;
+            if (str_contains($slice, "\n")) {
+                $slice = $this->multiline($slice, $before);
+                if ($slice === null) {
+                    continue;
+                }
             }
             $out .= substr($written, $cursor, $left - $cursor) . $slice;
             $previous = $end;
@@ -54,18 +62,34 @@ final class AuthoredSlots
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * Leave multiline braced comments to block recovery, which rebuilds their container prefixes.
+     * A trailing backslash inside a line comment never escapes the following blank.
+     *
+     * @param string $slice
+     * @param non-empty-list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      */
-    private function breakCount(array $nodes): int
+    private function multiline(string $slice, array $nodes): ?string
     {
-        $breaks = 0;
-        foreach ($nodes as $node) {
-            if ($node->isBreak()) {
-                $breaks++;
+        $lines = explode("\n", $slice);
+        $pending = $nodes;
+        while (($node = array_pop($pending)) !== null) {
+            if ($node->kind === NodeType::Comment) {
+                if (str_contains($node->value ?? '', "\n")) {
+                    return null;
+                }
+                $index = $node->line - $nodes[0]->line;
+                if ($node->string('form') === 'line' && isset($lines[$index])) {
+                    $lines[$index] = rtrim($lines[$index], " \t");
+                }
             }
+            array_push($pending, ...$node->children());
         }
 
-        return $breaks;
+        for ($i = 0, $last = count($lines) - 1; $i < $last; $i++) {
+            $lines[$i] = ($this->trimLine)($lines[$i]);
+        }
+
+        return implode("\n", $lines);
     }
 
     /**
@@ -79,6 +103,9 @@ final class AuthoredSlots
         $lists = $this->slots->inlineLists($to);
         foreach ($this->slots->inlineLists($from) as $index => $before) {
             $after = $lists[$index] ?? [];
+            if ($from->kind === NodeType::CellParagraph && (!$this->oneRow($before) || !$this->oneRow($after))) {
+                continue;
+            }
             if ($before !== [] && $after !== [] && !$this->w->roundState()->groupEqual($before, $after)) {
                 yield [$before, $after];
             }
@@ -96,5 +123,21 @@ final class AuthoredSlots
         if ($caption !== null && $target !== null) {
             yield from $this->pairs($caption, $target);
         }
+    }
+
+    /**
+     * Separate cell fragments can enclose other cells' bytes.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     */
+    private function oneRow(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node->start === null || $node->line !== $nodes[0]->line) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

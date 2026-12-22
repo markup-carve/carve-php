@@ -525,7 +525,8 @@ trait WriteLocalAndUnspelledRepair
         if (preg_match('/\r[ \t]*(?:\n|$)/', $text) === 1) {
             return null;
         }
-        $candidate = (new AuthoredSlots($w))->restore($text, implode("\n", $w->lines) . "\n");
+        $slots = new AuthoredSlots($w, fn (string $line): string => $this->authoredLine($line, null));
+        $candidate = $slots->restore($text, implode("\n", $w->lines) . "\n");
         if ($candidate !== null) {
             $parsed = Compare::parseChunk($w, ($first ? '' : "\n") . $candidate);
             if ($w->roundState()->groupEqual($group, $parsed->children())) {

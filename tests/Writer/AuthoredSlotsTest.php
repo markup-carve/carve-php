@@ -34,6 +34,9 @@ final class AuthoredSlotsTest extends TestCase
                 "::: warning \"\\---->\"\r\n|a|\r\n^ \\====>\r\n:::\r\n",
                 "::: warning \"\\---->\"\n| a |\n^ \\====>\n:::\n",
             ],
+            'multiline emphasis' => ["|a|\n^ \\----> *foo\n  | abc*\n", "| a |\n^ \\----> *foo\n  | abc*\n"],
+            'comment before a break' => ["|a|\n^ \\----> %% x\\   \n  b\n", "| a |\n^ \\----> %% x\\\n  b\n"],
+            'soft break' => ["|a|\n^ \\---->  \n  x\n", "| a |\n^ \\---->\n  x\n"],
             'many lines' => [$wide, str_replace('|a|', '| a |', $wide)],
         ];
     }
