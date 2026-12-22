@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -180,6 +182,16 @@ final class State
      * @var array<string, true> C2-W-094: the keys the document defines as link references.
      */
     public array $labels = [];
+
+    /**
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition>
+     */
+    private array $extensionDefinitions = [];
+
+    /**
+     * @var array<string, string>
+     */
+    private array $definitionLines = [];
 
     /**
      * @var array<string, true> Paths of fences written without their closer (C2-W-123).
@@ -548,5 +560,27 @@ final class State
             // C2-W-059, C2-B-138: a comment-only line stands at the column of the leaf that holds it.
             $this->emit($at === 0 || str_starts_with($line, Shape::LINE_COMMENT) ? $prefix : $prefix . $indent, $line);
         }
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     */
+    public function rememberExtensionDefinitions(array $children): void
+    {
+        foreach ($children as $child) {
+            if ($child instanceof LinkReferenceDefinition) {
+                $this->extensionDefinitions[$child->key] ??= $child;
+            }
+        }
+    }
+
+    public function definitionLine(string $key): ?string
+    {
+        $definition = $this->extensionDefinitions[$key] ?? null;
+        if ($definition === null) {
+            return null;
+        }
+
+        return $this->definitionLines[$key] ??= Writer::writeWithDiagnostics(new Document([$definition]))->source;
     }
 }

@@ -45,7 +45,7 @@ final class ExtensionSource
         $end = (int)strpos($written, "\n");
         $body = substr($written, $end + 1, -$run - 1);
 
-        return [substr($written, $run + 2, $end - $run - 3), $body === "\n" ? '' : $body];
+        return [$end > $run ? substr($written, $run + 2, $end - $run - 3) : '', $body === "\n" ? '' : $body];
     }
 
     /**
@@ -118,7 +118,7 @@ final class ExtensionSource
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         $form = self::str($source, 'form');
         $keys = $state === null ? [] : $state->labels;
-        $probe = self::withDefinitions($text, $keys) . self::abbreviationsOf($text, $state === null ? [] : $state->abbreviations);
+        $probe = self::withDefinitions($text, $keys, $state) . self::abbreviationsOf($text, $state === null ? [] : $state->abbreviations);
         $state?->chargeRepair($path, 'extension-core', $probe);
         $core = self::parse($probe, [], $state);
         $claimed = $form === 'inline' ? self::onlyInline($core) : self::only($core);
@@ -153,7 +153,7 @@ final class ExtensionSource
                 && ($node['value'] ?? '') === $body,
             'div' => self::divName($node) === $name && self::isCanonicalDiv($node, self::str($source, 'title'), $body, $keys),
             'inline' => ($node['type'] ?? null) === NodeType::InlineExtension && ($node['name'] ?? '') === $name
-                && self::inlineBody($name, $children) === $body,
+                && self::inlineBody($name, $children, $keys) === $body,
             'leaf' => ($node['type'] ?? null) === NodeType::LeafExtension && ($node['name'] ?? '') === $name
                 && self::leafBody($name, $children) === $body,
             default => false,
@@ -174,7 +174,9 @@ final class ExtensionSource
     {
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
         if ($title === '' || self::isPlainTitle($title)) {
-            return Writer::writeBlocks($children, ['linkKeys' => $keys]) === $body;
+            $core = ['type' => NodeType::Div, 'children' => $children];
+
+            return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys]))[1] === $body;
         }
         $core = ['type' => NodeType::Div, 'title' => $node['title'] ?? [], 'children' => $children];
 
@@ -203,14 +205,17 @@ final class ExtensionSource
      *
      * @param string $name
      * @param array<mixed> $children
+     * @param array<string, true> $keys
      *
      * @return string
      */
-    private static function inlineBody(string $name, array $children): string
+    private static function inlineBody(string $name, array $children, array $keys): string
     {
         $core = ['type' => NodeType::InlineExtension, 'name' => $name, 'children' => $children];
 
-        return substr(rtrim(Writer::writeBlocks([['type' => NodeType::Paragraph, 'children' => [$core]]]), "\n"), strlen($name) + 2, -1);
+        $written = Writer::writeBlocks([['type' => NodeType::Paragraph, 'children' => [$core]]], ['linkKeys' => $keys]);
+
+        return substr(rtrim($written, "\n"), strlen($name) + 2, -1);
     }
 
     /**
@@ -261,27 +266,47 @@ final class ExtensionSource
      *
      * @param string $text
      * @param array<string, true> $keys
+     * @param \MarkupCarve\Carve\Writer\State|null $state
      *
      * @return string
      */
-    private static function withDefinitions(string $text, array $keys): string
+    private static function withDefinitions(string $text, array $keys, ?State $state): string
     {
         if ($keys === [] || !str_contains($text, Atom::OPEN)) {
             return $text;
         }
-        preg_match_all('/\[([^\]]+)\]/', $text, $matches);
-        $possible = [];
-        foreach ($matches[1] as $label) {
-            $possible[Chars::fold($label)] = true;
+        $needed = [];
+        $start = null;
+        $length = strlen($text);
+        for ($at = 0; $at < $length; $at++) {
+            $quoted = $text[$at] === Atom::ESCAPE;
+            if ($quoted && ++$at === $length) {
+                break;
+            }
+            if ($text[$at] === Atom::OPEN && (!$quoted || $start === null)) {
+                $start = $at + 1;
+            } elseif (!$quoted && $text[$at] === Atom::CLOSE && $start !== null) {
+                $key = Chars::fold(substr($text, $start, $at - $start));
+                if (isset($keys[$key])) {
+                    $needed[$key] = true;
+                }
+                $start = null;
+            }
         }
-        // A quoted closing bracket can extend a key past the first closer.
-        $needed = str_contains($text, '\\]') ? $keys : array_intersect_key($keys, $possible);
+        // Literal brackets also need the key that keeps them escaped in the canonical spelling.
+        preg_match_all('/\[([^\[\]]+)\]/', $text, $matches);
+        foreach ($matches[1] as $label) {
+            $key = Chars::fold(rtrim($label, Atom::ESCAPE));
+            if (isset($keys[$key])) {
+                $needed[$key] = true;
+            }
+        }
         if ($needed === []) {
             return $text;
         }
         $text .= "\n";
         foreach (array_keys($needed) as $key) {
-            $text .= "\n[" . $key . "]: /\n";
+            $text .= "\n" . ($state?->definitionLine((string)$key) ?? Atom::OPEN . $key . "]: /\n");
         }
 
         return $text;

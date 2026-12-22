@@ -476,7 +476,7 @@ trait BlocksRules5
             $last++;
             $this->comment($next, $path . '/' . $last, $prefix);
         }
-        $this->caption($this->writtenCaption($node), $path . '/' . $at . '/caption', $prefix);
+        $this->extensionCaption($node, $path . '/' . $at, $prefix);
 
         return $last;
     }
