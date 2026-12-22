@@ -437,8 +437,21 @@ trait CompareRules1
             }
             $node = $first;
         }
+        if ($node === $root) {
+            return $this->escapeLeadingOpener([$node]);
+        }
+        $id = spl_object_id($node);
+        // Comparison and opener lines both report the line: the backslash of the first report already repairs it.
+        if (isset($this->c->ownEscapes[$id])) {
+            return true;
+        }
+        if (!$this->escapeLeadingOpener([$node])) {
+            return false;
+        }
+        // C2-W-088: a construct on the opener of a tree node is that node, so its repair gives no kind.
+        $this->c->ownEscapes[$id] = $this->c->lineEscapes[$id];
 
-        return $this->escapeLeadingOpener([$node]);
+        return true;
     }
 
     /**
