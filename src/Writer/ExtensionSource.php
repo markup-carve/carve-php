@@ -96,7 +96,7 @@ final class ExtensionSource
             $cacheKey = '';
         }
 
-        $result = self::checkReadBack($fields, $text, $extensions, $state, $path);
+        $result = self::checkReadBack($fields, $text, BraceBlock::of($node), $extensions, $state, $path);
         if ($cacheKey !== '') {
             $state->rememberExtensionReadBack($cacheKey, $result);
         }
@@ -107,21 +107,26 @@ final class ExtensionSource
     /**
      * @param array<string, mixed> $node The array form of the node.
      * @param string $text
+     * @param string $block The attribute block of the node, which the text of a leaf holds already.
      * @param array<mixed> $extensions
      * @param \MarkupCarve\Carve\Writer\State|null $state
      * @param string $path
      *
      * @return bool
      */
-    private static function checkReadBack(array $node, string $text, array $extensions, ?State $state, string $path): bool
-    {
+    private static function checkReadBack(
+        array $node,
+        string $text,
+        string $block,
+        array $extensions,
+        ?State $state,
+        string $path,
+    ): bool {
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         $form = self::str($source, 'form');
         $keys = $state === null ? [] : $state->labels;
-        // C2-X-024: a transform reads the language too, which stands in the attribute block (C2-W-076).
-        $lang = isset($node['lang']) ? '{:' . self::str($node, 'lang') . '}' : '';
-        $text = $form === 'inline' ? $text . $lang : ($lang === '' ? $text : $lang . "\n" . $text);
-        $probe = self::withDefinitions($text, $keys, $state) . self::abbreviationsOf($text, $state === null ? [] : $state->abbreviations);
+        $defined = self::abbreviationsOf($text, $state === null ? [] : $state->abbreviations);
+        $probe = self::withDefinitions($text, $keys, $state) . $defined;
         $state?->chargeRepair($path, 'extension-core', $probe);
         $core = self::parse($probe, [], $state);
         $claimed = $form === 'inline' ? self::onlyInline($core) : self::only($core);
@@ -131,6 +136,11 @@ final class ExtensionSource
         $registered = array_filter($extensions, static fn ($extension): bool => is_object($extension) || is_string($extension));
         if (!(new RegisteredMatchers($registered))->has(self::str($node, 'name'))) {
             return true;
+        }
+        // C2-X-024: a transform reads the attribute block too.
+        if ($block !== '' && $form !== 'leaf') {
+            $text = $form === 'inline' ? $text . $block : $block . "\n" . $text;
+            $probe = self::withDefinitions($text, $keys, $state) . $defined;
         }
         $state?->chargeRepair($path, 'extension-registered', $probe);
         $extended = self::parse($probe, $extensions, $state);

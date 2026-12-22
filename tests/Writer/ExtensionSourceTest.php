@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\LeafExtension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClosureTransform;
@@ -279,7 +280,7 @@ final class ExtensionSourceTest extends TestCase
             transform: new ClosureTransform(static function (Claim $claim): ?BlockExtension {
                 $fence = $claim->typedNode();
 
-                return $fence instanceof CodeBlock && $fence->lang === null
+                return $fence instanceof CodeBlock && ($fence->lang === null || $fence->attrs?->classes === ['translate'])
                     ? new BlockExtension([], 'org.example.k', [$fence], '1') : null;
             }),
         );
@@ -292,6 +293,26 @@ final class ExtensionSourceTest extends TestCase
             ['structure-unspellable'],
             Writer::writeWithDiagnostics($tree, null, ['extensions' => [$definition]])->codes(),
         );
+        $source = "{.translate :de}\n```k\nx\n```\n";
+        $this->assertSame($source, Carve::format($source, $options));
+    }
+
+    public function testTheLeafIsTestedAsWritten(): void
+    {
+        $definition = new ExtensionDefinition(
+            'org.example.k',
+            '1',
+            [],
+            matcher: new Matcher(BlockExtensionForm::Leaf, 'k'),
+            transform: new ClosureTransform(static function (Claim $claim): ?BlockExtension {
+                $leaf = $claim->typedNode();
+
+                return $leaf instanceof LeafExtension && $leaf->pos?->startLine === $leaf->pos?->endLine
+                    ? new BlockExtension([], 'org.example.k', [], '1') : null;
+            }),
+        );
+        $source = "::k[x]{:de}\n";
+        $this->assertSame($source, Carve::format($source, new Options(extensions: [$definition])));
     }
 
     /**
