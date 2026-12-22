@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeKeyIndex;
 use MarkupCarve\Carve\Attrs;
 
@@ -281,5 +282,21 @@ final class Frame
      */
     public function __construct(public int $kind, public int $start)
     {
+    }
+
+    /**
+     * C2-A-082: a quote, a figure group or a pipe table takes the comments above its caption as its last children;
+     * below any other block they stay siblings.
+     *
+     * @return bool
+     */
+    public function takesCaptionComments(): bool
+    {
+        return match ($this->kind) {
+            self::QUOTE => true,
+            self::TABLE => $this->delimited === '',
+            self::DIV => $this->node === NodeType::BlockQuote->value || $this->node === NodeType::FigureGroup->value,
+            default => false,
+        };
     }
 }

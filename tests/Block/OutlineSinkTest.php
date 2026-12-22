@@ -42,6 +42,7 @@ final class OutlineSinkTest extends TestCase
             'footnote' => ["x[^n]\n\n[^n]: note\n\n    para\n"],
             'admonition and figure' => ["::: note\nx\n:::\n\n::: figure\n![](i)\n:::\n%% c\n^ Cap\n"],
             'table with caption comment' => ["|a|\n%% note\n^ Cap\n"],
+            'closed quotes with caption comment' => ["> ```\n%% k\n^ c\n\n::: >\nx\n:::\n%% k\n^ c\n"],
             'attribute line across a comment' => ["{#i}\n%% c\npara\n"],
             'leaves' => ["---\nt: 1\n---\n***\n```\nc\n```\n%% c\n[k]: /u\n*[A]: b\n::: |\nl\n:::\n"],
             'task item' => ["- [ ] t\n- [x] u\n"],

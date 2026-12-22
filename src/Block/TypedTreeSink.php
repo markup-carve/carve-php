@@ -13,7 +13,6 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Include\TypedExpander;
@@ -28,7 +27,6 @@ use MarkupCarve\Carve\Resolve\TypedResolver;
 use MarkupCarve\Carve\Utf8;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use SplObjectStorage;
-use function array_slice;
 use function count;
 use function in_array;
 use function strlen;
@@ -481,27 +479,26 @@ final class TypedTreeSink implements Sink
         if (!$builder instanceof TypedFrameBuilder) {
             throw new LogicException('Typed caption parent is missing');
         }
-        foreach ($builder->children as $at => $child) {
-            if ($child !== $target->handle) {
-                continue;
-            }
-            if (!$child instanceof TypedFrameBuilder) {
-                $child = new TypedFrameBuilder($target, $builder->hardBreaks, leaf: true, closed: $child);
-                $child->claimable = $this->claimScope?->claims($target) ?? false;
-                $builder->children[$at] = $child;
-                $target->handle = $child;
-            }
-            $child->retain($target);
-            $figure = NodeType::tryFrom($target->node) === NodeType::FigureGroup;
-            if ($figure || ($target->kind === Frame::TABLE && $target->delimited === '')) {
-                array_push($child->children, ...$this->captionComments($builder, $at));
-            }
-            $child->caption = $caption;
-
-            return;
+        // From the end: only comments stand between a block and its caption.
+        $at = count($builder->children) - 1;
+        while ($at >= 0 && $builder->children[$at] !== $target->handle) {
+            $at--;
         }
-
-        throw new LogicException('Typed caption target is missing');
+        if ($at < 0) {
+            throw new LogicException('Typed caption target is missing');
+        }
+        $child = $builder->children[$at];
+        if (!$child instanceof TypedFrameBuilder) {
+            $child = new TypedFrameBuilder($target, $builder->hardBreaks, leaf: true, closed: $child);
+            $child->claimable = $this->claimScope?->claims($target) ?? false;
+            $builder->children[$at] = $child;
+            $target->handle = $child;
+        }
+        $child->retain($target);
+        if ($target->takesCaptionComments()) {
+            array_push($child->children, ...$this->captionComments($builder, $at));
+        }
+        $child->caption = $caption;
     }
 
     /**
@@ -512,13 +509,12 @@ final class TypedTreeSink implements Sink
     private function captionComments(TypedFrameBuilder $parent, int $at): array
     {
         $followers = [];
-        foreach (array_slice($parent->children, $at + 1) as $follower) {
+        foreach ($parent->cut($at + 1) as $follower) {
             if (!$follower instanceof Comment) {
                 throw new LogicException('Caption followers must be comments');
             }
             $followers[] = $follower;
         }
-        $parent->cut($at + 1);
 
         return $followers;
     }
