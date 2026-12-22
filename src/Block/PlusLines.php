@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Tables;
 use function count;
 use function in_array;
 use function strlen;
@@ -393,14 +394,15 @@ trait PlusLines
 
     /**
      * C2-B-250: a line that would open a block next to the target in the host ends the region, unless it is a caption
-     * of the target or an item of a target list (C2-B-249).
+     * of the target, an item of a target list or an entry of a target description list (C2-B-249).
      *
      * @param int $owner
      * @param int $j
+     * @param int $c
      *
      * @return bool
      */
-    private function opensBesideTarget(int $owner, int $j): bool
+    private function opensBesideTarget(int $owner, int $j, int $c): bool
     {
         $r = $this->region;
         assert($r !== null);
@@ -410,10 +412,13 @@ trait PlusLines
         }
         if (
             LineShapes::caption($this->source, $j, $this->le) >= 0
-            && ($this->leaf === $target || in_array($target, $this->stack, true)
-                || ($this->closed === $target && $this->captionable($target)))
+            && ($this->captionable($target) || ($target->kind === Frame::PARAGRAPH && $this->role($target) !== null))
+            && ($this->leaf === $target || $this->closed === $target || in_array($target, $this->stack, true))
         ) {
             return false;
+        }
+        if ($this->source[$j] === ':' && $this->descInterrupts($owner, $j, $c)) {
+            return !$this->entryFits($owner + 1, $j);
         }
         $next = $this->stack[$owner + 1] ?? null;
         if ($next !== null && $next->kind === Frame::LIST && $next->marker !== null) {
@@ -423,6 +428,19 @@ trait PlusLines
         }
 
         return true;
+    }
+
+    /**
+     * C2-B-190: whether the description list at `$list` has room for the entry; a term opens no container.
+     *
+     * @param int $list
+     * @param int $j
+     *
+     * @return bool
+     */
+    private function entryFits(int $list, int $j): bool
+    {
+        return $this->source[$j + 1] === ':' || count($this->stack) - 1 > $list || $this->depth < Tables::BLOCK_DEPTH;
     }
 
     /**

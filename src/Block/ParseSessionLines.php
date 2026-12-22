@@ -175,7 +175,7 @@ trait ParseSessionLines
             return;
         }
         $ch = $s[$j];
-        if ($this->virtual && $leaf === null && $this->opensBesideTarget($owner, $j)) {
+        if ($this->virtual && $leaf === null && $this->opensBesideTarget($owner, $j, $c)) {
             $this->endRegion($this->ls, $this->le);
 
             return;
@@ -190,7 +190,7 @@ trait ParseSessionLines
 
             return;
         }
-        if ($this->virtual && $this->opensBesideTarget($owner, $j)) {
+        if ($this->virtual && $this->opensBesideTarget($owner, $j, $c)) {
             $this->endRegion($this->ls, $this->le);
 
             return;

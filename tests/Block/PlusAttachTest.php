@@ -107,4 +107,55 @@ final class PlusAttachTest extends TestCase
         }
         $this->assertSame([$path], $paths);
     }
+
+    /**
+     * C2-B-249, C2-B-250: a term or description at the target list's column stays in the region, and any other line
+     * that closes the list ends it. A caption line stays only below a target that takes a caption (C2-B-147).
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function descriptionTargets(): array
+    {
+        return [
+            'description' => ["- +\n:: x\n: y", "- :: x\n  : y\n"],
+            'ordered item' => ["1. +\n:: x\n: y\n", "1. :: x\n   : y\n"],
+            'standalone plus' => ["- a\n+\n:: x\n: y\n", "- a\n\n  :: x\n  : y\n"],
+            'quote host' => ["> a\n+\n:: x\n: y\n", "> a\n>\n> :: x\n> : y\n"],
+            'second term' => ["- +\n:: x\n:: z\n: y\n", "- :: x\n  :: z\n  : y\n"],
+            'comment below the term' => ["- +\n:: x\n%% c\n: y\n", "- :: x\n  %% c\n  : y\n"],
+            'text below the term' => ["- +\n:: x\nlazy\n", "- :: x\nlazy\n"],
+            'caption below the term' => ["- +\n:: x\n^ cap\n", "- :: x\n^ cap\n"],
+            'caption below a table' => ["- +\n| a |\n^ cap\n", "- | a |\n  ^ cap\n"],
+            'caption below an image' => ["- +\n![a](b)\n^ cap\n", "- ![a](b)\n  ^ cap\n"],
+        ];
+    }
+
+    #[DataProvider('descriptionTargets')]
+    public function testDescriptionListTargetTakesItsEntries(string $input, string $plusFree): void
+    {
+        $this->assertSame(Carve::render($plusFree), Carve::render($input));
+    }
+
+    public function testDescriptionStaysWithItsTerm(): void
+    {
+        $input = "- +\n:: x\n: y";
+        $this->assertSame(
+            "<ul>\n  <li>\n    <dl>\n      <dt>x</dt>\n      <dd>y</dd>\n    </dl>\n  </li>\n</ul>",
+            Carve::render($input),
+        );
+        $this->assertSame("- :: x\n  : y\n", Carve::format($input));
+    }
+
+    /**
+     * C2-B-190: a description that no longer fits is no entry of the target, so it ends the region; a term still fits.
+     */
+    public function testDescriptionPastTheNestingLimitEndsTheRegion(): void
+    {
+        $source = str_repeat('> ', 199) . "a\n+\n:: x\n";
+        $this->assertStringEndsWith("</blockquote>\n<p>: y</p>", Carve::render($source . ": y\n"));
+        $this->assertStringContainsString('<dt>z</dt>', Carve::render($source . ":: z\n"));
+        $this->assertStringEndsWith('</blockquote>', Carve::render($source . ":: z\n"));
+        $fits = str_repeat('> ', 198) . "a\n+\n:: x\n: y\n";
+        $this->assertStringContainsString('<dd>y</dd>', Carve::render($fits));
+    }
 }
