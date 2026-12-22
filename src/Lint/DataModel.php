@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\CaptionNumber;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
@@ -16,6 +17,7 @@ use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\CriticComment;
+use MarkupCarve\Carve\Ast\Node\FigureGroup;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Heading;
@@ -234,19 +236,12 @@ final class DataModel
         return count($children) === 1 && $children[0] instanceof Image;
     }
 
-    private static function pathParent(string $path): string
-    {
-        $at = strrpos($path, '/children/');
-
-        return $at === false ? '' : substr($path, 0, $at);
-    }
-
     private function quoteDepth(string $path): int
     {
         if (isset($this->quoteDepths[$path])) {
             return $this->quoteDepths[$path];
         }
-        $parent = self::pathParent($path);
+        $parent = $this->context->layout->parent($path);
 
         return $this->quoteDepths[$path] = $this->quoteDepth($parent)
             + (($this->context->nodeTypes[$parent] ?? '') === 'block_quote' ? 1 : 0);
@@ -1051,7 +1046,7 @@ final class DataModel
     {
         $types = [];
         while ($path !== '') {
-            $path = self::pathParent($path);
+            $path = $context->layout->parent($path);
             if (isset($context->nodeTypes[$path])) {
                 $types[] = $context->nodeTypes[$path];
             }
@@ -1090,8 +1085,8 @@ final class DataModel
             return true;
         }
         $path = $line->leaf_id;
-        while ($path !== '') {
-            $path = self::pathParent($path);
+        while (is_string($path) && $path !== '') {
+            $path = $context->layout->parent($path);
             $content = $context->layout->contentColumn($path);
             if ($content !== null) {
                 return $context->layout->columnOf($line->body_start, $line->quote_marks) < $content;
@@ -1179,7 +1174,10 @@ final class DataModel
      */
     private function walked(string $path, AstNode $node, string $parent, int $index): WalkedNode
     {
-        $type = $node instanceof Comment && $node->form === CommentForm::Block ? 'comment_block' : $node->type()->value;
+        $type = $node instanceof Comment && $node->form === CommentForm::Block ? 'comment_block' : $this->context->nodeTypes[$path];
+        if ($node instanceof FigureGroup || $node instanceof BlockExtension) {
+            $node = (new PanelView())->of($node);
+        }
         $pos = Support::pos($node);
 
         return $pos === null
@@ -1302,11 +1300,11 @@ final class DataModel
         $quotes = $this->quoteDepth($item->path);
         $ownerPath = $item->parent;
         while (($c->nodeTypes[$ownerPath] ?? '') === 'definition_list' && $ownerPath !== '') {
-            $ownerPath = self::pathParent($ownerPath);
+            $ownerPath = $c->layout->parent($ownerPath);
         }
         $itemPath = $ownerPath;
         while (in_array($c->nodeTypes[$itemPath] ?? '', ['admonition', 'directive', 'div', 'figure_group'], true) && $itemPath !== '') {
-            $itemPath = self::pathParent($itemPath);
+            $itemPath = $c->layout->parent($itemPath);
         }
         if (($c->nodeTypes[$itemPath] ?? '') !== 'list_item') {
             $itemPath = '';
@@ -1327,7 +1325,8 @@ final class DataModel
         $type = $item->type;
         $openerText = null;
         $lastLine = null;
-        $opener = self::field($node, 'attrs') !== null ? $this->openerStart($start, $quotes) : $start;
+        $checkOpener = $type === NodeType::Div->value || self::field($node, 'attrs') !== null;
+        $opener = $checkOpener ? $this->openerStart($start, $quotes) : $start;
         $bounds = [
             'type' => $type,
             'path' => $item->path,
@@ -1412,13 +1411,13 @@ final class DataModel
         if (in_array($type, ['table', 'table_row', 'table_cell'], true)) {
             $tablePath = $item->path;
             while ($tablePath !== '' && ($c->nodeTypes[$tablePath] ?? '') !== 'table') {
-                $tablePath = self::pathParent($tablePath);
+                $tablePath = $c->layout->parent($tablePath);
             }
             $record->source_format = $tablePath !== '' ? $c->layout->sourceFormat($tablePath) : null;
         }
         if ($type === 'table_row' || $type === 'table_cell') {
-            $rowPath = $type === 'table_row' ? $item->path : self::pathParent($item->path);
-            $groupType = $c->nodeTypes[self::pathParent($rowPath)] ?? null;
+            $rowPath = $type === 'table_row' ? $item->path : $c->layout->parent($item->path);
+            $groupType = $c->nodeTypes[$c->layout->parent($rowPath)] ?? null;
             $record->group = in_array($groupType, ['table_head', 'table_body', 'table_foot'], true) ? $groupType : null;
             $record->row_index = (int)substr($rowPath, strrpos($rowPath, '/') + 1);
         }

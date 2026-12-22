@@ -1589,8 +1589,7 @@ final class DataRules
         $ids = [];
         $types = [];
         while (is_string($path) && $path !== '') {
-            $split = strrpos($path, '/children/');
-            $path = $split === false ? '' : substr($path, 0, $split);
+            $path = $this->context->layout->parent($path);
             $ids[] = $path;
             $types[] = $this->context->nodeTypes[$path] ?? 'document';
         }

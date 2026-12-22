@@ -264,4 +264,14 @@ trait TypedHtmlRareBlocks
 
         return $this->glyphs->of($nodes);
     }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    public function includeCaptionText(array $nodes): string
+    {
+        $quotes = $this->o->smartTypography ? $this->o->quotes : null;
+
+        return (new TypedPlainText(false, $quotes, references: $this->inline))->of($nodes);
+    }
 }
