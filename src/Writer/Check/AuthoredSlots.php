@@ -22,6 +22,22 @@ final class AuthoredSlots
     public array $content = [];
 
     /**
+     * @var array<string, list<string>> The authored lines of each restored paragraph of several lines, with what stands
+     *   before their content.
+     */
+    private array $authoredLines = [];
+
+    /**
+     * @var array<string, true> The paragraphs whose lazy lines keep their authored prefix.
+     */
+    private array $lazy = [];
+
+    /**
+     * @var array<string, int> The line each paragraph of the last write starts at, by path.
+     */
+    private array $starts = [];
+
+    /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param string $source
@@ -43,6 +59,10 @@ final class AuthoredSlots
             }
             $slice = substr($source, $start, $last->end - $start);
             if (str_contains($slice, "\n")) {
+                // The indentation inside a braced comment is its content, not a prefix of the paragraph.
+                if ($host->kind === NodeType::Paragraph && !$this->holdsMultilineComment($before)) {
+                    $this->authoredLines[$path] = explode("\n", $slice);
+                }
                 $leaf = $host->readonly();
                 $slice = $leaf === null ? null : $normalize($source, $leaf);
                 if ($slice === null) {
@@ -51,6 +71,84 @@ final class AuthoredSlots
             }
             $this->content[$path] = $this->terminal($this->trimComments($slice, $before), $last, $host, $path);
         }
+    }
+
+    /**
+     * C2-W-088: a lazy line can open a block at the writer's content column. Each paragraph that can hold one, in
+     * document order.
+     *
+     * @return list<string>
+     */
+    public function lazyPaths(): array
+    {
+        return array_values(array_filter(
+            array_keys($this->authoredLines),
+            fn (string $path): bool => isset($this->content[$path]),
+        ));
+    }
+
+    /**
+     * Lets the lazy lines of the paragraph at `$path` keep their authored prefix, in `$lines` and every later write.
+     *
+     * @param string $path
+     * @param list<string> $lines The lines of the last write.
+     *
+     * @return list<string>
+     */
+    public function keepLazyLines(string $path, array $lines): array
+    {
+        $this->lazy[$path] = true;
+
+        return $this->withLazyLines($lines, $this->starts);
+    }
+
+    /**
+     * Puts the authored prefix back on the lazy lines of the kept paragraphs.
+     *
+     * @param list<string> $lines The written lines of the group.
+     * @param array<string, int> $starts The line each paragraph starts at, by path.
+     *
+     * @return list<string>
+     */
+    public function withLazyLines(array $lines, array $starts): array
+    {
+        $this->starts = $starts;
+        foreach (array_keys($this->lazy) as $path) {
+            $start = $starts[substr($path, 0, -strlen('/children'))] ?? null;
+            if ($start === null) {
+                continue;
+            }
+            foreach (explode("\n", $this->content[$path]) as $at => $content) {
+                $raw = rtrim($this->authoredLines[$path][$at] ?? '', " \t");
+                if ($at > 0 && isset($lines[$start + $at]) && $this->lessIndented($raw, $lines[$start + $at], $content)) {
+                    $lines[$start + $at] = $raw;
+                }
+            }
+        }
+
+        return $lines;
+    }
+
+    private function lessIndented(string $raw, string $written, string $content): bool
+    {
+        return $content !== '' && strlen($raw) < strlen($written)
+            && str_ends_with($raw, $content) && str_ends_with($written, $content)
+            && ltrim($raw, " \t") === ltrim($written, " \t");
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     */
+    private function holdsMultilineComment(array $nodes): bool
+    {
+        while (($node = array_pop($nodes)) !== null) {
+            if ($node->kind === NodeType::Comment && str_contains($node->value ?? '', "\n")) {
+                return true;
+            }
+            array_push($nodes, ...$node->children());
+        }
+
+        return false;
     }
 
     private function terminal(string $slice, Node $last, Node $host, string $path): string

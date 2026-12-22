@@ -231,6 +231,11 @@ final class WriterState
     public bool $kindRounds = false;
 
     /**
+     * C2-I-089: whether a failed fallback goes on beside a bare `^[`, after every other form lost a node.
+     */
+    public bool $noteRounds = false;
+
+    /**
      * C2-W-088 Stage B (carve#6579): the group takes the bare, verify and fallback procedure.
      */
     public bool $stageB = true;

@@ -65,6 +65,11 @@ trait PassesStageBRescue
         if (count($w->lossLog) > $lossStart && $this->onlyUnspelledLost($group, $first, $lossStart, $w->parsed, $fallback->compare())) {
             return;
         }
+        if ($w->noteRounds) {
+            $this->settlePendingNote($document, $group, $first, $fallback);
+
+            return;
+        }
         $fallback->kinds()->dropTextBraceRepairs($group);
         $fallbackKinds = $fallback->kinds()->constructKinds($group);
         if (
@@ -80,8 +85,11 @@ trait PassesStageBRescue
         $losses = $verified->losses ?: $bareLosses;
         $fallbackRepairs = in_array('kind', array_column($losses, 1), true)
             ? $this->dashRepairs(self::groupNodes($group)) : [];
+        $forms = $this->uniqueNodes([...$verified->forms, ...$fallback->forms]);
+        $behind = $this->textsBehindBraced($group, $bulk, $forms);
         foreach ($fallback->escapes as $escape) {
-            if (!Check::has($fallback->constructs, $escape)) {
+            $closes = $escape->at === 0 && ($escape->node->value[0] ?? '') === Marks::RBRACE;
+            if (!Check::has($fallback->constructs, $escape) && !($closes && isset($behind[spl_object_id($escape->node)]))) {
                 $fallbackRepairs[] = $escape;
             }
         }
@@ -91,11 +99,42 @@ trait PassesStageBRescue
             [...$choices->reported, ...array_values($verified->constructs), ...array_values($fallback->constructs)],
             [$choices->kinds, $verifiedKinds, $fallbackKinds],
             [...$verifiedRepairs, ...$fallbackRepairs, ...$fallback->dashRepairs],
-            $this->uniqueNodes([...$verified->forms, ...$fallback->forms]),
+            $forms,
         );
         if (!$this->kindRescueNowOrLater($group, $first, $rescue)) {
             $this->reportStageBLosses($group, $bareLosses, $verified, $lossStart);
         }
+    }
+
+    /**
+     * C2-W-125: a bare pair that read on past its closer took the text behind it, so its first `}` asks for a backslash.
+     * The kind rescue writes the pair braced, and no repair puts one there. The texts directly behind such a pair, by id.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param \MarkupCarve\Carve\Writer\Check\GroupSnapshot $bulk
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $forms The braced forms the rescue adds to those of `$bulk`.
+     *
+     * @return array<int, true>
+     */
+    private function textsBehindBraced(array $group, GroupSnapshot $bulk, array $forms): array
+    {
+        $braced = $bulk->forms;
+        foreach ($forms as $node) {
+            $braced[spl_object_id($node)] = 1;
+        }
+        $texts = [];
+        foreach ($braced === [] ? [] : self::groupNodes($group) as $node) {
+            foreach ($node->slotLists() as $children) {
+                foreach ($children as $at => $child) {
+                    $before = $children[$at - 1] ?? null;
+                    if ($child->kind === NodeType::Text && $before !== null && ($braced[spl_object_id($before)] ?? 0) > 0) {
+                        $texts[spl_object_id($child)] = true;
+                    }
+                }
+            }
+        }
+
+        return $texts;
     }
 
     /**
@@ -122,9 +161,11 @@ trait PassesStageBRescue
         ));
         $this->w->roundState()->addEscapes(array_values(array_filter(
             [...$reported, ...$choices->repairs, ...$verifiedRepairs],
-            static fn (Escape $escape): bool => !isset($labelTexts[spl_object_id($escape->node)])
-                || (($escape->node->value ?? '')[$escape->at] ?? '') !== Atom::OPEN,
+            fn (Escape $escape): bool => !isset($labelTexts[spl_object_id($escape->node)]) || !$this->changesLabelKey($escape),
         )));
+        if ($this->w->noteRounds) {
+            $this->closeFreedNotes($group, $reported);
+        }
 
         return $verifiedRepairs;
     }

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -31,6 +32,16 @@ trait WriteStructuralRecovery
      * Whether the write in progress already works on a tree without unhosted fields.
      */
     private bool $hosted = false;
+
+    /**
+     * @var string The label of a collapsed reference that starts with a caret, bare or escaped.
+     */
+    private const CARET_LABEL = '/\[\\\\?\^[^\]]*\]\[\]/';
+
+    /**
+     * Whether the group passes write a group that lost a node once more beside a bare `^[` (`pendingNoteRetry()`).
+     */
+    private bool $noteRetry = false;
 
     /**
      * C2-W-134: the nearest source and the report.
@@ -92,6 +103,36 @@ trait WriteStructuralRecovery
      */
     private function writeRecovered(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
+        $written = $this->structurallyRecovered($tree, $layout, $options, $readsSupplied);
+        if (
+            $written->diagnostics === [] || $this->legacyRecovery || $this->noteRetry
+            || !str_contains($written->source, Atom::NOTE) || preg_match(self::CARET_LABEL, $written->source) !== 1
+        ) {
+            return $written;
+        }
+        // C2-I-089: the note rounds come after every other form lost a node; they keep escapes those do without.
+        $this->noteRetry = true;
+        try {
+            $retry = $this->writeOnceWithDiagnostics($tree, $layout, $options, $readsSupplied);
+        } finally {
+            $this->noteRetry = false;
+        }
+
+        return count($retry->diagnostics) < count($written->diagnostics) ? $retry : $written;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function structurallyRecovered(
+        Node|array $tree,
+        ?Layout $layout,
+        array $options,
+        bool $readsSupplied,
+    ): WriteResult {
         $written = $this->writeOnceWithDiagnostics($tree, $layout, $options, $readsSupplied);
         if ($this->legacyRecovery || !$this->onlyStructuralLoss($written)) {
             return $written;

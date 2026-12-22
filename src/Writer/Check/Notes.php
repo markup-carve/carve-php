@@ -15,6 +15,13 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
  */
 final class Notes
 {
+    /**
+     * The nodes the scan of a text note reads through.
+     *
+     * @var list<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const TRANSPARENT = [NodeType::Strong, NodeType::Emphasis, NodeType::Span];
+
     public function __construct(private readonly Check $c)
     {
     }
@@ -49,7 +56,8 @@ final class Notes
     {
         $pair = static fn (Node $child): bool => $child->kind === NodeType::Link
             && ($allPairs ? Compare::holdsCaretPair($child) : self::caretLink($child));
-        if (array_filter($children, $pair) === []) {
+        $holdsPair = $w->noteRounds ? Compare::holdsCaretPair(...) : $pair;
+        if (array_filter($children, $holdsPair) === []) {
             return;
         }
         // With its closers escaped the note stays open, so each `]` at its own depth closes it early.
@@ -78,7 +86,7 @@ final class Notes
         bool $allPairs,
     ): void {
         if ($child->kind === NodeType::Text) {
-            $scan->scan($child, $allPairs);
+            $scan->scan($child, $allPairs, $w->noteRounds ? $w->escapesOf($child) : []);
 
             return;
         }
@@ -89,10 +97,13 @@ final class Notes
             if ($form !== 'collapsed' && $form !== 'shortcut' && ($raw === null || str_starts_with($raw, Atom::REFERENCE))) {
                 $w->caseEightLinks[spl_object_id($child)] = $child;
             }
-        } elseif ($allPairs && in_array($child->kind, [NodeType::Strong, NodeType::Emphasis, NodeType::Span], true)) {
+        } elseif ($allPairs && in_array($child->kind, self::TRANSPARENT, true)) {
             foreach ($child->children() as $nested) {
                 if ($nested->kind === NodeType::Text) {
-                    $scan->scan($nested, true);
+                    $scan->scan($nested, true, $w->noteRounds ? $w->escapesOf($nested) : []);
+                } elseif ($w->noteRounds && ($pair($nested) || in_array($nested->kind, self::TRANSPARENT, true))) {
+                    // C2-I-089: the note can stand before the node that holds the caret pair.
+                    self::scanTextNoteChild($w, $nested, $scan, $found, $pair, true);
                 }
             }
 

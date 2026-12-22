@@ -123,18 +123,22 @@ final class TreeGroupWriter implements GroupWriter
         $w->starts = [];
         if ($candidate === null) {
             $w->starts[] = [$group[0], 0];
+            $w->lines = $w->authoredSlots?->withLazyLines($w->lines, ['/children/0' => 0]) ?? $w->lines;
 
             return;
         }
+        $starts = [];
         $paragraphs = [];
         foreach ($group as $at => $node) {
             self::paragraphs($node, "/children/{$at}", $paragraphs);
         }
         foreach ($candidate['paragraphStarts'] ?? [] as $path => [$line, $column]) {
+            $starts[$path] = $line;
             if (isset($paragraphs[$path]) && $column < WriterState::PLACE_COLUMNS) {
                 $w->starts[] = [$paragraphs[$path], $line * WriterState::PLACE_COLUMNS + $column];
             }
         }
+        $w->lines = $w->authoredSlots?->withLazyLines($w->lines, $starts) ?? $w->lines;
     }
 
     /**

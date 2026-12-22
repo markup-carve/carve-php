@@ -17,6 +17,11 @@ use MarkupCarve\Carve\Generated\WriterPositions as Position;
 trait PassesStageBLosses
 {
     /**
+     * @var int
+     */
+    private const MAX_LAZY_TRIALS = 8;
+
+    /**
      * Emit borrowed inlines through their original hosts, including table alignment and sibling lint rounds.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
@@ -31,7 +36,7 @@ trait PassesStageBLosses
         $this->w->authoredSlots = $slots;
         try {
             $this->rewrite($group);
-            if (!$this->stageBReadsBack($group, $first) || $this->w->exhausted()) {
+            if (!$this->recoveredReadsBack($group, $first, $slots) || $this->w->exhausted()) {
                 return null;
             }
             $this->finishStageBLint($group, $first);
@@ -41,6 +46,41 @@ trait PassesStageBLosses
             $this->w->authoredSlots = null;
             $this->restore($saved);
         }
+    }
+
+    /**
+     * C2-W-088: whether the group reads back with its restored slots, or with the authored prefixes of the lazy lines of
+     * one more paragraph at a time.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param \MarkupCarve\Carve\Writer\Check\AuthoredSlots $slots
+     */
+    private function recoveredReadsBack(array $group, bool $first, AuthoredSlots $slots): bool
+    {
+        if ($this->stageBReadsBack($group, $first)) {
+            return true;
+        }
+        $paths = $slots->lazyPaths();
+        $changed = false;
+        foreach ($paths as $index => $path) {
+            $lines = $slots->keepLazyLines($path, $this->w->lines);
+            $changed = $changed || $lines !== $this->w->lines;
+            $this->w->lines = $lines;
+            // C2-W-133: the last trial takes all remaining paragraphs.
+            if (!$changed || ($index + 1 < count($paths) && $index + 1 >= self::MAX_LAZY_TRIALS)) {
+                continue;
+            }
+            $changed = false;
+            if ($this->stageBReadsBack($group, $first)) {
+                return true;
+            }
+            if ($this->w->exhausted()) {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     /**
