@@ -114,7 +114,8 @@ final class ReadLeaves
             if ($found !== false && (!$this->exact || strspn($value, " \t\r", $from) >= $found - $from)) {
                 $this->leaf = $at;
                 $this->offset = $found + strlen($core);
-                $this->exact = true;
+                // A second occurrence can be the text, and this one the spelling of a lost node.
+                $this->exact = $this->exact || strpos($value, $core, $this->offset) === false;
 
                 return substr($value, $from, $found - $from);
             }
