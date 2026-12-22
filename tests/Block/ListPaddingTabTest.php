@@ -29,4 +29,27 @@ final class ListPaddingTabTest extends TestCase
             self::assertStringContainsString("</ul>\n    <hr>", Carve::render($source));
         }
     }
+
+    public function testHeadingBehindATabEndsAtItsColumn(): void
+    {
+        foreach (["\t", '    '] as $indent) {
+            foreach (['= a', '# a'] as $heading) {
+                self::assertSame(
+                    "<ul>\n  <li>\n    <h1 id=\"a\">a</h1>\n    <p>b</p>\n  </li>\n</ul>",
+                    Carve::render("- \t" . $heading . "\n" . $indent . 'b'),
+                );
+            }
+        }
+        self::assertSame("- = a\n\n  b\n", Carve::format("- \t= a\n\tb"));
+        self::assertStringContainsString("a\nb</h1>", Carve::render("- \t= a\n     b"));
+    }
+
+    public function testFenceBehindATabStripsItsColumn(): void
+    {
+        self::assertSame("- %%%\n  a\n  %%%\n", Carve::format("- \t%%%\n\ta"));
+        self::assertStringContainsString('<code>a', Carve::render("- \t```\n\ta\n\t```"));
+        foreach (["- \t", "1. \t", ":: t\n: \t"] as $prefix) {
+            self::assertStringContainsString('<p>a</p>', Carve::render($prefix . "::: |\n\ta\n\t:::"));
+        }
+    }
 }
