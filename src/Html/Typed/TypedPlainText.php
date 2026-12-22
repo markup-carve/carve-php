@@ -36,6 +36,7 @@ use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Underline;
+use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Generated\Tables;
 
 /**
@@ -71,12 +72,14 @@ final class TypedPlainText
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      * @param array<string, string>|null $symbols Set for a caption label: a symbol writes its text (C2-B-208).
      * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The caption numbers of a changed view.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedInlineRenderer|null $references Resolves cross-references in plain captions.
      */
     public function __construct(
         private readonly bool $source,
         private readonly ?array $quotes,
         private readonly ?array $symbols = null,
         private readonly ?TypedResolution $resolution = null,
+        private readonly ?TypedInlineRenderer $references = null,
     ) {
     }
 
@@ -118,6 +121,7 @@ final class TypedPlainText
             $node instanceof SmartPunctuation => $this->source ? $node->source : $this->glyph($node),
             $node instanceof Autolink => $node->text ?? $node->href,
             $node instanceof CaptionNumber => (string)($this->resolution === null ? $node->n : $this->resolution->captionNumber($node)),
+            $node instanceof Xref && $this->references !== null => $this->references->xrefText($node),
             $node instanceof Ruby => $this->ruby($node),
             $node instanceof Symbol && $this->symbols !== null => $this->symbols[$node->name] ?? ':' . $node->name . ':',
             $node instanceof SnippetUse && $this->useText !== null => ($this->useText)($node),

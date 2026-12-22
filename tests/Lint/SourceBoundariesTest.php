@@ -39,6 +39,13 @@ final class SourceBoundariesTest extends TestCase
         ], $this->entries(":::details\n[k]: u\n:::", 'carve.details'));
     }
 
+    public function testUnexpandedCaptionKeepsReferenceText(): void
+    {
+        $source = "{{ b @code }}\n^ </#a>";
+        $this->assertSame("<p>{{ b @code }}</p>\n<p>&lt;/#a&gt;</p>", Carve::render($source));
+        $this->assertStringContainsString('<p>A &amp; B</p>', Carve::render("{#a}\n= A & B\n\n" . $source));
+    }
+
     /**
      * @return list<array{string, int|null, int|null, string|null}>
      */

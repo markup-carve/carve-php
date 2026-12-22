@@ -57,7 +57,7 @@ final class TypedIncludes
         }
         foreach ($node->caption->children ?? [] as $block) {
             $inlines = $block instanceof Paragraph ? $block->children : throw new UnsupportedNode();
-            $html .= "\n" . $this->r->pad($depth) . '<p>' . Escape::text($this->r->plainOf($inlines)) . '</p>';
+            $html .= "\n" . $this->r->pad($depth) . '<p>' . Escape::text($this->r->includeCaptionText($inlines)) . '</p>';
         }
 
         return $html;
