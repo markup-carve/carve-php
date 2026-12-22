@@ -41,13 +41,13 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['016784286d7b1731'] = function (stdClass $record) : bool {
+    $functions['1afdc1db7eb9edae'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('item.text', $record);
         if (!is_string($a)) {
             return false;
         }
-        $pattern ??= self::pattern('(?:^|\\n)[ \\t]*(?:carve|carve-version):[ \\t]*(?<v>\\S+)[ \\t]*(?:\\n|$)', '');
+        $pattern ??= self::pattern('(?:^|\\n)[ \\t]*(?:carve|carve-version):[ \\t]*(?<v>[^ \\t\\n]*[^ \\t\\r\\n]|[^ \\t\\n]*?\\r(?:[ \\t]|\\r|(?<eof>$)))[ \\t]*(?:\\r?\\n|$)', '');
         if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
             return false;
         }
@@ -56,19 +56,22 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['90d6b54813e52c1a'] = function (stdClass $record) : mixed {
+    $functions['891d5babc9bd71a4'] = function (stdClass $record) : mixed {
         if (self::truthy((($this->field('item.line.number', $record)) === (1))) === false) {
             return false;
         }
         if (self::truthy((($this->field('item.parent.type', $record)) === ('document'))) === false) {
             return false;
         }
-        if (self::truthy($this->generatedRuleCache['line carve-version-unsupported']['016784286d7b1731']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line carve-version-unsupported']['1afdc1db7eb9edae']($record)) === false) {
+            return false;
+        }
+        if (self::truthy((!self::truthy(self::compareValue('lt', $this->groups['eof'][0] ?? null, $this->simpleRelatedField($record, 'item', 'end'))))) === false) {
             return false;
         }
         return true;
     };
-    $functions['0e3c9614bdb1cd1a'] = function (stdClass $record) : mixed {
+    $functions['a1fb35b69fdf667d'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -112,7 +115,24 @@ return function (): array {
           array (
             'f' => 'item.text',
           ),
-          1 => '(?:^|\\n)[ \\t]*(?:carve|carve-version):[ \\t]*(?<v>\\S+)[ \\t]*(?:\\n|$)',
+          1 => '(?:^|\\n)[ \\t]*(?:carve|carve-version):[ \\t]*(?<v>[^ \\t\\n]*[^ \\t\\r\\n]|[^ \\t\\n]*?\\r(?:[ \\t]|\\r|(?<eof>$)))[ \\t]*(?:\\r?\\n|$)',
+        ),
+      ),
+      3 => 
+      array (
+        'not' => 
+        array (
+          'lt' => 
+          array (
+            0 => 
+            array (
+              'match' => 'eof',
+            ),
+            1 => 
+            array (
+              'f' => 'item.end',
+            ),
+          ),
         ),
       ),
     ),
@@ -124,13 +144,13 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['5276193dd5f5ff34'] = function (stdClass $record) : bool {
+    $functions['f44abf1ae779d2a7'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->raw_body ?? null;
         if (!is_string($a)) {
             return false;
         }
-        $pattern ??= self::pattern('^%%.*?carve-version:[ \\t]*(?<v>[^\\s;]*[^\\d.\\s;][^\\s;]*|\\.[^\\s;]*|[^\\s;]*\\.|[^\\s;]*\\.\\.[^\\s;]*|0*[1-9]\\d*(?:\\.\\d+)*|0+\\.0*(?:[3-9]|[1-9]\\d+)(?:\\.\\d+)*|0+\\.0*2(?:\\.0+)*\\.0*[1-9]\\d*(?:\\.\\d+)*)(?:[ \\t;]|$)', '');
+        $pattern ??= self::pattern('^%%.*?carve-version:[ \\t]*(?<v>0*[1-9][0-9]*(?:\\.[0-9]+)*|0+\\.0*(?:[3-9]|[1-9][0-9]+)(?:\\.[0-9]+)*|0+\\.0*2(?:\\.0+)*\\.0*[1-9][0-9]*(?:\\.[0-9]+)*|(?:[0-9.]*[^0-9. \\t;]|(?:[0-9]+\\.)*\\.)[^ \\t;]*|[0-9.]*\\.)(?:[ \\t;]|$)', '');
         if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
             return false;
         }
@@ -139,28 +159,28 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['1888d9cdb24a1877'] = function (stdClass $record) : mixed {
+    $functions['bf02667772ea9df1'] = function (stdClass $record) : mixed {
         if (self::truthy(self::startsValue($record->raw_body ?? null, '%%')) === false) {
             return false;
         }
         if (self::truthy((!self::truthy(self::compareValue('ge', $this->generatedRuleCache['line carve-version-unsupported']['7339d04567337695']($record), 0)))) === false) {
             return false;
         }
-        if (self::truthy((!self::truthy(self::compareValue('ge', $this->generatedRuleCache['line carve-version-unsupported']['0e3c9614bdb1cd1a']($record), 0)))) === false) {
+        if (self::truthy((!self::truthy(self::compareValue('ge', $this->generatedRuleCache['line carve-version-unsupported']['a1fb35b69fdf667d']($record), 0)))) === false) {
             return false;
         }
-        if (self::truthy($this->generatedRuleCache['line carve-version-unsupported']['5276193dd5f5ff34']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line carve-version-unsupported']['f44abf1ae779d2a7']($record)) === false) {
             return false;
         }
         return true;
     };
-    $functions['f760188318dd0470'] = function (stdClass $record) : bool {
+    $functions['828640b576d2f307'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->raw_body ?? null;
         if (!is_string($a)) {
             return false;
         }
-        $pattern ??= self::pattern('^%%.*?carve-version:[ \\t]*(?<v>0*[1-9]\\d*(?:\\.\\d+)*|0+\\.0*(?:[3-9]|[1-9]\\d+)(?:\\.\\d+)*|0+\\.0*2(?:\\.0+)*\\.0*[1-9]\\d*(?:\\.\\d+)*)(?:[ \\t;]|$)', '');
+        $pattern ??= self::pattern('^%%.*?carve-version:[ \\t]*(?<v>0*[1-9][0-9]*(?:\\.[0-9]+)*|0+\\.0*(?:[3-9]|[1-9][0-9]+)(?:\\.[0-9]+)*|0+\\.0*2(?:\\.0+)*\\.0*[1-9][0-9]*(?:\\.[0-9]+)*)(?:[ \\t;]|$)', '');
         if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
             return false;
         }
@@ -169,8 +189,8 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['f3679b86cfb1c2fb'] = function (stdClass $record) : mixed {
-        return self::truthy($this->generatedRuleCache['line carve-version-unsupported']['f760188318dd0470']($record)) ? $this->groups['v'][0] ?? null : -1;
+    $functions['fda3aad7bea6e2ca'] = function (stdClass $record) : mixed {
+        return self::truthy($this->generatedRuleCache['line carve-version-unsupported']['828640b576d2f307']($record)) ? $this->groups['v'][0] ?? null : -1;
     };
 
     return $functions;

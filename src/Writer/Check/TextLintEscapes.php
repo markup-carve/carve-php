@@ -544,10 +544,10 @@ final class TextLintEscapes
         $name = '/?[a-zA-Z][a-zA-Z0-9_:-]*+';
         // A comparison cannot start a tag. Stop at a possible name or comment, even if it is incomplete.
         // With doubled angle brackets the lint rule can consume both before it encounters a comment.
-        $comparison = '<(?!' . $name . '(?:/?>|\s)|<?!)';
+        $comparison = '<(?!' . $name . '(?:/?>|[ \t\n])|<?!)';
         $comment = '<!--(?:(?!-->)[^\n\r\x{2028}\x{2029}])*+-->';
         $tag = RegexDialect::pattern(
-            '\G<' . $name . '(?:(?!\n)\s[^<>\n]*+)?/?>'
+            '\G<' . $name . '(?:[ \t][^<>\n]*+)?/?>'
             . '(?:[^<{\n]++|\{(?![.#_a-zA-Z])|\{[^<>{}\n]*+\}|' . $comparison . '|' . $comment . ')*+',
             'u',
         );
@@ -561,7 +561,7 @@ final class TextLintEscapes
         // Masking a tag can also complete an earlier tag whose attribute list it interrupted. An angle right after
         // `<!` belongs to that bang and is no finding of its own.
         $before = substr($source, $line, $at - $line);
-        $chain = RegexDialect::pattern('(?<!<!)(?<!<!-)(?<!<!--)(?:</?[a-zA-Z][a-zA-Z0-9_:-]*+\s++)++\z', 'u');
+        $chain = RegexDialect::pattern('(?<!<!)(?<!<!-)(?<!<!--)(?:</?[a-zA-Z][a-zA-Z0-9_:-]*+[ \t\n]++)++\z', 'u');
         if (preg_match($chain, $before, $prefix, PREG_OFFSET_CAPTURE)) {
             for ($i = $line + $prefix[0][1]; $i < $at; $i++) {
                 if ($source[$i] !== '<') {
@@ -670,8 +670,8 @@ final class TextLintEscapes
             return false;
         }
         // A chain of simple openers can also hide a tag that starts in a protected value.
-        $start = '</?[a-zA-Z][a-zA-Z0-9_:-]*+\s++';
-        $interrupted = RegexDialect::pattern($start . '[^<>\s][^<>\n]*+(?:' . $start . ')*+\z', 'u');
+        $start = '</?[a-zA-Z][a-zA-Z0-9_:-]*+[ \t\n]++';
+        $interrupted = RegexDialect::pattern($start . '[^<> \t\n][^<>\n]*+(?:' . $start . ')*+\z', 'u');
         if (preg_match($interrupted, $prefix)) {
             return false;
         }
