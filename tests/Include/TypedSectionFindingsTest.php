@@ -40,14 +40,19 @@ final class TypedSectionFindingsTest extends TestCase
             [['unclosed-code-fence', null, 33, 44, 'a.crv']],
         ];
 
-        yield 'the findings of a file whose section is missing come first' => [
+        yield 'a file whose section is missing reports only the failed lookup' => [
             "{{ a.crv #zz }}\n",
             $unclosed,
-            [
-                ['unclosed-code-fence', null, 24, 35, 'a.crv'],
-                ['include-section', '/children/0', 0, 15, null],
-            ],
+            [['include-section', '/children/0', 0, 15, null]],
         ];
+
+        foreach (['a code fence' => '```', 'a div' => '::: x', 'a comment' => '%%%', 'frontmatter' => "---\na: b"] as $block => $open) {
+            yield "a missing section in a file with {$block} left open" => [
+                "{{ a.crv #i }}\n",
+                $open,
+                [['include-section', '/children/0', 0, 14, null]],
+            ];
+        }
 
         yield 'a repeated link key in the section' => [
             "{{ a.crv #intro }}\n",

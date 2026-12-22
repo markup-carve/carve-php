@@ -264,11 +264,11 @@ final class TypedExpander
         $path = $resolved === null ? null : $lookup->heading($resolved, $section);
         $heading = $path !== null;
         $path ??= $resolved === null ? null : $lookup->block($resolved, $section);
-        $selected = $path === null ? [] : $this->sectionBlocks($document->open->children ?? [], $path, $heading);
-        $this->findings->adoptSection($document->findings, $whole->findings, $this->within($selected));
         if ($path === null) {
             return false;
         }
+        $selected = $this->sectionBlocks($document->open->children ?? [], $path, $heading);
+        $this->findings->adoptSection($document->findings, $whole->findings, $this->within($selected));
         $children = [...$selected, ...$this->sectionDefinitions($document->open->children ?? [], $selected)];
         foreach ($children as $child) {
             if ($child instanceof TypedFrameBuilder) {
