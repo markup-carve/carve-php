@@ -76,4 +76,28 @@ final class CaretLineEscapeTest extends TestCase
         $codes = array_map(static fn ($d): string => $d->code->value, Carve::lint($written));
         $this->assertNotContains('unattached-caption', $codes);
     }
+
+    /**
+     * carve#8423 (C2-W-088, C2-W-003): a caret line that holds an authored escape is restored from its source.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function authoredEscapes(): array
+    {
+        return [
+            'escaped arrow' => ["^ \\---->\n"],
+            'escaped left arrow' => ["^ \\<----\n"],
+            'text before the arrow' => ["^ a \\---->\n"],
+            'in a quote' => ["> ^ \\---->\n"],
+            'in an item' => ["- ^ \\---->\n"],
+            'below a blank line' => ["x\n\n^ \\---->\n"],
+        ];
+    }
+
+    #[DataProvider('authoredEscapes')]
+    public function testACaretLineWithAnAuthoredEscapeKeepsItsBytes(string $source): void
+    {
+        $this->assertSame($source, Carve::format($source));
+        $this->assertSame($source, Carve::format(rtrim($source, "\n")));
+    }
 }

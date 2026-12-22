@@ -108,6 +108,24 @@ final class TypedDegrade
         return array_values(array_filter($this->texts($node), static fn (string $text): bool => $text !== ''));
     }
 
+    /**
+     * C2-N-074: the paragraph lines of a caption written as that of a degraded block; one that leaves no text is dropped.
+     *
+     * @return array<string>
+     */
+    public function caption(Caption $caption, int $depth): array
+    {
+        $texts = [];
+        foreach ($caption->children as $block) {
+            $text = $this->inlineText($this->inlinesOf($block));
+            if ($text !== '') {
+                $texts[] = Escape::text($text);
+            }
+        }
+
+        return $this->lines($texts, $depth);
+    }
+
     public function hasText(BlockContent $node): bool
     {
         foreach ($this->texts($node) as $text) {

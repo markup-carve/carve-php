@@ -47,12 +47,7 @@ trait RespellStageB
             }
         }
         // An unheld construct can be escaped in the fallback and preserve the bare form.
-        $parsedConstruct = false;
-        foreach (array_slice($c->parsed, $c->parsedAt) as $parsed) {
-            $parsedConstruct = $parsedConstruct
-                || ($parsed->kind !== NodeType::Text && !$parsed->isBreak() && $parsed->type !== $node->type);
-        }
-        if ($alternate && $c->constructs === [] && !$parsedConstruct && !$c->compare()->repairedBracketBelow($node)) {
+        if ($alternate && $c->constructs === [] && !$this->parsesConstruct($node) && !$c->compare()->repairedBracketBelow($node)) {
             $c->compare()->changeForm($node);
 
             return true;
@@ -60,6 +55,21 @@ trait RespellStageB
 
         // Row one across the lines of the leaf block, where no row placed a backslash on this line.
         return $this->escapeBareBraceBeforeNode($es, $i, true);
+    }
+
+    /**
+     * Whether the unread parse holds a node other than text, breaks and nodes of the type of `$node`.
+     */
+    private function parsesConstruct(Node $node): bool
+    {
+        $parsed = $this->c->parsed;
+        for ($at = $this->c->parsedAt, $end = count($parsed); $at < $end; $at++) {
+            if ($parsed[$at]->kind !== NodeType::Text && !$parsed[$at]->isBreak() && $parsed[$at]->type !== $node->type) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
