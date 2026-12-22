@@ -6,12 +6,14 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Citation;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\CitationLocator;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -78,7 +80,7 @@ final class UnhostedFields
             }
         }
 
-        return false;
+        return $node instanceof Citation && $node->locator !== null && self::inList($read, $node->locator->children);
     }
 
     /**
@@ -176,6 +178,14 @@ final class UnhostedFields
                 : $this->stripList($value, $at, $slotNeeded, $slotKeeper);
             if ($changed !== null) {
                 $changes[$field] = $changed;
+            }
+        }
+
+        if ($node instanceof Citation && $node->locator !== null) {
+            /** @var array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $children */
+            $children = $this->stripList($node->locator->children, $path . '/locator/children', $needed, $keeper);
+            if ($children !== null) {
+                $changes['locator'] = new CitationLocator($children, $node->locator->label);
             }
         }
 

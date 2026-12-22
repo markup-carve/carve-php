@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\InlineNode;
 use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\Citation;
+use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -18,6 +20,7 @@ use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\CitationLocator;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\FencedRender;
@@ -114,6 +117,22 @@ final class UnhostedFields8413Test extends TestCase
                 array_map($this->entry(...), $written->diagnostics),
             );
         }
+    }
+
+    public function testTextInACitationLocatorLosesItsFields(): void
+    {
+        $locator = new CitationLocator([new Text('4', lang: 'de')], 'page');
+        $group = new CitationGroup([new Citation('doe', 'citation', locator: $locator)], '[@doe, p. 4]');
+        $this->assertSame(
+            [
+                "[@doe, p. 4]\n",
+                [
+                    'structure-unspellable /children/0/children/0',
+                    'field-unspellable /children/0/children/0/children/0/locator/children/0/lang',
+                ],
+            ],
+            $this->written(new Paragraph([$group])),
+        );
     }
 
     /**
