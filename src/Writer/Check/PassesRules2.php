@@ -219,20 +219,21 @@ trait PassesRules2
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      * @param int $reported
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $fallback
      */
-    private function onlyUnspelledLost(array $group, bool $first, int $reported): bool
+    private function onlyUnspelledLost(array $group, bool $first, int $reported, ?Node $fallback = null): bool
     {
         foreach (array_slice($this->w->lossLog, $reported) as [$node]) {
             if (!Compare::hasNoSpelling($this->w, $node)) {
                 return false;
             }
         }
-        $parsed = Compare::parseChunk($this->w, $this->w->roundState()->source($first && !$this->w->blankFirst))->children();
+        $parsed = ($fallback ?? Compare::parseChunk($this->w, $this->w->roundState()->source($first && !$this->w->blankFirst)))->children();
         if (count($parsed) !== count($group)) {
             return false;
         }
         foreach ($parsed as $index => $block) {
-            $read = Compare::withLostContentRead($this->w, $group[$index]);
+            $read = Compare::withLostContentRead($this->w, $group[$index], $fallback !== null);
             if (($read === null ? $group[$index]->print() : TreeEquality::fingerprint($read)) !== $block->print()) {
                 return false;
             }

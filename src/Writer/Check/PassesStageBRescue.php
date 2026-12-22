@@ -62,6 +62,9 @@ trait PassesStageBRescue
             return;
         }
         $fallback = $this->stageBCompare($document, $group, $lead, $w->parsed);
+        if (count($w->lossLog) > $lossStart && $this->onlyUnspelledLost($group, $first, $lossStart, $w->parsed)) {
+            return;
+        }
         $fallback->kinds()->dropTextBraceRepairs($group);
         $fallbackKinds = $fallback->kinds()->constructKinds($group);
         if (
