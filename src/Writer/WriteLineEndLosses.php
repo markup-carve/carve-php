@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Check\BlankCrLines;
 use MarkupCarve\Carve\Writer\Check\Compare;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -93,14 +94,17 @@ trait WriteLineEndLosses
 
     /**
      * C2-W-117: the rounds changed more of the group than the CRs at its line ends. The group takes its lines from its
-     * local write where that changes nothing else; the values of the CRs are reported there.
+     * authored source, or else from its local write, where that changes nothing else; the values of the CRs are reported
+     * there. Both spell a line below such a CR as a later line of its paragraph, so it takes its opener escape from the
+     * rounds (C2-W-092).
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param int $first The index of the group's first block.
      * @param bool $lead
+     * @param string|null $authored
      */
-    private function keepLocalGroup(WriterState $w, array $group, int $first, bool $lead): void
+    private function keepLocalGroup(WriterState $w, array $group, int $first, bool $lead, ?string $authored): void
     {
         if (!(new BlankCrLines())->written($w)) {
             return;
@@ -109,13 +113,113 @@ trait WriteLineEndLosses
         if ($this->losesOnlyLineEnds($w, $group, $before . implode("\n", $w->lines) . "\n")) {
             return;
         }
-        $text = $this->localGroupText($first, $first + count($group) - 1);
-        if ($text === null || !$this->losesOnlyLineEnds($w, $group, $before . $text . "\n")) {
-            return;
+        $local = $this->localGroupText($first, $first + count($group) - 1);
+        $authored = $this->respelledLines($authored, $w->lines);
+        $candidates = [];
+        $rounds = implode("\n", $w->lines);
+        // C2-W-146: the read-back cannot see a lost lint escape, so the spellings that join those of every write come first.
+        foreach (['/[^\[\]]/', '/[^\[\]{}]/'] as $marks) {
+            $candidates[] = $this->withEscapes($this->withEscapes($local, $rounds, $marks), $authored ?? '', '%[*/_~=|<:^]%');
         }
-        $w->lines = explode("\n", $text);
-        $w->lossLog = [];
-        $w->lost = [];
+        foreach (['/[^\[\]]/', '/[^\[\]{}]/'] as $marks) {
+            $joined = $this->withEscapes($authored, $rounds, $marks);
+            array_push($candidates, $this->withEscapes($joined, $local ?? '', $marks), $joined);
+            $candidates[] = $this->withEscapes($local, $rounds, $marks);
+        }
+        array_push($candidates, $authored, $local);
+        foreach (array_unique($candidates) as $text) {
+            if ($text !== null && $this->losesOnlyLineEnds($w, $group, $before . $text . "\n")) {
+                $w->lines = explode("\n", $text);
+                $w->lossLog = [];
+                $w->lost = [];
+
+                return;
+            }
+        }
+    }
+
+    /**
+     * The authored source at `$span`, with bare line feeds.
+     *
+     * @param string|null $source
+     * @param array{int|null, int|null} $span
+     */
+    private function authoredLines(?string $source, array $span): ?string
+    {
+        [$start, $end] = $span;
+        if ($source === null || $start === null || $end === null || $start < 0 || $end <= $start) {
+            return null;
+        }
+
+        return rtrim(str_replace("\r\n", "\n", substr($source, $start, $end - $start)), "\n");
+    }
+
+    /**
+     * The authored lines of a group where only backslashes set them apart from the lines in `$written`. The blanks at a
+     * line end go (C2-W-022), a heading takes the written marker (C2-W-035), a lazy line takes the written prefix, and a
+     * blank line the writer adds stays.
+     *
+     * @param string|null $authored
+     * @param list<string> $written
+     */
+    private function respelledLines(?string $authored, array $written): ?string
+    {
+        if ($authored === null) {
+            return null;
+        }
+        $source = explode("\n", $authored);
+        $lines = [];
+        $at = 0;
+        foreach ($written as $round) {
+            $line = $this->authoredLine($source[$at] ?? '', null);
+            $bare = str_replace(Atom::ESCAPE, '', $round);
+            if (str_replace(Atom::ESCAPE, '', $line) !== $bare) {
+                $marker = strspn($line ^ $round, "\0");
+                $length = strspn($round, '=', $marker);
+                if (strspn($line, '#', $marker) === $length) {
+                    $line = substr_replace($line, substr($round, $marker, $length), $marker, $length);
+                }
+                $line = substr($round, 0, strspn($round, '> ')) . substr($line, strspn($line, '> '));
+            }
+            if (isset($source[$at]) && str_replace(Atom::ESCAPE, '', $line) === $bare) {
+                $lines[] = $line;
+                $at++;
+            } elseif (trim($round, '> ') === '') {
+                $lines[] = $round;
+            } else {
+                return null;
+            }
+        }
+
+        return $at === count($source) ? implode("\n", $lines) : null;
+    }
+
+    /**
+     * `$text` with each backslash that only `$other` holds before a character that matches `$marks`. Null where more than
+     * backslashes sets them apart.
+     */
+    private function withEscapes(?string $text, string $other, string $marks): ?string
+    {
+        if ($text === null) {
+            return null;
+        }
+        [$out, $at, $from] = ['', 0, 0];
+        while (true) {
+            // Bounded pieces keep a text of many differences linear.
+            $same = strspn(substr($text, $at, 64) ^ substr($other, $from, 64), "\0");
+            if ($same > 0) {
+                $out .= substr($text, $at, $same);
+                $at += $same;
+                $from += $same;
+            } elseif (($other[$from] ?? '') === Atom::ESCAPE) {
+                $from++;
+                $out .= preg_match($marks, $other[$from] ?? '') === 1 ? Atom::ESCAPE : '';
+            } elseif (($text[$at] ?? '') === Atom::ESCAPE) {
+                $out .= $text[$at++];
+            } else {
+                return $at === strlen($text) && $from === strlen($other) ? $out : null;
+            }
+        }
     }
 
     /**

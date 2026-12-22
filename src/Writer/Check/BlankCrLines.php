@@ -83,7 +83,7 @@ final class BlankCrLines
     }
 
     /**
-     * The tree without the CR at the end of each line of a paragraph.
+     * The tree without the CR at the end of each line of a paragraph or heading.
      *
      * @param array<array-key, DecodedValue> $tree
      *
@@ -91,10 +91,10 @@ final class BlankCrLines
      */
     private function trimLineEnds(array $tree): array
     {
-        $paragraph = $this->is($tree, NodeType::Paragraph);
+        $lines = $this->is($tree, NodeType::Paragraph) || $this->is($tree, NodeType::Heading);
         foreach ($tree as $name => $value) {
             if (is_array($value)) {
-                $tree[$name] = $paragraph && $name === 'children' ? $this->trimmedLines($value) : $this->trimLineEnds($value);
+                $tree[$name] = $lines && $name === 'children' ? $this->trimmedLines($value) : $this->trimLineEnds($value);
             }
         }
 
@@ -102,7 +102,7 @@ final class BlankCrLines
     }
 
     /**
-     * @param array<array-key, DecodedValue> $nodes The inline content of a paragraph.
+     * @param array<array-key, DecodedValue> $nodes The inline content of a paragraph or heading.
      *
      * @return list<DecodedValue>
      */

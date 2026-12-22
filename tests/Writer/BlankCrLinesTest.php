@@ -70,6 +70,86 @@ final class BlankCrLinesTest extends TestCase
                 "\\^ ^[\\][^[ab]][]\r\n",
                 ['/children/0/children/2/value'],
             ],
+            'collapsed reference in a heading before a CR' => [
+                "= ^ ^[\\][^[{,]][]\r",
+                "= ^ ^[\\][^[{,]][]\r\n",
+                ['/children/0/children/2/value'],
+            ],
+            'authored arrow in a heading before a CR' => [
+                "= \\---->\r",
+                "= \\---->\r\n",
+                ['/children/0/children/2/value'],
+            ],
+            'authored arrow behind a block opener' => [
+                "\r\r\n> \\---->\n> b",
+                "\r\n\\> \\---->\n> b\n",
+                [$first],
+            ],
+            'collapsed reference behind a block opener' => [
+                "\r\r\n- ^ ^[\\][^[{,]][]\n- b",
+                "\r\n\\- ^ ^[\\][^[{,]][]\n\\- b\n",
+                [$first],
+            ],
+            'collapsed reference above an arrow before a CR' => [
+                "\r\r\n+ ^ ^[\\][^[{,]][]\n\\---->\r",
+                "\r\n+ ^ ^[\\][^[{,]][]\n\\---->\r\n",
+                [$first, '/children/0/children/7/value'],
+            ],
+            'number sign heading before a CR' => [
+                "# \\----> ^[\\][^[a]][]\r",
+                "= \\----> ^[\\][^[a]][]\r\n",
+                ['/children/0/children/4/value'],
+            ],
+            'authored blanks at a line end' => [
+                "\r\r\n- ^[\\][^[a]][]\n- b  ",
+                "\r\n\\- ^[\\][^[a]][]\n\\- b\n",
+                [$first],
+            ],
+            'authored lint escape before an arrow' => [
+                "= \\<u> \\---->\r",
+                "= \\<u> \\---->\r\n",
+                ['/children/0/children/2/value'],
+            ],
+            'lint escape of the rounds before a collapsed reference' => [
+                "= <u> ^ ^[\\][^[{,]][]\r",
+                "= \\<u> ^ ^[\\][^[{,]][]\r\n",
+                ['/children/0/children/2/value'],
+            ],
+            'collapsed reference above a separator the writer adds' => [
+                "> = ^ ^[\\][^[{,]][]\n> \\---->\r",
+                "> = ^ ^[\\][^[{,]][]\n>\n> \\---->\r\n",
+                ['/children/0/children/1/children/2/value'],
+            ],
+            'caret line with an arrow before a CR' => [
+                "^ hi \\---->\r",
+                "\\^ hi \\---->\r\n",
+                ['/children/0/children/2/value'],
+            ],
+            'double star pair with an arrow before a CR' => [
+                "**hi** \\---->\r",
+                "\\*\\*hi** \\---->\r\n",
+                ['/children/0/children/2/value'],
+            ],
+            'authored lint escape above a lazy line' => [
+                "1. \\<u> \\---->\n\\---->\r",
+                "1. \\<u> \\---->\n   \\---->\r\n",
+                ['/children/0/children/0/children/0/children/5/value'],
+            ],
+            'needless authored escape before an arrow' => [
+                "\\! \\---->\r",
+                "! \\---->\r\n",
+                ['/children/0/children/2/value'],
+            ],
+            'number signs in a lazy line' => [
+                "- a ^ ^[\\][^[{,]][]\n## b \\---->\r",
+                "- a ^ ^[\\][^[{,]][]\n  ## b \\---->\r\n",
+                ['/children/0/children/0/children/0/children/5/value'],
+            ],
+            'tag behind an ordered marker' => [
+                "\r\r\n1. \\{#a}*x*\n1. b",
+                "\r\n1\\. \\{#a}*x*\n1\\. b\n",
+                [$first],
+            ],
             'tag behind a later CR' => [
                 "\r\r\na\r\r\n\\{#a}*x*\nb",
                 "\r\na\r\n\\{#a}*x*\nb\n",
