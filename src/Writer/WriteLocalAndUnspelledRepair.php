@@ -534,7 +534,7 @@ trait WriteLocalAndUnspelledRepair
         if ($slots->content !== []) {
             $lines = $w->passes()->recoveredLines($group, $first, $slots);
             if ($lines !== null) {
-                return $lines;
+                return $this->escapedGroupPipes($w, $group, $lines, $first, $slots);
             }
         }
         if ($slotsOnly) {
@@ -548,7 +548,8 @@ trait WriteLocalAndUnspelledRepair
         }
         $parsed = Compare::parseChunk($w, ($first ? '' : "\n") . implode("\n", $lines) . "\n");
 
-        return $w->roundState()->groupEqual($group, $parsed->children()) ? $lines : null;
+        return $w->roundState()->groupEqual($group, $parsed->children())
+            ? $this->escapedGroupPipes($w, $group, $lines, $first, null) : null;
     }
 
     /**

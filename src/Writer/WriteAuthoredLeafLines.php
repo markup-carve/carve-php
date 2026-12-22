@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Writer\Check\AuthoredSlots;
+use MarkupCarve\Carve\Writer\Check\Compare;
 use MarkupCarve\Carve\Writer\Check\WriterState;
 
 /**
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WriteAuthoredLeafLines
@@ -61,5 +66,58 @@ trait WriteAuthoredLeafLines
         }
 
         return explode("\n", substr($this->withBlocks($written, $to, $taken), 0, -1));
+    }
+
+    /**
+     * The lines a fallback took for a group, with the leading pipes of their authored text escaped where the group still
+     * reads back (C2-W-146).
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param list<string> $lines
+     * @param bool $first
+     * @param \MarkupCarve\Carve\Writer\Check\AuthoredSlots|null $slots The slots taken as authored, null for all.
+     *
+     * @return list<string>
+     */
+    private function escapedGroupPipes(WriterState $w, array $group, array $lines, bool $first, ?AuthoredSlots $slots): array
+    {
+        $lead = $first ? '' : "\n";
+        $source = $lead . implode("\n", $lines) . "\n";
+        $read = str_contains($source, '|') ? Compare::parseChunk($w, $source)->readonly() : null;
+        if (!$read instanceof Document) {
+            return $lines;
+        }
+        $leaves = $this->leafPaths($read, '');
+        if ($slots !== null) {
+            $taken = static fn (string $path): bool => isset($slots->content[$path . '/children']);
+            $leaves = array_filter($leaves, $taken, ARRAY_FILTER_USE_KEY);
+        }
+        $escaped = (new AuthoredPipes($this->nodeRead))->escaped($source, $read, $leaves);
+        if ($escaped === null || !$w->roundState()->groupEqual($group, Compare::parseChunk($w, $escaped)->children())) {
+            return $lines;
+        }
+
+        return explode("\n", substr($escaped, strlen($lead), -1));
+    }
+
+    /**
+     * `$source` with the leading pipes of the blocks at `$paths` escaped where it still reads back as `$print`.
+     *
+     * @param string $source
+     * @param array<string> $paths
+     * @param string $print
+     * @param array<string, DecodedValue> $options
+     */
+    private function escapedBlockPipes(string $source, array $paths, string $print, array $options): string
+    {
+        if (!str_contains($source, '|')) {
+            return $source;
+        }
+        $read = $this->compare->read($source, $options);
+        $leaves = array_filter(array_map(fn (string $path): ?Node => $this->nodeAt($read, $path), $paths));
+        $escaped = (new AuthoredPipes($this->nodeRead))->escaped($source, $read, $leaves);
+
+        return $escaped !== null && $this->readsBack($escaped, $print, $options) ? $escaped : $source;
     }
 }

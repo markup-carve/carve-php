@@ -280,7 +280,7 @@ trait WriteAuthoredReferences
                 }
                 $trial = $this->withBlocks($written->source, $to, $taken);
                 if ($this->readsBack($trial, $print, $options)) {
-                    return new WriteResult($trial, []);
+                    return new WriteResult($this->escapedBlockPipes($trial, array_keys($taken), $print, $options), []);
                 }
             }
         }
