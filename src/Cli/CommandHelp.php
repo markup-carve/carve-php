@@ -69,14 +69,6 @@ final class CommandHelp
     private function rows(string $command): array
     {
         $rows = CliCatalog::get()->rowsOf($command);
-        if ($command !== 'import' && $command !== 'merge') {
-            $rows[] = [
-                'name' => 'option',
-                'commands' => [],
-                'kind' => 'option',
-                'help' => 'Set an option by its library name; repeatable',
-            ];
-        }
         usort($rows, $this->compareRows(...));
 
         return $rows;

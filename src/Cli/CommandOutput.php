@@ -176,14 +176,10 @@ trait CommandOutput
      */
     private static function lintFile(array $parsed, string $file, string $display, string $source, array $options, $out, $err): array
     {
-        $lint = array_filter(
-            ['includes' => $options['includes'] ?? null] + self::lintOptions($parsed),
-            static fn (mixed $v): bool => $v !== null,
-        );
         $fix = $parsed['values']['fix'] ?? false;
         if ($fix) {
             $counts = [];
-            $fixed = Fixer::fix($source, $lint, $counts);
+            $fixed = Fixer::fix($source, $options, $counts);
             $fixed = Utf8::repair($fixed);
             if ($parsed['values']['write'] ?? false) {
                 if ($fixed !== $source && @file_put_contents($file, $fixed) === false) {
@@ -196,7 +192,7 @@ trait CommandOutput
             $source = $fixed;
         }
         $ignore = (array)($parsed['values']['ignore'] ?? []);
-        $result = (new CarveEngine((new CliOptions($lint, CliOptions::LINT))->options))->lintWithDiagnostics($source);
+        $result = (new CarveEngine((new CliOptions($options, CliOptions::LINT))->options))->lintWithDiagnostics($source);
         $entries = array_values(array_filter(
             $result->diagnostics,
             static fn (Diagnostic $d): bool => !in_array($d->file ?? $display, $ignore, true) && !in_array($display, $ignore, true),
@@ -246,10 +242,9 @@ trait CommandOutput
     private static function format(array $parsed, string $file, string $display, string $source, $out): int
     {
         $values = $parsed['values'];
-        $options = ['normalize' => ($values['normalize'] ?? false) === true, 'alignTables' => ($values['align-tables'] ?? false) === true];
         $output = ($values['from-ast'] ?? false) === true
-            ? self::writtenTree($source, $parsed['options'], $options['alignTables'])
-            : Carve::format($source, (new CliOptions($options + $parsed['options'], CliOptions::FORMAT))->options);
+            ? self::writtenTree($source, $parsed['options'])
+            : Carve::format($source, (new CliOptions($parsed['options'], CliOptions::FORMAT))->options);
         $changed = $output !== $source;
         $check = ($values['check'] ?? false) === true;
         $diff = ($values['diff'] ?? false) === true;
@@ -308,7 +303,7 @@ trait CommandOutput
             $parsed['command'] === 'fmt' && (
             (($v['write'] ?? false) && (($v['check'] ?? false) || ($v['diff'] ?? false)))
             || (($v['check'] ?? false) && ($v['diff'] ?? false))
-            || (($v['normalize'] ?? false) && ($v['from-ast'] ?? false))
+            || (($parsed['options']['normalize'] ?? false) && ($v['from-ast'] ?? false))
             )
         ) {
             throw new UsageError('conflicting fmt flags');
@@ -422,20 +417,21 @@ trait CommandOutput
      *
      * @param string $json
      * @param array<string, mixed> $options
-     * @param bool $alignTables
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      *
      * @return string
      */
-    private static function writtenTree(string $json, array $options, bool $alignTables): string
+    private static function writtenTree(string $json, array $options): string
     {
         $tree = json_decode($json, true, 100000);
         if (!is_array($tree) || ($tree['type'] ?? null) !== 'document') {
             throw new InputError('the input is not AST JSON', 'ast-json-invalid');
         }
 
-        return Carve::write(self::typedTree($json, $options), new TypedOptions(alignTables: $alignTables));
+        $typed = (new CliOptions($options, CliOptions::FORMAT))->options;
+
+        return Carve::write(self::typedTree($json, $options), new TypedOptions(alignTables: $typed->alignTables));
     }
 
     /**
@@ -506,32 +502,6 @@ trait CommandOutput
         }
 
         return implode("\n", $lines) . "\n";
-    }
-
-    /**
-     * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     *
-     * @return array<string, mixed>
-     */
-    private static function lintOptions(array $parsed): array
-    {
-        $out = [];
-        foreach (['rules', 'platforms'] as $name) {
-            if (array_key_exists($name, $parsed['values'])) {
-                $out[$name] = $parsed['values'][$name];
-            }
-        }
-        if ($parsed['values']['upgrade'] ?? false) {
-            $out['upgrade'] = true;
-        }
-        if (isset($parsed['options']['headingIds'])) {
-            $out['headingIds'] = $parsed['options']['headingIds'];
-        }
-        if (isset($parsed['options']['extensions'])) {
-            $out['extensions'] = $parsed['options']['extensions'];
-        }
-
-        return $out;
     }
 
     /**

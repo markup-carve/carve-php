@@ -49,7 +49,7 @@ trait CommandOperations
         if (!is_string($list) && !is_string($settings)) {
             return;
         }
-        $names = array_values(array_unique(self::extensionNames(is_string($list) ? $list : '[]')));
+        $names = self::listedExtensions(is_string($list) ? $list : null, $parsed['options']);
         $byName = is_string($settings) ? self::extensionSettings($settings, $names) : [];
         $parsed['options']['extensions'] = $names;
         if ($parsed['command'] !== 'render') {
@@ -72,6 +72,21 @@ trait CommandOperations
         if ($renderers !== []) {
             $parsed['options']['renderers'] = $renderers;
         }
+    }
+
+    /**
+     * The names `--extensions` lists, else those of `--option extensions=`, which `--extension-options` configures too.
+     *
+     * @param string|null $list
+     * @param array<string, mixed> $options
+     *
+     * @return array<string>
+     */
+    private static function listedExtensions(?string $list, array $options): array
+    {
+        $list ??= (string)json_encode($options['extensions'] ?? []);
+
+        return array_values(array_unique(self::extensionNames($list)));
     }
 
     /**
@@ -288,6 +303,8 @@ trait CommandOperations
         $out,
         $err,
     ): array {
+        // The migration reads no option, so each one given is refused (C2-T-005).
+        Options::from($parsed['options'], []);
         try {
             $migrated = (new TreeMigration())->arrays($source);
         } catch (JsonException|CarveTreeError $error) {
@@ -593,7 +610,7 @@ trait CommandOperations
                 throw new CarveOptionError('allowLosses', json_encode($code) . ' is no loss code of an export');
             }
         }
-        Options::from(array_diff_key($options, ['allowLosses' => true]));
+        Options::from(array_diff_key($options, ['allowLosses' => true]), CliOptions::RENDER);
         // The export resolves with the heading ids of this parse (C2-H-022), as `render` does.
         $parseOptions = array_intersect_key($options, ['includes' => true, 'extensions' => true, 'headingIds' => true]);
         [$tree, $hasParseEntries] = self::exportInput($input, $parseOptions);
