@@ -116,10 +116,13 @@ trait WriteLineEndLosses
         $local = $this->localGroupText($first, $first + count($group) - 1);
         $authored = $this->respelledLines($authored, $w->lines);
         $candidates = [];
-        // C2-W-146: the read-back cannot see a lost lint escape, so the authored ones and those of the rounds come first.
+        // C2-W-146: the read-back cannot see a lost lint escape, so the authored ones, those of the rounds and those of the
+        // local write come first.
         foreach ([$authored, $local] as $text) {
-            $candidates[] = $this->withEscapes($text, $w->lines, '[]');
-            $candidates[] = $this->withEscapes($text, $w->lines, '[]{}');
+            foreach (['[]', '[]{}'] as $except) {
+                $joined = $this->withEscapes($text, implode("\n", $w->lines), $except);
+                array_push($candidates, $this->withEscapes($joined, $local ?? '', $except), $joined);
+            }
             $candidates[] = $text;
         }
         foreach (array_unique($candidates) as $text) {
@@ -151,7 +154,8 @@ trait WriteLineEndLosses
 
     /**
      * The authored lines of a group where only backslashes set them apart from the lines in `$written`. The blanks at a
-     * line end go (C2-W-022), a heading takes the written marker (C2-W-035), and a blank line the writer adds stays.
+     * line end go (C2-W-022), a heading takes the written marker (C2-W-035), a lazy line takes the written prefix, and a
+     * blank line the writer adds stays.
      *
      * @param string|null $authored
      * @param list<string> $written
@@ -169,6 +173,7 @@ trait WriteLineEndLosses
             $bare = str_replace(Atom::ESCAPE, '', $round);
             if (str_replace(Atom::ESCAPE, '', $line) !== $bare) {
                 $line = preg_replace('/(?:^[^#]*|\G(?!^))\K#(?=#* )/', '=', $line) ?? $line;
+                $line = substr($round, 0, strspn($round, '> ')) . substr($line, strspn($line, '> '));
             }
             if (isset($source[$at]) && str_replace(Atom::ESCAPE, '', $line) === $bare) {
                 $lines[] = $line;
@@ -184,32 +189,29 @@ trait WriteLineEndLosses
     }
 
     /**
-     * `$text` with each backslash that only `$written` holds, but not one before a character of `$except`. Null where more
+     * `$text` with each backslash that only `$other` holds, but not one before a character of `$except`. Null where more
      * than backslashes sets them apart.
-     *
-     * @param string|null $text
-     * @param list<string> $written
-     * @param string $except
      */
-    private function withEscapes(?string $text, array $written, string $except): ?string
+    private function withEscapes(?string $text, string $other, string $except): ?string
     {
         if ($text === null) {
             return null;
         }
-        $rounds = implode("\n", $written);
         [$out, $at, $from] = ['', 0, 0];
         while (true) {
-            $same = strspn(substr($text, $at) ^ substr($rounds, $from), "\0");
-            $out .= substr($text, $at, $same);
-            $at += $same;
-            $from += $same;
-            if (($rounds[$from] ?? '') === Atom::ESCAPE) {
+            // Bounded pieces keep a text of many differences linear.
+            $same = strspn(substr($text, $at, 64) ^ substr($other, $from, 64), "\0");
+            if ($same > 0) {
+                $out .= substr($text, $at, $same);
+                $at += $same;
+                $from += $same;
+            } elseif (($other[$from] ?? '') === Atom::ESCAPE) {
                 $from++;
-                $out .= str_contains($except, $rounds[$from] ?? "\n") ? '' : Atom::ESCAPE;
+                $out .= str_contains($except, $other[$from] ?? "\n") ? '' : Atom::ESCAPE;
             } elseif (($text[$at] ?? '') === Atom::ESCAPE) {
                 $out .= $text[$at++];
             } else {
-                return $at === strlen($text) && $from === strlen($rounds) ? $out : null;
+                return $at === strlen($text) && $from === strlen($other) ? $out : null;
             }
         }
     }

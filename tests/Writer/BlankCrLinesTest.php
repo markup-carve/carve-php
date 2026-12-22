@@ -120,6 +120,21 @@ final class BlankCrLinesTest extends TestCase
                 "> = ^ ^[\\][^[{,]][]\n>\n> \\---->\r\n",
                 ['/children/0/children/1/children/2/value'],
             ],
+            'caret line with an arrow before a CR' => [
+                "^ hi \\---->\r",
+                "\\^ hi \\---->\r\n",
+                ['/children/0/children/2/value'],
+            ],
+            'double star pair with an arrow before a CR' => [
+                "**hi** \\---->\r",
+                "\\*\\*hi** \\---->\r\n",
+                ['/children/0/children/2/value'],
+            ],
+            'authored lint escape above a lazy line' => [
+                "1. \\<u> \\---->\n\\---->\r",
+                "1. \\<u> \\---->\n   \\---->\r\n",
+                ['/children/0/children/0/children/0/children/5/value'],
+            ],
             'tag behind an ordered marker' => [
                 "\r\r\n1. \\{#a}*x*\n1. b",
                 "\r\n1\\. \\{#a}*x*\n1\\. b\n",
