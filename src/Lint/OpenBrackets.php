@@ -219,7 +219,8 @@ final class OpenBrackets
             array_pop($this->openNotes);
             $this->lastNoteEnd = $at;
         }
-        if ($kind === BracketKind::Pair || ($this->reading === CaretReading::InNote && ($kind === BracketKind::Note || $kind === BracketKind::Held))) {
+        $caret = $kind === BracketKind::Note || $kind === BracketKind::Held;
+        if ($kind === BracketKind::Pair || ($caret && $this->reading === CaretReading::InNote)) {
             $this->pairEnd = $at;
         }
     }
@@ -277,8 +278,9 @@ final class OpenBrackets
         }
 
         // A caret pair read as an ordinary one may carry a label that is no node of the parse; it is passed whole (C2-I-076).
-        return $this->reading === CaretReading::InNote && $this->pairEnd === $at - 1 && $next !== '@' && $next !== '^' && $this->ends->close($at) !== null
-            ? BracketKind::Label : BracketKind::Pair;
+        $label = $this->reading === CaretReading::InNote && $this->pairEnd === $at - 1 && $next !== '@' && $next !== '^';
+
+        return $label && $this->ends->close($at) !== null ? BracketKind::Label : BracketKind::Pair;
     }
 
     /**
