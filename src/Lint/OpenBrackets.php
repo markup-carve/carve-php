@@ -44,6 +44,11 @@ final class OpenBrackets
     private int $pairEnd = -2;
 
     /**
+     * The last `]` that closed a note.
+     */
+    private int $lastNoteEnd = -2;
+
+    /**
      * @var list<int> The `[^` that open a footnote label outside a note, since the last `takeCarets()`.
      */
     private array $carets = [];
@@ -74,7 +79,7 @@ final class OpenBrackets
 
     private readonly LabelEnds $ends;
 
-    private readonly AttributeMemo $memo;
+    private ?AttributeMemo $memo = null;
 
     /**
      * @param \MarkupCarve\Carve\Lint\BracketText $part
@@ -84,7 +89,6 @@ final class OpenBrackets
     {
         $this->text = $part->text;
         $this->ends = new LabelEnds($part->source);
-        $this->memo = new AttributeMemo();
     }
 
     /**
@@ -120,6 +124,7 @@ final class OpenBrackets
 
                     break;
                 case '{':
+                    $this->memo ??= new AttributeMemo();
                     $this->at = max($at + 1, AttributeParser::read($this->part->source, $at, $length, new Attrs(), false, $this->memo));
 
                     break;
@@ -132,6 +137,11 @@ final class OpenBrackets
     public function pairEnd(): int
     {
         return $this->pairEnd;
+    }
+
+    public function lastNoteEnd(): int
+    {
+        return $this->lastNoteEnd;
     }
 
     /**
@@ -187,6 +197,7 @@ final class OpenBrackets
         $kind = array_pop($this->open)[1] ?? null;
         if ($kind === BracketKind::Note) {
             array_pop($this->openNotes);
+            $this->lastNoteEnd = $at;
         }
         if ($kind === BracketKind::Pair || ($kind === BracketKind::Note && $this->inNote)) {
             $this->pairEnd = $at;
@@ -244,9 +255,7 @@ final class OpenBrackets
             return $held ? BracketKind::Pair : $this->footnoteKind($at);
         }
 
-        // C2-I-077: where a comment cuts a label, its bracket is text. A complete label is a masked node.
-        return $this->pairEnd === $at - 1 && $next !== '@' && $next !== '^' && $this->ends->close($at) === null
-            ? BracketKind::Text : BracketKind::Pair;
+        return BracketKind::Pair;
     }
 
     /**

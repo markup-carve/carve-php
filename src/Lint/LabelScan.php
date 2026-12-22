@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Text;
 
 /**
  * Tells for the line comments of one inline content, asked in source order, whether each starts inside a label that its
@@ -14,6 +15,11 @@ use MarkupCarve\Carve\Ast\Node;
  */
 final class LabelScan
 {
+    /**
+     * @var string
+     */
+    private const MARKS = '[]\\`{';
+
     private readonly string $source;
 
     private ?BracketText $part = null;
@@ -94,8 +100,7 @@ final class LabelScan
         $last = LabelEnds::last($this->source, $this->floor, $start);
         $this->floor = $end;
         // No `]` stands behind the last end, so a label there follows it directly or is a footnote label.
-        $caret = strpos($this->source, '[^', $last + 1);
-        if (($this->source[$last + 1] ?? '') !== '[' && ($caret === false || $caret >= $start)) {
+        if (($this->source[$last + 1] ?? '') !== '[' && !str_contains(substr($this->source, $last + 1, $start - $last - 1), '[^')) {
             return false;
         }
         $this->part ??= $this->read();
@@ -115,8 +120,16 @@ final class LabelScan
             return false;
         }
 
-        return $this->parsed?->pairEnd() === $last
-            || ($this->inNote?->pairEnd() === $last && $this->isHeld($last + 1, true, $comment, $end));
+        if ($this->parsed?->pairEnd() === $last) {
+            return true;
+        }
+        if ($this->inNote?->pairEnd() !== $last) {
+            return false;
+        }
+
+        // C2-I-089: a note that this `]` closes only because a caret pair in it opens is text, and the pair is ordinary.
+        return ($this->parsed?->lastNoteEnd() === $last && $this->inNote->lastNoteEnd() !== $last)
+            || $this->isHeld($last + 1, true, $comment, $end);
     }
 
     private function inFootnoteLabel(int $last, string $comment, int $end): bool
@@ -159,16 +172,23 @@ final class LabelScan
     private function below(Node $node): array
     {
         $nodes = [];
-        $pending = array_reverse(Support::kids($node));
-        while ($pending !== []) {
-            $next = array_pop($pending);
-            $nodes[] = $next;
-            foreach (array_reverse(Support::kids($next)) as $child) {
-                $pending[] = $child;
-            }
-        }
+        $this->collect($node, $nodes);
 
         return $nodes;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function collect(Node $node, array &$nodes): void
+    {
+        foreach (Support::kids($node) as $child) {
+            if (!$child instanceof Text) {
+                $nodes[] = $child;
+                $this->collect($child, $nodes);
+            }
+        }
     }
 
     /**
@@ -191,7 +211,7 @@ final class LabelScan
     }
 
     /**
-     * The unmatched `]` and `[` of a text from a byte on.
+     * The unmatched `]` and `[` of a text from a byte on, without those in a code span or a braced comment.
      *
      * @return array{int, int}
      */
@@ -199,20 +219,62 @@ final class LabelScan
     {
         $closed = $opened = 0;
         $length = strlen($text);
-        for ($at = $from + strcspn($text, '[]\\', $from); $at < $length; $at += strcspn($text, '[]\\', $at)) {
+        $lone = [];
+        $at = $from + strcspn($text, self::MARKS, $from);
+        while ($at < $length) {
+            $next = $at + 1;
             if ($text[$at] === '\\') {
-                $at++;
+                $next++;
             } elseif ($text[$at] === '[') {
                 $opened++;
+            } elseif ($text[$at] !== ']') {
+                $next = $this->atomEnd($text, $at, $lone);
             } elseif ($opened > 0) {
                 $opened--;
             } else {
                 $closed++;
             }
-            $at = min($at + 1, $length);
+            $at = min($next, $length);
+            $at += strcspn($text, self::MARKS, $at);
         }
 
         return [$closed, $opened];
+    }
+
+    /**
+     * Where to read on behind the backticks or the brace at a byte.
+     *
+     * @param string $text
+     * @param int $at
+     * @param array<int, true> $lone The lengths of backtick runs that no later run closes, 0 for a braced comment.
+     */
+    private function atomEnd(string $text, int $at, array &$lone): int
+    {
+        if ($text[$at] === '{') {
+            if (($text[$at + 1] ?? '') !== '%' || isset($lone[0])) {
+                return $at + 1;
+            }
+            $end = strpos($text, '%}', $at + 2);
+            if ($end === false) {
+                $lone[0] = true;
+
+                return $at + 1;
+            }
+
+            return $end + 2;
+        }
+        $run = strspn($text, '`', $at);
+        $close = isset($lone[$run]) ? false : strpos($text, '`', $at + $run);
+        while ($close !== false) {
+            $length = strspn($text, '`', $close);
+            if ($length === $run) {
+                return $close + $run;
+            }
+            $close = strpos($text, '`', $close + $length);
+        }
+        $lone[$run] = true;
+
+        return $at + $run;
     }
 
     private function closersFrom(int $at): int

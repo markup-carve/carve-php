@@ -90,6 +90,14 @@ final class LabelCommentsTest extends TestCase
             ["[x]{.a}[^b [c][d]\n[^k %% b]", 21],
             // The note closes behind the comment, so `[^n]` in it is a pair (C2-I-089).
             ["^[a [^n][k %% b]\nc]", 10],
+            // An atom in the text of the comment closes no note.
+            ["^[a\n[^foo %% b] {% ] %}", 9],
+            ["^[a\n[^foo %% b] `]`", 9],
+            // The note is text and the caret pair that would let it close an ordinary pair (C2-I-089).
+            ['^[a [^][k %% b]', 9],
+            // The bracket of a label that a comment cuts still pairs with a later one.
+            ["^[a\n[^n %% z]\n[x][b %% c\n]", 7],
+            ["[x][k %% a\ny][z %% c]", 15],
         ];
         foreach ($cases as $case) {
             yield $case[0] => $case;
