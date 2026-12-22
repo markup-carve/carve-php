@@ -473,13 +473,14 @@ trait WriteCheckInitialization
         if ($certified !== null) {
             return $certified;
         }
-        // A stable plain paragraph or independently escaped caret line settles with one read-back. A paragraph with a
-        // backslash is not settled here: Stage B may escape every opener of a kind its bare form reports (C2-W-088).
+        // A stable plain paragraph or independently escaped caret line settles with one read-back. A source with a
+        // backslash is not settled here: Stage B may escape every opener of a kind its bare form reports, or restore the
+        // authored source (C2-W-088).
         if (
             $parsed !== null && $result->diagnostics === [] && !$undecided && !$risk
-            && !str_contains($parsed, '\\{') && !str_contains($result->source, '\\{')
+            && !str_contains($parsed, Atom::ESCAPE) && !str_contains($result->source, '\\{')
             && (
-                ($parsed === $result->source && !str_contains($parsed, Atom::ESCAPE) && $this->stablePlainParagraph($tree, $parsed))
+                ($parsed === $result->source && $this->stablePlainParagraph($tree, $parsed))
                 || $this->onlyLineCaretEscapes($parsed, $result->source)
             )
         ) {
