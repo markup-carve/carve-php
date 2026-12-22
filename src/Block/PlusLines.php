@@ -393,14 +393,15 @@ trait PlusLines
 
     /**
      * C2-B-250: a line that would open a block next to the target in the host ends the region, unless it is a caption
-     * of the target or an item of a target list (C2-B-249).
+     * of the target, an item of a target list or an entry of a target description list (C2-B-249).
      *
      * @param int $owner
      * @param int $j
+     * @param int $c
      *
      * @return bool
      */
-    private function opensBesideTarget(int $owner, int $j): bool
+    private function opensBesideTarget(int $owner, int $j, int $c): bool
     {
         $r = $this->region;
         assert($r !== null);
@@ -410,9 +411,12 @@ trait PlusLines
         }
         if (
             LineShapes::caption($this->source, $j, $this->le) >= 0
-            && ($this->leaf === $target || in_array($target, $this->stack, true)
-                || ($this->closed === $target && $this->captionable($target)))
+            && ($this->captionable($target) || ($target->kind === Frame::PARAGRAPH && $this->role($target) !== null))
+            && ($this->leaf === $target || $this->closed === $target || in_array($target, $this->stack, true))
         ) {
+            return false;
+        }
+        if ($this->source[$j] === ':' && $this->descInterrupts($owner, $j, $c)) {
             return false;
         }
         $next = $this->stack[$owner + 1] ?? null;
