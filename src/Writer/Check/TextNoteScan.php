@@ -33,10 +33,22 @@ final class TextNoteScan
     /**
      * Reads the text `text`; under Stage B a caret at the end of the text before opens a note with this text's `[`,
      * and a later `^[` restarts a note whose closers are known.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $text
+     * @param bool $stageB
+     * @param list<int> $escaped The offsets that take a backslash, which open nothing. Beside one, each `^[` starts a
+     *   note of its own.
      */
-    public function scan(Node $text, bool $stageB): void
+    public function scan(Node $text, bool $stageB, array $escaped = []): void
     {
         $value = $text->value ?? '';
+        $masked = false;
+        foreach ($escaped as $offset) {
+            if ($value[$offset] === Atom::OPEN || $value[$offset] === Atom::CARET) {
+                $value[$offset] = Atom::ESCAPE;
+                $masked = true;
+            }
+        }
         $at = 0;
         if ($stageB && $this->caret && ($value[0] ?? '') === Atom::OPEN) {
             $this->depth = 1;
@@ -45,7 +57,7 @@ final class TextNoteScan
         }
         $this->caret = $stageB && str_ends_with($value, Atom::CARET);
         for ($n = strlen($value); $at < $n; $at++) {
-            if (($this->depth === 0 || ($stageB && $this->closers !== [])) && substr($value, $at, 2) === Atom::NOTE) {
+            if (($masked || $this->depth === 0 || ($stageB && $this->closers !== [])) && substr($value, $at, 2) === Atom::NOTE) {
                 $this->depth = 1;
                 if (!$stageB) {
                     $this->closers = [];

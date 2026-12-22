@@ -189,12 +189,37 @@ trait CompareStageB
                 $brackets[spl_object_id($escape->node)] = true;
             }
         }
-        if ($brackets === []) {
-            return false;
+
+        return $brackets !== [] && $this->holdsTextOf($root, $brackets);
+    }
+
+    /**
+     * C2-W-125: an escape at a line start inside a pair repairs that pair before a form change is needed.
+     */
+    public function repairedLineBelow(Node $root): bool
+    {
+        $lines = [];
+        foreach ($this->c->escapes as $escape) {
+            $id = spl_object_id($escape->node);
+            if (isset($this->c->lineEscapes[$id][$escape->at])) {
+                $lines[$id] = true;
+            }
         }
+
+        return $lines !== [] && $this->holdsTextOf($root, $lines);
+    }
+
+    /**
+     * Whether one of the texts below `$root` is in `$texts`, by object id.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $root
+     * @param array<int, true> $texts
+     */
+    private function holdsTextOf(Node $root, array $texts): bool
+    {
         $pending = $root->children();
         while (($node = array_pop($pending)) !== null) {
-            if ($node->kind === NodeType::Text && isset($brackets[spl_object_id($node)])) {
+            if ($node->kind === NodeType::Text && isset($texts[spl_object_id($node)])) {
                 return true;
             }
             array_push($pending, ...$node->children());

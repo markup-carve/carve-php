@@ -713,7 +713,7 @@ trait WriteUnspelledGroupChecks
      */
     private function passGroup(
         GroupPassMemo $memo,
-        WriterState $w,
+        WriterState &$w,
         CheckNode $document,
         array $group,
         array $at,
@@ -728,8 +728,15 @@ trait WriteUnspelledGroupChecks
         if ($memo->replay($key, $w)) {
             return null;
         }
+        $fresh = $this->noteRetry ? clone $w : $w;
         $w->passes()->writeGroup($document, $group, $lead);
         $lines = $this->deferredKindRescue($w, $group, $lead, $authored, $span);
+        if ($this->noteRetry && $lines === null && $w->lost !== [] && !$w->refused() && !$w->exhausted()) {
+            $spent = max($w->shared->chars - $chars, $w->shared->rewritten - $rewritten);
+            if ($fresh->passes()->pendingNoteRetry($document, $group, $lead, $spent)) {
+                $w = $fresh;
+            }
+        }
         if ($recoverGroups && $lines !== null) {
             $w->lines = $lines;
             $w->lossLog = [];

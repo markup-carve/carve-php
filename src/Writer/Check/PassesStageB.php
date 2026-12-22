@@ -132,6 +132,8 @@ trait PassesStageB
     /**
      * Whether the written group reads back as its blocks; the parse stays the writer's current one.
      *
+     * @phpstan-impure
+     *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      * @param \MarkupCarve\Carve\Writer\Check\LintTextRanges|null $direct
@@ -312,7 +314,7 @@ trait PassesStageB
         $this->dropCaseEightCaret();
         $this->w->roundState()->addEscapes($bare->escapes);
         foreach ($bare->forms as $node) {
-            if (!$rows->repairedBracketBelow($node)) {
+            if (!$rows->repairedBracketBelow($node) && !$rows->repairedLineBelow($node)) {
                 $this->w->roundState()->setForm($node);
             }
         }

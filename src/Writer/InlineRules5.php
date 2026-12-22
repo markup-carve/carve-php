@@ -479,7 +479,11 @@ trait InlineRules5
             if ($form) {
                 return false;
             }
-            if ($this->bareFits($inner, $mark, $around[0], $around[1]) || $this->escapedBraceBeforeEndMark($inner, $mark)) {
+            if ($this->bareFits($inner, $mark, $around[0], $around[1])) {
+                return true;
+            }
+            // C2-I-047, C2-I-048: beside a word character no bare mark opens or closes, whatever the content is.
+            if (!Chars::isWord($around[0]) && !Chars::isWord($around[1]) && $this->escapedBraceBeforeEndMark($inner, $mark)) {
                 return true;
             }
             $this->w->text->group->note($path);
