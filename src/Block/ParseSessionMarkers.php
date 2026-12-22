@@ -309,7 +309,6 @@ trait ParseSessionMarkers
         $item = new Frame(Frame::ITEM, $j);
         $item->markerCol = $c - $this->base;
         $boxCol = $c + self::width($this->source, $j, $m->box);
-        $item->contentCol = $boxCol - $this->base;
         $item->task = $m->task;
         $item->attrs = $m->attrs;
         $item->end = $m->end;
@@ -323,6 +322,8 @@ trait ParseSessionMarkers
         if ($content < $m->content) {
             $this->skipWs($content, $col);
         }
+        // C2-B-027: a task box is content, so the content column of its item stands before it.
+        $item->contentCol = ($m->task === null ? $col : $boxCol) - $this->base;
         $this->i = $content;
         $this->col = $col;
         if ($content < $this->le && $this->source[$content] === '+' && $this->markerPlus($content)) {
@@ -415,7 +416,6 @@ trait ParseSessionMarkers
         }
         $f = new Frame(Frame::DESC, $j);
         $f->markerCol = $c - $this->base;
-        $f->contentCol = $f->markerCol + self::width($this->source, $j, $content);
         $f->end = $j + 1;
         $this->take($f);
         $this->push($f);
@@ -425,6 +425,7 @@ trait ParseSessionMarkers
         $k = $content;
         $kc = $this->col;
         $this->skipWs($k, $kc);
+        $f->contentCol = $kc - $this->base;
         $this->openLine(count($this->stack) - 1, $k, $kc);
 
         return true;
