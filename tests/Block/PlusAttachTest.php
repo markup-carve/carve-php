@@ -145,4 +145,17 @@ final class PlusAttachTest extends TestCase
         );
         $this->assertSame("- :: x\n  : y\n", Carve::format($input));
     }
+
+    /**
+     * C2-B-190: a description that no longer fits is no entry of the target, so it ends the region; a term still fits.
+     */
+    public function testDescriptionPastTheNestingLimitEndsTheRegion(): void
+    {
+        $source = str_repeat('> ', 199) . "a\n+\n:: x\n";
+        $this->assertStringEndsWith("</blockquote>\n<p>: y</p>", Carve::render($source . ": y\n"));
+        $this->assertStringContainsString('<dt>z</dt>', Carve::render($source . ":: z\n"));
+        $this->assertStringEndsWith('</blockquote>', Carve::render($source . ":: z\n"));
+        $fits = str_repeat('> ', 198) . "a\n+\n:: x\n: y\n";
+        $this->assertStringContainsString('<dd>y</dd>', Carve::render($fits));
+    }
 }
