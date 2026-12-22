@@ -158,4 +158,25 @@ final class PlusAttachTest extends TestCase
         $fits = str_repeat('> ', 198) . "a\n+\n:: x\n: y\n";
         $this->assertStringContainsString('<dd>y</dd>', Carve::render($fits));
     }
+
+    /**
+     * C2-B-137, C2-B-249: a comment line closes no container, so it stays in the region while the target is open.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function commentsInOpenTargets(): array
+    {
+        return [
+            'description list' => ["- +\n:: x\n: ***\n%% c\n: y\n", "- :: x\n  : ***\n  %% c\n  : y\n"],
+            'ordered list' => ["- +\n1. ***\n%% c\n2. k\n", "- 1. ***\n  %% c\n  2. k\n"],
+            'quote' => ["- a\n+\n> ***\n%% c\n> k\n", "- a\n\n  > ***\n  %% c\n  > k\n"],
+            'text below the comment' => ["- a\n+\n1. ***\n%% c\nz\n", "- a\n\n  1. ***\n  %% c\n\nz\n"],
+        ];
+    }
+
+    #[DataProvider('commentsInOpenTargets')]
+    public function testCommentKeepsAnOpenTarget(string $input, string $plusFree): void
+    {
+        $this->assertSame(Carve::render($plusFree), Carve::render($input));
+    }
 }
