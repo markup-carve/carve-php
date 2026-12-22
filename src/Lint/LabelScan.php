@@ -18,6 +18,8 @@ final class LabelScan
 {
     private readonly string $source;
 
+    private readonly LabelEnds $ends;
+
     private ?BracketText $part = null;
 
     /**
@@ -51,41 +53,18 @@ final class LabelScan
      * @param string $document
      * @param int $from
      * @param int $to
-     * @param \MarkupCarve\Carve\Ast\Node|null $content
-     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param \MarkupCarve\Carve\Ast\Node|null $content The node that holds the bytes, null for a part of a line.
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes The nodes of a part of a line, in tree order.
      */
-    private function __construct(
+    public function __construct(
         private readonly string $document,
         private readonly int $from,
         private readonly int $to,
         private readonly ?Node $content,
-        private readonly array $nodes,
+        private readonly array $nodes = [],
     ) {
         $this->source = substr($document, $from, $to - $from);
-    }
-
-    public static function ofContent(string $document, Node $content, int $from, int $to): self
-    {
-        return new self($document, $from, $to, $content, []);
-    }
-
-    /**
-     * The scan of the bytes up to the end of one comment.
-     *
-     * @param string $document
-     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes The nodes before the comment, in tree order.
-     * @param int $from
-     * @param int $start
-     * @param int $end
-     */
-    public static function ofPart(string $document, array $nodes, int $from, int $start, int $end): self
-    {
-        $before = array_values(array_filter(
-            $nodes,
-            static fn (Node $node): bool => (Support::pos($node)->endOffset ?? $end) <= $start,
-        ));
-
-        return new self($document, $from, $end, null, $before);
+        $this->ends = new LabelEnds($this->source);
     }
 
     /**
@@ -96,7 +75,7 @@ final class LabelScan
     {
         $start -= $this->from;
         $end -= $this->from;
-        $last = LabelEnds::last($this->source, $this->floor, $start);
+        $last = $this->ends->last($this->floor, $start);
         $this->floor = $end;
         // No `]` stands behind the last end, so a label there follows it directly or is a footnote label.
         if (($this->source[$last + 1] ?? '') !== '[' && !str_contains(substr($this->source, $last + 1, $start - $last - 1), '[^')) {

@@ -157,7 +157,7 @@ final class LabelComments
             return false;
         }
         if ($this->content !== null && !$split && $this->contentStart <= $start && $start < $this->contentEnd) {
-            $this->scan ??= LabelScan::ofContent($this->source, $this->content, $this->contentStart, $this->contentEnd);
+            $this->scan ??= new LabelScan($this->source, $this->contentStart, $this->contentEnd, $this->content);
 
             return $this->scan->interrupts($start, $comment->endOffset);
         }
@@ -165,7 +165,12 @@ final class LabelComments
         $nodes = $this->closed[$comment->endLine] ?? [];
         $from = $split ? $this->partStart($lineStart, $start, $this->closedRanges($nodes)) : $lineStart;
 
-        return LabelScan::ofPart($this->source, $nodes, $from, $start, $comment->endOffset)->interrupts($start, $comment->endOffset);
+        $before = array_values(array_filter(
+            $nodes,
+            static fn (Node $node): bool => (Support::pos($node)->endOffset ?? PHP_INT_MAX) <= $start,
+        ));
+
+        return (new LabelScan($this->source, $from, $comment->endOffset, null, $before))->interrupts($start, $comment->endOffset);
     }
 
     /**
@@ -178,7 +183,7 @@ final class LabelComments
         $ranges = [];
         foreach ($nodes as $node) {
             $range = Support::bounds($node);
-            if ($range !== null && BracketText::isClosed($node)) {
+            if ($range !== null && (new BracketNode($node))->isClosed()) {
                 $ranges[] = $range;
             }
         }

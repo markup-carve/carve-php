@@ -5,13 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
-use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
-use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
-use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 
 /**
@@ -96,16 +93,6 @@ final class BracketText
     }
 
     /**
-     * Whether no bracket of the node pairs outside it. C2-I-072: a shortcut reference is a pair that a label behind it
-     * would take.
-     */
-    public static function isClosed(Node $node): bool
-    {
-        return in_array($node->type()->value, LabelComments::CLOSED, true)
-            && !(($node instanceof Link || $node instanceof Image) && $node->refForm === RefForm::Shortcut);
-    }
-
-    /**
      * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
      *
      * @return list<int>
@@ -130,7 +117,7 @@ final class BracketText
             $this->footnotes[$start] = $end;
         } elseif ($node instanceof InlineFootnote) {
             $this->notes[$start] = $end;
-        } elseif (self::isClosed($node)) {
+        } elseif ((new BracketNode($node))->isClosed()) {
             if ($holdsComment && !$node instanceof Comment) {
                 // At the comment the node is still open: its content is read, and only what follows it is masked.
                 $children = Support::kids($node);

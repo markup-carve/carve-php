@@ -64,11 +64,11 @@ final class LabelEnds
      * The last `]` or line comment mark between two bytes, or the byte before the first: only a label opened behind it
      * runs on to the end.
      */
-    public static function last(string $source, int $from, int $to): int
+    public function last(int $from, int $to): int
     {
-        $text = substr($source, $from, $to - $from);
+        $text = substr($this->source, $from, $to - $from);
 
-        return $from + max(self::lastClose($text), self::lastComment($text));
+        return $from + max($this->lastClose($text), $this->lastComment($text));
     }
 
     private function nextComment(int $from): int
@@ -77,7 +77,7 @@ final class LabelEnds
             ? $match[0][1] : $this->length;
     }
 
-    private static function lastClose(string $text): int
+    private function lastClose(string $text): int
     {
         $at = strrpos($text, ']');
         while ($at !== false && Support::escaped($text, $at)) {
@@ -87,17 +87,17 @@ final class LabelEnds
         return $at === false ? -1 : $at;
     }
 
-    private static function lastComment(string $text): int
+    private function lastComment(string $text): int
     {
         $at = strrpos($text, '%%');
-        while ($at !== false && $at > 0 && !self::spaceBefore($text, $at)) {
+        while ($at !== false && $at > 0 && !$this->spaceBefore($text, $at)) {
             $at = strrpos($text, '%%', $at - 1 - strlen($text));
         }
 
         return $at === false || $at === 0 ? -1 : $at;
     }
 
-    private static function spaceBefore(string $text, int $at): bool
+    private function spaceBefore(string $text, int $at): bool
     {
         $before = $text[$at - 1];
 
