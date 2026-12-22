@@ -137,8 +137,8 @@ final class ExtensionSource
         if (!(new RegisteredMatchers($registered))->has(self::str($node, 'name'))) {
             return true;
         }
-        // C2-X-024: a transform reads the attribute block too.
-        if ($block !== '' && $form !== 'leaf') {
+        // C2-X-024: the node takes the language of the block, so a transform that reads it is asked with that block.
+        if (isset($node['lang']) && $form !== 'leaf') {
             $text = $form === 'inline' ? $text . $block : $block . "\n" . $text;
             $probe = self::withDefinitions($text, $keys, $state) . $defined;
         }
