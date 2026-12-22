@@ -69,16 +69,14 @@ final class GroupPassMemo
         if ($record === null || !$this->roomy($w->shared->chars + $record->chars, $w->shared->rewritten + $record->rewritten, $w)) {
             return false;
         }
-        $losses = [];
-        foreach ($record->losses as $loss) {
-            $node = $loss->in($group);
-            if ($node === null) {
+        if ($record->losses !== []) {
+            $shape = new GroupShape($group);
+            if ($shape->outline !== $record->outline) {
                 return false;
             }
-            $losses[] = [$node, $loss->field];
-        }
-        foreach ($losses as [$node, $field]) {
-            $w->lose($node, $field);
+            foreach ($record->losses as [$place, $field]) {
+                $w->lose($shape->node($place), $field);
+            }
         }
         $w->lines = $record->lines;
         $w->blankFirst = $record->blankFirst;
@@ -106,18 +104,16 @@ final class GroupPassMemo
         ) {
             return;
         }
-        $losses = [];
-        foreach ($w->lossLog as [$node, $field]) {
-            $loss = GroupLoss::of($group, $node, $field);
-            if ($loss === null) {
-                return;
-            }
-            $losses[] = $loss;
+        $shape = $w->lossLog === [] ? null : new GroupShape($group);
+        $losses = $shape === null ? [] : $shape->places($w->lossLog);
+        if ($losses === null) {
+            return;
         }
         $this->records[$key] = new GroupPassRecord(
             $w->lines,
             $w->blankFirst,
             $losses,
+            $shape->outline ?? '',
             $w->shared->chars - $chars,
             $w->shared->rewritten - $rewritten,
         );

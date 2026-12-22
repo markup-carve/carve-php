@@ -47,4 +47,19 @@ final class RepeatedLossyGroupsTest extends TestCase
             array_map(static fn ($entry): ?string => $entry->path, $written->diagnostics),
         );
     }
+
+    public function testACopyWithSplitTextReportsTheSameNode(): void
+    {
+        $paragraph = static fn (string ...$texts): string => '{"type":"paragraph","children":['
+            . implode('', array_map(static fn (string $text): string => '{"type":"text","value":"' . $text . '"},', $texts))
+            . '{"type":"strong","children":[{"type":"code","value":"b\n\nc"},{"type":"text","value":"{"}]}]}';
+        $children = [$paragraph('^[^][]'), $paragraph('^[^][]'), $paragraph('^', '[^][]')];
+        $tree = '{"type":"document","astVersion":"3.0","children":[' . implode(',', $children) . ']}';
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree($tree));
+
+        self::assertSame(
+            ['/children/0/children/1', '/children/1/children/1', '/children/2/children/2'],
+            array_map(static fn ($entry): ?string => $entry->path, $written->diagnostics),
+        );
+    }
 }
