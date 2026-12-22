@@ -227,19 +227,32 @@ final readonly class TypedParse
             }
         }
         [$entries, $suppressed] = Cap::apply($entries, $this->options, false);
-        TypedSources::remember(
-            $doc,
-            $positions ? $source : null,
-            $this->options->headingIds,
-            $includes,
-            $snippets,
-            $expander->sources ?? [],
-            $claimed === null ? null : [],
-            $positions ? $ownLines : null,
-            $this->renderQuotes,
-        );
+        $this->remember($doc, $positions ? $source : null, $snippets, $expander, $claimed !== null, $ownLines, $layout);
 
         return new ParseResult($doc, $entries, $suppressed);
+    }
+
+    private function remember(
+        Document $doc,
+        ?string $source,
+        bool $snippets,
+        ?TypedExpander $expander,
+        bool $claimed,
+        ?OwnLines $ownLines,
+        ?LayoutFacts $layout,
+    ): void {
+        TypedSources::remember(
+            $doc,
+            $source,
+            $this->options->headingIds,
+            $expander !== null,
+            $snippets,
+            $expander->sources ?? [],
+            $claimed ? [] : null,
+            $source === null ? null : $ownLines,
+            $this->renderQuotes,
+            $layout?->joinedText,
+        );
     }
 
     private function claimScope(string $source): ?ClaimScope

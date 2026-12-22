@@ -33,4 +33,14 @@ final class TextRunRecord extends stdClass
         // A transform can select adjacent entries in a slot from disjoint parts of the source.
         return $this->next === $index && (!$extension || $this->end === $item->start);
     }
+
+    /**
+     * A sibling without a position leaves the run open for the one after it.
+     */
+    public function passOver(int $index, WalkedNode $item, bool $extension): void
+    {
+        if ($this->precedes($index, $item, $extension)) {
+            $this->next = $index + 1;
+        }
+    }
 }

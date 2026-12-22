@@ -38,6 +38,7 @@ use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
@@ -383,6 +384,9 @@ final class DataModel
                 continue;
             }
             $type = $item->type;
+            if ($item->startLine === 0 && $item->node instanceof TableRow) {
+                $holders = $this->withJoinedRow($item, $holders);
+            }
             if ($item->startLine === 0 || !isset(self::LEAVES[$type])) {
                 continue;
             }
@@ -392,6 +396,46 @@ final class DataModel
         }
 
         return $holders;
+    }
+
+    /**
+     * C2-W-157: a row a continuation joined holds each of its lines, but no comment line between them (C2-B-175).
+     *
+     * @param \MarkupCarve\Carve\Lint\WalkedNode $item
+     * @param array<int, array{string, string, \MarkupCarve\Carve\Lint\WalkedNode}|null> $holders
+     *
+     * @return array<int, array{string, string, \MarkupCarve\Carve\Lint\WalkedNode}|null>
+     */
+    private function withJoinedRow(WalkedNode $item, array $holders): array
+    {
+        $span = $this->joinedRowSpan($item->path);
+        if ($span === null) {
+            return $holders;
+        }
+        [$start, $end, $first, $last] = $span;
+        $row = new WalkedNode($item->node, $item->path, $item->parent, $item->index, $item->type, $start, $end, $first, $last);
+        for ($n = $first; $n <= $last && array_key_exists($n - 1, $holders); $n++) {
+            if (preg_match('/^[ \t>]*%%/', $this->context->lines[$n - 1]->text) !== 1) {
+                $holders[$n - 1] = [$item->path, $item->type, $row];
+            }
+        }
+
+        return $holders;
+    }
+
+    /**
+     * A row a continuation joined has no `pos` (C2-A-158); its layout entry gives the span.
+     *
+     * @return array{int, int, int, int}|null The start and end byte, and the first and last line.
+     */
+    private function joinedRowSpan(string $path): ?array
+    {
+        $entry = $this->context->layoutEntries[$path] ?? null;
+        $start = $entry['startOffset'] ?? null;
+        $end = $entry['endOffset'] ?? null;
+
+        return is_int($start) && is_int($end)
+            ? [$start, $end, $this->context->lineOf($start), $this->context->lineOf(max($start, $end - 1))] : null;
     }
 
     /**
@@ -597,14 +641,9 @@ final class DataModel
             if ($item->startLine > 0) {
                 $rows[] = [$item->startLine - 1, $item->endLine - 1, $item->path];
             } else {
-                // A row a continuation joined has no `pos` (C2-A-158); its layout entry gives the span.
-                $entry = $c->layoutEntries[$item->path] ?? null;
-                if (is_int($entry['startOffset'] ?? null) && is_int($entry['endOffset'] ?? null)) {
-                    $rows[] = [
-                        $c->lineOf($entry['startOffset']) - 1,
-                        $c->lineOf(max($entry['startOffset'], $entry['endOffset'] - 1)) - 1,
-                        $item->path,
-                    ];
+                $span = $this->joinedRowSpan($item->path);
+                if ($span !== null) {
+                    $rows[] = [$span[2] - 1, $span[3] - 1, $item->path];
                 }
             }
         } elseif ($type === 'table' && $c->layout->sourceFormat($item->path) === 'pipe' && $item->startLine > 0) {
@@ -726,12 +765,25 @@ final class DataModel
                         unset($pendingRuns[$key]);
                     }
                 }
-            } elseif ($open !== null && $runs[$open]->precedes($index, $item, $extension)) {
-                $runs[$open]->next = $index + 1;
-            } elseif ($pending !== null && $pending->precedes($index, $item, $extension)) {
-                $pending->next = $index + 1;
+            } else {
+                ($open !== null ? $runs[$open] : $pending)?->passOver($index, $item, $extension);
+                array_push($runs, ...$this->joinedRuns($item, $parentType, $parentHolder['type'] ?? $parentType));
             }
         }
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Lint\TextRunRecord>
+     */
+    private function joinedRuns(WalkedNode $item, string $parentType, string $leaf): array
+    {
+        $runs = [];
+        $pieces = $item->node instanceof Text ? $this->context->joinedText?->of($item->node) : null;
+        foreach ($pieces ?? [] as [$start, $end]) {
+            $runs[] = new TextRunRecord('text_run', $item->parent, $parentType, $leaf, $start, $end, $item->index + 1);
+        }
+
+        return $runs;
     }
 
     /**

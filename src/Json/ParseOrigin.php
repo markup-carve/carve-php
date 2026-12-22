@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use MarkupCarve\Carve\Block\JoinedText;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Option\HeadingIds;
 
@@ -28,6 +29,8 @@ final readonly class ParseOrigin
      *   positions (C2-H-062).
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs its heading ids
      *   resolved with, those of the render it was parsed for.
+     * @param \MarkupCarve\Carve\Block\JoinedText|null $joinedText The pieces of the joined table texts of a parse with a
+     *   source layout.
      */
     public function __construct(
         public ?string $source,
@@ -38,6 +41,7 @@ final readonly class ParseOrigin
         public ?array $rendered = null,
         public ?OwnLines $ownLines = null,
         public ?array $quotes = null,
+        public ?JoinedText $joinedText = null,
     ) {
     }
 }

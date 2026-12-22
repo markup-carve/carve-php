@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Block\JoinedText;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
@@ -51,6 +52,7 @@ final class TypedSources
      * @param array<string>|null $rendered See ParseOrigin.
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines See ParseOrigin.
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes See ParseOrigin.
+     * @param \MarkupCarve\Carve\Block\JoinedText|null $joinedText See ParseOrigin.
      */
     public static function remember(
         Document $doc,
@@ -62,9 +64,20 @@ final class TypedSources
         ?array $rendered = null,
         ?OwnLines $ownLines = null,
         ?array $quotes = null,
+        ?JoinedText $joinedText = null,
     ): void {
         self::$sources ??= new WeakMap();
-        self::$sources[$doc] = new ParseOrigin($source, $headingIds, $includes, $snippets, $includeSources, $rendered, $ownLines, $quotes);
+        self::$sources[$doc] = new ParseOrigin(
+            $source,
+            $headingIds,
+            $includes,
+            $snippets,
+            $includeSources,
+            $rendered,
+            $ownLines,
+            $quotes,
+            $joinedText,
+        );
     }
 
     public static function rememberResolvedHeadingIds(Document $doc, HeadingIds $headingIds): void

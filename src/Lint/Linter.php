@@ -124,6 +124,9 @@ final class Linter
             if ($pos !== null) {
                 self::placed($node, $type, (string)$path, $pos, $context, $ignored);
             }
+            if ($node instanceof Table) {
+                $context->layoutEntries += (new JoinedRows())->of($node, (string)$path, $source);
+            }
         }
         sort($context->leafMask);
         DataRules::run($context);
@@ -312,7 +315,7 @@ final class Linter
         $snippets = Snippets::findings($document, $source, $options);
         $snippetNotes = self::snippetNotes($document, $source);
         $c = new Context($source, $options, self::catalog());
-        $c->keepRenderable($document);
+        $c->readParse($document);
 
         $c->layoutEntries = $entries;
         if ($parse->diagnostics !== [] && !empty($options['extensions'])) {
