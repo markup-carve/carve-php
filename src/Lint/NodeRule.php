@@ -78,8 +78,9 @@ enum NodeRule: string
 
     private function commentInLabel(Node $node, string $path, Context $c): void
     {
-        if ($c->labelComments()->interrupts($node)) {
-            Support::reportNode($this->value, $node, $path, $c);
+        $pos = $c->labelComments()->interrupting($node);
+        if ($pos !== null) {
+            $c->report($this->value, $pos->startOffset, $pos->endOffset, $path);
         }
     }
 }

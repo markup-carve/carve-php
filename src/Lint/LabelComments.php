@@ -105,31 +105,29 @@ final class LabelComments
     }
 
     /**
-     * Takes the next node of the tree. True for a line comment that starts inside a label.
+     * Takes the next node of the tree. The position of a line comment that starts inside a label, else null.
      */
-    public function interrupts(Node $node): bool
+    public function interrupting(Node $node): ?Position
     {
         $pos = Support::pos($node);
+        if ($node instanceof Comment && $node->form === CommentForm::Line) {
+            return $pos !== null && isset($this->candidates[$pos->endLine]) && $this->startsInLabel($pos) ? $pos : null;
+        }
         if (in_array($node->type()->value, self::CONTENT, true)) {
             $this->enterContent($node, $pos);
-
-            return false;
+        } elseif ($pos !== null && isset($this->candidates[$pos->endLine]) && !$this->isShortcut($node)) {
+            $this->closed[$pos->endLine][] = $node;
         }
-        if ($pos === null || !isset($this->candidates[$pos->endLine])) {
-            return false;
-        }
-        if (!$node instanceof Comment || $node->form !== CommentForm::Line) {
-            // C2-I-072: a shortcut reference is a bracket pair that a label behind it would take.
-            if (!($node instanceof Link || $node instanceof Image) || $node->refForm !== RefForm::Shortcut) {
-                $this->closed[$pos->endLine][] = $node;
-            }
 
-            return false;
-        }
-        $comment = substr($this->source, $pos->startOffset, $pos->endOffset - $pos->startOffset);
+        return null;
+    }
 
-        // Only a comment that takes the label's closer leaves the label unclosed; `[ %%` had none to take.
-        return LabelEnds::nextClose($comment, 0) !== null && $this->startsInLabel($pos);
+    /**
+     * C2-I-072: a shortcut reference is a bracket pair that a label behind it would take.
+     */
+    private function isShortcut(Node $node): bool
+    {
+        return ($node instanceof Link || $node instanceof Image) && $node->refForm === RefForm::Shortcut;
     }
 
     /**
@@ -160,26 +158,32 @@ final class LabelComments
     private function startsInLabel(Position $comment): bool
     {
         $start = $comment->startOffset;
+        // Only a comment that takes the label's closer leaves the label unclosed; `[ %%` had none to take.
+        if (LabelEnds::nextClose(substr($this->source, $start, $comment->endOffset - $start), 0) === null) {
+            return false;
+        }
         $lineStart = $this->lines[$comment->startLine - 1]->start ?? 0;
         $split = $this->split && $start < $this->tableEnd;
         // A comment behind the last cell of a row is no part of that cell.
         if (!$split && $this->contentEnd > $lineStart && $start >= $this->contentEnd) {
             return false;
         }
-        $ranges = $this->closedRanges($comment->endLine);
+        $ranges = isset($this->closed[$comment->endLine]) ? $this->closedRanges($this->closed[$comment->endLine]) : [];
         $from = $split ? $this->partStart($lineStart, $start, $ranges) : max($lineStart, $this->contentStart);
         $source = substr($this->source, $from, $start - $from);
 
-        return (new OpenBrackets($source, $this->masked($from, $start, $ranges)))->leavesLabelOpen();
+        return (new OpenBrackets($source, $ranges === [] ? $source : $this->masked($from, $start, $ranges)))->leavesLabelOpen();
     }
 
     /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     *
      * @return list<array{int, int, \MarkupCarve\Carve\Ast\Node}>
      */
-    private function closedRanges(int $line): array
+    private function closedRanges(array $nodes): array
     {
         $ranges = [];
-        foreach ($this->closed[$line] ?? [] as $node) {
+        foreach ($nodes as $node) {
             $pos = Support::pos($node);
             if ($pos !== null) {
                 $ranges[] = [$pos->startOffset, $pos->endOffset, $node];

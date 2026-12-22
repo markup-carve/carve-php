@@ -29,6 +29,16 @@ final class OpenBrackets
     private const NAME_CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-';
 
     /**
+     * @var string
+     */
+    private const MARKS = '[]{\\';
+
+    /**
+     * What stands before a `[` that is no ordinary pair, unless a caret follows it.
+     */
+    private const OPENS_OTHER = self::NAME_CHARS . '^]';
+
+    /**
      * @var list<\MarkupCarve\Carve\Lint\BracketKind>
      */
     private array $open = [];
@@ -56,29 +66,38 @@ final class OpenBrackets
      */
     public function leavesLabelOpen(): bool
     {
-        if (!str_contains($this->text, '][') && !str_contains($this->text, '[^')) {
+        $length = strlen($this->text);
+        $last = $this->ends->last();
+        // No `]` stands behind the last end, so a label there follows it directly or is a footnote label.
+        $candidate = ($this->text[$last + 1] ?? '') === '[' || ($last + 1 < $length && strpos($this->text, '[^', $last + 1) !== false);
+        if (!$candidate) {
             return false;
         }
-        $memo = new AttributeMemo();
-        $length = strlen($this->text);
-        for ($at = strcspn($this->text, '\\{[]'); $at < $length; $at += strcspn($this->text, '\\{[]', $at)) {
+        $memo = null;
+        $at = strcspn($this->text, self::MARKS);
+        while ($at < $length) {
             $mark = $this->text[$at];
-            if ($mark === '\\') {
-                $at += 2;
-            } elseif ($mark === '{') {
-                $at = max($at + 1, AttributeParser::read($this->source, $at, $length, new Attrs(), false, $memo));
+            if ($mark === '[') {
+                $kind = $this->kind($at);
+                if ($kind === BracketKind::Pair) {
+                    $this->open[] = $kind;
+                    $at++;
+                } elseif ($kind === BracketKind::Label && $at > $last) {
+                    // C2-I-076: a label is taken whole up to the next `]` of the source, before any atom in it is read.
+                    return true;
+                } else {
+                    $at = $this->take($kind, $at) + 1;
+                }
             } elseif ($mark === ']') {
                 $this->close($at++);
+            } elseif ($mark === '{') {
+                $memo ??= new AttributeMemo();
+                $at = max($at + 1, AttributeParser::read($this->source, $at, $length, new Attrs(), false, $memo));
             } else {
-                $kind = $this->kind($at);
-                // C2-I-076: a label is taken whole up to the next `]` of the source, before any atom in it is read.
-                if ($kind === BracketKind::Label && $this->ends->runsOut($at)) {
-                    return true;
-                }
-                $at = $this->take($kind, $at) + 1;
+                $at += 2;
             }
-            if ($at >= $length) {
-                break;
+            if ($at < $length) {
+                $at += strcspn($this->text, self::MARKS, $at);
             }
         }
 
@@ -131,11 +150,14 @@ final class OpenBrackets
      */
     private function kind(int $at): BracketKind
     {
+        $next = $this->text[$at + 1] ?? '';
+        if ($next !== '^' && ($at === 0 || !str_contains(self::OPENS_OTHER, $this->text[$at - 1]))) {
+            return BracketKind::Pair;
+        }
         if ($this->followsExtensionName($at)) {
             return BracketKind::Extension;
         }
         $before = $this->markBefore($at);
-        $next = $this->text[$at + 1] ?? '';
         // C2-I-089: an inline footnote holds no footnote reference and no inline footnote.
         if ($this->notes === 0) {
             // `{^` opens a superscript.

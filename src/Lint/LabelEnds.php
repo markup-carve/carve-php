@@ -17,11 +17,6 @@ final class LabelEnds
 
     private readonly int $length;
 
-    /**
-     * The last `]` or line comment mark of the line, or -1.
-     */
-    private ?int $last = null;
-
     public function __construct(private readonly string $source)
     {
         $this->length = strlen($source);
@@ -66,13 +61,11 @@ final class LabelEnds
     }
 
     /**
-     * Whether neither a `]` nor a line comment ends a label opened at a byte.
+     * The last `]` or line comment mark, or -1: only a label opened behind it runs out of the line.
      */
-    public function runsOut(int $at): bool
+    public function last(): int
     {
-        $this->last ??= max($this->lastClose(), $this->lastComment());
-
-        return $this->last < $at;
+        return max($this->lastClose(), $this->lastComment());
     }
 
     private function nextComment(int $from): int
