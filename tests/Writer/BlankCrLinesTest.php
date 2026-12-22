@@ -135,6 +135,16 @@ final class BlankCrLinesTest extends TestCase
                 "1. \\<u> \\---->\n   \\---->\r\n",
                 ['/children/0/children/0/children/0/children/5/value'],
             ],
+            'needless authored escape before an arrow' => [
+                "\\! \\---->\r",
+                "! \\---->\r\n",
+                ['/children/0/children/2/value'],
+            ],
+            'number signs in a lazy line' => [
+                "- a ^ ^[\\][^[{,]][]\n## b \\---->\r",
+                "- a ^ ^[\\][^[{,]][]\n  ## b \\---->\r\n",
+                ['/children/0/children/0/children/0/children/5/value'],
+            ],
             'tag behind an ordered marker' => [
                 "\r\r\n1. \\{#a}*x*\n1. b",
                 "\r\n1\\. \\{#a}*x*\n1\\. b\n",

@@ -116,15 +116,17 @@ trait WriteLineEndLosses
         $local = $this->localGroupText($first, $first + count($group) - 1);
         $authored = $this->respelledLines($authored, $w->lines);
         $candidates = [];
-        // C2-W-146: the read-back cannot see a lost lint escape, so the authored ones, those of the rounds and those of the
-        // local write come first.
-        foreach ([$authored, $local] as $text) {
-            foreach (['[]', '[]{}'] as $except) {
-                $joined = $this->withEscapes($text, implode("\n", $w->lines), $except);
-                array_push($candidates, $this->withEscapes($joined, $local ?? '', $except), $joined);
-            }
-            $candidates[] = $text;
+        $rounds = implode("\n", $w->lines);
+        // C2-W-146: the read-back cannot see a lost lint escape, so the spellings that join those of every write come first.
+        foreach (['/[^\[\]]/', '/[^\[\]{}]/'] as $marks) {
+            $candidates[] = $this->withEscapes($this->withEscapes($local, $rounds, $marks), $authored ?? '', '%[*/_~=|<:^]%');
         }
+        foreach (['/[^\[\]]/', '/[^\[\]{}]/'] as $marks) {
+            $joined = $this->withEscapes($authored, $rounds, $marks);
+            array_push($candidates, $this->withEscapes($joined, $local ?? '', $marks), $joined);
+            $candidates[] = $this->withEscapes($local, $rounds, $marks);
+        }
+        array_push($candidates, $authored, $local);
         foreach (array_unique($candidates) as $text) {
             if ($text !== null && $this->losesOnlyLineEnds($w, $group, $before . $text . "\n")) {
                 $w->lines = explode("\n", $text);
@@ -172,7 +174,11 @@ trait WriteLineEndLosses
             $line = $this->authoredLine($source[$at] ?? '', null);
             $bare = str_replace(Atom::ESCAPE, '', $round);
             if (str_replace(Atom::ESCAPE, '', $line) !== $bare) {
-                $line = preg_replace('/(?:^[^#]*|\G(?!^))\K#(?=#* )/', '=', $line) ?? $line;
+                $marker = strspn($line ^ $round, "\0");
+                $length = strspn($round, '=', $marker);
+                if (strspn($line, '#', $marker) === $length) {
+                    $line = substr_replace($line, substr($round, $marker, $length), $marker, $length);
+                }
                 $line = substr($round, 0, strspn($round, '> ')) . substr($line, strspn($line, '> '));
             }
             if (isset($source[$at]) && str_replace(Atom::ESCAPE, '', $line) === $bare) {
@@ -189,10 +195,10 @@ trait WriteLineEndLosses
     }
 
     /**
-     * `$text` with each backslash that only `$other` holds, but not one before a character of `$except`. Null where more
-     * than backslashes sets them apart.
+     * `$text` with each backslash that only `$other` holds before a character that matches `$marks`. Null where more than
+     * backslashes sets them apart.
      */
-    private function withEscapes(?string $text, string $other, string $except): ?string
+    private function withEscapes(?string $text, string $other, string $marks): ?string
     {
         if ($text === null) {
             return null;
@@ -207,7 +213,7 @@ trait WriteLineEndLosses
                 $from += $same;
             } elseif (($other[$from] ?? '') === Atom::ESCAPE) {
                 $from++;
-                $out .= str_contains($except, $other[$from] ?? "\n") ? '' : Atom::ESCAPE;
+                $out .= preg_match($marks, $other[$from] ?? '') === 1 ? Atom::ESCAPE : '';
             } elseif (($text[$at] ?? '') === Atom::ESCAPE) {
                 $out .= $text[$at++];
             } else {
