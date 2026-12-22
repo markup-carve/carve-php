@@ -31,6 +31,14 @@ final class SettledReadbackTest extends TestCase
         $this->assertSame("\\<z> \\_a _b {_. {k=<b>x_}\n", Carve::format('<z> _a _b {_. {k=<b>x_}'));
     }
 
+    public function testIndependentPairsStillBatchBesideAnAttribute(): void
+    {
+        $this->assertSame(
+            str_repeat('\_a ', 100) . "end_ {k=x_y}\n",
+            Carve::format(str_repeat('_a ', 100) . 'end_ {k=x_y}'),
+        );
+    }
+
     public function testFallbackIsWrittenAsCoreContent(): void
     {
         $fallback = new Paragraph([new Text('_x_ <b>')]);

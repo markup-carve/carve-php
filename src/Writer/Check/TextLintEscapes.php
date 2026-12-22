@@ -262,9 +262,9 @@ final class TextLintEscapes
         $places = [];
         // Pair and caret escapes can change the next set of text findings, or make its readback fail. A run of
         // simple tags does not depend on them, so it is still batched next to pair requests (carve-php#7563).
-        $batch = $batch && !$this->shieldsSyntax($source);
+        $ordered = $batch && $this->shieldsSyntax($source);
         $tagRuns = $asked !== [];
-        $batchText = $batch && (!$tagRuns || (str_contains($source, '<') && !$this->competingMarks($source)));
+        $batchText = $batch && !$ordered && (!$tagRuns || (str_contains($source, '<') && !$this->competingMarks($source)));
         $masked = $batchText && str_contains($source, '<') ? '' : null;
         foreach ((new Linter())->writerFindings($prefix . $source, $tree, $masked) as $entry) {
             if ($entry->range !== null) {
@@ -272,7 +272,9 @@ final class TextLintEscapes
             }
         }
         // An attribute warning can remove the pair's closer in this very round.
-        if ($batch && $asked !== [] && !$this->removesCloser($source, $places)) {
+        // A single chain of word openers has no simultaneous escape to invalidate an attribute.
+        $singleChain = $places === [] && count($asked) === 1;
+        if ($batch && (!$ordered || $singleChain) && $asked !== [] && !$this->removesCloser($source, $places)) {
             $count = count($asked);
             $asked = $this->sharedClosers($w, $asked);
             $this->batched = $this->batched || count($asked) !== $count;
@@ -550,7 +552,7 @@ final class TextLintEscapes
         $limit = strlen($source);
         while ($at !== false) {
             $end = AttributeParser::read($source, $at, $limit, new Attrs(), memo: $memo);
-            if ($end > $at && $this->unquotedMarks($source, $at + 1, $end - 1)) {
+            if ($end > $at && $this->hiddenConstruct(substr($source, $at, $end - $at))) {
                 return true;
             }
             $at = strpos($source, '{', max($end, $at + 1));
@@ -559,19 +561,24 @@ final class TextLintEscapes
         return false;
     }
 
-    private function unquotedMarks(string $source, int $at, int $end): bool
+    private function hiddenConstruct(string $block): bool
     {
+        // A word-internal mark or a plain tag alone cannot become a span or an autolink.
+        // Consume complete quoted values, including their escaped punctuation, as opaque text.
+        $at = 0;
+        $end = strlen($block);
         while ($at < $end) {
-            $at += strcspn($source, "'\"<{*/_~", $at, $end - $at);
-            if ($at === $end) {
-                return false;
-            }
-            if ($source[$at] !== '"' && $source[$at] !== "'") {
+            $length = strcspn($block, "'\"", $at);
+            $bare = substr($block, $at, $length);
+            if (preg_match('%\{[*/_~=+\-]|[*/_~=+\-]\}|<[^<>\s]*[:@]|[*/]%', $bare)) {
                 return true;
             }
-            // The attribute parser already validated this quoted value.
+            $at += $length;
+            if ($at === $end) {
+                break;
+            }
             $value = '';
-            $at = AttributeParser::quoted($source, $at, $end, $value);
+            $at = AttributeParser::quoted($block, $at, $end, $value);
         }
 
         return false;
