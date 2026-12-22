@@ -493,6 +493,10 @@ HELP;
             throw new UsageError('--option takes NAME=JSON');
         }
         $parsed['options'][$key] = self::json('option', $value, $key);
+        if ($key === 'extensions') {
+            // `--extensions` is expanded after the last flag, so an earlier one gives way here.
+            unset($parsed['values']['extensions']);
+        }
     }
 
     /**

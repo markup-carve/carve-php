@@ -105,6 +105,19 @@ final class NamedOption7646Test extends TestCase
         self::assertSame($plain, self::callCli(['fmt', '--align-tables', '--option', 'alignTables=false'], self::TABLE));
     }
 
+    public function testTheLastExtensionListWins(): void
+    {
+        $flag = ['--extensions', '["carve.wiki"]'];
+        $option = ['--option', 'extensions=[]'];
+        $source = ":wiki[Main]\n";
+        $with = self::callCli(['render', ...$flag], $source);
+        $without = self::callCli(['render', ...$option], $source);
+
+        self::assertNotSame($with, $without);
+        self::assertSame($without, self::callCli(['render', ...$flag, ...$option], $source));
+        self::assertSame($with, self::callCli(['render', ...$option, ...$flag], $source));
+    }
+
     public function testLintReadsRulesFromTheOption(): void
     {
         self::assertSame(
