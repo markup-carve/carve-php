@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-I-077 (carve#8467, carve#8481): a comment is reported where the brackets would form a label without it.
+ * C2-I-077 (carve#8467, carve#8481, carve#8504): a comment is reported where the brackets would form a label without it.
  */
 final class LabelCommentsTest extends TestCase
 {
@@ -74,6 +74,22 @@ final class LabelCommentsTest extends TestCase
             ['z {x=[`a b`}][k %% b]', 15],
             // An atom that starts on an earlier line ends before the brackets.
             ["a `span\nend` [x][a %% `b`]", 18],
+            // A note opener that never closes is text, so the caret behind it opens a label (C2-I-089).
+            ['^[see [x][^a %% b]', 12],
+            ["^[see\n[^a %% b]", 9],
+            ["> ^[see\n> [^a %% b]", 13],
+            // Two braced comments leave the word before them to decide, also over two lines (C2-I-026).
+            ["foo{% first %}{% second\nline %}:s[x][label %% b]", 42],
+            // The pair and the label may open on earlier lines (C2-I-080).
+            ["[x\ny][k %% b]", 7],
+            ["[x][k\nfoo %% b]", 9],
+            ["[^k\nfoo %% b]", 7],
+            // A pair inside a link that holds the comment.
+            ["[a\n[x][k %% b]\n](u)", 8],
+            // A caret bracket in a footnote label opens no note (C2-I-076).
+            ["[x]{.a}[^b [c][d]\n[^k %% b]", 21],
+            // The note closes behind the comment, so `[^n]` in it is a pair (C2-I-089).
+            ["^[a [^n][k %% b]\nc]", 10],
         ];
         foreach ($cases as $case) {
             yield $case[0] => $case;
@@ -120,6 +136,17 @@ final class LabelCommentsTest extends TestCase
             '\\::s[x][k %% b]',
             '\\\\\\::s[x][k %% b]',
             "[x][a `\u{A0}%% ` [ %% b]",
+            // A note that opened on an earlier line holds the caret bracket, also where it closes behind the comment.
+            "^[note\n[^foo %% b]\n]]",
+            "^[note\n[^foo %% b]\n]",
+            "- ^[note\n  [^foo %% b]\n  ]]",
+            // The outer opener is text, so the inner one is a note, and a note takes no label.
+            '^[see ^[inner][a %% b]',
+            "^[see\n^[inner][a %% b]",
+            // The note would close only because the caret pair in it opens, so both are text (C2-I-089).
+            '^[[^a %% [b]]',
+            // The label in it takes the only closer, so `^[` is text and `[^n]` a footnote reference.
+            '^[a [^n][k %% b]',
         ];
         foreach ($sources as $source) {
             yield $source => [$source];

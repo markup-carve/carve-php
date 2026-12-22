@@ -11,7 +11,7 @@ namespace MarkupCarve\Carve\Lint;
  */
 enum BracketKind
 {
-    case Label;
+    case Footnote;
     case Note;
     case Extension;
     case Pair;
