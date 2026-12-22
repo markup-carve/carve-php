@@ -145,13 +145,9 @@ trait WriteAuthoredReferences
             if (!$this->readsSupplied) {
                 $written = $this->withReferenceKeyLosses($written, $tree, $options);
             }
-            $written = ReferenceHrefLosses::apply(
-                $this->nodeRead,
-                $tree,
-                $written,
-                $options,
-                $this->takeLastWrittenReadback($written->source),
-            );
+            $last = $this->takeLastWrittenReadback($written->source);
+            $written = ReferenceHrefLosses::apply($this->nodeRead, $tree, $written, $options, $last);
+            $written = $this->withJoinedTextLosses($tree, $written, $options, $last);
             $written = $this->withFinalLineFeed($tree, $written);
 
             return $this->uniqueLosses($tree, $written);

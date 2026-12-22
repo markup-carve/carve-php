@@ -1,0 +1,573 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Line;
+use MarkupCarve\Carve\Ast\Node\Ruby;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
+use MarkupCarve\Carve\Diagnostics\Severity;
+
+/**
+ * C2-A-040, C2-W-117: adjacent texts read back as one text, so a loss in it belongs to each supplied text whose
+ * characters changed. A line comment takes the rest of its line, texts included (C2-I-023, C2-I-024).
+ *
+ * @internal
+ */
+final class JoinedTextLosses
+{
+    /**
+     * @var string
+     */
+    private const BLANK = " \t";
+
+    /**
+     * The changed fields by node path, with the kind of the node.
+     *
+     * @var array<string, string>
+     */
+    private array $changed = [];
+
+    /**
+     * The paths of the texts that a comment took.
+     *
+     * @var array<string, true>
+     */
+    private array $taken = [];
+
+    /**
+     * The line comment that the supplied nodes at the cursor are in.
+     */
+    private ?OpenComment $open = null;
+
+    /**
+     * The position in its run and the start of the first text that can have the next lost range.
+     *
+     * @var array{int, int}
+     */
+    private array $cursor = [0, 0];
+
+    private bool $inCell = false;
+
+    private bool $keepsLead = false;
+
+    /**
+     * The loss paths and their ancestors, true for a lost node.
+     *
+     * @var array<string, bool>
+     */
+    private array $lost = [];
+
+    public function __construct(private readonly NodeRead $read, private readonly WriteResult $written)
+    {
+        foreach ($written->diagnostics as $entry) {
+            $at = (string)$entry->path;
+            $this->lost[$at] = ($this->lost[$at] ?? false) || $entry->code->value === 'structure-unspellable';
+            while ($at !== '') {
+                $at = substr($at, 0, (int)strrpos($at, '/'));
+                if (isset($this->lost[$at])) {
+                    break;
+                }
+                $this->lost[$at] = false;
+            }
+        }
+    }
+
+    /**
+     * The losses with those of the texts that `$readback` holds changed.
+     */
+    public function with(Node $tree, Node $readback): WriteResult
+    {
+        $this->changed = [];
+        $this->block($tree, $readback, '');
+
+        return $this->changed === [] ? $this->written
+            : new WriteResult($this->written->source, $this->merged($this->written->diagnostics));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function merged(array $diagnostics): array
+    {
+        $known = [];
+        foreach ($diagnostics as $at => $entry) {
+            $path = (string)$entry->path;
+            // A text a comment took is a changed value, not a lost node.
+            if ($entry->code->value === 'structure-unspellable' && isset($this->taken[$path])) {
+                unset($diagnostics[$at]);
+            } else {
+                $known[$entry->code->value === 'structure-unspellable' ? $path . '/value' : $path] = true;
+            }
+        }
+        foreach ($this->changed as $path => $kind) {
+            if (!isset($known[$path . '/value'])) {
+                $diagnostics[] = new Diagnostic(
+                    new RecordCode('field-unspellable'),
+                    Severity::Warning,
+                    Channel::RenderLoss,
+                    "Carve source cannot spell the value field of a $kind node here",
+                    $path . '/value',
+                );
+            }
+        }
+
+        return array_values($diagnostics);
+    }
+
+    private function block(Node $node, ?Node $other, string $path): void
+    {
+        if ($other === null || !isset($this->lost[$path])) {
+            return;
+        }
+        $children = $this->read->childList($node);
+        // C2-I-023: a line comment that starts a paragraph takes the paragraph.
+        $taken = $other instanceof Comment && $this->holdsInlines($children);
+        $read = $taken ? [$other] : $this->read->childList($other);
+        if (!$taken && $node->type() !== $other->type()) {
+            return;
+        }
+        $this->inCell = $this->inCell || $node instanceof TableCell;
+        if ($this->holdsInlines($children)) {
+            $this->content($node, $path, new ReadLeaves($this->read, $read));
+        } elseif (count($children) === count($read) && !$this->losesBlock($children, $path)) {
+            foreach ($children as $at => $child) {
+                $this->block($child, $read[$at], $path . '/children/' . $at);
+            }
+        } else {
+            $this->blocks($children, $path, new ReadLeaves($this->read, $read));
+        }
+        $this->inCell = $this->inCell && !$node instanceof TableCell;
+        $caption = $this->read->node($node, 'caption');
+        if ($caption !== null) {
+            $this->block($caption, $this->read->node($other, 'caption'), $path . '/caption');
+        }
+    }
+
+    /**
+     * Whether a block is lost, so that the positions of the read-back need not be those of the supplied blocks.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param string $path
+     */
+    private function losesBlock(array $children, string $path): bool
+    {
+        foreach ($children as $at => $_) {
+            if ($this->lost[$path . '/children/' . $at] ?? false) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Blocks that read back as another number of blocks.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\ReadLeaves $leaves
+     */
+    private function blocks(array $nodes, string $path, ReadLeaves $leaves): void
+    {
+        foreach ($nodes as $at => $node) {
+            $children = $this->read->childList($node);
+            $below = $path . '/children/' . $at;
+            if ($node instanceof Comment) {
+                $leaves->comment();
+            }
+            if ($children === []) {
+                $leaves->exact = false;
+
+                continue;
+            }
+            if (!$this->holdsInlines($children)) {
+                $this->blocks($children, $below, $leaves);
+
+                continue;
+            }
+            $changed = $this->changed;
+            $this->changed = [];
+            $aligned = $this->content($node, $below, $leaves);
+            // A lost block without content has one loss, its own.
+            foreach (($this->lost[$below] ?? true) ? [] : $this->changed as $field => $kind) {
+                $changed[$field] = $kind;
+            }
+            $this->changed = $changed;
+            if (!$aligned) {
+                return;
+            }
+            $leaves->exact = false;
+        }
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     */
+    private function holdsInlines(array $children): bool
+    {
+        foreach ($children as $child) {
+            if (!$child instanceof Comment) {
+                return $child instanceof SnippetUse ? $child->mode === SnippetMode::Inline
+                    : in_array($child->type(), NodeType::INLINE, true);
+            }
+        }
+
+        return false;
+    }
+
+    private function content(Node $node, string $path, ReadLeaves $leaves): bool
+    {
+        $this->open = null;
+        $this->keepsLead = $node instanceof Line;
+
+        $nodes = $this->read->childList($node);
+        // C2-B-024: a comment that ends the line of a line block leaves it, so the text before it ends the line.
+        $last = $node instanceof Line ? count($nodes) - 1 : 0;
+        while ($last > 0 && $this->read->string($nodes[$last], 'form') === 'line') {
+            unset($nodes[$last]);
+            $last--;
+        }
+
+        return $this->inlines($nodes, $path . '/children', $leaves, true);
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\ReadLeaves $leaves
+     * @param bool $endsLine Whether the end of `$nodes` ends the line.
+     *
+     * @return bool False where the read-back does not hold the text.
+     */
+    private function inlines(array $nodes, string $path, ReadLeaves $leaves, bool $endsLine): bool
+    {
+        $count = count($nodes);
+        for ($at = 0; $at < $count; $at++) {
+            $node = $nodes[$at];
+            if (!$node instanceof Text) {
+                if (!$this->inline($node, $path . '/' . $at, $leaves)) {
+                    return false;
+                }
+
+                continue;
+            }
+            $run = $this->joined($node, $nodes, $at, $path);
+            $at += count($run) - 1;
+            $next = $nodes[$at + 1] ?? null;
+            if (!$this->run($run, $path, $leaves, $next === null ? $endsLine : $next instanceof SoftBreak)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The values of the texts that read back as one text with the node at `$at`, by position.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Text $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     * @param string $path
+     *
+     * @return non-empty-array<int, string>
+     */
+    private function joined(Text $node, array $nodes, int $at, string $path): array
+    {
+        $run = [$at => $node->value];
+        while ($this->joins($node, $path . '/' . $at)) {
+            $node = $nodes[++$at] ?? null;
+            if (!$node instanceof Text || !$this->joins($node, $path . '/' . $at)) {
+                break;
+            }
+            $run[$at] = $node->value;
+        }
+
+        return $run;
+    }
+
+    /**
+     * C2-A-040: whether the text has no field but its value. A field the writer left out is in its losses alone.
+     */
+    private function joins(Text $node, string $path): bool
+    {
+        foreach (LineEndBlanks::KEEPING_FIELDS as $field) {
+            if ($this->read->has($node, $field) || isset($this->lost[$path . '/' . $field])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function inline(Node $node, string $path, ReadLeaves $leaves): bool
+    {
+        $lost = $this->lost[$path] ?? false;
+        if ($node instanceof Comment) {
+            $this->comment($node, $path, $leaves);
+        } elseif ($node instanceof SoftBreak || $node instanceof HardBreak) {
+            $this->lineBreak($leaves);
+        } elseif ($node instanceof Ruby) {
+            return $this->ruby($node, $path, $leaves, $lost);
+        } elseif ($node instanceof InlineExtension && $lost) {
+            $fallback = $this->read->nodes($node, 'fallback');
+            $aligned = $this->inlines(
+                $fallback ?? $this->read->childList($node),
+                $path . ($fallback === null ? '/children' : '/fallback'),
+                $leaves,
+                false,
+            );
+            // Its attributes stand behind it.
+            $this->delimiter($leaves, false, false);
+
+            return $aligned;
+        } elseif (!$leaves->isAtom($node)) {
+            // The delimiters of a lost node stand in the text. Small caps have none.
+            $bare = !$lost || $node instanceof SmallCaps;
+            $covers = $this->covers($lost && !$bare);
+            $this->delimiter($leaves, $bare, $node instanceof SmallCaps);
+            if (!$node instanceof SmallCaps) {
+                $leaves->enter();
+            }
+            $aligned = $this->inlines($this->read->childList($node), $path . '/children', $leaves, false);
+            $this->delimiter($leaves, $bare, $node instanceof SmallCaps);
+            $this->changed = $covers ?? $this->changed;
+
+            return $aligned;
+        } elseif ($this->open?->atEnd() === false && $this->onOneLine($node)) {
+            $this->open->exact = false;
+        } elseif (!$node instanceof SmallCaps) {
+            $this->open = null;
+            $leaves->atom($node->type());
+        }
+
+        return true;
+    }
+
+    private function lineBreak(ReadLeaves $leaves): void
+    {
+        // A cell has one line, so a break is another character there.
+        if ($this->inCell && $this->open === null) {
+            $leaves->exact = false;
+        } else {
+            $leaves->lineBreak();
+        }
+        $this->open = null;
+    }
+
+    /**
+     * The changes so far, where the loss of a node that a comment took covers its texts. Those of its texts are dropped.
+     *
+     * @return array<string, string>|null
+     */
+    private function covers(bool $lost): ?array
+    {
+        if (!$lost || $this->open === null) {
+            return null;
+        }
+        $changed = $this->changed;
+        $this->changed = [];
+
+        return $changed;
+    }
+
+    /**
+     * Passes a delimiter: `$bare` where the read-back has none in its text, `$silent` where the source has none.
+     */
+    private function delimiter(ReadLeaves $leaves, bool $bare, bool $silent): void
+    {
+        $leaves->exact = $leaves->exact && $bare;
+        if ($this->open !== null && !$silent) {
+            $this->open->exact = false;
+        }
+    }
+
+    /**
+     * Whether the spelling of an atom surely has no line end, so that an open line comment goes on behind it.
+     */
+    private function onOneLine(Node $node): bool
+    {
+        $value = $this->read->string($node, 'value');
+
+        return $value !== null && !str_contains($value, "\n") && !$this->read->has($node, 'attrs');
+    }
+
+    private function ruby(Ruby $node, string $path, ReadLeaves $leaves, bool $lost): bool
+    {
+        $covers = $this->covers($lost);
+        foreach ($node->pairs as $at => $pair) {
+            foreach (['base', 'annotation'] as $slot) {
+                if (!$lost) {
+                    $leaves->enter();
+                }
+                if (!$this->inlines($this->read->nodes($pair, $slot) ?? [], $path . '/pairs/' . $at . '/' . $slot, $leaves, false)) {
+                    return false;
+                }
+                // The parentheses of a lost ruby stand in the text.
+                $this->open = $lost && $covers === null ? null : $this->open;
+                $this->delimiter($leaves, !$lost, false);
+            }
+        }
+        $this->changed = $covers ?? $this->changed;
+
+        return true;
+    }
+
+    private function comment(Comment $node, string $path, ReadLeaves $leaves): void
+    {
+        $value = $this->plain(trim(str_replace("\n", ' ', $node->value), self::BLANK));
+        if ($this->open !== null) {
+            $this->open = $this->open->takeComment($value) ? $this->open : null;
+            $leaves->exact = $leaves->exact && $this->open !== null;
+
+            return;
+        }
+        $read = $leaves->comment();
+        // C2-I-024: a braced comment ends at its delimiter.
+        if ($read === null || $this->read->string($node, 'form') !== 'line') {
+            return;
+        }
+        $held = $this->plain(ltrim(str_replace("\n", ' ', $read), self::BLANK));
+        if ($held !== $value && str_starts_with($held, $value)) {
+            // The writer folds a line feed that ends the value to a blank.
+            $folded = str_ends_with($node->value, "\n") && ($held[strlen($value)] ?? '') === ' ' ? 1 : 0;
+            $this->open = new OpenComment(substr($held, strlen($value) + $folded), $path, $value === '');
+        }
+    }
+
+    private function plain(string $text): string
+    {
+        return str_replace('\\', '', $text);
+    }
+
+    /**
+     * @param array<int, string> $run The values of adjacent texts by position.
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\ReadLeaves $leaves
+     * @param bool $endsLine
+     */
+    private function run(array $run, string $path, ReadLeaves $leaves, bool $endsLine): bool
+    {
+        $value = implode('', $run);
+        $this->cursor = [(int)array_key_first($run), 0];
+        $lines = $this->inCell ? [str_replace("\n", ' ', $value)] : explode("\n", $value);
+        $last = count($lines) - 1;
+        $offset = 0;
+        foreach ($lines as $at => $line) {
+            if ($at > 0) {
+                $leaves->lineBreak();
+            }
+            $ends = $at < $last || $endsLine;
+            $kept = $ends ? strlen(rtrim($line, self::BLANK)) : strlen($line);
+            if ($this->open !== null) {
+                $this->consume($this->open, $run, $path, $leaves, $line, $kept);
+                $this->open = $at < $last ? null : $this->open;
+            } elseif ($line !== '') {
+                $ranges = $this->lostRanges($line, $kept, $leaves);
+                if ($ranges === null) {
+                    return false;
+                }
+                foreach ($ranges as [$from, $to]) {
+                    $this->change($run, $path, $offset + $from, $offset + min($to, $kept));
+                }
+            }
+            $offset += strlen($line) + 1;
+        }
+
+        return true;
+    }
+
+    /**
+     * The first line of a run behind an open line comment.
+     *
+     * @param \MarkupCarve\Carve\Writer\OpenComment $open
+     * @param array<int, string> $run
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\ReadLeaves $leaves
+     * @param string $line
+     * @param int $kept
+     */
+    private function consume(OpenComment $open, array $run, string $path, ReadLeaves $leaves, string $line, int $kept): void
+    {
+        if (!$open->take($line)) {
+            $this->open = null;
+            $leaves->exact = false;
+
+            return;
+        }
+        if ($kept > 0) {
+            if (!($this->lost[$open->path] ?? false)) {
+                $this->changed[$open->path] = 'comment';
+            }
+            $this->change($run, $path, 0, $kept);
+        }
+    }
+
+    /**
+     * @return list<array{int, int}>|null The byte ranges of the line that the read-back lacks, null where it has another text.
+     */
+    private function lostRanges(string $line, int $kept, ReadLeaves $leaves): ?array
+    {
+        $core = trim($line, self::BLANK . "\r");
+        if ($core === '') {
+            return $kept > 0 && $leaves->exact ? $leaves->blanks($line) : [];
+        }
+        $around = $leaves->text($core, $line);
+        if ($around === null) {
+            return null;
+        }
+        $lead = (int)strpos($line, $core);
+        $end = $lead + strlen($core);
+        $common = min($lead, strlen($around));
+        $shared = strspn(
+            strrev(substr($line, $lead - $common, $common)) ^ strrev(substr($around, strlen($around) - $common)),
+            "\0",
+        );
+
+        return [[0, $this->keepsLead ? 0 : $lead - $shared], [$end + $leaves->shared(substr($line, $end)), strlen($line)]];
+    }
+
+    /**
+     * Reports each text of the run with a byte in the range. The ranges of a run come in order.
+     *
+     * @param array<int, string> $run
+     * @param string $path
+     * @param int $from
+     * @param int $to
+     */
+    private function change(array $run, string $path, int $from, int $to): void
+    {
+        if ($from >= $to) {
+            return;
+        }
+        [$at, $start] = $this->cursor;
+        for (; isset($run[$at]) && $start < $to; $at++) {
+            $this->cursor = [$at, $start];
+            $end = $start + strlen($run[$at]);
+            if (max($start, $from) < $end) {
+                $this->changed[$path . '/' . $at] = 'text';
+                if ($this->open !== null) {
+                    $this->taken[$path . '/' . $at] = true;
+                }
+            }
+            $start = $end;
+        }
+    }
+}

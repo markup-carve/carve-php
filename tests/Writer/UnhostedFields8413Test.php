@@ -85,8 +85,11 @@ final class UnhostedFields8413Test extends TestCase
                 [$source, $losses] = $this->written($around(new Text($value, lang: 'de')));
                 [$plain, $others] = $this->written($around(new Text($value)));
                 $this->assertSame($plain, $source);
-                $this->assertSame(['field-unspellable /children/0/children/1/lang'], array_values(array_diff($losses, $others)));
-                $this->assertCount(count($others) + 1, $losses);
+                // The language parts the blank from the text before it, whose own blank is then lost (carve#8461).
+                $parted = $value === ' ' && $next instanceof SoftBreak ? ['field-unspellable /children/0/children/0/value'] : [];
+                $expected = [...$parted, 'field-unspellable /children/0/children/1/lang'];
+                $this->assertSame($expected, array_values(array_diff($losses, $others)));
+                $this->assertCount(count($others) + count($expected), $losses);
             }
         }
     }

@@ -80,8 +80,8 @@ final class TableCellParityTest extends TestCase
         $result = Carve::writeWithDiagnostics(Carve::parse("| a %% c |\n+ z |\n"));
 
         self::assertSame(
-            ['field-unspellable'],
-            array_map(static fn ($d): string => $d->code->value, $result->diagnostics),
+            ['/children/1/value', '/children/2/value'],
+            array_map(static fn ($d): string => substr((string)$d->path, -17), $result->diagnostics),
         );
         $this->expectException(CarveException::class);
         Carve::write(Carve::parse("| a %% c |\n+ z |\n"));
