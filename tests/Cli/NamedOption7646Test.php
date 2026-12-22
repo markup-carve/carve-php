@@ -116,6 +116,15 @@ final class NamedOption7646Test extends TestCase
         self::assertNotSame($with, $without);
         self::assertSame($without, self::callCli(['render', ...$flag, ...$option], $source));
         self::assertSame($with, self::callCli(['render', ...$option, ...$flag], $source));
+
+        $tabs = "::: tabs\n:::: tab \"a\"\nx\n::::\n:::\n";
+        $settings = ['--extension-options', '{"carve.tabs":{"mode":"aria"}}'];
+        $aria = self::callCli(['render', '--extensions', '["carve.tabs"]', ...$settings], $tabs);
+        self::assertSame(0, $aria[0]);
+        self::assertStringContainsString('role="tab', $aria[1]);
+        $named = ['--option', 'extensions=["carve.tabs"]', ...$settings];
+        self::assertSame($aria, self::callCli(['render', ...$named], $tabs));
+        self::assertSame($aria, self::callCli(['render', ...$flag, ...$named], $tabs));
     }
 
     public function testLintReadsRulesFromTheOption(): void

@@ -49,7 +49,7 @@ trait CommandOperations
         if (!is_string($list) && !is_string($settings)) {
             return;
         }
-        $names = array_values(array_unique(self::extensionNames(is_string($list) ? $list : '[]')));
+        $names = self::listedExtensions(is_string($list) ? $list : null, $parsed['options']);
         $byName = is_string($settings) ? self::extensionSettings($settings, $names) : [];
         $parsed['options']['extensions'] = $names;
         if ($parsed['command'] !== 'render') {
@@ -72,6 +72,21 @@ trait CommandOperations
         if ($renderers !== []) {
             $parsed['options']['renderers'] = $renderers;
         }
+    }
+
+    /**
+     * The names `--extensions` lists, else those of `--option extensions=`, which `--extension-options` configures too.
+     *
+     * @param string|null $list
+     * @param array<string, mixed> $options
+     *
+     * @return array<string>
+     */
+    private static function listedExtensions(?string $list, array $options): array
+    {
+        $list ??= (string)json_encode($options['extensions'] ?? []);
+
+        return array_values(array_unique(self::extensionNames($list)));
     }
 
     /**
