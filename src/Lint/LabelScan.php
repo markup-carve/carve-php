@@ -31,13 +31,11 @@ final class LabelScan
     private ?OpenBrackets $inNote = null;
 
     /**
-     * The unmatched `]` from each bracket to the end of the content, by the offset of the bracket.
+     * The unmatched `]` behind each line comment by its end, for each reading.
      *
-     * @var list<array{int, int}>
+     * @var array<int, array<int, int>>
      */
     private array $closers = [];
-
-    private int $closer = 0;
 
     /**
      * The end of the comment asked for last.
@@ -125,8 +123,8 @@ final class LabelScan
 
         // C2-I-089: a note that closes only because a caret pair in it opens is text, and the caret pairs are ordinary.
         return ($this->parsed?->lastNoteEnd() === $last && $this->inNote->lastNoteEnd() !== $last)
-            || $this->isHeld($this->inNote, $last + 1, true, $this->brackets($comment, true, true), $end)
-            || $this->isHeld($this->parsed, $last + 1, false, $this->brackets($comment, false, false), $end);
+            || $this->isHeld($this->inNote, $last + 1, true, $this->brackets($comment, true, CaretReading::InNote), $end)
+            || $this->isHeld($this->parsed, $last + 1, false, $this->brackets($comment, false, CaretReading::Labels), $end);
     }
 
     private function inFootnoteLabel(int $last, string $comment, int $end): bool
@@ -135,8 +133,8 @@ final class LabelScan
             if ($at > $last) {
                 // A note that holds the first `[^` holds the later ones. One that closes only because this label takes the
                 // brackets in it is text, and so is the caret (C2-I-089).
-                return !$this->isHeld($this->inNote, $at, false, $this->brackets($comment, false, true), $end)
-                    && !$this->isHeld($this->inNote, $at, true, $this->brackets($comment, true, false), $end);
+                return !$this->isHeld($this->inNote, $at, false, $this->brackets($comment, false, CaretReading::InNote), $end)
+                    && !$this->isHeld($this->parsed, $at, true, $this->brackets($comment, true, CaretReading::Labels), $end);
             }
         }
 
@@ -147,16 +145,9 @@ final class LabelScan
     {
         $nodes = $this->content === null ? $this->nodes : $this->below($this->content);
         $part = new BracketText($this->document, $this->from, $this->to, $nodes);
-        $this->parsed = new OpenBrackets($part, false);
+        $this->parsed = new OpenBrackets($part, CaretReading::Parsed);
         if (str_contains($part->text, '^[')) {
-            $this->inNote = new OpenBrackets($part, true);
-            $marks = (new OpenBrackets($part, true))->advance(strlen($part->text));
-            $open = 0;
-            foreach (array_reverse($marks, true) as $at => $step) {
-                $open = max(0, $open - $step);
-                $this->closers[] = [$at, $open];
-            }
-            $this->closers = array_reverse($this->closers);
+            $this->inNote = new OpenBrackets($part, CaretReading::InNote);
         }
 
         return $part;
@@ -202,7 +193,12 @@ final class LabelScan
     {
         $needed = $brackets?->closersOfNote($at, $label);
 
-        return $needed !== null && $needed <= $comment[0] + max(0, $this->closersFrom($end) - $comment[1]);
+        if ($needed === null) {
+            return false;
+        }
+        $behind = $this->closersFrom($end, $brackets === $this->inNote ? CaretReading::InNote : CaretReading::Labels);
+
+        return $needed <= $comment[0] + max(0, $behind - $comment[1]);
     }
 
     /**
@@ -210,11 +206,11 @@ final class LabelScan
      *
      * @param string $comment
      * @param bool $label Whether the text up to the first `]` is a label.
-     * @param bool $inNote Whether a note holds the text.
+     * @param \MarkupCarve\Carve\Lint\CaretReading $reading
      *
      * @return array{int, int}
      */
-    private function brackets(string $comment, bool $label, bool $inNote): array
+    private function brackets(string $comment, bool $label, CaretReading $reading): array
     {
         if ($this->inNote === null) {
             return [0, 0];
@@ -223,26 +219,41 @@ final class LabelScan
         $from = $label ? (LabelEnds::nextClose($comment, 0) ?? 0) + 1 : 0;
         $text = 'x' . str_replace('%%', 'xx', substr($comment, $from));
         $nodes = strpbrk($text, '`{<(:^') === false ? [] : $this->below(Carve::parse($text));
-        $closed = $opened = 0;
-        foreach ((new OpenBrackets(new BracketText($text, 0, strlen($text), $nodes), $inNote))->advance(strlen($text)) as $step) {
-            if ($step > 0) {
-                $opened++;
-            } elseif ($opened > 0) {
-                $opened--;
-            } else {
-                $closed++;
-            }
-        }
 
-        return [$closed, $opened];
+        return (new OpenBrackets(new BracketText($text, 0, strlen($text), $nodes), $reading))->advance(strlen($text));
     }
 
-    private function closersFrom(int $at): int
+    /**
+     * The unmatched `]` from the end of a line comment to the end of the content.
+     */
+    private function closersFrom(int $end, CaretReading $reading): int
     {
-        while (isset($this->closers[$this->closer]) && $this->closers[$this->closer][0] < $at) {
-            $this->closer++;
+        $this->closers[$reading->value] ??= $this->part === null ? [] : $this->closersOf($this->part, $reading);
+
+        return $this->closers[$reading->value][$end] ?? 0;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function closersOf(BracketText $part, CaretReading $reading): array
+    {
+        $brackets = new OpenBrackets($part, $reading);
+        $parts = [];
+        foreach ([...array_slice($part->commentEnds, 1), strlen($part->text)] as $index => $end) {
+            if ($index === 0) {
+                $brackets->advance($part->commentEnds[0] ?? 0);
+            }
+            $parts[] = $brackets->advance($end);
+        }
+        $closers = [];
+        $behind = 0;
+        for ($index = count($part->commentEnds) - 1; $index >= 0; $index--) {
+            [$closed, $opened] = $parts[$index];
+            $behind = $closed + max(0, $behind - $opened);
+            $closers[$part->commentEnds[$index]] = $behind;
         }
 
-        return $this->closers[$this->closer][1] ?? 0;
+        return $closers;
     }
 }

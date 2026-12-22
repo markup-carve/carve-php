@@ -50,6 +50,11 @@ final class BracketText
      */
     public array $notes = [];
 
+    /**
+     * @var list<int> The ends of the line comments.
+     */
+    public array $commentEnds = [];
+
     private string $masked = '';
 
     private int $previousEnd = -1;
@@ -112,6 +117,7 @@ final class BracketText
             $pos = $node instanceof Comment && $node->form === CommentForm::Line ? Support::pos($node) : null;
             if ($pos !== null) {
                 $starts[] = $pos->startOffset - $this->from;
+                $this->commentEnds[] = $pos->endOffset - $this->from;
             }
         }
 

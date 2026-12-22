@@ -73,7 +73,7 @@ final class LabelEnds
 
     private function nextComment(int $from): int
     {
-        return preg_match('/(?:[ \t\r\n]|\xC2\xA0)%%/', $this->source, $match, PREG_OFFSET_CAPTURE, $from) === 1
+        return preg_match('/(?:[ \t\n]|\xC2\xA0)%%/', $this->source, $match, PREG_OFFSET_CAPTURE, $from) === 1
             ? $match[0][1] : $this->length;
     }
 
@@ -101,6 +101,6 @@ final class LabelEnds
     {
         $before = $text[$at - 1];
 
-        return str_contains(" \t\r\n", $before) || ($before === "\xA0" && ($text[$at - 2] ?? '') === "\xC2");
+        return str_contains(" \t\n", $before) || ($before === "\xA0" && ($text[$at - 2] ?? '') === "\xC2");
     }
 }

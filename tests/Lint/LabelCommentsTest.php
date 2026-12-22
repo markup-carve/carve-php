@@ -100,6 +100,8 @@ final class LabelCommentsTest extends TestCase
             ["[x][k %% a\ny][z %% c]", 15],
             // An attribute block ends on its line.
             ["a {x=\"[x][a %% b]\n\"}", 11],
+            // A lone carriage return is no space, so only the second percent signs start a comment.
+            ["[x][a\r%% b %% c]", 10],
             // The note closes only because the footnote label in it takes the bracket before `x` (C2-I-089).
             ['^[a [^n [x][k %% b]]', 13],
         ];
@@ -163,6 +165,8 @@ final class LabelCommentsTest extends TestCase
             "^[a\n[^n][k %% b] [[\n]]",
             '^[a [^x][a[b] [^k %% b]]',
             '^[[^foo %% b][^n][^ ]',
+            '^[note [^n [x] [^foo %% b]]',
+            "^[note [^foo %% b]\n[^n [x]]",
         ];
         foreach ($sources as $source) {
             yield $source => [$source];
@@ -173,5 +177,14 @@ final class LabelCommentsTest extends TestCase
     public function testCommentOutsideALabelIsNotReported(string $source): void
     {
         self::assertSame([], self::offsets($source));
+    }
+
+    public function testManyBracketsBehindANoteStayInMemory(): void
+    {
+        $source = '^[hi] ' . str_repeat(']', 200000) . ' [x][k %% b]';
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        self::assertSame([200012], self::offsets($source));
+        self::assertLessThan(48 * 1024 * 1024, memory_get_peak_usage() - $before);
     }
 }

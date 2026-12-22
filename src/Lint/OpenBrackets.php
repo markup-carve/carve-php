@@ -54,9 +54,14 @@ final class OpenBrackets
     private array $carets = [];
 
     /**
-     * @var list<array{int, \MarkupCarve\Carve\Lint\BracketKind}>
+     * @var list<\MarkupCarve\Carve\Lint\BracketKind>
      */
     private array $open = [];
+
+    /**
+     * @var list<int> The offsets of the open brackets.
+     */
+    private array $openAt = [];
 
     /**
      * @var list<int> The places of the open notes in the stack.
@@ -85,42 +90,44 @@ final class OpenBrackets
 
     /**
      * @param \MarkupCarve\Carve\Lint\BracketText $part
-     * @param bool $inNote Whether to read every caret bracket as an ordinary one, as inside a note (C2-I-089).
+     * @param \MarkupCarve\Carve\Lint\CaretReading $reading
      */
-    public function __construct(private readonly BracketText $part, private readonly bool $inNote)
+    public function __construct(private readonly BracketText $part, private readonly CaretReading $reading)
     {
         $this->text = $part->text;
         $this->ends = new LabelEnds($part->source);
     }
 
     /**
-     * Reads on to a byte and returns what each bracket on the way did to the stack: 1 opened, -1 closed.
+     * Reads on to a byte and returns the unmatched `]` and `[` on the way.
      *
-     * @return array<int, int>
+     * @return array{int, int}
      */
     public function advance(int $to): array
     {
-        $marks = [];
+        $closed = $opened = 0;
         while (true) {
             if ($this->at < $to) {
                 $this->at += strcspn($this->text, self::MARKS, $this->at, $to - $this->at);
             }
             if ($this->at >= $to) {
-                return $marks;
+                return [$closed, $opened];
             }
             $at = $this->at;
             switch ($this->text[$at]) {
                 case '[':
                     $depth = count($this->open);
                     $this->at = $this->open($at);
-                    if (count($this->open) > $depth) {
-                        $marks[$at] = 1;
-                    }
+                    $opened += count($this->open) - $depth;
 
                     break;
                 case ']':
                     $this->close($at);
-                    $marks[$at] = -1;
+                    if ($opened > 0) {
+                        $opened--;
+                    } else {
+                        $closed++;
+                    }
                     $this->at++;
 
                     break;
@@ -168,14 +175,14 @@ final class OpenBrackets
     public function closersOfNote(int $before, bool $label): ?int
     {
         $note = count($this->openNotes) - 1;
-        while ($note >= 0 && $this->open[$this->openNotes[$note]][0] >= $before) {
+        while ($note >= 0 && $this->openAt[$this->openNotes[$note]] >= $before) {
             $note--;
         }
         if ($note < 0) {
             return null;
         }
         $depth = count($this->open);
-        while ($label && $this->open[$depth - 1][0] >= $before) {
+        while ($label && $this->openAt[$depth - 1] >= $before) {
             $depth--;
         }
 
@@ -206,12 +213,13 @@ final class OpenBrackets
 
     private function close(int $at): void
     {
-        $kind = array_pop($this->open)[1] ?? null;
+        $kind = array_pop($this->open);
+        array_pop($this->openAt);
         if ($kind === BracketKind::Note) {
             array_pop($this->openNotes);
             $this->lastNoteEnd = $at;
         }
-        if ($kind === BracketKind::Pair || ($this->inNote && ($kind === BracketKind::Note || $kind === BracketKind::Held))) {
+        if ($kind === BracketKind::Pair || ($this->reading === CaretReading::InNote && ($kind === BracketKind::Note || $kind === BracketKind::Held))) {
             $this->pairEnd = $at;
         }
     }
@@ -221,7 +229,7 @@ final class OpenBrackets
      */
     private function open(int $at): int
     {
-        $held = $this->inNote || $at < $this->noteEnd;
+        $held = $this->reading === CaretReading::InNote || ($this->reading === CaretReading::Parsed && $at < $this->noteEnd);
         $kind = $this->kind($at, $held);
         if ($kind === BracketKind::Text) {
             return $at + 1;
@@ -231,13 +239,14 @@ final class OpenBrackets
         }
         if ($kind === BracketKind::Note) {
             $this->noteEnd = max($this->noteEnd, $this->part->notes[$at - 1] ?? 0);
-            if ($at < $this->labelEnd || ($held && !$this->inNote)) {
+            if ($at < $this->labelEnd || ($held && $this->reading === CaretReading::Parsed)) {
                 $kind = BracketKind::Held;
             } else {
                 $this->openNotes[] = count($this->open);
             }
         }
-        $this->open[] = [$at, $kind];
+        $this->open[] = $kind;
+        $this->openAt[] = $at;
 
         return $at + 1;
     }
@@ -268,7 +277,7 @@ final class OpenBrackets
         }
 
         // A caret pair read as an ordinary one may carry a label that is no node of the parse; it is passed whole (C2-I-076).
-        return $this->inNote && $this->pairEnd === $at - 1 && $next !== '@' && $next !== '^' && $this->ends->close($at) !== null
+        return $this->reading === CaretReading::InNote && $this->pairEnd === $at - 1 && $next !== '@' && $next !== '^' && $this->ends->close($at) !== null
             ? BracketKind::Label : BracketKind::Pair;
     }
 
@@ -281,7 +290,11 @@ final class OpenBrackets
             return BracketKind::Label;
         }
 
-        return $this->ends->close($at) === null || $this->ends->isEmptyFootnote($at) ? BracketKind::Text : BracketKind::Pair;
+        if ($this->ends->close($at) === null || $this->ends->isEmptyFootnote($at)) {
+            return BracketKind::Text;
+        }
+
+        return $this->reading === CaretReading::Labels ? BracketKind::Label : BracketKind::Pair;
     }
 
     /**
