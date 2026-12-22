@@ -39,6 +39,14 @@ final class OpenBrackets
     private const OPENS_OTHER = self::NAME_CHARS . '^]';
 
     /**
+     * What opens each kind on the stack; a held caret is text. A note that may be text is no note for the brackets in it,
+     * and an extension bracket takes no label either.
+     *
+     * @var array<string, string>
+     */
+    private const SPELLINGS = ['N' => ' :s[', 'X' => ' :s[', 'P' => '[', 'H' => '['];
+
+    /**
      * The last `]` that closed an ordinary pair.
      */
     private int $pairEnd = -2;
@@ -65,6 +73,8 @@ final class OpenBrackets
      * @var list<int> The places of the open notes in the stack; the parsed reading keeps none.
      */
     private array $openNotes = [];
+
+    private ?int $cutLabel = null;
 
     private int $at = 0;
 
@@ -181,6 +191,27 @@ final class OpenBrackets
     }
 
     /**
+     * The first `[` of a label that the content does not close.
+     */
+    public function cutLabel(): ?int
+    {
+        return $this->cutLabel;
+    }
+
+    /**
+     * Source that opens the same brackets as those from one place of the stack to another.
+     */
+    public function spelling(int $from, int $to): string
+    {
+        $spellings = self::SPELLINGS;
+        if ($this->reading === CaretReading::InNote) {
+            $spellings[BracketKind::Note->value] = '^[';
+        }
+
+        return strtr(substr($this->open, $from, $to - $from), $spellings);
+    }
+
+    /**
      * C2-I-090, C2-I-129: whether the text before a byte ends in a character that no extension starts behind.
      */
     public static function barsExtension(string $text, int $at): bool
@@ -270,9 +301,12 @@ final class OpenBrackets
         }
 
         // A caret pair read as an ordinary one may carry a label that is no node of the parse; it is passed whole (C2-I-076).
-        $label = $this->reading === CaretReading::InNote && $this->pairEnd === $at - 1 && $next !== '@' && $next !== '^';
+        $label = $this->reading !== CaretReading::Parsed && $this->pairEnd === $at - 1 && $next !== '@' && $next !== '^';
 
-        return $label && $this->ends->close($at) !== null ? BracketKind::Label : BracketKind::Pair;
+        // `[]` makes the pair a collapsed reference.
+        $label = $label && $this->closesLabel($at) && ($next === ']' || !$this->ends->isBlank($at + 1));
+
+        return $label ? BracketKind::Label : BracketKind::Pair;
     }
 
     /**
@@ -284,11 +318,21 @@ final class OpenBrackets
             return BracketKind::Label;
         }
 
-        if ($this->ends->close($at) === null || $this->ends->isEmptyFootnote($at)) {
+        if (!$this->closesLabel($at) || $this->ends->isBlank($at + 2)) {
             return BracketKind::Text;
         }
 
         return $this->reading === CaretReading::Labels ? BracketKind::Label : BracketKind::Pair;
+    }
+
+    private function closesLabel(int $at): bool
+    {
+        if ($this->ends->close($at) !== null) {
+            return true;
+        }
+        $this->cutLabel ??= $at;
+
+        return false;
     }
 
     /**

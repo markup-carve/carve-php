@@ -51,13 +51,14 @@ final class LabelEnds
     }
 
     /**
-     * C2-I-087: `[^]` has no label, so its `[` is text.
+     * C2-I-079, C2-I-087: whether only space stands from a byte to the `]` behind it, so that the `[` before it opens no
+     * label.
      */
-    public function isEmptyFootnote(int $at): bool
+    public function isBlank(int $from): bool
     {
-        $close = $this->close($at);
+        $close = $this->close($from - 1);
 
-        return $close !== null && $at + 2 + strspn($this->source, " \t\r\n", $at + 2) >= $close;
+        return $close !== null && $from + strspn($this->source, " \t\r\n", $from) >= $close;
     }
 
     /**

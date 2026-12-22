@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-I-077 (carve#8467, carve#8481, carve#8504): a comment is reported where the brackets would form a label without it.
+ * C2-I-077 (carve#8467, carve#8481, carve#8504, #7685): a comment is reported where the brackets would form a label without it.
  */
 final class LabelCommentsTest extends TestCase
 {
@@ -105,6 +105,16 @@ final class LabelCommentsTest extends TestCase
             // The note closes only because the footnote label in it takes the bracket before `x` (C2-I-089).
             ['^[a [^n [x][k %% b]]', 13],
             ['^[a [^q [x][k %% b] [x][k [q]]', 13],
+            // An atom that starts in the text of the comment and ends on a later line closes no note.
+            ["^[a\n[^foo %% b] {% ]\nc %}", 9],
+            ["^[a\n[^foo %% b] {# ]\nc #}", 9],
+            ["^[a\n[^foo %% b] `]\nc `", 9],
+            ["^[a\n[^foo %% b] ``]\nc ` ]``", 9],
+            ["^[a\n[^foo %% b] $`]\nc `$", 9],
+            ["> ^[a\n> [^foo %% b] {% ]\n> c %}", 13],
+            ["^[a\n[^foo %% b] {% ]\nc\nd %% ] %}", 9],
+            // A blank label is none (C2-I-079), so its brackets are a pair that takes the label.
+            ["^[a [^n [x][ ][k\nz %% b]]", 18],
         ];
         foreach ($cases as $case) {
             yield $case[0] => $case;
@@ -171,6 +181,21 @@ final class LabelCommentsTest extends TestCase
             // The note closes, and in it `[^n][x]` is a complete reference.
             "^[a [^n][x][k\ny %% b]]",
             "^[note [^foo %% b]\n[^n [x]]",
+            // The bracket before the comment is a pair, so the text behind it is a label, taken whole (C2-I-076).
+            '^[a [^k %% b][a[b]]',
+            '^[a [u [^k %% b] c][a[b]]',
+            '^[a :s[[^k %% b][a[b]]]',
+            '^[a [^k %% b][a[b]][x]',
+            "^[a [^k %% b][a[b\n]]",
+            // The atom ends before the `]` that closes the note, and none crosses a line that a comment fills.
+            "^[a\n[^foo %% b] {% ]\nc %} ]",
+            "^[a\n[^foo %% b] `]\nc ` d %% e\n]",
+            "^[a\n[^foo %% b] {% ]\n%% c %}",
+            // `[x][q]` is a complete reference once the note is text (C2-I-089), and a reference takes no label.
+            "^[a [^n [x][q][k\nz %% b]]",
+            '^[a [^n [x][q][k %% b]]',
+            '^[a [^n ][q][k %% [k]]',
+            "^[a [^n x][][k\nz %% b]]",
         ];
         foreach ($sources as $source) {
             yield $source => [$source];
