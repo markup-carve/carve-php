@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Generated\WriterPositions as WriterPosition;
 use MarkupCarve\Carve\Html\Typed\TypedViewOrigin;
 use MarkupCarve\Carve\Html\Typed\TypedViewOverlay;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -216,7 +217,7 @@ final class ReadonlyInput
     private function withoutHidden(array $out, Abbreviation|InlineExtension $node): array
     {
         if ($node instanceof InlineExtension) {
-            if (CoreSources::hidesSource($node)) {
+            if (!str_contains($node->name, WriterPosition::QUALIFIED_NAME_SEPARATOR)) {
                 unset($out['source']);
             }
         } elseif ($node->expansion !== null && !$this->spendExpansion($node->expansion)) {

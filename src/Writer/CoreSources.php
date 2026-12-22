@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
@@ -31,23 +32,23 @@ final class CoreSources
     private array $replaced = [];
 
     /**
+     * @var array<string, \MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem> The declarations of the readings by name.
+     */
+    private array $declared = [];
+
+    private readonly RegisteredMatchers $registered;
+
+    /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param \MarkupCarve\Carve\Writer\State $state Holds the definitions of the document.
-     * @param \MarkupCarve\Carve\Writer\RegisteredMatchers $registered
+     * @param \MarkupCarve\Carve\Writer\State $state Holds the definitions of the document and its repair budget.
+     * @param array<object|string> $extensions The registered extensions.
      */
     public function __construct(
         private readonly NodeRead $read,
         private readonly State $state,
-        private readonly RegisteredMatchers $registered,
+        private readonly array $extensions,
     ) {
-    }
-
-    /**
-     * Whether comparisons leave out the `source` of the node: a core extension reads back without one.
-     */
-    public static function hidesSource(InlineExtension $node): bool
-    {
-        return !str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR);
+        $this->registered = new RegisteredMatchers($extensions);
     }
 
     /**
@@ -55,37 +56,63 @@ final class CoreSources
      */
     public function in(Document $tree): Document
     {
-        $this->replaced = [];
-        $rewriter = new ChildListRewriter(
-            fn (array $nodes): array => array_map($this->core(...), $nodes),
-            // A registered transform reads the slots of its node, so they stay as they are.
-            enter: fn (Node $node): bool => !$this->isRegistered($node),
-        );
+        // A registered transform reads the slots of its node, so they stay as they are.
+        $rewriter = new ChildListRewriter($this->cores(...), enter: fn (Node $node): bool => !$this->isRegistered($node));
         $core = $rewriter->document($tree);
         if ($core === $tree) {
             return $tree;
         }
         // A read-back without the extension has no declaration of it.
-        $declared = array_values(array_filter(
-            $tree->extensions ?? [],
-            fn ($extension): bool => !$this->isReplaced($extension->name),
-        ));
+        $declared = $this->declared;
+        foreach ($tree->extensions ?? [] as $extension) {
+            if (!($this->replaced[$extension->name] ?? false)) {
+                $declared[$extension->name] = $extension;
+            }
+        }
 
-        return $core->withExtensions($declared === [] ? null : $declared);
+        return $core->withExtensions($declared === [] ? null : array_values($declared));
     }
 
     /**
      * `$tree` with its core extensions as a parse gives them, for a check against the schema.
      */
-    public static function withoutRecords(Document $tree): Document
+    public function withoutRecords(Document $tree): Document
     {
-        $read = new NodeRead();
+        return (new ChildListRewriter($this->parsed(...)))->document($tree);
+    }
 
-        return (new ChildListRewriter(static fn (array $nodes): array => array_map(
-            static fn (Node $node): Node => $node instanceof InlineExtension && $node->source !== null && self::hidesSource($node)
-                ? $read->without($node, 'source') : $node,
-            $nodes,
-        )))->document($tree);
+    public function isRegistered(Node $node): bool
+    {
+        return ($node instanceof InlineExtension || $node instanceof BlockExtension) && $this->registered->has($node->name);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function cores(array $nodes): array
+    {
+        return array_map($this->core(...), $nodes);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function parsed(array $nodes): array
+    {
+        foreach ($nodes as $at => $node) {
+            if (
+                $node instanceof InlineExtension && $node->source !== null
+                && !str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR)
+            ) {
+                $nodes[$at] = $this->read->without($node, 'source');
+            }
+        }
+
+        return $nodes;
     }
 
     private function core(Node $node): Node
@@ -94,10 +121,7 @@ final class CoreSources
             return $node;
         }
         $text = $node instanceof InlineExtension && !$this->isRegistered($node) ? $this->read->inlineSourceText($node) : null;
-        if ($text !== null && !array_key_exists($text, $this->readings)) {
-            $this->readings[$text] = ExtensionSource::coreInline($node, $text, $this->state);
-        }
-        $reading = $text === null ? null : $this->readings[$text];
+        $reading = $node instanceof InlineExtension && $text !== null ? $this->reading($node, $text) : null;
         $this->replaced[$node->name] = $reading !== null && ($this->replaced[$node->name] ?? true);
         if ($reading === null) {
             return $node;
@@ -118,13 +142,27 @@ final class CoreSources
         );
     }
 
-    private function isReplaced(string $name): bool
+    /**
+     * The core node the source text reads as, null where it reads as another node.
+     */
+    private function reading(InlineExtension $node, string $text): ?InlineExtension
     {
-        return $this->replaced[$name] ?? false;
-    }
+        if (array_key_exists($text, $this->readings)) {
+            return $this->readings[$text];
+        }
+        $read = ExtensionSource::coreReading($node, $text, $this->extensions, $this->state);
+        $core = null;
+        foreach ($read->children ?? [] as $block) {
+            $core ??= $block instanceof Paragraph ? $block->children[0] ?? null : null;
+        }
+        // Another registered matcher may claim the source.
+        if (!$core instanceof InlineExtension || str_contains($core->name, Position::QUALIFIED_NAME_SEPARATOR)) {
+            return $this->readings[$text] = null;
+        }
+        foreach ($read->extensions ?? [] as $extension) {
+            $this->declared[$extension->name] = $extension;
+        }
 
-    private function isRegistered(Node $node): bool
-    {
-        return ($node instanceof InlineExtension || $node instanceof BlockExtension) && $this->registered->has($node->name);
+        return $this->readings[$text] = $core;
     }
 }

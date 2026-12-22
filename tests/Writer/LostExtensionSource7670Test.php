@@ -90,6 +90,21 @@ final class LostExtensionSource7670Test extends TestCase
     }
 
     /**
+     * The body of the source is written as it stands, whatever its content reads as.
+     *
+     * @param string $source
+     * @param list<string> $registered
+     */
+    #[TestWith([":wiki[:cite[b]]\n", ['carve.cite']])]
+    #[TestWith(["\\# *:wiki[*b*]*\n", []])]
+    public function testKeepsTheSourceBody(string $source, array $registered): void
+    {
+        $tree = Carve::parse($source, Opts::of(['extensions' => ['carve.wiki']]));
+
+        self::assertWrites($source, [], Carve::writeWithDiagnostics($tree, Opts::of(['extensions' => $registered])));
+    }
+
+    /**
      * @param string $source
      * @param list<string> $losses
      * @param \MarkupCarve\Carve\Writer\WriteResult $written

@@ -566,6 +566,23 @@ final class State
     }
 
     /**
+     * The definitions of the abbreviations whose terms are words of `$text`.
+     */
+    public function abbreviationLines(string $text): string
+    {
+        if ($this->abbreviations === []) {
+            return '';
+        }
+        preg_match_all('/[A-Za-z0-9]+/', $text, $words);
+        $definitions = "\n";
+        foreach (array_intersect_key($this->abbreviations, array_flip($words[0])) as $key => $expansion) {
+            $definitions .= "\n" . Shape::ABBREVIATION . $key . Shape::DEFINITION_SUFFIX . ' ' . $expansion . "\n";
+        }
+
+        return $definitions;
+    }
+
+    /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      */
     public function rememberExtensionDefinitions(array $children): void

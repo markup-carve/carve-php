@@ -538,7 +538,7 @@ trait WriteGroupReadback
     private function readsRegistered(Node $node): bool
     {
         return $this->nodeRead->has($node, 'source')
-            && $this->registeredMatchers?->has($this->nodeRead->name($node) ?? '') === true;
+            && $this->coreSources?->isRegistered($node) === true;
     }
 
     /**
@@ -554,7 +554,7 @@ trait WriteGroupReadback
         try {
             if ($tree instanceof Document) {
                 $reader = array_intersect_key($options, ['extensions' => true, 'annotations' => true]);
-                $supplied = $this->coreSources ? CoreSources::withoutRecords($tree) : $tree;
+                $supplied = $this->coreSources?->withoutRecords($tree) ?? $tree;
                 TreeReader::check(TypedTree::json($supplied), Engine::readerOptions($reader));
             }
         } catch (CarveTreeError) {

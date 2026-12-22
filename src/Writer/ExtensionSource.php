@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
-use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
@@ -107,26 +107,30 @@ final class ExtensionSource
     }
 
     /**
-     * The core inline extension that the inline source `$text` of `$node` reads back as, null where its body is not the
-     * canonical one (C2-X-026).
+     * The read-back of the inline source `$text` of `$node` under the registered `$extensions`, null where its body is
+     * not the canonical one (C2-X-026).
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\InlineExtension $node
+     * @param string $text
+     * @param array<object|string> $extensions
+     * @param \MarkupCarve\Carve\Writer\State $state
      */
-    public static function coreInline(InlineExtension $node, string $text, State $state): ?InlineExtension
+    public static function coreReading(InlineExtension $node, string $text, array $extensions, State $state): ?Document
     {
-        $probe = self::withDefinitions($text, $state->labels, $state) . self::abbreviationsOf($text, $state->abbreviations);
+        $probe = self::withDefinitions($text, $state->labels, $state) . $state->abbreviationLines($text);
+        $state->chargeRepair('', 'extension-core', $probe);
         $read = $state->compare->unpositioned($probe);
         $claimed = self::onlyInline($state->compare->tree($read));
         $source = (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->subtree($node)['source'] ?? null;
         if ($claimed === null || !is_array($source) || !self::isClaimed($claimed, $source, $state->labels)) {
             return null;
         }
-        foreach ($read->children as $block) {
-            $core = $block instanceof Paragraph ? $block->children[0] ?? null : null;
-            if ($core instanceof InlineExtension) {
-                return $core;
-            }
+        if ($extensions === []) {
+            return $read;
         }
+        $state->chargeRepair('', 'extension-registered', $probe);
 
-        return null;
+        return $state->compare->unpositioned($probe, ['extensions' => $extensions]);
     }
 
     /**
@@ -150,7 +154,7 @@ final class ExtensionSource
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         $form = self::str($source, 'form');
         $keys = $state === null ? [] : $state->labels;
-        $defined = self::abbreviationsOf($text, $state === null ? [] : $state->abbreviations);
+        $defined = $state?->abbreviationLines($text) ?? '';
         $probe = self::withDefinitions($text, $keys, $state) . $defined;
         $state?->chargeRepair($path, 'extension-core', $probe);
         $core = self::parse($probe, [], $state);
@@ -349,28 +353,6 @@ final class ExtensionSource
         }
 
         return $text;
-    }
-
-    /**
-     * The definitions of the terms that are words of this source form.
-     *
-     * @param string $text
-     * @param array<string, string> $abbreviations
-     *
-     * @return string
-     */
-    private static function abbreviationsOf(string $text, array $abbreviations): string
-    {
-        if ($abbreviations === []) {
-            return '';
-        }
-        preg_match_all('/[A-Za-z0-9]+/', $text, $words);
-        $definitions = "\n";
-        foreach (array_intersect_key($abbreviations, array_flip($words[0])) as $key => $expansion) {
-            $definitions .= "\n" . Shape::ABBREVIATION . $key . Shape::DEFINITION_SUFFIX . ' ' . $expansion . "\n";
-        }
-
-        return $definitions;
     }
 
     /**

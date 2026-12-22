@@ -453,6 +453,14 @@ final class Node
         return $value === [] && isset(TreeEncoder::OMIT_EMPTY[$name]) ? null : $value;
     }
 
+    /**
+     * Whether the node records its source form, also where `field()` leaves the record out.
+     */
+    public function hasSource(): bool
+    {
+        return $this->read !== null && (self::$reader ??= new NodeRead())->has($this->read, 'source');
+    }
+
     private function readonlyField(ReadonlyNode $node, ReadonlyInput $arrays, string $name): mixed
     {
         if ($name === 'type') {

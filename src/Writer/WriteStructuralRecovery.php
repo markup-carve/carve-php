@@ -34,14 +34,9 @@ trait WriteStructuralRecovery
     private bool $hosted = false;
 
     /**
-     * Whether the tree in progress holds core extensions with a source record (`CoreSources`).
+     * The core readings of the write in progress, where its tree declares an extension.
      */
-    private bool $coreSources = false;
-
-    /**
-     * The matchers the write in progress registers, where its tree declares an extension.
-     */
-    private ?RegisteredMatchers $registeredMatchers = null;
+    private ?CoreSources $coreSources = null;
 
     /**
      * @var string The label of a collapsed reference that starts with a caret, bare or escaped.
@@ -74,9 +69,7 @@ trait WriteStructuralRecovery
         $this->hosted = true;
         try {
             $tree = (new WriterInput())->node($tree);
-            $core = $tree instanceof Document ? $this->withCoreSources($tree, $options) : $tree;
-            $this->coreSources = $core !== $tree;
-            $tree = $core;
+            $tree = $tree instanceof Document ? $this->withCoreSources($tree, $options) : $tree;
             if (!$tree instanceof Document || !(new UnhostedFields($this->nodeRead, false, []))->in($tree)) {
                 return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
             }
@@ -84,8 +77,7 @@ trait WriteStructuralRecovery
             return $this->writeWithoutUnhosted($tree, $layout, $options, $readsSupplied);
         } finally {
             $this->hosted = false;
-            $this->coreSources = false;
-            $this->registeredMatchers = null;
+            $this->coreSources = null;
         }
     }
 
@@ -103,14 +95,18 @@ trait WriteStructuralRecovery
         $children = $this->nodeRead->childList($tree);
         $this->collect($children, $state);
         $state->rememberExtensionDefinitions($children);
-        $registered = array_filter(
+        $state->beginRepairDocument($children);
+        $state->beginRepairGroup($tree);
+        $this->coreSources = new CoreSources($this->nodeRead, $state, array_filter(
             is_array($options['extensions'] ?? null) ? $options['extensions'] : [],
             static fn ($extension): bool => is_object($extension) || is_string($extension),
-        );
-
-        $this->registeredMatchers = new RegisteredMatchers($registered);
-
-        return (new CoreSources($this->nodeRead, $state, $this->registeredMatchers))->in($tree);
+        ));
+        try {
+            return $this->coreSources->in($tree);
+        } catch (RepairRefused) {
+            // The write of the extensions meets the same limit and reports it (C2-W-133).
+            return $tree;
+        }
     }
 
     /**
