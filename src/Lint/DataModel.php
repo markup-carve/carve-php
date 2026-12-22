@@ -1085,7 +1085,7 @@ final class DataModel
             return true;
         }
         $path = $line->leaf_id;
-        while ($path !== '') {
+        while (is_string($path) && $path !== '') {
             $path = $context->layout->parent($path);
             $content = $context->layout->contentColumn($path);
             if ($content !== null) {
@@ -1325,7 +1325,8 @@ final class DataModel
         $type = $item->type;
         $openerText = null;
         $lastLine = null;
-        $opener = self::field($node, 'attrs') !== null ? $this->openerStart($start, $quotes) : $start;
+        $checkOpener = $type === NodeType::Div->value || self::field($node, 'attrs') !== null;
+        $opener = $checkOpener ? $this->openerStart($start, $quotes) : $start;
         $bounds = [
             'type' => $type,
             'path' => $item->path,

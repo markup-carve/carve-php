@@ -143,16 +143,20 @@ final class InlineSourceFacts
             while (isset($maxEnds[$maskIndex]) && $maxEnds[$maskIndex] <= $line->start) {
                 $maskIndex++;
             }
+            // Append disjoint slices once, even for thousands of glued attribute blocks.
+            $cursor = 0;
+            $masked = '';
             for ($i = $maskIndex; isset($masks[$i]) && $masks[$i][0] < $line->end; $i++) {
                 [$from, $to] = $masks[$i];
-                $a = max(0, $from - $line->start);
+                $a = max($cursor, $from - $line->start);
                 $b = min(strlen($scan), $to - $line->start);
                 if ($a < $b) {
-                    $scan = substr_replace($scan, str_repeat("\0", $b - $a), $a, $b - $a);
-                    if ($a === 0 && $b === strlen($scan)) {
-                        break;
-                    }
+                    $masked .= substr($scan, $cursor, $a - $cursor) . str_repeat("\0", $b - $a);
+                    $cursor = $b;
                 }
+            }
+            if ($cursor > 0) {
+                $scan = $masked . substr($scan, $cursor);
             }
             $line->attribute_scan_text = $scan;
             if (!isset(self::TEXT_LEAVES[$line->leaf])) {
@@ -192,7 +196,7 @@ final class InlineSourceFacts
 
                 continue;
             }
-            if ($type === 'link') {
+            if ($type === 'link' && !isset($node->refForm)) {
                 $children = Support::kids($node);
                 $last = $children !== [] ? end($children) : null;
                 $from = $last !== null ? (Support::bounds($last)[1] ?? $bounds[0]) : $bounds[0];
