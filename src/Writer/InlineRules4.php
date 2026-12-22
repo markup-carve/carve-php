@@ -230,7 +230,8 @@ trait InlineRules4
             $first = $this->first($child, $c);
             if ($first >= 0) {
                 // The reader takes a CR at the line end, and the backslash would then stand before the line feed.
-                return $first === ord("\r") ? ord(Marks::LBRACE) : $first;
+                // The blanks before a break in the content stay (C2-W-117).
+                return $first === ord("\r") || $first === ord("\n") ? ord(Marks::LBRACE) : $first;
             }
         }
 
