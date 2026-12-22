@@ -129,8 +129,6 @@ trait ParseSessionLines
 
                 return;
             }
-            // C2-B-111, C2-B-135: an unclosed fence ends with its container; the line is then read normally.
-            $this->closeLeaf();
             $leaf = null;
             $forced = true;
         }
@@ -142,12 +140,33 @@ trait ParseSessionLines
         if ($j < $this->le && $this->source[$j] === "\t") {
             $this->skipWs($j, $c);
         }
+        if ($forced && !$this->closeUnownedBody($owner, $j, $c)) {
+            return;
+        }
         if ($j >= $le) {
             $this->blankLine($owner);
 
             return;
         }
         $this->contentLine($owner, $top, $leaf, $forced, $j, $c);
+    }
+
+    /**
+     * C2-B-111, C2-B-135: an unclosed fence ends with its container; the line is then read normally. A line that ends
+     * the attachment region is read again without the prefix, so the body is still open for it (C2-B-250).
+     *
+     * @return bool Whether the line is still to be read.
+     */
+    private function closeUnownedBody(int $owner, int $j, int $c): bool
+    {
+        if ($this->virtual && $j < $this->le && !$this->isCommentLine($j, $this->le) && $this->opensBesideTarget($owner, $j, $c)) {
+            $this->endRegion($this->ls, $this->le);
+
+            return false;
+        }
+        $this->closeLeaf();
+
+        return true;
     }
 
     private function contentLine(int $owner, int $top, ?Frame $leaf, bool $forced, int $j, int $c): void
@@ -224,13 +243,13 @@ trait ParseSessionLines
 
             return;
         }
+        if ($forced) {
+            $this->closeTo($this->bodyContainerKeep($owner));
+        }
         if ($this->virtual && $this->commentEnds($owner)) {
             $this->endRegion($this->ls, $this->le);
 
             return;
-        }
-        if ($forced) {
-            $this->closeTo($this->bodyContainerKeep($owner));
         }
         $this->commentLine($j);
     }
@@ -261,6 +280,13 @@ trait ParseSessionLines
         $this->blank = 0;
 
         return true;
+    }
+
+    private function closesComment(Frame $leaf, int $le): bool
+    {
+        $comment = $leaf->kind === Frame::LINE_BLOCK ? $leaf->lineComment : $leaf;
+
+        return $comment !== null && $comment->kind === Frame::COMMENT_BLOCK && $this->bareCommentCloser($this->i, $le, $comment->level);
     }
 
     /**
