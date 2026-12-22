@@ -66,6 +66,11 @@ final class ReadLeaves
     private int $offset = 0;
 
     /**
+     * False once a search has found no comment behind the cursor.
+     */
+    private bool $commentsAhead = true;
+
+    /**
      * Whether the cursor stands where the last supplied leaf ended. Otherwise the next leaf is searched for.
      */
     public bool $exact = true;
@@ -202,7 +207,7 @@ final class ReadLeaves
         if ($this->exact) {
             $this->skipBlanks();
         }
-        for ($at = $this->leaf; isset($this->leaves[$at]); $at++) {
+        for ($at = $this->leaf; $this->commentsAhead && isset($this->leaves[$at]); $at++) {
             if ($this->leaves[$at][0] === self::COMMENT) {
                 $this->leaf = $at;
                 $this->next();
@@ -214,9 +219,20 @@ final class ReadLeaves
                 break;
             }
         }
+        $this->commentsAhead = $this->commentsAhead && $this->exact;
         $this->exact = false;
 
         return null;
+    }
+
+    /**
+     * Moves behind a blank that stands for a line break.
+     */
+    public function blank(): void
+    {
+        if ($this->exact) {
+            $this->shared(' ');
+        }
     }
 
     public function lineBreak(): void

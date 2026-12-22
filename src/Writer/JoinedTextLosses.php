@@ -308,7 +308,7 @@ final class JoinedTextLosses
      */
     private function joins(Text $node, string $path): bool
     {
-        foreach (['attrs', 'lang', 'dir', 'id'] as $field) {
+        foreach (LineEndBlanks::KEEPING_FIELDS as $field) {
             if ($this->read->has($node, $field) || isset($this->lost[$path . '/' . $field])) {
                 return false;
             }
@@ -323,8 +323,7 @@ final class JoinedTextLosses
         if ($node instanceof Comment) {
             $this->comment($node, $path, $leaves);
         } elseif ($node instanceof SoftBreak || $node instanceof HardBreak) {
-            $this->open = null;
-            $leaves->lineBreak();
+            $this->lineBreak($node, $leaves);
         } elseif ($node instanceof Ruby) {
             return $this->ruby($node, $path, $leaves, $lost);
         } elseif ($node instanceof InlineExtension && $lost) {
@@ -356,6 +355,17 @@ final class JoinedTextLosses
         }
 
         return true;
+    }
+
+    private function lineBreak(Node $node, ReadLeaves $leaves): void
+    {
+        // A cell has one line, so a soft break is a blank there.
+        if ($this->inCell && $this->open === null && $node instanceof SoftBreak) {
+            $leaves->blank();
+        } else {
+            $leaves->lineBreak();
+        }
+        $this->open = null;
     }
 
     /**

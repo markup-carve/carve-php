@@ -492,6 +492,32 @@ final class JoinedTextLosses8461Test extends TestCase
         self::assertContains('/children/0/children/2/value', self::paths([...self::texts('a'), $group, ...self::texts("\r"), $caps]));
     }
 
+    /**
+     * C2-A-228: the writer ignores an id, so the text joins its neighbors.
+     */
+    public function testATextWithAnIdJoins(): void
+    {
+        $break = ['type' => 'soft_break'];
+        $id = ['id' => 'n1'] + self::texts(' ')[0];
+
+        self::assertSame(['/children/0/children/0/value'], self::paths([...self::texts(' a', ' b '), $id, $break, ...self::texts('z')]));
+    }
+
+    /**
+     * A break in a table cell is written as a blank, which is not that of the next text.
+     */
+    public function testABlankBehindABreakInACellHasNoLoss(): void
+    {
+        $content = [...self::texts('a'), ['type' => 'soft_break'], ...self::texts(' '), ['type' => 'code', 'value' => 'k']];
+        $cell = ['type' => 'table_cell', 'header' => false, 'children' => [['type' => 'cell_paragraph', 'children' => $content]]];
+        $body = ['type' => 'table_body', 'children' => [['type' => 'table_row', 'children' => [$cell]]]];
+        $table = ['type' => 'table', 'columns' => [['type' => 'table_column']], 'children' => [$body]];
+        $result = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '3.0', 'children' => [$table]]);
+        $paths = array_column($result->diagnostics, 'path');
+
+        self::assertSame([str_repeat('/children/0', 5) . '/children/1'], $paths);
+    }
+
     public function testABlockSnippetDoesNotMakeItsSiblingsInline(): void
     {
         $tree = Carve::parse("{{ \$s }}\n");
