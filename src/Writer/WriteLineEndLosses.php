@@ -114,6 +114,7 @@ trait WriteLineEndLosses
             return;
         }
         $local = $this->localGroupText($first, $first + count($group) - 1);
+        $authored = $this->respelledLines($authored, $w->lines);
         $candidates = [
             $local, $this->withOpenerEscapes($local, $w->lines), $authored, $this->withOpenerEscapes($authored, $w->lines),
         ];
@@ -142,6 +143,34 @@ trait WriteLineEndLosses
         }
 
         return rtrim(str_replace("\r\n", "\n", substr($source, $start, $end - $start)), "\n");
+    }
+
+    /**
+     * The authored lines of a group where only backslashes set them apart from the lines in `$written`. The blanks at a
+     * line end go (C2-W-022), and a heading takes the written marker (C2-W-035).
+     *
+     * @param string|null $authored
+     * @param list<string> $written
+     */
+    private function respelledLines(?string $authored, array $written): ?string
+    {
+        $lines = $authored === null ? [] : explode("\n", $authored);
+        if (count($lines) !== count($written)) {
+            return null;
+        }
+        foreach ($lines as $at => $line) {
+            $line = $this->authoredLine($line, null);
+            $bare = str_replace(Atom::ESCAPE, '', $written[$at]);
+            if (str_replace(Atom::ESCAPE, '', $line) !== $bare) {
+                $line = preg_replace_callback('/#+(?= )/', static fn (array $run): string => str_repeat('=', strlen($run[0])), $line, 1) ?? $line;
+            }
+            if (str_replace(Atom::ESCAPE, '', $line) !== $bare) {
+                return null;
+            }
+            $lines[$at] = $line;
+        }
+
+        return implode("\n", $lines);
     }
 
     /**

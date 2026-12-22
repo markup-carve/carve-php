@@ -95,6 +95,16 @@ final class BlankCrLinesTest extends TestCase
                 "\r\n+ ^ ^[\\][^[{,]][]\n\\---->\r\n",
                 [$first, '/children/0/children/7/value'],
             ],
+            'number sign heading before a CR' => [
+                "# \\----> ^[\\][^[a]][]\r",
+                "= \\----> ^[\\][^[a]][]\r\n",
+                ['/children/0/children/4/value'],
+            ],
+            'authored blanks at a line end' => [
+                "\r\r\n- ^[\\][^[a]][]\n- b  ",
+                "\r\n\\- ^[\\][^[a]][]\n\\- b\n",
+                [$first],
+            ],
             'tag behind an ordered marker' => [
                 "\r\r\n1. \\{#a}*x*\n1. b",
                 "\r\n1\\. \\{#a}*x*\n1\\. b\n",
