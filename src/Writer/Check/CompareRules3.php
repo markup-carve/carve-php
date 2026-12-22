@@ -505,6 +505,8 @@ trait CompareRules3
         // C2-W-069: a content mark glued to the closer could close the node, so the braced form holds it (carve#6469).
         if ($this->markAtContentEdge($owner)) {
             $this->changeForm($owner);
+            // C2-W-125: the parse took the text behind the node into it, so nothing there asks this round.
+            $this->c->cut = true;
 
             return;
         }
