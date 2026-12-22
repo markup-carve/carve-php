@@ -24,7 +24,7 @@ final class BareText
     public array $leaves = [];
 
     /**
-     * @var list<string> The code spans of the tree, as `start:end`.
+     * @var array<int, int> End offset of each code span by its opening byte.
      */
     public array $spans = [];
 
@@ -32,15 +32,6 @@ final class BareText
      * @var array<int, true> The texts whose closing backtick run stands glued before a code or raw span.
      */
     public array $gluedBefore = [];
-
-    /**
-     * @var array<int, true> The final text tick before an opening code fence, by byte offset in `text`.
-     */
-    public array $prefixOffsets = [];
-
-    public bool $gluedAfter = false;
-
-    public bool $hasOtherInline = false;
 
     public bool $glued = false;
 

@@ -23,9 +23,10 @@ trait InlineRules1
 {
     private readonly NodeRead $read;
 
-    public function __construct(private State $w)
+    public function __construct(private State $w, bool $inNote = false)
     {
         $this->read = $w->read;
+        $this->noteDepth = $inNote ? 1 : 0;
     }
 
     /**

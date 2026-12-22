@@ -279,6 +279,10 @@ trait CompareRules5
             $own = $this->c->w->spell instanceof TreeSpell
                 ? $this->c->w->spell->inlineForResync($this->c->w, $node, $this->c->flags)
                 : $this->c->w->spell->inline($this->c->w, $node, $this->c->flags);
+            // A pair written alone can take braces it did not have between its neighbors.
+            if (self::isPaired($node) && str_starts_with($own, Marks::LBRACE) && $this->spelledAt($offset, substr($own, 1, -1))) {
+                $own = substr($own, 1, -1);
+            }
             // Container prefixes on later lines would stand between the offsets.
             if (str_contains($own, "\n") && !$this->spelledAt($offset, $own)) {
                 return false;

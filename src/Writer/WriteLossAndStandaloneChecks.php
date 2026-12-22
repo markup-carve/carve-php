@@ -539,7 +539,7 @@ trait WriteLossAndStandaloneChecks
         bool $risk,
     ): ?WriteResult {
         $children = array_values($this->nodeRead->childList($tree));
-        $kept = $risk && $groups !== null ? $this->keptGroups($children, $groups, strlen($source)) : null;
+        $kept = $risk && $groups !== null ? $this->keptGroups($children, $groups, $source) : null;
         if ($kept === null) {
             return null;
         }

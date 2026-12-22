@@ -219,7 +219,7 @@ final class TreeSpell implements Spell
         }
         $outer = $w->text->group->startSpelled();
         try {
-            $out = (new Inline($state))->content($list, self::LIST, $c, $next);
+            $out = (new Inline($state, ($flags & self::IN_NOTE) !== 0))->content($list, self::LIST, $c, $next);
         } finally {
             $glued = $w->text->group->takeSpelled($outer);
         }

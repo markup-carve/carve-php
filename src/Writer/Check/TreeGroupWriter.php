@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
+use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\PlanSession;
@@ -106,21 +107,31 @@ final class TreeGroupWriter implements GroupWriter
         }
         // A group whose blocks are all lost writes no line, which carve-js leaves out of the document.
         $w->lines = $source === '' ? [] : explode("\n", str_ends_with($source, "\n") ? substr($source, 0, -1) : $source);
+        $this->recordParagraphStarts($w, $group);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     */
+    private function recordParagraphStarts(WriterState $w, array $group): void
+    {
+        $candidate = $w->groupCandidate;
         $w->starts = [];
         if ($candidate === null) {
             $w->starts[] = [$group[0], 0];
 
             return;
         }
-        $lineStarts = [0];
-        for ($at = strpos($source, "\n"); $at !== false; $at = strpos($source, "\n", $at + 1)) {
-            $lineStarts[] = $at + 1;
-        }
         $paragraphs = [];
         foreach ($group as $at => $node) {
             self::paragraphs($node, "/children/{$at}", $paragraphs);
         }
-        $w->treeGroupState()->notePlaces($paragraphs, $candidate['ranges'], $lineStarts, $candidate['compactNodes'] ?? '');
+        foreach ($candidate['paragraphStarts'] ?? [] as $path => [$line, $column]) {
+            if (isset($paragraphs[$path]) && $column < WriterState::PLACE_COLUMNS) {
+                $w->starts[] = [$paragraphs[$path], $line * WriterState::PLACE_COLUMNS + $column];
+            }
+        }
     }
 
     /**
@@ -258,7 +269,7 @@ final class TreeGroupWriter implements GroupWriter
             return false;
         }
 
-        return str_starts_with($after->value ?? '', $mark) || preg_match('/^[\p{L}\p{N}_]/u', $after->value ?? '') === 1;
+        return str_starts_with($after->value ?? '', $mark) || Chars::isWord(Chars::at($after->value ?? '', 0));
     }
 
     /**
@@ -529,48 +540,5 @@ final class TreeGroupWriter implements GroupWriter
                 self::paragraphs($child, $own, $paragraphs);
             }
         }
-    }
-
-    /**
-     * The path of the paragraph that holds the node at `$path`, or null.
-     *
-     * @param string $path
-     * @param array<string, \MarkupCarve\Carve\Writer\Check\Node> $paragraphs
-     */
-    private static function paragraphAbove(string $path, array $paragraphs): ?string
-    {
-        while (($end = strrpos($path, '/')) > 0) {
-            $path = substr($path, 0, $end);
-            if (isset($paragraphs[$path])) {
-                return $path;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * The marked write ranges the inlines, so a paragraph starts where its first inline starts.
-     *
-     * @param array<string, \MarkupCarve\Carve\Writer\Check\Node> $paragraphs
-     * @param array<string, array{int, int}> $ranges
-     *
-     * @return array<string, int>
-     */
-    public static function firstOffsets(array $paragraphs, array $ranges): array
-    {
-        $starts = [];
-        $paragraph = null;
-        foreach ($ranges as $path => [$from]) {
-            // The ranges of one paragraph stand together.
-            if ($paragraph === null || !str_starts_with($path, $paragraph . '/')) {
-                $paragraph = self::paragraphAbove($path, $paragraphs);
-            }
-            if ($paragraph !== null && $from < ($starts[$paragraph] ?? PHP_INT_MAX)) {
-                $starts[$paragraph] = $from;
-            }
-        }
-
-        return $starts;
     }
 }

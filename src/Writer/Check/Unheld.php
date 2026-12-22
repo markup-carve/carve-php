@@ -265,7 +265,8 @@ final class Unheld
             }
             // C2-A-175: as in carve-js `mapWritten`, ruby pair text is no text of the map.
             foreach ($node->kind === NodeType::Ruby ? [] : $node->slotLists() as $children) {
-                foreach ($this->mappedChildren($children, $ranges, $rebase, $spelling) as $child) {
+                $note = $node->kind === NodeType::InlineFootnote;
+                foreach ($this->mappedChildren($children, $ranges, $rebase, $spelling, $note) as $child) {
                     $pending[] = [$child, $node];
                 }
             }
@@ -312,13 +313,15 @@ final class Unheld
      * @param array<string, array{int, int}> $ranges
      * @param \Closure(string): string $rebase
      * @param string $spelling The marked spelling already built for this report.
+     * @param bool $note
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>
      */
-    private function mappedChildren(array $children, array $ranges, Closure $rebase, string $spelling): array
+    private function mappedChildren(array $children, array $ranges, Closure $rebase, string $spelling, bool $note): array
     {
         $w = $this->c->w;
-        if (array_filter($children, $w->isLost(...)) === []) {
+        $lost = array_filter($children, $w->isLost(...)) !== [];
+        if (!$lost && !$note) {
             return $children;
         }
         $at = 0;
@@ -329,7 +332,15 @@ final class Unheld
 
                 continue;
             }
-            $spelled = $w->spell->inline($w, $child, $this->c->flags);
+            if ($note) {
+                $w->treeGroupState()->placeMappedCaret($child, $children[$k - 1] ?? null);
+            }
+            // A span gets its caret decision in the owner. Only a link adds one when spelled alone.
+            $flags = $this->c->flags;
+            if ($note && $child->kind === NodeType::Span) {
+                $flags |= Spell::IN_NOTE;
+            }
+            $spelled = $w->spell->inline($w, $child, $flags);
             if ($spelled === '') {
                 continue;
             }
