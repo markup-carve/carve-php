@@ -218,7 +218,7 @@ final class Check
     /**
      * @var array{
      *     head: \MarkupCarve\Carve\Writer\Check\Node|null, length: int, end: int, breaks: int,
-     *     changes: int, escapes: int, forms: int, flags: int
+     *     plain: bool, state: array{int, int, int}, flags: int
      * }|null
      */
     public ?array $breakPrefix = null;
