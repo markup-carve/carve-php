@@ -92,7 +92,26 @@ trait WriteStructuralRecovery
             $failed += $refused;
         } while ($refused !== []);
 
-        return $fields->withLosses($tree, $written);
+        // A left out field parts the texts beside it (C2-A-040).
+        return $this->withJoinedTextLosses($tree, $fields->withLosses($tree, $written), $options);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param array<string, DecodedValue> $options
+     * @param \MarkupCarve\Carve\Ast\Node|null $read The read-back, where one is at hand.
+     */
+    private function withJoinedTextLosses(Node $tree, WriteResult $written, array $options, ?Node $read = null): WriteResult
+    {
+        if ($written->diagnostics === []) {
+            return $written;
+        }
+
+        $found = (new JoinedTextLosses($this->nodeRead, $written))
+            ->with($tree, $read ?? $this->compare->unpositioned($written->source, $options));
+
+        return $found === $written ? $written : new WriteResult($found->source, EntryOrder::sort($tree, $found->diagnostics));
     }
 
     /**

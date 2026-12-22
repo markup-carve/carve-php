@@ -179,8 +179,10 @@ trait InlineRules9
             $this->w->lose($path, 'comment', 'value');
         }
         // C2-I-023: a line comment starts at the start of a line or after whitespace, which it takes with it, so a
-        // space a node spells before it (the `\ ` of a non-breaking space) does not count.
-        $lead = $c->last === -1 || $c->last === 10 ? '' : ' ';
+        // space a node spells before it (the `\ ` of a non-breaking space) does not count. The first node of an inner
+        // list stands behind the source of the outer one, whose blank serves.
+        $led = $c->last === 32 && str_ends_with($path, '/0');
+        $lead = $led || $c->last === -1 || $c->last === 10 ? '' : ' ';
 
         return $lead . ($kept === '' ? Shape::LINE_COMMENT : Shape::LINE_COMMENT . ' ' . str_replace("\n", ' ', $kept));
     }
