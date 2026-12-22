@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
@@ -372,7 +374,7 @@ final class ExtensionSource
      * C2-X-049: only a writer with the matcher of the node's extension can test its source by the transform.
      *
      * @param array<string, mixed> $node
-     * @param array<mixed> $extensions
+     * @param array<mixed> $extensions Definitions, providers and catalog names.
      *
      * @return bool
      */
@@ -380,8 +382,15 @@ final class ExtensionSource
     {
         $name = self::str($node, 'name');
         foreach ($extensions as $extension) {
-            if ($extension instanceof ExtensionDefinition && $extension->name === $name && $extension->matcher !== null) {
-                return true;
+            $definitions = match (true) {
+                $extension instanceof ExtensionProvider => $extension->definitions(),
+                is_string($extension) => Standard::definitions($extension) ?? [],
+                default => [$extension],
+            };
+            foreach ($definitions as $definition) {
+                if ($definition instanceof ExtensionDefinition && $definition->name === $name && $definition->matcher !== null) {
+                    return true;
+                }
             }
         }
 

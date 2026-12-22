@@ -221,6 +221,44 @@ final class ExtensionSourceTest extends TestCase
     }
 
     /**
+     * C2-X-023, C2-X-049 (carve#8460): a matcher of another extension does not test the source of this one.
+     */
+    public function testUnrelatedMatcherKeepsTheSource(): void
+    {
+        $inline = [
+            'type' => 'inline_extension',
+            'name' => 'org.example.k',
+            'version' => '1',
+            'children' => [],
+            'fallback' => [],
+            'source' => ['form' => 'inline', 'name' => 'k', 'body' => 'ok'],
+        ];
+        $fence = [
+            'type' => 'block_extension',
+            'name' => 'org.example.k',
+            'version' => '1',
+            'children' => [],
+            'fallback' => [],
+            'source' => ['form' => 'fence', 'name' => 'k', 'body' => "x\n"],
+        ];
+        foreach ([[], ['carve.tabs'], ['carve.wiki', 'carve.details']] as $extensions) {
+            $result = Writer::writeWithDiagnostics(
+                self::doc([['type' => 'paragraph', 'children' => [$inline]], $fence]),
+                null,
+                ['extensions' => $extensions],
+            );
+            $this->assertSame(":k[ok]\n\n```k\nx\n```\n", $result->source);
+            $this->assertSame([], $result->codes());
+        }
+        // The registered owner still tests the claim: this source is claimed with another target.
+        $inline['name'] = 'carve.wiki';
+        $inline['source']['name'] = 'wiki';
+        $tree = self::doc([['type' => 'paragraph', 'children' => [$inline]]]);
+        $tree['extensions'][0]['name'] = 'carve.wiki';
+        $this->assertSame(['structure-unspellable'], Writer::writeWithDiagnostics($tree, null, ['extensions' => ['carve.wiki']])->codes());
+    }
+
+    /**
      * @param array<array<string, mixed>> $children
      *
      * @return array<string, mixed>

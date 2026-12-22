@@ -17,6 +17,11 @@ use MarkupCarve\Carve\Resolve\WalkView;
  */
 final class TaskName
 {
+    /**
+     * C2-I-122: Unicode White_Space.
+     *
+     * @var string
+     */
     private const WHITE_SPACE = '[\t-\r \x{85}\x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]';
 
     private WalkView $walkView;
