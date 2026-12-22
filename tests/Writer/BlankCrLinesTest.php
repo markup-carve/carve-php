@@ -60,6 +60,16 @@ final class BlankCrLinesTest extends TestCase
                 "\r\n\\---->\na\n\r\n",
                 [$first, '/children/0/children/7/value'],
             ],
+            'collapsed reference above a last CR' => [
+                "\r\r\n^ ^[\\][^[{,]][]\r",
+                "\r\n\\^ ^[\\][^[{,]][]\r\n",
+                [$first, '/children/0/children/4/value'],
+            ],
+            'collapsed reference before a CR' => [
+                "^ ^[\\][^[ab]][]\r",
+                "\\^ ^[\\][^[ab]][]\r\n",
+                ['/children/0/children/2/value'],
+            ],
             'tag behind a later CR' => [
                 "\r\r\na\r\r\n\\{#a}*x*\nb",
                 "\r\na\r\n\\{#a}*x*\nb\n",

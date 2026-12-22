@@ -92,8 +92,8 @@ trait WriteLineEndLosses
     }
 
     /**
-     * C2-W-117: the rounds lost a structure of the group that its local write spells. The group takes its lines from
-     * that write where they read back as the group without the CRs at its line ends, whose values are reported there.
+     * C2-W-117: the rounds changed more of the group than the CRs at its line ends. The group takes its lines from its
+     * local write where that changes nothing else; the values of the CRs are reported there.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
@@ -102,23 +102,41 @@ trait WriteLineEndLosses
      */
     private function keepLocalGroup(WriterState $w, array $group, int $first, bool $lead): void
     {
-        $text = in_array(null, array_column($w->lossLog, 1), true) ? $this->localGroupText($first, $first + count($group) - 1) : null;
-        if ($text === null) {
+        if (!(new BlankCrLines())->written($w)) {
             return;
         }
-        $read = Compare::parseChunk($w, ($lead && !$w->blankFirst ? '' : "\n") . $text . "\n")->children();
-        if (count($read) !== count($group)) {
+        $before = $lead && !$w->blankFirst ? '' : "\n";
+        if ($this->losesOnlyLineEnds($w, $group, $before . implode("\n", $w->lines) . "\n")) {
             return;
         }
-        $lines = new BlankCrLines();
-        foreach ($group as $at => $block) {
-            if (!$lines->onlyLineEndsLost($block, $read[$at])) {
-                return;
-            }
+        $text = $this->localGroupText($first, $first + count($group) - 1);
+        if ($text === null || !$this->losesOnlyLineEnds($w, $group, $before . $text . "\n")) {
+            return;
         }
         $w->lines = explode("\n", $text);
         $w->lossLog = [];
         $w->lost = [];
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param string $source
+     */
+    private function losesOnlyLineEnds(WriterState $w, array $group, string $source): bool
+    {
+        $read = Compare::parseChunk($w, $source)->children();
+        if (count($read) !== count($group)) {
+            return false;
+        }
+        $lines = new BlankCrLines();
+        foreach ($group as $at => $block) {
+            if (!$lines->readBack($w, $block, $read[$at])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -127,13 +145,19 @@ trait WriteLineEndLosses
     private function localGroupText(int $first, int $last): ?string
     {
         [$source, $ranges] = $this->localRanges ?? ['', null];
-        $start = null;
-        foreach ($ranges ?? [] as [$from, $to, $at, $end]) {
-            if ($from === $first) {
-                $start = $at;
+        $ranges ??= [];
+        [$low, $high] = [0, count($ranges)];
+        while ($low < $high) {
+            $middle = intdiv($low + $high, 2);
+            if ($ranges[$middle][0] < $first) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
             }
-            if ($to === $last) {
-                return $start === null ? null : substr($source, $start, $end - $start);
+        }
+        for ($at = $low; isset($ranges[$at]) && $ranges[$at][1] <= $last; $at++) {
+            if ($ranges[$low][0] === $first && $ranges[$at][1] === $last) {
+                return substr($source, $ranges[$low][2], $ranges[$at][3] - $ranges[$low][2]);
             }
         }
 

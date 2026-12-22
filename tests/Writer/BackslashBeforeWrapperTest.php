@@ -37,6 +37,11 @@ final class BackslashBeforeWrapperTest extends TestCase
             'letter' => [[$text('a\\'), $caps($text('b'))], 'a\\b', [$root . '1']],
             'letter two levels down' => [[$text('a\\'), $caps($caps($text('b')))], 'a\\b', [$root . '1', $root . '1/children/0']],
             'punctuation' => [[$text('a\\'), $caps($text('*b'))], 'a\\\\*b', [$root . '1']],
+            'CR at the line end' => [
+                [$text('a\\'), $caps($text("\r"))],
+                "a\\\\\r",
+                [$root . '1', $root . '1/children/0/value'],
+            ],
             'markup' => [
                 [$text('a\\'), $caps(['type' => 'strong', 'children' => [$text('b')]])],
                 'a\\\\*b*',

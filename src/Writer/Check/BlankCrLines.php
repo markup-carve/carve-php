@@ -17,17 +17,13 @@ use MarkupCarve\Carve\Json\TreeEquality;
 final class BlankCrLines
 {
     /**
-     * Whether `$expected` reads back as `$actual` once those first lines are gone.
+     * Whether `$expected` reads back as `$actual` once those first lines and the CR at the end of each other line of text
+     * are gone.
      */
     public function readBack(WriterState $w, Node $expected, Node $actual): bool
     {
-        if (!$this->written($w)) {
-            return false;
-        }
-        $changed = false;
-        $kept = $this->without($expected->toArray(), $changed);
-
-        return $changed && TreeEquality::fingerprint($kept) === $actual->print();
+        return $this->written($w)
+            && TreeEquality::fingerprint($this->trimLineEnds($this->without($expected->toArray()))) === $actual->print();
     }
 
     /**
@@ -87,81 +83,70 @@ final class BlankCrLines
     }
 
     /**
-     * Whether `$expected` reads back as `$actual` once the CR at the end of each line of text is gone too.
-     */
-    public function onlyLineEndsLost(Node $expected, Node $actual): bool
-    {
-        $changed = false;
-
-        return TreeEquality::fingerprint($this->trimLineEnds($this->without($expected->toArray(), $changed))) === $actual->print();
-    }
-
-    /**
+     * The tree without the CR at the end of each line of a paragraph.
+     *
      * @param array<array-key, DecodedValue> $tree
      *
      * @return array<array-key, DecodedValue>
      */
     private function trimLineEnds(array $tree): array
     {
-        $nodes = array_is_list($tree);
-        $given = $tree;
+        $paragraph = $this->is($tree, NodeType::Paragraph);
         foreach ($tree as $name => $value) {
-            if (!is_array($value)) {
-                continue;
+            if (is_array($value)) {
+                $tree[$name] = $paragraph && $name === 'children' ? $this->trimmedLines($value) : $this->trimLineEnds($value);
             }
-            $value = $this->trimLineEnds($value);
-            if ($this->is($value, NodeType::Text) && is_string($value['value'] ?? null) && $this->endsLine($given, $name)) {
-                $value['value'] = preg_replace('/\r$/D', '', $value['value']) ?? $value['value'];
-                if ($value['value'] === '') {
-                    unset($tree[$name]);
-
-                    continue;
-                }
-            }
-            $tree[$name] = $value;
         }
 
-        if (!$nodes || count($tree) === count($given)) {
-            return $tree;
-        }
-        // A last line of one CR ends the paragraph above it, so the break before it goes too.
-        while (is_array($last = end($tree)) && $this->isBreak($last)) {
-            array_pop($tree);
-        }
-
-        return array_values($tree);
+        return $tree;
     }
 
     /**
-     * @param array<array-key, DecodedValue> $nodes
-     * @param string|int $at
+     * @param array<array-key, DecodedValue> $nodes The inline content of a paragraph.
+     *
+     * @return list<DecodedValue>
      */
-    private function endsLine(array $nodes, string|int $at): bool
+    private function trimmedLines(array $nodes): array
     {
-        $next = is_int($at) ? $nodes[$at + 1] ?? [] : null;
+        $nodes = array_values($nodes);
+        $kept = [];
+        foreach ($nodes as $at => $node) {
+            $next = $nodes[$at + 1] ?? [];
+            $ends = $next === [] || (is_array($next) && $this->isBreak($next));
+            if ($ends && is_array($node) && $this->is($node, NodeType::Text) && is_string($node['value'] ?? null)) {
+                $node['value'] = preg_replace('/\r$/D', '', $node['value']) ?? $node['value'];
+                if ($node['value'] === '') {
+                    continue;
+                }
+            }
+            $kept[] = $node;
+        }
+        // A last line of one CR ends the paragraph above it, so the break before it goes too.
+        $dropped = count($kept) < count($nodes);
+        while ($dropped && is_array($last = end($kept)) && $this->isBreak($last)) {
+            array_pop($kept);
+        }
 
-        return $next === [] || (is_array($next) && $this->isBreak($next));
+        return $kept;
     }
 
     /**
      * @param array<array-key, DecodedValue> $tree
-     * @param bool $changed
      *
      * @return array<array-key, DecodedValue>
      */
-    private function without(array $tree, bool &$changed): array
+    private function without(array $tree): array
     {
         $children = $tree['children'] ?? null;
         if ($this->is($tree, NodeType::Paragraph) && is_array($children) && !isset($tree['attrs']) && !isset($tree['lang'])) {
             $first = $this->firstKept(array_values($children));
             if ($first > 0) {
-                $changed = true;
                 $tree['children'] = array_slice(array_values($children), $first);
             }
         }
         foreach ($tree as $name => $value) {
             if (is_array($value)) {
-                $tree[$name] = $this->without($value, $changed);
+                $tree[$name] = $this->without($value);
             }
         }
 

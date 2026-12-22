@@ -229,7 +229,8 @@ trait InlineRules4
         foreach ($this->read->childList($node) as $child) {
             $first = $this->first($child, $c);
             if ($first >= 0) {
-                return $first;
+                // The reader takes a CR at the line end, and the backslash would then stand before the line feed.
+                return $first === ord("\r") ? ord(Marks::LBRACE) : $first;
             }
         }
 
