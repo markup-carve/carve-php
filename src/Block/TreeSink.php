@@ -109,7 +109,7 @@ final class TreeSink implements Sink
         $this->note($frame, $node);
         if (!$frame->closed && isset(self::UNCLOSED[$frame->kind])) {
             $code = self::UNCLOSED[$frame->kind];
-            $this->findings->add($code, $node, message: ParseMessages::of($code, $this->s, $node, -1));
+            $this->findings->add($code, $node, message: ParseMessages::of($code, $this->s, $node, -1, $frame->plusEnded));
         }
         if ($frame->kind === Frame::LINE_BLOCK) {
             $this->unclosedLineBlockComments($frame, $node);

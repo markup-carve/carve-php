@@ -661,11 +661,25 @@ final class TypedFindings
             $note->code,
             Severity::from($severity),
             Channel::from($channel),
-            $note->message ?? ParseMessages::ofFrame($note->code->value, $origin->source, $note->frame, $node->type(), $note->from),
+            $note->message ?? $this->message($note, $node, $origin),
             $path,
             $note->range ?? $this->range($note, $origin),
             $origin->file,
             includedBy: $origin->file === null ? null : $origin->includedBy,
+        );
+    }
+
+    private function message(TypedFindingNote $note, Node $node, TypedFindingOrigin $origin): string
+    {
+        $pos = property_exists($node, 'pos') ? $node->pos : null;
+
+        return ParseMessages::ofFrame(
+            $note->code->value,
+            $origin->source,
+            $note->frame,
+            $node->type(),
+            $note->from,
+            $pos instanceof Position ? $pos->endLine : null,
         );
     }
 

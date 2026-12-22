@@ -281,4 +281,69 @@ final class PlusAttachTest extends TestCase
     {
         $this->assertSame(Carve::render($plusFree), Carve::render($input));
     }
+
+    /**
+     * C2-B-256 (carve#8476): the plus ends a body that opened left of the content column of its item.
+     *
+     * @return array<string, array{0: string, 1: string, 2: string}>
+     */
+    public static function leftBodies(): array
+    {
+        return [
+            'second plus in a quote' => [
+                "> a\n+\n- ***\n%% x\n ```\n+\nx\n",
+                "> a\n>\n> - ***\n> %% x\n>  ```\n>   ```\n>\n>   x\n",
+                "<blockquote>\n  <p>a</p>\n  <ul>\n    <li>\n      <hr>\n      <pre><code></code></pre>\n      <p>x</p>\n"
+                . "    </li>\n  </ul>\n</blockquote>",
+            ],
+            'fence with a line of code' => [
+                "- a\n\n ```\n y\n+\nx\n",
+                "- a\n\n ```\n y\n  ```\n\n  x\n",
+                "<ul>\n  <li>a\n    <pre><code>y\n</code></pre>\n    <p>x</p>\n  </li>\n</ul>",
+            ],
+            'line feeds with carriage returns' => [
+                "- a\r\n\r\n ```\r\n+\r\nx\r\n",
+                "- a\r\n\r\n ```\r\n  ```\r\n\r\n  x\r\n",
+                "<ul>\n  <li>a\n    <pre><code></code></pre>\n    <p>x</p>\n  </li>\n</ul>",
+            ],
+            'comment block' => [
+                "1. a\n\n  %%%%\n+\nx\n",
+                "1. a\n\n  %%%%\n   %%%%\n\n   x\n",
+                "<ol>\n  <li>a\n    <p>x</p>\n  </li>\n</ol>",
+            ],
+            'caption line below the plus' => [
+                "- a\n\n ```\n+\n^ c\n",
+                "- a\n\n ```\n  ```\n\n  ^ c\n",
+                "<ul>\n  <li>a\n    <pre><code></code></pre>\n    <p>^ c</p>\n  </li>\n</ul>",
+            ],
+            'fence at the content column goes on' => [
+                "- a\n\n  ```\n+\nx\n",
+                "- a\n\n  ```\n\n  x\n",
+                "<ul>\n  <li>a\n    <pre><code>\nx\n</code></pre>\n  </li>\n</ul>",
+            ],
+            'fence right of the content column goes on' => [
+                "- a\n\n   ```\n+\nx\n",
+                "- a\n\n   ```\n\n  x\n",
+                "<ul>\n  <li>a\n    <pre><code>\nx\n</code></pre>\n  </li>\n</ul>",
+            ],
+            'fence in a quote goes on' => [
+                "> ```\n+\nx\n",
+                "> ```\n>\n> x\n",
+                "<blockquote>\n  <pre><code>\nx\n</code></pre>\n</blockquote>",
+            ],
+            'line block goes on (C2-B-130)' => [
+                "- a\n\n ::: |\n+\nx\n",
+                "- a\n\n ::: |\n\n  x\n",
+                "<ul>\n  <li>a\n    <div class=\"line-block\">\n      <p>x</p>\n    </div>\n  </li>\n</ul>",
+            ],
+        ];
+    }
+
+    #[DataProvider('leftBodies')]
+    public function testPlusEndsABodyLeftOfTheContentColumn(string $input, string $plusFree, string $html): void
+    {
+        $this->assertSame($plusFree, Fixer::fix($input, ['rules' => ['plus-attach' => 'on']]));
+        $this->assertSame($html, Carve::render($input));
+        $this->assertSame($html, Carve::render($plusFree));
+    }
 }
