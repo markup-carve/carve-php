@@ -11,9 +11,12 @@ namespace MarkupCarve\Carve\Lint;
  */
 enum BracketKind
 {
-    case Footnote;
+    case Label;
     case Note;
     case Extension;
     case Pair;
+
+    // A caret bracket that is an ordinary one only while a note holds it (C2-I-089).
+    case Held;
     case Text;
 }

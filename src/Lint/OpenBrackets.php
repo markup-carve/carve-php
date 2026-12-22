@@ -65,6 +65,8 @@ final class OpenBrackets
 
     private int $at = 0;
 
+    private int $lineEnd = 0;
+
     /**
      * The end of the outermost note of the parse that was read last.
      */
@@ -99,7 +101,6 @@ final class OpenBrackets
     public function advance(int $to): array
     {
         $marks = [];
-        $length = strlen($this->text);
         while (true) {
             if ($this->at < $to) {
                 $this->at += strcspn($this->text, self::MARKS, $this->at, $to - $this->at);
@@ -125,7 +126,8 @@ final class OpenBrackets
                     break;
                 case '{':
                     $this->memo ??= new AttributeMemo();
-                    $this->at = max($at + 1, AttributeParser::read($this->part->source, $at, $length, new Attrs(), false, $this->memo));
+                    $end = AttributeParser::read($this->part->source, $at, $this->lineEnd($at), new Attrs(), false, $this->memo);
+                    $this->at = max($at + 1, $end);
 
                     break;
                 default:
@@ -192,6 +194,16 @@ final class OpenBrackets
         return Chars::isWord(Chars::before($text, $at));
     }
 
+    private function lineEnd(int $at): int
+    {
+        if ($this->lineEnd <= $at) {
+            $feed = strpos($this->part->source, "\n", $at);
+            $this->lineEnd = $feed === false ? strlen($this->text) : $feed;
+        }
+
+        return $this->lineEnd;
+    }
+
     private function close(int $at): void
     {
         $kind = array_pop($this->open)[1] ?? null;
@@ -199,13 +211,13 @@ final class OpenBrackets
             array_pop($this->openNotes);
             $this->lastNoteEnd = $at;
         }
-        if ($kind === BracketKind::Pair || ($kind === BracketKind::Note && $this->inNote)) {
+        if ($kind === BracketKind::Pair || ($this->inNote && ($kind === BracketKind::Note || $kind === BracketKind::Held))) {
             $this->pairEnd = $at;
         }
     }
 
     /**
-     * Opens the `[` at a byte and returns where to read on: a complete footnote label is passed whole (C2-I-076).
+     * Opens the `[` at a byte and returns where to read on: a complete label is passed whole (C2-I-076).
      */
     private function open(int $at): int
     {
@@ -214,13 +226,13 @@ final class OpenBrackets
         if ($kind === BracketKind::Text) {
             return $at + 1;
         }
-        if ($kind === BracketKind::Footnote) {
+        if ($kind === BracketKind::Label) {
             return ($this->ends->close($at) ?? $at) + 1;
         }
         if ($kind === BracketKind::Note) {
             $this->noteEnd = max($this->noteEnd, $this->part->notes[$at - 1] ?? 0);
             if ($at < $this->labelEnd || ($held && !$this->inNote)) {
-                $kind = BracketKind::Pair;
+                $kind = BracketKind::Held;
             } else {
                 $this->openNotes[] = count($this->open);
             }
@@ -252,10 +264,12 @@ final class OpenBrackets
             $this->labelEnd = max($this->labelEnd, $this->part->footnotes[$at] ?? 0);
             $this->carets[] = $at;
 
-            return $held ? BracketKind::Pair : $this->footnoteKind($at);
+            return $held ? BracketKind::Held : $this->footnoteKind($at);
         }
 
-        return BracketKind::Pair;
+        // A caret pair read as an ordinary one may carry a label that is no node of the parse; it is passed whole (C2-I-076).
+        return $this->inNote && $this->pairEnd === $at - 1 && $next !== '@' && $next !== '^' && $this->ends->close($at) !== null
+            ? BracketKind::Label : BracketKind::Pair;
     }
 
     /**
@@ -264,7 +278,7 @@ final class OpenBrackets
     private function footnoteKind(int $at): BracketKind
     {
         if (isset($this->part->footnotes[$at])) {
-            return BracketKind::Footnote;
+            return BracketKind::Label;
         }
 
         return $this->ends->close($at) === null || $this->ends->isEmptyFootnote($at) ? BracketKind::Text : BracketKind::Pair;

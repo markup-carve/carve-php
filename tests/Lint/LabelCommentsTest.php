@@ -98,6 +98,10 @@ final class LabelCommentsTest extends TestCase
             // The bracket of a label that a comment cuts still pairs with a later one.
             ["^[a\n[^n %% z]\n[x][b %% c\n]", 7],
             ["[x][k %% a\ny][z %% c]", 15],
+            // An attribute block ends on its line.
+            ["a {x=\"[x][a %% b]\n\"}", 11],
+            // The note closes only because the footnote label in it takes the bracket before `x` (C2-I-089).
+            ['^[a [^n [x][k %% b]]', 13],
         ];
         foreach ($cases as $case) {
             yield $case[0] => $case;
@@ -155,6 +159,10 @@ final class LabelCommentsTest extends TestCase
             '^[[^a %% [b]]',
             // The label in it takes the only closer, so `^[` is text and `[^n]` a footnote reference.
             '^[a [^n][k %% b]',
+            '^[see [^a %% b] {# [ #}]',
+            "^[a\n[^n][k %% b] [[\n]]",
+            '^[a [^x][a[b] [^k %% b]]',
+            '^[[^foo %% b][^n][^ ]',
         ];
         foreach ($sources as $source) {
             yield $source => [$source];
