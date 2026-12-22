@@ -502,7 +502,7 @@ final class Linter
         }
         $rules = $c->nodeRules[$type] ??= array_values(array_filter(
             NodeRule::forType($type),
-            static fn (NodeRule $rule): bool => $c->active($rule->value),
+            static fn (NodeRule $rule): bool => $rule->runs($c),
         ));
         foreach ($rules as $rule) {
             $rule->check($node, $path, $c);

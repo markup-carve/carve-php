@@ -121,6 +121,8 @@ final class Context
      */
     public array $bareUrls = [];
 
+    private ?LabelComments $labelComments = null;
+
     public Layout $layout;
 
     /**
@@ -174,6 +176,11 @@ final class Context
         $this->lines[] = new Line(substr($source, $start), $start, strlen($source), $number);
         $this->lineStarts[] = $start;
         $this->layout = new Layout($source);
+    }
+
+    public function labelComments(): LabelComments
+    {
+        return $this->labelComments ??= new LabelComments($this->source, $this->lines);
     }
 
     /**
