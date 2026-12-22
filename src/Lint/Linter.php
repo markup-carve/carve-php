@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Comment;
@@ -26,6 +28,7 @@ use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\OptionArrays;
@@ -312,6 +315,9 @@ final class Linter
         $c->keepRenderable($document);
 
         $c->layoutEntries = $entries;
+        if ($parse->diagnostics !== [] && !empty($options['extensions'])) {
+            $parse = self::locateContainers($parse, $c);
+        }
         unset($entries);
         $c->layout->rawRefs($rawRefs);
         /** @var array<int, array<array{0: string, 1: array<string>}>> $controls */
@@ -351,6 +357,42 @@ final class Linter
         }
 
         return $findings;
+    }
+
+    /**
+     * A claim can rebuild the parse target. Source lint has the layout path of the original fence.
+     */
+    private static function locateContainers(LintResult $parse, Context $context): LintResult
+    {
+        $entries = $parse->diagnostics;
+        $paths = null;
+        foreach ($entries as $i => $entry) {
+            if ($entry->path !== null || $entry->range === null || $entry->knownCode() !== DiagnosticCode::UnclosedContainerFence) {
+                continue;
+            }
+            if ($paths === null) {
+                $paths = [];
+                foreach ($context->layoutEntries as $path => $layout) {
+                    if (is_int($layout['startOffset'] ?? null) && is_int($layout['endOffset'] ?? null)) {
+                        $paths[$layout['startOffset']][$layout['endOffset']] = $path;
+                    }
+                }
+            }
+            $path = $paths[$entry->range->startOffset][$entry->range->endOffset] ?? null;
+            if ($path !== null) {
+                $entries[$i] = new Diagnostic(
+                    $entry->code,
+                    $entry->severity,
+                    $entry->channel,
+                    $entry->message,
+                    $path,
+                    $entry->range,
+                    $entry->file,
+                );
+            }
+        }
+
+        return new LintResult($entries, $parse->suppressedDiagnostics);
     }
 
     /**
@@ -435,7 +477,8 @@ final class Linter
     private static function visit(AstNode $node, string $path, Context $c, array &$controls, string $parent, int $index): void
     {
         $type = $node->type()->value;
-        $c->nodeTypes[$path] = $type;
+        $c->nodeTypes[$path] = $node instanceof BlockExtension && $node->source?->form === BlockExtensionForm::Div
+            ? NodeType::Div->value : $type;
         if ($node instanceof Footnote) {
             $c->footnoteDefinitions[] = [$node, $path];
         } elseif ($node instanceof FootnoteRef) {
