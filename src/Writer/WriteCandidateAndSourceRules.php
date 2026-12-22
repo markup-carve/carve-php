@@ -549,6 +549,25 @@ trait WriteCandidateAndSourceRules
         return new WriteResult($source, $w->losses);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
+     */
+    private function definitionScope(array $options, ?ReadbackScope $scope): ReadbackScope
+    {
+        if ($scope !== null) {
+            return $scope;
+        }
+        $keys = [];
+        foreach (is_array($options['linkKeys'] ?? null) ? $options['linkKeys'] : [] as $key => $_) {
+            if (is_string($key)) {
+                $keys[$key] = true;
+            }
+        }
+
+        return new ReadbackScope($keys, [], false);
+    }
+
     private function sourceMatchesLayout(?Layout $layout): bool
     {
         return $this->sourceForWrite !== null && $this->sourceForWrite === $this->text->layoutBytes($layout);
