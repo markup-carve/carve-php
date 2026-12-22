@@ -78,6 +78,18 @@ final class PairScanLinearityTest extends TestCase
         $this->assertLessThan(1.6, $excess);
     }
 
+    /**
+     * carve#8423: each dash that did not read back counted the line ends before it again, 16 s at the larger size.
+     */
+    public function testFormatOfEscapedDashLinesIsLinear(): void
+    {
+        $small = str_repeat("^ \\---\n", 250);
+        $large = str_repeat("^ \\---\n", 1000);
+        $excess = Linearity::excess(static fn () => Carve::format($small), static fn () => Carve::format($large), 4, 1);
+
+        $this->assertLessThan(1.6, $excess);
+    }
+
     public function testFormatKeepsTheTextOfTheShapes(): void
     {
         foreach ([['{_', ''], ['{=', ''], ['{~', ''], ['{=', '=}'], ['*', 'a*'], ['a_', ''], ['=a', '= ']] as [$unit, $tail]) {
