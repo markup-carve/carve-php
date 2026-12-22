@@ -13,7 +13,6 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Include\TypedExpander;
@@ -492,8 +491,7 @@ final class TypedTreeSink implements Sink
                 $target->handle = $child;
             }
             $child->retain($target);
-            $figure = NodeType::tryFrom($target->node) === NodeType::FigureGroup;
-            if ($figure || ($target->kind === Frame::TABLE && $target->delimited === '')) {
+            if ($target->takesCaptionComments()) {
                 array_push($child->children, ...$this->captionComments($builder, $at));
             }
             $child->caption = $caption;

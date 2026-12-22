@@ -133,8 +133,7 @@ final class OutlineSink implements Sink
         if ($at < 0) {
             return;
         }
-        if ($node->type === NodeType::FigureGroup || ($node->type === NodeType::Table && $target->delimited === '')) {
-            // C2-A-082, C2-B-138: a pipe table or a figure group takes the comments above its caption.
+        if ($target->takesCaptionComments()) {
             array_push($node->children, ...array_slice($children, $at + 1));
             $parentNode->children = array_slice($children, 0, $at + 1);
         }

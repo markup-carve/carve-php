@@ -202,9 +202,7 @@ final class TreeSink implements Sink
         $para = Node::span(NodeType::Paragraph, $caption->spans[0], $caption->end);
         $para->lines = $caption->spans;
         $cap->children = [$para];
-        if ($node->kind === NodeType::FigureGroup || ($node->kind === NodeType::Table && $target->delimited === '')) {
-            // C2-A-082, C2-B-138: a pipe table or a figure group takes the comments above its caption; behind a
-            // delimited table, whose fence has closed, and any other block they stay siblings.
+        if ($target->takesCaptionComments()) {
             foreach ($after as $comment) {
                 $node->children[] = $comment;
             }
