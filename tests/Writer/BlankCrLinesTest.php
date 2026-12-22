@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C2-W-016, C2-W-117: a first line of one CR loses only its own value (carve 8428).
+ */
+final class BlankCrLinesTest extends TestCase
+{
+    /**
+     * @return array<string, array{string, string, list<string>}>
+     */
+    public static function provideSources(): array
+    {
+        $first = '/children/0/children/0/value';
+        $third = '/children/0/children/2/value';
+        $quoted = '/children/0/children/0/children/0/value';
+
+        return [
+            'two CR lines' => ["\r\r\n\r", "\r\n\r\n", [$first, $third]],
+            'two lines below' => ["\r\r\na\nb", "\r\na\nb\n", [$first]],
+            'three lines below' => ["\r\r\na\nb\nc", "\r\na\nb\nc\n", [$first]],
+            'two CR lines above text' => ["\r\r\n\r\r\na\nb", "\r\n\r\na\nb\n", [$first, $third]],
+            'a later CR' => ["\r\r\na\r\r\nb", "\r\na\r\nb\n", [$first, $third]],
+            'no needless escape' => ["\r\r\n!x\nb", "\r\n!x\nb\n", [$first]],
+            'block opener' => ["\r\r\n- a\nb", "\r\n\\- a\nb\n", [$first]],
+            'quote' => ["> \r\r\n> a\n> b", "> \r\n> a\n> b\n", [$quoted]],
+            'quote paragraphs' => [
+                "> \r\r\n>\n> z\r",
+                "> \r\n>\n> z\r\n",
+                [$quoted, '/children/0/children/1/children/0/value'],
+            ],
+            'authored arrow first' => ["\r\r\n\\---->\nb", "\r\n\\---->\nb\n", [$first]],
+            'authored arrow below' => ["\r\r\na\n\\---->", "\r\na\n\\---->\n", [$first]],
+            'authored arrow in a quote' => ["> \r\r\n> *a*\n> \\---->", "> \r\n> *a*\n> \\---->\n", [$quoted]],
+        ];
+    }
+
+    /**
+     * @param string $source
+     * @param string $expected
+     * @param list<string> $paths
+     */
+    #[DataProvider('provideSources')]
+    public function testLosses(string $source, string $expected, array $paths): void
+    {
+        $result = Carve::formatWithDiagnostics($source);
+        $lost = [];
+        foreach ($result->diagnostics as $entry) {
+            if ($entry->channel === Channel::RenderLoss) {
+                $this->assertSame('field-unspellable', $entry->code->value);
+                $lost[] = $entry->path;
+            }
+        }
+        $this->assertSame($expected, $result->source);
+        $this->assertSame($paths, $lost);
+    }
+}

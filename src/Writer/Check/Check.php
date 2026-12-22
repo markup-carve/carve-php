@@ -213,6 +213,11 @@ final class Check
 
     public int $parsedAt = 0;
 
+    /**
+     * The offset in the text `$parsed[$parsedAt]` where the unread node stands.
+     */
+    public int $parsedOffset = 0;
+
     public bool $formsAround = false;
 
     /**

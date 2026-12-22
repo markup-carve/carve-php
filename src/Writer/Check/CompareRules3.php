@@ -447,6 +447,7 @@ trait CompareRules3
         } else {
             $this->c->parsed = $as;
             $this->c->parsedAt = $at->j;
+            $this->c->parsedOffset = $at->aj;
 
             return $this->c->stageB
                 ? $this->unformedStageB($es, $as, $at)

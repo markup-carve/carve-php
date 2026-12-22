@@ -21,6 +21,14 @@ use MarkupCarve\Carve\Generated\WriterPositions as Position;
 trait RespellStageB
 {
     /**
+     * The last block `inAttributeText()` read: the id of its text node, its brace and its end, below zero where it is
+     * none.
+     *
+     * @var array{int, int, int}
+     */
+    private array $attributeText = [0, 0, -1];
+
+    /**
      * Applies the first applicable C2-W-125 row to the missing node `es[i]`.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
@@ -207,7 +215,18 @@ trait RespellStageB
 
         return $this->escapeBareBraceBeforeNode($es, $i, true) || $this->escapeBraceBeforeOwnAttribute($es, $i)
             || $this->escapeBraceAtContentTail($es, $i) || $this->escapeNestedOpeningBrace($node)
-            || $this->escapeLastContentBrace($node) || $this->braceAtContentEnd($node) || $this->contentBraceBeforeStart($node);
+            || (!self::keepsLabelBare($node) && ($this->escapeLastContentBrace($node) || $this->braceAtContentEnd($node)
+                || $this->contentBraceBeforeStart($node)));
+    }
+
+    /**
+     * C2-W-075: the key of a collapsed or shortcut reference is its label as written, so a brace takes a backslash there
+     * only where the key holds one.
+     */
+    private static function keepsLabelBare(Node $node): bool
+    {
+        return in_array($node->field('refForm'), ['collapsed', 'shortcut'], true)
+            && !str_contains($node->string('key') ?? '', Atom::ESCAPE . Marks::LBRACE);
     }
 
     /**
@@ -256,6 +275,9 @@ trait RespellStageB
     {
         $pending = [$root];
         while (($node = array_pop($pending)) !== null) {
+            if (self::keepsLabelBare($node)) {
+                continue;
+            }
             if (isset(Compare::CLOSING_MARKS[$node->type]) && $this->c->compare()->escapeOpeningBrace($node)) {
                 return true;
             }
@@ -435,6 +457,9 @@ trait RespellStageB
         if (!$c->rescueRound && $after !== null && ($after->value[0] ?? '') !== Marks::RBRACE && $this->stageBReadsOn($node, $after)) {
             return false;
         }
+        if (!$c->rescueRound && $this->inAttributeText() && !$this->nameReadsOnPastDash($es, $i)) {
+            return $this->escapeNearestBrace($es, $i);
+        }
         foreach ($parsed as $read) {
             if ($read->kind !== NodeType::Text && !($acrossBreaks && $read->isBreak())) {
                 return $this->escapeGluedBrace($es, $i);
@@ -442,6 +467,52 @@ trait RespellStageB
         }
 
         return $this->escapeNearestBrace($es, $i);
+    }
+
+    /**
+     * C2-I-035: the unread node stands inside an unattached attribute block that the parse holds as text, so the brace
+     * of that block took it, whatever else the line reads as.
+     */
+    private function inAttributeText(): bool
+    {
+        $c = $this->c;
+        $read = $c->parsed[$c->parsedAt] ?? null;
+        if ($read?->kind !== NodeType::Text) {
+            return false;
+        }
+        [$id, $brace, $end] = $this->attributeText;
+        if ($id === spl_object_id($read) && $c->parsedOffset > $brace && $c->parsedOffset < $end) {
+            return true;
+        }
+        $value = $read->value ?? '';
+        $open = strrpos(substr($value, 0, $c->parsedOffset), Marks::LBRACE);
+        if ($open === false) {
+            return false;
+        }
+        if ($id !== spl_object_id($read) || $open !== $brace) {
+            $end = AttributeParser::read($value, $open, strlen($value), new Attrs());
+            $this->attributeText = [spl_object_id($read), $open, $end];
+        }
+
+        return $c->parsedOffset < $end;
+    }
+
+    /**
+     * Whether the name of the tag or mention `es[i]` reads on through a smart dash into the text behind it, so that text
+     * takes the backslash (row six).
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param int $i
+     */
+    private function nameReadsOnPastDash(array $es, int $i): bool
+    {
+        $dash = $es[$i + 1] ?? null;
+        if (!in_array($es[$i]->kind, [NodeType::Tag, NodeType::Mention], true) || $dash?->kind !== NodeType::SmartPunctuation) {
+            return false;
+        }
+
+        return str_starts_with($dash->string('source') ?? '', Atom::HYPHEN)
+            && preg_match('/^[\p{L}\p{N}\p{M}_.\-]/u', Compare::textAt($es, $i + 2)->value ?? '') === 1;
     }
 
     /**
