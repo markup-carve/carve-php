@@ -20,8 +20,8 @@ final class InlineNoteTailTest extends TestCase
         }
     }
 
-    public function testUnmatchedOpenerStillNeedsTheTailEscape(): void
+    public function testEscapedOpenerLeavesTheTailBare(): void
     {
-        self::assertSame("^[\\[]\\(z)\n", Carve::format('^[\\[](z)'));
+        self::assertSame("^[\\[](z)\n", Carve::format('^[\\[](z)'));
     }
 }

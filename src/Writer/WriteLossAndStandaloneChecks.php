@@ -282,13 +282,6 @@ trait WriteLossAndStandaloneChecks
      */
     private function recoverableLoss(WriteResult $local): bool
     {
-        // A node-level loss can depend on the block around it. Keep a direct value refusal.
-        foreach ($local->diagnostics as $loss) {
-            if (str_ends_with($loss->path ?? '', '/value')) {
-                return false;
-            }
-        }
-
         return array_diff($local->codes(), ['field-unspellable', 'structure-unspellable']) === [];
     }
 

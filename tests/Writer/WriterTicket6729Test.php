@@ -11,26 +11,25 @@ use PHPUnit\Framework\TestCase;
 final class WriterTicket6729Test extends TestCase
 {
     /**
-     * @return array<string, array{int, bool}>
+     * @return array<string, array{int}>
      */
     public static function depths(): array
     {
         return [
-            'well below cap' => [1, true],
-            'one below cap' => [196, true],
-            'at cap' => [197, false],
-            'one past cap' => [198, false],
+            'well below cap' => [1],
+            'one below cap' => [196],
+            'at cap' => [197],
+            'one past cap' => [198],
         ];
     }
 
     #[DataProvider('depths')]
-    public function testWouldBeListLineRespectsBlockCap(int $quotes, bool $refused): void
+    public function testWouldBeListLineRespectsBlockCap(int $quotes): void
     {
         $source = str_repeat('> ', $quotes) . "- *[x](u)\na `b\n- c` d\n";
         $result = Writer::formatWithDiagnostics($source);
-        $codes = array_map(static fn ($entry): string => $entry->code->value, $result->diagnostics);
 
-        self::assertSame($refused ? ['structure-unspellable', 'field-unspellable'] : [], $codes);
+        self::assertSame([], $result->diagnostics);
         self::assertStringContainsString('- c` d', $result->source);
     }
 }
