@@ -53,7 +53,7 @@ trait WriteStructuralRecovery
         $this->hosted = true;
         try {
             $tree = (new WriterInput())->node($tree);
-            if (!$tree instanceof Document || !UnhostedFields::in($this->nodeRead, $tree)) {
+            if (!$tree instanceof Document || !(new UnhostedFields($this->nodeRead, false, []))->in($tree)) {
                 return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
             }
 

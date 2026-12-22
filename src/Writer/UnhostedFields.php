@@ -25,6 +25,8 @@ use MarkupCarve\Carve\Generated\WriterPositions as Position;
  * C2-W-117, C2-I-036: `attrs`, `lang` and `dir` of a text or a non-breaking space have no spelling. They are left out of
  * the tree the writer sees and reported at their own paths after the write.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class UnhostedFields
@@ -66,31 +68,30 @@ final class UnhostedFields
     /**
      * Whether a node at any depth of `$node` carries such a field.
      */
-    public static function in(NodeRead $read, Node $node): bool
+    public function in(Node $node): bool
     {
-        if (self::holds($node)) {
+        if ($this->holds($node)) {
             return true;
         }
-        foreach ($read->walkedValues($node) as $value) {
+        foreach ($this->read->walkedValues($node) as $value) {
             if ($value instanceof NodeSlots) {
                 $value = $value->items;
             }
-            if ($value instanceof Node ? self::in($read, $value) : is_array($value) && self::inList($read, $value)) {
+            if ($value instanceof Node ? $this->in($value) : is_array($value) && $this->inList($value)) {
                 return true;
             }
         }
 
-        return $node instanceof Citation && $node->locator !== null && self::inList($read, $node->locator->children);
+        return $node instanceof Citation && $node->locator !== null && $this->inList($node->locator->children);
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param array<mixed> $values
+     * @param array<DecodedValue> $values
      */
-    private static function inList(NodeRead $read, array $values): bool
+    private function inList(array $values): bool
     {
         foreach ($values as $value) {
-            if ($value instanceof Node ? self::in($read, $value) : is_array($value) && self::inList($read, $value)) {
+            if ($value instanceof Node ? $this->in($value) : is_array($value) && $this->inList($value)) {
                 return true;
             }
         }
@@ -98,7 +99,7 @@ final class UnhostedFields
         return false;
     }
 
-    private static function holds(Node $node): bool
+    private function holds(Node $node): bool
     {
         return ($node instanceof Text || $node instanceof NonBreakingSpace)
             && ($node->attrs !== null || $node->lang !== null || $node->dir !== null);
@@ -118,7 +119,7 @@ final class UnhostedFields
      */
     public function refused(WriteResult $written): array
     {
-        return array_intersect_key($this->kept, self::paths($written, 'structure-unspellable'));
+        return array_intersect_key($this->kept, $this->paths($written, 'structure-unspellable'));
     }
 
     /**
@@ -126,11 +127,11 @@ final class UnhostedFields
      */
     public function withLosses(Document $tree, WriteResult $written): WriteResult
     {
-        $structures = self::paths($written, 'structure-unspellable');
-        $lostFields = self::paths($written, 'field-unspellable');
+        $structures = $this->paths($written, 'structure-unspellable');
+        $lostFields = $this->paths($written, 'field-unspellable');
         $losses = [];
         foreach ($this->stripped as [$path, $type, $fields, $needed]) {
-            if (array_diff_key($needed, $structures) !== [] || self::isBelow($path, $lostFields)) {
+            if (array_diff_key($needed, $structures) !== [] || $this->isBelow($path, $lostFields)) {
                 continue;
             }
             foreach ($fields as $field) {
@@ -158,7 +159,7 @@ final class UnhostedFields
     private function strip(Node $node, string $path, array $needed, ?string $keeper): ?Node
     {
         if ($node instanceof Text || $node instanceof NonBreakingSpace) {
-            return self::holds($node) ? $this->stripped($node, $path, $needed, $keeper) : null;
+            return $this->holds($node) ? $this->stripped($node, $path, $needed, $keeper) : null;
         }
         $changes = [];
         if ($this->isExtension($node)) {
@@ -193,12 +194,12 @@ final class UnhostedFields
     }
 
     /**
-     * @param array<mixed> $values Nodes, or lists of them.
+     * @param array<DecodedValue> $values Nodes, or lists of them.
      * @param string $path
      * @param array<string, true> $needed
      * @param string|null $keeper
      *
-     * @return array<mixed>|null
+     * @return array<DecodedValue>|null
      */
     private function stripList(array $values, string $path, array $needed, ?string $keeper): ?array
     {
@@ -256,7 +257,7 @@ final class UnhostedFields
     /**
      * The slots whose nodes the writer can spell. An extension without a source form is written as its fallback.
      *
-     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<mixed>>
+     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>
      */
     private function writtenSlots(Node $node): array
     {
@@ -278,7 +279,7 @@ final class UnhostedFields
     /**
      * @return array<string, true>
      */
-    private static function paths(WriteResult $written, string $code): array
+    private function paths(WriteResult $written, string $code): array
     {
         $paths = [];
         foreach ($written->diagnostics as $entry) {
@@ -296,7 +297,7 @@ final class UnhostedFields
      * @param string $path
      * @param array<string, true> $fields
      */
-    private static function isBelow(string $path, array $fields): bool
+    private function isBelow(string $path, array $fields): bool
     {
         for ($at = strrpos($path, '/'); $fields !== [] && $at !== false && $at > 0; $at = strrpos($path, '/')) {
             $path = substr($path, 0, $at);
