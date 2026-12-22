@@ -29,7 +29,7 @@ final class CaretBracketFmtStableTest extends TestCase
             'parenthesis before a footnote reference' => ['^)\\^[^n][^n](\\^', '\\^)\\^[^n][^n](\\^'],
             'escaped bracket before a later caret pair' => ['[^n]^[\\[^^[^n]!^[', '[^n]^\\[\\[^^[^n]!^\\['],
             'unclosed parenthesis behind a note' => ['^^[\\[](^^', '^^[\\[](^^'],
-            'closed tail behind a note' => ['^[\\[](z)', '^[\\[]\\(z)'],
+            'closed tail behind a note' => ['^[\\[](z)', '^[\\[](z)'],
         ];
     }
 

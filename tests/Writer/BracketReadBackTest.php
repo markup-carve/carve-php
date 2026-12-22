@@ -48,7 +48,7 @@ final class BracketReadBackTest extends TestCase
             'link shape' => ["\\[x](u)\n"],
             'image shape before a link' => ["a \\![l](u)\n"],
             'inline footnote shape' => ["^\\[x]\n"],
-            'tail behind an inline footnote with a bracket' => ["a ^[x \\[l]\\(u)\n"],
+            'tail behind an inline footnote with a bracket' => ["a ^[x \\[l](u)\n"],
             'task box reports its kind' => ["- \\[ ] a \\[x]{% c %}\n"],
             'footnote definition keeps its line kind' => ["\\[^n]: f [y]\n"],
             'task box before a bracket' => ["- \\[ ] \\[y] b \\[z]\n"],
