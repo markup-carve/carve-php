@@ -237,7 +237,8 @@ final class UnhostedFields
      */
     private function markClaimedCaption(Node $node, string $path, array $needed, ?string $keeper): void
     {
-        if ($this->read->sourceForm($node) === 'fence' && ($this->read->nodes($node, 'fallback')[0] ?? null) instanceof CodeBlock) {
+        $fallback = $this->read->nodes($node, 'fallback') ?? [];
+        if ($this->read->sourceForm($node) === 'fence' && count($fallback) === 1 && $fallback[0] instanceof CodeBlock) {
             $this->captions[$path . '/fallback/0/caption'] = [$needed, $keeper];
         }
     }
