@@ -206,6 +206,10 @@ final class ParseFindingsTest extends TestCase
     {
         return [
             'plus' => ["intro\n- a\n\n %%%\n+\nx\n", '{{ b @lines:2-6 }}', '; a continuation marker on line 5 ends it.'],
+            'plus, attributes and a comment line' => [
+                "intro\n- a\n\n {.a}\n %% k\n %%%%\n+\nx\n", '{{ b @lines:2-8 }}',
+                'The %%%% comment fence opened here has no closing fence; a continuation marker on line 7 ends it.',
+            ],
             'container' => ["intro\n> ```\n> y\n\nx\n", '{{ b @lines:2-5 }}', '; it ends at the end of its container on line 3.'],
         ];
     }
@@ -214,8 +218,18 @@ final class ParseFindingsTest extends TestCase
     public function testUnclosedBodyInASelectionCountsLinesInItsFile(string $file, string $source, string $ending): void
     {
         $resolver = static fn (): array => ['text' => $file, 'id' => 'b'];
-        $diagnostics = Carve::renderWithDiagnostics($source, Opts::of(['includes' => ['resolver' => $resolver]]))->diagnostics;
-        $this->assertCount(1, $diagnostics);
-        $this->assertStringContainsString($ending, $diagnostics[0]->message);
+        $options = ['includes' => ['resolver' => $resolver]];
+        // A list table is rendered from the engine tree.
+        $engine = ['extensions' => ['carve.listTable'], 'social' => ['resolveMention' => static fn (): ?string => null]];
+        $reports = [
+            Carve::renderWithDiagnostics($source, Opts::of($options)),
+            Carve::renderWithDiagnostics($source, Opts::of($options + $engine)),
+            Carve::parseWithDiagnostics($source, Opts::of($options)),
+            Carve::parseWithDiagnostics($source, Opts::of($options), positions: false),
+        ];
+        foreach ($reports as $report) {
+            $this->assertCount(1, $report->diagnostics);
+            $this->assertStringContainsString($ending, $report->diagnostics[0]->message);
+        }
     }
 }

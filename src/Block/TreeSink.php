@@ -56,8 +56,9 @@ final class TreeSink implements Sink
 
     /**
      * @param string $s
+     * @param int $linesAbove The lines of the file above the source, for a selection of an included file.
      */
-    public function __construct(private string $s)
+    public function __construct(private string $s, private int $linesAbove = 0)
     {
         $this->findings = new Findings();
         $this->nodes = new NodeFactory($s);
@@ -109,7 +110,8 @@ final class TreeSink implements Sink
         $this->note($frame, $node);
         if (!$frame->closed && isset(self::UNCLOSED[$frame->kind])) {
             $code = self::UNCLOSED[$frame->kind];
-            $this->findings->add($code, $node, message: ParseMessages::of($code, $this->s, $node, -1, $frame->plusEnded));
+            $message = ParseMessages::ofFrame($code, $this->s, $frame, NodeType::from($node->type), -1, $this->linesAbove);
+            $this->findings->add($code, $node, message: $message);
         }
         if ($frame->kind === Frame::LINE_BLOCK) {
             $this->unclosedLineBlockComments($frame, $node);

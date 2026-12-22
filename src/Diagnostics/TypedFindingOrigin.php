@@ -17,12 +17,14 @@ final readonly class TypedFindingOrigin
      * @param string|null $file The include id, null for the top-level document.
      * @param list<\MarkupCarve\Carve\Diagnostics\IncludeSite>|null $includedBy The include
      *     sites from the top-level document inward (C2-T-020).
+     * @param int $linesAbove The lines of the file above that text; a line a message names counts in the file.
      */
     public function __construct(
         public string $source,
         public int $delta = 0,
         public ?string $file = null,
         public ?array $includedBy = null,
+        public int $linesAbove = 0,
     ) {
     }
 }

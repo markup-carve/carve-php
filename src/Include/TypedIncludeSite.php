@@ -38,14 +38,15 @@ final readonly class TypedIncludeSite
      * @param \MarkupCarve\Carve\Diagnostics\IncludeSite $include The include directive's site.
      * @param string $source The selected text of the file.
      * @param int $delta Where that text starts in the file.
+     * @param int $linesAbove The lines of the file above that text.
      */
-    public function inner(string $file, IncludeSite $include, string $source, int $delta): self
+    public function inner(string $file, IncludeSite $include, string $source, int $delta, int $linesAbove): self
     {
         return new self(
             $file,
             $this->depth + 1,
             $this->ancestors + [$file => true],
-            new TypedFindingOrigin($source, $delta, $file, [...$this->origin->includedBy ?? [], $include]),
+            new TypedFindingOrigin($source, $delta, $file, [...$this->origin->includedBy ?? [], $include], $linesAbove),
             $this->scope->inner(),
         );
     }

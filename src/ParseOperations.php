@@ -665,6 +665,7 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope The scope of an outer document (`parseInScope()`).
      * @param array<string, true> $inheritedLinkKeys Keys from the files that include this source.
      * @param \MarkupCarve\Carve\Inline\InlineTally|null $tally Records what the inline pass read, for the caller.
+     * @param int $linesAbove The lines of the file above the source, for a selection of an included file.
      *
      * @return array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Diagnostics\Findings, 2: bool}
      */
@@ -675,8 +676,9 @@ trait ParseOperations
         ?ReadbackScope $scope = null,
         array $inheritedLinkKeys = [],
         ?InlineTally $tally = null,
+        int $linesAbove = 0,
     ): array {
-        $sink = new TreeSink($source);
+        $sink = new TreeSink($source, $linesAbove);
         $parser = new BlockParser($sink);
         $parser->parse($source, $fileStart);
         $doc = $sink->root;

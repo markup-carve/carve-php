@@ -18,14 +18,14 @@ final readonly class ParseMessageAnchor
      * @param int $start
      * @param int $end
      * @param bool $plusEnded A plus on the next line ended the block (C2-B-256).
-     * @param int|null $endLine The line the block ends on in its own file, where the node holds a position.
+     * @param int $linesAbove The lines of the file above the source, for a selection of an included file.
      */
     public function __construct(
         public NodeType $kind,
         public int $start,
         public int $end,
         public bool $plusEnded = false,
-        public ?int $endLine = null,
+        public int $linesAbove = 0,
     ) {
     }
 }

@@ -41,13 +41,12 @@ final class ParseMessages
      * @param string $s
      * @param \MarkupCarve\Carve\Node $node
      * @param int $from Where the opener text the finding is about starts, or -1.
-     * @param bool $plusEnded
      *
      * @return string
      */
-    public static function of(string $code, string $s, Node $node, int $from, bool $plusEnded = false): string
+    public static function of(string $code, string $s, Node $node, int $from): string
     {
-        $anchor = new ParseMessageAnchor(NodeType::from($node->type), $node->start, $node->end, $plusEnded);
+        $anchor = new ParseMessageAnchor(NodeType::from($node->type), $node->start, $node->end);
 
         return self::ofAnchor($code, $s, $anchor, $from);
     }
@@ -58,11 +57,11 @@ final class ParseMessages
         Frame $frame,
         NodeType $kind,
         int $from,
-        ?int $endLine = null,
+        int $linesAbove = 0,
     ): string {
         // The opener stands below the attribute lines the block took, and any comment line between them.
         $start = $frame->own >= 0 ? $frame->own : $frame->start;
-        $anchor = new ParseMessageAnchor($kind, $start, $frame->end, $frame->plusEnded, $endLine);
+        $anchor = new ParseMessageAnchor($kind, $start, $frame->end, $frame->plusEnded, $linesAbove);
 
         return self::ofAnchor($code, $s, $anchor, $from);
     }
@@ -165,7 +164,7 @@ final class ParseMessages
 
     private static function endLine(string $s, ParseMessageAnchor $node): int
     {
-        return $node->endLine ?? substr_count($s, "\n", 0, $node->end) + 1;
+        return $node->linesAbove + substr_count($s, "\n", 0, $node->end) + 1;
     }
 
     private static function plusEnding(string $s, ParseMessageAnchor $node): string
