@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\OutlineSink;
 use MarkupCarve\Carve\Block\PlusEvent;
 
@@ -15,14 +16,6 @@ use MarkupCarve\Carve\Block\PlusEvent;
  */
 final class PlusAttachFix
 {
-    /**
-     * An item marker line whose text is a single `+`.
-     *
-     * @var string
-     */
-    private const MARKER_PLUS = '/^[ \t>]*(?:[-*]|\.|[0-9]{1,9}[.)]|[A-Za-z][.)]|[IVXLCDMivxlcdm]{2,9}[.)])[ \t]+'
-        . '(?:\[[^\]\n]\][ \t]+)?\+[ \t]*$/';
-
     /**
      * @param string $source
      *
@@ -55,6 +48,7 @@ final class PlusAttachFix
         $end = $lines[$last][1];
         $texts = [];
         $breaks = [];
+        $literal = [false];
         if ($event->marker) {
             [$ls, $le] = $lines[0];
             $texts[] = substr($source, $event->ls, $event->at - $event->ls) . substr($source, $ls, $le - $ls);
@@ -69,6 +63,7 @@ final class PlusAttachFix
             [$ls, $le] = $lines[$k];
             $breaks[] = substr($source, $previous, $ls - $previous);
             $text = substr($source, $ls, $le - $ls);
+            $literal[] = isset($event->literal[$ls]);
             $texts[] = trim($text, " \t") === '' ? $blank : $prefix . $text;
             $previous = $le;
         }
@@ -76,10 +71,12 @@ final class PlusAttachFix
         $texts[] = $feed === false ? '' : substr($source, $feed + 1, 1);
         $out = '';
         foreach ($breaks as $k => $break) {
-            $out .= $this->escaped($texts[$k], $texts[$k + 1]) . $break;
+            $out .= ($literal[$k] ? $texts[$k] : $this->escaped($texts[$k], $texts[$k + 1])) . $break;
         }
 
-        return [$event->ls, $end, $out . $this->escaped($texts[count($breaks)], $texts[count($breaks) + 1])];
+        $k = count($breaks);
+
+        return [$event->ls, $end, $out . ($literal[$k] ? $texts[$k] : $this->escaped($texts[$k], $texts[$k + 1]))];
     }
 
     /**
@@ -92,11 +89,37 @@ final class PlusAttachFix
      */
     private function escaped(string $line, string $next): string
     {
-        if ($next === '' || str_contains(" \t\r\n", $next[0]) || preg_match(self::MARKER_PLUS, $line) !== 1) {
+        if ($next === '' || str_contains(" \t\r\n", $next[0]) || !$this->isMarkerPlus($line)) {
             return $line;
         }
         $at = (int)strrpos($line, '+');
 
         return substr($line, 0, $at) . '\\' . substr($line, $at);
+    }
+
+    /**
+     * C2-B-241: whether the text of the innermost item marker of the line is a single `+`.
+     */
+    private function isMarkerPlus(string $line): bool
+    {
+        $end = strlen(rtrim($line, " \t"));
+        $item = false;
+        for ($at = strspn($line, " \t"); $at < $end - 1; $at += strspn($line, " \t", $at)) {
+            // A term `::` holds inline text only (C2-B-075).
+            if ($line[$at] === '>' || ($line[$at] === ':' && $line[$at + 1] === ' ')) {
+                $item = false;
+                $at++;
+
+                continue;
+            }
+            $marker = Markers::read($line, $at, $end);
+            if ($marker === null) {
+                return false;
+            }
+            $item = true;
+            $at = $marker->content;
+        }
+
+        return $item && $at === $end - 1 && $line[$at] === '+';
     }
 }
