@@ -575,10 +575,10 @@ trait CompareRules5
      *
      * @return array<string, mixed>|null
      */
-    public static function withLostContentRead(WriterState $w, Node $tree, bool $supplied = false): ?array
+    public static function withLostContentRead(WriterState $w, Node $tree, ?Compare $projection = null): ?array
     {
         $changed = false;
-        $read = self::lostContentRead($w, $tree, $changed, $supplied ? new Compare(new Check($w)) : null);
+        $read = self::lostContentRead($w, $tree, $changed, $projection);
 
         return $changed ? $read : null;
     }

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Highlight;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\Strike;
@@ -37,6 +38,30 @@ final class SettledReadbackTest extends TestCase
             str_repeat('\_a ', 100) . "end_ {k=x_y}\n",
             Carve::format(str_repeat('_a ', 100) . 'end_ {k=x_y}'),
         );
+    }
+
+    public function testIndependentChainsAndTagPrefixesSurviveReplay(): void
+    {
+        $this->assertSame(
+            str_repeat('\_a ', 100) . 'end_ ' . str_repeat('\~a ', 100) . "end~ {k=a/b}\n",
+            Carve::format(str_repeat('_a ', 100) . 'end_ ' . str_repeat('~a ', 100) . 'end~ {k=a/b}'),
+        );
+        $this->assertSame(
+            str_repeat('\<i>', 640) . ' {k="<i>"}' . "\n",
+            Carve::format(str_repeat('<i>', 640) . ' {k="<i>"}'),
+        );
+    }
+
+    public function testEachFallbackBlockKeepsItsOwnPath(): void
+    {
+        $x = new Paragraph([new Text('_x_ <b>')]);
+        $y = new Paragraph([new Text('_y_ <c>')]);
+        $first = new BlockExtension([], 'org.x.box', [$x, $y], '1');
+        $definition = new LinkReferenceDefinition('/a b', 'a b', 'link');
+        $last = new BlockExtension([], 'org.x.box', [new Paragraph([new Text('_z_ <d>')])], '1');
+        $extension = new DocumentExtensionsItem('org.x.box', false, '1', []);
+        $result = Carve::writeWithDiagnostics(new Document([$first, $definition, $last], extensions: [$extension]));
+        $this->assertSame("\\_x_ \\<b>\n\n\\_y_ \\<c>\n\n[a b]: /a b\n\n\\_z_ \\<d>\n", $result->source);
     }
 
     public function testFallbackIsWrittenAsCoreContent(): void
