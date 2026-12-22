@@ -47,6 +47,6 @@ final class AbsorbedInlineTest extends TestCase
     public function testLostTextAttributesStillReported(): void
     {
         $result = $this->writeTerm('{"type":"text","value":"a ","attrs":{"classes":["x"]}}');
-        self::assertSame('/children/0/children/0/children/0', $result->diagnostics[0]->path);
+        self::assertSame('/children/0/children/0/children/0/attrs', $result->diagnostics[0]->path);
     }
 }

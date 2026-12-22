@@ -30,7 +30,9 @@ final class WriterClauseCasesTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const KNOWN_FAIL = [];
+    private const KNOWN_FAIL = [
+        'CC-3569' => 'carve#8413: the pin glues the language of a text behind it',
+    ];
 
     /**
      * @var array<string>

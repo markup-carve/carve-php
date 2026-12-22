@@ -302,8 +302,8 @@ trait InlineRules4
         $before = $nodes[$at - 1] ?? null;
         $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
-            if ($this->read->has($node, 'dir') || $this->read->has($node, 'metadata')) {
-                $this->loseTextFields($node, $path);
+            if ($this->read->has($node, 'metadata')) {
+                $this->w->lose($path, 'text', 'metadata');
             }
             $points = $c->inCell ? ($this->w->wrapPoints[$path] ?? null) : null;
             $c->here = $points === null ? $c->flatAt[$path] ?? -1 : -1;
@@ -316,9 +316,6 @@ trait InlineRules4
             // C2-W-016: a CR at the end of a line is part of the line ending.
             if (str_ends_with($out, "\r") && BraceBlock::of($node) === '') {
                 $out = $this->trailingCr($out, $path, $next, $c, $before);
-            }
-            if ($node instanceof Text && ($node->attrs !== null || $node->lang !== null)) {
-                $out .= $this->attributeBlock($node, $type, $path, $c);
             }
             $this->moved($c, $out);
 
@@ -620,21 +617,6 @@ trait InlineRules4
         $c->fragmentFrom = 0;
 
         return $out;
-    }
-
-    /**
-     * A text node has no carrier for these fields. Check every node, even behind another loss.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     * @param string $path
-     */
-    private function loseTextFields(Node $node, string $path): void
-    {
-        foreach (['dir', 'metadata'] as $field) {
-            if ($this->read->has($node, $field)) {
-                $this->w->lose($path, 'text', $field);
-            }
-        }
     }
 
     /**

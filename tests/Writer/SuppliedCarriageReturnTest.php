@@ -21,15 +21,20 @@ final class SuppliedCarriageReturnTest extends TestCase
         self::assertSame(1, $counts['/children/1/children/0/task']);
     }
 
-    public function testSuffixKeepsTheMarkerContent(): void
+    public function testALanguageIsLostBesideTheMarkerContent(): void
     {
         $heading = WriterTree::of(Carve::parse("= \r"))['children'];
-        $heading[0]['children'][0]['lang'] = 'en';
         $task = WriterTree::of(Carve::parse("- [x] \r"))['children'];
-        $task[0]['children'][0]['children'][0]['children'][0]['lang'] = 'en';
-        foreach ([2 => $heading, 4 => $task] as $depth => $blocks) {
-            $written = Writer::writeBlocksWithDiagnostics($blocks);
-            self::assertSame([str_repeat('/children/0', $depth) . '/value'], array_column($written->diagnostics, 'path'));
+        $changed = [$heading, $task];
+        $changed[0][0]['children'][0]['lang'] = 'en';
+        $changed[1][0]['children'][0]['children'][0]['children'][0]['lang'] = 'en';
+        foreach ([$heading, $task] as $at => $blocks) {
+            $plain = Writer::writeBlocksWithDiagnostics($blocks);
+            $written = Writer::writeBlocksWithDiagnostics($changed[$at]);
+            $added = array_values(array_diff(array_column($written->diagnostics, 'path'), array_column($plain->diagnostics, 'path')));
+            self::assertSame($plain->source, $written->source);
+            self::assertCount(count($plain->diagnostics) + 1, $written->diagnostics);
+            self::assertSame([str_repeat('/children/0', $at === 0 ? 2 : 4) . '/lang'], $added);
         }
     }
 }

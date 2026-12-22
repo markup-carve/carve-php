@@ -25,11 +25,16 @@ final class DisplacedRecordTest extends TestCase
         }
     }
 
-    public function testEmptyTextWithAttributesKeepsThePreviousCrInterior(): void
+    public function testEmptyTextWithALanguageWritesAsWithoutIt(): void
     {
-        $text = new Paragraph(children: [new NonBreakingSpace(), new Text("\r"), new Text('', lang: 'en')]);
-        $result = Carve::writeWithDiagnostics(Carve::parse('x')->withChildren([$text]));
-        self::assertSame("\\ \r{:en}\n", $result->source);
+        $written = [];
+        foreach ([null, 'en'] as $lang) {
+            $text = new Paragraph(children: [new NonBreakingSpace(), new Text("\r"), new Text('', lang: $lang)]);
+            $result = Carve::writeWithDiagnostics(Carve::parse('x')->withChildren([$text]));
+            $written[] = [$result->source, array_column($result->diagnostics, 'path')];
+        }
+        self::assertSame($written[0][0], $written[1][0]);
+        self::assertSame([...$written[0][1], '/children/0/children/2/lang'], $written[1][1]);
     }
 
     public function testDisplacedMultilineParagraphKeepsItsOwnFieldLoss(): void

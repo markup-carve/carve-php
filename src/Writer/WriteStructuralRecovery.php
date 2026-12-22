@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -27,6 +28,11 @@ trait WriteStructuralRecovery
     private bool $legacyRecovery = false;
 
     /**
+     * Whether the write in progress already works on a tree without unhosted fields.
+     */
+    private bool $hosted = false;
+
+    /**
      * C2-W-134: the nearest source and the report.
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree A readonly tree, or a decoded 2.0 tree.
@@ -40,6 +46,52 @@ trait WriteStructuralRecovery
         array $options = [],
         bool $readsSupplied = true,
     ): WriteResult {
+        // A parse gives no such field unless an extension made it.
+        if ($this->hosted || ($this->parsedSource !== null && !isset($options['extensions']))) {
+            return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
+        }
+        $this->hosted = true;
+        try {
+            $tree = (new WriterInput())->node($tree);
+            if (!$tree instanceof Document || !(new UnhostedFields($this->nodeRead, false, []))->in($tree)) {
+                return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
+            }
+
+            return $this->writeWithoutUnhosted($tree, $layout, $options, $readsSupplied);
+        } finally {
+            $this->hosted = false;
+        }
+    }
+
+    /**
+     * C2-X-049: an extension that keeps such a field and does not read back is written as its fallback, without the field.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeWithoutUnhosted(Document $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
+    {
+        $failed = [];
+        do {
+            $fields = new UnhostedFields($this->nodeRead, ($options['extensions'] ?? []) !== [], $failed);
+            $written = $this->writeRecovered($fields->without($tree), $layout, $options, $readsSupplied);
+            $refused = $fields->refused($written);
+            $failed += $refused;
+        } while ($refused !== []);
+
+        return $fields->withLosses($tree, $written);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeRecovered(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
+    {
         $written = $this->writeOnceWithDiagnostics($tree, $layout, $options, $readsSupplied);
         if ($this->legacyRecovery || !$this->onlyStructuralLoss($written)) {
             return $written;

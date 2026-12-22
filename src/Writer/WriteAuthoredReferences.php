@@ -140,7 +140,6 @@ trait WriteAuthoredReferences
             $written = $this->withAttributeValueLosses($written, $findings->losses, $findings->fallbackNodes);
             $written = $this->withUnreadLosses($written, $tree, $layout, $options);
             $written = $this->withUnspelledTextField($written, $tree);
-            $written = $this->withAbsorbedTextAttribute($written, $tree);
             $written = $this->withLostTextShape($written, $tree);
             $written = $this->withEmptyCodeLosses($written, $tree);
             if (!$this->readsSupplied) {
