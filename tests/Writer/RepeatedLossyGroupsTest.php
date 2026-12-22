@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Linearity;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C2-W-133: a paragraph that loses a node in a repair pass costs its rounds once, however often it stands in the
+ * document, and each copy reports its own loss.
+ */
+final class RepeatedLossyGroupsTest extends TestCase
+{
+    /**
+     * @var string
+     */
+    private const LABEL = '^[[\\]*^*[^][^][]';
+
+    public function testRepeatedParagraphsTakeTheRepairOfTheFirst(): void
+    {
+        $once = Carve::writeWithDiagnostics(Carve::parse(self::LABEL . "\n"));
+        $few = Carve::parse(str_repeat(self::LABEL . "\n\n", 8));
+        $many = Carve::parse(str_repeat(self::LABEL . "\n\n", 120));
+        $written = Carve::writeWithDiagnostics($many);
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame(implode("\n", array_fill(0, 120, $once->source)), $written->source);
+        // Factor 1: the 112 further copies cost less than the first eight; rerun rounds cost about seven times as much.
+        $growth = Linearity::excess(static fn () => Carve::write($few), static fn () => Carve::write($many), 1, 1);
+        self::assertLessThanOrEqual(Linearity::LIMIT, $growth);
+    }
+
+    public function testEachCopyReportsItsOwnLoss(): void
+    {
+        // C2-W-117: code with a blank line has no spelling, and each repair pass loses the strong node around it.
+        $paragraph = '{"type":"paragraph","children":[{"type":"text","value":"^[^][]"},'
+            . '{"type":"strong","children":[{"type":"code","value":"b\n\nc"},{"type":"text","value":"{"}]}]}';
+        $tree = '{"type":"document","astVersion":"3.0","children":[' . implode(',', array_fill(0, 3, $paragraph)) . ']}';
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree($tree));
+
+        self::assertSame(implode("\n", array_fill(0, 3, "^\\[^][]*`b\n\nc`\\{*\n")), $written->source);
+        self::assertSame(
+            ['/children/0/children/1', '/children/1/children/1', '/children/2/children/1'],
+            array_map(static fn ($entry): ?string => $entry->path, $written->diagnostics),
+        );
+    }
+}

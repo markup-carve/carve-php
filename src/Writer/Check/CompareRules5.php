@@ -365,8 +365,8 @@ trait CompareRules5
     private function writtenBreaks(array $es, int $end): int
     {
         $prior = $this->c->breakPrefix;
-        // The count of a plain prefix comes from the tree alone, so a repair does not change it.
-        $state = [$this->c->changes(), count($this->c->w->escapes), count($this->c->w->forms)];
+        // C2-W-010: a repair the comparison asks for changes no spelling before the next write, so the count stands.
+        $state = [count($this->c->w->lost), count($this->c->w->escapes), count($this->c->w->forms)];
         $current = $prior !== null && $prior['head'] === ($es[0] ?? null) && $prior['length'] === count($es)
             && $prior['end'] <= $end && $prior['flags'] === $this->c->flags
             && ($prior['state'] === $state || ($prior['plain'] && $this->c->w->lost === [])) ? $prior : null;
