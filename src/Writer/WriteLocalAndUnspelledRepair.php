@@ -538,7 +538,7 @@ trait WriteLocalAndUnspelledRepair
                 return $lines;
             }
         }
-        if ($slotsOnly || BlankCrLines::written($w)) {
+        if ($slotsOnly || (new BlankCrLines())->written($w)) {
             return null;
         }
         $written = $this->authoredLeafLines($w, $text) ?? $w->lines;

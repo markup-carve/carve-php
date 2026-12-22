@@ -218,6 +218,14 @@ final class Check
      */
     public int $parsedOffset = 0;
 
+    /**
+     * The last block row one looked for behind a missing node: the id of its text node, its brace, its end, below zero
+     * where it is none, and whether the brace took the backslash.
+     *
+     * @var array{int, int, int, bool}
+     */
+    public array $attributeText = [0, 0, -1, false];
+
     public bool $formsAround = false;
 
     /**

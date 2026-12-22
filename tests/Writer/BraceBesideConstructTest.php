@@ -46,4 +46,11 @@ final class BraceBesideConstructTest extends TestCase
         $this->assertSame($expected . "\n", Carve::format($source));
         $this->assertSame($expected . "\n", Carve::format($expected . "\n"));
     }
+
+    public function testBlockOfManyTags(): void
+    {
+        $source = '\\{' . implode(' ', array_fill(0, 200, '#a')) . "}*x*\n";
+
+        $this->assertSame($source, Carve::format($source));
+    }
 }

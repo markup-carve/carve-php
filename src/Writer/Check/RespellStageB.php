@@ -21,14 +21,6 @@ use MarkupCarve\Carve\Generated\WriterPositions as Position;
 trait RespellStageB
 {
     /**
-     * The last block `inAttributeText()` read: the id of its text node, its brace and its end, below zero where it is
-     * none.
-     *
-     * @var array{int, int, int}
-     */
-    private array $attributeText = [0, 0, -1];
-
-    /**
      * Applies the first applicable C2-W-125 row to the missing node `es[i]`.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
@@ -215,7 +207,7 @@ trait RespellStageB
 
         return $this->escapeBareBraceBeforeNode($es, $i, true) || $this->escapeBraceBeforeOwnAttribute($es, $i)
             || $this->escapeBraceAtContentTail($es, $i) || $this->escapeNestedOpeningBrace($node)
-            || (!self::keepsLabelBare($node) && ($this->escapeLastContentBrace($node) || $this->braceAtContentEnd($node)
+            || (!$this->keepsLabelBare($node) && ($this->escapeLastContentBrace($node) || $this->braceAtContentEnd($node)
                 || $this->contentBraceBeforeStart($node)));
     }
 
@@ -223,7 +215,7 @@ trait RespellStageB
      * C2-W-075: the key of a collapsed or shortcut reference is its label as written, so a brace takes a backslash there
      * only where the key holds one.
      */
-    private static function keepsLabelBare(Node $node): bool
+    private function keepsLabelBare(Node $node): bool
     {
         return in_array($node->field('refForm'), ['collapsed', 'shortcut'], true)
             && !str_contains($node->string('key') ?? '', Atom::ESCAPE . Marks::LBRACE);
@@ -275,7 +267,7 @@ trait RespellStageB
     {
         $pending = [$root];
         while (($node = array_pop($pending)) !== null) {
-            if (self::keepsLabelBare($node)) {
+            if ($this->keepsLabelBare($node)) {
                 continue;
             }
             if (isset(Compare::CLOSING_MARKS[$node->type]) && $this->c->compare()->escapeOpeningBrace($node)) {
@@ -444,6 +436,12 @@ trait RespellStageB
             return false;
         }
         $c = $this->c;
+        $after = Compare::textAt($es, $i + 1);
+        $swallowed = !$c->rescueRound && $this->inAttributeText() && !$this->nameReadsOnPastDash($es, $i)
+            && ($after === null || ($after->value[0] ?? '') === Marks::RBRACE || !$this->stageBReadsOn($node, $after));
+        if ($swallowed) {
+            return $c->attributeText[3] = $c->attributeText[3] || $this->escapeNearestBrace($es, $i);
+        }
         $rescueRead = $c->rescueRound ? ($c->parsed[$c->parsedAt] ?? null) : null;
         if ($rescueRead !== null && $rescueRead->kind !== NodeType::Text && !($acrossBreaks && $rescueRead->isBreak())) {
             return $this->escapeGluedBrace($es, $i);
@@ -453,12 +451,8 @@ trait RespellStageB
         }
         // A rescue round looks at the parse of this node only and also reaches a node that reads on.
         $parsed = $c->rescueRound ? array_slice($c->parsed, $c->parsedAt, 1) : $this->parsedOnLines($es, $i);
-        $after = Compare::textAt($es, $i + 1);
         if (!$c->rescueRound && $after !== null && ($after->value[0] ?? '') !== Marks::RBRACE && $this->stageBReadsOn($node, $after)) {
             return false;
-        }
-        if (!$c->rescueRound && $this->inAttributeText() && !$this->nameReadsOnPastDash($es, $i)) {
-            return $this->escapeNearestBrace($es, $i);
         }
         foreach ($parsed as $read) {
             if ($read->kind !== NodeType::Text && !($acrossBreaks && $read->isBreak())) {
@@ -480,7 +474,7 @@ trait RespellStageB
         if ($read?->kind !== NodeType::Text) {
             return false;
         }
-        [$id, $brace, $end] = $this->attributeText;
+        [$id, $brace, $end] = $c->attributeText;
         if ($id === spl_object_id($read) && $c->parsedOffset > $brace && $c->parsedOffset < $end) {
             return true;
         }
@@ -491,7 +485,7 @@ trait RespellStageB
         }
         if ($id !== spl_object_id($read) || $open !== $brace) {
             $end = AttributeParser::read($value, $open, strlen($value), new Attrs());
-            $this->attributeText = [spl_object_id($read), $open, $end];
+            $c->attributeText = [spl_object_id($read), $open, $end, false];
         }
 
         return $c->parsedOffset < $end;

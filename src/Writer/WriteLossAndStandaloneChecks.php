@@ -45,9 +45,7 @@ trait WriteLossAndStandaloneChecks
             // The candidate holds the authored groups already, and a form without losses would hide those of the CRs.
             $this->authoredGroupForm = $previous;
             if (!$refused) {
-                $rounds = $this->lineEndLosses($tree, $local, new WriteResult($candidate, $this->lossDiagnostics($losses, $removed)));
-
-                return $this->losesOnlyLineEnds($tree, $local, $rounds, $options) ? $local : $rounds;
+                return $this->lineEndLosses($tree, $local, new WriteResult($candidate, $this->lossDiagnostics($losses, $removed)));
             }
         }
         if ($parsed !== null || $local->diagnostics === [] || !$this->comparableShape($tree) || !$this->hasCellLineComment($tree)) {

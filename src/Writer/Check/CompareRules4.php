@@ -184,7 +184,7 @@ trait CompareRules4
     {
         if (
             self::treesEqual($expected, $actual) || self::sourceCoreEquivalent($expected, $actual)
-            || BlankCrLines::readBack($w, $expected, $actual)
+            || (new BlankCrLines())->readBack($w, $expected, $actual)
         ) {
             return true;
         }

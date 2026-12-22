@@ -9,8 +9,9 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
-use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\Check\BlankCrLines;
+use MarkupCarve\Carve\Writer\Check\Compare;
+use MarkupCarve\Carve\Writer\Check\WriterState;
 
 /**
  * @internal
@@ -91,36 +92,52 @@ trait WriteLineEndLosses
     }
 
     /**
-     * C2-W-117: the rounds report a structure that the local write spells, where the write reads back as the tree
-     * without the CRs at its line ends.
+     * C2-W-117: the rounds lost a structure of the group that its local write spells. The group takes its lines from
+     * that write where they read back as the group without the CRs at its line ends, whose values are reported there.
      *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param \MarkupCarve\Carve\Writer\WriteResult $local
-     * @param \MarkupCarve\Carve\Writer\WriteResult $rounds
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param int $first The index of the group's first block.
+     * @param bool $lead
      */
-    private function losesOnlyLineEnds(Node $tree, WriteResult $local, WriteResult $rounds, array $options): bool
+    private function keepLocalGroup(WriterState $w, array $group, int $first, bool $lead): void
     {
-        if (!$this->reportsStructure($rounds) || $this->reportsStructure($local)) {
-            return false;
+        $text = in_array(null, array_column($w->lossLog, 1), true) ? $this->localGroupText($first, $first + count($group) - 1) : null;
+        if ($text === null) {
+            return;
         }
-        $arrays = new ReadonlyInput(kinds: true, nodeIds: false);
-
-        return TreeEquality::equal(
-            BlankCrLines::withoutLineEnds($arrays->subtree($tree)),
-            $arrays->subtree($this->compare->read($local->source, $options)),
-        );
+        $read = Compare::parseChunk($w, ($lead && !$w->blankFirst ? '' : "\n") . $text . "\n")->children();
+        if (count($read) !== count($group)) {
+            return;
+        }
+        $lines = new BlankCrLines();
+        foreach ($group as $at => $block) {
+            if (!$lines->onlyLineEndsLost($block, $read[$at])) {
+                return;
+            }
+        }
+        $w->lines = explode("\n", $text);
+        $w->lossLog = [];
+        $w->lost = [];
     }
 
-    private function reportsStructure(WriteResult $result): bool
+    /**
+     * The local write of the blocks `$first` to `$last`, null where its ranges do not start and end with them.
+     */
+    private function localGroupText(int $first, int $last): ?string
     {
-        foreach ($result->diagnostics as $entry) {
-            if ($entry->knownCode() === DiagnosticCode::StructureUnspellable) {
-                return true;
+        [$source, $ranges] = $this->localRanges ?? ['', null];
+        $start = null;
+        foreach ($ranges ?? [] as [$from, $to, $at, $end]) {
+            if ($from === $first) {
+                $start = $at;
+            }
+            if ($to === $last) {
+                return $start === null ? null : substr($source, $start, $end - $start);
             }
         }
 
-        return false;
+        return null;
     }
 
     private function vanishingParagraph(Node $node): bool

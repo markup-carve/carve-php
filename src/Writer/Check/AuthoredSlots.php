@@ -50,7 +50,7 @@ final class AuthoredSlots
         $expected = Node::of(NodeType::Document, $group);
         foreach ($this->pairs($from, $to, $expected, '') as $path => [$host, $before, $after, $wanted]) {
             // `$source` holds no CR-only first line, but the write still spells it.
-            $blank = $host->kind === NodeType::Paragraph ? BlankCrLines::count($wanted) : 0;
+            $blank = $host->kind === NodeType::Paragraph ? (new BlankCrLines())->count($wanted) : 0;
             $wanted = array_slice($wanted, 2 * $blank);
             if ($w->roundState()->groupEqual($wanted, $after) || !$w->roundState()->groupEqual($wanted, $before)) {
                 continue;

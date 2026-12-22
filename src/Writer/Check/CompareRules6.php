@@ -99,7 +99,7 @@ trait CompareRules6
         ) {
             return;
         }
-        for ($left = BlankCrLines::count($es); $left > 0; $left--) {
+        for ($left = (new BlankCrLines())->count($es); $left > 0; $left--) {
             $this->c->losses[] = [$es[$at->i], 'value'];
             $at->i += 2;
             $at->skippedBreaks++;

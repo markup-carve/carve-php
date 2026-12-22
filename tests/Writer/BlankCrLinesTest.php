@@ -50,6 +50,16 @@ final class BlankCrLinesTest extends TestCase
                 [$first, '/children/0/children/6/value'],
             ],
             'authored arrow above a last CR only' => ["\\---->\na\r", "\\---->\na\r\n", ['/children/0/children/3/value']],
+            'authored arrow above two CRs' => [
+                "\r\r\n\\---->\na\r\r",
+                "\r\n\\---->\na\r\r\n",
+                [$first, '/children/0/children/5/value'],
+            ],
+            'authored arrow above a last line of one CR' => [
+                "\r\r\n\\---->\na\n\r",
+                "\r\n\\---->\na\n\r\n",
+                [$first, '/children/0/children/7/value'],
+            ],
             'tag behind a later CR' => [
                 "\r\r\na\r\r\n\\{#a}*x*\nb",
                 "\r\na\r\n\\{#a}*x*\nb\n",
@@ -77,5 +87,19 @@ final class BlankCrLinesTest extends TestCase
         }
         $this->assertSame($expected, $result->source);
         $this->assertSame($paths, $lost);
+    }
+
+    /**
+     * C2-W-117: a loss in another block leaves the authored arrow of the paragraph alone.
+     */
+    public function testOtherBlockLosesItsStructure(): void
+    {
+        $result = Carve::formatWithDiagnostics("\r\r\n\\---->\na\r\r\nb\n\n- \r");
+
+        $this->assertSame("\r\n\\---->\na\r\nb\n\n- \r\n", $result->source);
+        $this->assertSame(
+            ['/children/0/children/0/value', '/children/0/children/5/value', '/children/1/children/0/children/0/children/0'],
+            array_map(static fn ($entry): string => $entry->path, $result->diagnostics),
+        );
     }
 }
