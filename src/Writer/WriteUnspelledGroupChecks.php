@@ -669,13 +669,12 @@ trait WriteUnspelledGroupChecks
         $w->shared->limit = max(24_000_000, max($sourceBytes, $writtenBytes) * 1000);
         $w->groupFirst = $first;
         $groupLayout = $this->remapRange($layout, $layoutIndex, $first, $last);
-        if (($options['extensions'] ?? []) !== [] && ($scope->abbreviations !== [] || $scope->linkKeys !== [])) {
-            $options['__groupScope'] = $scope;
-        }
-        $w->groupWriter = new TreeGroupWriter($options, $groupLayout, true, $this);
+        $definitions = ($options['extensions'] ?? []) !== [] && ($scope->abbreviations !== [] || $scope->linkKeys !== [])
+            ? $scope : null;
+        $w->groupWriter = new TreeGroupWriter($options, $groupLayout, true, $this, $definitions);
         if ($this->verbatimLayout !== null) {
             $rawLayout = $this->remapRange($this->verbatimLayout, $verbatimIndex, $first, $last);
-            $w->verbatimGroupWriter = new TreeGroupWriter($options, $rawLayout, true, $this);
+            $w->verbatimGroupWriter = new TreeGroupWriter($options, $rawLayout, true, $this, $definitions);
         }
         $w->linkKeys = $scope->linkKeys;
         $w->abbreviations = $scope->abbreviations;

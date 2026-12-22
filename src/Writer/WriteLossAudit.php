@@ -134,11 +134,12 @@ trait WriteLossAudit
 
     /**
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
      */
-    private function definitionScope(array $options): ReadbackScope
+    private function definitionScope(array $options, ?ReadbackScope $scope): ReadbackScope
     {
-        if (($options['__groupScope'] ?? null) instanceof ReadbackScope) {
-            return $options['__groupScope'];
+        if ($scope !== null) {
+            return $scope;
         }
         $keys = [];
         foreach (is_array($options['linkKeys'] ?? null) ? $options['linkKeys'] : [] as $key => $_) {

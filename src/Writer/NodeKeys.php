@@ -92,13 +92,14 @@ final class NodeKeys
      */
     private function replaced(array $inputs): array
     {
-        // A group memo reads the same document definitions on every pass.
-        $scope = $inputs['__groupScope'] ?? null;
-        if ($scope instanceof ReadbackScope) {
-            $inputs['__groupScope'] = $this->scopes[$scope] ??= hash('xxh128', serialize($scope), true);
-        }
         $out = [];
         foreach ($inputs as $at => $item) {
+            if ($item instanceof ReadbackScope) {
+                // All groups in a document share this immutable scope.
+                $out[$at] = $this->scopes[$item] ??= hash('xxh128', serialize($item), true);
+
+                continue;
+            }
             $out[$at] = $item instanceof Node
                 ? [self::KEYED, $item instanceof Document ? $this->documentKey($item) : $this->cached($item)]
                 : (is_array($item) ? $this->replaced($item) : $item);

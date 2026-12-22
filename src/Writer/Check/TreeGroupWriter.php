@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\PlanSession;
+use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Text;
 use MarkupCarve\Carve\Writer\WriteSession;
@@ -54,12 +55,14 @@ final class TreeGroupWriter implements GroupWriter
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout The layout of the whole document; each group takes the entries of its blocks.
      * @param bool $layoutIsGroup Whether the layout paths were already rebased to this group.
      * @param \MarkupCarve\Carve\Writer\WriteSession|null $writer
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
      */
     public function __construct(
         private array $options = [],
         private ?Layout $layout = null,
         private bool $layoutIsGroup = false,
         ?WriteSession $writer = null,
+        private readonly ?ReadbackScope $scope = null,
     ) {
         $this->writer = $writer ?? new WriteSession();
         $this->injectedWriter = $writer !== null;
@@ -91,10 +94,10 @@ final class TreeGroupWriter implements GroupWriter
         }
         $layout = $this->layoutFor($map);
         $options = $this->groupOptions($w, $group, $forms);
-        $key = PlanSession::key([$tree, $escapes, $options, $layout === null ? null : $map], $this->writer->text->nodeKeys);
+        $key = PlanSession::key([$tree, $escapes, $options, $layout === null ? null : $map, $this->scope], $this->writer->text->nodeKeys);
         $this->writer->text->group->start();
         try {
-            $candidate = $plain ? null : $this->writer->rangeCandidate($tree, $layout, $options, $escapes);
+            $candidate = $plain ? null : $this->writer->rangeCandidate($tree, $layout, $options, $escapes, scope: $this->scope);
             $source = $candidate['source'] ?? $this->bare($w, $tree, $escapes, $map, $layout, $options);
         } finally {
             $glued = $this->writer->text->group->take();
@@ -163,7 +166,7 @@ final class TreeGroupWriter implements GroupWriter
     private function bare(WriterState $w, AstNode $tree, array $escapes, array $map, ?Layout $layout, array $options): string
     {
         $state = $this->writer->text->writeState();
-        $source = $this->writer->bareSource($tree, $layout, $options, $escapes);
+        $source = $this->writer->bareSource($tree, $layout, $options, $escapes, $this->scope);
         $flag = $this->writer->repairFlag();
         if ($flag !== null && !$this->writer->text->group->diverged()) {
             $w->groupBare = [$this, $tree, $escapes, $map, $state, $source, $flag];
@@ -199,7 +202,7 @@ final class TreeGroupWriter implements GroupWriter
             && $bare[2] === $escapes && $bare[3] === $map
             && $bare[4] === $this->writer->text->writeState() ? [$bare[5], $bare[6]] : null;
 
-        return $this->writer->rangeCandidate($tree, $this->layoutFor($map), $options, $escapes, $known);
+        return $this->writer->rangeCandidate($tree, $this->layoutFor($map), $options, $escapes, $known, $this->scope);
     }
 
     /**
@@ -363,7 +366,7 @@ final class TreeGroupWriter implements GroupWriter
         }
         $layout = $this->layoutFor($map);
         $options = $this->groupOptions($w, $group, $forms);
-        $trace = $this->writer->markedCandidate($tree, $layout, $options, $escapes, $source);
+        $trace = $this->writer->markedCandidate($tree, $layout, $options, $escapes, $source, $this->scope);
         if ($visible !== null) {
             $count = count($places);
             $places = $lint->consecutive($visible, $trace['text'], $places, $trace['paths'], $source, $tagRuns);
