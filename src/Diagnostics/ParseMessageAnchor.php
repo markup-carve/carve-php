@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Diagnostics;
 
 use MarkupCarve\Carve\Ast\NodeType;
-use function substr_count;
 
 /**
  * The closed block facts needed to word a parse finding, independent of the AST representation.
@@ -19,14 +18,14 @@ final readonly class ParseMessageAnchor
      * @param int $start
      * @param int $end
      * @param bool $plusEnded A plus on the next line ended the block (C2-B-256).
-     * @param int $linesAbove The lines of the file above the source, for a selection of an included file.
+     * @param \MarkupCarve\Carve\Diagnostics\LineCounter|null $lines The lines of the source, shared by its findings.
      */
     public function __construct(
         public NodeType $kind,
         public int $start,
         public int $end,
         public bool $plusEnded = false,
-        public int $linesAbove = 0,
+        public ?LineCounter $lines = null,
     ) {
     }
 
@@ -35,7 +34,7 @@ final readonly class ParseMessageAnchor
      */
     public function endLine(string $source): int
     {
-        return $this->linesAbove + substr_count($source, "\n", 0, $this->end) + 1;
+        return ($this->lines ?? new LineCounter($source))->lineOf($this->end);
     }
 
     public function plusEnding(string $source): string

@@ -57,11 +57,11 @@ final class ParseMessages
         Frame $frame,
         NodeType $kind,
         int $from,
-        int $linesAbove = 0,
+        ?LineCounter $lines = null,
     ): string {
         // The opener stands below the attribute lines the block took, and any comment line between them.
         $start = $frame->own >= 0 ? $frame->own : $frame->start;
-        $anchor = new ParseMessageAnchor($kind, $start, $frame->end, $frame->plusEnded, $linesAbove);
+        $anchor = new ParseMessageAnchor($kind, $start, $frame->end, $frame->plusEnded, $lines);
 
         return self::ofAnchor($code, $s, $anchor, $from);
     }

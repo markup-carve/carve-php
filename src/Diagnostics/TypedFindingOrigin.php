@@ -11,6 +11,8 @@ namespace MarkupCarve\Carve\Diagnostics;
  */
 final readonly class TypedFindingOrigin
 {
+    public LineCounter $lines;
+
     /**
      * @param string $source The text that parse read; messages and explicit ranges count in it.
      * @param int $delta Where that text starts in its file; ranges taken from a node move with the node (C2-N-069).
@@ -24,7 +26,8 @@ final readonly class TypedFindingOrigin
         public int $delta = 0,
         public ?string $file = null,
         public ?array $includedBy = null,
-        public int $linesAbove = 0,
+        int $linesAbove = 0,
     ) {
+        $this->lines = new LineCounter($source, $linesAbove);
     }
 }

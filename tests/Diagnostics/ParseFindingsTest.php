@@ -232,4 +232,15 @@ final class ParseFindingsTest extends TestCase
             $this->assertStringContainsString($ending, $report->diagnostics[0]->message);
         }
     }
+
+    public function testEachUnclosedBodyNamesItsOwnLine(): void
+    {
+        $source = "- a\n\n ```\n+\nx\n\n> ```\n\n- b\n\n %%%\n+\ny\n";
+        $lines = [];
+        foreach (Carve::parseWithDiagnostics($source)->diagnostics as $diagnostic) {
+            preg_match('/line (\d+)/', $diagnostic->message, $match);
+            $lines[] = $match[1] ?? '';
+        }
+        $this->assertSame(['4', '7', '12'], $lines);
+    }
 }

@@ -667,7 +667,7 @@ final class TypedFindings
                 $note->frame,
                 $node->type(),
                 $note->from,
-                $origin->linesAbove,
+                $origin->lines,
             ),
             $path,
             $note->range ?? $this->range($note, $origin),
