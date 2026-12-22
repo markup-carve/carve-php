@@ -288,6 +288,8 @@ trait CommandOperations
         $out,
         $err,
     ): array {
+        // The migration reads no option, so each one given is refused (C2-T-005).
+        Options::from($parsed['options'], []);
         try {
             $migrated = (new TreeMigration())->arrays($source);
         } catch (JsonException|CarveTreeError $error) {
@@ -593,7 +595,7 @@ trait CommandOperations
                 throw new CarveOptionError('allowLosses', json_encode($code) . ' is no loss code of an export');
             }
         }
-        Options::from(array_diff_key($options, ['allowLosses' => true]));
+        Options::from(array_diff_key($options, ['allowLosses' => true]), CliOptions::RENDER);
         // The export resolves with the heading ids of this parse (C2-H-022), as `render` does.
         $parseOptions = array_intersect_key($options, ['includes' => true, 'extensions' => true, 'headingIds' => true]);
         [$tree, $hasParseEntries] = self::exportInput($input, $parseOptions);
