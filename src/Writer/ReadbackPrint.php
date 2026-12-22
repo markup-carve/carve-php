@@ -8,6 +8,7 @@ use HashContext;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -208,8 +209,14 @@ final class ReadbackPrint
         // Generated nodes hold public properties only; the order names the ones equality keeps, so no other is read.
         $hasKey = isset($node->key);
 
-        return $this->orders[$node::class][(int)$hasKey][(int)$spanMarks]
-            ??= $this->fieldOrder($node->type()->value, array_keys(get_object_vars($node)), $hasKey, $spanMarks);
+        $hidesSource = $node instanceof InlineExtension && CoreSources::hidesSource($node);
+
+        return $this->orders[$node::class][$hidesSource ? 2 : (int)$hasKey][(int)$spanMarks] ??= $this->fieldOrder(
+            $node->type()->value,
+            array_diff(array_keys(get_object_vars($node)), $hidesSource ? ['source'] : []),
+            $hasKey,
+            $spanMarks,
+        );
     }
 
     /**

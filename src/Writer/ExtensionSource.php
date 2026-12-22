@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
@@ -102,6 +104,29 @@ final class ExtensionSource
         }
 
         return $result;
+    }
+
+    /**
+     * The core inline extension that the inline source `$text` of `$node` reads back as, null where its body is not the
+     * canonical one (C2-X-026).
+     */
+    public static function coreInline(InlineExtension $node, string $text, State $state): ?InlineExtension
+    {
+        $probe = self::withDefinitions($text, $state->labels, $state) . self::abbreviationsOf($text, $state->abbreviations);
+        $read = $state->compare->unpositioned($probe);
+        $claimed = self::onlyInline($state->compare->tree($read));
+        $source = (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->subtree($node)['source'] ?? null;
+        if ($claimed === null || !is_array($source) || !self::isClaimed($claimed, $source, $state->labels)) {
+            return null;
+        }
+        foreach ($read->children as $block) {
+            $core = $block instanceof Paragraph ? $block->children[0] ?? null : null;
+            if ($core instanceof InlineExtension) {
+                return $core;
+            }
+        }
+
+        return null;
     }
 
     /**

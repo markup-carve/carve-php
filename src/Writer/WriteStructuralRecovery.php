@@ -34,6 +34,16 @@ trait WriteStructuralRecovery
     private bool $hosted = false;
 
     /**
+     * Whether the tree in progress holds core extensions with a source record (`CoreSources`).
+     */
+    private bool $coreSources = false;
+
+    /**
+     * The matchers the write in progress registers, where its tree declares an extension.
+     */
+    private ?RegisteredMatchers $registeredMatchers = null;
+
+    /**
      * @var string The label of a collapsed reference that starts with a caret, bare or escaped.
      */
     private const CARET_LABEL = '/\[\\\\?\^[^\]]*\]\[\]/';
@@ -64,6 +74,9 @@ trait WriteStructuralRecovery
         $this->hosted = true;
         try {
             $tree = (new WriterInput())->node($tree);
+            $core = $tree instanceof Document ? $this->withCoreSources($tree, $options) : $tree;
+            $this->coreSources = $core !== $tree;
+            $tree = $core;
             if (!$tree instanceof Document || !(new UnhostedFields($this->nodeRead, false, []))->in($tree)) {
                 return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
             }
@@ -71,7 +84,33 @@ trait WriteStructuralRecovery
             return $this->writeWithoutUnhosted($tree, $layout, $options, $readsSupplied);
         } finally {
             $this->hosted = false;
+            $this->coreSources = false;
+            $this->registeredMatchers = null;
         }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array<string, DecodedValue> $options
+     */
+    private function withCoreSources(Document $tree, array $options): Document
+    {
+        // A tree declares each extension with a qualified name that it holds (C2-A-124).
+        if (($tree->extensions ?? []) === []) {
+            return $tree;
+        }
+        $state = new State([], false, false, $this->text, $this->compare);
+        $children = $this->nodeRead->childList($tree);
+        $this->collect($children, $state);
+        $state->rememberExtensionDefinitions($children);
+        $registered = array_filter(
+            is_array($options['extensions'] ?? null) ? $options['extensions'] : [],
+            static fn ($extension): bool => is_object($extension) || is_string($extension),
+        );
+
+        $this->registeredMatchers = new RegisteredMatchers($registered);
+
+        return (new CoreSources($this->nodeRead, $state, $this->registeredMatchers))->in($tree);
     }
 
     /**

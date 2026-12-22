@@ -238,6 +238,10 @@ trait InlineRules9
     {
         $name = $this->read->str($node, 'name');
         if (!str_contains($name, Position::QUALIFIED_NAME_SEPARATOR)) {
+            $source = $this->read->inlineSourceText($node);
+            if ($source !== null) {
+                return $source;
+            }
             $c->last = Atom::OPEN_CODE;
             $this->loseCommentBeforeCloser($node, $path, $c->bareBreaks);
 
