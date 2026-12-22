@@ -54,20 +54,10 @@ final class TypedTableFactory
     {
         $this->joinedRowRanges = [];
         $this->checkTable($frame);
-        $rows = [];
-        foreach ($frame->rows as $item) {
-            if ($item->isRow) {
-                $rows[] = $item;
-            }
-        }
         $headCount = TableBuilder::count($frame->attrs, 'header-rows');
         $footCount = TableBuilder::count($frame->attrs, 'footer-rows');
-        $spans = new TypedTableSpans();
-        $emptyBody = $footCount !== null
-            && (new TypedTableBodyPlan($frame->attrs, 0))->sections() === [];
-        $spans->configure($rows, $headCount, $footCount, $emptyBody);
+        $spans = (new TableJoin())->of($frame);
         $bodyPlan = new TypedTableBodyPlan($frame->attrs, $spans->footStart() - $spans->headRows());
-        $spans->prepare($rows, $bodyPlan->starts($spans->headRows()));
         [$groups, $width] = $this->groups($frame, $spans->headRows(), $spans->footStart(), $bodyPlan->sections());
         $columns = $this->columns($width, $frame->attrs, new TypedTableAlignment($groups));
         $bodyPlan->consume();
@@ -646,6 +636,9 @@ final class TypedTableFactory
                     $this->positions->local($node->pos->endOffset),
                 ) : null;
         $children[$last] = $prior->withValue($prior->value . $node->value)->withPos($position);
+        if ($position === null) {
+            $this->layout?->joinedText->join($children[$last], $prior, $node);
+        }
     }
 
     /**

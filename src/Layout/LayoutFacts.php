@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Layout;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Block\JoinedText;
 use WeakMap;
 
 /**
@@ -30,8 +31,11 @@ final class LayoutFacts
      */
     private WeakMap $unplaced;
 
+    public readonly JoinedText $joinedText;
+
     public function __construct()
     {
+        $this->joinedText = new JoinedText();
         $this->unplaced = new WeakMap();
     }
 

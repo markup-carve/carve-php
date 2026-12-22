@@ -259,6 +259,11 @@ final class Frame
      */
     public array $rows = [];
 
+    /**
+     * The resolved span marks of a pipe table, once its continuation rows joined their cells.
+     */
+    public ?TypedTableSpans $tableSpans = null;
+
     public int $n = 0;
 
     public int $depth = 0;

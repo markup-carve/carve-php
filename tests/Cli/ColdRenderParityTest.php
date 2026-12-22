@@ -29,11 +29,23 @@ final class ColdRenderParityTest extends TestCase
             'code spans' => ["`a``b` `` x ` y ``\n", "<p><code>a``b</code> <code> x ` y </code></p>\n"],
             'plus continuation' => [
                 " | a | b ^[fn]|\n+ c | d | \n",
-                "<table>\n  <tbody>\n    <tr><td>a c</td><td>b fn d</td></tr>\n  </tbody>\n</table>\n",
+                "<table>\n  <tbody>\n"
+                    . "    <tr><td>a c</td><td>b <a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a> d</td></tr>\n"
+                    . "  </tbody>\n</table>\n"
+                    . "<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    "
+                    . "<li id=\"fn1\">\n"
+                    . "      <p>fn<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n"
+                    . "    </li>\n  </ol>\n</section>\n",
             ],
             'compact plus continuation with inline footnote' => [
                 "| a^[n] | b |\n+c | d |\n",
-                "<table>\n  <tbody>\n    <tr><td>an c</td><td>b d</td></tr>\n  </tbody>\n</table>\n",
+                "<table>\n  <tbody>\n"
+                    . "    <tr><td>a<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a> c</td><td>b d</td></tr>\n"
+                    . "  </tbody>\n</table>\n"
+                    . "<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    "
+                    . "<li id=\"fn1\">\n"
+                    . "      <p>n<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n"
+                    . "    </li>\n  </ol>\n</section>\n",
             ],
             'unclosed fence' => ["```\n", "<pre><code></code></pre>\n"],
         ];
@@ -112,7 +124,13 @@ final class ColdRenderParityTest extends TestCase
         self::assertSame(0, Command::main(['render', $mainPath], $in, $out, $err));
         rewind($out);
         self::assertSame(
-            "<p>head</p>\n<table>\n  <tbody>\n    <tr><td>an c</td><td>b d</td></tr>\n  </tbody>\n</table>\n",
+            "<p>head</p>\n<table>\n  <tbody>\n"
+                . "    <tr><td>a<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a> c</td><td>b d</td></tr>\n"
+                . "  </tbody>\n</table>\n"
+                . "<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    "
+                . "<li id=\"fn1\">\n"
+                . "      <p>n<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n"
+                . "    </li>\n  </ol>\n</section>\n",
             stream_get_contents($out),
         );
     }
