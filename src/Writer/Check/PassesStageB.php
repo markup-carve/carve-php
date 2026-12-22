@@ -33,6 +33,10 @@ trait PassesStageB
         if ($w->lines === [] || !$this->withinBudget($group)) {
             return;
         }
+        if ($first && str_starts_with($w->lines[0], "\u{FEFF}")) {
+            $w->blankFirst = true;
+            $first = false;
+        }
         $unformed = $this->stageBCompare($document, $group, $first);
         $bare = $this->bareWithForms($document, $group, $first, $unformed);
         if ($bare === null) {
@@ -192,10 +196,6 @@ trait PassesStageB
     {
         if (($group[0]->kind ?? null) !== NodeType::Paragraph) {
             return false;
-        }
-        // A literal leading BOM would become the source signature unless a blank line stands before it.
-        if (str_starts_with($this->w->lines[0] ?? '', "\u{FEFF}")) {
-            return true;
         }
         if (($this->w->parsed?->children()[0]->kind ?? null) === NodeType::Paragraph || count($this->w->lossLog) !== $lossStart) {
             return false;

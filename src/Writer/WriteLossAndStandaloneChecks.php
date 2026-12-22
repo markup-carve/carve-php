@@ -249,6 +249,21 @@ trait WriteLossAndStandaloneChecks
         bool $risk,
     ): ?WriteResult {
         if ($result->diagnostics !== [] && ($this->lossTarget === null || $this->lossTarget[0] !== $tree)) {
+            if ($layout?->source === null || !$this->recoverableLoss($result)) {
+                return $result;
+            }
+            $previous = $this->authoredGroupForm;
+            try {
+                $losses = [];
+                [$candidate, , $refused, $authored] = $this->passesRepair($tree, $layout, $options, $losses, recoverGroups: true);
+            } finally {
+                $this->authoredGroupForm = $previous;
+            }
+            $form = $authored ?? $candidate;
+            if (!$refused && $this->readsBack($form, $this->trimmedPrint($tree, $layout, $options), $options)) {
+                return new WriteResult($form, []);
+            }
+
             return $result;
         }
         $alone = $risk && $groups !== null ? $this->checkedAlone($tree, $layout, $options, $result->source, $groups) : null;
@@ -257,6 +272,24 @@ trait WriteLossAndStandaloneChecks
         }
 
         return $this->checkedGroups($tree, $layout, $options, $result->source, $groups, $parsed, $risk);
+    }
+
+    /**
+     * C2-W-088 checks the whole group before accepting a loss from an isolated leaf.
+     * Keep the local finding if a group refused repair or the restored source changes the tree.
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $local
+     */
+    private function recoverableLoss(WriteResult $local): bool
+    {
+        // A node-level loss can depend on the block around it. Keep a direct value refusal.
+        foreach ($local->diagnostics as $loss) {
+            if (str_ends_with($loss->path ?? '', '/value')) {
+                return false;
+            }
+        }
+
+        return array_diff($local->codes(), ['field-unspellable', 'structure-unspellable']) === [];
     }
 
     /**

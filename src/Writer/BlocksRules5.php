@@ -226,7 +226,9 @@ trait BlocksRules5
     {
         $this->attributeLine($node, $path, $prefix);
         $children = $this->w->read->childList($node);
-        if ($this->w->entry($path)?->fenced === true) {
+        $fenced = $this->w->entry($path)?->fenced === true;
+        $this->fencedQuotes[spl_object_id($node)] = $fenced;
+        if ($fenced) {
             $this->fenced($node, $path, $prefix, ' >', false, fn () => $this->blocks($children, $path . '/children', $prefix));
         } elseif ($children === []) {
             $this->w->emit($prefix, Shape::QUOTE);
