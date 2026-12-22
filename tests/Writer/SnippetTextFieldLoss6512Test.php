@@ -27,12 +27,12 @@ final class SnippetTextFieldLoss6512Test extends TestCase
 
             self::assertCount(1, $written->diagnostics);
             self::assertSame('field-unspellable', $written->diagnostics[0]->code->value);
-            $path = $nested ? '/children/0/children/0/children/0/value' : '/children/0/children/0/value';
+            $path = $nested ? '/children/0/children/0/children/0/attrs' : '/children/0/children/0/attrs';
             self::assertSame($path, $written->diagnostics[0]->path);
         }
     }
 
-    public function testAnEmptyTextThatDisappearsKeepsTheStructuralLoss(): void
+    public function testAnEmptyTextLosesItsDirectionAlone(): void
     {
         $tree = Carve::decodeTree(json_encode([
             'astVersion' => '3.0',
@@ -54,7 +54,7 @@ final class SnippetTextFieldLoss6512Test extends TestCase
 
         self::assertSame('{$x}: z' . "\n\n" . '{{ $x }}' . "\n", $written->source);
         self::assertCount(1, $written->diagnostics);
-        self::assertSame('structure-unspellable', $written->diagnostics[0]->code->value);
-        self::assertSame('/children/0', $written->diagnostics[0]->path);
+        self::assertSame('field-unspellable', $written->diagnostics[0]->code->value);
+        self::assertSame('/children/0/children/0/dir', $written->diagnostics[0]->path);
     }
 }

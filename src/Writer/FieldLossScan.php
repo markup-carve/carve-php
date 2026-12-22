@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Json\TreeDepth;
 
@@ -104,7 +106,7 @@ final class FieldLossScan
                 $this->lose($type, $field);
             }
         }
-        if (isset($node->dir) && !(isset(Inline::NO_HOSTS[$type]) && (isset($node->attrs) || isset($node->lang)))) {
+        if (isset($node->dir) && !$this->hasOtherReport($node, $type)) {
             $this->lose($type, 'dir');
         }
         $depth = count($this->steps);
@@ -124,6 +126,15 @@ final class FieldLossScan
             }
         }
         unset($this->steps[$depth]);
+    }
+
+    /**
+     * Whether `UnhostedFields` or the first lost field of an atom reports the node.
+     */
+    private function hasOtherReport(Node $node, string $type): bool
+    {
+        return $node instanceof Text || $node instanceof NonBreakingSpace
+            || (isset(Inline::NO_HOSTS[$type]) && (isset($node->attrs) || isset($node->lang)));
     }
 
     private function path(): string
