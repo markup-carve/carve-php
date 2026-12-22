@@ -256,7 +256,9 @@ final class CodeGroup
             return null;
         }
 
-        return $node->attrs === null ? $code : $code->withAttrs($node->attrs);
+        $code = $node->attrs === null ? $code : $code->withAttrs($node->attrs);
+
+        return $node->lang === null ? $code : $code->withLang($node->lang);
     }
 
     /**

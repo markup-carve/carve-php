@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
@@ -125,7 +126,7 @@ final class ExtensionSource
         if ($claimed === null || !self::isClaimed($claimed, $source, $keys)) {
             return false;
         }
-        if ($extensions === []) {
+        if (!self::owned($node, $extensions)) {
             return true;
         }
         $state?->chargeRepair($path, 'extension-registered', $probe);
@@ -368,7 +369,27 @@ final class ExtensionSource
     }
 
     /**
-     * The node without the attributes, which the writer spells apart from the source form (C2-X-027).
+     * C2-X-049: only a writer with the matcher of the node's extension can test its source by the transform.
+     *
+     * @param array<string, mixed> $node
+     * @param array<mixed> $extensions
+     *
+     * @return bool
+     */
+    private static function owned(array $node, array $extensions): bool
+    {
+        $name = self::str($node, 'name');
+        foreach ($extensions as $extension) {
+            if ($extension instanceof ExtensionDefinition && $extension->name === $name && $extension->matcher !== null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The node without the attributes and the language, which the writer spells apart from the source form (C2-X-027).
      *
      * @param array<mixed> $node
      *
@@ -376,7 +397,7 @@ final class ExtensionSource
      */
     private static function bare(array $node): array
     {
-        unset($node['attrs']);
+        unset($node['attrs'], $node['lang']);
         $fallback = $node['fallback'] ?? null;
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         if (

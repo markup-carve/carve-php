@@ -51,7 +51,7 @@ final readonly class FenceExtension
         return new BlockExtension(
             [],
             $this->name,
-            [$fence->withAttrs(null)],
+            [$fence->withAttrs(null)->withLang(null)],
             '1',
             props: $this->language ? new JsonValue(json_encode(['language' => $claim->name], self::JSON)) : null,
             payload: [new BlockExtensionPayloadItem($this->format, new JsonValue(json_encode($fence->value, self::JSON)))],

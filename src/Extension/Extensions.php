@@ -443,6 +443,9 @@ final class Extensions
         $attrs = $own instanceof Attrs ? clone $own : new Attrs();
         $attrs->classes = ['ext-' . PlainText::str($node->f['name'] ?? ''), ...$attrs->classes];
         $span->f['attrs'] = $attrs;
+        if (isset($node->f['lang'])) {
+            $span->f['lang'] = $node->f['lang'];
+        }
         $span->start = $node->start;
         $span->end = $node->end;
 
@@ -690,6 +693,10 @@ final class Extensions
         $attrs = $claim->form === BlockExtensionForm::Div ? self::remainingAttrs($claimed) : $claimed->attrs();
         if ($attrs instanceof Attrs) {
             $node->f['attrs'] = $attrs;
+        }
+        if (isset($claimed->f['lang'])) {
+            // C2-I-029, C2-X-024: the language is a part of the attribute block too.
+            $node->f['lang'] = $claimed->f['lang'];
         }
         $node->start = $claimed->start;
         $node->end = $claimed->end;

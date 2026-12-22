@@ -25,7 +25,6 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\TaskName;
-use MarkupCarve\Carve\Lint\Support;
 
 /**
  * The `<li>` and checkbox of a task item, named by its text (C2-H-032, C2-H-033, C2-H-174).
@@ -114,13 +113,13 @@ final class TypedTaskItems
             $title = $node instanceof Admonition || $node instanceof Div || $node instanceof Directive || $node instanceof CodeBlock
                 ? $node->title : null;
             if ($title !== null) {
-                $text = Support::trim($this->inline->plain->of($title));
+                $text = TaskName::trim($this->inline->plain->of($title));
                 if ($text !== '') {
                     $parts[] = $text;
                 }
             }
             if ($node instanceof SnippetUse && $node->mode === SnippetMode::Block) {
-                $text = Support::trim($this->text($node));
+                $text = TaskName::trim($this->text($node));
                 if ($text !== '') {
                     $parts[] = $text;
                 }
@@ -136,7 +135,7 @@ final class TypedTaskItems
                 default => null,
             };
             if ($inlines !== null) {
-                $text = Support::trim($this->inline->plain->of($inlines));
+                $text = TaskName::trim($this->inline->plain->of($inlines));
                 if ($text !== '') {
                     $parts[] = $text;
                 }
