@@ -69,7 +69,8 @@ final class PlusAttachFix
         }
         $feed = strpos($source, "\n", $end);
         $texts[] = $feed === false ? '' : substr($source, $feed + 1, 1);
-        $out = '';
+        // C2-B-256: the closer of a body the plus ends stands on its own line above the blank one.
+        $out = $event->closer === '' ? '' : $prefix . $event->closer . $breaks[0];
         foreach ($breaks as $k => $break) {
             $out .= ($literal[$k] ? $texts[$k] : $this->escaped($texts[$k], $texts[$k + 1])) . $break;
         }

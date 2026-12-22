@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Diagnostics\LineCounter;
 use MarkupCarve\Carve\Diagnostics\ParseMessages;
 use MarkupCarve\Carve\Layout\SourceLines;
 use MarkupCarve\Carve\Node;
@@ -54,11 +55,15 @@ final class TreeSink implements Sink
         Frame::FRONTMATTER => 'unclosed-frontmatter',
     ];
 
+    private readonly LineCounter $lines;
+
     /**
      * @param string $s
+     * @param int $linesAbove The lines of the file above the source, for a selection of an included file.
      */
-    public function __construct(private string $s)
+    public function __construct(private string $s, int $linesAbove = 0)
     {
+        $this->lines = new LineCounter($s, $linesAbove);
         $this->findings = new Findings();
         $this->nodes = new NodeFactory($s);
     }
@@ -109,7 +114,8 @@ final class TreeSink implements Sink
         $this->note($frame, $node);
         if (!$frame->closed && isset(self::UNCLOSED[$frame->kind])) {
             $code = self::UNCLOSED[$frame->kind];
-            $this->findings->add($code, $node, message: ParseMessages::of($code, $this->s, $node, -1));
+            $message = ParseMessages::ofFrame($code, $this->s, $frame, NodeType::from($node->type), -1, $this->lines);
+            $this->findings->add($code, $node, message: $message);
         }
         if ($frame->kind === Frame::LINE_BLOCK) {
             $this->unclosedLineBlockComments($frame, $node);

@@ -45,6 +45,11 @@ final class PlusEvent
     public string $prefix = '';
 
     /**
+     * The closer of the open body the plus ends (C2-B-256), or ''.
+     */
+    public string $closer = '';
+
+    /**
      * Start and end offsets of the region lines that follow the plus line, the merged first line included.
      *
      * @var array<int, array{0: int, 1: int}>

@@ -219,7 +219,8 @@ final class TypedExpander
 
             return;
         }
-        $inner = $site->inner($file->id, $this->siteOf($builder, $site), $selected, $offset + $file->bom);
+        $linesAbove = substr_count($file->content, "\n", 0, $offset);
+        $inner = $site->inner($file->id, $this->siteOf($builder, $site), $selected, $offset + $file->bom, $linesAbove);
         $expansion = new TypedExpansion($file->id, $inner->scope, $inner->origin);
         if ($table) {
             $this->table($builder, $node, $file, $offset, $offset + strlen($selected), $site, $inner, $expansion);

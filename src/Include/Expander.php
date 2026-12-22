@@ -48,7 +48,7 @@ final class Expander
      * @param \MarkupCarve\Carve\EngineOptions $options
      * @param \MarkupCarve\Carve\Diagnostics\Findings $findings
      * @param \Closure(string, array<string, string>, bool, \MarkupCarve\Carve\Writer\ReadbackScope|null,
-     *     array<string, true>, \MarkupCarve\Carve\Inline\InlineTally): array{0: \MarkupCarve\Carve\Node,
+     *     array<string, true>, \MarkupCarve\Carve\Inline\InlineTally, int=): array{0: \MarkupCarve\Carve\Node,
      *     1: \MarkupCarve\Carve\Diagnostics\Findings} $parse
      * @param \MarkupCarve\Carve\Inline\InlineTally $tally What the inline pass of each included file read.
      * @param \MarkupCarve\Carve\Include\IncludeReplay|null $replay
@@ -290,7 +290,8 @@ final class Expander
             $inherited = self::ownAbbreviations($whole) + $inherited;
             $inheritedLinks = self::ownLinkKeys($whole) + $inheritedLinks;
         }
-        [$document, $notes] = ($this->parse)($selected, $inherited, $offset === 0, null, $inheritedLinks, $this->tally);
+        $linesAbove = substr_count($content, "\n", 0, $offset);
+        [$document, $notes] = ($this->parse)($selected, $inherited, $offset === 0, null, $inheritedLinks, $this->tally, $linesAbove);
         $this->abbreviations[$id] = self::ownAbbreviations($document) + $inherited;
         $this->linkKeys[$id] = self::ownLinkKeys($document) + $inheritedLinks;
         $this->findings->merge($notes, $id);

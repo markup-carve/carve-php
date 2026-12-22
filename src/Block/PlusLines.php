@@ -110,6 +110,7 @@ trait PlusLines
         $this->plus = null;
         $event = new PlusEvent(false, $p->ls, $p->le, $p->at);
         $this->plusEvents[] = $event;
+        $this->endLeftBody($p->host, $event);
         // C2-B-245: the plus reads as a blank line in its host, inside an open fence or comment body too.
         $leaf = $this->leaf;
         if ($leaf !== null && isset(self::OPAQUE[$leaf->kind])) {
@@ -124,6 +125,25 @@ trait PlusLines
         }
 
         return false;
+    }
+
+    /**
+     * C2-B-256: a plus ends the open code fence or comment block that opened left of its item's content column. Read on,
+     * each line of the body would hold prefix spaces that no source byte holds.
+     */
+    private function endLeftBody(int $host, PlusEvent $event): void
+    {
+        $body = $this->leaf;
+        $item = $this->stack[$host];
+        if (
+            $body === null || ($body->kind !== Frame::CODE && $body->kind !== Frame::COMMENT_BLOCK)
+            || $item->kind !== Frame::ITEM || $body->openCol >= $item->contentCol
+        ) {
+            return;
+        }
+        $body->plusEnded = true;
+        $event->closer = str_repeat($body->kind === Frame::CODE ? '`' : '%', $body->level);
+        $this->closeLeaf();
     }
 
     /**

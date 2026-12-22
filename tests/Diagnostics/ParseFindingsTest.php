@@ -141,6 +141,22 @@ final class ParseFindingsTest extends TestCase
                 "%%%\nx", 'The %%% comment fence opened here has no closing fence and hides everything to the end '
                 . 'of its container (or: the document). Add a closing %%% where the comment should stop.',
             ],
+            'unclosed-code-fence ended by a plus' => [
+                "- a\n\n ```\n y\n+\nx\n", 'The ``` fence opened here has no closing fence; a continuation marker on line 5 '
+                . 'ends it. Add a closing ``` where the code should stop.',
+            ],
+            'unclosed-comment-fence ended by a plus' => [
+                "- a\n\n %%%\n+\nx\n", 'The %%% comment fence opened here has no closing fence; a continuation marker on line 4 '
+                . 'ends it. Add a closing %%% where the comment should stop.',
+            ],
+            'unclosed-comment-fence below its attributes and a comment line' => [
+                "{.a}\n%% k\n%%%%\nx", 'The %%%% comment fence opened here has no closing fence and hides everything to the end '
+                . 'of its container (or: the document). Add a closing %%%% where the comment should stop.',
+            ],
+            'unclosed-code-fence above a refused plus' => [
+                "- a\n\n ```\n y\n+\n\nx\n", 'The ``` fence opened here has no closing fence; it ends at the end of its '
+                . 'container on line 4. Add a closing ``` where the code should stop.',
+            ],
             'unclosed-container-fence' => [
                 "::: |\na", 'This 3-colon line block has no closer; it runs to the end of its container. '
                 . 'Add a bare fence of 3 colons to close it.',
@@ -181,5 +197,50 @@ final class ParseFindingsTest extends TestCase
         foreach ($found as $text) {
             $this->assertStringNotContainsString('${', $text);
         }
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string, 2: string}>
+     */
+    public static function selections(): array
+    {
+        return [
+            'plus' => ["intro\n- a\n\n %%%\n+\nx\n", '{{ b @lines:2-6 }}', '; a continuation marker on line 5 ends it.'],
+            'plus, attributes and a comment line' => [
+                "intro\n- a\n\n {.a}\n %% k\n %%%%\n+\nx\n", '{{ b @lines:2-8 }}',
+                'The %%%% comment fence opened here has no closing fence; a continuation marker on line 7 ends it.',
+            ],
+            'container' => ["intro\n> ```\n> y\n\nx\n", '{{ b @lines:2-5 }}', '; it ends at the end of its container on line 3.'],
+        ];
+    }
+
+    #[DataProvider('selections')]
+    public function testUnclosedBodyInASelectionCountsLinesInItsFile(string $file, string $source, string $ending): void
+    {
+        $resolver = static fn (): array => ['text' => $file, 'id' => 'b'];
+        $options = ['includes' => ['resolver' => $resolver]];
+        // A list table is rendered from the engine tree.
+        $engine = ['extensions' => ['carve.listTable'], 'social' => ['resolveMention' => static fn (): ?string => null]];
+        $reports = [
+            Carve::renderWithDiagnostics($source, Opts::of($options)),
+            Carve::renderWithDiagnostics($source, Opts::of($options + $engine)),
+            Carve::parseWithDiagnostics($source, Opts::of($options)),
+            Carve::parseWithDiagnostics($source, Opts::of($options), positions: false),
+        ];
+        foreach ($reports as $report) {
+            $this->assertCount(1, $report->diagnostics);
+            $this->assertStringContainsString($ending, $report->diagnostics[0]->message);
+        }
+    }
+
+    public function testEachUnclosedBodyNamesItsOwnLine(): void
+    {
+        $source = "- a\n\n ```\n+\nx\n\n> ```\n\n- b\n\n %%%\n+\ny\n";
+        $lines = [];
+        foreach (Carve::parseWithDiagnostics($source)->diagnostics as $diagnostic) {
+            preg_match('/line (\d+)/', $diagnostic->message, $match);
+            $lines[] = $match[1] ?? '';
+        }
+        $this->assertSame(['4', '7', '12'], $lines);
     }
 }

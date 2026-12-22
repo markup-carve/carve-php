@@ -51,9 +51,17 @@ final class ParseMessages
         return self::ofAnchor($code, $s, $anchor, $from);
     }
 
-    public static function ofFrame(string $code, string $s, Frame $frame, NodeType $kind, int $from): string
-    {
-        $anchor = new ParseMessageAnchor($kind, $frame->start, $frame->end);
+    public static function ofFrame(
+        string $code,
+        string $s,
+        Frame $frame,
+        NodeType $kind,
+        int $from,
+        ?LineCounter $lines = null,
+    ): string {
+        // The opener stands below the attribute lines the block took, and any comment line between them.
+        $start = $frame->own >= 0 ? $frame->own : $frame->start;
+        $anchor = new ParseMessageAnchor($kind, $start, $frame->end, $frame->plusEnded, $lines);
 
         return self::ofAnchor($code, $s, $anchor, $from);
     }
@@ -134,15 +142,24 @@ final class ParseMessages
 
     private static function unclosedCode(string $s, ParseMessageAnchor $node, int $start): string
     {
-        $ending = self::toEnd($s, $node) ? 'it runs to the end of the document'
-            : 'it ends at the end of its container on line ' . (substr_count($s, "\n", 0, $node->end) + 1);
+        $ending = match (true) {
+            $node->plusEnded => $node->plusEnding($s),
+            self::toEnd($s, $node) => 'it runs to the end of the document',
+            default => 'it ends at the end of its container on line ' . $node->endLine($s),
+        };
 
         return Message::fill('unclosed-code-fence', ['marker' => self::run($s, $start), 'ending' => $ending]);
     }
 
     private static function unclosedComment(string $s, ParseMessageAnchor $node, int $start): string
     {
-        return Message::fill('unclosed-comment-fence', ['opener' => self::run($s, $start)]);
+        $run = self::run($s, $start);
+        if ($node->plusEnded) {
+            return "The {$run} comment fence opened here has no closing fence; " . $node->plusEnding($s)
+                . ". Add a closing {$run} where the comment should stop.";
+        }
+
+        return Message::fill('unclosed-comment-fence', ['opener' => $run]);
     }
 
     private static function unclosedContainer(string $s, ParseMessageAnchor $node, int $start): string

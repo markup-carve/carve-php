@@ -227,6 +227,11 @@ final class Frame
     public bool $closed = false;
 
     /**
+     * C2-B-256: a plus on the next line ended the unclosed body.
+     */
+    public bool $plusEnded = false;
+
+    /**
      * The parse findings of the block (C2-B-105, C2-B-122, C2-B-181): the code and the offset its message starts from.
      *
      * @var array<array{0: string, 1: int}>

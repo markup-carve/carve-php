@@ -13,7 +13,32 @@ use MarkupCarve\Carve\Ast\NodeType;
  */
 final readonly class ParseMessageAnchor
 {
-    public function __construct(public NodeType $kind, public int $start, public int $end)
+    /**
+     * @param \MarkupCarve\Carve\Ast\NodeType $kind
+     * @param int $start
+     * @param int $end
+     * @param bool $plusEnded A plus on the next line ended the block (C2-B-256).
+     * @param \MarkupCarve\Carve\Diagnostics\LineCounter|null $lines The lines of the source, shared by its findings.
+     */
+    public function __construct(
+        public NodeType $kind,
+        public int $start,
+        public int $end,
+        public bool $plusEnded = false,
+        public ?LineCounter $lines = null,
+    ) {
+    }
+
+    /**
+     * The 1-based line the block ends on, counted in its own file.
+     */
+    public function endLine(string $source): int
     {
+        return ($this->lines ?? new LineCounter($source))->lineOf($this->end);
+    }
+
+    public function plusEnding(string $source): string
+    {
+        return 'a continuation marker on line ' . ($this->endLine($source) + 1) . ' ends it';
     }
 }
