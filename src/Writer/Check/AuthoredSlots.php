@@ -99,7 +99,7 @@ final class AuthoredSlots
     {
         $this->lazy[$path] = true;
 
-        return $this->withLazyLines($lines, $this->starts);
+        return $this->withLazyLinesOf($path, $lines);
     }
 
     /**
@@ -114,15 +114,28 @@ final class AuthoredSlots
     {
         $this->starts = $starts;
         foreach (array_keys($this->lazy) as $path) {
-            $start = $starts[substr($path, 0, -strlen('/children'))] ?? null;
-            if ($start === null) {
-                continue;
-            }
-            foreach (explode("\n", $this->content[$path]) as $at => $content) {
-                $raw = rtrim($this->authoredLines[$path][$at] ?? '', " \t");
-                if ($at > 0 && isset($lines[$start + $at]) && $this->lessIndented($raw, $lines[$start + $at], $content)) {
-                    $lines[$start + $at] = $raw;
-                }
+            $lines = $this->withLazyLinesOf($path, $lines);
+        }
+
+        return $lines;
+    }
+
+    /**
+     * @param string $path
+     * @param list<string> $lines
+     *
+     * @return list<string>
+     */
+    private function withLazyLinesOf(string $path, array $lines): array
+    {
+        $start = $this->starts[substr($path, 0, -strlen('/children'))] ?? null;
+        if ($start === null) {
+            return $lines;
+        }
+        foreach (explode("\n", $this->content[$path]) as $at => $content) {
+            $raw = rtrim($this->authoredLines[$path][$at] ?? '', " \t");
+            if ($at > 0 && isset($lines[$start + $at]) && $this->lessIndented($raw, $lines[$start + $at], $content)) {
+                $lines[$start + $at] = $raw;
             }
         }
 
