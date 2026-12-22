@@ -142,6 +142,9 @@ final class PairForm
                 continue;
             }
             $value = $child->value ?? '';
+            if ($value === '') {
+                continue;
+            }
             $last = strlen($value) - 1;
             for ($at = strpos($value, $mark, 1); $at !== false && $at < $last; $at = strpos($value, $mark, $at + 1)) {
                 if ($this->isWordCharacter($this->before($value, $at)) && $this->isWordCharacter($this->after($value, $at + 1))) {
@@ -240,6 +243,9 @@ final class PairForm
                 continue;
             }
             $value = $child->value ?? '';
+            if ($value === '') {
+                continue;
+            }
             $next = $children[$index + 1] ?? null;
             // A mark split from the smart punctuation behind it can pair in the bare form.
             if ($next?->kind === NodeType::SmartPunctuation && str_ends_with($value, $mark)) {
