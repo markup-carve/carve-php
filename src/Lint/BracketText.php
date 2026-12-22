@@ -94,13 +94,15 @@ final class BracketText
     }
 
     /**
-     * The source with spaces for the quote marks behind its line breaks, which are no part of the content.
+     * The source with spaces for what is no part of the content: the quote marks behind a line break and the carriage
+     * return before it.
      *
      * @param string $source
      * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
      */
     private function withoutMarks(string $source, array $nodes): string
     {
+        $source = str_replace("\r\n", " \n", $source);
         if ($nodes === [] || preg_match('/\n[ \t]*+>/', $source) !== 1) {
             return $source;
         }

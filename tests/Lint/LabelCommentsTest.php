@@ -123,6 +123,7 @@ final class LabelCommentsTest extends TestCase
             // An extension may start behind the atom, and it takes no label.
             ["^[a [^k %% b] {% x\nz %}:s[a][a[b]]", 7],
             ["^[a [^k %% b]{% x\nz %}:s[a][a[b]]", 7],
+            ["^[a [^\r\n][^k [x %% b]]", 15],
         ];
         foreach ($cases as $case) {
             yield $case[0] => $case;
@@ -206,7 +207,13 @@ final class LabelCommentsTest extends TestCase
             "^[a [^n x][][k\nz %% b]]",
             // The pair opens before the atom and takes a label behind it.
             "^[a [u [^k %% b] {% x\nz %} c][a[b]]",
+            "^[a [u [^k %% b] {% x\nz %} c\nd\n][a[b]]",
+            "^[a [u [^k %% b] {% x\nz %} c][a[b]]" . str_repeat(' word', 100),
             "^[a [^k %% b] x{% x\nz %}:s[a][a[b]]",
+            // A label that wraps and holds only space is none (C2-I-079), so its brackets take the next one.
+            "^[a [^k %% b] [q][\n][a[b]]",
+            // The second comment takes the braces that look like an atom.
+            "^[a [^k %% b] {% x\nz %} y %% {%\nc ] %}",
         ];
         foreach ($sources as $source) {
             yield $source => [$source];
@@ -225,6 +232,7 @@ final class LabelCommentsTest extends TestCase
     public static function longLines(): iterable
     {
         yield 'closers' => ['^[hi] ' . str_repeat(']', 200000)];
+        yield 'closers in a code span and a label that wraps' => ['`' . str_repeat(']', 550000) . "` ^[a [^k %% b] [q][a\nz]]\n\n"];
         yield 'note openers' => ['^[hi] ' . str_repeat('^[', 200000)];
     }
 

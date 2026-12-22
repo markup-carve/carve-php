@@ -56,10 +56,14 @@ final class SourceMarks
     public function labelClose(int $from): ?int
     {
         if ($this->closes === null) {
-            preg_match_all('/\\\\.(*SKIP)(*FAIL)|\]/s', $this->source, $closes, PREG_OFFSET_CAPTURE);
-            preg_match_all('/(?:[ \t\n]|\xC2\xA0)%%/', $this->source, $comments, PREG_OFFSET_CAPTURE);
-            $this->closes = array_column($closes[0], 1);
-            $this->comments = array_column($comments[0], 1);
+            $this->closes = [];
+            for ($at = LabelEnds::nextClose($this->source, 0); $at !== null; $at = LabelEnds::nextClose($this->source, $at + 1)) {
+                $this->closes[] = $at;
+            }
+            $this->comments = array_values(array_filter(
+                $this->placesOf('%%'),
+                fn (int $at): bool => preg_match('/\G(?<=[ \t\n]|\xC2\xA0)/', $this->source, $match, 0, $at) === 1,
+            ));
         }
         $at = $this->next($this->closes, $from);
         $comment = $this->next($this->comments, $from);
@@ -72,10 +76,33 @@ final class SourceMarks
      */
     private function atomPlaces(): array
     {
+        $places = ['%}' => $this->placesOf('%}'), '#}' => $this->placesOf('#}'), self::COMMENT_LINE => []];
+        $at = strpos($this->source, '`');
+        while ($at !== false) {
+            $run = strspn($this->source, '`', $at);
+            $places[str_repeat('`', $run)][] = $at;
+            $at = strpos($this->source, '`', $at + $run);
+        }
+        $line = 0;
+        while ($line !== false) {
+            $line += strspn($this->source, " \t>\n", $line);
+            if (substr_compare($this->source, '%%', $line, 2) === 0) {
+                $places[self::COMMENT_LINE][] = $line;
+            }
+            $line = strpos($this->source, "\n", $line);
+        }
+
+        return $places;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function placesOf(string $mark): array
+    {
         $places = [];
-        preg_match_all('/`+|[%#]\}|^[ \t>]*%%/m', $this->source, $found, PREG_OFFSET_CAPTURE);
-        foreach ($found[0] as [$text, $at]) {
-            $places[str_ends_with($text, '%%') ? self::COMMENT_LINE : $text][] = $at;
+        for ($at = strpos($this->source, $mark); $at !== false; $at = strpos($this->source, $mark, $at + 1)) {
+            $places[] = $at;
         }
 
         return $places;

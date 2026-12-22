@@ -39,14 +39,6 @@ final class OpenBrackets
     private const OPENS_OTHER = self::NAME_CHARS . '^]';
 
     /**
-     * What opens each kind on the stack; a held caret is text. A note that may be text is no note for the brackets in it,
-     * and an extension bracket takes no label either.
-     *
-     * @var array<string, string>
-     */
-    private const SPELLINGS = ['N' => ' :s[', 'X' => ' :s[', 'P' => '[', 'H' => '['];
-
-    /**
      * The last `]` that closed an ordinary pair.
      */
     private int $pairEnd = -2;
@@ -199,16 +191,11 @@ final class OpenBrackets
     }
 
     /**
-     * Source that opens the same brackets as those from one place of the stack to another.
+     * The values of the kinds from one place of the stack to another, one byte each.
      */
-    public function spelling(int $from, int $to): string
+    public function kinds(int $from, int $to): string
     {
-        $spellings = self::SPELLINGS;
-        if ($this->reading === CaretReading::InNote) {
-            $spellings[BracketKind::Note->value] = '^[';
-        }
-
-        return strtr(substr($this->open, $from, $to - $from), $spellings);
+        return substr($this->open, $from, $to - $from);
     }
 
     /**

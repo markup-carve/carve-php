@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Carve;
 
 /**
@@ -28,12 +30,19 @@ final class HiddenText
     private const ATOMS = ['code', 'math', 'literal_inline', 'raw_inline', 'comment', 'critic_comment'];
 
     /**
-     * The longest rest of a line that is read again for each comment, with the kinds of the brackets open before it. A
-     * longer one is read once, with the count of the brackets only.
+     * How often the text behind the atoms is read again, as a multiple of the content, with the kinds of the brackets open
+     * before it. After that each line is read once, with the count of the brackets only.
      *
      * @var int
      */
-    private const LONGEST_REREAD = 256;
+    private const REREADS = 4;
+
+    /**
+     * The brackets whose kinds are kept beyond those the comment can close.
+     *
+     * @var int
+     */
+    private const KINDS = 256;
 
     private readonly string $source;
 
@@ -55,6 +64,11 @@ final class HiddenText
     private readonly SourceMarks $marks;
 
     /**
+     * How many bytes may still be read again.
+     */
+    private int $left;
+
+    /**
      * @param \MarkupCarve\Carve\Lint\BracketText $part
      * @param \MarkupCarve\Carve\Lint\CaretReading $reading
      */
@@ -62,6 +76,7 @@ final class HiddenText
     {
         $this->source = $part->source;
         $this->marks = new SourceMarks($part->source);
+        $this->left = self::REREADS * strlen($part->source);
     }
 
     /**
@@ -76,53 +91,69 @@ final class HiddenText
     {
         // With the percent signs changed no comment starts in the text.
         $text = str_replace('%%', 'xx', substr($this->source, $from, $end - $from));
-        // The text closes no more brackets than it has `]`, so only that many are read before it. Their kinds count only
-        // where a node or a label may start.
         $note = $mark->note ?? 0;
-        $first = $this->isPlain($text) ? $mark->depth : max($note, $mark->depth - substr_count($text, ']'));
-        $read = $this->read($text, $end, 'x ' . $brackets->spelling($first, $mark->depth) . '.');
-        $needed = $first - $note + $read->before;
-        if ($read->next === $end) {
-            return $read->closers($this->behindComments()[$end] ?? 0) >= $needed;
+        if ($this->isPlain($text)) {
+            return $this->closersIn($text) + ($this->behindComments()[$end] ?? 0) >= $mark->depth - $note;
+        }
+        $first = max($note, $mark->depth - strlen($text) - self::KINDS);
+        $outer = new OuterBrackets($first - $note, $brackets->kinds($first, $mark->depth));
+        $part = $this->readBehind($outer, $text, $end, '.');
+        while (!$outer->isClosed()) {
+            if ($part->next === $end && isset($this->behindComments()[$end])) {
+                return $this->behindComments()[$end] >= $outer->count();
+            }
+            $start = $part->next === $end ? $end + 1 : $part->next;
+            if ($start >= strlen($this->source)) {
+                return false;
+            }
+            $end = $this->lineEnd($start);
+            $this->left -= $end - $start;
+            if ($this->left < 0) {
+                return $this->behindAtom($start, $part->bars) >= $outer->count();
+            }
+            $part = $this->readBehind($outer, substr($this->source, $start, $end - $start), $end, $this->glue($start, $part->bars));
         }
 
-        if ($read->closed >= $needed) {
-            return true;
-        }
-        $needed += $read->opened - $read->closed;
-        $end = $this->lineEnd($read->next);
-        if ($end - $read->next > self::LONGEST_REREAD) {
-            return $this->behindAtom($read->next, $read->bars) >= $needed;
-        }
-        // The brackets the rest of the line may close: those of the part and, below them, those before it.
-        $closers = substr_count($this->source, ']', $read->next, $end - $read->next);
-        $depth = $read->brackets->depth();
-        $inPart = min($closers, $depth);
-        $outside = min($closers - $inPart, $first - $note);
-        $before = $brackets->spelling($first - $outside, $first) . $read->brackets->spelling($depth - $inPart, $depth);
-        $rest = $this->read(
-            substr($this->source, $read->next, $end - $read->next),
-            $end,
-            'x ' . $before . $this->glue($read->bars),
-        );
-
-        return $rest->closers($this->behindPart($rest, $end)) >= $needed - $inPart - $outside + $rest->before;
+        return true;
     }
 
     /**
-     * Whether no node in a text can hide a bracket.
+     * Reads a text with the innermost of the brackets before it and takes what it closes and opens there.
      */
-    private function isPlain(string $text): bool
+    private function readBehind(OuterBrackets $outer, string $text, int $end, string $glue): HiddenPart
     {
-        return strpbrk($text, '`{<(:[%') === false;
+        // The text closes no more brackets than it has `]`. Their kinds count only where a node or a label may start.
+        $inner = $outer->take($this->isPlain($text) ? 0 : substr_count($text, ']'));
+        $part = $this->read($text, $end, 'x ' . $this->spelling($inner) . $glue);
+        $outer->follow($part->closed - $part->before, $part->brackets->kinds(0, $part->brackets->depth()));
+
+        return $part;
+    }
+
+    /**
+     * Source that opens brackets of these kinds. A held caret is text. A note that may be text is no note for the brackets
+     * in it, and an extension bracket takes no label either.
+     */
+    private function spelling(string $kinds): string
+    {
+        return strtr($kinds, [
+            BracketKind::Note->value => $this->reading === CaretReading::InNote ? '^[' : ' :s[',
+            BracketKind::Extension->value => ' :s[',
+            BracketKind::Pair->value => '[',
+            BracketKind::Held->value => '[',
+        ]);
     }
 
     /**
      * What stands for the source before a text: a letter where no extension may start.
      */
-    private function glue(bool $bars): string
+    private function glue(int $at, bool $bars): string
     {
-        return $bars ? 'x' : '.';
+        return match (true) {
+            $this->source[$at - 1] === "\n" => ' ',
+            $bars => 'x',
+            default => '.',
+        };
     }
 
     private function lineEnd(int $at): int
@@ -130,6 +161,27 @@ final class HiddenText
         $feed = strpos($this->source, "\n", $at);
 
         return $feed === false ? strlen($this->source) : $feed;
+    }
+
+    /**
+     * How many `]` of a text no backslash escapes.
+     */
+    private function closersIn(string $text): int
+    {
+        $count = 0;
+        for ($at = LabelEnds::nextClose($text, 0); $at !== null; $at = LabelEnds::nextClose($text, $at + 1)) {
+            $count++;
+        }
+
+        return $count;
+    }
+
+    /**
+     * Whether no node in a text can hide a bracket and no bracket opens in it.
+     */
+    private function isPlain(string $text): bool
+    {
+        return strpbrk($text, '`{<(:[%') === false;
     }
 
     /**
@@ -151,15 +203,23 @@ final class HiddenText
         [$brackets, $depth, $counts] = $this->brackets($part, strlen($before), $to);
         $label = $brackets->cutLabel();
         $close = $label === null ? null : $this->marks->labelClose($end);
-        if ($label !== null && $close !== null) {
+        if ($label !== null && $close !== null && trim(substr($text, $label + 1), " \t") === '' && $this->isBlank($end, $close)) {
+            // C2-I-079: a blank label is none, so the bracket stays open.
+            $next = $end + 1;
+        } elseif ($label !== null && $close !== null) {
             [$to, $next] = [$label, $close + 1];
             [$brackets, $depth, $counts] = $this->brackets($part, strlen($before), $to);
         }
         // A braced comment leaves what stands before it to decide.
-        $bars = $next !== $end && $close === null && $this->source[$next - 1] === '}' && $this->source[$next - 2] === '%'
+        $bars = $next > $end + 1 && $close === null && $this->source[$next - 1] === '}' && $this->source[$next - 2] === '%'
             && OpenBrackets::barsExtension($part->text, $to);
 
         return new HiddenPart($brackets, $depth, $counts[0], $counts[1], $next, $bars);
+    }
+
+    private function isBlank(int $from, int $to): bool
+    {
+        return $from + strspn($this->source, " \t\n", $from, $to - $from) === $to;
     }
 
     /**
@@ -194,6 +254,7 @@ final class HiddenText
             [$from, $to] = Support::bounds($node) ?? [0, 0];
             if (
                 $to > strlen($text) && $from < strlen($text) && in_array($node->type()->value, self::ATOMS, true)
+                && !($node instanceof Comment && $node->form === CommentForm::Line)
                 && preg_match(self::OPENER, $text, $opener, 0, $from) === 1
             ) {
                 return [$from, $ends[$this->closer($opener[0])] ?? $end];
@@ -251,7 +312,7 @@ final class HiddenText
             $read = $this->read(
                 substr($this->source, $at, $end - $at),
                 $end,
-                $this->source[$at - 1] === "\n" ? 'x ' : $this->glue($bars),
+                'x' . $this->glue($at, $bars),
             );
             $parts[$key] = $read;
             if ($read->next === $end && isset($this->behindComments()[$end])) {
@@ -267,18 +328,6 @@ final class HiddenText
         }
 
         return $behind;
-    }
-
-    /**
-     * The unmatched `]` behind a part that was read up to a line end or to an atom.
-     */
-    private function behindPart(HiddenPart $read, int $end): int
-    {
-        if ($read->next !== $end) {
-            return $this->behindAtom($read->next, $read->bars);
-        }
-
-        return $this->behindComments()[$end] ?? $this->behindAtom($end + 1, false);
     }
 
     /**
