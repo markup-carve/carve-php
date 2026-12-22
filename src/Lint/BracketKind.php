@@ -9,14 +9,14 @@ namespace MarkupCarve\Carve\Lint;
  *
  * @internal
  */
-enum BracketKind
+enum BracketKind: string
 {
-    case Label;
-    case Note;
-    case Extension;
-    case Pair;
+    case Label = 'L';
+    case Note = 'N';
+    case Extension = 'X';
+    case Pair = 'P';
 
     // A caret bracket that is an ordinary one only while a note holds it (C2-I-089).
-    case Held;
-    case Text;
+    case Held = 'H';
+    case Text = 'T';
 }

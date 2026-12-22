@@ -54,17 +54,15 @@ final class OpenBrackets
     private array $carets = [];
 
     /**
-     * @var list<\MarkupCarve\Carve\Lint\BracketKind>
+     * The values of the open kinds, one byte each: a line can hold hundreds of thousands of openers. Only the first
+     * `$depth` bytes count.
      */
-    private array $open = [];
+    private string $open = '';
+
+    private int $depth = 0;
 
     /**
-     * @var list<int> The offsets of the open brackets.
-     */
-    private array $openAt = [];
-
-    /**
-     * @var list<int> The places of the open notes in the stack.
+     * @var list<int> The places of the open notes in the stack; the parsed reading keeps none.
      */
     private array $openNotes = [];
 
@@ -116,9 +114,9 @@ final class OpenBrackets
             $at = $this->at;
             switch ($this->text[$at]) {
                 case '[':
-                    $depth = count($this->open);
+                    $depth = $this->depth;
                     $this->at = $this->open($at);
-                    $opened += count($this->open) - $depth;
+                    $opened += $this->depth - $depth;
 
                     break;
                 case ']':
@@ -167,26 +165,19 @@ final class OpenBrackets
     }
 
     /**
-     * How many `]` it takes to close the innermost open note that starts before a byte, or null without one.
-     *
-     * @param int $before
-     * @param bool $label Whether a label starts at the byte, so that the brackets behind it are its text.
+     * Reads on to a byte and marks the stack there.
      */
-    public function closersOfNote(int $before, bool $label): ?int
+    public function mark(int $at): BracketMark
     {
-        $note = count($this->openNotes) - 1;
-        while ($note >= 0 && $this->openAt[$this->openNotes[$note]] >= $before) {
-            $note--;
-        }
-        if ($note < 0) {
-            return null;
-        }
-        $depth = count($this->open);
-        while ($label && $this->openAt[$depth - 1] >= $before) {
-            $depth--;
-        }
+        $this->advance($at);
+        $notes = count($this->openNotes);
 
-        return $depth - $this->openNotes[$note];
+        return new BracketMark($this->depth, $notes === 0 ? null : $this->openNotes[$notes - 1]);
+    }
+
+    public function depth(): int
+    {
+        return $this->depth;
     }
 
     /**
@@ -213,8 +204,10 @@ final class OpenBrackets
 
     private function close(int $at): void
     {
-        $kind = array_pop($this->open);
-        array_pop($this->openAt);
+        if ($this->depth === 0) {
+            return;
+        }
+        $kind = BracketKind::from($this->open[--$this->depth]);
         if ($kind === BracketKind::Note) {
             array_pop($this->openNotes);
             $this->lastNoteEnd = $at;
@@ -242,12 +235,11 @@ final class OpenBrackets
             $this->noteEnd = max($this->noteEnd, $this->part->notes[$at - 1] ?? 0);
             if ($at < $this->labelEnd || ($held && $this->reading === CaretReading::Parsed)) {
                 $kind = BracketKind::Held;
-            } else {
-                $this->openNotes[] = count($this->open);
+            } elseif ($this->reading !== CaretReading::Parsed) {
+                $this->openNotes[] = $this->depth;
             }
         }
-        $this->open[] = $kind;
-        $this->openAt[] = $at;
+        $this->open[$this->depth++] = $kind->value;
 
         return $at + 1;
     }

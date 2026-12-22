@@ -105,46 +105,71 @@ final class LabelScan
         $this->part ??= $this->read();
         $this->parsed?->takeCarets();
         $this->parsed?->advance($start);
+        $caret = $this->caretBehind($last);
+        // Taken in source order: a scan only reads on.
+        $marks = [$this->inNote?->mark($last + 1), $this->labels?->mark($last + 1)];
+        $caretMarks = $caret === null ? [null, null] : [$this->inNote?->mark($caret), $this->labels?->mark($caret)];
         $this->inNote?->advance($start);
         $this->labels?->advance($start);
         $text = substr($this->source, $start, $end - $start);
 
-        return $this->inReferenceLabel($last, $text, $end) || $this->inFootnoteLabel($last, $text, $end);
+        return $this->inReferenceLabel($last, $marks, $text, $end)
+            || ($caret !== null && !$this->holdsCaret($caretMarks, $text, $end));
     }
 
-    private function inReferenceLabel(int $last, string $comment, int $end): bool
+    /**
+     * The first `[^` behind a byte that opens a footnote label where no note holds it; a note that holds it holds the
+     * later ones.
+     */
+    private function caretBehind(int $last): ?int
+    {
+        foreach ($this->parsed?->takeCarets() ?? [] as $at) {
+            if ($at > $last) {
+                return $at;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param int $last
+     * @param array{\MarkupCarve\Carve\Lint\BracketMark|null, \MarkupCarve\Carve\Lint\BracketMark|null} $marks
+     * @param string $comment
+     * @param int $end
+     */
+    private function inReferenceLabel(int $last, array $marks, string $comment, int $end): bool
     {
         $text = $this->part->text ?? '';
         // C2-I-078: a label that starts with an at-sign or a caret is no reference label.
         if ($text[$last + 1] !== '[' || in_array($text[$last + 2] ?? '', ['@', '^'], true)) {
             return false;
         }
-
+        $pairInNote = $this->inNote?->pairEnd() === $last;
+        if ($this->isHeld(CaretReading::InNote, $marks[0], $pairInNote, $comment, $end)) {
+            return $pairInNote;
+        }
         if ($this->parsed?->pairEnd() === $last) {
             return true;
         }
-        if ($this->inNote?->pairEnd() !== $last) {
-            return false;
-        }
 
         // C2-I-089: a note that closes only because a caret pair in it opens is text, and the caret pairs are ordinary.
-        return ($this->parsed?->lastNoteEnd() === $last && $this->inNote->lastNoteEnd() !== $last)
-            || $this->isHeld($this->inNote, $last + 1, true, $this->brackets($comment, true, CaretReading::InNote), $end)
-            || $this->isHeld($this->labels, $last + 1, false, $this->brackets($comment, false, CaretReading::Labels), $end);
+        return $pairInNote && (($this->parsed?->lastNoteEnd() === $last && $this->inNote->lastNoteEnd() !== $last)
+            || $this->isHeld(CaretReading::Labels, $marks[1], false, $comment, $end));
     }
 
-    private function inFootnoteLabel(int $last, string $comment, int $end): bool
+    /**
+     * Whether a caret bracket is an ordinary one: a note holds it, or a note closes only because the label behind the
+     * caret takes the brackets in it, and then both are text (C2-I-089).
+     *
+     * @param array{\MarkupCarve\Carve\Lint\BracketMark|null, \MarkupCarve\Carve\Lint\BracketMark|null} $marks
+     * @param string $comment
+     * @param int $end
+     */
+    private function holdsCaret(array $marks, string $comment, int $end): bool
     {
-        foreach ($this->parsed?->takeCarets() ?? [] as $at) {
-            if ($at > $last) {
-                // A note that holds the first `[^` holds the later ones. One that closes only because this label takes the
-                // brackets in it is text, and so is the caret (C2-I-089).
-                return !$this->isHeld($this->inNote, $at, false, $this->brackets($comment, false, CaretReading::InNote), $end)
-                    && !$this->isHeld($this->labels, $at, true, $this->brackets($comment, true, CaretReading::Labels), $end);
-            }
-        }
-
-        return false;
+        return $this->isHeld(CaretReading::InNote, $marks[0], false, $comment, $end)
+            || $this->isHeld(CaretReading::Labels, $marks[1], true, $comment, $end);
     }
 
     private function read(): BracketText
@@ -188,24 +213,24 @@ final class LabelScan
     }
 
     /**
-     * C2-I-089: whether a note that opens before a byte closes once the text of the comment is read, also behind it.
+     * C2-I-089: whether a note that is open at a mark closes once the text of the comment is read, also behind it.
      *
-     * @param \MarkupCarve\Carve\Lint\OpenBrackets|null $brackets
-     * @param int $at
-     * @param bool $label Whether a label starts at the byte; the first `]` of the comment closes it.
-     * @param array{int, int} $comment The unmatched `]` and `[` of the comment.
+     * @param \MarkupCarve\Carve\Lint\CaretReading $reading
+     * @param \MarkupCarve\Carve\Lint\BracketMark|null $mark
+     * @param bool $label Whether a label starts at the mark; the first `]` of the comment closes it.
+     * @param string $comment
      * @param int $end
      */
-    private function isHeld(?OpenBrackets $brackets, int $at, bool $label, array $comment, int $end): bool
+    private function isHeld(CaretReading $reading, ?BracketMark $mark, bool $label, string $comment, int $end): bool
     {
-        $needed = $brackets?->closersOfNote($at, $label);
-
-        if ($needed === null) {
+        if ($mark === null || $mark->note === null) {
             return false;
         }
-        $behind = $this->closersFrom($end, $brackets === $this->inNote ? CaretReading::InNote : CaretReading::Labels);
+        $brackets = $reading === CaretReading::InNote ? $this->inNote : $this->labels;
+        $depth = $label ? $mark->depth : ($brackets?->depth() ?? 0);
+        [$closed, $opened] = $this->brackets($comment, $label, $reading);
 
-        return $needed <= $comment[0] + max(0, $behind - $comment[1]);
+        return $depth - $mark->note <= $closed + max(0, $this->closersFrom($end, $reading) - $opened);
     }
 
     /**
@@ -219,9 +244,6 @@ final class LabelScan
      */
     private function brackets(string $comment, bool $label, CaretReading $reading): array
     {
-        if ($this->inNote === null) {
-            return [0, 0];
-        }
         // The letter keeps the text from starting a block; with the percent signs changed no comment starts in it.
         $from = $label ? (LabelEnds::nextClose($comment, 0) ?? 0) + 1 : 0;
         $text = 'x' . str_replace('%%', 'xx', substr($comment, $from));

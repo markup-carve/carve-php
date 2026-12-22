@@ -168,6 +168,8 @@ final class LabelCommentsTest extends TestCase
             '^[[^foo %% b][^n][^ ]',
             '^[note [^n [x] [^foo %% b]]',
             "^[a [^n [x] [^q %% b]\n]",
+            // The note closes, and in it `[^n][x]` is a complete reference.
+            "^[a [^n][x][k\ny %% b]]",
             "^[note [^foo %% b]\n[^n [x]]",
         ];
         foreach ($sources as $source) {
@@ -181,12 +183,21 @@ final class LabelCommentsTest extends TestCase
         self::assertSame([], self::offsets($source));
     }
 
-    public function testManyBracketsBehindANoteStayInMemory(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function longLines(): iterable
     {
-        $source = '^[hi] ' . str_repeat(']', 200000) . ' [x][k %% b]';
+        yield 'closers' => ['^[hi] ' . str_repeat(']', 200000)];
+        yield 'note openers' => ['^[hi] ' . str_repeat('^[', 200000)];
+    }
+
+    #[DataProvider('longLines')]
+    public function testManyBracketsStayInMemory(string $start): void
+    {
         memory_reset_peak_usage();
         $before = memory_get_usage();
-        self::assertSame([200012], self::offsets($source));
+        self::assertSame([strlen($start) + 6], self::offsets($start . ' [x][k %% b]'));
         self::assertLessThan(48 * 1024 * 1024, memory_get_peak_usage() - $before);
     }
 }
