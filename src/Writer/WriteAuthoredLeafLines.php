@@ -25,8 +25,8 @@ trait WriteAuthoredLeafLines
     /**
      * The byte span of each top-level block in the authored source, by path. C2-L-004: the paths of a sidecar name other
      * blocks once a block of the tree was removed, so the position of a node goes first (carve-js
-     * `authoredGroupSource`). Without positions, a tree with fewer blocks than the source takes the span of the next
-     * equal block. A caller takes no text from a span that does not read back as the block.
+     * `authoredGroupSource`) where the layout has a block there. Without positions, a tree with fewer blocks than the
+     * source takes the span of the next equal block. A caller takes no text from a span that does not read back.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
@@ -37,20 +37,28 @@ trait WriteAuthoredLeafLines
     private function authoredSpans(array $children, ?Layout $layout, array $options): array
     {
         $spans = $this->blockSpans($layout);
-        $placed = 0;
+        $known = [];
+        foreach ($spans as [$start, $end]) {
+            $known["{$start}:{$end}"] = true;
+        }
+        $removed = isset($spans['/children/' . count($children)]);
+        $unplaced = [];
         foreach ($children as $at => $child) {
             $offsets = $this->nodeRead->offsets($child);
-            if ($offsets !== null) {
+            if ($offsets === null) {
+                $unplaced[$at] = $child;
+            } elseif (isset($known["{$offsets[0]}:{$offsets[1]}"])) {
                 $spans["/children/{$at}"] = $offsets;
-                $placed++;
             }
         }
-        $source = $placed < count($children) && isset($spans['/children/' . count($children)]) ? $layout?->bytes() : null;
+        $source = $removed && $unplaced !== [] ? $layout?->bytes() : null;
 
-        return $source === null ? $spans : $this->matchedSpans($children, $source, $options);
+        return $source === null ? $spans : $this->matchedSpans($unplaced, $source, $options) + $spans;
     }
 
     /**
+     * The spans of the blocks that equal a block of the source, matched in order.
+     *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $source
      * @param array<string, DecodedValue> $options
@@ -66,13 +74,16 @@ trait WriteAuthoredLeafLines
             $places[$prints->printNode($block)][] = $place;
         }
         $spans = [];
+        $cursor = [];
         $from = 0;
         foreach ($children as $at => $child) {
             $print = $prints->printNode($child);
-            while (($places[$print][0] ?? $from) < $from) {
-                array_shift($places[$print]);
+            $next = $cursor[$print] ?? 0;
+            while (($places[$print][$next] ?? $from) < $from) {
+                $next++;
             }
-            $place = $places[$print][0] ?? null;
+            $cursor[$print] = $next;
+            $place = $places[$print][$next] ?? null;
             $offsets = $place === null ? null : $this->nodeRead->offsets($blocks[$place]);
             if ($place !== null && $offsets !== null) {
                 $spans["/children/{$at}"] = $offsets;
