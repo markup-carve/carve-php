@@ -45,6 +45,16 @@ final class LayoutFacts
     }
 
     /**
+     * A copy of a node without a position keeps its facts.
+     */
+    public function replaced(Node $before, Node $after): void
+    {
+        if (isset($this->unplaced[$before])) {
+            $this->unplaced[$after] = $this->unplaced[$before];
+        }
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Ast\NodeType $kind
      * @param int $start
      * @param int $end

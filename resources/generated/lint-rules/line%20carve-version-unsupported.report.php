@@ -10,13 +10,13 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['f760188318dd0470'] = function (stdClass $record) : bool {
+    $functions['828640b576d2f307'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->raw_body ?? null;
         if (!is_string($a)) {
             return false;
         }
-        $pattern ??= self::pattern('^%%.*?carve-version:[ \\t]*(?<v>0*[1-9]\\d*(?:\\.\\d+)*|0+\\.0*(?:[3-9]|[1-9]\\d+)(?:\\.\\d+)*|0+\\.0*2(?:\\.0+)*\\.0*[1-9]\\d*(?:\\.\\d+)*)(?:[ \\t;]|$)', '');
+        $pattern ??= self::pattern('^%%.*?carve-version:[ \\t]*(?<v>0*[1-9][0-9]*(?:\\.[0-9]+)*|0+\\.0*(?:[3-9]|[1-9][0-9]+)(?:\\.[0-9]+)*|0+\\.0*2(?:\\.0+)*\\.0*[1-9][0-9]*(?:\\.[0-9]+)*)(?:[ \\t;]|$)', '');
         if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
             return false;
         }
@@ -25,8 +25,8 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['f3679b86cfb1c2fb'] = function (stdClass $record) : mixed {
-        return self::truthy($this->generatedRuleCache['line carve-version-unsupported']['f760188318dd0470']($record)) ? $this->groups['v'][0] ?? null : -1;
+    $functions['fda3aad7bea6e2ca'] = function (stdClass $record) : mixed {
+        return self::truthy($this->generatedRuleCache['line carve-version-unsupported']['828640b576d2f307']($record)) ? $this->groups['v'][0] ?? null : -1;
     };
     $functions['484891f4a6970caa'] = function (stdClass $record) : mixed {
         $a = $this->variable('numeric_at', $record);

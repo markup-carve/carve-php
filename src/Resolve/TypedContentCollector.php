@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\Frame;
+use MarkupCarve\Carve\Block\TableJoin;
 use MarkupCarve\Carve\Block\TypedFrameBuilder;
 use MarkupCarve\Carve\Block\TypedLeafFactory;
 use MarkupCarve\Carve\Inline\InlineBuilder;
@@ -291,6 +292,7 @@ final class TypedContentCollector
 
             return;
         }
+        (new TableJoin())->rows($frame);
         foreach ($frame->rows as $row) {
             if (!$row->isRow) {
                 continue;

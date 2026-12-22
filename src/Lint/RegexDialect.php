@@ -51,14 +51,25 @@ final class RegexDialect
         return $this->patterns[$key] = $this->compile($source, $flags, $emphasis);
     }
 
+    /**
+     * C2-W-139: an emphasis neighbor is inline whitespace or a no-break space; other rules keep the ECMAScript class.
+     *
+     * @return array{string, string, string} The class body, the class body for bytes, and the byte class of the others.
+     */
+    private function whitespace(bool $emphasis): array
+    {
+        if ($emphasis) {
+            return ['\\x{0009}\\x{000A}\\x{0020}\\x{00A0}', ' \\t\\n', '[^ \\t\\n]'];
+        }
+        $ecmaScript = '\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}'
+            . '\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}';
+
+        return [$ecmaScript, '\\s', '\\S'];
+    }
+
     private function compile(string $source, string $flags, bool $emphasis): string
     {
-        // C2-B-165 and C2-W-139 exclude a retained BOM from emphasis neighbors. Tags use ECMAScript whitespace.
-        $whitespace = '\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}'
-            . '\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}';
-        if (!$emphasis) {
-            $whitespace .= '\\x{FEFF}';
-        }
+        [$whitespace, $byteSpace, $byteOther] = $this->whitespace($emphasis);
         $originalUnicode = str_contains($flags, 'u') || str_contains($source, '\\p{') || str_contains($source, '\\x{');
 
         $escaped = '';
@@ -80,7 +91,7 @@ final class RegexDialect
             }
             if ($char === '\\' && $slashes % 2 === 0 && ($source[$i + 1] ?? '') === 's') {
                 $escaped .= $inClass ? $whitespace : '[' . $whitespace . ']';
-                $byteEscaped .= '\\s';
+                $byteEscaped .= $inClass ? $byteSpace : '[' . $byteSpace . ']';
                 $translated = true;
                 $i++;
                 $slashes = 0;
@@ -89,7 +100,7 @@ final class RegexDialect
             }
             if ($char === '\\' && $slashes % 2 === 0 && ($source[$i + 1] ?? '') === 'S' && !$inClass) {
                 $escaped .= '[^' . $whitespace . ']';
-                $byteEscaped .= '\\S';
+                $byteEscaped .= $byteOther;
                 $translated = true;
                 $i++;
                 $slashes = 0;

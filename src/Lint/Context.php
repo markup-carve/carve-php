@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Block\JoinedText;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -15,6 +16,7 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Option\Platform;
 use MarkupCarve\Carve\Option\RuleState;
 
@@ -70,6 +72,8 @@ final class Context
      * @var array<string, array<string, mixed>> The source layout entry of each node, by path (data rules only).
      */
     public array $layoutEntries = [];
+
+    public ?JoinedText $joinedText = null;
 
     /**
      * @var array<string, string>|null C2-L-022: the `rawRef` of each layout entry, by start and end byte.
@@ -184,10 +188,11 @@ final class Context
     }
 
     /**
-     * Keeps the lint's parse for `$renderable` when the source can hold a fragment link.
+     * Reads the facts of the lint's own parse, and keeps it for `$renderable` when the source can hold a fragment link.
      */
-    public function keepRenderable(Document $document): void
+    public function readParse(Document $document): void
     {
+        $this->joinedText = TypedSources::origin($document)?->joinedText;
         if (str_contains($this->source, '#') && !isset($this->options['includes']) && ($this->options['extensions'] ?? []) === []) {
             $this->renderable = $document;
         }

@@ -34,6 +34,7 @@ use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\LintResult;
@@ -115,6 +116,7 @@ final class Linter
         ]);
         $context = new Context($source, [], $catalog);
         $context->writerRangesOnly = true;
+        $context->joinedText = TypedSources::origin($tree)?->joinedText;
         self::measureRoot($tree, $context);
         $ignored = [];
         foreach ($context->layout->nodes() as $path => $node) {
@@ -123,6 +125,9 @@ final class Linter
             $pos = Support::pos($node);
             if ($pos !== null) {
                 self::placed($node, $type, (string)$path, $pos, $context, $ignored);
+            }
+            if ($node instanceof Table) {
+                $context->layoutEntries += (new JoinedRows())->of($node, (string)$path, $source);
             }
         }
         sort($context->leafMask);
@@ -312,7 +317,7 @@ final class Linter
         $snippets = Snippets::findings($document, $source, $options);
         $snippetNotes = self::snippetNotes($document, $source);
         $c = new Context($source, $options, self::catalog());
-        $c->keepRenderable($document);
+        $c->readParse($document);
 
         $c->layoutEntries = $entries;
         if ($parse->diagnostics !== [] && !empty($options['extensions'])) {

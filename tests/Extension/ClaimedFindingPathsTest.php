@@ -56,7 +56,17 @@ final class ClaimedFindingPathsTest extends TestCase
             'an unclosed claimed div' => [
                 "::: spoiler\n{#a}\nsecret\n\n{#a}\nx\n",
                 Name::Spoiler,
-                [['unclosed-container-fence', null, 0, 31], ['duplicate-id', '/children/0/slots/body/1', 26, 28]],
+                [['unclosed-container-fence', '/children/0', 0, 31], ['duplicate-id', '/children/0/slots/body/1', 26, 28]],
+            ],
+            'further words on the opener of a claimed div' => [
+                ":::details!\n:::",
+                Name::Details,
+                [['fence-title-syntax', '/children/0', 10, 11]],
+            ],
+            'further words on the opener of a claimed fence' => [
+                "x\n\n``` math x\ny\n```\n",
+                Name::MathBlock,
+                [['fence-title-syntax', '/children/1', 12, 13]],
             ],
             'a claimed div in a claimed div' => [
                 "{#a}\nx\n\n::: details\n::: details \"T\"\n{#a}\nin\n:::\n:::\n",
@@ -117,7 +127,7 @@ final class ClaimedFindingPathsTest extends TestCase
             'a parse finding below the claimed node' => [
                 'both',
                 "::: box\n``` js\nopen\n",
-                [['unclosed-code-fence', null], ['unclosed-container-fence', null]],
+                [['unclosed-code-fence', null], ['unclosed-container-fence', '/children/0']],
             ],
         ];
     }

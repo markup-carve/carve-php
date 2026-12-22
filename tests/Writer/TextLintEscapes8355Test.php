@@ -68,7 +68,7 @@ final class TextLintEscapes8355Test extends TestCase
             'tilde closer is another opener' => ['~a ~b z~~x ~~~z~~', '\~a ~b z\~\~x ~~~z~~'],
             'tag inside a comment' => ['<i> <!-- <b> --> <i>', '\<i> <!-- <b> --> \<i>'],
             'NEL is not tag whitespace' => ["<i> <a\u{0085}b>", "\\<i> <a\u{0085}b>"],
-            'BOM is tag whitespace' => ["<i> <a\u{FEFF}b>", "\\<i> \\<a\u{FEFF}b>"],
+            'a BOM ends no tag name' => ["<i> <a\u{FEFF}b>", "\\<i> <a\u{FEFF}b>"],
             'soft break keeps the lint run' => ["a *foo\na *bar", "a *foo\na \\*bar"],
             'overlapping tilde runs' => ['~~a ~~b z~~ ~a ~~b ~~z~~', '\~\~a \~\~b z~~ \~a \~\~b \~\~z~~'],
             'escaped mark stays in its text run' => [
@@ -94,8 +94,10 @@ final class TextLintEscapes8355Test extends TestCase
             ],
             'protected title' => ['[x](/url "<u>") <b>', '[x](/url "<u>") <b>'],
             'unicode' => ['> - 🚀 <i> and </i>', '> - 🚀 \<i> and \</i>'],
-            'space in tag' => ["<a\u{a0}b>", "\\<a\u{a0}b>"],
-            'space before slash' => ["a\u{202f}/path x", "a\u{202f}\\/path x"],
+            'tab in tag' => ["<a\tb>", "\\<a\tb>"],
+            'a no-break space ends no tag name' => ["<a\u{a0}b>", "<a\u{a0}b>"],
+            'no-break space before slash' => ["a\u{a0}/path x", "a\u{a0}\\/path x"],
+            'narrow no-break space before slash' => ["a\u{202f}/path x", "a\u{202f}/path x"],
             'simultaneous opener and pair' => ['/_x_ q', '\/\_x_ q'],
             'different list items' => ["- a /x\n- [x](u) /y foo", "- a /x\n- [x](u) \\/y foo"],
             'heading and paragraph' => ["= a *x\n[x](u) *y foo", "= a *x\n\n[x](u) \\*y foo"],
@@ -267,7 +269,7 @@ final class TextLintEscapes8355Test extends TestCase
 
     public function testSuccessiveTagsAcrossInlineOwners(): void
     {
-        foreach (['[<i>](u) ', '*<i>* ', '/<i>/ ', '<i>{x}', "<a\u{a0}b>"] as $unit) {
+        foreach (['[<i>](u) ', '*<i>* ', '/<i>/ ', '<i>{x}', '<a b>'] as $unit) {
             $source = trim(str_repeat($unit, 200));
             $this->checkSpelling($source, str_replace('<', '\<', $source));
         }
@@ -280,7 +282,7 @@ final class TextLintEscapes8355Test extends TestCase
         }
         foreach (["\u{00A0}", "\u{FEFF}"] as $space) {
             $title = '[x](u "<a' . $space . 'y") ';
-            $this->checkSpelling($title . '<b> <c>', $title . '\<b> <c>');
+            $this->checkSpelling($title . '<b> <c>', $title . '\<b> \<c>');
         }
     }
 

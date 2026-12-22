@@ -10,13 +10,13 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['981f70e28ae1fbb3'] = function (stdClass $record) : bool {
+    $functions['755aed57c2a0fdb1'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
             return false;
         }
-        $pattern ??= self::pattern('^(?:\\*?\\s*(?:Caption|Table|Tabelle|Figure|Image)(?:\\s+\\d+)?\\s*:|:\\s+\\S)', 'i');
+        $pattern ??= self::pattern('^(?:\\*?[ \\t]*(?:Caption|Table|Tabelle|Figure|Image)(?:[ \\t]+\\d+)?[ \\t]*:|:[ \\t]+[^ \\t])', 'i');
         if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
             return false;
         }
@@ -25,11 +25,11 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['77c83fd7479297dd'] = function (stdClass $record) : mixed {
+    $functions['d08827fd5561da20'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->leaf ?? null) === ('paragraph'))) === false) {
             return false;
         }
-        if (self::truthy($this->generatedRuleCache['line caption-looking-paragraph']['981f70e28ae1fbb3']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line caption-looking-paragraph']['755aed57c2a0fdb1']($record)) === false) {
             return false;
         }
         return true;

@@ -17,9 +17,9 @@ final class UnicodeWhitespaceOpenerTest extends TestCase
     public static function spaces(): array
     {
         return [
-            'narrow no-break space' => ["\u{202F}", 9],
+            'space' => [' ', 7],
+            'tab' => ["\t", 7],
             'no-break space' => ["\u{00A0}", 8],
-            'em space' => ["\u{2003}", 9],
         ];
     }
 
@@ -52,6 +52,13 @@ final class UnicodeWhitespaceOpenerTest extends TestCase
         );
 
         self::assertContains('braced-comment-in-a-template-source', $codes);
+    }
+
+    public function testOtherUnicodeSpacesAreText(): void
+    {
+        foreach (["\u{202F}", "\u{2003}", "\u{2028}", "\u{3000}", "\f", "\v"] as $space) {
+            self::assertSame([], Carve::lint("x{$space}/u more"), bin2hex($space));
+        }
     }
 
     #[DataProvider('spaces')]
