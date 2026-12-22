@@ -104,10 +104,7 @@ final class CoreSources
     private function parsed(array $nodes): array
     {
         foreach ($nodes as $at => $node) {
-            if (
-                $node instanceof InlineExtension && $node->source !== null
-                && !str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR)
-            ) {
+            if ($this->read->isCoreSource($node)) {
                 $nodes[$at] = $this->read->without($node, 'source');
             }
         }

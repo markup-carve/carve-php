@@ -163,7 +163,7 @@ final class PairForm
     {
         foreach ($node->children() as $child) {
             // A recorded body is written as it stands (C2-X-027).
-            $recorded = $child->hasSource();
+            $recorded = $child->isCoreSource();
             if ($child->kind === $type || (!$recorded && $this->holdsKind($child, $type))) {
                 return true;
             }

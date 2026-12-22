@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -87,6 +89,25 @@ final class LostExtensionSource7670Test extends TestCase
         $tree = $parsed->withChildren([$paragraph->withChildren([new Text($before), $paragraph->children[1]])]);
 
         self::assertWrites($source, $losses, Carve::writeWithDiagnostics($tree, $options));
+    }
+
+    /**
+     * A body that is not canonical is not written, so the pair around the fallback is chosen by the fallback.
+     */
+    public function testBracesAPairAroundAFallback(): void
+    {
+        $parsed = Carve::parse("*:spoiler[*b*]*\n", Opts::of(['extensions' => ['carve.spoiler']]));
+        $paragraph = $parsed->children[0];
+        self::assertInstanceOf(Paragraph::class, $paragraph);
+        $strong = $paragraph->children[0];
+        self::assertInstanceOf(Strong::class, $strong);
+        $spoiler = $strong->children[0];
+        self::assertInstanceOf(InlineExtension::class, $spoiler);
+        self::assertNotNull($spoiler->source);
+        $changed = $spoiler->withSource($spoiler->source->withBody('oops]'));
+        $tree = $parsed->withChildren([$paragraph->withChildren([$strong->withChildren([$changed])])]);
+
+        self::assertSame("{*{*b*}*}\n", Carve::writeWithDiagnostics($tree)->source);
     }
 
     /**

@@ -209,7 +209,7 @@ trait InlineRules6
     {
         foreach ($nodes as $node) {
             // A recorded body is written as it stands (C2-X-027), so no form around it changes one in it.
-            $children = $this->read->inlineSourceText($node) === null ? $this->read->childList($node) : [];
+            $children = $this->read->isCoreSource($node) ? [] : $this->read->childList($node);
             if ($this->read->is($node, $type) || $this->holdsKind($children, $type)) {
                 return true;
             }

@@ -454,11 +454,11 @@ final class Node
     }
 
     /**
-     * Whether the node records its source form, also where `field()` leaves the record out.
+     * `NodeRead::isCoreSource()`; `field()` leaves the source record out.
      */
-    public function hasSource(): bool
+    public function isCoreSource(): bool
     {
-        return $this->read !== null && (self::$reader ??= new NodeRead())->has($this->read, 'source');
+        return (self::$reader ??= new NodeRead())->isCoreSource($this->read);
     }
 
     private function readonlyField(ReadonlyNode $node, ReadonlyInput $arrays, string $name): mixed
