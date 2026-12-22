@@ -162,7 +162,8 @@ trait WriteLineEndLosses
             $line = $this->authoredLine($line, null);
             $bare = str_replace(Atom::ESCAPE, '', $written[$at]);
             if (str_replace(Atom::ESCAPE, '', $line) !== $bare) {
-                $line = preg_replace_callback('/#+(?= )/', static fn (array $run): string => str_repeat('=', strlen($run[0])), $line, 1) ?? $line;
+                $marker = static fn (array $run): string => str_repeat('=', strlen($run[0]));
+                $line = preg_replace_callback('/#+(?= )/', $marker, $line, 1) ?? $line;
             }
             if (str_replace(Atom::ESCAPE, '', $line) !== $bare) {
                 return null;
