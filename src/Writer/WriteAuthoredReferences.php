@@ -254,14 +254,14 @@ trait WriteAuthoredReferences
         $from = $this->blockSpans($layout);
         $to = $this->blockSpans($parsed->layout);
         $print = $this->trimmedPrint($tree, $layout, $options);
-        $authoredRead = null;
+        $authoredLeaves = null;
         $failing = [];
         $rest = [];
         foreach ($this->leafPaths($tree, '') as $path => $leaf) {
             if (!isset($from[$path], $to[$path])) {
                 continue;
             }
-            $block = $this->authoredBlock($authored, $from[$path], $authoredRead, $options, $written->source, $to[$path], $read, $path);
+            $block = $this->authoredBlock($authored, $from[$path], $authoredLeaves, $options, $written->source, $to[$path], $read, $path);
             $readLeaf = $this->nodeAt($read, $path);
             if (!$readLeaf instanceof Node || !$this->compare->readEquals($readLeaf, $leaf)) {
                 $failing[$path] = $block;
@@ -327,8 +327,8 @@ trait WriteAuthoredReferences
      *
      * @param string $authored
      * @param array{int, int} $block The block in `$authored`.
-     * @param \MarkupCarve\Carve\Ast\Node\Document|null $authoredRead The read of `$authored` with offsets, taken
-     *   when first needed.
+     * @param \MarkupCarve\Carve\Writer\AuthoredLeaves|null $authoredLeaves The leaves of `$authored`, read when first
+     *   needed.
      * @param array<string, mixed> $options
      * @param string $source
      * @param array{int, int} $span The written block in `$source`.
@@ -338,7 +338,7 @@ trait WriteAuthoredReferences
     private function authoredBlock(
         string $authored,
         array $block,
-        ?Document &$authoredRead,
+        ?AuthoredLeaves &$authoredLeaves,
         array $options,
         string $source,
         array $span,
@@ -357,11 +357,11 @@ trait WriteAuthoredReferences
         ) {
             return $slice;
         }
-        $authoredRead ??= $this->compare->read($authored, $options);
+        $authoredLeaves ??= $this->authoredLeaves($this->compare->read($authored, $options));
 
         return $this->authoredContentBlock(
             $authored,
-            $this->nodeAt($authoredRead, $path),
+            $authoredLeaves->within($block[0], $block[1]),
             $source,
             $span,
             $written,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Writer\Check\WriterState;
 
 /**
@@ -52,14 +53,37 @@ trait WriteAuthoredLeafLines
             return null;
         }
         $read = $this->compare->withForms($parsed->tree);
-        $authoredRead = null;
+        $authoredLeaves = null;
         $taken = [];
         foreach ($this->leafPaths($authoredLayout->tree, '') as $path => $leaf) {
             if (isset($from[$path], $to[$path])) {
-                $taken[$path] = $this->authoredBlock($authored, $from[$path], $authoredRead, $options, $written, $to[$path], $read, $path);
+                $taken[$path] = $this->authoredBlock(
+                    $authored,
+                    $from[$path],
+                    $authoredLeaves,
+                    $options,
+                    $written,
+                    $to[$path],
+                    $read,
+                    $path,
+                );
             }
         }
 
         return explode("\n", substr($this->withBlocks($written, $to, $taken), 0, -1));
+    }
+
+    private function authoredLeaves(Document $read): AuthoredLeaves
+    {
+        $leaves = [];
+        foreach ($this->leafPaths($read, '') as $leaf) {
+            $range = $this->inlineRange($leaf);
+            if ($range !== null) {
+                $leaves[] = [...$range, $leaf];
+            }
+        }
+        usort($leaves, fn (array $a, array $b): int => $a[0] <=> $b[0]);
+
+        return new AuthoredLeaves($leaves);
     }
 }
