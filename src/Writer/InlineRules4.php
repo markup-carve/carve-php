@@ -350,13 +350,25 @@ trait InlineRules4
         }
         if ($out === null) {
             $this->w->lose($path, $name, null);
-            $out = $this->children($node, $path, $c, $next, 'fallback');
+            $out = $this->lostContent($node, $type, $path, $c, $next);
         } else {
             $out .= $this->attributeBlock($node, $type, $path, $c);
         }
         $this->moved($c, $out);
 
         return $this->w->repairTrace === null ? $out : $this->tracedNode($out, $path, $name);
+    }
+
+    /**
+     * C2-A-175: the content of a node with no spelling. C2-W-076: the attributes of an extension stand behind its fallback.
+     */
+    private function lostContent(Node $node, ?NodeType $type, string $path, Context $c, int $next): string
+    {
+        $block = $type === NodeType::InlineExtension ? $this->attributeBlock($node, $type, $path, $c) : '';
+        $content = $this->children($node, $path, $c, $block === '' ? $next : 0x7B, 'fallback');
+
+        // Behind no content the block would belong to the node before.
+        return $content === '' ? '' : $content . $block;
     }
 
     /**

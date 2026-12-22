@@ -118,7 +118,10 @@ final class WriterReadBackShapesTest extends TestCase
         $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '3.0', 'children' => [$paragraph]]));
 
         self::assertSame("\\|  %% x |\n", $result->source);
-        self::assertSame(['field-unspellable'], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
+        self::assertSame(
+            ['/children/0/children/0/value', '/children/0/children/1/value'],
+            array_map(static fn ($d): ?string => $d->path, $result->diagnostics),
+        );
     }
 
     /**
