@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\EngineOptions as Options;
-use MarkupCarve\Carve\Lint\Support;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
@@ -18,6 +17,13 @@ use MarkupCarve\Carve\Resolve\WalkView;
  */
 final class TaskName
 {
+    /**
+     * C2-I-122: Unicode White_Space.
+     *
+     * @var string
+     */
+    private const WHITE_SPACE = '[\t-\r \x{85}\x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]';
+
     private WalkView $walkView;
 
     public function __construct(private Options $options, ?Node $document = null)
@@ -38,12 +44,21 @@ final class TaskName
         if (trim($text, " \t\n\v\f\r") === '') {
             return true;
         }
-        // Every non-ASCII JS whitespace character begins with one of these UTF-8 bytes.
-        if (strcspn($text, "\xC2\xE1\xE2\xE3\xEF") === strlen($text)) {
+        // Every non-ASCII White_Space character begins with one of these UTF-8 bytes.
+        if (strcspn($text, "\xC2\xE1\xE2\xE3") === strlen($text)) {
             return false;
         }
 
-        return Support::trim($text) === '';
+        return $this->trim($text) === '';
+    }
+
+    /**
+     * The text without Unicode White_Space at its ends (C2-I-122); a U+FEFF inside the source is content (C2-B-165).
+     */
+    public function trim(string $text): string
+    {
+        return preg_replace(['/\A' . self::WHITE_SPACE . '+/u', '/' . self::WHITE_SPACE . '+\z/u'], '', $text)
+            ?? trim($text, " \t\n\v\f\r");
     }
 
     public function fallback(Node $item, bool $otherContent): string
@@ -80,7 +95,7 @@ final class TaskName
                 $parts[] = $title;
             }
             if (in_array($node->type, ['paragraph', 'heading', 'definition_term', 'cell_paragraph', 'line', 'leaf_extension'], true)) {
-                $text = Support::trim($this->written($node->children ?? []));
+                $text = $this->trim($this->written($node->children ?? []));
                 if ($text !== '') {
                     $parts[] = $text;
                 }
@@ -96,7 +111,7 @@ final class TaskName
 
     private function title(Node $node): string
     {
-        return Support::trim($this->written($node->titleNodes()));
+        return $this->trim($this->written($node->titleNodes()));
     }
 
     /**

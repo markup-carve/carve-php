@@ -537,6 +537,9 @@ final class TypedClaims
         $attrs = $claim->form === BlockExtensionForm::Div && $claimed instanceof Div
             ? $claim->divAttrs($claimed->attrs) : $this->attrsOf($claimed);
         $node = $attrs === null ? $node : $node->withAttrs($attrs);
+        // C2-I-029, C2-X-024: the language is a part of the attribute block too.
+        $lang = $this->langOf($claimed);
+        $node = $lang === null ? $node : $node->withLang($lang);
         $node = match (true) {
             $node instanceof InlineExtension && $source instanceof InlineExtensionSource => $node->withSource($source),
             $node instanceof BlockExtension && $source instanceof BlockExtensionSource => $node->withSource($source),
@@ -551,6 +554,15 @@ final class TypedClaims
         return match (true) {
             $node instanceof Div, $node instanceof CodeBlock => $node->pos,
             $node instanceof InlineExtension, $node instanceof LeafExtension => $node->pos,
+            default => null,
+        };
+    }
+
+    private function langOf(Node $node): ?string
+    {
+        return match (true) {
+            $node instanceof Div, $node instanceof CodeBlock => $node->lang,
+            $node instanceof InlineExtension, $node instanceof LeafExtension => $node->lang,
             default => null,
         };
     }

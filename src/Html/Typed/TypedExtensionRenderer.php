@@ -129,7 +129,7 @@ final class TypedExtensionRenderer implements HostServices
         }
         $attrs = $this->inline->attrsOf($node->attrs);
         $content = $this->inline->inlines($node->fallback ?? $node->children, true);
-        if ($attrs === null || $attrs->isEmpty() && $node->lang === null && $node->dir === null) {
+        if (($attrs === null || $attrs->isEmpty()) && $node->lang === null && $node->dir === null) {
             return $content;
         }
 

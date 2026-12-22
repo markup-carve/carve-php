@@ -124,12 +124,13 @@ final readonly class CodeCalloutsTransform implements ViewTransform
         return new BlockExtension(
             [],
             CodeCallouts::CODE,
-            [$block->withAttrs(null)],
+            [$block->withAttrs(null)->withLang(null)],
             '1',
             props: $block->syntax === null ? null : new JsonValue(json_encode(['language' => $block->syntax], self::JSON)),
             payload: [new BlockExtensionPayloadItem('text/plain', new JsonValue(json_encode($block->value, self::JSON)))],
             attrs: $block->attrs,
             pos: $block->pos,
+            lang: $block->lang,
         );
     }
 
@@ -143,11 +144,12 @@ final readonly class CodeCalloutsTransform implements ViewTransform
         return new BlockExtension(
             [],
             CodeCallouts::LIST,
-            [$this->edit->copies([$paragraph->withAttrs(null)])[0]],
+            [$this->edit->copies([$paragraph->withAttrs(null)->withLang(null)])[0]],
             '1',
             slots: new NodeSlots(['lines' => $lines]),
             attrs: $paragraph->attrs,
             pos: $paragraph->pos,
+            lang: $paragraph->lang,
         );
     }
 }

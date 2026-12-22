@@ -258,4 +258,27 @@ final class PlusAttachTest extends TestCase
     {
         $this->assertSame(Carve::render($plusFree), Carve::render($input));
     }
+
+    /**
+     * C2-B-052, C2-B-113, C2-B-250 (carve#8478): three blank lines end the target list, also where an unclosed body holds
+     * them back, so the marker below them opens a sibling outside the region.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function listsEndedByBlankLines(): array
+    {
+        return [
+            'description list' => ["- +\n:: x\n: ```\n\n\n\n:: y\n", "- :: x\n  : ```\n    ```\n\n:: y\n"],
+            'ordered list' => ["- +\n1. ```\n\n\n\n2. y\n", "- 1. ```\n     ```\n\n2. y\n"],
+            'comment block' => ["- +\n* %%%\n\n\n\n* y\n", "- * %%%\n    %%%\n\n* y\n"],
+            'standalone plus' => ["> a\n+\n1. ```\n\n\n\n2. y\n", "> a\n>\n> 1. ```\n>    ```\n\n2. y\n"],
+            'two blank lines' => ["- +\n1. ```\n\n\n2. y\n", "- 1. ```\n     ```\n\n  2. y\n"],
+        ];
+    }
+
+    #[DataProvider('listsEndedByBlankLines')]
+    public function testThreeBlankLinesEndTheTargetList(string $input, string $plusFree): void
+    {
+        $this->assertSame(Carve::render($plusFree), Carve::render($input));
+    }
 }

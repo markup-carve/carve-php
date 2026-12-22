@@ -370,7 +370,7 @@ final class Expander
         if (is_string($syntax)) {
             $code->f['syntax'] = $syntax;
         }
-        foreach (['attrs', 'caption'] as $key) {
+        foreach (['attrs', 'lang', 'caption'] as $key) {
             if (isset($include->f[$key])) {
                 $code->f[$key] = $key === 'caption' && $include->f[$key] instanceof Node
                     ? TableInclude::copyCaption($include->f[$key]) : $include->f[$key];

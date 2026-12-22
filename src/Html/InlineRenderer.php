@@ -1283,9 +1283,9 @@ final class InlineRenderer
                 $this->log->loss('extension-fallback-rendered', 'warning', ['name' => $name]);
             }
             $fallback = $node->f['fallback'] ?? null;
-            $wrapped = $attrs !== null && (!$attrs->isEmpty() || $lang !== null || isset($node->f['dir']));
+            $wrapped = $attrs !== null && !$attrs->isEmpty() || $lang !== null || isset($node->f['dir']);
             $content = $this->inlines(PlainText::nodes(is_array($fallback) ? $fallback : $node->children), $depth + 1, true, $wrapped);
-            if ($attrs === null || $attrs->isEmpty() && $lang === null && !isset($node->f['dir'])) {
+            if (!$wrapped) {
                 return $content;
             }
 

@@ -90,6 +90,7 @@ final class Tabs
             slots: new NodeSlots($title === [] ? ['body' => $body] : ['title' => $title, 'body' => $body]),
             attrs: $claim->divAttrs($div->attrs),
             pos: $div->pos,
+            lang: $div->lang,
             source: $claim->divSourceOf($div, 'tab'),
         );
     }

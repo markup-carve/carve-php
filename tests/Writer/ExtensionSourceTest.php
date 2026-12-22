@@ -4,9 +4,18 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\LeafExtension;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClosureTransform;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Test\Support\WriterGate;
@@ -218,6 +227,92 @@ final class ExtensionSourceTest extends TestCase
         ]))), true);
         $source = $tree['children'][1]['children'][0]['source']['body'];
         $this->assertSame("::: tab \"T\"\n[r] lit\n:::\n", $source);
+    }
+
+    /**
+     * C2-X-023, C2-X-049 (carve#8460): a matcher of another extension does not test the source of this one.
+     */
+    public function testUnrelatedMatcherKeepsTheSource(): void
+    {
+        $inline = [
+            'type' => 'inline_extension',
+            'name' => 'org.example.k',
+            'version' => '1',
+            'children' => [],
+            'fallback' => [],
+            'source' => ['form' => 'inline', 'name' => 'k', 'body' => 'ok'],
+        ];
+        $fence = [
+            'type' => 'block_extension',
+            'name' => 'org.example.k',
+            'version' => '1',
+            'children' => [],
+            'fallback' => [],
+            'source' => ['form' => 'fence', 'name' => 'k', 'body' => "x\n"],
+        ];
+        foreach ([[], ['carve.tabs'], ['carve.wiki', 'carve.details']] as $extensions) {
+            $result = Writer::writeWithDiagnostics(
+                self::doc([['type' => 'paragraph', 'children' => [$inline]], $fence]),
+                null,
+                ['extensions' => $extensions],
+            );
+            $this->assertSame(":k[ok]\n\n```k\nx\n```\n", $result->source);
+            $this->assertSame([], $result->codes());
+        }
+        // The registered owner still tests the claim: this source is claimed with another target.
+        $inline['name'] = 'carve.wiki';
+        $inline['source']['name'] = 'wiki';
+        $tree = self::doc([['type' => 'paragraph', 'children' => [$inline]]]);
+        $tree['extensions'][0]['name'] = 'carve.wiki';
+        $this->assertSame(['structure-unspellable'], Writer::writeWithDiagnostics($tree, null, ['extensions' => ['carve.wiki']])->codes());
+    }
+
+    /**
+     * C2-X-024, C2-X-049: a transform that declines a language claims no source beside one.
+     */
+    public function testTheClaimIsTestedWithTheLanguage(): void
+    {
+        $definition = new ExtensionDefinition(
+            'org.example.k',
+            '1',
+            [],
+            matcher: new Matcher(BlockExtensionForm::Fence, 'k'),
+            transform: new ClosureTransform(static function (Claim $claim): ?BlockExtension {
+                $fence = $claim->typedNode();
+
+                return $fence instanceof CodeBlock && ($fence->lang === null || $fence->attrs?->classes === ['translate'])
+                    ? new BlockExtension([], 'org.example.k', [$fence], '1') : null;
+            }),
+        );
+        $options = new Options(extensions: [$definition]);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("```k\nx\n```\n", $options)), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($tree);
+        $this->assertSame([], Writer::writeWithDiagnostics($tree, null, ['extensions' => [$definition]])->codes());
+        $tree['children'][0]['lang'] = 'de';
+        $this->assertSame(
+            ['structure-unspellable'],
+            Writer::writeWithDiagnostics($tree, null, ['extensions' => [$definition]])->codes(),
+        );
+        $source = "{.translate :de}\n```k\nx\n```\n";
+        $this->assertSame($source, Carve::format($source, $options));
+    }
+
+    public function testTheLeafIsTestedAsWritten(): void
+    {
+        $definition = new ExtensionDefinition(
+            'org.example.k',
+            '1',
+            [],
+            matcher: new Matcher(BlockExtensionForm::Leaf, 'k'),
+            transform: new ClosureTransform(static function (Claim $claim): ?BlockExtension {
+                $leaf = $claim->typedNode();
+
+                return $leaf instanceof LeafExtension && $leaf->pos?->startLine === $leaf->pos?->endLine
+                    ? new BlockExtension([], 'org.example.k', [], '1') : null;
+            }),
+        );
+        $source = "::k[x]{:de}\n";
+        $this->assertSame($source, Carve::format($source, new Options(extensions: [$definition])));
     }
 
     /**

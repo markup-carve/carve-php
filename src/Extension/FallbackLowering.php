@@ -120,6 +120,7 @@ final class FallbackLowering
             $node->children,
             $node->attrs === null ? new Attributes(classes: $classes) : $node->attrs->withClasses($classes),
             pos: $node->pos,
+            lang: $node->lang,
         );
     }
 }

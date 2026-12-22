@@ -395,7 +395,8 @@ trait PlusLines
 
     /**
      * C2-B-250: a line that would open a block next to the target in the host ends the region, unless it is a caption
-     * of the target, an item of a target list or an entry of a target description list (C2-B-249).
+     * of the target, an item of a target list or an entry of a target description list (C2-B-249). Below three blank lines
+     * a marker starts a new list, a sibling of the target (C2-B-052).
      *
      * @param int $owner
      * @param int $j
@@ -419,13 +420,13 @@ trait PlusLines
             return false;
         }
         if ($this->source[$j] === ':' && $this->descInterrupts($owner, $j, $c)) {
-            return !$this->entryFits($owner + 1, $j);
+            return $this->blank >= Tables::LIST_END_BLANK_LINES || !$this->entryFits($owner + 1, $j);
         }
         $next = $this->stack[$owner + 1] ?? null;
         if ($next !== null && $next->kind === Frame::LIST && $next->marker !== null) {
             $m = $this->marker($j);
 
-            return $m === null || !Markers::matches($next->marker, $m);
+            return $m === null || !$this->canAppendItem($next, $m);
         }
 
         return true;
