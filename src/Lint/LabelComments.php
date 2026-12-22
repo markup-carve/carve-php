@@ -5,12 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
-use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
-use MarkupCarve\Carve\Ast\Node\Image;
-use MarkupCarve\Carve\Ast\Node\Link;
-use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Value\Position;
 
@@ -24,15 +20,21 @@ use MarkupCarve\Carve\Ast\Value\Position;
 final class LabelComments
 {
     /**
-     * The nodes whose brackets pair with nothing outside them. An open note changes a footnote inside it, so the scan
-     * reads both.
+     * The nodes whose brackets pair with nothing outside them.
      *
      * @var list<string>
      */
-    private const CLOSED = [
+    public const CLOSED = [
         'code', 'math', 'literal_inline', 'raw_inline', 'autolink', 'symbol', 'link', 'image', 'span', 'inline_extension',
         'critic_comment', 'comment', 'xref',
     ];
+
+    /**
+     * An open note changes a footnote reference inside it, so the scan reads the brackets of both.
+     *
+     * @var list<string>
+     */
+    private const CARETS = ['inline_footnote', 'footnote_ref'];
 
     /**
      * The nodes that hold inline content of their own; a table cell starts within its line.
@@ -46,21 +48,7 @@ final class LabelComments
     /**
      * @var list<string>
      */
-    public const NODES = [...self::CLOSED, ...self::CONTENT];
-
-    /**
-     * Stands for a byte of a closed node: no bracket, space or part of a name.
-     *
-     * @var string
-     */
-    private const MASK = "\xFF";
-
-    /**
-     * The end of a closed node that no sigil may follow.
-     *
-     * @var string
-     */
-    private const WORD_MASK = 'x';
+    public const NODES = [...self::CLOSED, ...self::CARETS, ...self::CONTENT];
 
     /**
      * @var array<int, true> The numbers of the lines that could hold a finding.
@@ -68,13 +56,20 @@ final class LabelComments
     private array $candidates = [];
 
     /**
-     * @var array<int, list<\MarkupCarve\Carve\Ast\Node>> The closed nodes of the current content by the line they end on.
+     * @var array<int, list<\MarkupCarve\Carve\Ast\Node>> The nodes of the current content seen so far by the line they end on.
      */
     private array $closed = [];
+
+    private ?Node $content = null;
 
     private int $contentStart = 0;
 
     private int $contentEnd = 0;
+
+    /**
+     * The scan of the current content, made for its first comment that hides a `]`.
+     */
+    private ?LabelScan $scan = null;
 
     /**
      * Whether the current content is a table cell that continues on another row; such a cell has no position.
@@ -89,7 +84,7 @@ final class LabelComments
      */
     public function __construct(private readonly string $source, private readonly array $lines)
     {
-        if (!str_contains($source, '%%')) {
+        if (!str_contains($source, '%%') || !str_contains($source, '[')) {
             return;
         }
         foreach ($lines as $line) {
@@ -115,7 +110,7 @@ final class LabelComments
         }
         if (in_array($node->type()->value, self::CONTENT, true)) {
             $this->enterContent($node, $pos);
-        } elseif ($pos !== null && isset($this->candidates[$pos->endLine]) && !$this->isShortcut($node)) {
+        } elseif ($pos !== null && isset($this->candidates[$pos->endLine])) {
             $this->closed[$pos->endLine][] = $node;
         }
 
@@ -123,20 +118,11 @@ final class LabelComments
     }
 
     /**
-     * C2-I-072: a shortcut reference is a bracket pair that a label behind it would take.
-     */
-    private function isShortcut(Node $node): bool
-    {
-        return ($node instanceof Link || $node instanceof Image) && $node->refForm === RefForm::Shortcut;
-    }
-
-    /**
-     * Whether a `[`, a `%%` and a `]` follow each other on the line.
+     * Whether a `]` follows a `%%` on the line; its label may open on an earlier line (C2-I-080).
      */
     private function mayHoldFinding(string $line): bool
     {
-        $open = strpos($line, '[');
-        $comment = $open === false ? false : strpos($line, '%%', $open);
+        $comment = strpos($line, '%%');
 
         return $comment !== false && strpos($line, ']', $comment) !== false;
     }
@@ -144,6 +130,8 @@ final class LabelComments
     private function enterContent(Node $node, ?Position $pos): void
     {
         $this->closed = [];
+        $this->scan = null;
+        $this->content = $node;
         $this->split = $pos === null;
         if ($pos === null) {
             return;
@@ -168,25 +156,35 @@ final class LabelComments
         if (!$split && $this->contentEnd > $lineStart && $start >= $this->contentEnd) {
             return false;
         }
-        $ranges = isset($this->closed[$comment->endLine]) ? $this->closedRanges($this->closed[$comment->endLine]) : [];
-        $from = $split ? $this->partStart($lineStart, $start, $ranges) : max($lineStart, $this->contentStart);
-        $source = substr($this->source, $from, $start - $from);
+        if ($this->content !== null && !$split && $this->contentStart <= $start && $start < $this->contentEnd) {
+            $this->scan ??= new LabelScan($this->source, $this->contentStart, $this->contentEnd, $this->content);
 
-        return (new OpenBrackets($source, $ranges === [] ? $source : $this->masked($from, $start, $ranges)))->leavesLabelOpen();
+            return $this->scan->interrupts($start, $comment->endOffset);
+        }
+        // Content without a node of its own, or one part of a split cell: only what stands on the line.
+        $nodes = $this->closed[$comment->endLine] ?? [];
+        $from = $split ? $this->partStart($lineStart, $start, $this->closedRanges($nodes)) : $lineStart;
+
+        $before = array_values(array_filter(
+            $nodes,
+            static fn (Node $node): bool => (Support::pos($node)->endOffset ?? PHP_INT_MAX) <= $start,
+        ));
+
+        return (new LabelScan($this->source, $from, $comment->endOffset, null, $before))->interrupts($start, $comment->endOffset);
     }
 
     /**
      * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
      *
-     * @return list<array{int, int, \MarkupCarve\Carve\Ast\Node}>
+     * @return list<array{int, int}>
      */
     private function closedRanges(array $nodes): array
     {
         $ranges = [];
         foreach ($nodes as $node) {
-            $pos = Support::pos($node);
-            if ($pos !== null) {
-                $ranges[] = [$pos->startOffset, $pos->endOffset, $node];
+            $range = Support::bounds($node);
+            if ($range !== null && (new BracketNode($node))->isClosed()) {
+                $ranges[] = $range;
             }
         }
 
@@ -198,7 +196,7 @@ final class LabelComments
      *
      * @param int $lineStart
      * @param int $at
-     * @param list<array{int, int, \MarkupCarve\Carve\Ast\Node}> $ranges
+     * @param list<array{int, int}> $ranges
      */
     private function partStart(int $lineStart, int $at, array $ranges): int
     {
@@ -238,38 +236,5 @@ final class LabelComments
         $bar = $at > 0 ? strrpos($this->source, '|', $at - 1 - strlen($this->source)) : false;
 
         return $bar === false ? -1 : $bar;
-    }
-
-    /**
-     * The source between two bytes with the closed nodes in it masked.
-     *
-     * @param int $from
-     * @param int $to
-     * @param list<array{int, int, \MarkupCarve\Carve\Ast\Node}> $ranges
-     */
-    private function masked(int $from, int $to, array $ranges): string
-    {
-        $text = '';
-        $at = $from;
-        $previousEnd = -1;
-        $bars = false;
-        foreach ($ranges as [$start, $end, $node]) {
-            if ($end <= $at || $end > $to) {
-                continue;
-            }
-            if ($start > $at) {
-                $text .= substr($this->source, $at, $start - $at);
-            }
-            if ($start !== $previousEnd) {
-                $bars = OpenBrackets::barsExtension($this->source, $start);
-            }
-            $previousEnd = $end;
-            // A braced comment leaves what stands before it to decide.
-            $bars = ($node instanceof Symbol && $this->source[$end - 1] === ':') || ($node instanceof Comment && $bars);
-            $text .= str_repeat(self::MASK, $end - max($at, $start) - 1) . ($bars ? self::WORD_MASK : self::MASK);
-            $at = $end;
-        }
-
-        return $text . substr($this->source, $at, $to - $at);
     }
 }

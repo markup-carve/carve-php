@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 /**
- * C2-I-076, C2-I-077: where a label of a line ends. The positions asked for only grow, so each end is found once.
+ * C2-I-076, C2-I-077: where a label of a content ends. The positions asked for only grow, so each end is found once.
  *
  * @internal
  */
@@ -36,7 +36,7 @@ final class LabelEnds
     }
 
     /**
-     * The `]` that closes a label opened at a byte, or null where a line comment or the end of the line comes first.
+     * The `]` that closes a label opened at a byte, or null where a line comment or the end of the content comes first.
      */
     public function close(int $at): ?int
     {
@@ -57,47 +57,50 @@ final class LabelEnds
     {
         $close = $this->close($at);
 
-        return $close !== null && $at + 2 + strspn($this->source, " \t", $at + 2) >= $close;
+        return $close !== null && $at + 2 + strspn($this->source, " \t\r\n", $at + 2) >= $close;
     }
 
     /**
-     * The last `]` or line comment mark, or -1: only a label opened behind it runs out of the line.
+     * The last `]` or line comment mark between two bytes, or the byte before the first: only a label opened behind it
+     * runs on to the end.
      */
-    public function last(): int
+    public function last(int $from, int $to): int
     {
-        return max($this->lastClose(), $this->lastComment());
+        $text = substr($this->source, $from, $to - $from);
+
+        return $from + max($this->lastClose($text), $this->lastComment($text));
     }
 
     private function nextComment(int $from): int
     {
-        return preg_match('/(?:[ \t]|\xC2\xA0)%%/', $this->source, $match, PREG_OFFSET_CAPTURE, $from) === 1
+        return preg_match('/(?:[ \t\n]|\xC2\xA0)%%/', $this->source, $match, PREG_OFFSET_CAPTURE, $from) === 1
             ? $match[0][1] : $this->length;
     }
 
-    private function lastClose(): int
+    private function lastClose(string $text): int
     {
-        $at = strrpos($this->source, ']');
-        while ($at !== false && Support::escaped($this->source, $at)) {
-            $at = strrpos($this->source, ']', $at - 1 - $this->length);
+        $at = strrpos($text, ']');
+        while ($at !== false && Support::escaped($text, $at)) {
+            $at = strrpos($text, ']', $at - 1 - strlen($text));
         }
 
         return $at === false ? -1 : $at;
     }
 
-    private function lastComment(): int
+    private function lastComment(string $text): int
     {
-        $at = strrpos($this->source, '%%');
-        while ($at !== false && $at > 0 && !$this->spaceBefore($at)) {
-            $at = strrpos($this->source, '%%', $at - 1 - $this->length);
+        $at = strrpos($text, '%%');
+        while ($at !== false && $at > 0 && !$this->spaceBefore($text, $at)) {
+            $at = strrpos($text, '%%', $at - 1 - strlen($text));
         }
 
         return $at === false || $at === 0 ? -1 : $at;
     }
 
-    private function spaceBefore(int $at): bool
+    private function spaceBefore(string $text, int $at): bool
     {
-        $before = $this->source[$at - 1];
+        $before = $text[$at - 1];
 
-        return $before === ' ' || $before === "\t" || ($before === "\xA0" && ($this->source[$at - 2] ?? '') === "\xC2");
+        return str_contains(" \t\n", $before) || ($before === "\xA0" && ($text[$at - 2] ?? '') === "\xC2");
     }
 }

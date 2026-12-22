@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-I-077 (carve#8467, carve#8481): a comment is reported where the brackets would form a label without it.
+ * C2-I-077 (carve#8467, carve#8481, carve#8504): a comment is reported where the brackets would form a label without it.
  */
 final class LabelCommentsTest extends TestCase
 {
@@ -74,6 +74,37 @@ final class LabelCommentsTest extends TestCase
             ['z {x=[`a b`}][k %% b]', 15],
             // An atom that starts on an earlier line ends before the brackets.
             ["a `span\nend` [x][a %% `b`]", 18],
+            // A note opener that never closes is text, so the caret behind it opens a label (C2-I-089).
+            ['^[see [x][^a %% b]', 12],
+            ["^[see\n[^a %% b]", 9],
+            ["> ^[see\n> [^a %% b]", 13],
+            // Two braced comments leave the word before them to decide, also over two lines (C2-I-026).
+            ["foo{% first %}{% second\nline %}:s[x][label %% b]", 42],
+            // The pair and the label may open on earlier lines (C2-I-080).
+            ["[x\ny][k %% b]", 7],
+            ["[x][k\nfoo %% b]", 9],
+            ["[^k\nfoo %% b]", 7],
+            // A pair inside a link that holds the comment.
+            ["[a\n[x][k %% b]\n](u)", 8],
+            // A caret bracket in a footnote label opens no note (C2-I-076).
+            ["[x]{.a}[^b [c][d]\n[^k %% b]", 21],
+            // The note closes behind the comment, so `[^n]` in it is a pair (C2-I-089).
+            ["^[a [^n][k %% b]\nc]", 10],
+            // An atom in the text of the comment closes no note.
+            ["^[a\n[^foo %% b] {% ] %}", 9],
+            ["^[a\n[^foo %% b] `]`", 9],
+            // The note is text and the caret pair that would let it close an ordinary pair (C2-I-089).
+            ['^[a [^][k %% b]', 9],
+            // The bracket of a label that a comment cuts still pairs with a later one.
+            ["^[a\n[^n %% z]\n[x][b %% c\n]", 7],
+            ["[x][k %% a\ny][z %% c]", 15],
+            // An attribute block ends on its line.
+            ["a {x=\"[x][a %% b]\n\"}", 11],
+            // A lone carriage return is no space, so only the second percent signs start a comment.
+            ["[x][a\r%% b %% c]", 10],
+            // The note closes only because the footnote label in it takes the bracket before `x` (C2-I-089).
+            ['^[a [^n [x][k %% b]]', 13],
+            ['^[a [^q [x][k %% b] [x][k [q]]', 13],
         ];
         foreach ($cases as $case) {
             yield $case[0] => $case;
@@ -120,6 +151,26 @@ final class LabelCommentsTest extends TestCase
             '\\::s[x][k %% b]',
             '\\\\\\::s[x][k %% b]',
             "[x][a `\u{A0}%% ` [ %% b]",
+            // A note that opened on an earlier line holds the caret bracket, also where it closes behind the comment.
+            "^[note\n[^foo %% b]\n]]",
+            "^[note\n[^foo %% b]\n]",
+            "- ^[note\n  [^foo %% b]\n  ]]",
+            // The outer opener is text, so the inner one is a note, and a note takes no label.
+            '^[see ^[inner][a %% b]',
+            "^[see\n^[inner][a %% b]",
+            // The note would close only because the caret pair in it opens, so both are text (C2-I-089).
+            '^[[^a %% [b]]',
+            // The label in it takes the only closer, so `^[` is text and `[^n]` a footnote reference.
+            '^[a [^n][k %% b]',
+            '^[see [^a %% b] {# [ #}]',
+            "^[a\n[^n][k %% b] [[\n]]",
+            '^[a [^x][a[b] [^k %% b]]',
+            '^[[^foo %% b][^n][^ ]',
+            '^[note [^n [x] [^foo %% b]]',
+            "^[a [^n [x] [^q %% b]\n]",
+            // The note closes, and in it `[^n][x]` is a complete reference.
+            "^[a [^n][x][k\ny %% b]]",
+            "^[note [^foo %% b]\n[^n [x]]",
         ];
         foreach ($sources as $source) {
             yield $source => [$source];
@@ -130,5 +181,23 @@ final class LabelCommentsTest extends TestCase
     public function testCommentOutsideALabelIsNotReported(string $source): void
     {
         self::assertSame([], self::offsets($source));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function longLines(): iterable
+    {
+        yield 'closers' => ['^[hi] ' . str_repeat(']', 200000)];
+        yield 'note openers' => ['^[hi] ' . str_repeat('^[', 200000)];
+    }
+
+    #[DataProvider('longLines')]
+    public function testManyBracketsStayInMemory(string $start): void
+    {
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        self::assertSame([strlen($start) + 6], self::offsets($start . ' [x][k %% b]'));
+        self::assertLessThan(48 * 1024 * 1024, memory_get_peak_usage() - $before);
     }
 }

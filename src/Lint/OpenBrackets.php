@@ -10,7 +10,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
- * The bracket stack of the part of a line before a comment.
+ * The bracket stack of a content, read from comment to comment.
  *
  * @internal
  */
@@ -39,69 +39,145 @@ final class OpenBrackets
     private const OPENS_OTHER = self::NAME_CHARS . '^]';
 
     /**
-     * @var list<\MarkupCarve\Carve\Lint\BracketKind>
-     */
-    private array $open = [];
-
-    private int $notes = 0;
-
-    /**
      * The last `]` that closed an ordinary pair.
      */
-    private int $pairEnd = -1;
+    private int $pairEnd = -2;
+
+    /**
+     * The last `]` that closed a note.
+     */
+    private int $lastNoteEnd = -2;
+
+    /**
+     * @var list<int> The `[^` that open a footnote label outside a note, since the last `takeCarets()`.
+     */
+    private array $carets = [];
+
+    /**
+     * The values of the open kinds, one byte each: a line can hold hundreds of thousands of openers. Only the first
+     * `$depth` bytes count.
+     */
+    private string $open = '';
+
+    private int $depth = 0;
+
+    /**
+     * @var list<int> The places of the open notes in the stack; the parsed reading keeps none.
+     */
+    private array $openNotes = [];
+
+    private int $at = 0;
+
+    private int $lineEnd = 0;
+
+    /**
+     * The end of the outermost note of the parse that was read last.
+     */
+    private int $noteEnd = 0;
+
+    /**
+     * The end of the footnote reference that was read last; a `^[` in its label opens no note (C2-I-076).
+     */
+    private int $labelEnd = 0;
+
+    private readonly string $text;
 
     private readonly LabelEnds $ends;
 
+    private ?AttributeMemo $memo = null;
+
     /**
-     * @param string $source
-     * @param string $text The source with its closed nodes masked, byte for byte.
+     * @param \MarkupCarve\Carve\Lint\BracketText $part
+     * @param \MarkupCarve\Carve\Lint\CaretReading $reading
      */
-    public function __construct(private readonly string $source, private readonly string $text)
+    public function __construct(private readonly BracketText $part, private readonly CaretReading $reading)
     {
-        $this->ends = new LabelEnds($source);
+        $this->text = $part->text;
+        $this->ends = new LabelEnds($part->source);
     }
 
     /**
-     * Whether the source ends inside the label of a full reference or of a footnote reference.
+     * Reads on to a byte and returns the unmatched `]` and `[` on the way.
+     *
+     * @return array{int, int}
      */
-    public function leavesLabelOpen(): bool
+    public function advance(int $to): array
     {
-        $length = strlen($this->text);
-        $last = $this->ends->last();
-        // No `]` stands behind the last end, so a label there follows it directly or is a footnote label.
-        $candidate = ($this->text[$last + 1] ?? '') === '[' || ($last + 1 < $length && strpos($this->text, '[^', $last + 1) !== false);
-        if (!$candidate) {
-            return false;
-        }
-        $memo = null;
-        $at = strcspn($this->text, self::MARKS);
-        while ($at < $length) {
-            $mark = $this->text[$at];
-            if ($mark === '[') {
-                $kind = $this->kind($at);
-                if ($kind === BracketKind::Pair) {
-                    $this->open[] = $kind;
-                    $at++;
-                } elseif ($kind === BracketKind::Label && $at > $last) {
-                    // C2-I-076: a label is taken whole up to the next `]` of the source, before any atom in it is read.
-                    return true;
-                } else {
-                    $at = $this->take($kind, $at) + 1;
-                }
-            } elseif ($mark === ']') {
-                $this->close($at++);
-            } elseif ($mark === '{') {
-                $memo ??= new AttributeMemo();
-                $at = max($at + 1, AttributeParser::read($this->source, $at, $length, new Attrs(), false, $memo));
-            } else {
-                $at += 2;
+        $closed = $opened = 0;
+        while (true) {
+            if ($this->at < $to) {
+                $this->at += strcspn($this->text, self::MARKS, $this->at, $to - $this->at);
             }
-            if ($at < $length) {
-                $at += strcspn($this->text, self::MARKS, $at);
+            if ($this->at >= $to) {
+                return [$closed, $opened];
             }
-        }
+            $at = $this->at;
+            switch ($this->text[$at]) {
+                case '[':
+                    $depth = $this->depth;
+                    $this->at = $this->open($at);
+                    $opened += $this->depth - $depth;
 
-        return false;
+                    break;
+                case ']':
+                    $this->close($at);
+                    if ($opened > 0) {
+                        $opened--;
+                    } else {
+                        $closed++;
+                    }
+                    $this->at++;
+
+                    break;
+                case '{':
+                    $this->memo ??= new AttributeMemo();
+                    $end = AttributeParser::read($this->part->source, $at, $this->lineEnd($at), new Attrs(), false, $this->memo);
+                    $this->at = max($at + 1, $end);
+
+                    break;
+                default:
+                    $this->at += 2;
+            }
+        }
+    }
+
+    public function pairEnd(): int
+    {
+        return $this->pairEnd;
+    }
+
+    public function lastNoteEnd(): int
+    {
+        return $this->lastNoteEnd;
+    }
+
+    /**
+     * The `[^` read since the last call that open a footnote label where no note holds them.
+     *
+     * @return list<int>
+     */
+    public function takeCarets(): array
+    {
+        $carets = $this->carets;
+        $this->carets = [];
+
+        return $carets;
+    }
+
+    /**
+     * Reads on to a byte and marks the stack there.
+     */
+    public function mark(int $at): BracketMark
+    {
+        $this->advance($at);
+        $notes = count($this->openNotes);
+
+        return new BracketMark($this->depth, $notes === 0 ? null : $this->openNotes[$notes - 1]);
+    }
+
+    public function depth(): int
+    {
+        return $this->depth;
     }
 
     /**
@@ -116,39 +192,63 @@ final class OpenBrackets
         return Chars::isWord(Chars::before($text, $at));
     }
 
+    private function lineEnd(int $at): int
+    {
+        if ($this->lineEnd <= $at) {
+            $feed = strpos($this->part->source, "\n", $at);
+            $this->lineEnd = $feed === false ? strlen($this->text) : $feed;
+        }
+
+        return $this->lineEnd;
+    }
+
     private function close(int $at): void
     {
-        $kind = array_pop($this->open);
+        if ($this->depth === 0) {
+            return;
+        }
+        $kind = BracketKind::from($this->open[--$this->depth]);
         if ($kind === BracketKind::Note) {
-            $this->notes--;
-        } elseif ($kind === BracketKind::Pair) {
+            array_pop($this->openNotes);
+            $this->lastNoteEnd = $at;
+        }
+        $caret = $kind === BracketKind::Note || $kind === BracketKind::Held;
+        if ($kind === BracketKind::Pair || ($caret && $this->reading === CaretReading::InNote)) {
             $this->pairEnd = $at;
         }
     }
 
     /**
-     * Opens the `[` at a byte and returns the last byte read: a complete footnote label is passed whole (C2-I-076).
+     * Opens the `[` at a byte and returns where to read on: a complete label is passed whole (C2-I-076).
      */
-    private function take(BracketKind $kind, int $at): int
+    private function open(int $at): int
     {
+        $held = $this->reading === CaretReading::InNote || ($this->reading === CaretReading::Parsed && $at < $this->noteEnd);
+        $kind = $this->kind($at, $held);
         if ($kind === BracketKind::Text) {
-            return $at;
+            return $at + 1;
         }
-        if ($kind === BracketKind::Label && ($this->source[$at + 1] ?? '') === '^') {
-            return $this->ends->close($at) ?? $at;
+        if ($kind === BracketKind::Label) {
+            return ($this->ends->close($at) ?? $at) + 1;
         }
-        $this->open[] = $kind === BracketKind::Label ? BracketKind::Pair : $kind;
         if ($kind === BracketKind::Note) {
-            $this->notes++;
+            $this->noteEnd = max($this->noteEnd, $this->part->notes[$at - 1] ?? 0);
+            if ($at < $this->labelEnd || ($held && $this->reading === CaretReading::Parsed)) {
+                $kind = BracketKind::Held;
+            } elseif ($this->reading !== CaretReading::Parsed) {
+                $this->openNotes[] = $this->depth;
+            }
         }
+        $this->open[$this->depth++] = $kind->value;
 
-        return $at;
+        return $at + 1;
     }
 
     /**
-     * What the `[` at a byte opens where no `]` cuts a label short.
+     * @param int $at
+     * @param bool $held Whether a note holds the bracket.
      */
-    private function kind(int $at): BracketKind
+    private function kind(int $at, bool $held): BracketKind
     {
         $next = $this->text[$at + 1] ?? '';
         if ($next !== '^' && ($at === 0 || !str_contains(self::OPENS_OTHER, $this->text[$at - 1]))) {
@@ -158,19 +258,37 @@ final class OpenBrackets
             return BracketKind::Extension;
         }
         $before = $this->markBefore($at);
-        // C2-I-089: an inline footnote holds no footnote reference and no inline footnote.
-        if ($this->notes === 0) {
-            // `{^` opens a superscript.
-            if ($before === '^' && $this->markBefore($at - 1) !== '{') {
-                return BracketKind::Note;
-            }
-            if ($next === '^' && $before !== '!') {
-                return $this->ends->isEmptyFootnote($at) ? BracketKind::Text : BracketKind::Label;
-            }
+        // `{^` opens a superscript.
+        if ($before === '^' && $this->markBefore($at - 1) !== '{') {
+            return BracketKind::Note;
+        }
+        if ($next === '^' && $before !== '!') {
+            $this->labelEnd = max($this->labelEnd, $this->part->footnotes[$at] ?? 0);
+            $this->carets[] = $at;
+
+            return $held ? BracketKind::Held : $this->footnoteKind($at);
         }
 
-        // C2-I-078: a label that starts with an at-sign or a caret is no reference label.
-        return $at > 0 && $this->pairEnd === $at - 1 && $next !== '@' && $next !== '^' ? BracketKind::Label : BracketKind::Pair;
+        // A caret pair read as an ordinary one may carry a label that is no node of the parse; it is passed whole (C2-I-076).
+        $label = $this->reading === CaretReading::InNote && $this->pairEnd === $at - 1 && $next !== '@' && $next !== '^';
+
+        return $label && $this->ends->close($at) !== null ? BracketKind::Label : BracketKind::Pair;
+    }
+
+    /**
+     * What a `[^` outside a note is: C2-I-087 and C2-I-077 make it text where its label is empty or cut.
+     */
+    private function footnoteKind(int $at): BracketKind
+    {
+        if (isset($this->part->footnotes[$at])) {
+            return BracketKind::Label;
+        }
+
+        if ($this->ends->close($at) === null || $this->ends->isEmptyFootnote($at)) {
+            return BracketKind::Text;
+        }
+
+        return $this->reading === CaretReading::Labels ? BracketKind::Label : BracketKind::Pair;
     }
 
     /**
