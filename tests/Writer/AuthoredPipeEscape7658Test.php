@@ -52,6 +52,7 @@ final class AuthoredPipeEscape7658Test extends TestCase
     {
         return [
             'paragraph beside a restored one' => ["| a\n\\---->\n\n| b\n", "| a\n\\---->\n\n\\| b\n"],
+            'paragraph after a restored arrow' => ["\\====>\n\n| a\n", "\\====>\n\n\\| a\n"],
             'line of a line block' => ["::: |\n| a\n:::\n", "::: |\n\\| a\n:::\n"],
             'line beside a restored one' => ["::: |\n| \\---->\n| b\n:::\n", "::: |\n| \\---->\n\\| b\n:::\n"],
             'caption' => ["| a |\n^ x\n  | b\n", "| a |\n^ x\n  \\| b\n"],
