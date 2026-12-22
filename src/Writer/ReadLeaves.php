@@ -101,6 +101,8 @@ final class ReadLeaves
     {
         if ($this->exact) {
             $this->skipBlanks();
+        } else {
+            $this->skipToUnchanged($core, $line);
         }
         for ($at = $this->leaf; isset($this->leaves[$at]); $at++) {
             [$kind, $value] = $this->leaves[$at];
@@ -122,6 +124,23 @@ final class ReadLeaves
         }
 
         return null;
+    }
+
+    /**
+     * Moves to the leaf of the line that holds the text with its blanks, if there is one.
+     */
+    private function skipToUnchanged(string $core, string $line): void
+    {
+        for ($at = $this->leaf; ($this->leaves[$at][0] ?? self::BREAK) !== self::BREAK; $at++) {
+            [$kind, $value] = $this->leaves[$at];
+            $from = $at === $this->leaf ? $this->offset : 0;
+            if ($kind === self::TEXT && $this->unchanged($value, $from, $core, $line) !== null) {
+                $this->leaf = $at;
+                $this->offset = $from;
+
+                return;
+            }
+        }
     }
 
     /**

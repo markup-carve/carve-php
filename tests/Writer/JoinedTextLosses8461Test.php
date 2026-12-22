@@ -458,6 +458,22 @@ final class JoinedTextLosses8461Test extends TestCase
         );
     }
 
+    public function testAnUnchangedTextBesideALostNodeHasNoLoss(): void
+    {
+        $code = ['type' => 'code', 'value' => 'k'];
+        $group = ['type' => 'citation_group', 'raw' => 'x', 'children' => []];
+        $braced = ['type' => 'comment', 'form' => 'braced', 'value' => 'k '];
+        $line = ['type' => 'comment', 'form' => 'line', 'value' => 'hi'];
+        $pair = ['type' => 'ruby_pair', 'base' => self::texts('x', 'y'), 'annotation' => self::texts('z')];
+
+        self::assertSame(['/children/0/children/0'], self::paths([$group, $code, ...self::texts(' x')]));
+        self::assertSame(['/children/0/children/0/value'], self::paths([...self::texts(' a'), $braced, ...self::texts(' '), $code]));
+        self::assertSame(
+            ['/children/0/children/1/value', '/children/0/children/2', '/children/0/children/3/value'],
+            self::paths([...self::texts('a'), $line, ['type' => 'ruby', 'pairs' => [$pair]], ...self::texts(' foo')]),
+        );
+    }
+
     /**
      * C2-W-076: a block behind an empty fallback would belong to the node before it.
      */

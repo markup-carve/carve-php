@@ -19,7 +19,6 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 
 /**
  * C2-A-040, C2-W-117: adjacent texts read back as one text, so a loss in it belongs to each supplied text whose
@@ -49,21 +48,9 @@ final class JoinedTextLosses
     private array $taken = [];
 
     /**
-     * What an open line comment still holds of the following source, without its backslashes.
+     * The line comment that the supplied nodes at the cursor are in.
      */
-    private ?string $open = null;
-
-    /**
-     * Whether the next supplied node starts at the start of `$open`.
-     */
-    private bool $openExact = true;
-
-    private string $openPath = '';
-
-    /**
-     * Whether `$open` is the whole comment, which has no blanks at its start.
-     */
-    private bool $openStarts = false;
+    private ?OpenComment $open = null;
 
     /**
      * The position in its run and the start of the first text that can have the next lost range.
@@ -157,7 +144,7 @@ final class JoinedTextLosses
         $this->inCell = $this->inCell || $node instanceof TableCell;
         if ($this->holdsInlines($children)) {
             $this->content($node, $path, new ReadLeaves($this->read, $read));
-        } elseif (count($children) === count($read)) {
+        } elseif (count($children) === count($read) && !$this->losesBlock($children, $path)) {
             foreach ($children as $at => $child) {
                 $this->block($child, $read[$at], $path . '/children/' . $at);
             }
@@ -169,6 +156,23 @@ final class JoinedTextLosses
         if ($caption !== null) {
             $this->block($caption, $this->read->node($other, 'caption'), $path . '/caption');
         }
+    }
+
+    /**
+     * Whether a block is lost, so that the positions of the read-back need not be those of the supplied blocks.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param string $path
+     */
+    private function losesBlock(array $children, string $path): bool
+    {
+        foreach ($children as $at => $_) {
+            if ($this->lost[$path . '/children/' . $at] ?? false) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -334,25 +338,48 @@ final class JoinedTextLosses
         } elseif (!$leaves->isAtom($node)) {
             // The delimiters of a lost node stand in the text. Small caps have none.
             $bare = !$lost || $node instanceof SmallCaps;
-            $leaves->exact = $leaves->exact && $bare;
-            $this->openExact = $this->openExact && $node instanceof SmallCaps;
-            $changed = $lost && !$node instanceof SmallCaps && $this->open !== null ? $this->changed : null;
-            $this->changed = $changed === null ? $this->changed : [];
+            $covers = $this->covers($lost && !$bare);
+            $this->delimiter($leaves, $bare, $node instanceof SmallCaps);
             $aligned = $this->inlines($this->read->childList($node), $path . '/children', $leaves, false);
-            // The loss of a node that a comment took covers its texts.
-            $this->changed = $changed ?? $this->changed;
-            $leaves->exact = $leaves->exact && $bare;
-            $this->openExact = $this->openExact && $node instanceof SmallCaps;
+            $this->delimiter($leaves, $bare, $node instanceof SmallCaps);
+            $this->changed = $covers ?? $this->changed;
 
             return $aligned;
-        } elseif (($this->open ?? '') !== '' && $this->onOneLine($node)) {
-            $this->openExact = false;
+        } elseif ($this->open?->atEnd() === false && $this->onOneLine($node)) {
+            $this->open->exact = false;
         } elseif (!$node instanceof SmallCaps) {
             $this->open = null;
             $leaves->atom($node->type());
         }
 
         return true;
+    }
+
+    /**
+     * The changes so far, where the loss of a node that a comment took covers its texts. Those of its texts are dropped.
+     *
+     * @return array<string, string>|null
+     */
+    private function covers(bool $lost): ?array
+    {
+        if (!$lost || $this->open === null) {
+            return null;
+        }
+        $changed = $this->changed;
+        $this->changed = [];
+
+        return $changed;
+    }
+
+    /**
+     * Passes a delimiter: `$bare` where the read-back has none in its text, `$silent` where the source has none.
+     */
+    private function delimiter(ReadLeaves $leaves, bool $bare, bool $silent): void
+    {
+        $leaves->exact = $leaves->exact && $bare;
+        if ($this->open !== null && !$silent) {
+            $this->open->exact = false;
+        }
     }
 
     /**
@@ -367,15 +394,18 @@ final class JoinedTextLosses
 
     private function ruby(Ruby $node, string $path, ReadLeaves $leaves, bool $lost): bool
     {
+        $covers = $this->covers($lost);
         foreach ($node->pairs as $at => $pair) {
             foreach (['base', 'annotation'] as $slot) {
                 if (!$this->inlines($this->read->nodes($pair, $slot) ?? [], $path . '/pairs/' . $at . '/' . $slot, $leaves, false)) {
                     return false;
                 }
                 // The parentheses of a lost ruby stand in the text.
-                $leaves->exact = $leaves->exact && !$lost;
+                $this->open = $lost && $covers === null ? null : $this->open;
+                $this->delimiter($leaves, !$lost, false);
             }
         }
+        $this->changed = $covers ?? $this->changed;
 
         return true;
     }
@@ -384,28 +414,24 @@ final class JoinedTextLosses
     {
         $value = $this->plain(trim(str_replace("\n", ' ', $node->value), self::BLANK));
         if ($this->open !== null) {
-            $rest = ltrim($this->open, self::BLANK);
-            $rest = str_starts_with($rest, Shape::LINE_COMMENT) ? ltrim(substr($rest, 2), self::BLANK) : null;
-            $this->open = $rest !== null && str_starts_with($rest, $value) ? substr($rest, strlen($value)) : null;
+            $this->open = $this->open->takeComment($value) ? $this->open : null;
             $leaves->exact = $leaves->exact && $this->open !== null;
 
             return;
         }
         $read = $leaves->comment();
-        $held = $read === null ? '' : $this->plain(ltrim(str_replace("\n", ' ', $read), self::BLANK));
+        // C2-I-024: a braced comment ends at its delimiter.
+        if ($read === null || $this->read->string($node, 'form') !== 'line') {
+            return;
+        }
+        $held = $this->plain(ltrim(str_replace("\n", ' ', $read), self::BLANK));
         if ($held !== $value && str_starts_with($held, $value)) {
             // The writer folds a line feed that ends the value to a blank.
             $folded = str_ends_with($node->value, "\n") && ($held[strlen($value)] ?? '') === ' ' ? 1 : 0;
-            $this->open = substr($held, strlen($value) + $folded);
-            $this->openPath = $path;
-            $this->openExact = true;
-            $this->openStarts = $value === '';
+            $this->open = new OpenComment(substr($held, strlen($value) + $folded), $path, $value === '');
         }
     }
 
-    /**
-     * The text without its backslashes, as a comment holds the escapes of a text it took.
-     */
     private function plain(string $text): string
     {
         return str_replace('\\', '', $text);
@@ -431,7 +457,7 @@ final class JoinedTextLosses
             $ends = $at < $last || $endsLine;
             $kept = $ends ? strlen(rtrim($line, self::BLANK)) : strlen($line);
             if ($this->open !== null) {
-                $this->consume($run, $path, $leaves, $line, $kept);
+                $this->consume($this->open, $run, $path, $leaves, $line, $kept);
                 $this->open = $at < $last ? null : $this->open;
             } elseif ($line !== '') {
                 $ranges = $this->lostRanges($line, $kept, $leaves);
@@ -451,30 +477,24 @@ final class JoinedTextLosses
     /**
      * The first line of a run behind an open line comment.
      *
+     * @param \MarkupCarve\Carve\Writer\OpenComment $open
      * @param array<int, string> $run
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\ReadLeaves $leaves
      * @param string $line
      * @param int $kept
      */
-    private function consume(array $run, string $path, ReadLeaves $leaves, string $line, int $kept): void
+    private function consume(OpenComment $open, array $run, string $path, ReadLeaves $leaves, string $line, int $kept): void
     {
-        $open = (string)$this->open;
-        $text = $this->plain($line);
-        $text = $this->openStarts ? ltrim($text, self::BLANK) : $text;
-        $from = $this->openExact ? 0 : (int)strpos($open, $text);
-        if (substr_compare($open, $text, $from, strlen($text)) !== 0 && $open !== rtrim($text, self::BLANK . "\r")) {
+        if (!$open->take($line)) {
             $this->open = null;
             $leaves->exact = false;
 
             return;
         }
-        $this->open = substr($open, $from + strlen($text));
-        $this->openStarts = $this->openStarts && $text === '';
-        $this->openExact = $this->openExact || trim($text) !== '';
         if ($kept > 0) {
-            if (!($this->lost[$this->openPath] ?? false)) {
-                $this->changed[$this->openPath] = 'comment';
+            if (!($this->lost[$open->path] ?? false)) {
+                $this->changed[$open->path] = 'comment';
             }
             $this->change($run, $path, 0, $kept);
         }
