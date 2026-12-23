@@ -66,6 +66,11 @@ final class OpenBrackets
      */
     private array $openNotes = [];
 
+    /**
+     * The open brackets that an exclamation mark stands before.
+     */
+    private int $openImages = 0;
+
     private int $at = 0;
 
     private int $lineEnd = 0;
@@ -175,6 +180,11 @@ final class OpenBrackets
         return new BracketMark($this->depth, $notes === 0 ? null : $this->openNotes[$notes - 1]);
     }
 
+    public function isImageOpen(): bool
+    {
+        return $this->openImages > 0;
+    }
+
     public function depth(): int
     {
         return $this->depth;
@@ -211,9 +221,11 @@ final class OpenBrackets
         if ($kind === BracketKind::Note) {
             array_pop($this->openNotes);
             $this->lastNoteEnd = $at;
+        } elseif ($kind === BracketKind::Image) {
+            $this->openImages--;
         }
         $caret = $kind === BracketKind::Note || $kind === BracketKind::Held;
-        if ($kind === BracketKind::Pair || ($caret && $this->reading === CaretReading::InNote)) {
+        if ($kind === BracketKind::Pair || $kind === BracketKind::Image || ($caret && $this->reading === CaretReading::InNote)) {
             $this->pairEnd = $at;
         }
     }
@@ -238,6 +250,9 @@ final class OpenBrackets
             } elseif ($this->reading !== CaretReading::Parsed) {
                 $this->openNotes[] = $this->depth;
             }
+        } elseif ($kind === BracketKind::Pair && $this->markBefore($at) === '!') {
+            $kind = BracketKind::Image;
+            $this->openImages++;
         }
         $this->open[$this->depth++] = $kind->value;
 

@@ -23,7 +23,7 @@ final readonly class PercentDefinitions
     private const LONGEST = 256;
 
     /**
-     * The source of the definitions, one on each line, or null for more than the limit.
+     * The definitions, one on each line and each with a short destination, or null for more than the limit.
      */
     public ?string $source;
 
@@ -41,10 +41,12 @@ final readonly class PercentDefinitions
             if ($bounds === null) {
                 continue;
             }
-            if (strlen($definitions) + $bounds[1] - $bounds[0] > self::LONGEST) {
+            $definition = substr($source, $bounds[0], $bounds[1] - $bounds[0]);
+            // The rest of the definition may hold percent signs of its own.
+            $definitions .= substr($definition, 0, (LabelEnds::nextClose($definition, 0) ?? 0) + 1) . ": u\n";
+            if (strlen($definitions) > self::LONGEST) {
                 return null;
             }
-            $definitions .= substr($source, $bounds[0], $bounds[1] - $bounds[0]) . "\n";
         }
 
         return $definitions;

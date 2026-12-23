@@ -15,6 +15,7 @@ enum BracketKind: string
     case Note = 'N';
     case Extension = 'X';
     case Pair = 'P';
+    case Image = 'I';
 
     // A caret bracket that is an ordinary one only while a note holds it (C2-I-089).
     case Held = 'H';
