@@ -131,7 +131,8 @@ final class LabelScan
         }
 
         return $this->parsed?->pairEnd() === $last
-            || ($pairInNote && $this->parsed?->lastNoteEnd() === $last && $this->inNote->lastNoteEnd() !== $last);
+            || ($pairInNote && $this->inNote->lastNoteEnd() !== $last
+                && in_array($last, [$this->parsed?->lastNoteEnd(), $this->labels?->lastNoteEnd()], true));
     }
 
     /**

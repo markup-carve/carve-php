@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Symbol;
@@ -107,7 +108,7 @@ final class BracketText
             return $source;
         }
         foreach ($nodes as $node) {
-            $pos = $node instanceof SoftBreak ? Support::pos($node) : null;
+            $pos = $node instanceof SoftBreak || $node instanceof HardBreak ? Support::pos($node) : null;
             if ($pos === null || $pos->startOffset < $this->from || $pos->endOffset > $this->from + strlen($source)) {
                 continue;
             }

@@ -38,6 +38,13 @@ final class HiddenText
     private const REREADS = 4;
 
     /**
+     * What a short content may read again on top of that.
+     *
+     * @var int
+     */
+    private const REREAD_MIN = 65536;
+
+    /**
      * The brackets whose kinds are kept beyond those the comment can close.
      *
      * @var int
@@ -76,7 +83,7 @@ final class HiddenText
     {
         $this->source = $part->source;
         $this->marks = new SourceMarks($part->source);
-        $this->left = self::REREADS * strlen($part->source);
+        $this->left = self::REREAD_MIN + self::REREADS * strlen($part->source);
     }
 
     /**
@@ -129,15 +136,15 @@ final class HiddenText
 
     /**
      * Source that opens brackets of these kinds. A held caret is text. A note that may be text is no note for the brackets
-     * in it, and an extension bracket takes no label either.
+     * in it, and an extension bracket takes no label either. The semicolon keeps a pair from being blank.
      */
     private function spelling(string $kinds): string
     {
         return strtr($kinds, [
             BracketKind::Note->value => $this->reading === CaretReading::InNote ? '^[' : ' :s[',
             BracketKind::Extension->value => ' :s[',
-            BracketKind::Pair->value => '[',
-            BracketKind::Held->value => '[',
+            BracketKind::Pair->value => '[;',
+            BracketKind::Held->value => '[;',
         ]);
     }
 
@@ -194,13 +201,14 @@ final class HiddenText
         $plain = $this->isPlain($text);
         $text = $before . $text;
         [$to, $next] = $this->openAtom($text, $end) ?? [strlen($text), $end];
+        $whole = $text;
         $text = substr($text, 0, $to);
         $nodes = $plain ? [] : $this->nodes($text);
         $part = new BracketText($text, 0, $to, $nodes);
         [$brackets, $depth, $counts] = $this->brackets($part, strlen($before), $to);
         $label = $brackets->cutLabel();
         $close = $label === null ? null : $this->marks->labelClose($end);
-        if ($label !== null && $close !== null && $this->isBlankLabel($text, $label, $end, $close)) {
+        if ($label !== null && $close !== null && $this->isBlankLabel($whole, $label, $end, $close)) {
             // C2-I-079: a blank label is none, so the bracket stays open.
             $next = $end + 1;
         } elseif ($label !== null && $close !== null) {

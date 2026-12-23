@@ -128,6 +128,11 @@ final class LabelCommentsTest extends TestCase
             ["^[a :s[[^k %% b][a[b]\n][a[b]]", 10],
             // In the note the caret pair is an ordinary one, so the braces in it open a comment.
             ["^[a [^k %% b] [^n {%][x[\nz %}[a[b]]", 7],
+            // The pair in the note is the text of a complete reference, since the braces hide what would close the note.
+            ["^[a [^n [x]][k %% b] {% x\n]] %}", 14],
+            // `[q` and `[]` on the next line are a collapsed reference.
+            ["^[a [^k %% b] [q\n][][a[b]]", 7],
+            ["^[a [^k %% b] [^{%[\n]%}", 7],
             // The last line starts with a greater-than sign of the content, so no comment fills it.
             ["^[a [^k %% b] {% x\ny %} {% ]\n> %% c %}", 7],
         ];
@@ -219,6 +224,7 @@ final class LabelCommentsTest extends TestCase
             // A label that wraps and holds only space is none (C2-I-079), so its brackets take the next one.
             "^[a [^k %% b] [q][\n][a[b]]",
             "^[a [^k %% b][^\n]",
+            "> ^[a [^k %% b] {% ]\n> y\\\n> %% c %}",
             // The second comment takes the braces that look like an atom.
             "^[a [^k %% b] {% x\nz %} y %% {%\nc ] %}",
         ];
