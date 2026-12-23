@@ -9,7 +9,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-I-077 (carve#8467, carve#8481, carve#8504, #7685): a comment is reported where the brackets would form a label without it.
+ * C2-I-077 (carve#8467, carve#8481, carve#8504, carve#8527, #7685, #7692): a comment is reported where the brackets would
+ * form a label without it.
  */
 final class LabelCommentsTest extends TestCase
 {
@@ -146,6 +147,29 @@ final class LabelCommentsTest extends TestCase
             ['^[a][u ^[b [x][k %% b]]]', 16],
             // The last line starts with a greater-than sign of the content, so no comment fills it.
             ["^[a [^k %% b] {% x\ny %} {% ]\n> %% c %}", 7],
+            // A code span that starts in the comment text hides the `]` behind it, so the note never closes.
+            ["^[note\n[^a %% b] `foo\n]` ", 10],
+            // The outer note is text, so the note in it holds a full reference (C2-I-089).
+            ['^[n][a ^[see [^x][label %% b]]]', 23],
+            ['^[n][a ^[see [^x][label %% b]]](url)', 23],
+            ['^[a [^x ^[a [x]][k %% b]', 18],
+            ['^[a ^[inner][a %% b][a[b]]', 14],
+            // Outside a quote the line that starts with `>` is text of the braced comment (C2-B-138).
+            ["^[see [^a %% b] {% ]\n> %% remark\n> c %}", 9],
+            ['^[note :s[[^a %% b]][x](a]b)', 13],
+            ['^[note [^a %% b][[x][y](a]b)', 10],
+            // The label of an image behind a comment in a note.
+            ["^[a [^k %% b] ]\n![i][k %% b]", 22],
+            ["^[a [^k %% b] ]\n![i][k %% b]{.a}", 22],
+            // The comment read as text completes no key of a definition.
+            ["^[a [^k %% b] ![x %%\ny %% ] [^x][a[b]]\n\n[x x% y %%]: u", 7],
+            // The percent signs in the comment are part of the key of the image.
+            ["^[a [^x [k][l %% b] [^x][a[b] ![x %%\ny %% ] [^x][a[b]\n]]\n\n[x %% y %%]: u", 13],
+            ["^[a [^x [k][l %% b] [^x][a[b] ![x \\] %%\ny %% ] [^x][a[b]\n]]\n\n[x \\] %% y %%]: u", 13],
+            // Only a cell takes the backslash off the bar in the key.
+            ["| ![x\\| %% ] ^[hi] [x][a %% b] |\n\n[x| %%]: u", 24],
+            // A caption is a content of its own.
+            ["| a |\n^ ^[see [^x][label %% b]]", 24],
         ];
         foreach ($cases as $case) {
             yield $case[0] => $case;
@@ -221,6 +245,9 @@ final class LabelCommentsTest extends TestCase
             "^[a [^k %% b] `\nx ` ![x %% ] `\n[^z][a[b]]\n\n[x %%]: u",
             "^[a [^k %% b]\n![x %% ][ ] [^x][a[b]]\n\n[x %%]: u",
             '![^[a][b %% c]][q %% t]',
+            '![^[a][b %% c]{.a}][q %% t]',
+            "![picture\n           ^[a][b %% c]{.a}][q %% t]",
+            '![\\]^[a][b %% c]{.a}][q %% t]',
             // The definition makes the image one, so the percent signs in it start no comment.
             "^[a [^k %% b]\n![x %% ] [^x][a[b]]\n\n[x %%]: u",
             "- > ^[a [^k %% b][a[b\n  > ]]",
@@ -257,6 +284,23 @@ final class LabelCommentsTest extends TestCase
             "> ^[a [^k %% b] {% ]\n> y\\\n> %% c %}",
             // The second comment takes the braces that look like an atom.
             "^[a [^k %% b] {% x\nz %} y %% {%\nc ] %}",
+            '^[note [^a %% b][part [1]]',
+            // The construct behind the braced comment runs past the line that the comment ends on.
+            "^[note [^a %% b] {% ]\n%} [x][a\n[b]]",
+            "^[note [^a %% b] {% ]\nc %} [x\ny](link) ]",
+            "^[note [^a %% b] {% 100%%} ]\nx %}",
+            "^[note [^a %% b] {% ]\nx %} {% [\n>%% text\nx %} ]",
+            // An image, also one in a code span, leaves the note behind or before it to the parse.
+            "^[a [^k %% b][a[b]]\n`![ %%`",
+            '![a](u) ^[a [^k %% b][a[b]]',
+            "^[a [^k %% b][a[b]]\n![x %% ]\n\n[x %%]: u",
+            // Here `>` is text, so the comment does not fill its line.
+            "^[a [^k\n> %% b][a[b]]",
+            "- ^[a [^k\n  > %% b][a[b]]",
+            "| a |\n^ ^[a [^k %% b][a[b]]",
+            "> | a |\n> ^ ^[a [^k\n>   c %% b][a[b]]",
+            // Comments that hide no `]` do not count against the budget.
+            "^[a [^k %% b][a[b]]\n" . str_repeat("text %% x\n", 4) . str_repeat('a', 800),
         ];
         foreach ($sources as $source) {
             yield $source => [$source];

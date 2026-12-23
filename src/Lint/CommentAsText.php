@@ -10,8 +10,10 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 
 /**
@@ -55,6 +57,16 @@ final class CommentAsText
 
     private readonly bool $allowed;
 
+    /**
+     * What is parsed behind the content: the definitions that make a shortcut with percent signs an image (C2-I-074).
+     */
+    private readonly string $behind;
+
+    /**
+     * Stands for the first percent sign of a comment. No definition holds it, so it completes no key.
+     */
+    private readonly string $letter;
+
     private readonly int $shift;
 
     private readonly LabelEnds $ends;
@@ -64,8 +76,9 @@ final class CommentAsText
      * @param int $from Where the content starts.
      * @param int $to
      * @param \MarkupCarve\Carve\Ast\Node $content
+     * @param string|null $definitions The source of the `PercentDefinitions`.
      */
-    public function __construct(string $document, int $from, int $to, Node $content)
+    public function __construct(string $document, int $from, int $to, private readonly Node $content, ?string $definitions)
     {
         // The letter keeps a cell from starting a block. Other content is parsed with the marks before its first line, as
         // the later lines have theirs.
@@ -73,12 +86,23 @@ final class CommentAsText
         $before = $inCell ? 'x ' : '';
         $feed = $inCell || $from === 0 ? false : strrpos($document, "\n", $from - 1 - strlen($document));
         $start = $inCell ? $from : ($feed === false ? 0 : $feed + 1);
-        $this->source = $to - $start > self::LONGEST ? '' : $before . rtrim(substr($document, $start, $to - $start), ' ');
-        $this->contentStart = $inCell ? 0 : $from - $start;
+        $source = $to - $start > self::LONGEST ? '' : $before . rtrim(substr($document, $start, $to - $start), ' ');
+        $contentStart = $inCell ? 0 : $from - $start;
+        // A caption needs the block above it, so its caret becomes a letter and it is parsed as a paragraph.
+        if ($source !== '' && preg_match('/\^[ \t]+\z/', substr($source, 0, $contentStart), $caret, PREG_OFFSET_CAPTURE) === 1) {
+            $contentStart = $caret[0][1];
+            $source[$contentStart] = 'x';
+        }
+        $this->source = $source;
+        $this->contentStart = $contentStart;
         $this->shift = $start - strlen($before);
         $this->ends = new LabelEnds($this->source);
         $this->firstNote = strpos($this->source, '^[') ?: 0;
-        $this->allowed = $this->source !== '' && !$this->hasImageBeforePercents() && $this->fits($this->comments($content));
+        $needsDefinitions = $definitions !== '' && $this->hasImageBeforePercents();
+        $this->behind = $needsDefinitions ? "\n\n" . $definitions : '';
+        $this->letter = strtr('xqzjkvwybfghmpucldrnsioate', array_fill_keys(str_split(strtolower($this->behind)), ''))[0] ?? '';
+        $this->allowed = $this->source !== '' && $this->letter !== '' && !($needsDefinitions && !$this->readsKeys($inCell, $definitions))
+            && $this->fits($this->comments());
     }
 
     /**
@@ -93,13 +117,33 @@ final class CommentAsText
         if (!$this->allowed || $start < $this->firstNote || !$this->fits($this->parses + 1) || $this->fillsLine($start)) {
             return null;
         }
-        $this->parses++;
         $end = min($end - $this->shift, strlen($this->source));
+        if ($this->changesKey(substr($this->source, $start, $end - $start))) {
+            return null;
+        }
+        $this->parses++;
         // With the first percent sign changed no line comment starts in the text; the second may close a braced one.
-        $text = preg_replace('/(?:^|(?<=[ \t]|\xC2\xA0))%%/', 'x%', substr($this->source, $start, $end - $start)) ?? '';
-        $content = $this->content(Carve::parse(substr_replace($this->source, $text, $start, $end - $start)));
+        $text = preg_replace('/(?:^|(?<=[ \t]|\xC2\xA0))%%/', $this->letter . '%', substr($this->source, $start, $end - $start)) ?? '';
+        $content = $this->content(Carve::parse(substr_replace($this->source, $text, $start, $end - $start) . $this->behind));
 
         return $content === null ? null : $this->holdsLabel($content, $start);
+    }
+
+    /**
+     * Whether the parse may change the key of an image that opens in the comment. That matters only where the key holds more
+     * percent signs, which start a comment on the next line unless the image forms.
+     */
+    private function changesKey(string $comment): bool
+    {
+        return preg_match('/%%.*%%/', $this->behind) === 1 && str_contains($comment, '![');
+    }
+
+    /**
+     * Whether the parse reads the keys of the content as the document does. Only a cell takes the backslash off a bar.
+     */
+    private function readsKeys(bool $inCell, ?string $definitions): bool
+    {
+        return $definitions !== null && !($inCell && str_contains($this->source, '\\|'));
     }
 
     /**
@@ -110,7 +154,27 @@ final class CommentAsText
         $feed = strrpos(substr($this->source, 0, $start), "\n");
         $line = $feed === false ? 0 : $feed + 1;
 
-        return $line + strspn($this->source, " \t>", $line) >= $start;
+        // A `>` that is no mark of a quote is text of the content.
+        return $line + strspn($this->source, " \t>", $line) >= $start
+            && !$this->holdsText($this->content, $line + $this->shift, $start + $this->shift);
+    }
+
+    /**
+     * Whether a text under a node ends between two offsets of the document.
+     */
+    private function holdsText(Node $node, int $from, int $to): bool
+    {
+        foreach (Support::kids($node) as $child) {
+            [$start, $end] = Support::bounds($child) ?? [PHP_INT_MAX, 0];
+            if ($start >= $to || $end <= $from) {
+                continue;
+            }
+            if ($child instanceof Text || $this->holdsText($child, $from, $to)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function fits(int $parses): bool
@@ -119,24 +183,32 @@ final class CommentAsText
     }
 
     /**
-     * The line comments of the content, without those in the slots of an extension.
+     * The line comments of the content that lint asks about, without those in the slots of an extension.
      */
-    private function comments(Node $content): int
+    private function comments(): int
     {
         if (substr_count($this->source, '%%') <= self::COMMENTS) {
             return 0;
         }
         $comments = 0;
-        foreach ((new BracketNode($content))->below() as $node) {
-            $comments += (int)($node instanceof Comment && $node->form === CommentForm::Line);
+        foreach ((new BracketNode($this->content))->below() as $node) {
+            $comments += (int)($node instanceof Comment && $node->form === CommentForm::Line && $this->isAsked($node));
         }
 
         return $comments;
     }
 
+    private function isAsked(Comment $comment): bool
+    {
+        [$start, $end] = Support::bounds($comment) ?? [0, 0];
+        $start -= $this->shift;
+
+        return $start >= $this->firstNote
+            && LabelEnds::nextClose(substr($this->source, $start, $end - $this->shift - $start), 0) !== null;
+    }
+
     /**
-     * No comment starts in the source of an image (C2-I-074), and whether a shortcut is an image depends on a definition
-     * outside the content.
+     * Only an image with percent signs in it depends on the definitions: no comment starts in its source (C2-I-074).
      */
     private function hasImageBeforePercents(): bool
     {
@@ -172,11 +244,23 @@ final class CommentAsText
             }
         }
         $start = Support::bounds($node)[0] ?? $at;
-        $close = $this->ends->lastClose(substr($this->source, $start, $at - $start));
+        $before = substr($this->source, $start, $at - $start);
+        $close = $this->ends->lastClose($before);
+        if ($node instanceof FootnoteRef) {
+            // C2-I-076: a label holds no `]`, so it starts behind the last one before the comment.
+            return $close < 0;
+        }
+        $isFull = ($node instanceof Link || $node instanceof Image) && $node->refForm === RefForm::Full;
 
-        // C2-I-076: a label holds no `]`, so it starts behind the last one before the comment.
-        return $node instanceof FootnoteRef
-            ? $close < 0
-            : $node instanceof Link && $node->refForm === RefForm::Full && $close >= 0 && $this->source[$start + $close + 1] === '[';
+        return $isFull && $close >= 0 && $this->source[$start + $close + 1] === '['
+            && !($node instanceof Image && $this->isInAlt($node, $before));
+    }
+
+    /**
+     * The alt of an image has no node, and it keeps each `]` of its source, also an escaped one; the next one closes it.
+     */
+    private function isInAlt(Image $image, string $before): bool
+    {
+        return substr_count($before, ']') <= substr_count($image->alt ?? '', ']');
     }
 }

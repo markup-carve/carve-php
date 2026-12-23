@@ -81,9 +81,13 @@ final class LabelComments
     /**
      * @param string $source
      * @param array<\MarkupCarve\Carve\Lint\Line> $lines
+     * @param string|null $definitions The source of the `PercentDefinitions`.
      */
-    public function __construct(private readonly string $source, private readonly array $lines)
-    {
+    public function __construct(
+        private readonly string $source,
+        private readonly array $lines,
+        private readonly ?string $definitions,
+    ) {
         if (!str_contains($source, '%%') || !str_contains($source, '[')) {
             return;
         }
@@ -157,7 +161,13 @@ final class LabelComments
             return false;
         }
         if ($this->content !== null && !$split && $this->contentStart <= $start && $start < $this->contentEnd) {
-            $this->scan ??= new LabelScan($this->source, $this->contentStart, $this->contentEnd, $this->content);
+            $this->scan ??= new LabelScan(
+                $this->source,
+                $this->contentStart,
+                $this->contentEnd,
+                $this->content,
+                definitions: $this->definitions,
+            );
 
             return $this->scan->interrupts($start, $comment->endOffset);
         }

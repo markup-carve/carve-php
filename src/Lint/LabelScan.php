@@ -60,6 +60,7 @@ final class LabelScan
      * @param int $to
      * @param \MarkupCarve\Carve\Ast\Node|null $content The node that holds the bytes, null for a part of a line.
      * @param list<\MarkupCarve\Carve\Ast\Node> $nodes The nodes of a part of a line, in tree order.
+     * @param string|null $definitions The source of the `PercentDefinitions`.
      */
     public function __construct(
         private readonly string $document,
@@ -67,11 +68,12 @@ final class LabelScan
         private readonly int $to,
         private readonly ?Node $content,
         private readonly array $nodes = [],
+        ?string $definitions = '',
     ) {
         $this->source = substr($document, $from, $to - $from);
         $this->ends = new LabelEnds($this->source);
         $this->text = $content !== null && str_contains($this->source, '^[')
-            ? new CommentAsText($document, $from, $to, $content)
+            ? new CommentAsText($document, $from, $to, $content, $definitions)
             : null;
     }
 
