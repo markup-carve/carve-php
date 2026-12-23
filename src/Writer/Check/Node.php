@@ -453,6 +453,14 @@ final class Node
         return $value === [] && isset(TreeEncoder::OMIT_EMPTY[$name]) ? null : $value;
     }
 
+    /**
+     * `NodeRead::isCoreSource()`; `field()` leaves the source record out.
+     */
+    public function isCoreSource(): bool
+    {
+        return (self::$reader ??= new NodeRead())->isCoreSource($this->read);
+    }
+
     private function readonlyField(ReadonlyNode $node, ReadonlyInput $arrays, string $name): mixed
     {
         if ($name === 'type') {

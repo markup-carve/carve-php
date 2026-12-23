@@ -8,9 +8,11 @@ use HashContext;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
@@ -208,8 +210,14 @@ final class ReadbackPrint
         // Generated nodes hold public properties only; the order names the ones equality keeps, so no other is read.
         $hasKey = isset($node->key);
 
-        return $this->orders[$node::class][(int)$hasKey][(int)$spanMarks]
-            ??= $this->fieldOrder($node->type()->value, array_keys(get_object_vars($node)), $hasKey, $spanMarks);
+        $hidesSource = $node instanceof InlineExtension && !str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR);
+
+        return $this->orders[$node::class][$hidesSource ? 2 : (int)$hasKey][(int)$spanMarks] ??= $this->fieldOrder(
+            $node->type()->value,
+            array_diff(array_keys(get_object_vars($node)), $hidesSource ? ['source'] : []),
+            $hasKey,
+            $spanMarks,
+        );
     }
 
     /**

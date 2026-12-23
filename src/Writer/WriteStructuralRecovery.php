@@ -34,6 +34,11 @@ trait WriteStructuralRecovery
     private bool $hosted = false;
 
     /**
+     * The core readings of the write in progress, where its tree declares an extension.
+     */
+    private ?CoreSources $coreSources = null;
+
+    /**
      * @var string The label of a collapsed reference that starts with a caret, bare or escaped.
      */
     private const CARET_LABEL = '/\[\\\\?\^[^\]]*\]\[\]/';
@@ -64,6 +69,7 @@ trait WriteStructuralRecovery
         $this->hosted = true;
         try {
             $tree = (new WriterInput())->node($tree);
+            $tree = $tree instanceof Document ? $this->withCoreSources($tree, $options) : $tree;
             if (!$tree instanceof Document || !(new UnhostedFields($this->nodeRead, false, []))->in($tree)) {
                 return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
             }
@@ -71,6 +77,35 @@ trait WriteStructuralRecovery
             return $this->writeWithoutUnhosted($tree, $layout, $options, $readsSupplied);
         } finally {
             $this->hosted = false;
+            $this->coreSources = null;
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array<string, DecodedValue> $options
+     */
+    private function withCoreSources(Document $tree, array $options): Document
+    {
+        // A tree declares each extension with a qualified name that it holds (C2-A-124).
+        if (($tree->extensions ?? []) === []) {
+            return $tree;
+        }
+        $state = new State([], false, false, $this->text, $this->compare);
+        $children = $this->nodeRead->childList($tree);
+        $this->collect($children, $state);
+        $state->rememberExtensionDefinitions($children);
+        $state->beginRepairDocument($children);
+        $state->beginRepairGroup($tree);
+        $this->coreSources = new CoreSources($this->nodeRead, $state, array_filter(
+            is_array($options['extensions'] ?? null) ? $options['extensions'] : [],
+            static fn ($extension): bool => is_object($extension) || is_string($extension),
+        ));
+        try {
+            return $this->coreSources->in($tree);
+        } catch (RepairRefused) {
+            // The write of the extensions meets the same limit and reports it (C2-W-133).
+            return $tree;
         }
     }
 

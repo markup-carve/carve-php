@@ -10,11 +10,13 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Generated\WriterPositions as WriterPosition;
 use MarkupCarve\Carve\Html\Typed\TypedViewOrigin;
 use MarkupCarve\Carve\Html\Typed\TypedViewOverlay;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -35,6 +37,13 @@ final class ReadonlyInput
      * @var int
      */
     private const MIN_EXPANSION_BUDGET = 1_000_000;
+
+    /**
+     * The fields `node()` writes in a place of their own.
+     *
+     * @var array<string, true>
+     */
+    private const OWN_PLACE = ['children' => true, 'pos' => true, 'id' => true];
 
     /**
      * An empty, unadorned cell without a position: every one of a wide table shares this value.
@@ -171,7 +180,7 @@ final class ReadonlyInput
         $children = $withChildren && is_array($fields['children'] ?? null) ? $this->list($fields['children']) : null;
         $out = ['type' => $this->kinds ? $node->type() : $node->type()->value];
         foreach ($fields as $key => $item) {
-            if ($item === null || $key === 'children' || $key === 'pos' || $key === 'id') {
+            if ($item === null || isset(self::OWN_PLACE[$key])) {
                 continue;
             }
             $value = is_string($item) || is_int($item) || is_bool($item) ? $item
@@ -184,14 +193,35 @@ final class ReadonlyInput
         if ($this->nodeIds && is_string($fields['id'] ?? null)) {
             $out['id'] = $fields['id'];
         }
-        if ($node instanceof Abbreviation && $node->expansion !== null && !$this->spendExpansion($node->expansion)) {
-            unset($out['expansion']);
+        if ($node instanceof Abbreviation || $node instanceof InlineExtension) {
+            $out = $this->withoutHidden($out, $node);
         }
         if ($children !== null) {
             $out['children'] = $children;
         }
         if ($this->positions) {
             $out = $this->withPosition($out, $fields);
+        }
+
+        return $out;
+    }
+
+    /**
+     * `$out` without an expansion over the budget and without the source record of a core extension.
+     *
+     * @param array<string, DecodedValue> $out
+     * @param \MarkupCarve\Carve\Ast\Node\Abbreviation|\MarkupCarve\Carve\Ast\Node\InlineExtension $node
+     *
+     * @return array<string, DecodedValue>
+     */
+    private function withoutHidden(array $out, Abbreviation|InlineExtension $node): array
+    {
+        if ($node instanceof InlineExtension) {
+            if (!str_contains($node->name, WriterPosition::QUALIFIED_NAME_SEPARATOR)) {
+                unset($out['source']);
+            }
+        } elseif ($node->expansion !== null && !$this->spendExpansion($node->expansion)) {
+            unset($out['expansion']);
         }
 
         return $out;

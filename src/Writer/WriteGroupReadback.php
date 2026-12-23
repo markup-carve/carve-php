@@ -526,11 +526,19 @@ trait WriteGroupReadback
 
         return ($type === NodeType::InlineExtension && (
                     $this->nodeRead->name($node) === null
-                    || str_contains($this->nodeRead->name($node) ?: '', Position::QUALIFIED_NAME_SEPARATOR)
-                    || $this->nodeRead->has($node, 'source') || $this->nodeRead->has($node, 'version')
-                    || $this->nodeRead->has($node, 'fallback')
+                    || (str_contains($this->nodeRead->name($node) ?: '', Position::QUALIFIED_NAME_SEPARATOR)
+                        && !$this->readsRegistered($node))
             )) || $type === NodeType::BlockExtension || $this->nodeRead->has($node, 'data')
             || $this->nodeRead->has($node, 'colspan') || $this->nodeRead->has($node, 'rowspan');
+    }
+
+    /**
+     * C2-X-049: whether a read-back gives the extension node itself, by the matcher the write registers.
+     */
+    private function readsRegistered(Node $node): bool
+    {
+        return $this->nodeRead->has($node, 'source')
+            && $this->coreSources?->isRegistered($node) === true;
     }
 
     /**
@@ -546,7 +554,8 @@ trait WriteGroupReadback
         try {
             if ($tree instanceof Document) {
                 $reader = array_intersect_key($options, ['extensions' => true, 'annotations' => true]);
-                TreeReader::check(TypedTree::json($tree), Engine::readerOptions($reader));
+                $supplied = $this->coreSources?->withoutRecords($tree) ?? $tree;
+                TreeReader::check(TypedTree::json($supplied), Engine::readerOptions($reader));
             }
         } catch (CarveTreeError) {
             return false;

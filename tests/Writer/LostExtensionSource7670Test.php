@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Strong;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Writer\WriteResult;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C2-X-023, C2-X-027, C2-W-117: the inline source of an extension is written as recorded and compared as the core
+ * extension it reads back as, so a source that is text where it stands is reported.
+ */
+final class LostExtensionSource7670Test extends TestCase
+{
+    /**
+     * @return array<string, array{string, string, list<string>}>
+     */
+    public static function cases(): array
+    {
+        $wiki = self::wiki('a');
+        $lost = ['structure-unspellable /children/0/children/1'];
+
+        return [
+            'behind a letter' => [self::text('A') . ",$wiki," . self::text('B'), "A:wiki[a]B\n", $lost],
+            'behind a digit' => [self::text('1') . ",$wiki", "1:wiki[a]\n", $lost],
+            'behind a space' => [self::text('A ') . ",$wiki", "A :wiki[a]\n", []],
+            'behind an escaped backslash' => [self::text('\\\\') . ",$wiki", "\\\\:wiki[a]\n", []],
+            'behind a colon' => [self::text('A:') . ",$wiki", "A\\::wiki[a]\n", []],
+            'beside a surviving one' => [
+                self::text('A') . ",$wiki,$wiki," . self::text(' B') . ",$wiki",
+                "A:wiki[a]:wiki[a] B:wiki[a]\n",
+                [...$lost, 'structure-unspellable /children/0/children/4'],
+            ],
+            'in a strong with a strong in the body' => [
+                '{"type":"strong","children":[' . self::wiki('*b*') . ']}',
+                "*:wiki[*b*]*\n",
+                [],
+            ],
+            'body that is not canonical' => [
+                self::text('A ') . ',' . self::wiki('a]b'),
+                "A different\n",
+                $lost,
+            ],
+        ];
+    }
+
+    /**
+     * @param string $inlines
+     * @param string $source
+     * @param list<string> $losses
+     */
+    #[DataProvider('cases')]
+    public function testReportsTheExtensionThatReadsBackAsText(string $inlines, string $source, array $losses): void
+    {
+        $tree = Carve::decodeTree(
+            '{"type":"document","astVersion":"3.0","extensions":[{"name":"carve.wiki","version":"1","required":false,"slots":[]}],'
+            . '"children":[{"type":"paragraph","children":[' . $inlines . ']}]}',
+        );
+
+        self::assertWrites($source, $losses, Carve::writeWithDiagnostics($tree));
+    }
+
+    /**
+     * C2-X-049: with the matcher registered the source reads back as the node itself.
+     *
+     * @param string $before
+     * @param string $source
+     * @param list<string> $losses
+     */
+    #[TestWith(['A', "A:wiki[a]\n", ['structure-unspellable /children/0/children/1']])]
+    #[TestWith(['A:', "A\\::wiki[a]\n", []])]
+    #[TestWith(['A ', "A :wiki[a]\n", []])]
+    public function testReportsARegisteredExtension(string $before, string $source, array $losses): void
+    {
+        $options = Opts::of(['extensions' => ['carve.wiki']]);
+        $parsed = Carve::parse("x :wiki[a]\n", $options);
+        $paragraph = $parsed->children[0];
+        self::assertInstanceOf(Paragraph::class, $paragraph);
+        $tree = $parsed->withChildren([$paragraph->withChildren([new Text($before), $paragraph->children[1]])]);
+
+        self::assertWrites($source, $losses, Carve::writeWithDiagnostics($tree, $options));
+    }
+
+    /**
+     * A body that is not canonical is not written, so the pair around the fallback is chosen by the fallback.
+     */
+    public function testBracesAPairAroundAFallback(): void
+    {
+        $parsed = Carve::parse("*:spoiler[*b*]*\n", Opts::of(['extensions' => ['carve.spoiler']]));
+        $paragraph = $parsed->children[0];
+        self::assertInstanceOf(Paragraph::class, $paragraph);
+        $strong = $paragraph->children[0];
+        self::assertInstanceOf(Strong::class, $strong);
+        $spoiler = $strong->children[0];
+        self::assertInstanceOf(InlineExtension::class, $spoiler);
+        self::assertNotNull($spoiler->source);
+        $changed = $spoiler->withSource($spoiler->source->withBody('oops]'));
+        $tree = $parsed->withChildren([$paragraph->withChildren([$strong->withChildren([$changed])])]);
+
+        self::assertSame("{*{*b*}*}\n", Carve::writeWithDiagnostics($tree)->source);
+    }
+
+    /**
+     * The body of the source is written as it stands, whatever its content reads as.
+     *
+     * @param string $source
+     * @param list<string> $registered
+     */
+    #[TestWith([":wiki[:cite[b]]\n", ['carve.cite']])]
+    #[TestWith(["\\# *:wiki[*b*]*\n", []])]
+    public function testKeepsTheSourceBody(string $source, array $registered): void
+    {
+        $tree = Carve::parse($source, Opts::of(['extensions' => ['carve.wiki']]));
+
+        self::assertWrites($source, [], Carve::writeWithDiagnostics($tree, Opts::of(['extensions' => $registered])));
+    }
+
+    /**
+     * @param string $source
+     * @param list<string> $losses
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     */
+    private static function assertWrites(string $source, array $losses, WriteResult $written): void
+    {
+        self::assertSame($source, $written->source);
+        self::assertSame($losses, array_map(
+            static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+            $written->diagnostics,
+        ));
+    }
+
+    private static function text(string $value): string
+    {
+        return '{"type":"text","value":"' . $value . '"}';
+    }
+
+    private static function wiki(string $body): string
+    {
+        return '{"type":"inline_extension","name":"carve.wiki","version":"1","props":{"target":"a"},"children":[],'
+            . '"fallback":[{"type":"text","value":"different"}],"source":{"form":"inline","name":"wiki","body":"' . $body . '"}}';
+    }
+}

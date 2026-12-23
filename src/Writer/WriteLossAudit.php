@@ -566,7 +566,8 @@ trait WriteLossAudit
         $readChildren = array_values($this->nodeRead->childList($read));
         $prunedFields = (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->fields($pruned ?? $expected);
         $readFields = $this->readForm($read);
-        unset($prunedFields['children'], $readFields['children']);
+        // A parse declares the extensions it finds, so a declaration is lost with its nodes alone.
+        unset($prunedFields['children'], $readFields['children'], $prunedFields['extensions'], $readFields['extensions']);
         // A field that reads back otherwise is that field's loss; the children are compared on.
         foreach ($this->changedFields($prunedFields, $readFields) as $field) {
             if (!isset($below[$path . '/' . $field])) {
