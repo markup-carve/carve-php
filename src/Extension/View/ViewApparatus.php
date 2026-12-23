@@ -6,6 +6,9 @@ namespace MarkupCarve\Carve\Extension\View;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\ChildListRewriter;
+use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Directive;
@@ -130,6 +133,34 @@ final readonly class ViewApparatus
         }
 
         return $this->edit->blocks($out);
+    }
+
+    /**
+     * C2-X-022: `$blocks` as a fallback, with each extension node at any depth in its core form. Blocks without one are
+     * given back as they are.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $blocks
+     *
+     * @return list<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    public function coreFallback(array $blocks): array
+    {
+        return (new ChildListRewriter($this->cores(...)))->list($blocks, ChildSlot::Fallback, BlockContent::class);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function cores(array $nodes): array
+    {
+        $out = [];
+        foreach ($nodes as $node) {
+            array_push($out, ...$this->edit->nodes($this->core($node) ?? [$node]));
+        }
+
+        return $out;
     }
 
     /**

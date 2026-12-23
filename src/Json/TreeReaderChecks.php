@@ -33,18 +33,18 @@ trait TreeReaderChecks
      */
     private static function checkTree(stdClass $root, array $declared, string $prefix, bool $standardTabs): bool
     {
-        // The stack as parallel lists, with four counters per node: one small array per pending node held about
+        // The stack as parallel lists, with five counters per node: one small array per pending node held about
         // 300 bytes for each child of a long paragraph (carve-php#5722).
         $nodes = [$root];
         $paths = [$prefix];
-        $counters = [0, 0, 0, 0];
+        $counters = [0, 0, 0, 0, 0];
         $annotationIds = [];
         $acceptedTabs = [];
         $resourceReferences = 0;
         $headers = new HeaderReferences();
         $ids = false;
         while ($nodes !== []) {
-            [$node, $path, $blocks, $inlines, $qualified, $unqualified] = self::popFrame($nodes, $paths, $counters);
+            [$node, $path, $blocks, $inlines, $qualified, $unqualified, $inFallback] = self::popFrame($nodes, $paths, $counters);
             // A plain text node, the most common one, carries nothing these checks read; its depth is its parent's.
             if (($node->type ?? null) === NodeType::Text->value && count(get_object_vars($node)) === 2) {
                 continue;
@@ -59,6 +59,10 @@ trait TreeReaderChecks
                 self::checkStandardTabs($node, $path, $acceptedTabs);
             }
             if ($type === 'inline_extension' || $type === 'block_extension') {
+                if ($inFallback === 1) {
+                    // C2-X-022: a fallback is core content.
+                    throw new CarveTreeError($path, TreeErrorReason::InvalidExtension, 'fallback-holds-extension');
+                }
                 if (str_contains($node->name ?? '', '.')) {
                     $qualified++;
                     $unqualified = 0;
@@ -84,7 +88,7 @@ trait TreeReaderChecks
                 // C2-A-171: the children of an expanded include start again at level 0.
                 $blocks = 0;
             }
-            self::pushNodes($node, $path, [$blocks, $inlines, $qualified, $unqualified], $nodes, $paths, $counters);
+            self::pushNodes($node, $path, [$blocks, $inlines, $qualified, $unqualified, $inFallback], $nodes, $paths, $counters);
         }
         $headers->check();
 
@@ -167,15 +171,18 @@ trait TreeReaderChecks
      * @param array<string> $paths
      * @param array<int> $counters
      *
-     * @return array{\stdClass, string, int, int, int, int}
+     * @return array{\stdClass, string, int, int, int, int, int}
      */
     private static function popFrame(array &$nodes, array &$paths, array &$counters): array
     {
+        $inFallback = array_pop($counters) ?? 0;
         $unqualified = array_pop($counters) ?? 0;
         $qualified = array_pop($counters) ?? 0;
         $inlines = array_pop($counters) ?? 0;
 
-        return [array_pop($nodes), array_pop($paths) ?? '', array_pop($counters) ?? 0, $inlines, $qualified, $unqualified];
+        $blocks = array_pop($counters) ?? 0;
+
+        return [array_pop($nodes), array_pop($paths) ?? '', $blocks, $inlines, $qualified, $unqualified, $inFallback];
     }
 
     /**
@@ -674,7 +681,8 @@ trait TreeReaderChecks
     /**
      * @param \stdClass $node
      * @param string $path
-     * @param array{int, int, int, int} $levels The block, inline, qualified and unqualified extension counts.
+     * @param array{int, int, int, int, int} $levels The block, inline, qualified and unqualified extension counts, and 1
+     *   below a fallback.
      * @param array<\stdClass> $nodes
      * @param array<string> $paths
      * @param array<int> $counters
@@ -687,10 +695,12 @@ trait TreeReaderChecks
         array &$paths,
         array &$counters,
     ): void {
+        $inFallback = $levels[4];
         foreach (get_object_vars($node) as $key => $value) {
             if (isset(self::OPAQUE_FIELDS[$key]) || (!is_array($value) && !$value instanceof stdClass)) {
                 continue;
             }
+            $levels[4] = $key === 'fallback' ? 1 : $inFallback;
             $pending = [$value];
             $pendingPaths = [$path . '/' . self::escape($key)];
             while ($pending !== []) {

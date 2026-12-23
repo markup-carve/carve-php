@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * C2-X-023, C2-X-049, C2-I-129, C2-W-117: what stands before an extension is spelled for it whatever else the paragraph
- * loses, and an extension inside a written fallback is replaced with it.
+ * loses.
  */
 final class ColonBeforeExtension7693Test extends TestCase
 {
@@ -37,19 +37,8 @@ final class ColonBeforeExtension7693Test extends TestCase
     {
         $core = '{"type":"inline_extension","name":"wiki","children":[' . self::text('b') . ']}';
         $reference = '{"type":"link","href":"/u","key":"","namespace":"link","refForm":"collapsed","children":[]}';
-        $tick = self::wiki('b', self::text('`'));
 
         return [
-            'extension inside a fallback' => [
-                [self::text('A'), self::wiki('a', '{"type":"span","children":[' . self::text('A`x') . ',' . $tick . ']}')],
-                "A[A\\`x\\`]{}\n",
-                ['structure-unspellable 1', 'structure-unspellable 1/fallback/0/children/1'],
-            ],
-            'extension that stays inside a fallback' => [
-                [self::text('A'), self::wiki('a', '{"type":"span","children":[' . self::text('q:') . ',' . $tick . ']}')],
-                "A[q\\::wiki[b]]{}\n",
-                ['structure-unspellable 1'],
-            ],
             'comment and empty strong behind a letter' => [
                 [self::text('AD'), self::COMMENT, self::STRONG, self::wiki('a', self::text('different'))],
                 "AD{% x %}different\n",
@@ -88,6 +77,25 @@ final class ColonBeforeExtension7693Test extends TestCase
             'colon and empty reference' => [
                 [self::text('A:'), $reference, $core],
                 "A\\::wiki[b]\n",
+                ['structure-unspellable 1'],
+            ],
+            'colon before an extension without a source' => [
+                [
+                    self::text('A:'),
+                    '{"type":"inline_extension","name":"carve.wiki","version":"1","props":{"target":"a"},"children":[],"fallback":['
+                    . self::text(':wiki[b]') . ']}',
+                ],
+                "A::wiki[b]\n",
+                ['structure-unspellable 1'],
+            ],
+            'fallback without a source that completes an extension' => [
+                [
+                    self::text(':'),
+                    '{"type":"inline_extension","name":"carve.wiki","version":"1","props":{"target":"a"},"children":[],"fallback":['
+                    . self::text('name') . ']}',
+                    '{"type":"span","children":[' . self::text('b') . ']}',
+                ],
+                "\\:name[b]{}\n",
                 ['structure-unspellable 1'],
             ],
             'colon before a span' => [

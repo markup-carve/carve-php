@@ -82,6 +82,14 @@ trait NodeReadInline
     }
 
     /**
+     * Whether the extension has the form `:name[...]`. A qualified one without a source record is written as its fallback.
+     */
+    public function spellsExtension(InlineExtension $node): bool
+    {
+        return $node->source !== null || !str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR);
+    }
+
+    /**
      * Whether the writer spells nothing for the node: an empty text, a lost pair without content, or a collapsed
      * or shortcut reference without content. A full reference keeps its label, and an attribute block stands without its host.
      */

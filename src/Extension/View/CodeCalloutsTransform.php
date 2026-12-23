@@ -144,7 +144,7 @@ final readonly class CodeCalloutsTransform implements ViewTransform
         return new BlockExtension(
             [],
             CodeCallouts::LIST,
-            [$this->edit->copies([$paragraph->withAttrs(null)->withLang(null)])[0]],
+            (new ViewApparatus())->coreFallback([$paragraph->withAttrs(null)->withLang(null)]),
             '1',
             slots: new NodeSlots(['lines' => $lines]),
             attrs: $paragraph->attrs,

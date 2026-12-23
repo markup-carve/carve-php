@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Generated\Tables;
 
 /**
@@ -359,9 +360,9 @@ final class Context
     public string $nextSmart = '';
 
     /**
-     * Whether an inline extension is the next visible node behind the text being escaped.
+     * The inline extension that is the next visible node behind the text being escaped, where that text ends in a colon.
      */
-    public bool $extensionNext = false;
+    public ?InlineExtension $extensionNext = null;
 
     /**
      * @var array<int, bool> Whether each character of the text being escaped took a backslash, so far.
