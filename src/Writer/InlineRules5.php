@@ -574,7 +574,8 @@ trait InlineRules5
         $c->marks = $marks;
         $visibleInner = $this->w->repairTrace?->decode($inner)['source'] ?? $inner;
         $form = $this->w->checkForms[$path] ?? null;
-        $bare = $this->bareForm($form, $children, $type, isset($open[$type->value]), $visibleInner, [$prev, $next], $path, $c);
+        $bare = $this->bareForm($form, $children, $type, isset($open[$type->value]), $visibleInner, [$prev, $next], $path, $c)
+            && !(new UnescapedMarks($this->w->compare))->closeEarly($node, $type, $visibleInner, $mark);
         if ($bare) {
             if ($this->w->plan !== null) {
                 $this->w->planForms[$path] = false;
