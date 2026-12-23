@@ -308,7 +308,7 @@ trait ParseSessionMarkers
     {
         $item = new Frame(Frame::ITEM, $j);
         $item->markerCol = $c - $this->base;
-        $boxCol = $c + self::width($this->source, $j, $m->box);
+        $boxCol = self::columnBehind($this->source, $j, $m->box, $c);
         $item->task = $m->task;
         $item->attrs = $m->attrs;
         $item->end = $m->end;
@@ -420,7 +420,7 @@ trait ParseSessionMarkers
         $this->take($f);
         $this->push($f);
         $this->i = $content;
-        $this->col = $c + self::width($this->source, $j, $content);
+        $this->col = self::columnBehind($this->source, $j, $content, $c);
         // C2-I-002: a tab before the first content of the description is indent, as behind a list marker.
         $k = $content;
         $kc = $this->col;

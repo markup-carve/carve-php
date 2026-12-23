@@ -170,22 +170,24 @@ trait ParseSessionContainers
     }
 
     /**
-     * C2-B-003, C2-B-218: the columns from `$from` to `$to`, one per code point or replaced ill-formed sequence.
+     * C2-B-003, C2-B-004, C2-B-218: the column of `$to` where `$from` stands at `$column`: a tab moves to the next multiple
+     * of 4, a code point or a replaced ill-formed sequence by one.
      *
      * @param string $s
      * @param int $from
      * @param int $to
+     * @param int $column
      *
      * @return int
      */
-    private static function width(string $s, int $from, int $to): int
+    private static function columnBehind(string $s, int $from, int $to, int $column): int
     {
-        $width = 0;
-        for ($at = $from; $at < $to; $width++) {
+        for ($at = $from; $at < $to;) {
+            $column = $s[$at] === "\t" ? $column + 4 - $column % 4 : $column + 1;
             $at += Utf8::unitLength($s, $at);
         }
 
-        return $width;
+        return $column;
     }
 
     /**

@@ -486,7 +486,7 @@ trait ParseSessionOpeners
             $f = new Frame(Frame::FOOTNOTE, $j);
             $f->value = $fn['key'];
             $f->markerCol = 0;
-            $f->contentCol = $c + self::width($s, $j, $fn['content']);
+            $f->contentCol = self::columnBehind($s, $j, $fn['content'], $c);
             $f->end = $fn['content'];
             $this->take($f);
             $this->push($f);
