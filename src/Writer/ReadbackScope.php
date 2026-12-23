@@ -17,12 +17,14 @@ final readonly class ReadbackScope
      * @param array<string, string> $abbreviations
      * @param bool $folded Whether the keys and terms are case-folded already.
      * @param int $depth The containers around the group that count toward the depth cap (C2-B-190).
+     * @param bool $inCell Whether the group is the content of a table cell, which reads an escaped pipe as a pipe (C2-B-224).
      */
     public function __construct(
         public array $linkKeys,
         public array $abbreviations,
         public bool $folded,
         public int $depth = 0,
+        public bool $inCell = false,
     ) {
     }
 }

@@ -80,11 +80,6 @@ final class CommentAsText
 
     private readonly int $depth;
 
-    /**
-     * @var array<string, true>
-     */
-    private readonly array $linkKeys;
-
     private readonly int $shift;
 
     private readonly LabelEnds $ends;
@@ -95,15 +90,13 @@ final class CommentAsText
         private readonly Node $content,
         private readonly DocumentKeys $keys,
     ) {
-        $inCell = $content instanceof TableCell || $content instanceof CellParagraph;
         $this->source = $this->paragraph($document, $spans->lines);
         $this->shift = $spans->lines[0] - strlen(self::OPENER);
         $this->depth = $spans->depth;
         $this->ends = new LabelEnds($this->source);
         $note = strpos($this->source, '^[');
         $this->firstNote = $note === false ? PHP_INT_MAX : $note;
-        $this->linkKeys = $inCell && str_contains($this->source, '\\|') ? $keys->inCell() : $keys->keys;
-        $this->allowed = $this->source !== '';
+        $this->allowed = $this->source !== '' && $keys->letter !== '';
         $this->notesFit = $this->allowed && $this->fits($this->commentsBehindNote());
     }
 
@@ -178,7 +171,8 @@ final class CommentAsText
      */
     private function parse(string $text): Document
     {
-        $scope = new ReadbackScope($this->linkKeys, [], true, $this->depth);
+        $inCell = $this->content instanceof TableCell || $this->content instanceof CellParagraph;
+        $scope = new ReadbackScope($this->keys->keys, [], true, $this->depth, $inCell);
 
         return (new TypedParse(EngineOptions::from([], ['parse', 'resolve'])))->parse($text, true, scope: $scope, findings: false)->tree;
     }

@@ -515,10 +515,13 @@ final class LabelCommentsTest extends TestCase
     {
         $this->assertSame([], self::offsets("| a\\| ^[a [^k %% b][a[b]] |\n\n[unrelated|bar]: u"));
         $this->assertSame([], self::offsets("^[a [^k %% b][a[b]] ![x %% ]\n\n[@a %% b %%]: u"));
+        // A bar in code needs no backslash in a cell.
+        $this->assertSame([28], self::offsets("| a\\| ![`|` %% ] ^[hi] [x][a %% b] |\n\n[`|` %%]: u"));
         $percents = implode('%', str_split('abcdefghijklmnopqrstuvwxyz0123456789')) . '%';
         $this->assertSame([], self::offsets("^[a [^k %% b][a[b]]\n\n[{$percents}]: u"));
         $percents = implode('% ', str_split('abcdefghijklmnopqrstuvwxyz0123456789')) . '%';
         $this->assertSame([], self::offsets("^[a [^k %% b][a[b]]\n\n[{$percents}]: u"));
+        $this->assertSame([21], self::offsets("![x% %% ] ^[hi] [x][a %% b]\n\n[x% %%]: u\n[{$percents}]: u"));
     }
 
     public function testALongKeyOfPercentSignsStaysInMemory(): void

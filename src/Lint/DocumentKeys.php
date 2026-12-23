@@ -13,32 +13,28 @@ use MarkupCarve\Carve\Inline\Chars;
  *
  * @internal
  */
-final class DocumentKeys
+final readonly class DocumentKeys
 {
     /**
      * @var string
      */
-    private const LETTERS = 'xqzjkvwybfghmpucldrnsioate0123456789';
+    private const LETTERS = 'xqzjkvwybfghmpucldrnsioate0123456789XQZJKVWYBFGHMPUCLDRNSIOATE';
 
     /**
      * @var array<string, true> The folded keys.
      */
-    public readonly array $keys;
+    public array $keys;
 
     /**
-     * Stands for the first percent sign of a comment. No key holds it where a comment may start, so it completes none.
+     * Stands for the first percent sign of a comment. No key holds it where a comment may start, so it completes none;
+     * empty where every letter is taken.
      */
-    public readonly string $letter;
+    public string $letter;
 
     /**
      * Whether a key holds a line comment behind other percent signs.
      */
-    public readonly bool $holdsLaterComment;
-
-    /**
-     * @var array<string, true>|null
-     */
-    private ?array $cellKeys = null;
+    public bool $holdsLaterComment;
 
     public function __construct(Document $document)
     {
@@ -62,34 +58,8 @@ final class DocumentKeys
         foreach ($percentKeys as $key) {
             $free = $this->freeLetters($free, $key);
         }
-        $this->letter = $free[0] ?? self::LETTERS[0];
-        if ($free === '') {
-            // Every letter is taken: the keys that the first one may complete are left out.
-            foreach ($percentKeys as $key) {
-                if ($this->freeLetters($this->letter, $key) === '') {
-                    unset($keys[$key]);
-                }
-            }
-        }
+        $this->letter = $free[0] ?? '';
         $this->keys = $keys;
-    }
-
-    /**
-     * C2-B-224: the keys as a table cell spells them, with a backslash before each bar.
-     *
-     * @return array<string, true>
-     */
-    public function inCell(): array
-    {
-        if ($this->cellKeys !== null) {
-            return $this->cellKeys;
-        }
-        $keys = [];
-        foreach ($this->keys as $key => $defined) {
-            $keys[str_replace('|', '\\|', (string)$key)] = $defined;
-        }
-
-        return $this->cellKeys = $keys;
     }
 
     /**

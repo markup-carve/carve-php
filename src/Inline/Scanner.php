@@ -501,7 +501,7 @@ final class Scanner
         $this->lineBlock = ($mode & self::LINE_BLOCK) !== 0;
         $this->hardBreaks = ($mode & self::HARD_BREAKS) !== 0;
         $this->caption = ($mode & self::CAPTION) !== 0;
-        $this->cell = ($mode & self::CELL) !== 0;
+        $this->cell = ($mode & self::CELL) !== 0 || $ctx->inCell;
     }
 
     private function attributeMemo(): AttributeMemo

@@ -48,6 +48,11 @@ final class InlineContext implements InlineLeaves
     public array $abbreviations = [];
 
     /**
+     * Whether every content is that of a table cell, which reads an escaped pipe as a pipe (C2-B-224).
+     */
+    public bool $inCell = false;
+
+    /**
      * Whether the inline pass read a snippet use (C2-I-128).
      */
     public bool $snippetUse = false;

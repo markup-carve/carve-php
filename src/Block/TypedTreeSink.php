@@ -453,6 +453,7 @@ final class TypedTreeSink implements Sink
         if ($this->scope === null) {
             return;
         }
+        $this->context->inCell = $this->scope->inCell;
         if ($this->scope->folded) {
             $this->context->scopeFolded($this->scope->linkKeys, $this->scope->abbreviations);
         } else {
