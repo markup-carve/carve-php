@@ -46,6 +46,13 @@ final class LabelComments
     ];
 
     /**
+     * The nodes that hold only the lines indented past their marker (C2-B-234).
+     *
+     * @var list<string>
+     */
+    private const INDENTED = ['heading', 'caption', 'definition_term'];
+
+    /**
      * @var list<string>
      */
     public const NODES = [...self::CLOSED, ...self::CARETS, ...self::CONTENT];
@@ -77,6 +84,13 @@ final class LabelComments
     private bool $split = false;
 
     private int $tableEnd = 0;
+
+    /**
+     * Where the last heading, caption or term starts, at its marker.
+     */
+    private int $markerStart = 0;
+
+    private int $markerEnd = 0;
 
     /**
      * @param string $source
@@ -145,6 +159,10 @@ final class LabelComments
         if ($node instanceof Table) {
             $this->tableEnd = $pos->endOffset;
         }
+        if (in_array($node->type()->value, self::INDENTED, true)) {
+            $this->markerStart = $pos->startOffset;
+            $this->markerEnd = $pos->endOffset;
+        }
     }
 
     private function startsInLabel(Position $comment): bool
@@ -155,6 +173,9 @@ final class LabelComments
             return false;
         }
         $lineStart = $this->lines[$comment->startLine - 1]->start ?? 0;
+        if ($start < $this->markerEnd && $lineStart > $this->markerStart && $this->endsLabel($lineStart)) {
+            return false;
+        }
         $split = $this->split && $start < $this->tableEnd;
         // A comment behind the last cell of a row is no part of that cell.
         if (!$split && $this->contentEnd > $lineStart && $start >= $this->contentEnd) {
@@ -181,6 +202,31 @@ final class LabelComments
         ));
 
         return (new LabelScan($this->source, $from, $comment->endOffset, null, $before))->interrupts($start, $comment->endOffset);
+    }
+
+    /**
+     * C2-B-234: whether the comment of a comment-only line would, as text, end the heading, caption or term before it.
+     */
+    private function endsLabel(int $lineStart): bool
+    {
+        $before = substr($this->source, $lineStart, strspn($this->source, " \t>", $lineStart));
+        if (substr_compare($this->source, '%%', $lineStart + strlen($before), 2) !== 0) {
+            return false;
+        }
+        $feed = strrpos($this->source, "\n", $this->markerStart - strlen($this->source));
+        $markerLine = $feed === false ? 0 : $feed + 1;
+        $behind = substr($this->source, $markerLine, $this->markerStart - $markerLine);
+
+        // A `>` more than the open quotes have is text.
+        return substr_count($before, '>') === substr_count($behind, '>') && $this->column($before) <= $this->column($behind);
+    }
+
+    /**
+     * The column behind a text, counted behind the marks of the open quotes.
+     */
+    private function column(string $before): int
+    {
+        return strlen(str_replace("\t", '    ', preg_replace('/^.*> ?/', '', $before) ?? ''));
     }
 
     /**

@@ -143,7 +143,7 @@ final class CommentAsText
      */
     private function changesKey(string $comment): bool
     {
-        return preg_match('/%%.*%%/', $this->behind) === 1 && str_contains($comment, '![');
+        return preg_match('/%%.*(?:[ \t]|\xC2\xA0)%%/', $this->behind) === 1 && str_contains($comment, '![');
     }
 
     /**

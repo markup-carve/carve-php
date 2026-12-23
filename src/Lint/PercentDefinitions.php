@@ -23,30 +23,28 @@ final readonly class PercentDefinitions
     private const LONGEST = 256;
 
     /**
-     * The definitions, one on each line and each with a short destination, or null for more than the limit.
+     * The definitions, one on each line and each with its key and a short destination, or null for more than the limit.
      */
     public ?string $source;
 
     public function __construct(Document $document, string $source)
     {
         $this->source = str_contains($source, '%%') && str_contains($source, '![') && str_contains($source, ']:')
-            ? $this->collect($document, $source) : '';
+            ? $this->collect($document) : '';
     }
 
-    private function collect(Document $document, string $source): ?string
+    private function collect(Document $document): ?string
     {
         $definitions = '';
         foreach ($document->children as $node) {
-            $bounds = $node instanceof LinkReferenceDefinition && str_contains($node->key, '%%') ? Support::bounds($node) : null;
-            if ($bounds === null) {
+            if (!$node instanceof LinkReferenceDefinition || !str_contains($node->key, '%%')) {
                 continue;
             }
-            $definition = substr($source, $bounds[0], $bounds[1] - $bounds[0]);
-            // The rest of the definition may hold percent signs of its own.
-            $definitions .= substr($definition, 0, (LabelEnds::nextClose($definition, 0) ?? 0) + 1) . ": u\n";
-            if (strlen($definitions) > self::LONGEST) {
+            if (strlen($definitions) + strlen($node->key) > self::LONGEST) {
                 return null;
             }
+            // The rest of the definition may hold percent signs of its own. A letter would be one less for the comment.
+            $definitions .= '[' . $node->key . "]: /\n";
         }
 
         return $definitions;

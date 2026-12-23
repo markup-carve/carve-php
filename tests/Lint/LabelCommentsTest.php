@@ -170,6 +170,9 @@ final class LabelCommentsTest extends TestCase
             // The alt of the image takes the comment before the label as source (C2-I-074).
             ["![x %% ][\n> %% b]", 11],
             ["> ![x %% ][\n> > %% b]", 15],
+            ["> | a |\n>  ^ [x][k\n>   %% b]", 23],
+            ["- == [x][k\n   %% b]", 14],
+            ["| a |\n^ [x][k\n  > %% b]", 17],
         ];
         foreach ($cases as $case) {
             yield $case[0] => $case;
@@ -313,6 +316,12 @@ final class LabelCommentsTest extends TestCase
             // Only the key of a definition counts, not its tooltip or a long destination.
             "^[a [^k %% b][a[b]] ![x %% ]\n\n[x %%]: u \"%%\"",
             "^[a [^k %% b][a[b]] ![x %% ]\n\n[x %%]: /" . str_repeat('l', 300),
+            "^[a [^k %% b]\n![x %% ] [^x][a[b]]\n\n{title=\"]\"}\n[x %%]: u",
+            "^[a [^k %% b][a[b]] ![x %% ]\n\n[abcdefghijklmnopqrstvwxyz %%]: z",
+            // As text a line that is not indented past the marker ends the caption or the heading (C2-B-234).
+            "| a |\n^ ![x %% ][\n%% b]",
+            "> | a |\n>  ^ [x][k\n>  %% b]",
+            "- == [x][k\n  %% b]",
         ];
         foreach ($sources as $source) {
             yield $source => [$source];
