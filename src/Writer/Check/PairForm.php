@@ -162,7 +162,9 @@ final class PairForm
     private function holdsKind(Node $node, ?NodeType $type): bool
     {
         foreach ($node->children() as $child) {
-            if ($child->kind === $type || $this->holdsKind($child, $type)) {
+            // A recorded body is written as it stands (C2-X-027).
+            $recorded = $child->isCoreSource();
+            if ($child->kind === $type || (!$recorded && $this->holdsKind($child, $type))) {
                 return true;
             }
         }

@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * Field reads of `NodeRead` for the writer's inline and text.
@@ -66,6 +67,15 @@ trait NodeReadInline
         $source = $node instanceof InlineExtension ? $node->source : null;
 
         return $source !== null ? ':' . $source->name . Atom::OPEN . $source->body . Atom::CLOSE : null;
+    }
+
+    /**
+     * Whether the node is the core reading of an extension source, whose body is written as it stands (`CoreSources`).
+     */
+    public function isCoreSource(?Node $node): bool
+    {
+        return $node instanceof InlineExtension && $node->source !== null
+            && !str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR);
     }
 
     /**
