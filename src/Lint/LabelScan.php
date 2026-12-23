@@ -46,6 +46,11 @@ final class LabelScan
     private readonly int $firstImage;
 
     /**
+     * The first byte that may open an atom which ends at a comment-only line.
+     */
+    private readonly int $firstAtom;
+
+    /**
      * How far the parsed reading is.
      */
     private int $readTo = -1;
@@ -84,6 +89,7 @@ final class LabelScan
         $this->firstNote = $note === false ? PHP_INT_MAX : $note;
         $image = strpos($this->source, '![');
         $this->firstImage = $image === false ? PHP_INT_MAX : $image;
+        $this->firstAtom = strcspn($this->source, '`{<(');
     }
 
     /**
@@ -127,7 +133,7 @@ final class LabelScan
      */
     private function changesAtoms(int $start): bool
     {
-        return $this->firstNote < $start || ($start > 0 && str_contains("\n\t >", $this->source[$start - 1]));
+        return $this->firstNote < $start || ($this->firstAtom < $start && str_contains("\n\t >", $this->source[$start - 1]));
     }
 
     /**
