@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\ChildListRewriter;
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Code;
@@ -146,8 +147,9 @@ final class CoreSources
             // An empty pair is written as nothing.
             $node instanceof Strong, $node instanceof Emphasis => !($node->children[0] ?? null) instanceof Text
                 || $node->children[0]->value === '',
-            // A reference link without content is written as nothing too.
-            $node instanceof Link => $node->refForm !== null && $node->children === [],
+            // A collapsed or shortcut link without content is written as nothing too; a full one keeps its label.
+            $node instanceof Link => $node->children === []
+                && in_array($node->refForm, [RefForm::Collapsed, RefForm::Shortcut], true),
             $node instanceof SoftBreak, $node instanceof Code => false,
             default => true,
         };

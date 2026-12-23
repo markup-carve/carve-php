@@ -120,13 +120,13 @@ final class EntryOrder
     {
         $slot = $segments[$at];
         $rank = self::SLOTS[$slot] ?? null;
+        if ($rank === null) {
+            return null;
+        }
         // The array form leaves out the fallback of a core source (`CoreSources`), so the nodes come first.
         $value = $node instanceof Node
             ? (new NodeRead())->fieldValues($node)[$slot] ?? (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node)[$slot] ?? null
             : $node[$slot] ?? null;
-        if ($rank === null) {
-            return null;
-        }
         if (!is_array($value)) {
             return self::nodeAt($value, $segments, $at + 1, 1, [$rank]);
         }

@@ -131,9 +131,7 @@ final class SplicedFallbacks
         if ($node instanceof InlineExtension) {
             $this->names[$node->name] = true;
         }
-        if ($node instanceof Paragraph && $this->isEmptied($node, $path, $lost)) {
-            $this->names = array_fill_keys(array_column($node->children, 'name'), true) + $this->names;
-
+        if ($node instanceof Paragraph && $node->attrs === null && $this->isEmptied($node, $path, $lost)) {
             return $node;
         }
         $changes = [];
@@ -210,6 +208,9 @@ final class SplicedFallbacks
             if (!isset($lost[$path . '/children/' . $at]) || !$child instanceof InlineExtension || $child->fallback !== []) {
                 return false;
             }
+        }
+        foreach ($node->children as $child) {
+            $this->names[$child->name] = true;
         }
 
         return true;

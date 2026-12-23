@@ -336,6 +336,38 @@ final class LostExtensionSource7670Test extends TestCase
     }
 
     /**
+     * A full reference link keeps its label, so the source behind it is kept and nothing of its fallback is reported.
+     */
+    public function testKeepsTheSourceBehindAnEmptyFullReference(): void
+    {
+        $fallback = '{"type":"span","attrs":{"keyValues":[["k","a\nb"]]},"children":[' . self::text('b') . ']}';
+        $wiki = str_replace('"fallback":[' . self::text('different') . ']', '"fallback":[' . $fallback . ']', self::wiki('a'));
+        $tree = Carve::decodeTree('{"type":"document","astVersion":"3.0","extensions":[{"name":"carve.wiki","version":"1",'
+            . '"required":false,"slots":[]}],"children":[{"type":"paragraph","children":[' . self::text('A')
+            . ',{"type":"link","href":"/u","key":"r","namespace":"link","refForm":"full","children":[]},' . $wiki . ']},'
+            . '{"type":"link_reference_definition","href":"/u","key":"r","namespace":"link"}]}');
+
+        self::assertWrites("A[][r]:wiki[a]\n\n[r]: /u\n", [], Carve::writeWithDiagnostics($tree));
+    }
+
+    /**
+     * A paragraph that an empty fallback leaves without content takes its attributes with it.
+     */
+    public function testWritesNoAttributesOfAnEmptiedParagraph(): void
+    {
+        $wiki = str_replace('"fallback":[' . self::text('different') . ']', '"fallback":[]', self::wiki('a]'));
+        $tree = Carve::decodeTree('{"type":"document","astVersion":"3.0","extensions":[{"name":"carve.wiki","version":"1",'
+            . '"required":false,"slots":[]}],"children":[{"type":"paragraph","attrs":{"classes":["x"]},"children":[' . $wiki
+            . ']},{"type":"paragraph","children":[' . self::text('next') . ']}]}');
+
+        self::assertWrites(
+            "next\n",
+            ['structure-unspellable /children/0', 'structure-unspellable /children/0/children/0'],
+            Carve::writeWithDiagnostics($tree),
+        );
+    }
+
+    /**
      * @param string $source
      * @param list<string> $losses
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
