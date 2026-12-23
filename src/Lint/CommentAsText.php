@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
-use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Carve;
@@ -31,8 +30,8 @@ final class CommentAsText
     private const LONGEST = 32768;
 
     /**
-     * A content is parsed again for each of its comments up to so many comments, or up to so many bytes in all. This keeps
-     * lint linear.
+     * A content is parsed again for so many of its comments, and for more while the parses stay within so many bytes in
+     * all. This keeps lint linear.
      *
      * @var int
      */
@@ -43,13 +42,7 @@ final class CommentAsText
      */
     private const BYTES = 4096;
 
-    /**
-     * An image with percent signs in its text that may be a shortcut. Its definition stands outside the content, and
-     * without it the percent signs start a comment (C2-I-074).
-     *
-     * @var string
-     */
-    private const SHORTCUT_IMAGE = '/!\[(?:[^\[\]%]|%(?!%))*+%%[^\[\]]*+\](?![(\[])/';
+    private int $parses = 0;
 
     private readonly string $source;
 
@@ -82,7 +75,8 @@ final class CommentAsText
         $this->contentStart = $inCell ? 0 : $from - $start;
         $this->shift = $start - strlen($before);
         $this->ends = new LabelEnds($this->source);
-        $this->allowed = $this->mayParse($content);
+        $this->allowed = strlen($this->source) <= self::LONGEST && !$this->hasImageBeforePercents()
+            && $this->fits($this->comments($content));
     }
 
     /**
@@ -93,9 +87,10 @@ final class CommentAsText
      */
     public function isInLabel(int $start, int $end): ?bool
     {
-        if (!$this->allowed) {
+        if (!$this->allowed || !$this->fits($this->parses + 1)) {
             return null;
         }
+        $this->parses++;
         $start -= $this->shift;
         $end = min($end - $this->shift, strlen($this->source));
         // With the first percent sign changed no line comment starts in the text; the second may close a braced one.
@@ -105,20 +100,36 @@ final class CommentAsText
         return $content === null ? null : $this->holdsLabel($content, $start);
     }
 
-    private function mayParse(Node $content): bool
+    private function fits(int $parses): bool
     {
-        if (strlen($this->source) > self::LONGEST || preg_match(self::SHORTCUT_IMAGE, $this->source) !== 0) {
-            return false;
-        }
+        return $parses <= self::COMMENTS || $parses * strlen($this->source) <= self::BYTES;
+    }
+
+    /**
+     * The line comments of the content, without those in the slots of an extension.
+     */
+    private function comments(Node $content): int
+    {
         if (substr_count($this->source, '%%') <= self::COMMENTS) {
-            return true;
+            return 0;
         }
         $comments = 0;
         foreach ((new BracketNode($content))->below() as $node) {
             $comments += (int)($node instanceof Comment && $node->form === CommentForm::Line);
         }
 
-        return $comments <= self::COMMENTS || $comments * strlen($this->source) <= self::BYTES;
+        return $comments;
+    }
+
+    /**
+     * No comment starts in the source of an image (C2-I-074), and whether a shortcut is an image depends on a definition
+     * outside the content.
+     */
+    private function hasImageBeforePercents(): bool
+    {
+        $image = strpos($this->source, '![');
+
+        return $image !== false && str_contains(substr($this->source, $image), '%%');
     }
 
     /**
@@ -153,7 +164,6 @@ final class CommentAsText
         // C2-I-076: a label holds no `]`, so it starts behind the last one before the comment.
         return $node instanceof FootnoteRef
             ? $close < 0
-            : ($node instanceof Link || $node instanceof Image) && $node->refForm === RefForm::Full
-                && $close >= 0 && $this->source[$start + $close + 1] === '[';
+            : $node instanceof Link && $node->refForm === RefForm::Full && $close >= 0 && $this->source[$start + $close + 1] === '[';
     }
 }
