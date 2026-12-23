@@ -155,7 +155,7 @@ final readonly class SignRuns
 
     private function text(?EngineNode $node): ?string
     {
-        $value = $node?->type === 'text' ? $node->f['value'] ?? '' : null;
+        $value = $node->f['value'] ?? null;
 
         return is_string($value) ? $value : null;
     }

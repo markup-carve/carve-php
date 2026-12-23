@@ -99,7 +99,7 @@ trait RoundRules1
         }
         $caretPair = false;
         foreach ($group as $node) {
-            $caretPair = $caretPair || Compare::holdsCaretPair($node);
+            $caretPair = $caretPair || Compare::holdsCaretPair($this->c->w, $node);
         }
         if (!$caretPair) {
             return true;

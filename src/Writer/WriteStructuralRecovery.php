@@ -264,6 +264,13 @@ trait WriteStructuralRecovery
         if ($written->diagnostics === [] || !$tree instanceof Node || $this->legacyRecovery || $this->noteRetry) {
             return $written;
         }
+        $spaces = new LineEndSpaces($this->nodeRead, $written->diagnostics);
+        $spelled = $tree instanceof Document ? $spaces->spelled($tree) : null;
+        if ($spelled !== null) {
+            $written = $this->writeRecovered($spelled, $spaces->layout($layout), $options, $readsSupplied);
+
+            return new WriteResult($written->source, EntryOrder::sort($tree, $spaces->losses($written->diagnostics)));
+        }
         // The fields it adds follow from the losses, so no recovery is measured by them.
         $found = (new MovedTextLosses($this->nodeRead))
             ->with($tree, $written, $this->compare->unpositioned($written->source, $options));

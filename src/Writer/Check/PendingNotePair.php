@@ -21,7 +21,7 @@ final class PendingNotePair
 
     private bool $blank = true;
 
-    public function __construct(private readonly Node $pair)
+    public function __construct(private readonly WriterState $w, private readonly Node $pair)
     {
     }
 
@@ -45,7 +45,10 @@ final class PendingNotePair
                 if ($this->textEndsLabel(substr($node->value ?? '', $from))) {
                     return true;
                 }
-            } elseif (!$node->isBreak()) {
+            } elseif ($node->isBreak()) {
+                // C2-I-087: the backslash that a hard break is written with is content of the label.
+                $this->blank = $this->blank && ($node->kind !== NodeType::HardBreak || (new BareBreaks($this->w))->holds($node));
+            } else {
                 $this->blank = false;
                 if ($this->spellsCloser($node) || $this->endsLabel($node->children())) {
                     return true;

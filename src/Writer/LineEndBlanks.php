@@ -220,7 +220,7 @@ final class LineEndBlanks
     /**
      * The block nodes whose inline content ends at a line end.
      */
-    private static function holdsLines(?NodeType $type): bool
+    public static function holdsLines(?NodeType $type): bool
     {
         return match ($type) {
             NodeType::Paragraph, NodeType::Heading, NodeType::DefinitionTerm, NodeType::CellParagraph, NodeType::Line,

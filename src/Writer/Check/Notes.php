@@ -55,8 +55,8 @@ final class Notes
     private static function scanTextNoteClosers(WriterState $w, array $children, array &$found, bool $allPairs): void
     {
         $pair = static fn (Node $child): bool => $child->kind === NodeType::Link
-            && ($allPairs ? Compare::holdsCaretPair($child) : self::caretLink($child));
-        $holdsPair = $w->noteRounds ? Compare::holdsCaretPair(...) : $pair;
+            && ($allPairs ? Compare::holdsCaretPair($w, $child) : self::caretLink($child));
+        $holdsPair = $w->noteRounds ? static fn (Node $child): bool => Compare::holdsCaretPair($w, $child) : $pair;
         if (array_filter($children, $holdsPair) === []) {
             return;
         }
