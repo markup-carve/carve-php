@@ -147,6 +147,7 @@ final readonly class Claim
                 children: $children,
                 attrs: new Attributes($node->attrs?->id, ['ext-' . $node->name, ...$node->attrs->classes ?? []], $node->attrs?->keyValues),
                 pos: $node->pos,
+                dir: $node->dir,
                 lang: $node->lang,
             );
         }
