@@ -165,6 +165,9 @@ final class LabelCommentsTest extends TestCase
             ["^[a [^k %% b] ![x %%\ny %% ] [^x][a[b]]\n\n[x x% y %%]: u", 7],
             // The percent signs in the comment are part of the key of the image.
             ["^[a [^x [k][l %% b] [^x][a[b] ![x %%\ny %% ] [^x][a[b]\n]]\n\n[x %% y %%]: u", 13],
+            ["^[a [^x [k][l %% b] [^x][a[b] ![x \\] %%\ny %% ] [^x][a[b]\n]]\n\n[x \\] %% y %%]: u", 13],
+            // Only a cell takes the backslash off the bar in the key.
+            ["| ![x\\| %% ] ^[hi] [x][a %% b] |\n\n[x| %%]: u", 24],
             // A caption is a content of its own.
             ["| a |\n^ ^[see [^x][label %% b]]", 24],
         ];

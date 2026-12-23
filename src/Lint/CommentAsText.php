@@ -101,7 +101,7 @@ final class CommentAsText
         $needsDefinitions = $definitions !== '' && $this->hasImageBeforePercents();
         $this->behind = $needsDefinitions ? "\n\n" . $definitions : '';
         $this->letter = strtr('xqzjkvwybfghmpucldrnsioate', array_fill_keys(str_split(strtolower($this->behind)), ''))[0] ?? '';
-        $this->allowed = $this->source !== '' && $this->letter !== '' && !($needsDefinitions && $definitions === null)
+        $this->allowed = $this->source !== '' && $this->letter !== '' && !($needsDefinitions && !$this->readsKeys($inCell, $definitions))
             && $this->fits($this->comments());
     }
 
@@ -130,12 +130,20 @@ final class CommentAsText
     }
 
     /**
-     * Whether the parse would change the key of an image that opens in the comment and wraps. That matters only where the
-     * key holds more percent signs, which start a comment on the next line unless the image forms.
+     * Whether the parse may change the key of an image that opens in the comment. That matters only where the key holds more
+     * percent signs, which start a comment on the next line unless the image forms.
      */
     private function changesKey(string $comment): bool
     {
-        return preg_match('/%%.*%%/', $this->behind) === 1 && preg_match('/!\[[^\]]*%%[^\]]*\z/', $comment) === 1;
+        return preg_match('/%%.*%%/', $this->behind) === 1 && str_contains($comment, '![');
+    }
+
+    /**
+     * Whether the parse reads the keys of the content as the document does. Only a cell takes the backslash off a bar.
+     */
+    private function readsKeys(bool $inCell, ?string $definitions): bool
+    {
+        return $definitions !== null && !($inCell && str_contains($this->source, '\\|'));
     }
 
     /**
