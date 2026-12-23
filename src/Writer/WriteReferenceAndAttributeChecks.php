@@ -49,8 +49,10 @@ trait WriteReferenceAndAttributeChecks
         if ($ranges === []) {
             return null;
         }
+        // A range that ends with the source would align with the end of the candidate, past a container's closer
+        // (C2-W-033); the final line feed the writer always adds keeps the two ends apart.
         $aligned = RepairAlignment::onto([
-            'source' => $authored,
+            'source' => str_ends_with($authored, "\n") ? $authored : $authored . "\n",
             'text' => [],
             'paths' => [],
             'nodes' => [],

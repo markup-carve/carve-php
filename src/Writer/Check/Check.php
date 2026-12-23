@@ -200,6 +200,13 @@ final class Check
     public bool $earlyCloser = false;
 
     /**
+     * @var array<int, array<int, \MarkupCarve\Carve\Writer\Check\Escape>> The first `$indexed` escapes, by text id and offset.
+     */
+    private array $placedAt = [];
+
+    private int $indexed = 0;
+
+    /**
      * @var array<int, array<int, true>>
      */
     public array $notesDone = [];
@@ -316,6 +323,19 @@ final class Check
     public function smart(): Smart
     {
         return new Smart($this);
+    }
+
+    /**
+     * The escape this round placed before the character `$at` of `$node`, or null.
+     */
+    public function placed(Node $node, int $at): ?Escape
+    {
+        for ($count = count($this->escapes); $this->indexed < $count; $this->indexed++) {
+            $escape = $this->escapes[$this->indexed];
+            $this->placedAt[spl_object_id($escape->node)][$escape->at] = $escape;
+        }
+
+        return $this->placedAt[spl_object_id($node)][$at] ?? null;
     }
 
     /**

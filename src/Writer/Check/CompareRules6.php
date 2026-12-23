@@ -538,6 +538,11 @@ trait CompareRules6
         if ($block->kind === NodeType::Paragraph) {
             $starts['containers'][$line] = [$container, $column];
             $starts['paragraphs'][$line * WriterState::PLACE_COLUMNS + $column] = true;
+            [$below, $start] = $block->contentBelow() ?? [0, 0];
+            if ($below > 0 && isset($starts['lineOffsets'][$line + $below])) {
+                $column = $start - $starts['lineOffsets'][$line + $below];
+                $starts['paragraphs'][($line + $below) * WriterState::PLACE_COLUMNS + $column] = true;
+            }
 
             return;
         }
