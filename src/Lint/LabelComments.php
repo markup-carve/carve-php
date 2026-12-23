@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\ContentLines;
+use MarkupCarve\Carve\Block\TableBuilder;
 
 /**
  * C2-I-077: a line comment that starts inside a reference label. The rule asks whether the brackets before the comment
@@ -78,7 +79,14 @@ final class LabelComments
      */
     private bool $split = false;
 
+    private int $tableStart = 0;
+
     private int $tableEnd = 0;
+
+    /**
+     * @var array<int, array<int>> The pipes of the rows of split cells by the number of their line.
+     */
+    private array $pipes = [];
 
     private ?ContentLines $contentLines = null;
 
@@ -151,6 +159,7 @@ final class LabelComments
         $this->contentStart = $pos->startOffset;
         $this->contentEnd = $pos->endOffset;
         if ($node instanceof Table) {
+            $this->tableStart = $pos->startOffset;
             $this->tableEnd = $pos->endOffset;
         }
     }
@@ -197,7 +206,7 @@ final class LabelComments
         }
         // Content without a node of its own, or one part of a split cell: only what stands on the line.
         $nodes = $this->closed[$comment->endLine] ?? [];
-        $from = $split ? $this->partStart($lineStart, $start, $this->closedRanges($nodes)) : $lineStart;
+        $from = $split ? $this->partStart($comment->startLine, $start) : $lineStart;
 
         $before = array_values(array_filter(
             $nodes,
@@ -213,67 +222,35 @@ final class LabelComments
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
-     *
-     * @return list<array{int, int}>
+     * Where the part of a split cell that holds a byte starts: behind the last pipe that separates cells there (C2-B-169).
      */
-    private function closedRanges(array $nodes): array
+    private function partStart(int $number, int $at): int
     {
-        $ranges = [];
-        foreach ($nodes as $node) {
-            $range = Support::bounds($node);
-            if ($range !== null && (new BracketNode($node))->isClosed()) {
-                $ranges[] = $range;
-            }
+        $line = $this->lines[$number - 1] ?? null;
+        if ($line === null) {
+            return 0;
         }
-
-        return $ranges;
-    }
-
-    /**
-     * Where the part of a split cell that holds a byte starts: behind the last bar that no closed node holds.
-     *
-     * @param int $lineStart
-     * @param int $at
-     * @param list<array{int, int}> $ranges
-     */
-    private function partStart(int $lineStart, int $at, array $ranges): int
-    {
-        // Of nested nodes only the outermost counts.
-        $end = 0;
-        $outer = [];
-        foreach ($ranges as $range) {
-            if ($range[1] > $end) {
-                $outer[] = $range;
-                $end = $range[1];
-            }
-        }
-        // The bars and the nodes are both walked from the end.
-        $last = count($outer) - 1;
-        $bar = $this->barBefore($at);
-        while ($bar >= $lineStart) {
-            while ($last >= 0 && $outer[$last][0] > $bar) {
-                $last--;
-            }
-            if ($last >= 0 && $bar < $outer[$last][1]) {
-                $bar = $this->barBefore($outer[$last][0]);
-            } elseif (Support::escaped($this->source, $bar)) {
-                $bar = $this->barBefore($bar);
-            } else {
+        $start = $line->start;
+        foreach ($this->pipes[$number] ??= $this->rowPipes($line) as $pipe) {
+            if ($pipe >= $at) {
                 break;
             }
+            $start = $pipe + 1;
         }
 
-        return max($lineStart, $bar + 1);
+        return $start;
     }
 
     /**
-     * The last bar before a byte, or -1.
+     * @return array<int> The marker and the separating pipes of a table row or a continuation row.
      */
-    private function barBefore(int $at): int
+    private function rowPipes(Line $line): array
     {
-        $bar = $at > 0 ? strrpos($this->source, '|', $at - 1 - strlen($this->source)) : false;
+        $end = $line->start + strlen($line->text);
+        $marker = max($line->start, $this->tableStart);
+        $marker += strspn($this->source, " \t>", $marker, max(0, $end - $marker));
+        $row = $marker < $end ? TableBuilder::split($this->source, $marker, $end) : null;
 
-        return $bar === false ? -1 : $bar;
+        return $row === null ? [] : [$marker, ...$row['seps']];
     }
 }

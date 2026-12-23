@@ -62,6 +62,7 @@ final class HeadingTitles
         private readonly string $owner,
         private readonly ?IncludeScope $scope = null,
         private readonly ViewTypography $typography = new ViewTypography(),
+        private readonly CoreFallback $fallback = new CoreFallback(),
     ) {
         $this->edit = new ViewEdit();
     }
@@ -276,7 +277,7 @@ final class HeadingTitles
         }, true, false);
 
         // A title copied into a fallback brings its extension nodes along. Only a declared extension has a fallback.
-        return $frozen === $view || ($view->extensions ?? []) === [] ? $frozen : (new CoreFallback())->document($frozen);
+        return $frozen === $view || ($view->extensions ?? []) === [] ? $frozen : $this->fallback->document($frozen);
     }
 
     /**
