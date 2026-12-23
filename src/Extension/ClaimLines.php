@@ -62,7 +62,7 @@ final class ClaimLines
     public function bodyOf(Div $div): ?string
     {
         $range = $this->ranges[$div] ?? null;
-        $inner = $range === null ? null : self::withoutPrefix($range->lines, $range->startLine, $range->endLine, $range->prefix);
+        $inner = $range === null ? null : $this->withoutPrefix($range->lines, $range->startLine, $range->endLine, $range->prefix);
         $run = $inner === null ? '' : substr($inner[0], 0, strspn($inner[0], ':'));
         if ($inner === null || strlen($run) < 3 || $inner[count($inner) - 1] !== $run) {
             return null;
@@ -81,7 +81,7 @@ final class ClaimLines
     {
         if (
             isset($this->ranges[$div]) || str_contains($written, '\\') || str_contains($written, '+')
-            || str_contains($written, '%%') || !self::givesInnerLines($div)
+            || str_contains($written, '%%') || !$this->givesInnerLines($div)
         ) {
             return;
         }
@@ -97,8 +97,8 @@ final class ClaimLines
             if ($placed->own !== $div && $placed->own instanceof Div) {
                 $this->note($placed, $lines);
             }
-            if (self::writesPlain($placed->own)) {
-                foreach (self::placedChildren($placed, $lines) as $child) {
+            if ($this->writesPlain($placed->own)) {
+                foreach ($this->placedChildren($placed, $lines) as $child) {
                     $pending[] = $child;
                 }
             }
@@ -111,18 +111,18 @@ final class ClaimLines
      */
     private function note(PlacedBlock $placed, array $lines): void
     {
-        $pos = self::posOf($placed->read);
+        $pos = $this->posOf($placed->read);
         if ($pos === null || !$placed->own instanceof Div) {
             return;
         }
-        $this->ranges[$placed->own] = new ClaimRange($lines, $pos->startLine, $pos->endLine, self::blockPrefix($placed->prefix, $pos));
+        $this->ranges[$placed->own] = new ClaimRange($lines, $pos->startLine, $pos->endLine, $this->blockPrefix($placed->prefix, $pos));
     }
 
     /**
      * Containers that write their blocks as those blocks are written alone, but for a prefix on each line. In a
      * hard-break block a hard break is a bare line end.
      */
-    private static function writesPlain(Node $node): bool
+    private function writesPlain(Node $node): bool
     {
         $plain = $node instanceof Div || $node instanceof Admonition || $node instanceof Directive
             || $node instanceof FigureGroup || $node instanceof ListNode || $node instanceof ListItem
@@ -134,7 +134,7 @@ final class ClaimLines
     /**
      * @return list<\MarkupCarve\Carve\Ast\Node>
      */
-    private static function blocksOf(Node $node): array
+    private function blocksOf(Node $node): array
     {
         $children = match (true) {
             $node instanceof Div, $node instanceof Admonition, $node instanceof Directive, $node instanceof FigureGroup,
@@ -146,7 +146,7 @@ final class ClaimLines
         return array_values(array_filter($children, static fn ($child): bool => $child instanceof Node));
     }
 
-    private static function posOf(Node $node): ?Position
+    private function posOf(Node $node): ?Position
     {
         return match (true) {
             $node instanceof Div, $node instanceof Admonition, $node instanceof Directive, $node instanceof FigureGroup,
@@ -160,7 +160,7 @@ final class ClaimLines
      * Whether the lines of `$div` give those of a div inside it. At the depth cap (C2-B-190) nothing opens, so text
      * there is spelled without the escapes it needs in a div written alone.
      */
-    private static function givesInnerLines(Div $div): bool
+    private function givesInnerLines(Div $div): bool
     {
         $found = false;
         $pending = [[$div, 1, true]];
@@ -169,8 +169,8 @@ final class ClaimLines
             if ($level >= Tables::BLOCK_DEPTH) {
                 return false;
             }
-            $plain = $outerPlain && self::writesPlain($at);
-            foreach (self::blocksOf($at) as $child) {
+            $plain = $outerPlain && $this->writesPlain($at);
+            foreach ($this->blocksOf($at) as $child) {
                 $found = $found || ($plain && $child instanceof Div);
                 $pending[] = [$child, $level + 1, $plain];
             }
@@ -189,7 +189,7 @@ final class ClaimLines
      *
      * @return non-empty-list<string>|null
      */
-    private static function withoutPrefix(array $lines, int $startLine, int $endLine, string $prefix): ?array
+    private function withoutPrefix(array $lines, int $startLine, int $endLine, string $prefix): ?array
     {
         $blank = rtrim($prefix);
         // The marker of an item can stand before the first line.
@@ -210,7 +210,7 @@ final class ClaimLines
     /**
      * The prefix of the lines of the block at `$pos`, in a container whose lines start with `$prefix`.
      */
-    private static function blockPrefix(string $prefix, Position $pos): string
+    private function blockPrefix(string $prefix, Position $pos): string
     {
         return str_pad($prefix, $pos->startColumn - 1);
     }
@@ -222,13 +222,13 @@ final class ClaimLines
      * @param string $prefix
      * @param list<string> $lines
      */
-    private static function innerPrefix(Node $node, string $prefix, array $lines): string
+    private function innerPrefix(Node $node, string $prefix, array $lines): string
     {
-        $pos = self::posOf($node);
+        $pos = $this->posOf($node);
         if ($pos === null) {
             return $prefix;
         }
-        $own = self::blockPrefix($prefix, $pos);
+        $own = $this->blockPrefix($prefix, $pos);
         $last = $lines[$pos->endLine - 1] ?? '';
 
         return $node instanceof BlockQuote && substr($last, strlen($own), 1) === '>' ? $own . '> ' : $own;
@@ -242,11 +242,11 @@ final class ClaimLines
      *
      * @return list<\MarkupCarve\Carve\Extension\PlacedBlock>
      */
-    private static function placedChildren(PlacedBlock $placed, array $lines): array
+    private function placedChildren(PlacedBlock $placed, array $lines): array
     {
-        $inner = self::innerPrefix($placed->read, $placed->prefix, $lines);
-        $own = self::blocksOf($placed->own);
-        $read = self::blocksOf($placed->read);
+        $inner = $this->innerPrefix($placed->read, $placed->prefix, $lines);
+        $own = $this->blocksOf($placed->own);
+        $read = $this->blocksOf($placed->read);
         if (count($own) !== count($read)) {
             return [];
         }
