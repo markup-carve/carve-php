@@ -19,7 +19,4 @@ enum BracketKind: string
     // A caret bracket that is an ordinary one only while a note holds it (C2-I-089).
     case Held = 'H';
     case Text = 'T';
-
-    // An open pair that holds only space so far; only `HiddenText` tells it apart.
-    case Blank = 'B';
 }

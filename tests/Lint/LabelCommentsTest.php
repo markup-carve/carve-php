@@ -137,6 +137,8 @@ final class LabelCommentsTest extends TestCase
             ["^[a [^[^n [x]][k %% b] {% x\n]] %}", 16],
             ["^[a [^n [x[x]]][k %% b] {% x\n]] %}", 17],
             ["^[a [^k %% b] [\nx\n][][a[b]]", 7],
+            // Only the caret pairs in the note that is text are ordinary.
+            ['^[a ^[q][k %% b] [^foo [x]]', 10],
             // The outer pair takes no label from inside the second note.
             ['^[a][u ^[b [x][k %% b]]]', 16],
             // The last line starts with a greater-than sign of the content, so no comment fills it.
@@ -209,6 +211,9 @@ final class LabelCommentsTest extends TestCase
             "^[note [^foo %% b]\n[^n [x]]",
             // The bracket before the comment is a pair, so the text behind it is a label, taken whole (C2-I-076).
             '^[a [^k %% b][a[b]]',
+            '| ^[a [^k %% b][a[b]] | c |',
+            "- > ^[a [^k %% b][a[b\n  > ]]",
+            '= ^[a [^k %% b][a[b]]',
             '^[a [u [^k %% b] c][a[b]]',
             '^[a :s[[^k %% b][a[b]]]',
             '^[a [^k %% b][a[b]][x]',
@@ -230,6 +235,9 @@ final class LabelCommentsTest extends TestCase
             // A label that wraps and holds only space is none (C2-I-079), so its brackets take the next one.
             "^[a [^k %% b] [q][\n][a[b]]",
             "^[a [^k %% b][^\n]",
+            '^[a [^n [x]][^q][k %% b]',
+            // The second percent signs stand in the source of an image, where no comment starts (C2-I-074).
+            "^[a [^k %% b] [q]\n![img\nx %% ](u)]",
             // The outer note stays open, so the inner one is a note, and a note takes no label.
             '^[a ^[n [^m][a[b]][k %% b][a[b]]',
             "^[a [^k %% b] ^[q\n][a[b\n]]",

@@ -8,9 +8,7 @@ use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
-use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
-use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 
 /**
@@ -75,7 +73,7 @@ final class BracketText
      */
     public function __construct(string $source, private readonly int $from, int $to, array $nodes)
     {
-        $this->source = $this->withoutMarks(substr($source, $from, $to - $from), $nodes);
+        $this->source = substr($source, $from, $to - $from);
         $comments = $this->lineComments($nodes);
         $next = 0;
         foreach ($nodes as $node) {
@@ -92,34 +90,6 @@ final class BracketText
         }
         $this->maskTails(strlen($this->source));
         $this->text = $this->masked . substr($this->source, strlen($this->masked));
-    }
-
-    /**
-     * The source with spaces for what is no part of the content: the quote marks behind a line break and the carriage
-     * return before it.
-     *
-     * @param string $source
-     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
-     */
-    private function withoutMarks(string $source, array $nodes): string
-    {
-        $source = str_replace("\r\n", " \n", $source);
-        if ($nodes === [] || preg_match('/\n[ \t]*+>/', $source) !== 1) {
-            return $source;
-        }
-        foreach ($nodes as $node) {
-            $pos = $node instanceof SoftBreak || $node instanceof HardBreak ? Support::pos($node) : null;
-            if ($pos === null || $pos->startOffset < $this->from || $pos->endOffset > $this->from + strlen($source)) {
-                continue;
-            }
-            for ($at = $pos->startOffset - $this->from; $at < $pos->endOffset - $this->from; $at++) {
-                if ($source[$at] === '>') {
-                    $source[$at] = ' ';
-                }
-            }
-        }
-
-        return $source;
     }
 
     /**

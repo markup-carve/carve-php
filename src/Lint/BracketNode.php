@@ -8,7 +8,6 @@ use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Link;
-use MarkupCarve\Carve\Ast\Node\Text;
 
 /**
  * A node as the bracket scan sees it.
@@ -29,32 +28,5 @@ final readonly class BracketNode
     {
         return in_array($this->node->type()->value, LabelComments::CLOSED, true)
             && !(($this->node instanceof Link || $this->node instanceof Image) && $this->node->refForm === RefForm::Shortcut);
-    }
-
-    /**
-     * The nodes under the node in tree order, without the texts.
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Node>
-     */
-    public function below(): array
-    {
-        $nodes = [];
-        $this->collect($this->node, $nodes);
-
-        return $nodes;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
-     */
-    private function collect(Node $node, array &$nodes): void
-    {
-        foreach (Support::kids($node) as $child) {
-            if (!$child instanceof Text) {
-                $nodes[] = $child;
-                $this->collect($child, $nodes);
-            }
-        }
     }
 }

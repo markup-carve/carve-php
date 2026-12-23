@@ -66,8 +66,6 @@ final class OpenBrackets
      */
     private array $openNotes = [];
 
-    private ?int $cutLabel = null;
-
     private int $at = 0;
 
     private int $lineEnd = 0;
@@ -91,13 +89,9 @@ final class OpenBrackets
     /**
      * @param \MarkupCarve\Carve\Lint\BracketText $part
      * @param \MarkupCarve\Carve\Lint\CaretReading $reading
-     * @param bool $nested Whether a note holds the part.
      */
-    public function __construct(
-        private readonly BracketText $part,
-        private readonly CaretReading $reading,
-        private readonly bool $nested = false,
-    ) {
+    public function __construct(private readonly BracketText $part, private readonly CaretReading $reading)
+    {
         $this->text = $part->text;
         $this->ends = new LabelEnds($part->source);
     }
@@ -187,22 +181,6 @@ final class OpenBrackets
     }
 
     /**
-     * The first `[` of a label that the content does not close.
-     */
-    public function cutLabel(): ?int
-    {
-        return $this->cutLabel;
-    }
-
-    /**
-     * The values of the kinds from one place of the stack to another, one byte each.
-     */
-    public function kinds(int $from, int $to): string
-    {
-        return substr($this->open, $from, $to - $from);
-    }
-
-    /**
      * C2-I-090, C2-I-129: whether the text before a byte ends in a character that no extension starts behind.
      */
     public static function barsExtension(string $text, int $at): bool
@@ -234,8 +212,7 @@ final class OpenBrackets
             array_pop($this->openNotes);
             $this->lastNoteEnd = $at;
         }
-        // The outermost note takes no label, whatever holds the carets in it.
-        $caret = $kind === BracketKind::Held || ($kind === BracketKind::Note && ($this->nested || $this->openNotes !== []));
+        $caret = $kind === BracketKind::Note || $kind === BracketKind::Held;
         if ($kind === BracketKind::Pair || ($caret && $this->reading === CaretReading::InNote)) {
             $this->pairEnd = $at;
         }
@@ -293,13 +270,9 @@ final class OpenBrackets
         }
 
         // A caret pair read as an ordinary one may carry a label that is no node of the parse; it is passed whole (C2-I-076).
-        $label = $this->reading !== CaretReading::Parsed && $this->pairEnd === $at - 1 && $next !== '@' && $next !== '^';
+        $label = $this->reading === CaretReading::InNote && $this->pairEnd === $at - 1 && $next !== '@' && $next !== '^';
 
-        // `[]` makes a pair with a key a collapsed reference.
-        $label = $label && $this->closesLabel($at)
-            && ($next === ']' ? !$this->endsBlankPair($at) : !$this->ends->isBlank($at + 1));
-
-        return $label ? BracketKind::Label : BracketKind::Pair;
+        return $label && $this->ends->close($at) !== null ? BracketKind::Label : BracketKind::Pair;
     }
 
     /**
@@ -311,36 +284,11 @@ final class OpenBrackets
             return BracketKind::Label;
         }
 
-        if (!$this->closesLabel($at) || $this->ends->isBlank($at + 2)) {
+        if ($this->ends->close($at) === null || $this->ends->isEmptyFootnote($at)) {
             return BracketKind::Text;
         }
 
         return $this->reading === CaretReading::Labels ? BracketKind::Label : BracketKind::Pair;
-    }
-
-    /**
-     * Whether the pair that ends before a byte holds only space.
-     */
-    private function endsBlankPair(int $at): bool
-    {
-        $before = $at - 2;
-        while ($before > 0 && str_contains(" \t\n", $this->text[$before])) {
-            $before--;
-        }
-
-        return $before >= 0 && $this->text[$before] === '[' && !Support::escaped($this->text, $before);
-    }
-
-    private function closesLabel(int $at): bool
-    {
-        if ($this->ends->close($at) !== null) {
-            return true;
-        }
-        if ($this->ends->reachEnd()) {
-            $this->cutLabel ??= $at;
-        }
-
-        return false;
     }
 
     /**

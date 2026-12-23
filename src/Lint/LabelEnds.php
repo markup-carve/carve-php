@@ -51,19 +51,13 @@ final class LabelEnds
     }
 
     /**
-     * Whether neither a `]` nor a line comment stands behind the byte asked for last.
+     * C2-I-087: `[^]` has no label, so its `[` is text.
      */
-    public function reachEnd(): bool
+    public function isEmptyFootnote(int $at): bool
     {
-        return $this->bracket === $this->length && $this->comment === $this->length;
-    }
+        $close = $this->close($at);
 
-    /**
-     * C2-I-079, C2-I-087: whether only space stands from a byte to the next `]`, so that the `[` before it opens no label.
-     */
-    public function isBlank(int $from): bool
-    {
-        return ($this->source[$from + strspn($this->source, " \t\n", $from)] ?? '') === ']';
+        return $close !== null && $at + 2 + strspn($this->source, " \t\r\n", $at + 2) >= $close;
     }
 
     /**
