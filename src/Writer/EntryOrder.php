@@ -121,7 +121,11 @@ final class EntryOrder
         $slot = $segments[$at];
         $rank = self::SLOTS[$slot] ?? null;
         $fields = $node instanceof Node ? (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node) : $node;
-        $value = $slot === 'children' && $node instanceof Node ? (new NodeRead())->children($node) : ($fields[$slot] ?? null);
+        $value = $fields[$slot] ?? null;
+        if ($node instanceof Node && ($slot === 'children' || $slot === 'fallback')) {
+            // The array form leaves out the fallback of a core source (`CoreSources`).
+            $value = (new NodeRead())->nodes($node, $slot);
+        }
         if ($rank === null || !is_array($value)) {
             return null;
         }

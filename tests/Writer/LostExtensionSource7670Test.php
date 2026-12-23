@@ -67,6 +67,28 @@ final class LostExtensionSource7670Test extends TestCase
                 "AdifferentB\n",
                 [...$lost, 'field-unspellable /children/0/children/1/fallback/0/lang'],
             ],
+            'behind a fallback that ends in a comment' => [
+                self::text('A') . ',' . str_replace(
+                    self::text('different'),
+                    self::text('D') . ',{"type":"comment","form":"braced","value":"x"}',
+                    $wiki,
+                ) . ',' . $wiki,
+                "AD{% x %}different\n",
+                [...$lost, 'structure-unspellable /children/0/children/2'],
+            ],
+            'order of the losses in a fallback' => [
+                self::text('A') . ',' . str_replace(
+                    self::text('different'),
+                    '{"type":"strong","children":[]},{"type":"text","value":"d","lang":"de"}',
+                    $wiki,
+                ),
+                "Ad\n",
+                [
+                    ...$lost,
+                    'structure-unspellable /children/0/children/1/fallback/0',
+                    'field-unspellable /children/0/children/1/fallback/1/lang',
+                ],
+            ],
             'behind an empty strong' => [
                 self::text('A') . ',{"type":"strong","children":[]},' . $wiki,
                 "Adifferent\n",
