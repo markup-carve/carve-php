@@ -97,6 +97,51 @@ final class PlusAttachTest extends TestCase
         $this->assertSame(Carve::render($input), Carve::render($fixed));
     }
 
+    public function testACommentOfALineBlockNamesThePlusThatEndsIt(): void
+    {
+        $input = "- ::: |\n %%%\n+\nx\n  :::\n";
+        $messages = array_map(static fn ($entry): string => $entry->message, Carve::lint($input));
+        $this->assertCount(1, $messages);
+        $this->assertStringContainsString('a continuation marker on line 3 ends it', $messages[0]);
+        $trees = array_map(
+            static fn (string $source): string => preg_replace(
+                '/"srcByteLength":\d+,/',
+                '',
+                Carve::encodeTree(Carve::parse($source, positions: false)),
+            ) ?? '',
+            [$input, "- ::: |\n %%%\n  %%%\n\n  x\n    :::\n"],
+        );
+        $this->assertSame($trees[1], $trees[0]);
+    }
+
+    /**
+     * C2-B-242: the bare quote mark refuses the plus below it; merged with the marker line it would not.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function plusBelowAMergedQuoteMark(): array
+    {
+        $kept = static fn (string $source): array => [$source, $source];
+
+        return [
+            'in a quote' => $kept("> - +\n>\n+\nx\n"),
+            'at the start' => $kept("- +\n>\n+\nx\n"),
+            'with a comment below' => $kept("- +\n>\n+\n%% c\nx\n"),
+            'with CRLF' => $kept("- +\r\n>\r\n+\r\nx\r\n"),
+            'refused by a blank line too' => ["- +\n>\n+\n\nx\n", "- >\n+\n\nx\n"],
+            'refused by an indented line too' => ["- +\n>\n+\n x\n", "- >\n+\n x\n"],
+            'refused by a region marker too' => ["- +\n>\n+\n%% #region a\nx\n", "- >\n+\n%% #region a\nx\n"],
+            'below a standalone plus' => ["> a\n+\n>\n+\nx\n", "> a\n>\n> >\n+\nx\n"],
+        ];
+    }
+
+    #[DataProvider('plusBelowAMergedQuoteMark')]
+    public function testARewriteLetsNoRefusedPlusTakeEffect(string $input, string $fixed): void
+    {
+        $this->assertSame($fixed, Fixer::fix($input, ['rules' => ['plus-attach' => 'on']]));
+        $this->assertSame(Carve::render($input), Carve::render($fixed));
+    }
+
     public function testPlusInsideAttachedCodeKeepsItsSpelling(): void
     {
         foreach (["```\n- +\nb\n```", "::: note\nx `a\n- +\nb`\n:::"] as $target) {
@@ -330,6 +375,11 @@ final class PlusAttachTest extends TestCase
                 "> ```\n+\nx\n",
                 "> ```\n>\n> x\n",
                 "<blockquote>\n  <pre><code>\nx\n</code></pre>\n</blockquote>",
+            ],
+            'comment block in a line block, which goes on' => [
+                "- ::: |\n %%%\n+\nx\n  :::\n",
+                "- ::: |\n %%%\n  %%%\n\n  x\n    :::\n",
+                "<ul>\n  <li>\n    <div class=\"line-block\">\n      <p>x</p>\n    </div>\n  </li>\n</ul>",
             ],
             'line block goes on (C2-B-130)' => [
                 "- a\n\n ::: |\n+\nx\n",

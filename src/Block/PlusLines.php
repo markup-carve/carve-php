@@ -133,17 +133,26 @@ trait PlusLines
      */
     private function endLeftBody(int $host, PlusEvent $event): void
     {
-        $body = $this->leaf;
+        $leaf = $this->leaf;
+        // C2-B-123: a comment block of a line block ends alone; the line block goes on.
+        $body = $leaf->lineComment ?? $leaf;
         $item = $this->stack[$host];
         if (
-            $body === null || ($body->kind !== Frame::CODE && $body->kind !== Frame::COMMENT_BLOCK)
+            $leaf === null || ($body->kind !== Frame::CODE && $body->kind !== Frame::COMMENT_BLOCK)
             || $item->kind !== Frame::ITEM || $body->openCol >= $item->contentCol
         ) {
             return;
         }
         $body->plusEnded = true;
         $event->closer = str_repeat($body->kind === Frame::CODE ? '`' : '%', $body->level);
-        $this->closeLeaf();
+        if ($leaf === $body) {
+            $this->closeLeaf();
+
+            return;
+        }
+        $leaf->hiddenComments[] = $body;
+        $leaf->lineComment = null;
+        $leaf->end = max($leaf->end, $body->end);
     }
 
     /**
