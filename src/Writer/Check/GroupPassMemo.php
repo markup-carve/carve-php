@@ -65,8 +65,8 @@ final class GroupPassMemo
      */
     private function suppliedKinds(Node $node): string
     {
-        $kinds = $node->suppliedKinds();
-        $out = $kinds === null ? '' : "\0" . implode(' ', $kinds);
+        // Each node adds its separator, so that the place of a reading counts.
+        $out = "\0" . implode(' ', $node->suppliedKinds() ?? []);
         foreach ($node->slotLists() as $list) {
             foreach ($list as $child) {
                 $out .= $this->suppliedKinds($child);

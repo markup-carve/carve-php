@@ -161,29 +161,43 @@ final class HiddenLosses7689Test extends TestCase
     }
 
     /**
-     * C2-W-070: a group that differs from an earlier one only in the children of the supplied node is written anew.
+     * C2-W-070: a group that differs from an earlier one only in the children of a supplied node, or in the place of that
+     * node beside a core extension, is written anew.
      *
-     * @param array<string> $kinds
-     * @param array<string> $pairs
+     * @param array<string> $groups The children of the extensions of each paragraph; `core` is one without a source.
+     * @param array<string> $lines
      */
-    #[TestWith([['text', 'strong'], ['*:box[*b*]*', '{*:box[*b*]*}']])]
-    #[TestWith([['strong', 'text'], ['{*:box[*b*]*}', '*:box[*b*]*']])]
-    public function testLikeGroupsWithUnlikeChildren(array $kinds, array $pairs): void
+    #[TestWith([['text', 'strong'], ['*:box[b]*', '{*:box[b]*}']])]
+    #[TestWith([['strong', 'text'], ['{*:box[b]*}', '*:box[b]*']])]
+    #[TestWith([
+        ['text strong', 'strong core', 'core strong'],
+        ['*:box[b]* {*:box[b]*}', '{*:box[b]*} *:box[b]*', '*:box[b]* {*:box[b]*}'],
+    ])]
+    public function testLikeGroupsWithUnlikeChildren(array $groups, array $lines): void
     {
         $text = '{"type":"text","value":"b"}';
-        $child = ['text' => $text, 'strong' => '{"type":"strong","children":[' . $text . ']}'];
-        $blocks = ['{"type":"paragraph","children":[{"type":"text","value":"lead"}]}'];
-        foreach ($kinds as $kind) {
-            $blocks[] = '{"type":"paragraph","children":[{"type":"strong","children":[{"type":"inline_extension","name":"x.box",'
-                . '"version":"1","children":[' . $child[$kind] . '],"fallback":[' . $child[$kind] . '],'
-                . '"source":{"form":"inline","name":"box","body":"*b*"}}]},{"type":"text","value":" [a](b)"}]}';
+        $source = ',"source":{"form":"inline","name":"box","body":"b"}}';
+        $extension = '{"type":"inline_extension","name":"x.box","version":"1","children":[%1$s],"fallback":[%1$s]' . $source;
+        $extensions = [
+            'text' => sprintf($extension, $text),
+            'strong' => sprintf($extension, '{"type":"strong","children":[' . $text . ']}'),
+            'core' => '{"type":"inline_extension","name":"box","children":[' . $text . ']}',
+        ];
+        $blocks = ['{"type":"paragraph","attrs":{"id":"a"},"children":[{"type":"text","value":"lead"}]}'];
+        foreach ($groups as $group) {
+            $strongs = array_map(
+                static fn (string $kind): string => '{"type":"strong","children":[' . $extensions[$kind] . ']}',
+                explode(' ', $group),
+            );
+            $blocks[] = '{"type":"paragraph","children":[' . implode(',{"type":"text","value":" "},', $strongs)
+                . ',{"type":"text","value":" [a](b)"}]}';
         }
         $tree = Carve::decodeTree(
             '{"type":"document","astVersion":"3.0","extensions":[{"name":"x.box","version":"1","required":false,"slots":[]}],'
             . '"children":[' . implode(',', $blocks) . ']}',
         );
 
-        $this->assertSame("lead\n\n{$pairs[0]} \\[a](b)\n\n{$pairs[1]} \\[a](b)\n", Carve::write($tree));
+        $this->assertSame("{#a}\nlead\n\n" . implode(" \\[a](b)\n\n", $lines) . " \\[a](b)\n", Carve::write($tree));
     }
 
     /**
