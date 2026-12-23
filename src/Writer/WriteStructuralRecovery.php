@@ -71,7 +71,7 @@ trait WriteStructuralRecovery
             $tree = (new WriterInput())->node($tree);
             $tree = $tree instanceof Document ? $this->withCoreSources($tree, $options) : $tree;
             if (!$tree instanceof Document || !(new UnhostedFields($this->nodeRead, false, []))->in($tree)) {
-                return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
+                return $this->writeSpliced($tree, $layout, $options, $readsSupplied);
             }
 
             return $this->writeWithoutUnhosted($tree, $layout, $options, $readsSupplied);
@@ -122,7 +122,7 @@ trait WriteStructuralRecovery
         $failed = [];
         do {
             $fields = new UnhostedFields($this->nodeRead, ($options['extensions'] ?? []) !== [], $failed);
-            $written = $this->writeRecovered($fields->without($tree), $layout, $options, $readsSupplied);
+            $written = $this->writeSpliced($fields->without($tree), $layout, $options, $readsSupplied);
             $refused = $fields->refused($written);
             $failed += $refused;
         } while ($refused !== []);
@@ -147,6 +147,66 @@ trait WriteStructuralRecovery
             ->with($tree, $read ?? $this->compare->unpositioned($written->source, $options));
 
         return $found === $written ? $written : new WriteResult($found->source, EntryOrder::sort($tree, $found->diagnostics));
+    }
+
+    /**
+     * The write of `$tree` with the fallbacks in the place of the extensions whose source does not read back there.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeSpliced(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
+    {
+        // A registered source that fails its own test shows only in a write.
+        $written = $this->coreSources?->mayMisplace() === true ? null : $this->writeRecovered($tree, $layout, $options, $readsSupplied);
+        if ($tree instanceof Document && $this->coreSources !== null && $written?->diagnostics !== []) {
+            $fallbacks = new SplicedFallbacks($this->nodeRead, $tree);
+            $spliced = $fallbacks->without($written->diagnostics ?? $this->misplaced($tree, $layout, $options));
+            if ($spliced !== null) {
+                $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
+
+                return $fallbacks->restored($this->writeRecovered($spliced, $moved, $options, $readsSupplied));
+            }
+        }
+
+        return $written ?? $this->writeRecovered($tree, $layout, $options, $readsSupplied);
+    }
+
+    /**
+     * The record with the paths of the spliced tree, without the entries of the replaced extensions.
+     */
+    private function movedLayout(Layout $layout, SplicedFallbacks $fallbacks): Layout
+    {
+        $nodes = [];
+        foreach ($layout->nodes as $entry) {
+            $moved = $this->remappedEntry($entry, $fallbacks->splicedPath(...));
+            if ($moved !== null) {
+                $nodes[] = $moved;
+            }
+        }
+
+        return $layout->withNodes($nodes);
+    }
+
+    /**
+     * The losses of one write without its checks, which reports each source that does not read back where it stands.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function misplaced(Document $tree, ?Layout $layout, array $options): array
+    {
+        try {
+            return $this->writeInternal($tree, $layout, $options, null)->diagnostics;
+        } catch (RepairRefused) {
+            // The checked write meets the same limit and reports it (C2-W-133).
+            return [];
+        }
     }
 
     /**

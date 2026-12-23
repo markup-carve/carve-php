@@ -5,17 +5,26 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\ChildListRewriter;
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Emphasis;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Strong;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
+use MarkupCarve\Carve\Inline\Chars;
 
 /**
  * C2-X-023, C2-W-117: without its matcher, the inline source of an extension reads back as the core inline extension of
  * the source name. The writer writes that node, so the read-back comparison finds it lost where the source is text. The
- * node keeps the source record, whose body the writer spells as it stands (C2-X-027) and no comparison reads.
+ * node keeps the source record, whose body the writer spells as it stands (C2-X-027) and no comparison reads, and its
+ * fallback where the source may be text.
  *
  * @internal
  */
@@ -35,6 +44,8 @@ final class CoreSources
      * @var array<string, \MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem> The declarations of the readings by name.
      */
     private array $declared = [];
+
+    private bool $mayMisplace = false;
 
     private readonly RegisteredMatchers $registered;
 
@@ -93,7 +104,55 @@ final class CoreSources
      */
     private function cores(array $nodes): array
     {
-        return array_map($this->core(...), $nodes);
+        $cores = array_map($this->core(...), $nodes);
+        foreach ($cores as $at => $node) {
+            if (!$node instanceof InlineExtension || $node->source === null) {
+                continue;
+            }
+            if (!$this->isUnread($node) && ($at === 0 || !$this->mayBar($cores[$at - 1]))) {
+                continue;
+            }
+            $this->mayMisplace = true;
+            $supplied = $nodes[$at];
+            if ($supplied !== $node && $supplied instanceof InlineExtension) {
+                $cores[$at] = $node->withFallback($supplied->fallback);
+            }
+        }
+
+        return $cores;
+    }
+
+    /**
+     * Whether some source of the tree may not read back where it stands, so that a write has to show it.
+     */
+    public function mayMisplace(): bool
+    {
+        return $this->mayMisplace;
+    }
+
+    private function isUnread(Node $node): bool
+    {
+        return !$this->read->isCoreSource($node) && !$this->isRegistered($node);
+    }
+
+    /**
+     * Whether an extension source may not start behind `$node`: false only for the kinds that never end in a letter or
+     * a colon.
+     */
+    private function mayBar(Node $node): bool
+    {
+        return match (true) {
+            $node instanceof Text => $node->value === '' || Chars::isWord(Chars::before($node->value, strlen($node->value))),
+            $node instanceof InlineExtension => !$this->read->isCoreSource($node) || $node->fallback !== null,
+            // An empty pair is written as nothing.
+            $node instanceof Strong, $node instanceof Emphasis => !($node->children[0] ?? null) instanceof Text
+                || $node->children[0]->value === '',
+            // A collapsed or shortcut link without content is written as nothing too; a full one keeps its label.
+            $node instanceof Link => $node->children === []
+                && in_array($node->refForm, [RefForm::Collapsed, RefForm::Shortcut], true),
+            $node instanceof SoftBreak, $node instanceof Code => false,
+            default => true,
+        };
     }
 
     /**
@@ -105,7 +164,7 @@ final class CoreSources
     {
         foreach ($nodes as $at => $node) {
             if ($this->read->isCoreSource($node)) {
-                $nodes[$at] = $this->read->without($node, 'source');
+                $nodes[$at] = $this->read->without($node, 'source', 'fallback');
             }
         }
 

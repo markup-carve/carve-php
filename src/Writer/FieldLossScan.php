@@ -110,8 +110,10 @@ final class FieldLossScan
             $this->lose($type, 'dir');
         }
         $depth = count($this->steps);
+        // A fallback that is written stands in the tree in the place of its extension (`SplicedFallbacks`).
+        $unwritten = $this->w->read->isCoreSource($node) ? 'fallback' : null;
         foreach ($this->w->read->walkedValues($node) as $field => $value) {
-            if (isset(self::UNWALKED_FIELDS[$field])) {
+            if (isset(self::UNWALKED_FIELDS[$field]) || $field === $unwritten) {
                 continue;
             }
             if ($value instanceof NodeSlots) {

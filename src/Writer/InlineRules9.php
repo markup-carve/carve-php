@@ -6,12 +6,14 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
+use MarkupCarve\Carve\Inline\Chars;
 
 /**
  * @internal
@@ -237,17 +239,21 @@ trait InlineRules9
     private function extension(Node $node, string $path, Context $c, int $next): ?string
     {
         $name = $this->read->str($node, 'name');
+        $text = $this->read->inlineSourceText($node);
+        $this->replaced = null;
+        // C2-X-023, C2-X-049, C2-W-006: a source form is tested where it stands.
+        if ($text !== null && $this->barsSource()) {
+            return null;
+        }
         if (!str_contains($name, Position::QUALIFIED_NAME_SEPARATOR)) {
-            $source = $this->read->inlineSourceText($node);
-            if ($source !== null) {
-                return $source;
+            if ($text !== null) {
+                return $text;
             }
             $c->last = Atom::OPEN_CODE;
             $this->loseCommentBeforeCloser($node, $path, $c->bareBreaks);
 
             return Atom::COLON . $name . $this->bracketed(Atom::EXTENSION_TAIL, $node, $path, $c, false);
         }
-        $text = $this->read->inlineSourceText($node);
         if ($text !== null) {
             // C2-X-023, C2-X-049
             if (ExtensionSource::readsBack($node, $text, $this->w->extensions, $this->w, $path)) {
@@ -256,6 +262,15 @@ trait InlineRules9
         }
 
         return null;
+    }
+
+    /**
+     * Whether no extension starts behind the character before: a letter or number (C2-I-090), or the colon that ends a
+     * symbol, which takes no backslash (C2-I-129).
+     */
+    private function barsSource(): bool
+    {
+        return Chars::isWord($this->visibleLast) || ($this->visibleLast === 0x3A && $this->before instanceof Symbol);
     }
 
     /**

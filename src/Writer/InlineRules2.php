@@ -144,8 +144,15 @@ trait InlineRules2
                 ? $c->escapeFollowingPipeAt - $length : -1;
         }
         if (!$node instanceof Comment || $this->read->string($node, 'form') !== Position::COMMENT_FORM) {
-            $visible = $c->lineStart ? -1 : $c->last;
-            $visibleNode = $node;
+            if ($node === $this->replaced) {
+                [$visible, $visibleNode] = $this->lastVisible ?? [$visible, $visibleNode];
+            } else {
+                $visible = $c->lineStart ? -1 : $c->last;
+                $visibleNode = $node;
+            }
+            if (!$text || $length > 0) {
+                $this->lastVisible = [$visible, $visibleNode];
+            }
         }
 
         return $hyphens;
