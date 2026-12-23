@@ -41,9 +41,14 @@ final class LabelScan
      */
     private ?CommentAsText $text = null;
 
+    private ?CappedPairs $cappedPairs = null;
+
     private readonly int $firstNote;
 
-    private readonly int $firstImage;
+    /**
+     * The first line comment mark behind an image opener.
+     */
+    private readonly int $percentsBehindImage;
 
     /**
      * The first byte that may open an atom which ends at a comment-only line.
@@ -90,7 +95,8 @@ final class LabelScan
         $note = strpos($this->source, '^[');
         $this->firstNote = $note === false ? PHP_INT_MAX : $note;
         $image = strpos($this->source, '![');
-        $this->firstImage = $image === false ? PHP_INT_MAX : $image;
+        $percents = $image === false ? false : strpos($this->source, '%%', $image);
+        $this->percentsBehindImage = $percents === false ? PHP_INT_MAX : $percents;
         $this->firstAtom = strcspn($this->source, '`{<(');
     }
 
@@ -107,7 +113,7 @@ final class LabelScan
         // No `]` stands behind the last end, so a label there follows it directly or is a footnote label.
         $follows = ($this->source[$last + 1] ?? '') === '['
             || str_contains(substr($this->source, $last + 1, $start - $last - 1), '[^');
-        if (($follows && $this->changesAtoms($start)) || $this->isInImage($start)) {
+        if (($follows && $this->changesAtoms($start)) || $this->followsImage($start)) {
             $inLabel = $this->text()?->isInLabel($start + $this->from, $end + $this->from);
             if ($inLabel !== null) {
                 return $inLabel;
@@ -139,17 +145,12 @@ final class LabelScan
     }
 
     /**
-     * C2-I-074: whether an image is open at a comment. Where it closes, the comments in its alt are source, so a label may
-     * also open in one of them.
+     * C2-I-074: whether a comment, this one or one before it, stands behind an image opener. Where the image closes, the
+     * comments in its alt are source, so a label may also open in one of them.
      */
-    private function isInImage(int $start): bool
+    private function followsImage(int $start): bool
     {
-        if ($this->content === null || $this->firstImage >= $start) {
-            return false;
-        }
-        $this->readTo($start);
-
-        return $this->parsed?->isImageOpen() ?? false;
+        return $this->content !== null && $this->percentsBehindImage <= $start + strspn($this->source, " \t", $start);
     }
 
     private function text(): ?CommentAsText
@@ -208,6 +209,9 @@ final class LabelScan
         if ($text[$last + 1] !== '[' || in_array($text[$last + 2] ?? '', ['@', '^'], true)) {
             return false;
         }
+        if (!$this->isPairEnd($last)) {
+            return false;
+        }
         $pairInNote = $this->inNote?->pairEnd() === $last;
         if ($this->isHeld(CaretReading::InNote, $marks[0], $pairInNote, $comment, $end)) {
             return $pairInNote;
@@ -219,6 +223,16 @@ final class LabelScan
         // C2-I-089: a note that closes only because a caret pair in it opens is text, and the caret pairs are ordinary.
         return $pairInNote && (($this->parsed?->lastNoteEnd() === $last && $this->inNote->lastNoteEnd() !== $last)
             || $this->isHeld(CaretReading::Labels, $marks[1], false, $comment, $end));
+    }
+
+    /**
+     * C2-I-118: an opener past the depth cap is text, so the `]` behind it may close no pair.
+     */
+    private function isPairEnd(int $at): bool
+    {
+        $this->cappedPairs ??= new CappedPairs($this->document, $this->lines ?? [$this->from, $this->to]);
+
+        return $this->cappedPairs->mayEndAt($at + $this->from);
     }
 
     /**

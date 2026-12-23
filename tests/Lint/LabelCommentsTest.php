@@ -452,4 +452,30 @@ final class LabelCommentsTest extends TestCase
             self::assertEquals(Carve::lint($prepared), Carve::lint($restored), $source);
         }
     }
+
+    /**
+     * C2-I-118: with 200 marks open the bracket in front of the label is text (#7698).
+     */
+    public function testADepthCapLeavesNoLabel(): void
+    {
+        $open = str_repeat('*a ', 200);
+        $this->assertSame([], self::offsets($open . '[x][k %% b]'));
+        $this->assertSame([], self::offsets($open . "[x][k\nz %% b]"));
+        $this->assertSame([], self::offsets('> ' . $open . "[x][k\n> z %% b]"));
+        $this->assertSame([602], self::offsets(str_repeat('*a ', 199) . '[x][k %% b]'));
+        $this->assertSame([607], self::offsets($open . 'b*[x][k %% b]'));
+        // A footnote reference is no opener, and the `]` closes the last bracket that opened.
+        $this->assertSame([603], self::offsets($open . '[^k %% b]'));
+        $this->assertSame([205], self::offsets(str_repeat('[', 200) . '[x][k %% b]'));
+        // Many comments are not read again one by one.
+        $this->assertSame([], self::offsets($open . str_repeat("[x][k %% b]\n", 1000)));
+        $this->assertCount(1000, self::offsets(str_repeat("[x\ny][k %% b]\n", 1000)));
+    }
+
+    public function testALabelMayOpenBehindACommentThatTurnsIntoAlt(): void
+    {
+        $this->assertSame([14], self::offsets("![a %% [\n] ][k %% b]"));
+        $this->assertSame([10], self::offsets("![[] %%][\n%%]"));
+        $this->assertSame([], self::offsets("![ %%`\n]`x`][ %%]\n[`"));
+    }
 }

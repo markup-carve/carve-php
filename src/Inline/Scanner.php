@@ -240,9 +240,11 @@ final class Scanner
     private array $runPtr = [];
 
     /**
-     * @var array{0: int, 1: int, 2: int}
+     * The last label read, by whether a line comment cuts it: from where to where its close holds, and that close.
+     *
+     * @var array{0: array{int, int, int}, 1: array{int, int, int}}
      */
-    private array $labelCache = [-1, -1, -1];
+    private array $labelCache = [[-1, -1, -1], [-1, -1, -1]];
 
     /**
      * @var array{0: int, 1: int}
@@ -284,22 +286,19 @@ final class Scanner
      */
     private array $breakStart = [];
 
-    /**
-     * Whether a `%%` was read as alt source before the scan knew which images form (C2-I-074).
-     */
-    public bool $percentInImage = false;
+    public readonly AltPercents $altPercents;
 
     /**
-     * For each `%%` read as alt source on the first scan, the `!` offsets of the image openers around it.
+     * Offsets of the `!` of every image opener this scan pushed.
      *
-     * @var array<array<int>>
+     * @var array<int>
      */
-    private array $percentImages = [];
+    public array $imageOpeners = [];
 
     /**
-     * Offsets of the `!` of every image this scan formed.
+     * The closing bracket of every image this scan formed, by the offset of its `!`.
      *
-     * @var array<int, true>
+     * @var array<int, int>
      */
     public array $formed = [];
 
@@ -317,6 +316,13 @@ final class Scanner
      * @var array<int, int>
      */
     public array $caretRefCloses = [];
+
+    /**
+     * The closers of ordinary pairs and images; filled only where the cap may refuse an opener (`$capTracking`).
+     *
+     * @var array<int>
+     */
+    public array $pairCloses = [];
 
     /**
      * C2-I-089: whether an `^[` read outside every note was still open at the end of the scan.
@@ -465,15 +471,16 @@ final class Scanner
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      * @param int $depth Inline depth at the start of the content (C2-I-118).
      * @param int $mode Bits of LINE_BLOCK, HARD_BREAKS, CAPTION and CELL.
-     * @param array<int, true>|null $formedImages The images an earlier scan formed, null on the first scan.
+     * @param \MarkupCarve\Carve\Inline\AltReading|null $alts Null where every open image keeps a `%%` as alt source.
      */
     public function __construct(
         public Content $c,
         private InlineContext $ctx,
         public int $depth,
         int $mode = 0,
-        private ?array $formedImages = null,
+        ?AltReading $alts = null,
     ) {
+        $this->altPercents = new AltPercents($alts ?? new AltReading(refused: []));
         $this->t = $c->t;
         $this->n = strlen($this->t);
         // The four counts together never exceed the length, so a short content needs none of them.

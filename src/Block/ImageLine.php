@@ -68,6 +68,13 @@ final class ImageLine
     private int $notes = 0;
 
     /**
+     * The last label read in the alt text: its `[`, where the read stopped, and its `]` or NONE.
+     *
+     * @var array{int, int, int}
+     */
+    private array $altLabel = [0, 0, self::NONE];
+
+    /**
      * @param string $s
      * @param int $end
      */
@@ -350,7 +357,7 @@ final class ImageLine
     }
 
     /**
-     * C2-I-076, C2-I-077: the offset of the `]` that ends the label whose `[` is at `$p`, or NONE.
+     * C2-I-076, C2-I-077: the offset of the `]` that ends the image's own label, whose `[` is at `$p`, or NONE.
      *
      * @param int $p
      *
@@ -358,20 +365,38 @@ final class ImageLine
      */
     private function labelClose(int $p): int
     {
-        $s = $this->s;
-        for ($at = $p + 1; $at < $this->end; $at++) {
-            $ch = $s[$at];
-            if ($ch === ']') {
-                return $at;
-            }
-            if ($ch === '\\') {
-                $at++;
-            } elseif ($this->isLineComment($at)) {
+        $close = $this->altLabelClose($p);
+        for ($at = $p + 1; $at < $close; $at++) {
+            if ($this->isLineComment($at)) {
                 return self::NONE;
             }
         }
 
-        return self::NONE;
+        return $close;
+    }
+
+    /**
+     * C2-I-076: the offset of the `]` that ends the label whose `[` is at `$p`, or NONE. In alt text no line comment
+     * cuts it (C2-I-074). The labels are asked for in source order.
+     *
+     * @param int $p
+     *
+     * @return int
+     */
+    private function altLabelClose(int $p): int
+    {
+        [$from, $stop, $close] = $this->altLabel;
+        if ($p >= $from && $p < $stop) {
+            return $close;
+        }
+        $at = $p + 1;
+        while ($at < $this->end && $this->s[$at] !== ']') {
+            $at += $this->s[$at] === '\\' ? 2 : 1;
+        }
+        $close = $at < $this->end ? $at : self::NONE;
+        $this->altLabel = [$p, $at, $close];
+
+        return $close;
     }
 
     /**
@@ -401,7 +426,7 @@ final class ImageLine
         if ($p + 1 >= $this->end || $this->s[$p + 1] !== '^') {
             return $p;
         }
-        $close = $this->labelClose($p + 1);
+        $close = $this->altLabelClose($p + 1);
 
         return $close === self::NONE || self::isBlank($this->s, $p + 2, $close) ? $p + 1 : $close + 1;
     }
@@ -462,7 +487,7 @@ final class ImageLine
         if ($first === ']') {
             return self::isBlank($s, $text, $p) ? $p + 1 : $p + 3;
         }
-        $close = $this->labelClose($p + 1);
+        $close = $this->altLabelClose($p + 1);
 
         return $close === self::NONE || self::isBlank($s, $p + 2, $close) ? $p + 1 : $close + 1;
     }

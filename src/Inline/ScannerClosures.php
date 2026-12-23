@@ -77,6 +77,9 @@ trait ScannerClosures
 
             return $end;
         }
+        if ($this->capTracking) {
+            $this->pairCloses[] = $i;
+        }
 
         return $this->pair($frame, $i);
     }
@@ -108,7 +111,7 @@ trait ScannerClosures
         }
         if ($node->kind === NodeType::Image) {
             $this->images = true;
-            $this->formed[$frame->start] = true;
+            $this->formed[$frame->start] = $close;
         }
         $this->tok[] = [
             self::NODE, $node, $start, $end, true,
