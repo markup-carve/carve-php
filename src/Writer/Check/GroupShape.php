@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * The nodes of a group in document order. Equal prints can split their text at other places, so a loss names the same
  * node of two groups only where their outlines are equal too.
@@ -18,7 +20,8 @@ final class GroupShape
     private array $nodes = [];
 
     /**
-     * The type, the text length and the slots of each node.
+     * The type, the text length and the slots of each node, and the print of a text after a text: the print of the group
+     * joins the two and drops the fields of the second.
      */
     public readonly string $outline;
 
@@ -28,10 +31,14 @@ final class GroupShape
     public function __construct(array $group)
     {
         $outline = '';
+        $afterText = false;
         $pending = array_reverse($group);
         while (($node = array_pop($pending)) !== null) {
             $this->nodes[] = $node;
             $outline .= $node->type . ' ' . strlen($node->value ?? '');
+            $text = $node->kind === NodeType::Text;
+            $outline .= $text && $afterText ? ' ' . $node->print() : '';
+            $afterText = $text;
             foreach (array_reverse($node->slotLists()) as $name => $list) {
                 $outline .= " {$name}:" . count($list);
                 array_push($pending, ...array_reverse($list));

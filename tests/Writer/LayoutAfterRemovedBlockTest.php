@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Layout\LayoutNode;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -150,5 +151,33 @@ final class LayoutAfterRemovedBlockTest extends TestCase
         $tree = $parsed->tree->withChildren(array_slice($parsed->tree->children, 1));
 
         self::assertSame($notes, Carve::writeWithDiagnostics($tree, null, $parsed->layout)->source);
+    }
+
+    public function testAnEditedBlockBeforeTwoEqualBlocksTakesNoSpanOfThem(): void
+    {
+        $notes = str_replace("\n{*", "\n {*", self::NOTE) . "\n" . self::NOTE;
+        $parsed = Carve::parseWithLayout(str_replace('[^a]', '[^b]', self::NOTE) . "\n" . $notes . "\nlast\n", null, false);
+        $children = array_slice($parsed->tree->children, 0, 3);
+        self::assertInstanceOf(Footnote::class, $children[0]);
+        $children[0] = $children[0]->withKey('a');
+        $written = Carve::writeWithDiagnostics($parsed->tree->withChildren($children), null, $parsed->layout);
+
+        self::assertStringEndsWith("\n\n" . $notes, $written->source);
+        self::assertStringNotContainsString("\n {*", substr($written->source, 0, -strlen($notes)));
+    }
+
+    public function testALayoutWithoutTheSpanOfOneBlockStillPlacesTheOthers(): void
+    {
+        $notes = self::NOTE . "\n" . str_replace("\n{*", "\n {*", self::NOTE);
+        $parsed = Carve::parseWithLayout("lead\n\n" . $notes . "\nlast\n");
+        $nodes = array_map(
+            static fn (LayoutNode $node): LayoutNode => $node->path === '/children/0' ? $node->withByteRange(null, null) : $node,
+            $parsed->layout->nodes,
+        );
+        $children = array_slice($parsed->tree->children, 0, 3);
+        $children[2] = $children[2]->withPos(null);
+        $written = Carve::writeWithDiagnostics($parsed->tree->withChildren($children), null, $parsed->layout->withNodes($nodes));
+
+        self::assertSame("lead\n\n" . $notes, $written->source);
     }
 }

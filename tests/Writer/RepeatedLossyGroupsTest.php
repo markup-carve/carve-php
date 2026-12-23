@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\Metadata;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Linearity;
 use PHPUnit\Framework\TestCase;
@@ -61,5 +64,19 @@ final class RepeatedLossyGroupsTest extends TestCase
             ['/children/0/children/1', '/children/1/children/1', '/children/2/children/2'],
             array_map(static fn ($entry): ?string => $entry->path, $written->diagnostics),
         );
+    }
+
+    public function testACopyWithOtherFieldsOnJoinedTextReportsItsOwnLoss(): void
+    {
+        $table = Carve::parse("| x %% note |\n", null, false);
+        $plain = new Paragraph([new Text(' '), new Text('a')]);
+        $dated = new Paragraph([new Text(' '), new Text('a', metadata: new Metadata(date: '2021'))]);
+        foreach ([[$plain, $dated, 2], [$dated, $plain, 1]] as [$first, $second, $at]) {
+            $tree = $table->withChildren([$table->children[0], $first, $second]);
+            $paths = array_map(static fn ($entry): ?string => $entry->path, Carve::writeWithDiagnostics($tree)->diagnostics);
+
+            self::assertContains("/children/{$at}/children/1", $paths);
+            self::assertNotContains('/children/' . (3 - $at) . '/children/1', $paths);
+        }
     }
 }

@@ -37,7 +37,8 @@ trait WriteAuthoredLeafLines
     private function authoredSpans(array $children, ?Layout $layout, array $options): array
     {
         $spans = $this->blockSpans($layout);
-        $source = isset($spans['/children/' . count($children)]) ? $layout?->bytes() : null;
+        $top = $this->topSpans($spans);
+        $source = max([-1, ...array_keys($top)]) >= count($children) ? $layout?->bytes() : null;
         if ($source === null) {
             return $spans;
         }
@@ -47,15 +48,34 @@ trait WriteAuthoredLeafLines
             $blocks[$place] = $prints->printNode($block);
         }
         $wanted = array_map($prints->printNode(...), $children);
-        $places = $this->positionedPlaces($children, $wanted, $blocks, $spans);
+        $places = $this->positionedPlaces($children, $wanted, $blocks, $top);
         $placed = $spans;
         foreach ($this->equalPlaces($wanted, $blocks, $places) as $at => $place) {
-            if ($place !== null && isset($spans["/children/{$place}"])) {
-                $placed["/children/{$at}"] = $spans["/children/{$place}"];
+            if ($place !== null && isset($top[$place])) {
+                $placed["/children/{$at}"] = $top[$place];
             }
         }
 
         return $placed;
+    }
+
+    /**
+     * The spans of the top-level blocks by index; a layout can leave some out.
+     *
+     * @param array<string, array{int, int}> $spans
+     *
+     * @return array<int, array{int, int}>
+     */
+    private function topSpans(array $spans): array
+    {
+        $top = [];
+        foreach ($spans as $path => $span) {
+            if (strrpos($path, '/') === 9 && str_starts_with($path, '/children/')) {
+                $top[(int)substr($path, 10)] = $span;
+            }
+        }
+
+        return $top;
     }
 
     /**
@@ -65,15 +85,15 @@ trait WriteAuthoredLeafLines
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param array<int, string> $wanted The print of each child.
      * @param array<int, string> $blocks The print of each source block.
-     * @param array<string, array{int, int}> $spans
+     * @param array<int, array{int, int}> $top
      *
      * @return array<int, int|null>
      */
-    private function positionedPlaces(array $children, array $wanted, array $blocks, array $spans): array
+    private function positionedPlaces(array $children, array $wanted, array $blocks, array $top): array
     {
         $known = [];
-        for ($i = 0; isset($spans["/children/{$i}"]); $i++) {
-            $known[implode(':', $spans["/children/{$i}"])] = $i;
+        foreach ($top as $place => $span) {
+            $known[implode(':', $span)] = $place;
         }
         $places = [];
         foreach ($children as $at => $child) {
@@ -99,10 +119,7 @@ trait WriteAuthoredLeafLines
      */
     private function equalPlaces(array $wanted, array $blocks, array $places): array
     {
-        $free = $blocks;
-        foreach ($places as $place) {
-            unset($free[$place ?? -1]);
-        }
+        $free = array_diff_key($blocks, array_flip(array_filter($places, is_int(...))));
         $equal = [];
         foreach ($free as $place => $print) {
             $equal[$print][] = $place;
@@ -118,11 +135,17 @@ trait WriteAuthoredLeafLines
                 }
                 $cursor[$print] = $next;
                 $places[$at] = $equal[$print][$next] ?? null;
-                if ($places[$at] === null && ($free[$at] ?? null) === $print) {
-                    $places[$owner[$at] ?? $at] = null;
-                    $places[$at] = $at;
+                $left = $at;
+                while ($left !== null && $places[$left] === null && ($free[$left] ?? null) === $wanted[$left]) {
+                    $places[$left] = $left;
+                    [$owner[$left], $left] = [$left, $owner[$left] ?? null];
+                    if ($left !== null) {
+                        $places[$left] = null;
+                    }
                 }
-                $owner[$places[$at] ?? -1] = $at;
+                if ($places[$at] !== null) {
+                    $owner[$places[$at]] = $at;
+                }
             }
             $from = max($from, ($places[$at] ?? -1) + 1);
         }
