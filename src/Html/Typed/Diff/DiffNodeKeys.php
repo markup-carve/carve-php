@@ -92,12 +92,15 @@ final class DiffNodeKeys
      */
     public function sameButContent(Node $a, Node $b): bool
     {
-        $kinds = static fn (Node $node): array => array_map(
-            static fn (Node $child): string => $child::class,
-            (new NodeWalker($node))->children($node),
-        );
+        return $a::class === $b::class && $this->sameBesideChildren($a, $b) && $this->childKinds($a) === $this->childKinds($b);
+    }
 
-        return $a::class === $b::class && $this->sameBesideChildren($a, $b) && $kinds($a) === $kinds($b);
+    /**
+     * @return list<class-string<\MarkupCarve\Carve\Ast\Node>>
+     */
+    private function childKinds(Node $node): array
+    {
+        return array_map(static fn (Node $child): string => $child::class, (new NodeWalker($node))->children($node));
     }
 
     private function key(Node $node, bool $deep): string
