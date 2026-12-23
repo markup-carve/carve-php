@@ -98,7 +98,7 @@ final class ExtensionSource
             $cacheKey = '';
         }
 
-        $result = self::checkReadBack($fields, $text, BraceBlock::of($node), $extensions, $state, $path);
+        $result = self::checkReadBack($node, $fields, $text, $extensions, $state, $path);
         if ($cacheKey !== '') {
             $state->rememberExtensionReadBack($cacheKey, $result);
         }
@@ -134,9 +134,9 @@ final class ExtensionSource
     }
 
     /**
+     * @param \MarkupCarve\Carve\Ast\Node $typed
      * @param array<string, mixed> $node The array form of the node.
      * @param string $text
-     * @param string $block The attribute block of the node, which the text of a leaf holds already.
      * @param array<mixed> $extensions
      * @param \MarkupCarve\Carve\Writer\State|null $state
      * @param string $path
@@ -144,9 +144,9 @@ final class ExtensionSource
      * @return bool
      */
     private static function checkReadBack(
+        Node $typed,
         array $node,
         string $text,
-        string $block,
         array $extensions,
         ?State $state,
         string $path,
@@ -165,7 +165,7 @@ final class ExtensionSource
         if (!(new RegisteredMatchers($registered))->has(self::str($node, 'name'))) {
             return true;
         }
-        $written = self::asWritten($node, $form, $text, $block, $keys);
+        $written = (new WrittenSource($typed, $keys))->text($form, $text);
         if ($written !== $text) {
             $probe = self::withDefinitions($written, $keys, $state) . ($state?->abbreviationLines($written) ?? '');
         }
@@ -174,45 +174,6 @@ final class ExtensionSource
         $back = $form === 'inline' ? self::onlyInline($extended) : self::only($extended);
 
         return $back !== null && TreeEquality::equal(self::bare($back), self::bare($node));
-    }
-
-    /**
-     * C2-X-049: a transform is asked with everything the writer writes, as it can read the attributes and the caption.
-     *
-     * @param array<string, mixed> $node
-     * @param string $form
-     * @param string $text
-     * @param string $block
-     * @param array<string, true> $keys
-     */
-    private static function asWritten(array $node, string $form, string $text, string $block, array $keys): string
-    {
-        return match ($form) {
-            'inline' => $text . $block,
-            'leaf' => $text,
-            default => ($block === '' ? '' : $block . "\n") . $text . ($form === 'fence' ? self::captionLines($node, $keys) : ''),
-        };
-    }
-
-    /**
-     * The caption that the writer puts below the closer of a claimed fence, which its fallback holds.
-     *
-     * @param array<string, mixed> $node
-     * @param array<string, true> $keys
-     */
-    private static function captionLines(array $node, array $keys): string
-    {
-        $fallback = is_array($node['fallback'] ?? null) ? $node['fallback'] : [];
-        $code = count($fallback) === 1 && is_array($fallback[0] ?? null) ? $fallback[0] : [];
-        $caption = $node['caption'] ?? (($code['type'] ?? null) === NodeType::CodeBlock ? $code['caption'] ?? null : null);
-        if ($caption === null) {
-            return '';
-        }
-        $core = ['type' => NodeType::CodeBlock, 'value' => ''];
-        $options = ['linkKeys' => $keys];
-        $bare = rtrim(Writer::writeBlocks([$core], $options), "\n");
-
-        return substr(Writer::writeBlocks([[...$core, 'caption' => $caption]], $options), strlen($bare) + 1);
     }
 
     /**

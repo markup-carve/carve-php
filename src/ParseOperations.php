@@ -469,7 +469,7 @@ trait ParseOperations
             }
             $candidate = Extensions::copy($view);
             try {
-                $run = CoreFallback::inRender($transform->transform, $opts);
+                $run = (new CoreFallback())->inRender($transform->transform, $opts);
                 $changed = self::engineRun($run, new ViewTypography($opts->smartTypography, $opts->quotes))($candidate);
                 // An engine-view transform may rewrite a node's `type`; read it, not the kind set before the run.
                 if ($changed->type !== NodeType::Document->value) {

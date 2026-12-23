@@ -65,7 +65,7 @@ final readonly class CoreFallback
     /**
      * The transform as the render with these options runs it.
      */
-    public static function inRender(ViewTransform $transform, EngineOptions $options): ViewTransform
+    public function inRender(ViewTransform $transform, EngineOptions $options): ViewTransform
     {
         return $transform instanceof BuildsFallbacks
             ? $transform->withFallback(new self(array_column($options->semanticKeys, 0), $options->stripAuthoredStyle))
@@ -277,11 +277,13 @@ final readonly class CoreFallback
     private function reporting(array $content, ?Attributes $attrs): array
     {
         $policy = new AttrValuePolicy();
-        $reserved = array_values(array_filter($attrs->keyValues ?? [], static function (array $pair) use ($policy): bool {
+        $reserved = [];
+        foreach ($attrs->keyValues ?? [] as $pair) {
             $name = strtolower($pair[0]);
-
-            return $policy->omitsName($name) && !$policy->blockedName($name);
-        }));
+            if ($policy->omitsName($name) && !$policy->blockedName($name)) {
+                $reserved[] = $pair;
+            }
+        }
         $out = [];
         foreach ($content as $block) {
             if ($reserved !== [] && $block instanceof Attributed && $block->attributes() === null) {

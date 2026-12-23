@@ -593,7 +593,7 @@ final class ReadonlyTransforms
     private function run(int $at, DocumentTransform $transform, Document $view): Document
     {
         $this->ran = true;
-        $run = CoreFallback::inRender($transform->transform, $this->opts);
+        $run = (new CoreFallback())->inRender($transform->transform, $this->opts);
         try {
             $result = match (true) {
                 $run instanceof ScopedViewTransform => $run->transformIn(
