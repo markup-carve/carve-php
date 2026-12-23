@@ -21,7 +21,8 @@ final class GroupShape
 
     /**
      * The type, the text length and the slots of each node, and the print of a text after a text: the print of the group
-     * joins the two and drops the fields of the second.
+     * joins the two and drops the fields of the second. The print has no source record either, so a node with one has its
+     * path, which no other group shares.
      */
     public readonly string $outline;
 
@@ -39,6 +40,7 @@ final class GroupShape
             $text = $node->kind === NodeType::Text;
             $outline .= $text && $afterText ? ' ' . $node->print() : '';
             $afterText = $text;
+            $outline .= $node->isCoreSource() ? ' ' . $node->path : '';
             foreach (array_reverse($node->slotLists()) as $name => $list) {
                 $outline .= " {$name}:" . count($list);
                 array_push($pending, ...array_reverse($list));

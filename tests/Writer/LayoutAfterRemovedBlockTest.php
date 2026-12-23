@@ -245,4 +245,37 @@ final class LayoutAfterRemovedBlockTest extends TestCase
 
         self::assertStringStartsWith(":: new\n: d\n", $written->source);
     }
+
+    #[DataProvider('positions')]
+    public function testARenumberedLayoutKeepsItsSpans(bool $positions): void
+    {
+        $parsed = Carve::parseWithLayout("lead\n\n" . self::NOTE . "\nlast\n", null, $positions);
+        $nodes = [];
+        foreach ($parsed->layout->nodes as $node) {
+            if (preg_match('~^/children/([12])(.*)$~', $node->path, $match) === 1) {
+                $nodes[] = $node->withPath('/children/' . ((int)$match[1] - 1) . $match[2]);
+            }
+        }
+        $tree = $parsed->tree->withChildren([$parsed->tree->children[1]]);
+        $written = Carve::writeWithDiagnostics($tree, null, $parsed->layout->withNodes($nodes));
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame(self::NOTE, $written->source);
+    }
+
+    public function testASiblingWithoutALayoutSpanDoesNotStopTheMatch(): void
+    {
+        $notes = str_replace("\n{*", "\n {*", self::NOTE) . "\n" . self::NOTE;
+        $parsed = Carve::parseWithLayout("lead\n\n" . $notes . "\nlast\n");
+        $nodes = array_map(
+            static fn (LayoutNode $node): LayoutNode => $node->path === '/children/3' ? $node->withByteRange(null, null) : $node,
+            $parsed->layout->nodes,
+        );
+        $children = array_slice($parsed->tree->children, 1);
+        $children[1] = $children[1]->withPos(null);
+        $written = Carve::writeWithDiagnostics($parsed->tree->withChildren($children), null, $parsed->layout->withNodes($nodes));
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame($notes . "\nlast\n", $written->source);
+    }
 }

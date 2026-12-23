@@ -38,15 +38,19 @@ trait WriteAuthoredLeafLines
     private function authoredSpans(array $children, array $ranges, ?Layout $layout, array $options): array
     {
         $spans = $this->blockSpans($layout);
-        $top = $this->topSpans($spans);
         $source = $this->lastBlock($layout) >= count($children) ? $layout?->bytes() : null;
         if ($source === null) {
             return $spans;
         }
         $prints = $this->compare->prints();
         $blocks = [];
+        $top = [];
         foreach (array_values($this->nodeRead->childList($this->compare->read($source, $options))) as $place => $block) {
             $blocks[$place] = $prints->printNode($block);
+            $offsets = $this->nodeRead->offsets($block);
+            if ($offsets !== null) {
+                $top[$place] = $offsets;
+            }
         }
         $wanted = array_map($prints->printNode(...), $children);
         $places = $this->positionedPlaces($children, $wanted, $blocks, $top);
@@ -89,32 +93,13 @@ trait WriteAuthoredLeafLines
     }
 
     /**
-     * The spans of the top-level blocks by index; a layout can leave some out.
-     *
-     * @param array<string, array{int, int}> $spans
-     *
-     * @return array<int, array{int, int}>
-     */
-    private function topSpans(array $spans): array
-    {
-        $top = [];
-        foreach ($spans as $path => $span) {
-            if (strrpos($path, '/') === 9 && str_starts_with($path, '/children/')) {
-                $top[(int)substr($path, 10)] = $span;
-            }
-        }
-
-        return $top;
-    }
-
-    /**
      * The index of the source block at the position of each child, or null where that block does not equal the child: the
      * child was edited or the tree comes from another source.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param array<int, string> $wanted The print of each child.
      * @param array<int, string> $blocks The print of each source block.
-     * @param array<int, array{int, int}> $top
+     * @param array<int, array{int, int}> $top The span of each source block.
      *
      * @return array<int, int|null>
      */

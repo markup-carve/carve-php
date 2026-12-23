@@ -79,4 +79,21 @@ final class RepeatedLossyGroupsTest extends TestCase
             self::assertNotContains('/children/' . (3 - $at) . '/children/1', $paths);
         }
     }
+
+    public function testACopyWithARecordedExtensionBodyKeepsThatBody(): void
+    {
+        $core = '{"type":"inline_extension","name":"wiki","children":[{"type":"strong","children":[{"type":"text","value":"b"}]}]}';
+        $recorded = '{"type":"inline_extension","name":"carve.wiki","version":"1","children":[],'
+            . '"fallback":[{"type":"text","value":"different"}],"source":{"form":"inline","name":"wiki","body":"*b*"}}';
+        $paragraph = static fn (string $extension): string => '{"type":"paragraph","children":[{"type":"text","value":"^[^][] "},'
+            . '{"type":"strong","children":[' . $extension . ']},'
+            . '{"type":"strong","children":[{"type":"code","value":"b\n\nc"},{"type":"text","value":"{"}]}]}';
+        $tree = '{"type":"document","astVersion":"3.0",'
+            . '"extensions":[{"name":"carve.wiki","version":"1","required":false,"slots":[]}],"children":[{"type":"paragraph",'
+            . '"children":[{"type":"text","value":"lead"}]},' . $paragraph($core) . ',' . $paragraph($recorded) . ']}';
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree($tree))->source;
+
+        self::assertSame(1, substr_count($written, ':wiki[{*b*}]'));
+        self::assertSame(1, substr_count($written, ':wiki[*b*]'));
+    }
 }
