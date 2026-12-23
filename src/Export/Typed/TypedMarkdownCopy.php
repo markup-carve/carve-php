@@ -47,6 +47,7 @@ use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Extension\View\CoreFallback;
@@ -176,6 +177,9 @@ final class TypedMarkdownCopy
 
     public function inline(InlineContent $node): InlineContent
     {
+        if ($node instanceof Text && $node->attrs === null) {
+            return $this->text($node);
+        }
         $this->count++;
         $this->bytes += strlen($node->type()->value) + $this->strings($node);
         if ($node instanceof SnippetUse) {
@@ -191,6 +195,20 @@ final class TypedMarkdownCopy
         if ($copy instanceof Link || $copy instanceof Image || $copy instanceof Abbreviation || $copy instanceof FootnoteRef) {
             $this->files?->set($copy, $this->refs->includes[0] ?? null);
         }
+
+        return $copy;
+    }
+
+    /**
+     * `inline()` for most of the nodes, a text without attributes.
+     */
+    private function text(Text $node): Text
+    {
+        $this->count++;
+        $this->bytes += strlen(NodeType::Text->value) + strlen($node->value) + strlen($node->lang ?? '')
+            + strlen($node->dir->value ?? '') + strlen($node->id ?? '');
+        $copy = $node->pos === null ? clone $node : $node->withPos(null);
+        $this->standIns->set($copy, $node);
 
         return $copy;
     }
