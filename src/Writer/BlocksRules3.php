@@ -25,7 +25,6 @@ use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
-use MarkupCarve\Carve\Utf8;
 
 /**
  * @internal
