@@ -263,13 +263,19 @@ trait CompareRules2
      */
     private function caretPairBehind(array $es, int $at): bool
     {
-        for ($k = count($es) - 1; $k > $at; $k--) {
-            if ($this->c->caretPairs[spl_object_id($es[$k])] ??= self::holdsCaretPair($es[$k])) {
+        $count = count($es);
+        for ($k = $at + 1; $k < $count; $k++) {
+            if ($this->isCaretPair($es[$k])) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private function isCaretPair(Node $node): bool
+    {
+        return $this->c->caretPairs[spl_object_id($node)] ??= self::holdsCaretPair($node);
     }
 
     /**
@@ -308,10 +314,13 @@ trait CompareRules2
      */
     private function laterNoteClosers(array $es, int $i, int $from): void
     {
-        $esCount = count($es);
-        for ($k = $i; $k < $esCount; $k++) {
+        $last = count($es) - 1;
+        while ($last > $i && !$this->isCaretPair($es[$last])) {
+            $last--;
+        }
+        for ($k = $i; $k < $last; $k++) {
             $text = $es[$k];
-            if ($text->kind !== NodeType::Text || !$this->caretPairBehind($es, $k)) {
+            if ($text->kind !== NodeType::Text) {
                 continue;
             }
             $value = $text->value ?? '';
