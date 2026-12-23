@@ -37,8 +37,8 @@ final class LabelScan
     private ?OpenBrackets $labels = null;
 
     /**
-     * The exact answer, where the content holds a `^[` or `![` whose note or image depends on the text of the comment; the
-     * brackets answer where it cannot.
+     * The exact answer, where the content holds a `^[` whose note depends on the text of the comment; the brackets answer
+     * where it cannot.
      */
     private readonly ?CommentAsText $text;
 
@@ -72,7 +72,7 @@ final class LabelScan
     ) {
         $this->source = substr($document, $from, $to - $from);
         $this->ends = new LabelEnds($this->source);
-        $this->text = $content !== null && (str_contains($this->source, '^[') || str_contains($this->source, '!['))
+        $this->text = $content !== null && str_contains($this->source, '^[')
             ? new CommentAsText($document, $from, $to, $content, $definitions)
             : null;
     }

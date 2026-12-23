@@ -238,6 +238,7 @@ final class LabelCommentsTest extends TestCase
             "^[a [^k %% b] `\nx ` ![x %% ] `\n[^z][a[b]]\n\n[x %%]: u",
             "^[a [^k %% b]\n![x %% ][ ] [^x][a[b]]\n\n[x %%]: u",
             '![^[a][b %% c]][q %% t]',
+            '![^[a][b %% c]{.a}][q %% t]',
             // The definition makes the image one, so the percent signs in it start no comment.
             "^[a [^k %% b]\n![x %% ] [^x][a[b]]\n\n[x %%]: u",
             "- > ^[a [^k %% b][a[b\n  > ]]",

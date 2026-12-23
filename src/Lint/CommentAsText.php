@@ -60,10 +60,7 @@ final class CommentAsText
      */
     private readonly int $contentStart;
 
-    /**
-     * Where the first note or image opens; before it the text of a comment decides nothing.
-     */
-    private readonly int $firstOpener;
+    private readonly int $firstNote;
 
     private readonly bool $allowed;
 
@@ -102,9 +99,11 @@ final class CommentAsText
         $this->contentStart = $contentStart;
         $this->shift = $start - strlen($before);
         $this->ends = new LabelEnds($this->source);
-        $this->firstOpener = preg_match('/[\^!]\[/', $this->source, $opener, PREG_OFFSET_CAPTURE) === 1 ? $opener[0][1] : 0;
-        $this->behind = $definitions !== '' && $this->hasImageBeforePercents() ? "\n\n" . $definitions : '';
-        $this->allowed = $this->source !== '' && strlen($this->behind) <= self::DEFINITIONS && $this->fits($this->comments());
+        $this->firstNote = strpos($this->source, '^[') ?: 0;
+        $needsDefinitions = $definitions !== '' && $this->hasImageBeforePercents();
+        $tooMany = $needsDefinitions && strlen($definitions) > self::DEFINITIONS;
+        $this->behind = $needsDefinitions && !$tooMany ? "\n\n" . $definitions : '';
+        $this->allowed = $this->source !== '' && !$tooMany && $this->fits($this->comments());
     }
 
     /**
@@ -116,7 +115,7 @@ final class CommentAsText
     public function isInLabel(int $start, int $end): ?bool
     {
         $start -= $this->shift;
-        if (!$this->allowed || $start < $this->firstOpener || !$this->fits($this->parses + 1) || $this->fillsLine($start)) {
+        if (!$this->allowed || $start < $this->firstNote || !$this->fits($this->parses + 1) || $this->fillsLine($start)) {
             return null;
         }
         $this->parses++;
@@ -185,7 +184,7 @@ final class CommentAsText
         [$start, $end] = Support::bounds($comment) ?? [0, 0];
         $start -= $this->shift;
 
-        return $start >= $this->firstOpener
+        return $start >= $this->firstNote
             && LabelEnds::nextClose(substr($this->source, $start, $end - $this->shift - $start), 0) !== null;
     }
 
@@ -234,16 +233,17 @@ final class CommentAsText
         $isFull = ($node instanceof Link || $node instanceof Image) && $node->refForm === RefForm::Full;
 
         return $isFull && $close >= 0 && $this->source[$start + $close + 1] === '['
-            && !($node instanceof Image && $this->isInAlt($at, $end));
+            && !($node instanceof Image && $this->isInAlt($node, $at - $start, $at, $end));
     }
 
     /**
-     * The alt of an image has no node, and it may hold brackets of its own. Only attributes stand behind a label.
+     * The alt of an image has no node, and it may hold brackets of its own. Its text is no longer than its source, and only
+     * attributes stand behind a label.
      */
-    private function isInAlt(int $at, int $imageEnd): bool
+    private function isInAlt(Image $image, int $offset, int $at, int $end): bool
     {
-        $close = LabelEnds::nextClose($this->source, $at) ?? $imageEnd;
+        $close = LabelEnds::nextClose($this->source, $at) ?? $end;
 
-        return $close + 1 < $imageEnd && $this->source[$close + 1] !== '{';
+        return $offset < strlen('![' . $image->alt) || ($close + 1 < $end && $this->source[$close + 1] !== '{');
     }
 }
