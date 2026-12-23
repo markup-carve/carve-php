@@ -9,6 +9,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Snippet\Syntax;
+use MarkupCarve\Carve\Utf8;
 use function count;
 use function is_array;
 
@@ -486,7 +487,7 @@ trait ParseSessionOpeners
             $f = new Frame(Frame::FOOTNOTE, $j);
             $f->value = $fn['key'];
             $f->markerCol = 0;
-            $f->contentCol = self::columnBehind($s, $j, $fn['content'], $c);
+            $f->contentCol = Utf8::columnBehind($s, $j, $fn['content'], $c);
             $f->end = $fn['content'];
             $this->take($f);
             $this->push($f);

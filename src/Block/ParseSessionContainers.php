@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Utf8;
 use function count;
 
 /**
@@ -167,27 +166,6 @@ trait ParseSessionContainers
             }
             $j++;
         }
-    }
-
-    /**
-     * C2-B-003, C2-B-004, C2-B-218: the column of `$to` where `$from` stands at `$column`: a tab moves to the next multiple
-     * of 4, a code point or a replaced ill-formed sequence by one.
-     *
-     * @param string $s
-     * @param int $from
-     * @param int $to
-     * @param int $column
-     *
-     * @return int
-     */
-    private static function columnBehind(string $s, int $from, int $to, int $column): int
-    {
-        for ($at = $from; $at < $to;) {
-            $column = $s[$at] === "\t" ? $column + 4 - $column % 4 : $column + 1;
-            $at += Utf8::unitLength($s, $at);
-        }
-
-        return $column;
     }
 
     /**

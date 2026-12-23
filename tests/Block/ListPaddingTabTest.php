@@ -53,6 +53,14 @@ final class ListPaddingTabTest extends TestCase
         self::assertStringContainsString("x\ny</h1>", Carve::render("a[^ab\tc]\n\n[^ab\tc]: = x\n" . str_repeat(' ', 13) . 'y'));
     }
 
+    public function testFormatKeepsWhatStandsBehindATabInAMarker(): void
+    {
+        foreach (["%%%\n@y\n  %%%", "```\n@  y\n@```", "= x\n@ y", ":: t\n@: d"] as $block) {
+            $source = "-{title=\"ä\tb\"} " . str_replace('@', str_repeat(' ', 16), $block);
+            self::assertSame(Carve::render($source), Carve::render(Carve::format($source)), $source);
+        }
+    }
+
     public function testFenceBehindATabStripsItsColumn(): void
     {
         self::assertSame("- %%%\n  a\n  %%%\n", Carve::format("- \t%%%\n\ta"));

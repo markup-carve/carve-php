@@ -104,4 +104,18 @@ final class Utf8
         return !($first === 0xE0 && $second < 0xA0) && !($first === 0xED && $second > 0x9F)
             && !($first === 0xF0 && $second < 0x90) && !($first === 0xF4 && $second > 0x8F);
     }
+
+    /**
+     * C2-B-003, C2-B-004, C2-B-218: the column of `$to` where `$from` stands at `$column`: a tab moves to the next multiple
+     * of 4, a code point or a replaced ill-formed sequence by one.
+     */
+    public static function columnBehind(string $s, int $from, int $to, int $column): int
+    {
+        for ($at = $from; $at < $to;) {
+            $column = $s[$at] === "\t" ? $column + 4 - $column % 4 : $column + 1;
+            $at += self::unitLength($s, $at);
+        }
+
+        return $column;
+    }
 }
