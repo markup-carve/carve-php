@@ -158,7 +158,7 @@ trait TextContextRules2
         $open = [];
         $labelSizes = [];
         foreach ($labels as $label => $_) {
-            $labelSizes[strlen($label)] = true;
+            $labelSizes[strlen((string)$label)] = true;
         }
         // A folded key has the non-whitespace bytes and one byte per internal whitespace run. Keep the two counts
         // at each closer so a nested candidate need not copy and fold every enclosing substring.
