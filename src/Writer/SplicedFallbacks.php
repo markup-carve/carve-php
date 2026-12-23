@@ -112,8 +112,20 @@ final class SplicedFallbacks
     {
         $entries = array_values(array_filter($this->replaced));
         foreach ($spliced->diagnostics as $entry) {
-            $entries[] = $entry->path === null ? $entry
-                : new Diagnostic($entry->code, $entry->severity, $entry->channel, $entry->message, $this->suppliedPath($entry->path));
+            $entries[] = $entry->path === null ? $entry : new Diagnostic(
+                $entry->code,
+                $entry->severity,
+                $entry->channel,
+                $entry->message,
+                $this->suppliedPath($entry->path),
+                $entry->range,
+                $entry->file,
+                $entry->foreignType,
+                $entry->includedBy,
+                $entry->sourceLine,
+                $entry->fidelity,
+                $entry->confidence,
+            );
         }
 
         return new WriteResult($spliced->source, EntryOrder::sort($this->tree, $entries));

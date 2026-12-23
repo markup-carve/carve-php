@@ -59,6 +59,17 @@ final class HiddenLosses7689Test extends TestCase
                 "x\n",
                 ['structure-unspellable /children/0'],
             ],
+            'field of a text in a paragraph that lacks its role' => [
+                '{"type":"paragraph","children":[{"type":"text","value":" ","lang":"de"},{"type":"strong","children":[]},'
+                    . '{"type":"image","src":"/a","alt":"desc"}]}',
+                " ![desc](/a)\n",
+                [
+                    'field-unspellable /children/0',
+                    'field-unspellable /children/0/children/0/lang',
+                    'field-unspellable /children/0/children/0/value',
+                    'structure-unspellable /children/0/children/1',
+                ],
+            ],
             'children behind a written fallback' => [
                 '{"type":"paragraph","children":[{"type":"text","value":"q "},'
                     . '{"type":"inline_extension","name":"carve.wiki","version":"1","attrs":{"classes":["c"]},'
@@ -128,5 +139,26 @@ final class HiddenLosses7689Test extends TestCase
 
         $this->assertSame("a\n", $written->source);
         $this->assertCount(1, $written->diagnostics);
+    }
+
+    /**
+     * C2-A-173: an entry keeps its range beside a node that is left out.
+     */
+    public function testAnEntryKeepsItsRange(): void
+    {
+        $tree = json_decode(Carve::encodeTree(Carve::parse("[t][x]\n\n[x]: /a\n")), true, 512, JSON_THROW_ON_ERROR);
+        $tree['children'][0]['children'][0]['href'] = '/b';
+        $tree['children'][] = [
+
+            'type' => 'paragraph',
+            'children' => [
+                ['type' => 'text', 'value' => 'q'], ['type' => 'strong', 'children' => []],
+            ],
+        ];
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
+
+        $this->assertSame('/children/0/children/0/href', $written->diagnostics[0]->path);
+        $this->assertSame(0, $written->diagnostics[0]->range?->startOffset);
+        $this->assertSame(6, $written->diagnostics[0]->range->endOffset);
     }
 }
