@@ -70,6 +70,26 @@ final class LossBesideComparisonTest extends TestCase
         self::assertWrites($note . ',' . self::SLOTTED, "^[a^[b]]\n\nf\n", ['/children/0/children/0/children/1', '/children/1']);
     }
 
+    public function testTheFieldsOfASlotAreReported(): void
+    {
+        $slot = '{"type":"paragraph","children":[{"type":"image","src":"u","alt":"a","longDescription":['
+            . '{"type":"paragraph","children":[' . self::text('l') . ']}]}]}';
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree(self::document(
+            str_replace('{"type":"paragraph","children":[' . self::text('s') . ']}', $slot, self::SLOTTED),
+        )));
+
+        self::assertSame(
+            ['/children/0', '/children/0/slots/body/0/children/0/longDescription'],
+            array_map(static fn (Diagnostic $entry): string => $entry->path, $written->diagnostics),
+        );
+    }
+
+    private static function document(string $children): string
+    {
+        return '{"type":"document","astVersion":"3.0","extensions":[{"name":"x.y","version":"1","required":false,"slots":["body"]}],'
+            . '"children":[' . $children . ']}';
+    }
+
     private static function text(string $value): string
     {
         return '{"type":"text","value":"' . $value . '"}';
@@ -82,10 +102,7 @@ final class LossBesideComparisonTest extends TestCase
      */
     private static function assertWrites(string $children, string $source, array $lost): void
     {
-        $written = Carve::writeWithDiagnostics(Carve::decodeTree(
-            '{"type":"document","astVersion":"3.0","extensions":[{"name":"x.y","version":"1","required":false,"slots":["body"]}],'
-            . '"children":[' . $children . ']}',
-        ));
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree(self::document($children)));
 
         self::assertSame($source, $written->source);
         self::assertSame(

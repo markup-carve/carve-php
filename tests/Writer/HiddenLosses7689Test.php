@@ -121,7 +121,17 @@ final class HiddenLosses7689Test extends TestCase
     public function testStrongAroundAnExtension(): void
     {
         $options = Opts::of(['extensions' => ['carve.spoiler', 'carve.wiki']]);
-        $lines = ['{*:spoiler[*b*]*}', '{*:spoiler[/*b*/]*}', '{/:spoiler[/b/]/}', '*:spoiler[b]*', '*:wiki[*b*]*'];
+        $lines = [
+            '{*:spoiler[*b*]*}',
+            '{*:spoiler[/*b*/]*}',
+            '{/:spoiler[/b/]/}',
+            '*:spoiler[b]*',
+            '*:wiki[*b*]*',
+            '*:spoiler[:wiki[*b*]]*',
+            '*:spoiler[/:wiki[*b*]/ x]*',
+            '{*:spoiler[:spoiler[*b*]]*}',
+            '{*:spoiler[:wiki[*b*] *c*]*}',
+        ];
         foreach ($lines as $line) {
             $source = $line . "\n";
             $tree = Carve::parse($source, $options);

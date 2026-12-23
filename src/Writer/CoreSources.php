@@ -188,7 +188,7 @@ final class CoreSources
         }
 
         return new InlineExtension(
-            children: $reading->children,
+            children: $this->readContent($node, $reading),
             name: $reading->name,
             attrs: $node->attrs,
             pos: $node->pos,
@@ -199,6 +199,44 @@ final class CoreSources
             source: $node->source,
             id: $node->id,
         );
+    }
+
+    /**
+     * The content of `$reading`, where each extension that has no children in `$supplied` keeps its `version` as well.
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function readContent(InlineExtension $supplied, InlineExtension $reading): array
+    {
+        $extensions = [];
+        $collect = function (Node $node) use (&$extensions, &$collect): ?Node {
+            if ($node instanceof InlineExtension) {
+                $extensions[] = $node;
+
+                return null;
+            }
+
+            return $this->read->withEachNode($node, $collect);
+        };
+        $this->read->withEachNode($supplied, $collect, ['fallback', 'slots']);
+        if ($extensions === []) {
+            return $reading->children;
+        }
+        $mark = function (Node $node) use (&$extensions, &$mark): ?Node {
+            if (!$node instanceof InlineExtension) {
+                return $this->read->withEachNode($node, $mark);
+            }
+            $twin = array_shift($extensions);
+            if ($twin?->source === null || $twin->source->name !== $node->name) {
+                return null;
+            }
+
+            return $this->read->with($node, $twin->children === [] ? ['version' => $twin->version, 'source' => $twin->source]
+                : ['children' => $this->readContent($twin, $node)]);
+        };
+        $marked = $this->read->withEachNode($reading, $mark, ['fallback', 'slots']);
+
+        return $marked instanceof InlineExtension ? $marked->children : $reading->children;
     }
 
     /**

@@ -50,7 +50,7 @@ final class OmittedNodes
     }
 
     /**
-     * An attribute block of such an extension stands behind its fallback, and the write reports two fields of its slots,
+     * An attribute block of such an extension stands behind its fallback, and the write reports the fields of its slots,
      * so one with either stays.
      */
     private function isWrittenAsFallback(Node $node): bool
@@ -58,21 +58,19 @@ final class OmittedNodes
         return ($node instanceof InlineExtension ? !$this->read->spellsExtension($node)
             : $node instanceof BlockExtension && $node->source === null)
             && !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS)
-            && !$this->hasReportedSlots($node);
+            && ($node->slots === null || !$this->hasReportedField($node));
     }
 
     /**
-     * Whether a slot of the extension holds a `dir`, or a reference whose `href` may differ from its definition.
+     * Whether the write reports a field of a node in the extension: one that `FieldLossScan` finds, or a reference whose
+     * `href` may differ from its definition.
      */
-    private function hasReportedSlots(BlockExtension|InlineExtension $node): bool
+    private function hasReportedField(BlockExtension|InlineExtension $node): bool
     {
-        foreach ($node->slots->items ?? [] as $slot) {
-            foreach ($slot as $root) {
-                foreach ((new NodeWalker($root))->walk() as $inner) {
-                    if (isset($inner->dir) || ($inner instanceof Link && $inner->key !== null)) {
-                        return true;
-                    }
-                }
+        foreach ((new NodeWalker($this->read->with($node, ['fallback' => []])))->all() as $at => $inner) {
+            if ($at > 0 && (isset($inner->dir) || ($inner instanceof Link && $inner->key !== null)
+                || $this->read->hasAny($inner, FieldLossScan::UNSPELLED_FIELDS[$inner->type()->value] ?? []))) {
+                return true;
             }
         }
 
