@@ -22,7 +22,12 @@ final class BlockParser
     {
     }
 
-    public function parse(string $source, bool $fileStart = true): Frame
+    /**
+     * @param string $source
+     * @param bool $fileStart
+     * @param int $depth The containers around the source that count toward the depth cap (C2-B-190).
+     */
+    public function parse(string $source, bool $fileStart = true, int $depth = 0): Frame
     {
         // The parse builds an acyclic tree; cycle collection while it grows costs time quadratic in the node count.
         $collecting = gc_enabled();
@@ -31,7 +36,7 @@ final class BlockParser
         }
         try {
             $session = new ParseSession($this->sink);
-            $doc = $session->parse($source, $fileStart);
+            $doc = $session->parse($source, $fileStart, $depth);
             $this->plusEvents = $session->plusEvents;
 
             return $doc;

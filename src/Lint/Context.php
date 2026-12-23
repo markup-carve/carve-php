@@ -127,7 +127,9 @@ final class Context
 
     private ?LabelComments $labelComments = null;
 
-    private ?string $labelDefinitions = '';
+    private ?Document $parsed = null;
+
+    private ?LabelAnswers $labelAnswers = null;
 
     public Layout $layout;
 
@@ -186,7 +188,7 @@ final class Context
 
     public function labelComments(): LabelComments
     {
-        return $this->labelComments ??= new LabelComments($this->source, $this->lines, $this->labelDefinitions);
+        return $this->labelComments ??= new LabelComments($this->source, $this->lines, $this->parsed, $this->labelAnswers);
     }
 
     /**
@@ -194,8 +196,10 @@ final class Context
      */
     public function readParse(Document $document): void
     {
-        $this->joinedText = TypedSources::origin($document)?->joinedText;
-        $this->labelDefinitions = (new PercentDefinitions($document, $this->source))->source;
+        $origin = TypedSources::origin($document);
+        $this->joinedText = $origin?->joinedText;
+        $this->labelAnswers = $origin?->labelAnswers;
+        $this->parsed = $document;
         if (str_contains($this->source, '#') && !isset($this->options['includes']) && ($this->options['extensions'] ?? []) === []) {
             $this->renderable = $document;
         }

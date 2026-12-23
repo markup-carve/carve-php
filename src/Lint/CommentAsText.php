@@ -9,11 +9,15 @@ use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\TableCell;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Block\ContentSpans;
+use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\EngineOptions;
+use MarkupCarve\Carve\Writer\ReadbackScope;
 
 /**
  * C2-I-077: whether a line comment starts inside a label, found by a second parse of its content in which the comment is
@@ -54,6 +58,11 @@ final class CommentAsText
     private int $parses = 0;
 
     /**
+     * The parses for those where only a closed image makes one necessary, so that they take none from the others.
+     */
+    private int $closedImageParses = 0;
+
+    /**
      * The parses for the comments behind it.
      */
     private int $noteParses = 0;
@@ -69,38 +78,25 @@ final class CommentAsText
      */
     private readonly bool $notesFit;
 
-    /**
-     * What is parsed behind the content: the definitions that make a shortcut with percent signs an image (C2-I-074).
-     */
-    private readonly string $behind;
-
-    /**
-     * Stands for the first percent sign of a comment. No definition holds it, so it completes no key.
-     */
-    private readonly string $letter;
+    private readonly int $depth;
 
     private readonly int $shift;
 
     private readonly LabelEnds $ends;
 
-    /**
-     * @param string $document
-     * @param array<int> $lines The start and the end of each line of the content.
-     * @param \MarkupCarve\Carve\Ast\Node $content
-     * @param string|null $definitions The source of the `PercentDefinitions`.
-     */
-    public function __construct(string $document, array $lines, private readonly Node $content, ?string $definitions)
-    {
-        $inCell = $content instanceof TableCell || $content instanceof CellParagraph;
-        $this->source = $this->paragraph($document, $lines);
-        $this->shift = $lines[0] - strlen(self::OPENER);
+    public function __construct(
+        string $document,
+        ContentSpans $spans,
+        private readonly Node $content,
+        private readonly DocumentKeys $keys,
+    ) {
+        $this->source = $this->paragraph($document, $spans->lines);
+        $this->shift = $spans->lines[0] - strlen(self::OPENER);
+        $this->depth = $spans->depth;
         $this->ends = new LabelEnds($this->source);
         $note = strpos($this->source, '^[');
         $this->firstNote = $note === false ? PHP_INT_MAX : $note;
-        $needsDefinitions = $definitions !== '' && $this->hasImageBeforePercents();
-        $this->behind = $needsDefinitions ? "\n\n" . $definitions : '';
-        $this->letter = strtr('xqzjkvwybfghmpucldrnsioate', array_fill_keys(str_split(strtolower($this->behind)), ''))[0] ?? '';
-        $this->allowed = $this->source !== '' && $this->letter !== '' && !($needsDefinitions && !$this->readsKeys($inCell, $definitions));
+        $this->allowed = $this->source !== '';
         $this->notesFit = $this->allowed && $this->fits($this->commentsBehindNote());
     }
 
@@ -134,25 +130,29 @@ final class CommentAsText
      *
      * @param int $start The offset of the comment in the document.
      * @param int $end
+     * @param bool $closedImage Whether only a closed image before the comment calls for the parse.
      */
-    public function isInLabel(int $start, int $end): ?bool
+    public function isInLabel(int $start, int $end, bool $closedImage): ?bool
     {
         $start -= $this->shift;
-        if (!$this->allowed || !$this->mayParse($start)) {
+        if (!$this->allowed || !$this->mayParse($start, $closedImage)) {
             return null;
         }
         $end = min($end - $this->shift, strlen($this->source));
         if ($this->changesKey(substr($this->source, $start, $end - $start))) {
             return null;
         }
-        if ($start < $this->firstNote) {
-            $this->parses++;
-        } else {
+        if ($start >= $this->firstNote) {
             $this->noteParses++;
+        } elseif ($closedImage) {
+            $this->closedImageParses++;
+        } else {
+            $this->parses++;
         }
         // With the first percent sign changed no line comment starts in the text; the second may close a braced one.
-        $text = preg_replace('/(?:^|(?<=[ \t]|\xC2\xA0))%%/', $this->letter . '%', substr($this->source, $start, $end - $start)) ?? '';
-        $content = $this->content(Carve::parse(substr_replace($this->source, $text, $start, $end - $start) . $this->behind));
+        $comment = substr($this->source, $start, $end - $start);
+        $text = preg_replace('/(?:^|(?<=[ \t]|\xC2\xA0))%%/', $this->keys->letter . '%', $comment) ?? '';
+        $content = $this->content($this->parse(substr_replace($this->source, $text, $start, $end - $start)));
 
         return $content === null ? null : $this->holdsLabel($content, $start);
     }
@@ -163,21 +163,24 @@ final class CommentAsText
      */
     private function changesKey(string $comment): bool
     {
-        return preg_match('/%%.*(?:[ \t]|\xC2\xA0)%%/', $this->behind) === 1 && str_contains($comment, '![');
+        return $this->keys->holdsLaterComment && str_contains($comment, '![') && $this->hasImageBeforePercents();
     }
 
     /**
-     * Whether the parse reads the keys of the content as the document does. Only a cell takes the backslash off a bar.
+     * Parses a text with the keys of the document (C2-I-125) and at the depth of the content (C2-B-190).
      */
-    private function readsKeys(bool $inCell, ?string $definitions): bool
+    private function parse(string $text): Document
     {
-        return $definitions !== null && !($inCell && str_contains($this->source, '\\|'));
+        $inCell = $this->content instanceof TableCell || $this->content instanceof CellParagraph;
+        $scope = new ReadbackScope($this->keys->keys, [], true, $this->depth, $inCell);
+
+        return (new TypedParse(EngineOptions::from([], ['parse', 'resolve'])))->parse($text, true, scope: $scope, findings: false)->tree;
     }
 
-    private function mayParse(int $start): bool
+    private function mayParse(int $start, bool $closedImage): bool
     {
         return $start < $this->firstNote
-            ? $this->fits($this->parses + 1)
+            ? $this->fits(($closedImage ? $this->closedImageParses : $this->parses) + 1)
             : $this->notesFit && $this->fits($this->noteParses + 1);
     }
 

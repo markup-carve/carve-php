@@ -202,7 +202,7 @@ final readonly class TypedParse
                 findingsRead: $findings,
             );
             $parser = new BlockParser($sink);
-            $parser->parse($source);
+            $parser->parse($source, depth: $scope->depth ?? 0);
             $doc = $sink->root;
             assert($doc !== null);
             $plusEvents = $parser->plusEvents;

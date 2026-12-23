@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Json;
 
 use MarkupCarve\Carve\Block\JoinedText;
 use MarkupCarve\Carve\Block\OwnLines;
+use MarkupCarve\Carve\Lint\LabelAnswers;
 use MarkupCarve\Carve\Option\HeadingIds;
 
 /**
@@ -17,6 +18,11 @@ use MarkupCarve\Carve\Option\HeadingIds;
  */
 final readonly class ParseOrigin
 {
+    /**
+     * Filled by the first lint of the document.
+     */
+    public LabelAnswers $labelAnswers;
+
     /**
      * @param string|null $source
      * @param \MarkupCarve\Carve\Option\HeadingIds|null $headingIds
@@ -43,5 +49,6 @@ final readonly class ParseOrigin
         public ?array $quotes = null,
         public ?JoinedText $joinedText = null,
     ) {
+        $this->labelAnswers = new LabelAnswers();
     }
 }

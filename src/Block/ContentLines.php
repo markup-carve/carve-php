@@ -28,6 +28,13 @@ final class ContentLines implements Sink
     private array $contents = [];
 
     /**
+     * @var list<int> The depth of each content (C2-B-190).
+     */
+    private array $depths = [];
+
+    private int $depth = 0;
+
+    /**
      * @var array<int, true>
      */
     private array $labelEnds = [];
@@ -39,17 +46,20 @@ final class ContentLines implements Sink
 
     public function enter(Frame $frame, Frame $parent): void
     {
+        $this->depth += (int)isset(ParseSession::COUNTED[$frame->kind]);
     }
 
     public function leaf(Frame $frame, Frame $parent): void
     {
         if (count($frame->spans) > 2 && isset(self::KINDS[$frame->kind])) {
             $this->contents[] = $frame->spans;
+            $this->depths[] = $this->depth;
         }
     }
 
     public function exit(Frame $frame): void
     {
+        $this->depth -= (int)isset(ParseSession::COUNTED[$frame->kind]);
     }
 
     public function caption(Frame $caption, Frame $parent, Frame $target): void
@@ -71,11 +81,9 @@ final class ContentLines implements Sink
     }
 
     /**
-     * The lines of the content of several lines that holds a byte, or null.
-     *
-     * @return array<int>|null
+     * The content of several lines that holds a byte, or null.
      */
-    public function around(int $offset): ?array
+    public function around(int $offset): ?ContentSpans
     {
         $low = 0;
         $high = count($this->contents);
@@ -89,6 +97,6 @@ final class ContentLines implements Sink
         }
         $spans = $this->contents[$low - 1] ?? null;
 
-        return $spans !== null && $offset < $spans[count($spans) - 1] ? $spans : null;
+        return $spans !== null && $offset < $spans[count($spans) - 1] ? new ContentSpans($spans, $this->depths[$low - 1]) : null;
     }
 }
