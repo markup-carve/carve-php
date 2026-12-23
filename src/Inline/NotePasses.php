@@ -50,7 +50,7 @@ final class NotePasses
     /**
      * How the last pass read a `%%` behind an open image.
      */
-    public AltReading $lastAlts;
+    public ?AltReading $lastAlts;
 
     /**
      * Whether a pass met a `%%` behind an open image.
@@ -77,7 +77,7 @@ final class NotePasses
      * @param int $depth
      * @param int $mode
      * @param \MarkupCarve\Carve\Inline\Scanner $open The scan with every caret pair open, the first pass.
-     * @param \MarkupCarve\Carve\Inline\AltReading $alts How the passes read a `%%` behind an open image until they know which images form.
+     * @param \MarkupCarve\Carve\Inline\AltReading|null $alts How the passes read a `%%` behind an open image until they know which images form.
      * @param bool $percentInImage Whether an earlier scan read a `%%` as alt source before the images were known.
      */
     public function __construct(
@@ -86,12 +86,12 @@ final class NotePasses
         private readonly int $depth,
         private readonly int $mode,
         Scanner $open,
-        private readonly AltReading $alts,
+        private readonly ?AltReading $alts,
         private bool $percentInImage = false,
     ) {
         $this->candidates = $open->noteStates;
         $this->lastAlts = $alts;
-        $this->percentSeen = $open->altPercents->seen;
+        $this->percentSeen = $open->altPercents !== null;
         $this->narrowImages($open);
     }
 
@@ -108,7 +108,7 @@ final class NotePasses
             $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $this->alts()))
                 ->withCandidates($this->candidates, $this->textNotes);
             $probe->scan();
-            $this->percentSeen = $this->percentSeen || $probe->altPercents->seen;
+            $this->percentSeen = $this->percentSeen || $probe->altPercents !== null;
             $images = $this->narrowImages($probe);
             $notes = $this->narrow($probe->noteStates, $images ? [] : $probe->swallowedOpen);
             if ((!$notes && !$images) || ($pass + 1 < self::MAX_PASSES && $this->nextPassIdle())) {
@@ -121,9 +121,9 @@ final class NotePasses
         return $this;
     }
 
-    public function alts(): AltReading
+    public function alts(): ?AltReading
     {
-        return $this->images === null ? $this->alts : $this->alts->narrowed($this->images);
+        return $this->images === null ? $this->alts : ($this->alts ?? new AltReading())->narrowed($this->images);
     }
 
     /**
@@ -145,7 +145,7 @@ final class NotePasses
      */
     private function narrowImages(Scanner $pass): bool
     {
-        $this->percentInImage = $this->percentInImage || $pass->altPercents->undecided;
+        $this->percentInImage = $this->percentInImage || $pass->altPercents?->undecided === true;
         if (!$this->percentInImage) {
             return false;
         }

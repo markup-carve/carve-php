@@ -12,11 +12,6 @@ namespace MarkupCarve\Carve\Inline;
 final class AltPercents
 {
     /**
-     * Whether a `%%` stood behind an open image, also one that cut a label there.
-     */
-    public bool $seen = false;
-
-    /**
      * Whether a `%%` was kept as alt source before it was known which images form.
      */
     public bool $undecided = false;
@@ -41,7 +36,6 @@ final class AltPercents
      */
     public function keep(array $images, int $at, bool $inLabel): bool
     {
-        $this->seen = true;
         foreach ($images as $image) {
             if ($this->reading->keeps($image, $inLabel)) {
                 $this->kept[] = $at;

@@ -286,7 +286,10 @@ final class Scanner
      */
     private array $breakStart = [];
 
-    public readonly AltPercents $altPercents;
+    /**
+     * Null while no `%%` stood behind an open image.
+     */
+    public ?AltPercents $altPercents = null;
 
     /**
      * Offsets of the `!` of every image opener this scan pushed.
@@ -480,9 +483,8 @@ final class Scanner
         private InlineContext $ctx,
         public int $depth,
         int $mode = 0,
-        ?AltReading $alts = null,
+        private readonly ?AltReading $alts = null,
     ) {
-        $this->altPercents = new AltPercents($alts ?? new AltReading());
         $this->t = $c->t;
         $this->n = strlen($this->t);
         // The four counts together never exceed the length, so a short content needs none of them.

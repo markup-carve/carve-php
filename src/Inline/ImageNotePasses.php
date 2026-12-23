@@ -28,8 +28,13 @@ final class ImageNotePasses
      */
     public function scan(): array
     {
-        $settled = [];
-        [$scanner, $tokens] = $this->readExactly($settled) ?? $this->narrow(new AltReading(settled: $settled, undecided: true));
+        if (str_contains($this->content->t, '%%')) {
+            $settled = [];
+            $read = $this->readExactly($settled) ?? $this->narrow(new AltReading(settled: $settled, undecided: true));
+        } else {
+            $read = $this->narrow(null);
+        }
+        [$scanner, $tokens] = $read;
         if (!$scanner->delims && !$scanner->images) {
             // The delimiter pass would return the list as it is.
             return [$scanner, $tokens->list];
@@ -56,7 +61,7 @@ final class ImageNotePasses
             $scanner = $this->scanner($alts)->withCloser($this->closer);
             $tokens = new TokenList($scanner->scan());
             $notesSettled = true;
-            $seen = $scanner->altPercents->seen;
+            $seen = $scanner->altPercents !== null;
             if ($this->hasOpenNote($scanner)) {
                 $open = $this->openScan($alts);
                 $passes = $this->notePasses($open, $alts);
@@ -73,7 +78,7 @@ final class ImageNotePasses
             }
             // A refused opener that closes once a `%%` is a comment has no alt text that keeps one.
             $formed = array_diff_key($scanner->formed, $refused);
-            $misread = $scanner->altPercents->firstMisread($formed);
+            $misread = $scanner->altPercents?->firstMisread($formed);
             if ($misread === null) {
                 return [$scanner, $tokens];
             }
@@ -89,16 +94,16 @@ final class ImageNotePasses
     }
 
     /**
-     * Narrows the images and the notes in the same passes.
+     * Narrows the images and the notes in the same passes; without a `%%` only the notes.
      *
      * @return array{\MarkupCarve\Carve\Inline\Scanner, \MarkupCarve\Carve\Inline\TokenList}
      */
-    private function narrow(AltReading $alts): array
+    private function narrow(?AltReading $alts): array
     {
         $scanner = $this->scanner($alts)->withCloser($this->closer);
         $tokens = new TokenList($scanner->scan());
         $openNote = $this->hasOpenNote($scanner);
-        if (!$openNote && $scanner->altPercents->firstMisread($scanner->formed) === null) {
+        if (!$openNote && $scanner->altPercents?->firstMisread($scanner->formed) === null) {
             return [$scanner, $tokens];
         }
         $open = $this->openScan($alts);
@@ -112,7 +117,7 @@ final class ImageNotePasses
         return $scanner->noteUnclosed || ($scanner->capHit && $scanner->caretInNote);
     }
 
-    private function scanner(AltReading $alts): Scanner
+    private function scanner(?AltReading $alts): Scanner
     {
         return new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $alts);
     }
@@ -121,7 +126,7 @@ final class ImageNotePasses
      * Behind the first `^[` left open the first scan reads every caret pair as ordinary, so it holds the note-reading
      * close of each `^[` there; one scan with every caret pair open adds where each would close.
      */
-    private function openScan(AltReading $alts): Scanner
+    private function openScan(?AltReading $alts): Scanner
     {
         $open = $this->scanner($alts)->withCaretsOpen();
         $open->scan();
@@ -129,7 +134,7 @@ final class ImageNotePasses
         return $open;
     }
 
-    private function notePasses(Scanner $open, AltReading $alts, bool $percentInImage = false): NotePasses
+    private function notePasses(Scanner $open, ?AltReading $alts, bool $percentInImage = false): NotePasses
     {
         return (new NotePasses($this->content, $this->ctx, $this->depth, $this->mode, $open, $alts, $percentInImage))->run();
     }

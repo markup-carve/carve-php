@@ -355,7 +355,12 @@ trait ScannerConstructs
             }
         }
 
-        return $images !== [] && $at < $this->lastImageClose() && $this->altPercents->keep($images, $at, $inLabel);
+        if ($images === [] || $at >= $this->lastImageClose()) {
+            return false;
+        }
+        $this->altPercents ??= new AltPercents($this->alts ?? new AltReading());
+
+        return $this->altPercents->keep($images, $at, $inLabel);
     }
 
     /**
