@@ -60,8 +60,8 @@ final class SmartArrowBoundaryTest extends TestCase
             $input = $prefix . '\\====>';
             self::assertSame($input . "\n", Carve::format($input));
             $written = Carve::writeWithDiagnostics(Carve::parse($input));
-            self::assertSame($prefix . "====>\n", $written->source);
-            self::assertSame(['structure-unspellable'], $written->codes());
+            self::assertSame($input . "\n", $written->source);
+            self::assertSame([], $written->codes());
         }
     }
 

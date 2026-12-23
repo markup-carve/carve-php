@@ -422,6 +422,14 @@ final class WriterState
     }
 
     /**
+     * Whether the deferred kind rescue places a backslash that no parse reported (C2-W-090).
+     */
+    public function rescuesSigns(): bool
+    {
+        return ($this->deferredRescue[1]->heads ?? []) !== [];
+    }
+
+    /**
      * Takes back the losses recorded after the first `count` (carve-js `rollBackLosses`).
      */
     public function rollBackLosses(int $count): void

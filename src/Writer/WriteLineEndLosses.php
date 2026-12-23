@@ -179,6 +179,7 @@ trait WriteLineEndLosses
                 if (strspn($line, '#', $marker) === $length) {
                     $line = substr_replace($line, substr($round, $marker, $length), $marker, $length);
                 }
+                $line = $this->oneBlankBehindMarker($line, $round);
                 $line = substr($round, 0, strspn($round, '> ')) . substr($line, strspn($line, '> '));
             }
             if (isset($source[$at]) && str_replace(Atom::ESCAPE, '', $line) === $bare) {
@@ -192,6 +193,19 @@ trait WriteLineEndLosses
         }
 
         return $at === count($source) ? implode("\n", $lines) : null;
+    }
+
+    /**
+     * The line of a heading with the one space behind its marker that `$written` has (C2-W-035).
+     */
+    private function oneBlankBehindMarker(string $line, string $written): string
+    {
+        if (preg_match('/^[ >]*=+ /', $written, $match) !== 1 || !str_starts_with($line, $match[0])) {
+            return $line;
+        }
+        $at = strlen($match[0]);
+
+        return substr($line, 0, $at) . ltrim(substr($line, $at), " \t");
     }
 
     /**

@@ -69,6 +69,14 @@ final class BlankCrLines
     }
 
     /**
+     * Whether a line of the authored source `$text` ends in a CR or in a CR and blanks.
+     */
+    public function endsLine(string $text): bool
+    {
+        return preg_match('/\r[ \t]*(?:\n|$)/', $text) === 1;
+    }
+
+    /**
      * Whether a written line ends in a CR, which the reader takes as part of the line ending.
      */
     public function written(WriterState $w): bool

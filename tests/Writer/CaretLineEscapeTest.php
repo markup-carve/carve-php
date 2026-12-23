@@ -55,6 +55,8 @@ final class CaretLineEscapeTest extends TestCase
         return [
             'footnote marker line' => ["x[^1]\n\n[^1]: ^ a\n", "x[^1]\n\n[^1]: \\^ a\n"],
             'footnote before its reference' => ["[^1]: ^ a\n\nx[^1]\n", "[^1]: \\^ a\n\nx[^1]\n"],
+            'bracketed collapsed label and a second escape' => ["^ ^[\\][^[ab]][] \\{#a}*x*\n", "\\^ ^[\\][^[ab]][] \\{#a}*x*\n"],
+            'bracketed collapsed label in a strong' => ["^ ^[\\]*[^[ab]][]*\n", "\\^ ^[\\]*[^[ab]][]*\n"],
             'item marker line' => ["- ^ a\n", "- \\^ a\n"],
             'later line of an item' => ["- a\n  ^ b\n", "- a\n  \\^ b\n"],
             'line block line' => ["::: |\na\n^ x\n:::\n", "::: |\na\n\\^ x\n:::\n"],

@@ -107,7 +107,9 @@ final class LeafExtension
      */
     private function label(array $children, string $path): string
     {
-        return $this->inline->content($children, $path, ($this->context)($children), Atom::CLOSE_CODE);
+        $label = $this->inline->content($children, $path, ($this->context)($children), Atom::CLOSE_CODE);
+
+        return $label . $this->w->closerGap($label);
     }
 
     private static function closes(string $name, string $label): bool

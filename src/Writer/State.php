@@ -603,4 +603,13 @@ final class State
 
         return $this->definitionLines[$key] ??= Writer::writeWithDiagnostics(new Document([$definition]))->source;
     }
+
+    /**
+     * C2-W-059: a line comment can end a title or label in a backslash, which would escape the closer. The space behind it
+     * is no part of the comment.
+     */
+    public function closerGap(string $spelled): string
+    {
+        return (strlen($spelled) - strlen(rtrim($spelled, '\\'))) % 2 === 1 ? ' ' : '';
+    }
 }
