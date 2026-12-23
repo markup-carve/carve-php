@@ -86,21 +86,28 @@ final class LabelComments
     private int $tableEnd = 0;
 
     /**
-     * Where the last heading, caption or term starts, at its marker.
+     * The last heading, caption or term, and where it ends.
      */
-    private int $markerStart = 0;
+    private ?Node $indented = null;
 
-    private int $markerEnd = 0;
+    private int $indentedEnd = 0;
+
+    /**
+     * The marker of that node, read for its first comment on a later line.
+     */
+    private ?LabelIndent $indent = null;
 
     /**
      * @param string $source
      * @param array<\MarkupCarve\Carve\Lint\Line> $lines
      * @param string|null $definitions The source of the `PercentDefinitions`.
+     * @param \MarkupCarve\Carve\Lint\Layout $layout
      */
     public function __construct(
         private readonly string $source,
         private readonly array $lines,
         private readonly ?string $definitions,
+        private readonly Layout $layout,
     ) {
         if (!str_contains($source, '%%') || !str_contains($source, '[')) {
             return;
@@ -160,8 +167,9 @@ final class LabelComments
             $this->tableEnd = $pos->endOffset;
         }
         if (in_array($node->type()->value, self::INDENTED, true)) {
-            $this->markerStart = $pos->startOffset;
-            $this->markerEnd = $pos->endOffset;
+            $this->indented = $node;
+            $this->indentedEnd = $pos->endOffset;
+            $this->indent = null;
         }
     }
 
@@ -173,7 +181,7 @@ final class LabelComments
             return false;
         }
         $lineStart = $this->lines[$comment->startLine - 1]->start ?? 0;
-        if ($start < $this->markerEnd && $lineStart > $this->markerStart && $this->endsLabel($lineStart)) {
+        if ($start < $this->indentedEnd && $this->endsIndented($lineStart)) {
             return false;
         }
         $split = $this->split && $start < $this->tableEnd;
@@ -205,28 +213,18 @@ final class LabelComments
     }
 
     /**
-     * C2-B-234: whether the comment of a comment-only line would, as text, end the heading, caption or term before it.
+     * Whether the comment on a line would, as text, end the heading, caption or term before it.
      */
-    private function endsLabel(int $lineStart): bool
+    private function endsIndented(int $lineStart): bool
     {
-        $before = substr($this->source, $lineStart, strspn($this->source, " \t>", $lineStart));
-        if (substr_compare($this->source, '%%', $lineStart + strlen($before), 2) !== 0) {
+        $first = $this->indented === null ? null : (Support::kids($this->indented)[0] ?? null);
+        $text = $first === null ? null : Support::bounds($first)[0] ?? null;
+        if ($text === null || $lineStart <= $text) {
             return false;
         }
-        $feed = strrpos($this->source, "\n", $this->markerStart - strlen($this->source));
-        $markerLine = $feed === false ? 0 : $feed + 1;
-        $behind = substr($this->source, $markerLine, $this->markerStart - $markerLine);
+        $this->indent ??= new LabelIndent($this->source, $this->layout, $text);
 
-        // A `>` more than the open quotes have is text.
-        return substr_count($before, '>') === substr_count($behind, '>') && $this->column($before) <= $this->column($behind);
-    }
-
-    /**
-     * The column behind a text, counted behind the marks of the open quotes.
-     */
-    private function column(string $before): int
-    {
-        return strlen(str_replace("\t", '    ', preg_replace('/^.*> ?/', '', $before) ?? ''));
+        return $this->indent->endsAt($lineStart);
     }
 
     /**

@@ -173,6 +173,9 @@ final class LabelCommentsTest extends TestCase
             ["> | a |\n>  ^ [x][k\n>   %% b]", 23],
             ["- == [x][k\n   %% b]", 14],
             ["| a |\n^ [x][k\n  > %% b]", 17],
+            ["   {#id}\n== [x][k\n %% b]", 19],
+            [" \t== [x][k\n     %% b]", 16],
+            ["## [x][k\n  %% b]", 11],
         ];
         foreach ($cases as $case) {
             yield $case[0] => $case;
@@ -322,6 +325,8 @@ final class LabelCommentsTest extends TestCase
             "| a |\n^ ![x %% ][\n%% b]",
             "> | a |\n>  ^ [x][k\n>  %% b]",
             "- == [x][k\n  %% b]",
+            "> | a |\n> ^ ![x %% ][\n%% b]",
+            "^[a [^k %% b]\n![^x %% ] [^x][a[b]]\n\n[ ^x %%]: u",
         ];
         foreach ($sources as $source) {
             yield $source => [$source];

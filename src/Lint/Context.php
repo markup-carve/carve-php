@@ -186,7 +186,7 @@ final class Context
 
     public function labelComments(): LabelComments
     {
-        return $this->labelComments ??= new LabelComments($this->source, $this->lines, $this->labelDefinitions);
+        return $this->labelComments ??= new LabelComments($this->source, $this->lines, $this->labelDefinitions, $this->layout);
     }
 
     /**
