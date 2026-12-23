@@ -23,6 +23,13 @@ final class AltPercents
      */
     public array $kept = [];
 
+    /**
+     * The offset of each `%%` behind an open image that was no alt source, by its place.
+     *
+     * @var array<int, int>
+     */
+    private array $cuts = [];
+
     public function __construct(private readonly AltReading $reading)
     {
     }
@@ -39,17 +46,31 @@ final class AltPercents
     public function keep(array $images, int $at, ?int $label): bool
     {
         $place = $label ?? $at;
-        if ($this->reading->isComment($place)) {
-            return false;
-        }
-        if ($this->reading->isText($at)) {
+        if ($this->isKept($images, $at, $label)) {
             $this->kept[$place] = $at;
 
             return true;
         }
+        $this->cuts[$place] = $at;
+
+        return false;
+    }
+
+    /**
+     * @param array<int> $images
+     * @param int $at
+     * @param int|null $label
+     */
+    private function isKept(array $images, int $at, ?int $label): bool
+    {
+        if ($this->reading->isComment($label ?? $at)) {
+            return false;
+        }
+        if ($this->reading->isText($at, $label)) {
+            return true;
+        }
         foreach ($images as $image) {
             if ($this->reading->keeps($image, $label !== null)) {
-                $this->kept[$place] = $at;
                 $this->undecided = $this->undecided || $this->reading->narrowsImages();
 
                 return true;
@@ -60,50 +81,63 @@ final class AltPercents
     }
 
     /**
-     * The `%%` kept up to the last one that stands in an image which formed.
+     * The images of a scan, but none at a refused opener that closed only because a `%%` in it was read as a comment.
      *
      * @param array<int, int> $formed The closing bracket of each image that formed, by its `!`.
      *
-     * @return array<int, true>
+     * @return array<int, int>
      */
-    public function restedOn(array $formed): array
+    public function images(array $formed): array
     {
-        $images = new TextNoteSpans($formed);
-        krsort($this->kept);
-        $index = 0;
-        foreach (array_keys($this->kept) as $place) {
-            if ($images->covers($place)) {
-                return array_fill_keys(array_slice($this->kept, $index), true);
+        if ($this->cuts === []) {
+            return $formed;
+        }
+        $cuts = array_keys($this->cuts);
+        sort($cuts);
+        ksort($formed);
+        $next = 0;
+        foreach ($formed as $start => $close) {
+            while (isset($cuts[$next]) && $cuts[$next] < $start) {
+                $next++;
             }
-            $index++;
+            if (($cuts[$next] ?? $close) < $close && $this->reading->isRefused($start)) {
+                unset($formed[$start]);
+            }
         }
 
-        return [];
+        return $formed;
     }
 
     /**
-     * The first place of a kept `%%` that stands in no image which formed.
+     * The `%%` that the images which formed rest on and the reading does not hold as text yet, by their places: each in
+     * an image, and each kept before one of those.
      *
      * @param array<int, int> $formed The closing bracket of each image that formed, by its `!`.
-     * @param array<int, int> $kept The kept `%%` by their places.
+     *
+     * @return array<int, int>
      */
-    public static function firstOutside(array $formed, array $kept): ?int
+    public function newlyText(array $formed): array
     {
-        ksort($formed);
-        ksort($kept);
-        $starts = array_keys($formed);
-        $next = 0;
-        $end = -1;
-        foreach (array_keys($kept) as $at) {
-            while (isset($starts[$next]) && $starts[$next] < $at) {
-                $end = max($end, $formed[$starts[$next]]);
-                $next++;
+        $images = new TextNoteSpans($formed);
+        $new = [];
+        $last = -1;
+        foreach ($this->kept + $this->cuts as $place => $at) {
+            if ($images->covers($place) && $this->isNew($place, $at)) {
+                $new[$place] = $at;
+                $last = max($last, $place);
             }
-            if ($at >= $end) {
-                return $at;
+        }
+        foreach ($this->kept as $place => $at) {
+            if ($place < $last && $this->isNew($place, $at)) {
+                $new[$place] = $at;
             }
         }
 
-        return null;
+        return $new;
+    }
+
+    private function isNew(int $place, int $at): bool
+    {
+        return !$this->reading->isComment($place) && !$this->reading->isText($at, $place === $at ? null : $place);
     }
 }

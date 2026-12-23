@@ -355,7 +355,7 @@ trait ScannerConstructs
             }
         }
 
-        if (($images === [] && $this->alts?->isText($at) !== true) || ($label ?? $at) >= $this->lastImageClose()) {
+        if (($images === [] && $this->alts?->isText($at, $label) !== true) || ($label ?? $at) >= $this->lastImageClose()) {
             return false;
         }
         $this->altPercents ??= new AltPercents($this->alts ?? new AltReading());

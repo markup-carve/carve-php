@@ -52,6 +52,22 @@ final class ImageOverLinesPercentTest extends TestCase
                 "x^[a![[^]^[^][ %%]\n![[^][^][^] %%](u)\n![[^b] %%]",
                 "<p>x^[a<img src=\"u\" alt=\"[^]^[^][ %%]\n![[^][^][^] %%\">\n![[^b]</p>",
             ],
+            'an image inside a label that percent signs would cut' => [
+                '^[[![ %%[^](u)[[^]][![ %%](v)]',
+                '<p>^[[<img src="u" alt=" %%[^">[[^]][<img src="v" alt=" %%">]</p>',
+            ],
+            'an opener that forms its image once later percent signs are a comment' => [
+                "^[![![![ %%[^]](u)] %%]\n![ %%](v)",
+                "<p>^[![<img src=\"u\" alt=\"![ %%[^]\">]\n<img src=\"v\" alt=\" %%\"></p>",
+            ],
+            'an image in an opener that forms none' => [
+                "^[![![[^] %%[^]](v)\n^[[[^] %%](u)",
+                "<p>^[![<img src=\"v\" alt=\"[^] %%[^]\">\n^[[[^]</p>",
+            ],
+            'a label in the alt text of an image that starts before it' => [
+                '^[![[^][![  %% a]](u)',
+                '<p>^[<img src="u" alt="[^][![  %% a]"></p>',
+            ],
         ];
     }
 

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
-use function count;
-
 /**
  * What a scan knows of the images whose alt text keeps a `%%` as source (C2-I-024, C2-I-074), by the offset of their `!`.
  *
@@ -13,12 +11,15 @@ use function count;
  */
 final readonly class AltReading
 {
+    private TextNoteSpans $imageSpans;
+
     /**
      * @param array<int, true> $refused The openers that form no image.
      * @param array<int, true> $settled The images that keep one in a label while it is undecided which images form.
      * @param bool $undecided
      * @param array<int, true>|null $formed The images that formed in the scan before, once one ran.
      * @param array<int, true> $text The offsets that are text whichever images are open.
+     * @param array<int, int> $images The closing bracket of each image that holds one of those, by its `!`.
      * @param array<int, true> $comments The places that are comments whichever images are open.
      */
     public function __construct(
@@ -27,8 +28,10 @@ final readonly class AltReading
         private bool $undecided = false,
         private ?array $formed = null,
         private array $text = [],
+        private array $images = [],
         private array $comments = [],
     ) {
+        $this->imageSpans = new TextNoteSpans($images);
     }
 
     /**
@@ -49,18 +52,27 @@ final readonly class AltReading
         if ($this->undecided || $scan->altPercents === null) {
             return $this;
         }
-        $text = $this->text + $scan->altPercents->restedOn($scan->formed);
+        $images = $scan->altPercents->images($scan->formed);
+        $new = $scan->altPercents->newlyText($images);
+        if ($new === []) {
+            return $this;
+        }
+        $text = $this->text + array_fill_keys($new, true);
+        $images += $this->images;
 
-        return count($text) === count($this->text) ? $this
-            : new self($this->refused, $this->settled, $this->undecided, $this->formed, $text, $this->comments);
+        return new self($this->refused, $this->settled, $this->undecided, $this->formed, $text, $images, $this->comments);
     }
 
     /**
-     * Whether the `%%` at an offset is text whatever image is open.
+     * Whether the `%%` at an offset is text whatever image is open. It cuts no label that stands in its image.
      */
-    public function isText(int $at): bool
+    public function isText(int $at, ?int $label = null): bool
     {
-        return isset($this->text[$at]);
+        if (!isset($this->text[$at]) || $label === null) {
+            return isset($this->text[$at]);
+        }
+
+        return $this->imageSpans->covers($label, $at);
     }
 
     /**
@@ -69,6 +81,11 @@ final readonly class AltReading
     public function isComment(int $at): bool
     {
         return isset($this->comments[$at]);
+    }
+
+    public function isRefused(int $image): bool
+    {
+        return isset($this->refused[$image]);
     }
 
     public function narrowsImages(): bool

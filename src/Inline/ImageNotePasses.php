@@ -78,9 +78,8 @@ final class ImageNotePasses
             if (!$notesSettled) {
                 return null;
             }
-            // A refused opener that closes once a `%%` is a comment has no alt text that keeps one.
-            $formed = array_diff_key($scanner->formed, $refused);
-            $misread = AltPercents::firstOutside($formed, $kept + ($scanner->altPercents->kept ?? []));
+            $formed = $scanner->altPercents?->images($scanner->formed) ?? $scanner->formed;
+            $misread = (new TextNoteSpans($formed))->firstOutside(array_keys($kept + ($scanner->altPercents->kept ?? [])));
             if ($misread === null) {
                 return [$scanner, $tokens];
             }
@@ -102,13 +101,23 @@ final class ImageNotePasses
         $scanner = $this->scanner($alts)->withCloser($this->closer);
         $tokens = new TokenList($scanner->scan());
         $openNote = $this->hasOpenNote($scanner);
-        if (!$openNote && AltPercents::firstOutside($scanner->formed, $scanner->altPercents->kept ?? []) === null) {
+        if (!$openNote && $this->isRight($scanner)) {
             return [$scanner, $tokens];
         }
         $passes = new NotePasses($this->content, $this->ctx, $this->depth, $this->mode, $this->openScan($alts), $alts, !$openNote);
         $scanner = $this->planned($passes->run(false), $scanner, $alts);
 
         return [$scanner, new TokenList($scanner->scan())];
+    }
+
+    /**
+     * Whether each `%%` a scan kept stands in an image that formed.
+     */
+    private function isRight(Scanner $scanner): bool
+    {
+        $kept = $scanner->altPercents->kept ?? [];
+
+        return $kept === [] || (new TextNoteSpans($scanner->formed))->firstOutside(array_keys($kept)) === null;
     }
 
     private function hasOpenNote(Scanner $scanner): bool
@@ -140,7 +149,6 @@ final class ImageNotePasses
     private function settleNotes(AltReading $alts): NotePasses
     {
         $passes = $this->notePasses($alts)->run(true);
-
         if (!$passes->restarts) {
             return $passes;
         }
