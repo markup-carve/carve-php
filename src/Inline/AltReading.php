@@ -13,9 +13,9 @@ final readonly class AltReading
 {
     /**
      * @param array<int, true> $refused The openers that form no image.
-     * @param array<int, true> $settled The images that form, whatever the scan reads behind them.
-     * @param bool $undecided Whether it is open which of the others form; then a label keeps none in them.
-     * @param array<int, true>|null $formed Those of them that formed in the scan before.
+     * @param array<int, true> $settled The images that keep one in a label while it is undecided which images form.
+     * @param bool $undecided
+     * @param array<int, true>|null $formed The images that formed in the scan before, once one ran.
      */
     public function __construct(
         private array $refused = [],
@@ -46,10 +46,10 @@ final readonly class AltReading
      */
     public function keeps(int $image, bool $inLabel): bool
     {
-        if (isset($this->settled[$image]) || isset($this->refused[$image])) {
-            return isset($this->settled[$image]);
+        if (!$this->undecided) {
+            return !isset($this->refused[$image]);
         }
 
-        return !$this->undecided || (!$inLabel && ($this->formed === null || isset($this->formed[$image])));
+        return ($this->formed === null || isset($this->formed[$image])) && (!$inLabel || isset($this->settled[$image]));
     }
 }

@@ -53,6 +53,11 @@ final class LabelScan
     private readonly int $firstImage;
 
     /**
+     * The first percent signs behind an image opener.
+     */
+    private readonly int $percentsBehindImage;
+
+    /**
      * The first byte that may open an atom which ends at a comment-only line.
      */
     private readonly int $firstAtom;
@@ -98,6 +103,8 @@ final class LabelScan
         $this->firstNote = $note === false ? PHP_INT_MAX : $note;
         $image = strpos($this->source, '![');
         $this->firstImage = $image === false ? PHP_INT_MAX : $image;
+        $percents = $image === false ? false : strpos($this->source, '%%', $image);
+        $this->percentsBehindImage = $percents === false ? PHP_INT_MAX : $percents;
         $this->firstAtom = strcspn($this->source, '`{<(');
     }
 
@@ -147,7 +154,7 @@ final class LabelScan
 
     /**
      * C2-I-074: whether an image is open at a comment. Where it closes, the comments in its alt are source, so a label may
-     * also open in one of them. Without the comments the image may end elsewhere, also one that a `]` has closed.
+     * also open in one of them. The text of this comment may also move the end of an image with percent signs before it.
      *
      * @param int $start
      * @param bool $follows Whether a label may open behind the last `]`.
@@ -157,9 +164,12 @@ final class LabelScan
         if ($this->content === null || $this->firstImage >= $start) {
             return false;
         }
+        if ($follows && $this->percentsBehindImage < $start) {
+            return true;
+        }
         $this->readTo($start);
 
-        return $this->parsed !== null && ($this->parsed->isImageOpen() || ($follows && $this->parsed->hasImageHeldComment()));
+        return $this->parsed?->isImageOpen() ?? false;
     }
 
     private function text(): ?CommentAsText

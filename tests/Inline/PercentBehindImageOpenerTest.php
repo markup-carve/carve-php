@@ -101,6 +101,9 @@ final class PercentBehindImageOpenerTest extends TestCase
         $html = "<p>y <img src=\"u\" alt=\"a [^ %% b] c\">\n" . str_repeat("x ![\n", 9);
         $this->assertSame($html . 'z</p>', Carve::render($source . 'z'));
         $this->assertSame($html . '<a href="v">z</a></p>', Carve::render($source . '[z](v)'));
+        // An image that a note takes the bracket from keeps no comment below it.
+        $source = "x ^[ ![a [^x %% [b] c](u)\n" . str_repeat("x ![ %% [[\n", 9) . str_repeat(']', 10) . ' [z](v)';
+        $this->assertStringNotContainsString('%%', Carve::render($source));
     }
 
     public function testAnUndefinedImageReferenceShowsItsSource(): void
