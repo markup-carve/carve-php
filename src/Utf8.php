@@ -124,14 +124,17 @@ final class Utf8
      */
     public static function columns(string $s): int
     {
-        $parts = explode("\t", $s);
-        $column = mb_strlen(array_pop($parts), 'UTF-8');
-        $tabs = 0;
-        foreach ($parts as $part) {
-            $tabs += mb_strlen($part, 'UTF-8');
-            $tabs += 4 - $tabs % 4;
+        $column = 0;
+        $length = strlen($s);
+        for ($at = 0; $at < $length; $at++) {
+            $run = strcspn($s, "\t", $at);
+            $column += $run === 0 ? 0 : mb_strlen(substr($s, $at, $run), 'UTF-8');
+            $at += $run;
+            if ($at < $length) {
+                $column += 4 - $column % 4;
+            }
         }
 
-        return $tabs + $column;
+        return $column;
     }
 }
