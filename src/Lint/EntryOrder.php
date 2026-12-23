@@ -8,7 +8,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\IncludeSite;
 
 /**
- * C2-W-164: the entries of a lint record in source order.
+ * C2-W-164: the entries of a lint record, and the parse findings of a format call, in source order.
  *
  * @internal
  */
@@ -24,6 +24,48 @@ final class EntryOrder
     public function sort(array $entries): array
     {
         $entries = array_values($entries);
+        foreach ($entries as $entry) {
+            if (($entry->includedBy ?? []) !== []) {
+                return $this->byKey($entries);
+            }
+        }
+
+        return $this->byStart($entries);
+    }
+
+    /**
+     * In one file the start alone decides, except among the entries that share it.
+     *
+     * @param list<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function byStart(array $entries): array
+    {
+        $starts = array_map(static fn (Diagnostic $entry): int => $entry->range->startOffset ?? PHP_INT_MAX, $entries);
+        asort($starts, SORT_NUMERIC);
+        $out = [];
+        $alike = [];
+        $last = null;
+        foreach ($starts as $index => $start) {
+            if ($start !== $last && $alike !== []) {
+                array_push($out, ...(count($alike) === 1 ? $alike : $this->byKey($alike)));
+                $alike = [];
+            }
+            $alike[] = $entries[$index];
+            $last = $start;
+        }
+
+        return [...$out, ...$this->byKey($alike)];
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function byKey(array $entries): array
+    {
         $keys = array_map($this->starts(...), $entries);
         $order = array_keys($entries);
         usort($order, fn (int $a, int $b): int => $this->compare($entries[$a], $keys[$a], $entries[$b], $keys[$b])
