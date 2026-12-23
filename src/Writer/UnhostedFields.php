@@ -101,7 +101,12 @@ final class UnhostedFields
     public function withLosses(Document $tree, WriteResult $written): WriteResult
     {
         $structures = $this->paths($written, 'structure-unspellable');
-        $lostFields = $this->paths($written, 'field-unspellable');
+        // An entry at a node reports a field that the node lacks, so the content of the node is still written.
+        $lostFields = array_filter(
+            $this->paths($written, 'field-unspellable'),
+            static fn (string $path): bool => !ctype_digit(substr((string)strrchr($path, '/'), 1)),
+            ARRAY_FILTER_USE_KEY,
+        );
         $losses = [];
         foreach ($this->stripped as [$path, $type, $fields, $needed]) {
             if (array_diff_key($needed, $structures) !== [] || $this->isBelow($path, $lostFields)) {

@@ -259,6 +259,7 @@ final class JoinedTextLosses
     private function inlines(array $nodes, string $path, ReadLeaves $leaves, bool $endsLine): bool
     {
         $count = count($nodes);
+        $behind = 0;
         for ($at = 0; $at < $count; $at++) {
             $node = $nodes[$at];
             if (!$node instanceof Text) {
@@ -270,7 +271,8 @@ final class JoinedTextLosses
             }
             $run = $this->joined($node, $nodes, $at, $path);
             $at += count($run) - 1;
-            $behind = $at + 1;
+            // An empty text is read as nothing, so the node behind it ends the line or not.
+            $behind = max($behind, $at + 1);
             while (($nodes[$behind] ?? null) instanceof Text && $nodes[$behind]->value === '') {
                 $behind++;
             }

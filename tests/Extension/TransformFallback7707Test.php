@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Extension\Glossary;
 use MarkupCarve\Carve\Extension\IndexTerms;
 use MarkupCarve\Carve\Extension\MathBlock;
 use MarkupCarve\Carve\Extension\Navigation;
+use MarkupCarve\Carve\Extension\SemanticSpan;
 use MarkupCarve\Carve\Extension\Wikilinks;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -55,6 +56,18 @@ final class TransformFallback7707Test extends TestCase
             'id of a paragraph that becomes empty' => [
                 "::: toc\n{#p}\n:index[Z]\n:::\n\n= A\n", ['carve.indexTerm', $placement], '<p id="p"></p>',
             ],
+            'id of a paragraph that keeps only a line break' => [
+                "::: toc\n{#p}\n:index[Z]\n:index[Y]\n:::\n\n= A\n", ['carve.indexTerm', $placement], '<p id="p">',
+            ],
+            'event handler of a claimed block' => [
+                "> ::: toc\n> {onclick=x}\n> ::: details\n> q\n> :::\n> :::\n\n= A\n",
+                [Details::bundle()->withoutRenderers(), $placement],
+                "<div class=\"toc\">\n    <p>q</p>",
+            ],
+            'semantic key of the semantic span bundle' => [
+                "```\na <1>\n```\n<1> :foo[Z]{dfn=q}\n", [SemanticSpan::bundle(), CodeCallouts::bundle()->withoutRenderers()],
+                '<span class="ext-foo" DFN="q">Z</span>',
+            ],
             'semantic key in a callout list' => [
                 "```\na <1>\n```\n<1> :foo[Z]{abbr=q}\n", [CodeCallouts::bundle()->withoutRenderers()],
                 '<span class="ext-foo" ABBR="q">Z</span>',
@@ -92,6 +105,24 @@ final class TransformFallback7707Test extends TestCase
         self::assertNotContains(
             DiagnosticCode::ExtensionTransformFailed,
             array_map(static fn (Diagnostic $entry): object => $entry->code, $result->diagnostics),
+        );
+    }
+
+    /**
+     * C2-H-116: a reserved key in a fallback is dropped with a report.
+     */
+    public function testAReservedAttributeIsReported(): void
+    {
+        $placement = Navigation::tocPlacement();
+        $result = Carve::renderWithDocumentTransforms(
+            "::: toc\n{data-marker=x}\n::: details\nq\n:::\n:::\n\n= A\n",
+            $placement->transforms(),
+            ...Opts::render(['extensions' => [Details::bundle()->withoutRenderers(), $placement]]),
+        );
+
+        self::assertContains(
+            'carrier-attribute-dropped',
+            array_map(static fn (Diagnostic $entry): string => $entry->code->value, $result->diagnostics),
         );
     }
 }
