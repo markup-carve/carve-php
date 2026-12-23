@@ -134,6 +134,9 @@ trait ScannerClosures
     {
         $t = $this->t;
         $image = $frame->kind === self::F_IMAGE;
+        if ($image) {
+            $this->openerCloses[$frame->start] = $i;
+        }
         $text = substr($t, $frame->contentStart, $i - $frame->contentStart);
         $next = $t[$i + 1] ?? '';
         if ($next === '(') {

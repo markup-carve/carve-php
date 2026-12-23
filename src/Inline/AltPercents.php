@@ -36,6 +36,11 @@ final class AltPercents
      */
     public function keep(array $images, int $at, bool $inLabel): bool
     {
+        if ($this->reading->isText($at)) {
+            $this->kept[] = $at;
+
+            return true;
+        }
         foreach ($images as $image) {
             if ($this->reading->keeps($image, $inLabel)) {
                 $this->kept[] = $at;

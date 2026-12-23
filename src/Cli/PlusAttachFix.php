@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\OutlineSink;
 use MarkupCarve\Carve\Block\PlusEvent;
@@ -24,13 +25,58 @@ final class PlusAttachFix
     public function edits(string $source): array
     {
         $edits = [];
-        foreach (OutlineSink::read($source)[1] as $event) {
-            if ($event->refused === null && $event->lines !== []) {
-                $edits[$event->ls] = $this->edit($source, $event);
+        $events = OutlineSink::read($source)[1];
+        foreach ($events as $index => $event) {
+            if ($event->refused !== null || $event->lines === []) {
+                continue;
+            }
+            $edit = $this->edit($source, $event);
+            if (!$this->turnsNextPlus($source, $edit, $events[$index + 1] ?? null)) {
+                $edits[$event->ls] = $edit;
             }
         }
 
         return $edits;
+    }
+
+    /**
+     * C2-B-242: a bare quote mark refuses the plus on the next line. Merged with a marker line it no longer does, so
+     * that rewrite is not made.
+     *
+     * @param string $source
+     * @param array{0: int, 1: int, 2: string} $edit
+     * @param \MarkupCarve\Carve\Block\PlusEvent|null $next The plus form behind the rewritten one.
+     *
+     * @return bool
+     */
+    private function turnsNextPlus(string $source, array $edit, ?PlusEvent $next): bool
+    {
+        [, $end, $text] = $edit;
+        if ($next?->refused !== PlusEvent::BLANK_ABOVE || strpos($source, "\n", $end) !== $next->ls - 1) {
+            return false;
+        }
+        $above = substr($text, (int)strrpos("\n" . $text, "\n"));
+
+        return trim($above, " \t>\r") !== '' && $this->attachesBelow($source, $next->le);
+    }
+
+    /**
+     * C2-B-243, C2-B-244: whether the lines below a plus let it take effect.
+     */
+    private function attachesBelow(string $source, int $end): bool
+    {
+        while (($feed = strpos($source, "\n", $end)) !== false) {
+            $end = $feed + 1 + strcspn($source, "\r\n", $feed + 1);
+            $line = substr($source, $feed + 1, $end - $feed - 1);
+            if (preg_match('/^[ \t]*%%(?!%)/', $line) !== 1) {
+                return $line !== '' && !str_contains(" \t", $line[0]);
+            }
+            if (preg_match(LineShapes::REGION_MARKER, ltrim($line, " \t")) === 1) {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     /**

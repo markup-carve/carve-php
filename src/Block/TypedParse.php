@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Include\TypedExpander;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Layout\ClaimedFacts;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Layout\TypedLayoutBuilder;
@@ -212,12 +213,16 @@ final readonly class TypedParse
             $claims = $this->claims($source, $sink, $expander);
             $claimed = $claims === null ? null : $this->claimed($doc, $claims);
             $entries = $findings ? $this->entries($sink, $doc, $claims, $claimed) : [];
+            $parsedDoc = $doc;
             $doc = $claimed ?? $doc;
             if ($placed || $claimScope !== null && $this->slotCopies === SlotCopies::Unresolved) {
                 // A parse gives its tree as the engine parse does: the positions were for the claim transforms only.
                 $doc = (new Unplaced())->of($doc);
             }
             if ($claimed !== null) {
+                if ($layout !== null) {
+                    (new ClaimedFacts($layout))->carry($parsedDoc, $claimed);
+                }
                 // The plus forms are source offsets, which the claimed tree keeps.
                 (new PlusEventStore())->remember($doc, $plusEvents);
             }

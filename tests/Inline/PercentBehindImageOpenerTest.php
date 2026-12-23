@@ -106,6 +106,51 @@ final class PercentBehindImageOpenerTest extends TestCase
         $this->assertStringNotContainsString('%%', Carve::render($source));
     }
 
+    /**
+     * Each line reads as it does alone, whatever many lines with a `%%` behind an unformed image stand below (carve#8563).
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function linesBelow(): iterable
+    {
+        yield 'closed' => ['![ %% ]', '!['];
+        yield 'closed behind text' => ['![ %% h ]', '!['];
+        yield 'open' => ['![ %%', '!['];
+        yield 'with an open tail' => ['![ %% ](u', '!['];
+        yield 'behind an open note' => ['^[ ![ %% ]', '^[ !['];
+        yield 'with a caret bracket behind a closed note' => ['![ [^ %% ]', '![ [^'];
+    }
+
+    #[DataProvider('linesBelow')]
+    public function testManyUnformedImagesBelowLeaveALineAsItIs(string $line, string $read): void
+    {
+        foreach ([8, 9, 40] as $count) {
+            $source = "x ^[![a [^x %% [b] c] d](u)]\n" . str_repeat("x $line\n", $count) . '[z](v)';
+            $html = Carve::render($source);
+            $this->assertStringContainsString('<img src="u" alt="a [^x %% [b] c] d">', $html);
+            $this->assertStringContainsString("</a>\n" . str_repeat("x $read\n", $count) . '<a href="v">z</a></p>', $html);
+        }
+    }
+
+    public function testMoreUnformedImagesThanTheDepthCapLeaveALineAsItIs(): void
+    {
+        $html = Carve::render("x ^[![a [^x %% [b] c] d](u)]\n" . str_repeat("x ![ %% ]\n", 400) . 'z');
+        $this->assertStringContainsString('<img src="u" alt="a [^x %% [b] c] d">', $html);
+        $html = Carve::render("x ^[![a [^x %% [b] c] d](u)]\n" . str_repeat("x ![ %% ]\n", 400) . '[z](v)');
+        $this->assertStringContainsString('<img src="u" alt="a [^x %% [b] c] d">', $html);
+    }
+
+    /**
+     * The note never closes, so its `^[` is text, and the image behind it forms (carve#8559).
+     */
+    public function testAnImageBehindAnUnclosedNoteKeepsACaretBracket(): void
+    {
+        foreach (['[^] %% ', '[^] %% [^] b', '[^][^] %% ', '[^][^ %% ][^](v)', '[^][^ %% a %% ] %% '] as $alt) {
+            $this->assertSame("<p>^[<img src=\"u\" alt=\"$alt\"></p>", Carve::render("^[![$alt](u)"));
+        }
+        $this->assertSame('<p>^[![[^]</p>', Carve::render('^[![[^] %% ]'));
+    }
+
     public function testAnUndefinedImageReferenceShowsItsSource(): void
     {
         foreach (['![^[ %[^ %%]]][]', '![ %%^[[^][^][]', '![^[ %%[^]]][]'] as $source) {

@@ -46,8 +46,8 @@ final class ImageNotePasses
 
     /**
      * C2-I-074: an image forms when its `%%` is read as text and the notes have settled. Up to the first `%%` kept
-     * where no image formed the read is right, so the openers before it form none, and the notes settle again from the
-     * start. Null where that takes too many passes.
+     * where no image formed the read is right, so the openers `UnformedOpeners` finds form none, and the notes settle
+     * again from the start. Null where that takes too many passes.
      *
      * @param array<int, true> $settled Takes the images that end where the read is right.
      *
@@ -56,6 +56,7 @@ final class ImageNotePasses
     private function readExactly(array &$settled): ?array
     {
         $refused = [];
+        $comments = [];
         for ($pass = 0; $pass <= NotePasses::MAX_PASSES; $pass++) {
             $alts = new AltReading($refused);
             $scanner = $this->scanner($alts)->withCloser($this->closer);
@@ -63,6 +64,8 @@ final class ImageNotePasses
             $notesSettled = true;
             $seen = $scanner->altPercents !== null;
             if ($this->hasOpenNote($scanner)) {
+                // The open scan reads the caret pairs of a note otherwise and may close an image of this scan early.
+                $alts = $alts->withText($this->withoutComments($scanner, $comments));
                 $open = $this->openScan($alts);
                 $passes = $this->notePasses($open, $alts);
                 $notesSettled = $passes->settled;
@@ -82,11 +85,8 @@ final class ImageNotePasses
             if ($misread === null) {
                 return [$scanner, $tokens];
             }
-            foreach ($scanner->imageOpeners as $opener) {
-                if ($opener < $misread && !isset($formed[$opener])) {
-                    $refused[$opener] = true;
-                }
-            }
+            $comments[] = $misread;
+            $refused += (new UnformedOpeners($this->content->t, $scanner, $misread))->offsets($formed);
             $settled = array_fill_keys(array_keys(array_filter($formed, static fn (int $close): bool => $close < $misread)), true);
         }
 
@@ -110,6 +110,31 @@ final class ImageNotePasses
         $scanner = $this->planned($this->notePasses($open, $alts, !$openNote), $scanner, $open);
 
         return [$scanner, new TokenList($scanner->scan())];
+    }
+
+    /**
+     * The images of a scan, by their `!`, but none that holds a `%%` known to be a comment.
+     *
+     * @param \MarkupCarve\Carve\Inline\Scanner $scanner
+     * @param array<int> $comments
+     *
+     * @return array<int, int>
+     */
+    private function withoutComments(Scanner $scanner, array $comments): array
+    {
+        if ($scanner->altPercents === null) {
+            return [];
+        }
+        $images = $scanner->formed;
+        foreach ($comments as $at) {
+            $images = array_filter(
+                $images,
+                static fn (int $close, int $start): bool => $at < $start || $at > $close,
+                ARRAY_FILTER_USE_BOTH,
+            );
+        }
+
+        return $images;
     }
 
     private function hasOpenNote(Scanner $scanner): bool
