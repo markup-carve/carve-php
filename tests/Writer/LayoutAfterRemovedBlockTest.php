@@ -180,4 +180,45 @@ final class LayoutAfterRemovedBlockTest extends TestCase
 
         self::assertSame("lead\n\n" . $notes, $written->source);
     }
+
+    public function testEditedBlocksKeepTheSpanOfTheirPath(): void
+    {
+        $indented = str_replace("\n{*", "\n {*", self::NOTE);
+        $parsed = Carve::parseWithLayout(str_replace('[^a]', '[^b]', self::NOTE) . "\n" . $indented . "\nlast\n", null, false);
+        $children = array_slice($parsed->tree->children, 0, 2);
+        self::assertInstanceOf(Footnote::class, $children[0]);
+        self::assertInstanceOf(Footnote::class, $children[1]);
+        $tree = $parsed->tree->withChildren([$children[0]->withKey('a'), $children[1]->withKey('c')]);
+        $written = Carve::writeWithDiagnostics($tree, null, $parsed->layout)->source;
+
+        self::assertSame(1, substr_count($written, "\n {*"));
+        self::assertGreaterThan(strpos($written, '[^c]'), strpos($written, "\n {*"));
+    }
+
+    public function testAnEditedBlockTakesNoSpanBehindAPositionedSibling(): void
+    {
+        $indented = str_replace("\n{*", "\n {*", self::NOTE);
+        $parsed = Carve::parseWithLayout(str_replace('[^a]', '[^b]', self::NOTE) . "\n" . self::NOTE . "\n" . $indented);
+        $children = array_slice($parsed->tree->children, 0, 2);
+        self::assertInstanceOf(Footnote::class, $children[0]);
+        $children[0] = $children[0]->withKey('a')->withPos(null);
+        $written = Carve::writeWithDiagnostics($parsed->tree->withChildren($children), null, $parsed->layout);
+
+        self::assertStringNotContainsString("\n {*", $written->source);
+    }
+
+    #[DataProvider('positions')]
+    public function testARemovedBlockIsSeenWithoutTheSpanOfTheLastOne(bool $positions): void
+    {
+        $parsed = Carve::parseWithLayout("lead\n\n" . self::NOTE . "\nlast\n", null, $positions);
+        $nodes = array_map(
+            static fn (LayoutNode $node): LayoutNode => $node->path === '/children/2' ? $node->withByteRange(null, null) : $node,
+            $parsed->layout->nodes,
+        );
+        $tree = $parsed->tree->withChildren(array_slice($parsed->tree->children, 1));
+        $written = Carve::writeWithDiagnostics($tree, null, $parsed->layout->withNodes($nodes));
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame(self::NOTE . "\nlast\n", $written->source);
+    }
 }

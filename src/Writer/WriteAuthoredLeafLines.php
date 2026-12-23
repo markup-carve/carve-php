@@ -38,7 +38,7 @@ trait WriteAuthoredLeafLines
     {
         $spans = $this->blockSpans($layout);
         $top = $this->topSpans($spans);
-        $source = max([-1, ...array_keys($top)]) >= count($children) ? $layout?->bytes() : null;
+        $source = $this->lastBlock($layout) >= count($children) ? $layout?->bytes() : null;
         if ($source === null) {
             return $spans;
         }
@@ -57,6 +57,23 @@ trait WriteAuthoredLeafLines
         }
 
         return $placed;
+    }
+
+    /**
+     * The index of the last top-level block a layout names, with or without a span.
+     *
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     */
+    private function lastBlock(?Layout $layout): int
+    {
+        $last = -1;
+        foreach ($layout === null ? [] : $layout->nodes as $entry) {
+            if (strrpos($entry->path, '/') === 9 && str_starts_with($entry->path, '/children/')) {
+                $last = max($last, (int)substr($entry->path, 10));
+            }
+        }
+
+        return $last;
     }
 
     /**
@@ -108,8 +125,8 @@ trait WriteAuthoredLeafLines
     }
 
     /**
-     * The index of the next equal source block in order for each child without a position. A child with no block left
-     * takes the one at its path from an earlier child, which was edited then.
+     * The places with those of the nodes without a position. They are known only where the tree is the source with some
+     * blocks removed, so where each child has an equal source block in order; otherwise only the given places are.
      *
      * @param array<int, string> $wanted The print of each child.
      * @param array<int, string> $blocks The print of each source block.
@@ -119,38 +136,28 @@ trait WriteAuthoredLeafLines
      */
     private function equalPlaces(array $wanted, array $blocks, array $places): array
     {
-        $free = array_diff_key($blocks, array_flip(array_filter($places, is_int(...))));
-        $equal = [];
-        foreach ($free as $place => $print) {
-            $equal[$print][] = $place;
+        if (count($places) === count($wanted)) {
+            return $places;
         }
-        $owner = [];
-        $cursor = [];
+        $found = [];
         $from = 0;
         foreach ($wanted as $at => $print) {
-            if (!array_key_exists($at, $places)) {
-                $next = $cursor[$print] ?? 0;
-                while (($equal[$print][$next] ?? $from) < $from) {
-                    $next++;
-                }
-                $cursor[$print] = $next;
-                $places[$at] = $equal[$print][$next] ?? null;
-                $left = $at;
-                while ($left !== null && $places[$left] === null && ($free[$left] ?? null) === $wanted[$left]) {
-                    $places[$left] = $left;
-                    [$owner[$left], $left] = [$left, $owner[$left] ?? null];
-                    if ($left !== null) {
-                        $places[$left] = null;
-                    }
-                }
-                if ($places[$at] !== null) {
-                    $owner[$places[$at]] = $at;
+            if (array_key_exists($at, $places)) {
+                $place = $places[$at];
+            } else {
+                $place = $from;
+                while (isset($blocks[$place]) && $blocks[$place] !== $print) {
+                    $place++;
                 }
             }
-            $from = max($from, ($places[$at] ?? -1) + 1);
+            if ($place === null || $place < $from || !isset($blocks[$place])) {
+                return $places;
+            }
+            $found[$at] = $place;
+            $from = $place + 1;
         }
 
-        return $places;
+        return $found;
     }
 
     /**
