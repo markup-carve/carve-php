@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
  * C2-X-023: a fallback is written as core content, so its text is escaped and read back together with the content
  * around it. This gives the tree with the fallback in the place of each lost extension, and maps its paths back.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class SplicedFallbacks
@@ -123,12 +125,12 @@ final class SplicedFallbacks
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Node|mixed> $nodes
+     * @param array<DecodedValue> $nodes
      * @param string $path
      * @param string $at
      * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> $lost
      *
-     * @return array<\MarkupCarve\Carve\Ast\Node|mixed>
+     * @return array<DecodedValue>
      */
     private function nodes(array $nodes, string $path, string $at, array $lost): array
     {
