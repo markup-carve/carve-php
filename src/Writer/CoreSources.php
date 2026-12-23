@@ -143,8 +143,10 @@ final class CoreSources
         return match (true) {
             $node instanceof Text => $node->value === '' || Chars::isWord(Chars::before($node->value, strlen($node->value))),
             $node instanceof InlineExtension => !$this->read->isCoreSource($node) || $node->fallback !== null,
-            $node instanceof SoftBreak, $node instanceof Strong, $node instanceof Emphasis, $node instanceof Code,
-            $node instanceof Link => false,
+            // An empty pair is written as nothing.
+            $node instanceof Strong, $node instanceof Emphasis => !($node->children[0] ?? null) instanceof Text
+                || $node->children[0]->value === '',
+            $node instanceof SoftBreak, $node instanceof Code, $node instanceof Link => false,
             default => true,
         };
     }

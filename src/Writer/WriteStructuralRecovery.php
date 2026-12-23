@@ -159,12 +159,13 @@ trait WriteStructuralRecovery
      */
     private function writeSpliced(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
-        // The paths of a layout record are those of the supplied tree.
-        if ($layout === null && $tree instanceof Document && $this->coreSources?->mayMisplace() === true) {
+        if ($tree instanceof Document && $this->coreSources?->mayMisplace() === true) {
             $fallbacks = new SplicedFallbacks($this->nodeRead, $tree);
-            $spliced = $fallbacks->without($this->misplaced($tree, $options));
+            $spliced = $fallbacks->without($this->misplaced($tree, $layout, $options));
             if ($spliced !== null) {
-                return $fallbacks->restored($this->writeRecovered($spliced, null, $options, $readsSupplied));
+                $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
+
+                return $fallbacks->restored($this->writeRecovered($spliced, $moved, $options, $readsSupplied));
             }
         }
 
@@ -172,17 +173,34 @@ trait WriteStructuralRecovery
     }
 
     /**
+     * The record with the paths of the spliced tree, without the entries of the replaced extensions.
+     */
+    private function movedLayout(Layout $layout, SplicedFallbacks $fallbacks): Layout
+    {
+        $nodes = [];
+        foreach ($layout->nodes as $entry) {
+            $moved = $this->remappedEntry($entry, $fallbacks->splicedPath(...));
+            if ($moved !== null) {
+                $nodes[] = $moved;
+            }
+        }
+
+        return $layout->withNodes($nodes);
+    }
+
+    /**
      * The losses of one write without its checks, which reports each source that does not read back where it stands.
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private function misplaced(Document $tree, array $options): array
+    private function misplaced(Document $tree, ?Layout $layout, array $options): array
     {
         try {
-            return $this->writeInternal($tree, null, $options, null)->diagnostics;
+            return $this->writeInternal($tree, $layout, $options, null)->diagnostics;
         } catch (RepairRefused) {
             // The checked write meets the same limit and reports it (C2-W-133).
             return [];

@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\WriteResult;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -66,6 +67,25 @@ final class LostExtensionSource7670Test extends TestCase
                 "AdifferentB\n",
                 [...$lost, 'field-unspellable /children/0/children/1/fallback/0/lang'],
             ],
+            'behind an empty strong' => [
+                self::text('A') . ',{"type":"strong","children":[]},' . $wiki,
+                "Adifferent\n",
+                [...$lost, 'structure-unspellable /children/0/children/2'],
+            ],
+            'field of a fallback that is not written' => [
+                '{"type":"span","children":[' . self::text('A') . ']},' . str_replace(
+                    self::text('different'),
+                    '{"type":"strong","dir":"rtl","children":[' . self::text('b') . ']}',
+                    $wiki,
+                ),
+                "[A]{}:wiki[a]\n",
+                [],
+            ],
+            'neighbors with attributes' => [
+                self::text('A') . str_repeat(',' . str_replace('"source":', '"attrs":{"classes":["x"]},"source":', $wiki), 3),
+                "Adifferentdifferentdifferent\n",
+                [...$lost, 'structure-unspellable /children/0/children/2', 'structure-unspellable /children/0/children/3'],
+            ],
             'attributes of the lost extension' => [
                 self::text('A') . ',' . str_replace('"source":', '"attrs":{"classes":["x"]},"source":', $wiki),
                 "Adifferent\n",
@@ -98,6 +118,7 @@ final class LostExtensionSource7670Test extends TestCase
         );
 
         self::assertWrites($source, $losses, Carve::writeWithDiagnostics($tree));
+        self::assertWrites($source, $losses, Carve::writeWithDiagnostics($tree, layout: new Layout([])));
     }
 
     /**

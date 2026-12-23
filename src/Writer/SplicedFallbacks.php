@@ -27,6 +27,11 @@ final class SplicedFallbacks
     private array $supplied = [];
 
     /**
+     * @var array<string, string> The path in the spliced tree of each node of a changed list, by its supplied path.
+     */
+    private array $moved = [];
+
+    /**
      * @var array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> The losses of the replaced extensions, by path.
      */
     private array $replaced = [];
@@ -41,7 +46,8 @@ final class SplicedFallbacks
     }
 
     /**
-     * The tree without the extensions that `$losses` name, null where none of them can be replaced.
+     * The tree without the extensions that `$losses` name, null where a parent cannot hold a fallback. An extension that
+     * stays is written as its source, so it has no fallback in this tree.
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $losses
      */
@@ -53,16 +59,13 @@ final class SplicedFallbacks
                 $lost[$entry->path] = $entry;
             }
         }
-        if ($lost === []) {
-            return null;
-        }
         try {
             $spliced = $this->node($this->tree, '', '', $lost);
         } catch (CarveNodeError|InvalidArgumentException) {
             // The parent cannot hold the fallback as its own content.
             return null;
         }
-        if ($this->replaced === [] || !$spliced instanceof Document) {
+        if (!$spliced instanceof Document) {
             return null;
         }
         $kept = array_values(array_filter(
@@ -100,6 +103,23 @@ final class SplicedFallbacks
     }
 
     /**
+     * The path in the spliced tree, null for a replaced extension.
+     */
+    public function splicedPath(string $path): ?string
+    {
+        $supplied = '';
+        $spliced = '';
+        $lost = false;
+        foreach (array_slice(explode('/', $path), 1) as $segment) {
+            $supplied .= '/' . $segment;
+            $lost = !isset($this->moved[$supplied]) && ($lost || isset($this->replaced[$supplied]));
+            $spliced = $this->moved[$supplied] ?? $spliced . '/' . $segment;
+        }
+
+        return $lost ? null : $spliced;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path The path in the supplied tree.
      * @param string $at The path in the spliced tree.
@@ -109,6 +129,9 @@ final class SplicedFallbacks
     {
         if ($node instanceof InlineExtension) {
             $this->names[$node->name] = true;
+        }
+        if ($this->read->isCoreSource($node)) {
+            return $this->read->has($node, 'fallback') ? $this->read->without($node, 'fallback') : $node;
         }
         $changes = [];
         foreach ($this->read->fieldValues($node) as $field => $value) {
@@ -163,6 +186,9 @@ final class SplicedFallbacks
         }
         if (count($out) !== count($nodes) || $out !== $nodes) {
             $this->supplied[$at] = $supplied;
+            foreach ($supplied as $index => $from) {
+                $this->moved[$from] = $at . '/' . $index;
+            }
         }
 
         return $out;

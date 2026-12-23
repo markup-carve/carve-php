@@ -360,11 +360,13 @@ trait InlineRules4
     }
 
     /**
-     * C2-A-175: the content of a node with no spelling. C2-W-076: the attributes of an extension stand behind its fallback.
+     * C2-A-175: the content of a node with no spelling. The report of an extension that has a source form covers its
+     * attributes (C2-X-049); those of another stand behind its fallback.
      */
     private function lostContent(Node $node, ?NodeType $type, string $path, Context $c, int $next): string
     {
-        $block = $type === NodeType::InlineExtension ? $this->attributeBlock($node, $type, $path, $c) : '';
+        $block = $type === NodeType::InlineExtension && $this->read->inlineSourceText($node) === null
+            ? $this->attributeBlock($node, $type, $path, $c) : '';
         $content = $this->children($node, $path, $c, $block === '' ? $next : 0x7B, 'fallback');
 
         // Behind no content the block would belong to the node before.
