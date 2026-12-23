@@ -53,6 +53,20 @@ final class HiddenLosses7689Test extends TestCase
                 "Aq\n",
                 ['structure-unspellable /children/0/children/1', 'field-unspellable /children/0/children/1/fallback/0/data'],
             ],
+            'metadata of an empty text' => [
+                '{"type":"paragraph","children":[{"type":"text","value":"x"},'
+                    . '{"type":"text","value":"","metadata":{"title":[{"type":"text","value":"q"}]}}]}',
+                "x\n",
+                ['structure-unspellable /children/0'],
+            ],
+            'children behind a written fallback' => [
+                '{"type":"paragraph","children":[{"type":"text","value":"q "},'
+                    . '{"type":"inline_extension","name":"carve.wiki","version":"1","attrs":{"classes":["c"]},'
+                    . '"children":[{"type":"strong","children":[]}],"fallback":['
+                    . '{"type":"text","value":"a"}]}]}',
+                "q a{.c}\n",
+                ['structure-unspellable /children/0/children/1'],
+            ],
             'mention beside an extension without a source' => [
                 '{"type":"paragraph","children":[{"type":"text","value":"A"},'
                     . '{"type":"mention","kind":"user","target":"ann"},' . self::LOST . ']}',
@@ -100,5 +114,19 @@ final class HiddenLosses7689Test extends TestCase
 
         $this->assertSame($source, Carve::write($tree, $options));
         $this->assertSame($source, Carve::write(Carve::decodeTree(Carve::encodeTree($tree))));
+    }
+
+    /**
+     * C2-X-049: the attributes of a source that does not read back go with it.
+     */
+    public function testARejectedSourceLeavesNoAttributeBlock(): void
+    {
+        $options = Opts::of(['extensions' => ['carve.wiki']]);
+        $json = Carve::encodeTree(Carve::parse(':wiki[a]{.x}', $options));
+        $tree = Carve::decodeTree(str_replace('"name":"carve.wiki","pos"', '"data":{"carve.wiki":1},"name":"carve.wiki","pos"', $json));
+        $written = Carve::writeWithDiagnostics($tree, $options);
+
+        $this->assertSame("a\n", $written->source);
+        $this->assertCount(1, $written->diagnostics);
     }
 }

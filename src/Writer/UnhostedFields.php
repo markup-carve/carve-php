@@ -145,7 +145,7 @@ final class UnhostedFields
             $this->markClaimedCaption($node, $path, $needed, $keeper);
             $needed[$path] = true;
             if (isset($this->failed[$path])) {
-                $changes['source'] = null;
+                $changes = $this->withoutSource($node);
             } elseif ($this->registered && $this->read->has($node, 'source') && !$this->read->isCoreSource($node)) {
                 $keeper ??= $path;
             }
@@ -168,6 +168,17 @@ final class UnhostedFields
         }
 
         return $changes === [] ? null : $this->read->with($node, $changes);
+    }
+
+    /**
+     * The changes that leave out a source which does not read back. Behind an inline fallback the attribute block would
+     * be read as text, so the attributes go with the source.
+     *
+     * @return array<string, null>
+     */
+    private function withoutSource(Node $node): array
+    {
+        return array_fill_keys(['source', ...($node instanceof InlineExtension ? self::TEXT_FIELDS : [])], null);
     }
 
     /**

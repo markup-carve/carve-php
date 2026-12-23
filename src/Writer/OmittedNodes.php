@@ -74,10 +74,13 @@ final class OmittedNodes
         if (($node instanceof InlineExtension || $node instanceof BlockExtension) && $node->source !== null) {
             return;
         }
-        foreach ($this->read->fieldValues($node) as $field => $value) {
-            if ($field === 'extensions' || ($field === 'children' && $node instanceof IncludeNode)) {
-                continue;
-            }
+        $fields = $this->read->fieldValues($node);
+        unset($fields['extensions']);
+        // An extension without a source is written as its fallback.
+        if ($node instanceof IncludeNode || isset($fields['fallback'])) {
+            unset($fields['children']);
+        }
+        foreach ($fields as $field => $value) {
             $below = $path . '/' . $field;
             if ($value instanceof Node) {
                 $this->node($value, $below);
@@ -94,12 +97,13 @@ final class OmittedNodes
      */
     private function nodes(array $nodes, string $path, bool $canOmit): void
     {
+        $joined = $canOmit ? $this->joinedTexts($nodes) : [];
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
             if (is_array($node)) {
                 $this->nodes($node, $below, false);
             } elseif ($node instanceof Node) {
-                $omits = $this->isNothing($node) ? $canOmit && (!$node instanceof Text || $this->joinsText($nodes, (int)$at))
+                $omits = $this->isNothing($node) ? $canOmit && (!$node instanceof Text || isset($joined[$at]))
                     : $this->isWrittenAsFallback($node);
                 if ($omits) {
                     $this->found[$below] = $node instanceof Text ? null : $this->loss($node, $below);
@@ -111,23 +115,31 @@ final class OmittedNodes
     }
 
     /**
-     * C2-A-040: an empty text is no loss where it is read back as part of the text beside it. One that stands alone is a
-     * loss, which the write reports.
+     * C2-A-040: the empty texts of a run that holds other text, which are no loss, since they are read back as part of it.
+     * One that stands alone is a loss, which the write reports, as it does for one with `metadata`.
      *
      * @param array<DecodedValue> $nodes
-     * @param int $at
+     *
+     * @return array<int|string, true>
      */
-    private function joinsText(array $nodes, int $at): bool
+    private function joinedTexts(array $nodes): array
     {
-        foreach ([-1, 1] as $step) {
-            for ($next = $at + $step; ($nodes[$next] ?? null) instanceof Text; $next += $step) {
-                if ($nodes[$next]->value !== '') {
-                    return true;
-                }
+        $joined = [];
+        $run = [];
+        $holdsText = false;
+        foreach ([...$nodes, null] as $at => $node) {
+            if (!$node instanceof Text) {
+                $joined += $holdsText ? $run : [];
+                $run = [];
+                $holdsText = false;
+            } elseif ($node->value !== '') {
+                $holdsText = true;
+            } elseif ($node->metadata === null) {
+                $run[$at] = true;
             }
         }
 
-        return false;
+        return $joined;
     }
 
     /**
