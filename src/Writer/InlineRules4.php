@@ -428,10 +428,10 @@ trait InlineRules4
 
     private function trailingCr(string $out, string $path, int $next, Context $c, ?Node $before): string
     {
-        // A pipe cell has a closing space and pipe after its last inline unit.
-        if ($next === 10 || ($next === -1 && !$c->inCell)) {
+        // A pipe cell writes a space for a line break, and one before its closing pipe.
+        if (!$c->inCell && ($next === 10 || $next === -1)) {
             $this->w->lose($path, 'text', 'value');
-            if (!$c->inCell && $out === "\r" && $before instanceof NonBreakingSpace) {
+            if ($out === "\r" && $before instanceof NonBreakingSpace) {
                 return '';
             }
         }

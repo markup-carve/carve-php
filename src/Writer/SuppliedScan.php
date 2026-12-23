@@ -1,0 +1,97 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Citation;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
+
+/**
+ * One walk over a supplied tree for what the writer takes out before the write: fields without a spelling
+ * (`UnhostedFields`) and nodes without one (`OmittedNodes`).
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
+ * @internal
+ */
+final class SuppliedScan
+{
+    private bool $hasUnhosted = false;
+
+    private bool $mayOmit = false;
+
+    public function __construct(private readonly NodeRead $read, Document $tree)
+    {
+        $this->below($tree);
+    }
+
+    /**
+     * Whether a node carries a field of `UnhostedFields`.
+     */
+    public function hasUnhosted(): bool
+    {
+        return $this->hasUnhosted;
+    }
+
+    /**
+     * Whether a node may be one of `OmittedNodes`.
+     */
+    public function mayOmit(): bool
+    {
+        return $this->mayOmit;
+    }
+
+    private function node(Node $node): void
+    {
+        if ($node instanceof Text) {
+            $this->mayOmit = $this->mayOmit || $node->value === '';
+            $this->hasUnhosted = $this->hasUnhosted || $node->attrs !== null || $node->lang !== null || $node->dir !== null
+                || $node->data !== null;
+
+            return;
+        }
+        $this->mayOmit = $this->mayOmit || ($node instanceof InlineExtension || $node instanceof BlockExtension
+            ? $node->source === null : isset($node->children) && $node->children === []);
+        $this->hasUnhosted = $this->hasUnhosted || isset($node->data) || isset($node->metadata)
+            || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null));
+        $this->below($node);
+    }
+
+    private function below(Node $node): void
+    {
+        foreach ($this->read->walkedValues($node) as $value) {
+            if ($value instanceof NodeSlots) {
+                $value = $value->items;
+            }
+            if ($value instanceof Node) {
+                $this->node($value);
+            } elseif (is_array($value)) {
+                $this->list($value);
+            }
+        }
+        if ($node instanceof Citation && $node->locator !== null) {
+            $this->list($node->locator->children);
+        }
+    }
+
+    /**
+     * @param array<DecodedValue> $values Nodes, or lists and maps of them.
+     */
+    private function list(array $values): void
+    {
+        foreach ($values as $value) {
+            if ($value instanceof Node) {
+                $this->node($value);
+            } elseif (is_array($value)) {
+                $this->list($value);
+            }
+        }
+    }
+}

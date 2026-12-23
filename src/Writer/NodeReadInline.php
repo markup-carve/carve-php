@@ -84,6 +84,14 @@ trait NodeReadInline
     }
 
     /**
+     * Whether the node is an extension written as its recorded source, whose body stands for its children (C2-X-027).
+     */
+    public function hasRecordedBody(?Node $node): bool
+    {
+        return $node instanceof InlineExtension && $node->source !== null;
+    }
+
+    /**
      * Whether the extension has the form `:name[...]`. A qualified one without a source record is written as its fallback.
      */
     public function spellsExtension(InlineExtension $node): bool

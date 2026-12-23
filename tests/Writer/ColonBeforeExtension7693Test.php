@@ -108,7 +108,7 @@ final class ColonBeforeExtension7693Test extends TestCase
             ],
             'fallback that completes a definition list' => [
                 [self::text(':'), self::sourceless(self::text(': t')), '{"type":"soft_break"}', self::text(': d')],
-                "\\:\\: t\n\\: d\n",
+                "\\:: t\n\\: d\n",
                 ['structure-unspellable 1'],
             ],
             'comment in the fallback before a colon' => [
