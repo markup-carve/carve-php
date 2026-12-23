@@ -100,6 +100,7 @@ trait PassesStageBRescue
             [$choices->kinds, $verifiedKinds, $fallbackKinds],
             [...$verifiedRepairs, ...$fallbackRepairs, ...$fallback->dashRepairs],
             $forms,
+            (new JoinedSigns($w))->repairs(self::groupNodes($group)),
         );
         if (!$this->kindRescueNowOrLater($group, $first, $rescue)) {
             $this->reportStageBLosses($group, $bareLosses, $verified, $lossStart);
@@ -492,7 +493,7 @@ trait PassesStageBRescue
         $kinds->stageB = true;
         $kinds->escapes = $this->uniqueEscapes($rescue->reported);
         $kinds->kinds()->escapeReportedKinds($rescue->kinds);
-        $this->w->roundState()->addEscapes([...$kinds->escapes, ...$rescue->repairs]);
+        $this->w->roundState()->addEscapes([...$kinds->escapes, ...$rescue->repairs, ...$rescue->heads]);
         foreach ($rescue->forms as $node) {
             $this->w->roundState()->setForm($node);
         }

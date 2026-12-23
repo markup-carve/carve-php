@@ -17,6 +17,7 @@ final class Passes
     use PassesRules1;
     use PassesRules2;
     use PassesStageB;
+    use PassesJoinedSigns;
     use PassesStageBRescue;
     use PassesStageBCapped;
     use PassesStageBLosses;

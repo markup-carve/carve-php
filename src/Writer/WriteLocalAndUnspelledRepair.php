@@ -495,6 +495,15 @@ trait WriteLocalAndUnspelledRepair
 
             return $lines;
         }
+        // Where a sign needs a backslash that no parse reports, a loss-free authored spelling comes first (CC-8484).
+        if (!$early && $authored !== null && ($w->deferredRescue[1]->heads ?? []) !== []) {
+            $lines = $this->recoverGroup($w, $group, $first, $authored, $span, slotsOnly: true);
+            if ($lines !== null) {
+                $w->deferredRescue = null;
+
+                return $lines;
+            }
+        }
         if ($w->deferredRescue !== null && $w->passes()->deferredKindRescue($group, $first)) {
             $w->lossLog = [];
             $w->lost = [];

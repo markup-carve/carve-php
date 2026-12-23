@@ -737,6 +737,9 @@ trait WriteUnspelledGroupChecks
             [$authored, $span] = (new BlankCrLines())->dropFrom($authored, $span);
         }
         $lines = $this->deferredKindRescue($w, $group, $lead, $authored, $span);
+        if ($lines === null) {
+            $w->passes()->spellJoinedSigns($document, $group, $lead);
+        }
         if ($this->noteRetry && $lines === null && $w->lost !== [] && !$w->refused() && !$w->exhausted()) {
             $spent = max($w->shared->chars - $chars, $w->shared->rewritten - $rewritten);
             if ($fresh->passes()->pendingNoteRetry($document, $group, $lead, $spent)) {
