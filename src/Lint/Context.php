@@ -194,11 +194,12 @@ final class Context
     /**
      * Reads the facts of the lint's own parse, and keeps it for `$renderable` when the source can hold a fragment link.
      */
-    public function readParse(Document $document, ?LabelAnswers $labelAnswers = null): void
+    public function readParse(Document $document): void
     {
-        $this->joinedText = TypedSources::origin($document)?->joinedText;
+        $origin = TypedSources::origin($document);
+        $this->joinedText = $origin?->joinedText;
+        $this->labelAnswers = $origin?->labelAnswers;
         $this->parsed = $document;
-        $this->labelAnswers = $labelAnswers;
         if (str_contains($this->source, '#') && !isset($this->options['includes']) && ($this->options['extensions'] ?? []) === []) {
             $this->renderable = $document;
         }

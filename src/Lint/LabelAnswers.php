@@ -16,22 +16,18 @@ use SplObjectStorage;
 final class LabelAnswers
 {
     /**
-     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node\Comment, bool>
+     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node\Comment, bool>|null
      */
-    private SplObjectStorage $answers;
-
-    public function __construct()
-    {
-        $this->answers = new SplObjectStorage();
-    }
+    private ?SplObjectStorage $answers = null;
 
     public function of(Comment $comment): ?bool
     {
-        return $this->answers->offsetExists($comment) ? $this->answers->offsetGet($comment) : null;
+        return $this->answers?->offsetExists($comment) === true ? $this->answers->offsetGet($comment) : null;
     }
 
     public function keep(Comment $comment, bool $inLabel): bool
     {
+        $this->answers ??= new SplObjectStorage();
         $this->answers->offsetSet($comment, $inLabel);
 
         return $inLabel;

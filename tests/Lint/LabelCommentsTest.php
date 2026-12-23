@@ -484,13 +484,15 @@ final class LabelCommentsTest extends TestCase
             iterator_to_array((new NodeWalker($prepared->document()))->walk(), false),
             static fn (Node $node): bool => $node instanceof Comment,
         ));
+        $kept = TypedSources::origin($prepared->document())?->labelAnswers;
+        $this->assertNotNull($kept);
         $first = Carve::lint($prepared);
-        $answers = array_map(TypedSources::labelAnswers($prepared->document())->of(...), $comments);
+        $answers = array_map($kept->of(...), $comments);
         $this->assertSame([false, true, false], $answers);
         $this->assertEquals($first, Carve::lint($prepared));
         $this->assertEquals($first, Carve::lint(unserialize(serialize($prepared))));
         // The next lint reads the kept answers.
-        TypedSources::labelAnswers($prepared->document())->keep($comments[1], false);
+        $kept->keep($comments[1], false);
         $this->assertCount(count($first) - 1, Carve::lint($prepared));
     }
 
