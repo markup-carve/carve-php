@@ -298,6 +298,13 @@ final class Scanner
      */
     public array $imageOpeners = [];
 
+    /**
+     * The closing bracket of every image opener whose bracket closed, by the offset of its `!`.
+     *
+     * @var array<int, int>
+     */
+    public array $openerCloses = [];
+
     private ?int $lastImageClose = null;
 
     /**

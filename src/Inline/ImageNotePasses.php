@@ -46,8 +46,8 @@ final class ImageNotePasses
 
     /**
      * C2-I-074: an image forms when its `%%` is read as text and the notes have settled. Up to the first `%%` kept
-     * where no image formed the read is right, so the openers before it form none, and the notes settle again from the
-     * start. Null where that takes too many passes.
+     * where no image formed the read is right, so the openers `UnformedOpeners` finds form none, and the notes settle
+     * again from the start. Null where that takes too many passes.
      *
      * @param array<int, true> $settled Takes the images that end where the read is right.
      *
@@ -56,6 +56,7 @@ final class ImageNotePasses
     private function readExactly(array &$settled): ?array
     {
         $refused = [];
+        $comments = [];
         for ($pass = 0; $pass <= NotePasses::MAX_PASSES; $pass++) {
             $alts = new AltReading($refused);
             $scanner = $this->scanner($alts)->withCloser($this->closer);
@@ -63,6 +64,8 @@ final class ImageNotePasses
             $notesSettled = true;
             $seen = $scanner->altPercents !== null;
             if ($this->hasOpenNote($scanner)) {
+                // The open scan reads the caret pairs of a note otherwise and may close an image of this scan early.
+                $alts = $alts->withText(array_diff_key($scanner->altPercents?->inFormed($scanner->formed) ?? [], $comments));
                 $open = $this->openScan($alts);
                 $passes = $this->notePasses($open, $alts);
                 $notesSettled = $passes->settled;
@@ -82,11 +85,8 @@ final class ImageNotePasses
             if ($misread === null) {
                 return [$scanner, $tokens];
             }
-            foreach ($scanner->imageOpeners as $opener) {
-                if ($opener < $misread && !isset($formed[$opener])) {
-                    $refused[$opener] = true;
-                }
-            }
+            $comments[$misread] = true;
+            $refused += (new UnformedOpeners($this->content->t, $scanner, $misread))->offsets($formed);
             $settled = array_fill_keys(array_keys(array_filter($formed, static fn (int $close): bool => $close < $misread)), true);
         }
 

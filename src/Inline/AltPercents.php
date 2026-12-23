@@ -36,6 +36,11 @@ final class AltPercents
      */
     public function keep(array $images, int $at, bool $inLabel): bool
     {
+        if ($this->reading->isText($at)) {
+            $this->kept[] = $at;
+
+            return true;
+        }
         foreach ($images as $image) {
             if ($this->reading->keeps($image, $inLabel)) {
                 $this->kept[] = $at;
@@ -55,6 +60,31 @@ final class AltPercents
      */
     public function firstMisread(array $formed): ?int
     {
+        return $this->misread($formed)[0] ?? null;
+    }
+
+    /**
+     * The `%%` kept as alt source inside the images which formed.
+     *
+     * @param array<int, int> $formed
+     *
+     * @return array<int, true>
+     */
+    public function inFormed(array $formed): array
+    {
+        return array_fill_keys(array_diff($this->kept, $this->misread($formed)), true);
+    }
+
+    /**
+     * Each `%%` kept as alt source that stands in no image which formed, in source order.
+     *
+     * @param array<int, int> $formed
+     *
+     * @return list<int>
+     */
+    private function misread(array $formed): array
+    {
+        $misread = [];
         ksort($formed);
         sort($this->kept);
         $starts = array_keys($formed);
@@ -66,10 +96,10 @@ final class AltPercents
                 $next++;
             }
             if ($at >= $end) {
-                return $at;
+                $misread[] = $at;
             }
         }
 
-        return null;
+        return $misread;
     }
 }
