@@ -130,6 +130,31 @@ final class FallbackExtension7693Test extends TestCase
     }
 
     /**
+     * C2-X-082: only a claimed fence gives its attributes to the figure; a block around one keeps its own element.
+     */
+    public function testKeepsTheAttributesOfAFigureInAClaimedBlock(): void
+    {
+        $source = "::: toc\n{#d}\n:::: details\n{#f}\n```\nx\n```\n^ C\n::::\n:::\n\n= H\n";
+        $bundle = Bundle::merge(Details::bundle(), Name::TocPlacement->create());
+        $options = new Options(extensions: [$bundle->withoutRenderers()]);
+        $html = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), $options)->html;
+
+        self::assertMatchesRegularExpression('~<div id="d">\s*<figure id="f">~', $html);
+    }
+
+    public function testKeepsTheDirectionOfAnExtensionInAFallback(): void
+    {
+        $source = "::: toc\n:term[t] :kbd[k]\n:::\n\n= H\n";
+        $bundle = Bundle::merge(Glossary::bundle(), Name::TocPlacement->create());
+        $options = new Options(extensions: [$bundle->withoutRenderers()]);
+        $json = Carve::encodeTree(Carve::parse($source, $options, false));
+        $json = str_replace('"type":"inline_extension"', '"dir":"rtl","type":"inline_extension"', $json);
+        $html = Carve::renderWithDocumentTransforms(Carve::decodeTree($json), $bundle->transforms(), $options)->html;
+
+        self::assertStringContainsString('<span dir="rtl">t</span> <span class="ext-kbd" dir="rtl">k</span>', $html);
+    }
+
+    /**
      * The caption of a code block is copied with it into the fallback of the directive around it.
      */
     #[TestWith(['glossary'])]

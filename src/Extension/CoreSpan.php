@@ -23,6 +23,7 @@ final class CoreSpan
             $node->children,
             $node->attrs === null ? new Attributes(classes: $classes) : $node->attrs->withClasses($classes),
             pos: $node->pos,
+            dir: $node->dir,
             lang: $node->lang,
         );
     }

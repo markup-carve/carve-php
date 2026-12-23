@@ -22,6 +22,7 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Extension\CoreSpan;
+use MarkupCarve\Carve\Html\Typed\TypedExtensionView;
 
 /**
  * The reference apparatus edits on readonly views (glossary, index, citations): the walk, the ids a view takes, and
@@ -187,18 +188,18 @@ final readonly class ViewApparatus
      */
     private function carried(BlockExtension|InlineExtension $node, array $fallback): array
     {
-        if ($node->attrs === null && $node->lang === null) {
+        if ($node->attrs === null && $node->lang === null && $node->dir === null) {
             return $fallback;
         }
         if ($node instanceof InlineExtension) {
-            return [new Span($this->edit->inlines($fallback), $node->attrs, pos: $node->pos, lang: $node->lang)];
+            return [new Span($this->edit->inlines($fallback), $node->attrs, pos: $node->pos, dir: $node->dir, lang: $node->lang)];
         }
-        $code = count($fallback) === 1 ? $fallback[0] : null;
-        if ($code instanceof CodeBlock && $code->caption !== null) {
-            return [$code->withAttrs($node->attrs)->withLang($node->lang)];
+        $code = (new TypedExtensionView([]))->captionedFence($node) === null ? null : $fallback[0];
+        if ($code instanceof CodeBlock) {
+            return [$code->withAttrs($node->attrs)->withLang($node->lang)->withDir($node->dir)];
         }
 
-        return [new Div($this->edit->blocks($fallback), attrs: $node->attrs, pos: $node->pos, lang: $node->lang)];
+        return [new Div($this->edit->blocks($fallback), attrs: $node->attrs, pos: $node->pos, dir: $node->dir, lang: $node->lang)];
     }
 
     /**

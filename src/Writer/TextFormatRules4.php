@@ -212,7 +212,7 @@ trait TextFormatRules4
         }
         foreach ($next->fallback ?? [] as $item) {
             if (!$this->read->standsBetween($item)) {
-                return !$item instanceof TextNode || !str_starts_with($item->value, Atom::COLON);
+                return !$item instanceof TextNode || preg_match('/^:[A-Za-z_]/', $item->value) !== 1;
             }
         }
 

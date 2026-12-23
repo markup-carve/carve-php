@@ -117,11 +117,14 @@ trait InlineRules5
         if (!str_ends_with($this->read->value($nodes[$at]), Atom::COLON)) {
             return null;
         }
+        $empty = null;
         do {
             $next = $nodes[++$at] ?? null;
+            $empty ??= $next instanceof InlineExtension ? $next : null;
         } while ($this->read->standsBetween($next));
 
-        return $next instanceof InlineExtension ? $next : null;
+        // Text behind an extension with an empty fallback can complete a form too.
+        return $next instanceof InlineExtension ? $next : $empty;
     }
 
     /**

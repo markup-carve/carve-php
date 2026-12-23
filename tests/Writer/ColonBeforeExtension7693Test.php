@@ -101,6 +101,16 @@ final class ColonBeforeExtension7693Test extends TestCase
                 "A\\::wiki[b]\n",
                 ['structure-unspellable 1'],
             ],
+            'empty fallback before text that completes an extension' => [
+                [self::text(':'), self::sourceless(''), self::text('wiki[x]')],
+                "\\:wiki[x]\n",
+                ['structure-unspellable 1'],
+            ],
+            'fallback that completes a definition list' => [
+                [self::text(':'), self::sourceless(self::text(': t')), '{"type":"soft_break"}', self::text(': d')],
+                "\\:\\: t\n\\: d\n",
+                ['structure-unspellable 1'],
+            ],
             'comment in the fallback before a colon' => [
                 [self::text('A:'), self::sourceless(self::COMMENT . ',' . self::text(':wiki[b]'))],
                 "A:{% x %}:wiki[b]\n",
