@@ -391,7 +391,11 @@ final readonly class TypedParse
         }
         try {
             // A whole tree with snippet uses unread walks every kind and refuses none.
-            $resolution = (new TypedViewResolver($this->options, wholeTree: true, expandUses: false))->resolve($claimed);
+            $resolver = new TypedViewResolver($this->options, wholeTree: true, expandUses: false);
+            $resolution = $resolver->resolve($claimed);
+            if ($this->slotCopies === SlotCopies::Linted) {
+                $resolver->resolveOutsideView($claimed);
+            }
         } catch (UnsupportedNode $refused) {
             throw new LogicException('A whole-tree resolve refused a node', 0, $refused);
         }

@@ -24,6 +24,12 @@ enum SlotCopies
     case Resolved;
 
     /**
+     * As `Resolved`; where the tree resolves again, the references outside the visited view resolve against it too, as
+     * a lint reports each reference at its source (C2-W-107).
+     */
+    case Linted;
+
+    /**
      * The copies keep the parse's state, as the engine's `parse()` leaves them; an extension node with a registered
      * renderer resolves its view, not its fallback.
      */

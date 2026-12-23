@@ -569,7 +569,8 @@ trait CompareRules3
         if ($a->kind !== NodeType::Text) {
             return false;
         }
-        $spelled = (string)preg_replace('/\\\\(.)/su', '$1', $this->c->w->spell->inlines($this->c->w, [$e], $this->c->flags));
+        // C2-I-010: before any other character a backslash is text, which the parse keeps.
+        $spelled = (string)preg_replace('/\\\\([\s!-\/:-@[-`{-~])/', '$1', $this->c->w->spell->inlines($this->c->w, [$e], $this->c->flags));
 
         return substr($a->value ?? '', $offset, strlen($spelled)) === $spelled;
     }

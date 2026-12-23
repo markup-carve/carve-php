@@ -61,6 +61,15 @@ trait PassesStageBLosses
         if ($this->stageBReadsBack($group, $first)) {
             return true;
         }
+        if ($slots->takeAffected()) {
+            $this->rewrite($group);
+            if ($this->w->exhausted()) {
+                return false;
+            }
+            if ($this->stageBReadsBack($group, $first)) {
+                return true;
+            }
+        }
         $paths = $slots->lazyPaths();
         $changed = false;
         foreach ($paths as $index => $path) {

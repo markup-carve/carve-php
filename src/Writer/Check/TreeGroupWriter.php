@@ -82,6 +82,7 @@ final class TreeGroupWriter implements GroupWriter
         $w->groupBare = null;
         $w->treeGroupState()->loseWritten($group);
         $w->treeGroupState()->escapeBacktickKinds($group);
+        (new PendingCarets($w))->keep($group);
         $w->treeGroupState()->placeEscapes($group);
         [$tree, $escapes, $forms] = $this->document($w, $group);
         if ($w->treeGroupState()->escapeLoneLinkBrackets($group, $tree)) {

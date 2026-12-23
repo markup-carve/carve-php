@@ -149,7 +149,7 @@ final class TreeSink implements Sink
         $open = [];
         foreach ([...$frame->hiddenComments, $frame->lineComment] as $comment) {
             if ($comment !== null && !$comment->closed) {
-                $open[$comment->start] = true;
+                $open[$comment->start] = $comment;
             }
         }
         if ($open === []) {
@@ -158,7 +158,8 @@ final class TreeSink implements Sink
         $code = 'unclosed-comment-fence';
         foreach ($node->children ?? [] as $child) {
             if ($child->kind === NodeType::Comment && isset($open[$child->start])) {
-                $this->findings->add($code, $child, message: ParseMessages::of($code, $this->s, $child, -1));
+                $message = ParseMessages::ofFrame($code, $this->s, $open[$child->start], $child->kind, -1, $this->lines);
+                $this->findings->add($code, $child, message: $message);
             }
         }
     }

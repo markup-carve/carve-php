@@ -11,7 +11,13 @@ use MarkupCarve\Carve\Ast\NodeType;
 /**
  * C2-W-088. Collect only the inline slots that failed readback, keyed by their group-local writer paths.
  *
+ * A `SlotPair` holds the parsed host, its slot in the source and as written, the slot of the tree and its host.
+ *
  * @phpstan-type Inlines non-empty-list<\MarkupCarve\Carve\Writer\Check\Node>
+ * @phpstan-type SlotPair array{
+ *     \MarkupCarve\Carve\Writer\Check\Node, Inlines, list<\MarkupCarve\Carve\Writer\Check\Node>, Inlines,
+ *     \MarkupCarve\Carve\Writer\Check\Node
+ * }
  * @internal
  */
 final class AuthoredSlots
@@ -20,6 +26,16 @@ final class AuthoredSlots
      * @var array<string, string>
      */
     public array $content = [];
+
+    /**
+     * Whether a leaf block did not read back, which a loss reported on another node can hide.
+     */
+    public bool $failedLeaf = false;
+
+    /**
+     * @var array<string, string> The content of the slots that read back but stand in an affected leaf block.
+     */
+    private array $affected = [];
 
     /**
      * @var array<string, list<string>> The authored lines of each restored paragraph of several lines, with what stands
@@ -38,21 +54,42 @@ final class AuthoredSlots
     private array $starts = [];
 
     /**
+     * The authored source of a group's blocks, or null where the recovery cannot use it.
+     *
+     * @param string $authored
+     * @param array{int|null, int|null} $span
+     */
+    public function source(string $authored, array $span): ?string
+    {
+        [$start, $end] = $span;
+        if ($start === null || $end === null || $start < 0 || $end > strlen($authored) || $end <= $start) {
+            return null;
+        }
+        $text = str_replace("\r\n", "\n", substr($authored, $start, $end - $start));
+
+        // C2-W-016: a CR at a line end has no writer spelling, even in an authored fallback.
+        return (new BlankCrLines())->endsLine($text) ? null : $text;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param string $source
      * @param \Closure(string, \MarkupCarve\Carve\Ast\Node): ?string $normalize
      */
-    public function collect(WriterState $w, array $group, string $source, Closure $normalize): void
+    public function collect(WriterState $w, array $group, string $source, Closure $normalize): self
     {
         $from = Compare::parseChunk($w, $source);
         $to = Compare::parseChunk($w, implode("\n", $w->lines) . "\n");
         $expected = Node::of(NodeType::Document, $group);
-        foreach ($this->pairs($from, $to, $expected, '') as $path => [$host, $before, $after, $wanted]) {
+        $affected = new AffectedLeaves($w);
+        $leaves = $affected->in($group);
+        foreach ($this->pairs($from, $to, $expected, '') as $path => [$host, $before, $after, $wanted, $target]) {
             // `$source` holds no CR-only first line, but the write still spells it.
             $blank = $host->kind === NodeType::Paragraph ? (new BlankCrLines())->count($wanted) : 0;
             $wanted = array_slice($wanted, 2 * $blank);
-            if ($w->roundState()->groupEqual($wanted, $after) || !$w->roundState()->groupEqual($wanted, $before)) {
+            $written = $w->roundState()->groupEqual($wanted, $after);
+            if (($written && !isset($leaves[spl_object_id($target)])) || !$w->roundState()->groupEqual($wanted, $before)) {
                 continue;
             }
             $start = $before[0]->start;
@@ -72,8 +109,31 @@ final class AuthoredSlots
                     continue;
                 }
             }
-            $this->content[$path] = str_repeat("\r\n", $blank) . $this->terminal($this->trimComments($slice, $before), $last, $host, $path);
+            $content = str_repeat("\r\n", $blank) . $this->terminal($this->trimComments($slice, $before), $last, $host, $path);
+            if ($written) {
+                $this->affected[$path] = $content;
+            } else {
+                $this->content[$path] = $content;
+                $this->failedLeaf = $this->failedLeaf || $affected->isLeaf($target);
+            }
         }
+
+        return $this;
+    }
+
+    /**
+     * C2-W-088: also restores the slots that read back but whose leaf block is affected by the loss. Their escapes come
+     * from the candidate that failed.
+     *
+     * @return bool Whether there are any.
+     */
+    public function takeAffected(): bool
+    {
+        $taken = $this->affected !== [];
+        $this->content += $this->affected;
+        $this->affected = [];
+
+        return $taken;
     }
 
     /**
@@ -203,7 +263,7 @@ final class AuthoredSlots
     }
 
     /**
-     * @return \Generator<string, array{\MarkupCarve\Carve\Writer\Check\Node, Inlines, list<\MarkupCarve\Carve\Writer\Check\Node>, Inlines}>
+     * @return \Generator<string, SlotPair>
      */
     private function pairs(Node $from, ?Node $to, Node $expected, string $path): Generator
     {
@@ -223,7 +283,7 @@ final class AuthoredSlots
             }
             $key = $index === 0 && $from->hasSlot('title') ? '/title' : '/children';
 
-            yield $path . $key => [$from, $before, $lists[$index] ?? [], $wanted[$index]];
+            yield $path . $key => [$from, $before, $lists[$index] ?? [], $wanted[$index], $expected];
         }
         if (!Compare::isInlineParent($expected)) {
             yield from $this->childPairs($from, $to, $expected, $path);
@@ -241,7 +301,7 @@ final class AuthoredSlots
     /**
      * Attribute lines can extend a host's slice across comments already emitted by another group.
      *
-     * @return \Generator<string, array{\MarkupCarve\Carve\Writer\Check\Node, Inlines, list<\MarkupCarve\Carve\Writer\Check\Node>, Inlines}>
+     * @return \Generator<string, SlotPair>
      */
     private function childPairs(Node $from, ?Node $to, Node $expected, string $path): Generator
     {

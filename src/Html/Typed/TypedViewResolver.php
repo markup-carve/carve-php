@@ -56,6 +56,7 @@ use WeakMap;
 final class TypedViewResolver
 {
     use TypedChildren;
+    use UsesOutsideView;
 
     /**
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, int|string|\MarkupCarve\Carve\Html\Typed\TypedReference>

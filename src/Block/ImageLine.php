@@ -7,6 +7,9 @@ namespace MarkupCarve\Carve\Block;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Inline\Content;
+use MarkupCarve\Carve\Inline\ImageNotePasses;
+use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\Scanner;
 use function count;
 use function strlen;
@@ -97,7 +100,9 @@ final class ImageLine
             return false;
         }
         $line = new self($s, $end);
-        $close = $line->bracketClose($pos + 1);
+        // Beside a caret bracket, whether a `%%` is a comment or alt text takes the passes of the inline scan (C2-I-077).
+        $scans = $line->nextOnLine('%%', $pos + 2) < $end && $line->nextOnLine('^', $pos + 2) < $end;
+        $close = $scans ? $line->formedClose($pos) : $line->bracketClose($pos + 1);
         if ($close === self::NONE || $close + 1 >= $end) {
             return false;
         }
@@ -118,6 +123,18 @@ final class ImageLine
         }
 
         return LineShapes::trimEnd($s, $p, $end) === $p;
+    }
+
+    /**
+     * The offset of the `]` of the image that the inline scan forms at `$pos` on the line, or NONE.
+     */
+    private function formedClose(int $pos): int
+    {
+        $content = new Content($this->s, [$pos, $this->end]);
+        [$scanner] = (new ImageNotePasses($content, new InlineContext(), 0, 0))->scan();
+        $close = $scanner->formed[0] ?? null;
+
+        return $close === null ? self::NONE : $content->src($close);
     }
 
     /**
