@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Text as TextNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\UnicodeTables;
@@ -184,7 +186,7 @@ trait TextFormatRules4
         if (self::symbolFollows($value, $i)) {
             return true;
         }
-        if ($i === $own - 1 && $c->extensionNext) {
+        if ($i === $own - 1 && $this->colonMeetsExtension($c->extensionNext)) {
             return true;
         }
         if ($prev === Atom::COLON_CODE && !($i > 0 && ($c->escapedAt[$i - 1] ?? false))) {
@@ -197,6 +199,24 @@ trait TextFormatRules4
         $bracket = $i + 1 + strspn($value, Tables::SIGIL_INLINE_EXTENSION_REST, $i + 2) + 1;
 
         return $bracket >= $own || $c->here < 0 || ($this->extensionCloses($c)[$c->here + $bracket] ?? true);
+    }
+
+    /**
+     * C2-I-129: whether a colon that opens a form takes a backslash before `$next`. The text of a written fallback can
+     * complete `:name[` with what follows it, but behind an escaped colon its own colon would open an extension.
+     */
+    private function colonMeetsExtension(?InlineExtension $next): bool
+    {
+        if ($next === null || $this->read->spellsExtension($next)) {
+            return $next !== null;
+        }
+        foreach ($next->fallback ?? [] as $item) {
+            if (!$this->read->standsBetween($item)) {
+                return !$item instanceof TextNode || preg_match('/^:[A-Za-z_]/', $item->value) !== 1;
+            }
+        }
+
+        return true;
     }
 
     /**

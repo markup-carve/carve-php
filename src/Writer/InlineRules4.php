@@ -655,9 +655,9 @@ trait InlineRules4
         }
         $c->here = $at >= 0 ? $at + $from : -1;
         $c->fragmentFrom = $from;
-        $c->extensionNext = $this->extensionFollows($nodes, $index);
+        $c->extensionNext = $this->extensionBehindColon($nodes, $index);
         $out .= $this->w->text->escapePairs(substr($value, $from), $c, $next, $boundary);
-        $c->extensionNext = false;
+        $c->extensionNext = null;
         $c->fragmentFrom = 0;
 
         return $out;

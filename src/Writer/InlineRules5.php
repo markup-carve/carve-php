@@ -79,7 +79,7 @@ trait InlineRules5
         $this->textValue = $value;
         $following = $nodes[$at + 1] ?? null;
         $c->nextSmart = $following instanceof SmartPunctuation ? $following->source : '';
-        $c->extensionNext = $this->extensionFollows($nodes, $at);
+        $c->extensionNext = $this->extensionBehindColon($nodes, $at);
 
         $label = $this->w->labelEscapes[$c->textPath] ?? [];
         if ($this->w->planMode) {
@@ -100,28 +100,31 @@ trait InlineRules5
         }
 
         $c->nextSmart = '';
-        $c->extensionNext = false;
+        $c->extensionNext = null;
 
         return $prefix . $written;
     }
 
     /**
-     * C2-I-129: whether the text at `$at` ends in a colon before an extension, past braced comments and nodes the writer
-     * spells nothing for. That colon takes a backslash.
+     * C2-I-129: the extension behind the text at `$at`, past braced comments and nodes the writer spells nothing for,
+     * where the text ends in a colon.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      */
-    private function extensionFollows(array $nodes, int $at): bool
+    private function extensionBehindColon(array $nodes, int $at): ?InlineExtension
     {
         if (!str_ends_with($this->read->value($nodes[$at]), Atom::COLON)) {
-            return false;
+            return null;
         }
+        $empty = null;
         do {
             $next = $nodes[++$at] ?? null;
-        } while ($this->isBracedComment($next) || $this->read->writesNothing($next));
+            $empty ??= $next instanceof InlineExtension ? $next : null;
+        } while ($this->read->standsBetween($next));
 
-        return $next instanceof InlineExtension;
+        // Text behind an extension with an empty fallback can complete a form too.
+        return $next instanceof InlineExtension ? $next : $empty;
     }
 
     /**

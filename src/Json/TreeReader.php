@@ -31,6 +31,13 @@ final class TreeReader
     use TreeReaderChecks;
 
     /**
+     * The option that marks the tree as a view a document transform gave.
+     *
+     * @var string
+     */
+    public const RENDER_VIEW = 'renderView';
+
+    /**
      * @var array<string, true>
      */
     private const DOCUMENT_TYPE = ['document' => true];
@@ -472,7 +479,8 @@ final class TreeReader
         self::checkIdentityDeclarations($root, $envelope);
         $declared = self::declarations($root, $envelope, $options);
         $standardTabs = self::hasStandardTabs($declared, $options);
-        if (self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs)) {
+        $renderView = isset($options[self::RENDER_VIEW]);
+        if (self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs, $renderView)) {
             self::checkNodeIds($root, $declared, $envelope ? '/document' : '');
         }
         if (array_key_exists('annotations', $options)) {

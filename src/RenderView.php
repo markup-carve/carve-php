@@ -62,7 +62,7 @@ final class RenderView
             }
         }
 
-        return $this->tree = TreeReader::document($json);
+        return $this->tree = TreeReader::document($json, [TreeReader::RENDER_VIEW => true]);
     }
 
     /**
