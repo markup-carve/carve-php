@@ -38,6 +38,8 @@ trait ScannerFrames
             if ($this->candidateNotes !== null && isset($this->candidateNotes[$ts]) && $this->candidateNotesOpen++ === 0) {
                 $this->passOwn?->start($this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes);
             }
+        } elseif ($kind === self::F_IMAGE) {
+            $this->imageOpeners[] = $ts;
         }
         if ($probes) {
             $this->probesOpen++;
@@ -320,7 +322,7 @@ trait ScannerFrames
 
     /**
      * C2-I-076, C2-I-077: the label runs to the next `]` that no backslash escapes; a line comment in it
-     * leaves it unclosed. Returns the offset of that `]` or -1.
+     * leaves it unclosed, except in the alt text of an image (C2-I-074). Returns the offset of that `]` or -1.
      *
      * @param int $q
      *
@@ -328,22 +330,37 @@ trait ScannerFrames
      */
     private function label(int $q): int
     {
-        [$from, $stop, $result] = $this->labelCache;
+        [$stop, $close] = $this->labelEnd($q, !$this->lineBlock);
+        if ($close < 0 && $stop < $this->n && $this->inImageAlt($q, true)) {
+            [, $close] = $this->labelEnd($q, false);
+        }
+
+        return $close;
+    }
+
+    /**
+     * Where the read of a label stopped, and the `]` there or -1.
+     *
+     * @return array{int, int}
+     */
+    private function labelEnd(int $q, bool $comments): array
+    {
+        [$from, $stop, $close] = $this->labelCache[(int)$comments];
         if ($q > $from && $q <= $stop && $from >= 0) {
-            return $result;
+            return [$stop, $close];
         }
         $t = $this->t;
         $n = $this->n;
         $p = $q;
-        $result = -1;
+        $close = -1;
         while ($p < $n) {
-            $p += strcspn($t, ']\\%', $p);
+            $p += strcspn($t, $comments ? ']\\%' : ']\\', $p);
             if ($p >= $n) {
                 break;
             }
             $c = $t[$p];
             if ($c === ']') {
-                $result = $p;
+                $close = $p;
 
                 break;
             }
@@ -352,13 +369,14 @@ trait ScannerFrames
 
                 continue;
             }
-            if ($p + 1 < $n && $t[$p + 1] === '%' && !$this->lineBlock && Chars::isSpace(Chars::before($t, $p))) {
+            if ($p + 1 < $n && $t[$p + 1] === '%' && Chars::isSpace(Chars::before($t, $p))) {
                 break;
             }
             $p++;
         }
-        $this->labelCache = [$q, min($p, $n), $result];
+        $stop = min($p, $n);
+        $this->labelCache[(int)$comments] = [$q, $stop, $close];
 
-        return $result;
+        return [$stop, $close];
     }
 }

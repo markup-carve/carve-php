@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Carve;
 
 /**
@@ -41,9 +42,21 @@ final class LabelScan
      */
     private ?CommentAsText $text = null;
 
+    private ?CappedPairs $cappedPairs = null;
+
+    /**
+     * @var list<\MarkupCarve\Carve\Ast\Node> The nodes of the content.
+     */
+    private array $below = [];
+
     private readonly int $firstNote;
 
     private readonly int $firstImage;
+
+    /**
+     * The end of the first image with percent signs in its alt.
+     */
+    private int $percentImageEnd = PHP_INT_MAX;
 
     /**
      * The first byte that may open an atom which ends at a comment-only line.
@@ -107,7 +120,7 @@ final class LabelScan
         // No `]` stands behind the last end, so a label there follows it directly or is a footnote label.
         $follows = ($this->source[$last + 1] ?? '') === '['
             || str_contains(substr($this->source, $last + 1, $start - $last - 1), '[^');
-        if (($follows && $this->changesAtoms($start)) || $this->isInImage($start)) {
+        if (($follows && $this->changesAtoms($start)) || $this->isBehindImage($start, $follows)) {
             $inLabel = $this->text()?->isInLabel($start + $this->from, $end + $this->from);
             if ($inLabel !== null) {
                 return $inLabel;
@@ -140,16 +153,23 @@ final class LabelScan
 
     /**
      * C2-I-074: whether an image is open at a comment. Where it closes, the comments in its alt are source, so a label may
-     * also open in one of them.
+     * also open in one of them. The text of this comment may also move the end of an image with percent signs before it.
+     *
+     * @param int $start
+     * @param bool $follows Whether a label may open behind the last `]`.
      */
-    private function isInImage(int $start): bool
+    private function isBehindImage(int $start, bool $follows): bool
     {
         if ($this->content === null || $this->firstImage >= $start) {
             return false;
         }
         $this->readTo($start);
+        if ($this->parsed === null || $this->parsed->isImageOpen()) {
+            return $this->parsed !== null;
+        }
 
-        return $this->parsed?->isImageOpen() ?? false;
+        return $follows && ($this->parsed->hasImageHeldComment() || $this->percentImageEnd <= $start)
+            && !$this->cappedPairs()->countsShortcuts;
     }
 
     private function text(): ?CommentAsText
@@ -208,6 +228,9 @@ final class LabelScan
         if ($text[$last + 1] !== '[' || in_array($text[$last + 2] ?? '', ['@', '^'], true)) {
             return false;
         }
+        if (!$this->isPairEnd($last)) {
+            return false;
+        }
         $pairInNote = $this->inNote?->pairEnd() === $last;
         if ($this->isHeld(CaretReading::InNote, $marks[0], $pairInNote, $comment, $end)) {
             return $pairInNote;
@@ -219,6 +242,19 @@ final class LabelScan
         // C2-I-089: a note that closes only because a caret pair in it opens is text, and the caret pairs are ordinary.
         return $pairInNote && (($this->parsed?->lastNoteEnd() === $last && $this->inNote->lastNoteEnd() !== $last)
             || $this->isHeld(CaretReading::Labels, $marks[1], false, $comment, $end));
+    }
+
+    /**
+     * C2-I-118: an opener past the depth cap is text, so the `]` behind it may close no pair.
+     */
+    private function isPairEnd(int $at): bool
+    {
+        return $this->cappedPairs()->mayEndAt($at + $this->from);
+    }
+
+    private function cappedPairs(): CappedPairs
+    {
+        return $this->cappedPairs ??= new CappedPairs($this->document, $this->lines ?? [$this->from, $this->to], $this->below);
     }
 
     /**
@@ -238,6 +274,14 @@ final class LabelScan
     private function read(): BracketText
     {
         $nodes = $this->content === null ? $this->nodes : (new BracketNode($this->content))->below();
+        $this->below = $nodes;
+        foreach ($nodes as $node) {
+            if ($node instanceof Image && str_contains($node->alt ?? '', '%%')) {
+                $this->percentImageEnd = (Support::bounds($node)[1] ?? PHP_INT_MAX) - $this->from;
+
+                break;
+            }
+        }
         $part = new BracketText($this->document, $this->from, $this->to, $nodes);
         $this->parsed = new OpenBrackets($part, CaretReading::Parsed);
         if (str_contains($part->text, '^[')) {

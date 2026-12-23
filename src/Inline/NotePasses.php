@@ -19,7 +19,7 @@ final class NotePasses
      *
      * @var int
      */
-    private const MAX_PASSES = 8;
+    public const MAX_PASSES = 8;
 
     /**
      * Candidate notes by caret offset, with their close, or -1 while one has not closed yet.
@@ -48,11 +48,14 @@ final class NotePasses
     public ?array $images = null;
 
     /**
-     * The images the last pass read with.
-     *
-     * @var array<int, true>|null
+     * How the last pass read a `%%` behind an open image.
      */
-    public ?array $lastImages = null;
+    public ?AltReading $lastAlts;
+
+    /**
+     * Whether a pass met a `%%` behind an open image.
+     */
+    public bool $percentSeen = false;
 
     /**
      * The candidates the last pass read with.
@@ -74,6 +77,7 @@ final class NotePasses
      * @param int $depth
      * @param int $mode
      * @param \MarkupCarve\Carve\Inline\Scanner $open The scan with every caret pair open, the first pass.
+     * @param \MarkupCarve\Carve\Inline\AltReading|null $alts Null where the content holds no `%%`.
      * @param bool $percentInImage Whether an earlier scan read a `%%` as alt source before the images were known.
      */
     public function __construct(
@@ -82,9 +86,12 @@ final class NotePasses
         private readonly int $depth,
         private readonly int $mode,
         Scanner $open,
-        private bool $percentInImage,
+        private readonly ?AltReading $alts,
+        private bool $percentInImage = false,
     ) {
         $this->candidates = $open->noteStates;
+        $this->lastAlts = $alts;
+        $this->percentSeen = $open->altPercents !== null;
         $this->narrowImages($open);
     }
 
@@ -97,10 +104,11 @@ final class NotePasses
         for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
             $this->lastCandidates = $this->candidates;
             $this->lastTextNotes = $this->textNotes;
-            $this->lastImages = $this->images;
-            $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $this->images))
+            $this->lastAlts = $this->alts();
+            $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $this->alts()))
                 ->withCandidates($this->candidates, $this->textNotes);
             $probe->scan();
+            $this->percentSeen = $this->percentSeen || $probe->altPercents !== null;
             $images = $this->narrowImages($probe);
             $notes = $this->narrow($probe->noteStates, $images ? [] : $probe->swallowedOpen);
             if ((!$notes && !$images) || ($pass + 1 < self::MAX_PASSES && $this->nextPassIdle())) {
@@ -111,6 +119,11 @@ final class NotePasses
         }
 
         return $this;
+    }
+
+    public function alts(): ?AltReading
+    {
+        return $this->images === null ? $this->alts : ($this->alts ?? new AltReading())->narrowed($this->images);
     }
 
     /**
@@ -132,12 +145,12 @@ final class NotePasses
      */
     private function narrowImages(Scanner $pass): bool
     {
-        $this->percentInImage = $this->percentInImage || $pass->percentInImage;
+        $this->percentInImage = $this->percentInImage || $pass->altPercents?->undecided === true;
         if (!$this->percentInImage) {
             return false;
         }
         if ($this->images === null) {
-            $this->images = $pass->formed;
+            $this->images = array_fill_keys(array_keys($pass->formed), true);
 
             return true;
         }

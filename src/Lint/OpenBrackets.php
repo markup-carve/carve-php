@@ -71,6 +71,21 @@ final class OpenBrackets
      */
     private int $openImages = 0;
 
+    /**
+     * The start of the outermost of them.
+     */
+    private int $imageStart = 0;
+
+    /**
+     * Whether a line comment stood between an image opener and the `]` that closed it.
+     */
+    private bool $imageHeldComment = false;
+
+    /**
+     * How many line comments ended before the last image that closed.
+     */
+    private int $commentsRead = 0;
+
     private int $at = 0;
 
     private int $lineEnd = 0;
@@ -185,6 +200,11 @@ final class OpenBrackets
         return $this->openImages > 0;
     }
 
+    public function hasImageHeldComment(): bool
+    {
+        return $this->imageHeldComment;
+    }
+
     public function depth(): int
     {
         return $this->depth;
@@ -222,12 +242,25 @@ final class OpenBrackets
             array_pop($this->openNotes);
             $this->lastNoteEnd = $at;
         } elseif ($kind === BracketKind::Image) {
-            $this->openImages--;
+            $this->closeImage($at);
         }
         $caret = $kind === BracketKind::Note || $kind === BracketKind::Held;
         if ($kind === BracketKind::Pair || $kind === BracketKind::Image || ($caret && $this->reading === CaretReading::InNote)) {
             $this->pairEnd = $at;
         }
+    }
+
+    private function closeImage(int $at): void
+    {
+        if (--$this->openImages > 0) {
+            return;
+        }
+        $ends = $this->part->commentEnds;
+        while (isset($ends[$this->commentsRead]) && $ends[$this->commentsRead] <= $at) {
+            $this->commentsRead++;
+        }
+        $this->imageHeldComment = $this->imageHeldComment
+            || ($this->commentsRead > 0 && $ends[$this->commentsRead - 1] > $this->imageStart);
     }
 
     /**
@@ -252,7 +285,9 @@ final class OpenBrackets
             }
         } elseif ($kind === BracketKind::Pair && $this->markBefore($at) === '!') {
             $kind = BracketKind::Image;
-            $this->openImages++;
+            if ($this->openImages++ === 0) {
+                $this->imageStart = $at;
+            }
         }
         $this->open[$this->depth++] = $kind->value;
 

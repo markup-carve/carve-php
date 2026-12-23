@@ -417,6 +417,7 @@ final class LabelCommentsTest extends TestCase
         yield 'closers' => ['^[hi] ' . str_repeat(']', 200000)];
         yield 'closers in a code span and a label that wraps' => ['`' . str_repeat(']', 550000) . "` ^[a [^k %% b] [q][a\nz]]\n\n"];
         yield 'note openers' => ['^[hi] ' . str_repeat('^[', 200000)];
+        yield 'image openers' => ['^[hi] ' . str_repeat('![', 1000000)];
     }
 
     public function testALongCommentStaysInMemory(): void
@@ -451,5 +452,40 @@ final class LabelCommentsTest extends TestCase
             self::assertInstanceOf(PreparedLint::class, $restored);
             self::assertEquals(Carve::lint($prepared), Carve::lint($restored), $source);
         }
+    }
+
+    /**
+     * C2-I-118: with 200 marks open the bracket in front of the label is text (#7698).
+     */
+    public function testADepthCapLeavesNoLabel(): void
+    {
+        $open = str_repeat('*a ', 200);
+        $this->assertSame([], self::offsets($open . '[x][k %% b]'));
+        $this->assertSame([], self::offsets($open . "[x][k\nz %% b]"));
+        $this->assertSame([], self::offsets('> ' . $open . "[x][k\n> z %% b]"));
+        $this->assertSame([602], self::offsets(str_repeat('*a ', 199) . '[x][k %% b]'));
+        $this->assertSame([607], self::offsets($open . 'b*[x][k %% b]'));
+        // A footnote reference is no opener, and the `]` closes the last bracket that opened.
+        $this->assertSame([603], self::offsets($open . '[^k %% b]'));
+        $this->assertSame([205], self::offsets(str_repeat('[', 200) . '[x][k %% b]'));
+        // A defined shortcut takes its mark off the stack.
+        $this->assertCount(1, self::offsets('[*a] ' . str_repeat('*a ', 199) . "[x][k %% b]\n\n[*a]: /abc"));
+        // Many comments are not read again one by one.
+        $this->assertSame([], self::offsets($open . str_repeat("[x][k %% b]\n", 1000)));
+        $this->assertCount(1000, self::offsets(str_repeat("[x\ny][k %% b]\n", 1000)));
+    }
+
+    public function testALabelMayOpenBehindACommentThatTurnsIntoAlt(): void
+    {
+        $this->assertSame([14], self::offsets("![a %% [\n] ][k %% b]"));
+        $this->assertSame([10], self::offsets("![[] %%][\n%%]"));
+        $this->assertSame([17], self::offsets("x ![ %% [\n](u)][k %% b]"));
+        // Comments behind a closed image leave the second reads to the ones that need them.
+        $before = '![i](u) ' . str_repeat('a', 900) . "\n" . str_repeat("blah %% ]\n", 4);
+        $this->assertSame([strlen($before) + 10], self::offsets($before . "![[] %%][\n%%]"));
+        $before = '![i](u) ' . str_repeat('a', 900) . "\n" . str_repeat("[x][k %% ]\n", 4);
+        $this->assertContains(strlen($before) + 10, self::offsets($before . "![[] %%][\n%%]"));
+        $this->assertSame([619], self::offsets('![i %% ](u) [*a] ' . str_repeat('*a ', 199) . "[x][k %% b]\n\n[*a]: /abc"));
+        $this->assertSame([], self::offsets("![ %%`\n]`x`][ %%]\n[`"));
     }
 }

@@ -315,7 +315,7 @@ trait ScannerConstructs
         if ($prev !== -1 && $prev !== 0x0A && !Chars::isSpace($prev)) {
             return -1;
         }
-        if ($this->inImageAlt()) {
+        if ($this->inImageAlt($i)) {
             return -1;
         }
         $start = $i;
@@ -343,57 +343,36 @@ trait ScannerConstructs
     /**
      * C2-I-074, C2-I-024: an image's alt is source text, but an opener that forms no image leaves `%%` a comment.
      *
-     * @return bool
+     * @param int $at The offset of the `%%`, or of the label that holds it.
+     * @param bool $inLabel
      */
-    private function inImageAlt(): bool
+    private function inImageAlt(int $at, bool $inLabel = false): bool
     {
-        for ($k = count($this->frames) - 1; $k >= 0; $k--) {
-            $frame = $this->frames[$k];
-            if ($frame[0] !== self::F_IMAGE) {
-                continue;
-            }
-            if ($this->formedImages === null) {
-                $this->percentInImage = true;
-                $starts = [];
-                for (; $k >= 0; $k--) {
-                    if ($this->frames[$k][0] === self::F_IMAGE) {
-                        $starts[] = $this->frames[$k][2];
-                    }
-                }
-                $this->percentImages[] = $starts;
-
-                return true;
-            }
-            if (isset($this->formedImages[$frame[2]])) {
-                return true;
+        $images = [];
+        foreach ($this->frames as $frame) {
+            if ($frame[0] === self::F_IMAGE) {
+                $images[] = $frame[2];
             }
         }
 
-        return false;
+        if ($images === [] || $at >= $this->lastImageClose()) {
+            return false;
+        }
+        $this->altPercents ??= new AltPercents($this->alts ?? new AltReading());
+
+        return $this->altPercents->keep($images, $at, $inLabel);
     }
 
     /**
-     * Whether a `%%` the first scan read as alt source stands in no image that formed, so a scan that knows the formed
-     * images reads it otherwise.
-     *
-     * @return bool
+     * The last `]` that may close an image, or -1: one with a tail or a label, and any where a shortcut may form.
      */
-    public function percentOutsideFormed(): bool
+    private function lastImageClose(): int
     {
-        foreach ($this->percentImages as $starts) {
-            $inside = false;
-            foreach ($starts as $start) {
-                if (isset($this->formed[$start])) {
-                    $inside = true;
-
-                    break;
-                }
-            }
-            if (!$inside) {
-                return true;
-            }
+        if ($this->lastImageClose === null) {
+            $ends = $this->ctx->linkKeys === [] ? ['](', ']['] : [']'];
+            $this->lastImageClose = max(-1, ...array_map(fn (string $end): int => (int)(strrpos($this->t, $end) ?: -1), $ends));
         }
 
-        return false;
+        return $this->lastImageClose;
     }
 }
