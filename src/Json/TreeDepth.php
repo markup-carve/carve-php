@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use stdClass;
 use function is_array;
 use function is_string;
@@ -82,6 +85,120 @@ final class TreeDepth
         'resources' => true,
         'extensions' => true,
     ];
+
+    /**
+     * Depths of inline parents beyond a single content, grouped by the fields the parent retains.
+     *
+     * @var array<string, list<int>>
+     */
+    private array $needed = [];
+
+    /**
+     * Intern each sequence of inline parents through the content boundary. The reader and the
+     * original walk both visit a parent before its descendants, independently of sibling order.
+     *
+     * @var array<string, int>
+     */
+    private array $prefixes = [];
+
+    /**
+     * @var array<int, int> Prefix id at each open inline level.
+     */
+    private array $ancestry = [0];
+
+    public function __construct(private readonly Document|Node|null $view = null)
+    {
+    }
+
+    /**
+     * C2-N-093, C2-X-054: only a view can already contain parents deeper than a single inline content.
+     */
+    public function admits(int $level, stdClass $node): bool
+    {
+        if ($this->view === null) {
+            return $level <= Tables::INLINE_DEPTH;
+        }
+        if ($level > 0 && isset($node->children)) {
+            $key = $this->parentKey($node, $level);
+            if ($key !== null) {
+                $this->needed[$key][] = $level;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Compare deepest first. Each retained parent may move up when a wrapper disappears, but cannot
+     * account for two parents or move deeper. Inserting a preceding block does not affect the match.
+     */
+    public function retained(): bool
+    {
+        if ($this->needed === [] || $this->view === null) {
+            return true;
+        }
+        $original = $this->originalLevels($this->view);
+        foreach ($this->needed as $key => $levels) {
+            $before = $original[$key] ?? [];
+            rsort($before);
+            rsort($levels);
+            foreach ($levels as $i => $level) {
+                if ($level > ($before[$i] ?? 0)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Match the parent itself, not the text of its children or the derived props a transform edits.
+     * Beyond the boundary a wrapper can disappear, so compare those parents by depth within their
+     * original chain of enclosing inline nodes.
+     */
+    private function parentKey(stdClass $node, int $level): ?string
+    {
+        $prefix = $this->ancestry[min($level - 1, Tables::INLINE_DEPTH)];
+        $key = $prefix . ':' . TreeEncoder::canonical([$node->type, $node->attrs ?? null, $node->name ?? null]);
+        if ($level > Tables::INLINE_DEPTH) {
+            return $key;
+        }
+        $this->ancestry[$level] = $this->prefixes[$key] ??= count($this->prefixes) + 1;
+
+        return null;
+    }
+
+    /**
+     * @return array<string, list<int>>
+     */
+    private function originalLevels(Document|Node $view): array
+    {
+        $json = $view instanceof Document
+            ? TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($view))
+            : TreeEncoder::json($view, null);
+        $root = json_decode($json, false, TreeReader::JSON_DEPTH, JSON_THROW_ON_ERROR);
+        assert($root instanceof stdClass);
+        $pending = [[get_object_vars($root), 0]];
+        $levels = [];
+        while ($pending !== []) {
+            [$node, $level] = array_pop($pending);
+            $type = $node['type'] ?? null;
+            if (!is_string($type) || !isset(self::INLINE[$type])) {
+                $level = 0;
+            } elseif (isset($node['children'])) {
+                $key = $this->parentKey((object)$node, ++$level);
+                if ($key !== null) {
+                    $levels[$key][] = $level;
+                }
+            }
+            foreach (self::arrayNodes($node) as $child) {
+                $pending[] = [$child, $level];
+            }
+        }
+
+        return $levels;
+    }
 
     /**
      * Whether a tree in array form is deeper than `TreeReader::read()` takes, counted as it counts, without encoding or

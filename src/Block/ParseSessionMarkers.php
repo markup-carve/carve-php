@@ -327,7 +327,7 @@ trait ParseSessionMarkers
         $item->contentCol = ($m->task === null ? $col : $boxCol) - $this->base;
         $this->i = $content;
         $this->col = $col;
-        if ($content < $this->le && $this->source[$content] === '+' && $this->markerPlus($content)) {
+        if ($content < $this->le && $this->source[$content] === '+' && $this->markerPlus($content, $m)) {
             return;
         }
         $this->openLine(count($this->stack) - 1, $content, $this->col);
