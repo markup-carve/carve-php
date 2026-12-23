@@ -27,12 +27,34 @@ final class AffectedLeaves
     }
 
     /**
+     * C2-W-088: a leaf block whose authored source can stand in for its spelling.
+     */
+    public function isLeaf(Node $block): bool
+    {
+        return isset(self::AUTHORED_LEAVES[$block->type]);
+    }
+
+    /**
      * Whether a leaf block of `group` holds a lost node or stands below one.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
     public function any(array $group): bool
     {
+        return $this->in($group, true) !== [];
+    }
+
+    /**
+     * The leaf blocks of `group` that hold a lost node or stand below one, by object id.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $one Whether the first one is enough.
+     *
+     * @return array<int, true>
+     */
+    public function in(array $group, bool $one = false): array
+    {
+        $found = [];
         $pending = [];
         foreach (array_reverse($group) as $node) {
             $pending[] = [$node, false];
@@ -40,9 +62,12 @@ final class AffectedLeaves
         while (($item = array_pop($pending)) !== null) {
             [$node, $below] = $item;
             $inside = $below || $this->w->isLost($node);
-            if (isset(self::AUTHORED_LEAVES[$node->type])) {
+            if ($this->isLeaf($node)) {
                 if ($inside || $this->holdsLoss($node)) {
-                    return true;
+                    $found[spl_object_id($node)] = true;
+                    if ($one) {
+                        break;
+                    }
                 }
 
                 continue;
@@ -52,7 +77,7 @@ final class AffectedLeaves
             }
         }
 
-        return false;
+        return $found;
     }
 
     private function holdsLoss(Node $block): bool

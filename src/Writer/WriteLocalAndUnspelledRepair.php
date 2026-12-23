@@ -487,11 +487,13 @@ trait WriteLocalAndUnspelledRepair
 
             return null;
         }
-        $early = $authored !== null && (new AffectedLeaves($w))->any($group);
+        $text = $authored === null ? null : (new AuthoredSlots())->source($authored, $span);
+        $early = $text !== null
+            && ((new AffectedLeaves($w))->any($group)
+                || (new AuthoredSlots())->collect($w, $group, $text, $this->authoredContent(...))->failedLeaf);
         // Where a sign needs a backslash that no parse reports, a loss-free authored spelling comes first (CC-8484).
-        $signs = $authored !== null && $w->rescuesSigns();
-        $lines = $early || $signs
-            ? $this->recoverGroup($w, $group, $first, $authored, $span, slotsOnly: !$early) : null;
+        $signs = $text !== null && $w->rescuesSigns();
+        $lines = $early || $signs ? $this->recoverGroup($w, $group, $first, $text, slotsOnly: !$early) : null;
         if ($lines !== null) {
             $w->deferredRescue = null;
 
@@ -501,8 +503,8 @@ trait WriteLocalAndUnspelledRepair
             $w->lossLog = [];
             $w->lost = [];
             $w->lostKeys = [];
-        } elseif (!$early && !$signs && $authored !== null) {
-            return $this->recoverGroup($w, $group, $first, $authored, $span, slotsOnly: true);
+        } elseif (!$early && !$signs && $text !== null) {
+            return $this->recoverGroup($w, $group, $first, $text, slotsOnly: true);
         }
 
         return null;
@@ -515,25 +517,14 @@ trait WriteLocalAndUnspelledRepair
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
-     * @param string $authored
-     * @param array{int|null, int|null} $span
+     * @param string $text The authored source of the group's blocks.
      * @param bool $slotsOnly Keep whole-group fallback limited to the original block leaves.
      *
      * @return list<string>|null
      */
-    private function recoverGroup(WriterState $w, array $group, bool $first, string $authored, array $span, bool $slotsOnly = false): ?array
+    private function recoverGroup(WriterState $w, array $group, bool $first, string $text, bool $slotsOnly = false): ?array
     {
-        [$start, $end] = $span;
-        if ($start === null || $end === null || $start < 0 || $end > strlen($authored) || $end <= $start) {
-            return null;
-        }
-        $text = str_replace("\r\n", "\n", substr($authored, $start, $end - $start));
-        // C2-W-016: a CR at a line end has no writer spelling, even in an authored fallback.
-        if ((new BlankCrLines())->endsLine($text)) {
-            return null;
-        }
-        $slots = new AuthoredSlots();
-        $slots->collect($w, $group, $text, $this->authoredContent(...));
+        $slots = (new AuthoredSlots())->collect($w, $group, $text, $this->authoredContent(...));
         if ($slots->content !== []) {
             $lines = $w->passes()->recoveredLines($group, $first, $slots);
             if ($lines !== null) {
