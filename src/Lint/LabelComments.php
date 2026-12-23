@@ -101,13 +101,11 @@ final class LabelComments
      * @param string $source
      * @param array<\MarkupCarve\Carve\Lint\Line> $lines
      * @param string|null $definitions The source of the `PercentDefinitions`.
-     * @param \MarkupCarve\Carve\Lint\Layout $layout
      */
     public function __construct(
         private readonly string $source,
         private readonly array $lines,
         private readonly ?string $definitions,
-        private readonly Layout $layout,
     ) {
         if (!str_contains($source, '%%') || !str_contains($source, '[')) {
             return;
@@ -222,7 +220,7 @@ final class LabelComments
         if ($text === null || $lineStart <= $text) {
             return false;
         }
-        $this->indent ??= new LabelIndent($this->source, $this->layout, $text);
+        $this->indent ??= new LabelIndent($this->source, $text);
 
         return $this->indent->endsAt($lineStart);
     }

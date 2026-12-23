@@ -40,14 +40,28 @@ final readonly class PercentDefinitions
             if (!$node instanceof LinkReferenceDefinition || !str_contains($node->key, '%%')) {
                 continue;
             }
-            if (strlen($definitions) + strlen($node->key) > self::LONGEST) {
+            // Longer keys are not copied. The rest of a definition may hold percent signs of its own, so only the key counts.
+            if (strlen($node->key) > self::LONGEST) {
                 return null;
             }
-            // The rest of the definition may hold percent signs of its own. A letter would be one less for the comment.
-            // The spaces keep a caret or an at-sign from making another definition and a backslash from hiding the bracket.
-            $definitions .= (in_array($node->key[0], ['^', '@'], true) ? '[ ' : '[') . $node->key . " ]: /\n";
+            $definition = $this->definition($node->key);
+            if (strlen($definitions) + strlen($definition) > self::LONGEST) {
+                return null;
+            }
+            $definitions .= $definition . "\n";
         }
 
         return $definitions;
+    }
+
+    /**
+     * A definition of a key. A space keeps a caret or an at-sign from making another definition and a backslash from hiding
+     * the bracket.
+     */
+    private function definition(string $key): string
+    {
+        $start = in_array($key[0], ['^', '@'], true) ? '[ ' : '[';
+
+        return $start . $key . (Support::escaped($key, strlen($key)) ? ' ]: /' : ']: /');
     }
 }

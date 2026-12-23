@@ -11,27 +11,38 @@ namespace MarkupCarve\Carve\Lint;
  */
 final readonly class LabelIndent
 {
+    /**
+     * The quote marks, item markers, task boxes and footnote keys that may stand before the marker. Behind any other
+     * prefix the column is not known.
+     *
+     * @var string
+     */
+    private const PREFIX = '/^(?:[ \t]*+(?:>|[-*:]|[0-9]+[.)]|\[[ -~]\]|\[\^[^\]\\\\\x80-\xFF]*+\]:))*+[ \t]*+[=#^:]++[ \t]*+\z/';
+
+    /**
+     * The open quotes, or -1 where the column is not known.
+     */
     private int $quotes;
 
-    private int $column;
+    /**
+     * What stands between the last quote mark and the marker.
+     */
+    private string $indent;
 
     /**
      * @param string $source
-     * @param \MarkupCarve\Carve\Lint\Layout $layout
      * @param int $text Where the text behind the marker starts.
      */
-    public function __construct(private string $source, private Layout $layout, int $text)
+    public function __construct(private string $source, int $text)
     {
         $feed = strrpos($source, "\n", $text - strlen($source) - 1);
         $line = $feed === false ? 0 : $feed + 1;
-        // A `>` in the key of a footnote is no quote mark.
-        $before = preg_replace_callback(
-            '/\[[^\]]*\]:/',
-            static fn (array $key): string => str_repeat('x', strlen($key[0])),
-            substr($source, $line, $text - $line),
-        ) ?? '';
-        $this->quotes = substr_count($before, '>');
-        $this->column = $this->columnBehind($line, rtrim(rtrim($before, " \t"), '=#^:'));
+        $before = substr($source, $line, $text - $line);
+        $isKnown = preg_match(self::PREFIX, $before) === 1;
+        // A `>` in a task box or a key is no quote mark.
+        $marks = $isKnown ? (preg_replace('/>(?=[^\[\]]*+\])/', 'x', $before) ?? '') : '';
+        $this->quotes = $isKnown ? substr_count($marks, '>') : -1;
+        $this->indent = $this->behindQuotes(rtrim(rtrim($marks, " \t"), '=#^:'));
     }
 
     /**
@@ -45,18 +56,20 @@ final readonly class LabelIndent
         if (substr($this->source, $line + strlen($before), 2) !== '%%' || $quotes > $this->quotes) {
             return false;
         }
+        $indent = $this->behindQuotes($before);
+        if ($quotes < $this->quotes || str_starts_with($this->indent, $indent)) {
+            return true;
+        }
 
-        return $quotes < $this->quotes || $this->columnBehind($line, $before) <= $this->column;
+        // A tab is one to four columns wide.
+        return strlen(str_replace("\t", '    ', $indent)) <= strlen($this->indent);
     }
 
     /**
-     * The column behind the start of a line, counted from the content of its last quote mark.
+     * What stands behind the last quote mark and its space.
      */
-    private function columnBehind(int $line, string $before): int
+    private function behindQuotes(string $before): string
     {
-        $quote = strrpos($before, '>');
-        $origin = $quote === false ? 0 : $this->layout->columnOf($line + $quote + 1, 0) + 1;
-
-        return $this->layout->columnOf($line + strlen($before), 0) - $origin;
+        return preg_replace('/^.*> ?/', '', $before) ?? '';
     }
 }
