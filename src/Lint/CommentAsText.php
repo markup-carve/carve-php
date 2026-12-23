@@ -51,6 +51,8 @@ final class CommentAsText
      */
     private readonly int $contentStart;
 
+    private readonly int $firstNote;
+
     private readonly bool $allowed;
 
     private readonly int $shift;
@@ -75,6 +77,7 @@ final class CommentAsText
         $this->contentStart = $inCell ? 0 : $from - $start;
         $this->shift = $start - strlen($before);
         $this->ends = new LabelEnds($this->source);
+        $this->firstNote = strpos($this->source, '^[') ?: 0;
         $this->allowed = $this->source !== '' && !$this->hasImageBeforePercents() && $this->fits($this->comments($content));
     }
 
@@ -87,7 +90,7 @@ final class CommentAsText
     public function isInLabel(int $start, int $end): ?bool
     {
         $start -= $this->shift;
-        if (!$this->allowed || !$this->fits($this->parses + 1) || $this->fillsLine($start)) {
+        if (!$this->allowed || $start < $this->firstNote || !$this->fits($this->parses + 1) || $this->fillsLine($start)) {
             return null;
         }
         $this->parses++;
