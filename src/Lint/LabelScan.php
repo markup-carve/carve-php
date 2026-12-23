@@ -37,8 +37,8 @@ final class LabelScan
     private ?OpenBrackets $labels = null;
 
     /**
-     * The exact answer, where the content holds a `^[` whose note depends on the text of the comment; the brackets answer
-     * where it cannot.
+     * The exact answer, where the content holds a `^[` or `![` whose note or image depends on the text of the comment; the
+     * brackets answer where it cannot.
      */
     private readonly ?CommentAsText $text;
 
@@ -60,6 +60,7 @@ final class LabelScan
      * @param int $to
      * @param \MarkupCarve\Carve\Ast\Node|null $content The node that holds the bytes, null for a part of a line.
      * @param list<\MarkupCarve\Carve\Ast\Node> $nodes The nodes of a part of a line, in tree order.
+     * @param string $definitions The link definitions of the document whose key holds percent signs.
      */
     public function __construct(
         private readonly string $document,
@@ -67,11 +68,12 @@ final class LabelScan
         private readonly int $to,
         private readonly ?Node $content,
         private readonly array $nodes = [],
+        string $definitions = '',
     ) {
         $this->source = substr($document, $from, $to - $from);
         $this->ends = new LabelEnds($this->source);
-        $this->text = $content !== null && str_contains($this->source, '^[')
-            ? new CommentAsText($document, $from, $to, $content)
+        $this->text = $content !== null && (str_contains($this->source, '^[') || str_contains($this->source, '!['))
+            ? new CommentAsText($document, $from, $to, $content, $definitions)
             : null;
     }
 

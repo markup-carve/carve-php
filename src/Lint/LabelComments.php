@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Lint;
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Value\Position;
 
@@ -81,9 +83,13 @@ final class LabelComments
     /**
      * @param string $source
      * @param array<\MarkupCarve\Carve\Lint\Line> $lines
+     * @param string $definitions The result of `definitions()`.
      */
-    public function __construct(private readonly string $source, private readonly array $lines)
-    {
+    public function __construct(
+        private readonly string $source,
+        private readonly array $lines,
+        private readonly string $definitions,
+    ) {
         if (!str_contains($source, '%%') || !str_contains($source, '[')) {
             return;
         }
@@ -92,6 +98,25 @@ final class LabelComments
                 $this->candidates[$line->number] = true;
             }
         }
+    }
+
+    /**
+     * C2-I-074: the source of the link definitions whose key holds percent signs, one on each line.
+     */
+    public static function definitions(Document $document, string $source): string
+    {
+        if (!str_contains($source, '%%') || !str_contains($source, '![') || !str_contains($source, ']:')) {
+            return '';
+        }
+        $definitions = '';
+        foreach ($document->children as $node) {
+            $bounds = $node instanceof LinkReferenceDefinition && str_contains($node->key, '%%') ? Support::bounds($node) : null;
+            if ($bounds !== null) {
+                $definitions .= substr($source, $bounds[0], $bounds[1] - $bounds[0]) . "\n";
+            }
+        }
+
+        return $definitions;
     }
 
     public function possible(): bool
@@ -157,7 +182,13 @@ final class LabelComments
             return false;
         }
         if ($this->content !== null && !$split && $this->contentStart <= $start && $start < $this->contentEnd) {
-            $this->scan ??= new LabelScan($this->source, $this->contentStart, $this->contentEnd, $this->content);
+            $this->scan ??= new LabelScan(
+                $this->source,
+                $this->contentStart,
+                $this->contentEnd,
+                $this->content,
+                definitions: $this->definitions,
+            );
 
             return $this->scan->interrupts($start, $comment->endOffset);
         }
