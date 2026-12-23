@@ -164,16 +164,21 @@ final class CoreSources
     {
         foreach ($nodes as $at => $node) {
             if ($this->read->isCoreSource($node)) {
-                $nodes[$at] = $this->read->without($node, 'source', 'fallback');
+                $nodes[$at] = $this->read->without($node, 'source', 'fallback', 'version');
             }
         }
 
         return $nodes;
     }
 
+    /**
+     * The `version` of the core node lists the kinds of the supplied node and below it, which its body need not hold
+     * (`NodeRead::suppliedKinds()`).
+     */
     private function core(Node $node): Node
     {
-        if (!$node instanceof InlineExtension && !$node instanceof BlockExtension) {
+        // The rewriter enters the content of a core node too, which is read already.
+        if ((!$node instanceof InlineExtension && !$node instanceof BlockExtension) || $this->read->isCoreSource($node)) {
             return $node;
         }
         $text = $node instanceof InlineExtension && !$this->isRegistered($node) ? $this->read->inlineSourceText($node) : null;
@@ -191,9 +196,26 @@ final class CoreSources
             segments: $node->segments,
             dir: $node->dir,
             lang: $node->lang,
+            version: implode(' ', array_keys($this->kinds($node))),
             source: $node->source,
             id: $node->id,
         );
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<string, true> $kinds
+     *
+     * @return array<string, true> `$kinds` with those of `$node` and of each node below it.
+     */
+    private function kinds(Node $node, array $kinds = []): array
+    {
+        $kinds[$node->type()->value] = true;
+        foreach ($this->read->childList($node) as $child) {
+            $kinds = $this->kinds($child, $kinds);
+        }
+
+        return $kinds;
     }
 
     /**

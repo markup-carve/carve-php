@@ -454,11 +454,13 @@ final class Node
     }
 
     /**
-     * `NodeRead::hasRecordedBody()`; `field()` leaves the source record out.
+     * `NodeRead::suppliedKinds()`; `field()` leaves the source record out.
+     *
+     * @return list<string>|null
      */
-    public function hasRecordedBody(): bool
+    public function suppliedKinds(): ?array
     {
-        return (self::$reader ??= new NodeRead())->hasRecordedBody($this->read);
+        return (self::$reader ??= new NodeRead())->suppliedKinds($this->read);
     }
 
     /**

@@ -443,8 +443,10 @@ final class Extensions
         $attrs = $own instanceof Attrs ? clone $own : new Attrs();
         $attrs->classes = ['ext-' . PlainText::str($node->f['name'] ?? ''), ...$attrs->classes];
         $span->f['attrs'] = $attrs;
-        if (isset($node->f['lang'])) {
-            $span->f['lang'] = $node->f['lang'];
+        foreach (['lang', 'dir'] as $field) {
+            if (isset($node->f[$field])) {
+                $span->f[$field] = $node->f[$field];
+            }
         }
         $span->start = $node->start;
         $span->end = $node->end;

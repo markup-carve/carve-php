@@ -26,7 +26,7 @@ final class FieldLossScan
      *
      * @var array<string, array<string>>
      */
-    private const UNSPELLED_FIELDS = [
+    public const UNSPELLED_FIELDS = [
         'caption' => ['attrs', 'lang'],
         'definition_term' => ['attrs', 'lang'],
         'definition_description' => ['attrs', 'lang'],

@@ -9,7 +9,9 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
@@ -48,15 +50,33 @@ final class OmittedNodes
     }
 
     /**
-     * An attribute block of such an extension stands behind its fallback, and the write reports the losses in its slots,
+     * An attribute block of such an extension stands behind its fallback, and the write reports the fields of its slots,
      * so one with either stays.
      */
     private function isWrittenAsFallback(Node $node): bool
     {
         return ($node instanceof InlineExtension ? !$this->read->spellsExtension($node)
             : $node instanceof BlockExtension && $node->source === null)
-            && $node->slots === null
-            && !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS);
+            && !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS)
+            && ($node->slots === null || !$this->hasReportedField($node));
+    }
+
+    /**
+     * Whether the write reports a field of a node in the extension: one that `FieldLossScan` finds, or a reference whose
+     * `href` may differ from its definition.
+     */
+    private function hasReportedField(BlockExtension|InlineExtension $node): bool
+    {
+        foreach ((new NodeWalker($this->read->with($node, ['fallback' => []])))->all() as $at => $inner) {
+            if (
+                $at > 0 && (isset($inner->dir) || ($inner instanceof Link && $inner->key !== null)
+                || $this->read->hasAny($inner, FieldLossScan::UNSPELLED_FIELDS[$inner->type()->value] ?? []))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function isNothing(Node $node): bool

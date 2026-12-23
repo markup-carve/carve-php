@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -115,16 +116,88 @@ final class HiddenLosses7689Test extends TestCase
     }
 
     /**
-     * C2-W-070: the pair around a source that reads back stays bare with the matcher and without it.
+     * C2-W-070: a strong with a strong in the children of an extension is braced, with the matcher and without it. The
+     * content of a source whose node has no children is no descendant.
      */
-    public function testStrongAroundASpoiler(): void
+    public function testStrongAroundAnExtension(): void
     {
-        $options = Opts::of(['extensions' => ['carve.spoiler']]);
-        $source = "*:spoiler[*b*]*\n";
-        $tree = Carve::parse($source, $options);
+        $options = Opts::of(['extensions' => ['carve.spoiler', 'carve.wiki']]);
+        $lines = [
+            '{*:spoiler[*b*]*}',
+            '{*:spoiler[/*b*/]*}',
+            '{/:spoiler[/b/]/}',
+            '*:spoiler[b]*',
+            '*:wiki[*b*]*',
+            '*:spoiler[:wiki[*b*]]*',
+            '*:spoiler[/:wiki[*b*]/ x]*',
+            '{*:spoiler[:spoiler[*b*]]*}',
+            '{*:spoiler[:wiki[*b*] *c*]*}',
+            '*:spoiler[:other[:wiki[*b*]]]*',
+        ];
+        foreach ($lines as $line) {
+            $source = $line . "\n";
+            $tree = Carve::parse($source, $options);
 
-        $this->assertSame($source, Carve::write($tree, $options));
-        $this->assertSame($source, Carve::write(Carve::decodeTree(Carve::encodeTree($tree))));
+            $this->assertSame($source, Carve::write($tree, $options));
+            $this->assertSame($source, Carve::write(Carve::decodeTree(Carve::encodeTree($tree))));
+        }
+    }
+
+    /**
+     * C2-W-070: the children of the supplied node count, also where a transform made them unlike the source body.
+     */
+    #[TestWith(['{"type":"text","value":"b"}', '*b*', '*:box[*b*]*'])]
+    #[TestWith(['{"type":"strong","children":[{"type":"text","value":"b"}]}', 'b', '{*:box[b]*}'])]
+    public function testStrongAroundChildrenUnlikeTheSource(string $child, string $body, string $line): void
+    {
+        $tree = Carve::decodeTree(
+            '{"type":"document","astVersion":"3.0","extensions":[{"name":"x.box","version":"1","required":false,"slots":[]}],'
+            . '"children":[{"type":"paragraph","children":[{"type":"strong","children":[{"type":"inline_extension","name":"x.box",'
+            . '"version":"1","children":[' . $child . '],"fallback":[' . $child . '],'
+            . '"source":{"form":"inline","name":"box","body":"' . $body . '"}}]}]}]}',
+        );
+
+        $this->assertSame($line . "\n", Carve::write($tree));
+    }
+
+    /**
+     * C2-W-070: a group that differs from an earlier one only in the children of a supplied node, or in the place of that
+     * node beside a core extension, is written anew.
+     *
+     * @param array<string> $groups The children of the extensions of each paragraph; `core` is one without a source.
+     * @param array<string> $lines
+     */
+    #[TestWith([['text', 'strong'], ['*:box[b]*', '{*:box[b]*}']])]
+    #[TestWith([['strong', 'text'], ['{*:box[b]*}', '*:box[b]*']])]
+    #[TestWith([
+        ['text strong', 'strong core', 'core strong'],
+        ['*:box[b]* {*:box[b]*}', '{*:box[b]*} *:box[b]*', '*:box[b]* {*:box[b]*}'],
+    ])]
+    public function testLikeGroupsWithUnlikeChildren(array $groups, array $lines): void
+    {
+        $text = '{"type":"text","value":"b"}';
+        $source = ',"source":{"form":"inline","name":"box","body":"b"}}';
+        $extension = '{"type":"inline_extension","name":"x.box","version":"1","children":[%1$s],"fallback":[%1$s]' . $source;
+        $extensions = [
+            'text' => sprintf($extension, $text),
+            'strong' => sprintf($extension, '{"type":"strong","children":[' . $text . ']}'),
+            'core' => '{"type":"inline_extension","name":"box","children":[' . $text . ']}',
+        ];
+        $blocks = ['{"type":"paragraph","attrs":{"id":"a"},"children":[{"type":"text","value":"lead"}]}'];
+        foreach ($groups as $group) {
+            $strongs = array_map(
+                static fn (string $kind): string => '{"type":"strong","children":[' . $extensions[$kind] . ']}',
+                explode(' ', $group),
+            );
+            $blocks[] = '{"type":"paragraph","children":[' . implode(',{"type":"text","value":" "},', $strongs)
+                . ',{"type":"text","value":" [a](b)"}]}';
+        }
+        $tree = Carve::decodeTree(
+            '{"type":"document","astVersion":"3.0","extensions":[{"name":"x.box","version":"1","required":false,"slots":[]}],'
+            . '"children":[' . implode(',', $blocks) . ']}',
+        );
+
+        $this->assertSame("{#a}\nlead\n\n" . implode(" \\[a](b)\n\n", $lines) . " \\[a](b)\n", Carve::write($tree));
     }
 
     /**

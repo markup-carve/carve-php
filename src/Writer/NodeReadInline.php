@@ -84,11 +84,14 @@ trait NodeReadInline
     }
 
     /**
-     * Whether the node is an extension written as its recorded source, whose body stands for its children (C2-X-027).
+     * C2-W-070: the kinds in the supplied node that a core reading stands for, null for any other node.
+     *
+     * @return list<string>|null
      */
-    public function hasRecordedBody(?Node $node): bool
+    public function suppliedKinds(?Node $node): ?array
     {
-        return $node instanceof InlineExtension && $node->source !== null;
+        return $node instanceof InlineExtension && $node->version !== null && $this->isCoreSource($node)
+            ? explode(' ', $node->version) : null;
     }
 
     /**
