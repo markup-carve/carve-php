@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\Navigation;
@@ -82,5 +85,31 @@ final class DeepSnippetTransformTest extends TestCase
             self::assertNotContains('extension-transform-failed', $result->codes());
             self::assertStringContainsString('<nav', $result->html);
         }
+    }
+
+    public function testACopyCannotSupplyDepthToADifferentAncestry(): void
+    {
+        $source = '{$s}: ' . str_repeat('[', 101) . 'A' . str_repeat(']{.x}', 101)
+            . "\n\nSee " . str_repeat('[', 100) . '{{ $s }}' . str_repeat(']{.x}', 100);
+        $replace = new DocumentTransform('replace', function (Document $view): Document {
+            $node = new Span([new Code('A')], attrs: new Attributes(classes: ['x']));
+            for ($i = 0; $i < 200; $i++) {
+                $node = new Strong([$node]);
+            }
+
+            return $view->withChildren([$view->children[0], new Paragraph([new Text('See '), $node])]);
+        });
+        $result = Carve::renderWithDocumentTransforms($source, [$replace]);
+        self::assertContains('extension-transform-failed', $result->codes());
+    }
+
+    public function testUnwrappedTextCanChangeInsideRetainedParents(): void
+    {
+        $open = str_repeat('[', 101);
+        $close = str_repeat(']{.x}', 101);
+        $source = '{$s}: ' . $open . 'x ^[foo]' . $close . "\n\nSee " . $open . '{{ $s }}' . $close;
+        $result = Carve::renderWithDocumentTransforms($source, Transforms::inlineFootnotesToParentheses()->transforms());
+        self::assertNotContains('extension-transform-failed', $result->codes());
+        self::assertStringContainsString('(foo)', $result->html);
     }
 }

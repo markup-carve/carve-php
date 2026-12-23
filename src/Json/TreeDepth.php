@@ -93,6 +93,19 @@ final class TreeDepth
      */
     private array $needed = [];
 
+    /**
+     * Intern each sequence of inline parents through the content boundary. The reader and the
+     * original walk both visit a parent before its descendants, independently of sibling order.
+     *
+     * @var array<string, int>
+     */
+    private array $prefixes = [];
+
+    /**
+     * @var array<int, int> Prefix id at each open inline level.
+     */
+    private array $ancestry = [0];
+
     public function __construct(private readonly Document|Node|null $view = null)
     {
     }
@@ -102,14 +115,14 @@ final class TreeDepth
      */
     public function admits(int $level, stdClass $node): bool
     {
-        if ($level <= Tables::INLINE_DEPTH) {
-            return true;
-        }
         if ($this->view === null) {
-            return false;
+            return $level <= Tables::INLINE_DEPTH;
         }
-        if (isset($node->children)) {
-            $this->needed[$this->key($node)][] = $level;
+        if ($level > 0 && isset($node->children)) {
+            $key = $this->parentKey($node, $level);
+            if ($key !== null) {
+                $this->needed[$key][] = $level;
+            }
         }
 
         return true;
@@ -140,29 +153,20 @@ final class TreeDepth
     }
 
     /**
-     * Children are checked separately. Keep direct text to distinguish replacements, but omit
-     * derived extension properties such as the glossary link a transform supplies.
+     * Match the parent itself, not the text of its children or the derived props a transform edits.
+     * Beyond the boundary a wrapper can disappear, so compare those parents by depth within their
+     * original chain of enclosing inline nodes.
      */
-    private function key(stdClass $node): string
+    private function parentKey(stdClass $node, int $level): ?string
     {
-        $text = [];
-        $children = $node->children ?? [];
-        foreach (is_array($children) ? $children : [] as $child) {
-            if (!$child instanceof stdClass) {
-                continue;
-            }
-            if (isset($child->children)) {
-                // A wrapper may acquire text from an unwrapped child. Match the descendants themselves.
-                $text = [];
-
-                break;
-            }
-            if (isset($child->value) && is_string($child->value)) {
-                $text[] = $child->value;
-            }
+        $prefix = $this->ancestry[min($level - 1, Tables::INLINE_DEPTH)];
+        $key = $prefix . ':' . TreeEncoder::canonical([$node->type, $node->attrs ?? null, $node->name ?? null]);
+        if ($level > Tables::INLINE_DEPTH) {
+            return $key;
         }
+        $this->ancestry[$level] = $this->prefixes[$key] ??= count($this->prefixes) + 1;
 
-        return TreeEncoder::canonical([$node->type, $node->attrs ?? null, $node->name ?? null, $text]);
+        return null;
     }
 
     /**
@@ -182,8 +186,11 @@ final class TreeDepth
             $type = $node['type'] ?? null;
             if (!is_string($type) || !isset(self::INLINE[$type])) {
                 $level = 0;
-            } elseif (isset($node['children']) && ++$level > Tables::INLINE_DEPTH) {
-                $levels[$this->key((object)$node)][] = $level;
+            } elseif (isset($node['children'])) {
+                $key = $this->parentKey((object)$node, ++$level);
+                if ($key !== null) {
+                    $levels[$key][] = $level;
+                }
             }
             foreach (self::arrayNodes($node) as $child) {
                 $pending[] = [$child, $level];
