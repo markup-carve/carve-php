@@ -380,7 +380,7 @@ final class TypedDiffRenderer
         }
         $left = $this->children($a);
         $right = $this->children($b);
-        if ($left !== null && $right !== null) {
+        if ($left !== null && $right !== null && $this->keys->sameBesideChildren($a, $b)) {
             return $this->markup->withInside($this->inlineFragment($b), $this->inlineSteps($left, $right));
         }
 

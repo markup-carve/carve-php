@@ -25,6 +25,7 @@ use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Extension\ClaimLog;
 use MarkupCarve\Carve\Extension\ClaimReplay;
+use MarkupCarve\Carve\Extension\ClosureViewTransform;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ReplayedViewTransform;
@@ -554,6 +555,7 @@ final class ReadonlyTransforms
                 }
                 $json = TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($changed));
                 TreeReader::check($json, $this->readerOptions(), $this->usesExpanded ? new TreeDepth($view) : null);
+                $carriers?->follow($view, $changed, $transform->transform instanceof ClosureViewTransform);
                 $view = $changed;
                 $changedView = true;
                 $beforeIds = $afterIds;

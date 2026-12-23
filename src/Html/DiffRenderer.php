@@ -514,7 +514,8 @@ final class DiffRenderer
         if ($a['type'] === 'text') {
             return $this->textDiff($a['value'] ?? '', $b['value'] ?? '');
         }
-        if (isset($a['children'], $b['children'])) {
+        $slots = ['children' => true];
+        if (isset($a['children'], $b['children']) && self::equal(array_diff_key($a, $slots), array_diff_key($b, $slots))) {
             return $this->markup->withInside($this->inlineFragment($b), $this->inlineSteps($a['children'], $b['children']));
         }
 

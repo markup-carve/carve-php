@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Html\Typed\Diff\DiffNodeKeys;
 use WeakMap;
 
 /**
@@ -161,6 +162,24 @@ final class TypedCopyCarriers
                 $holders[$node] = $carriers;
             }
         };
+    }
+
+    /**
+     * A copy made without a position, as one of a claimed extension is, is followed by its place: the node a transform
+     * put there carries what the node before it did. A host's transform may put a node of its own there, so under
+     * `$host` only a node whose content alone changed is followed.
+     */
+    public function follow(Node $view, Node $changed, bool $host): void
+    {
+        $keys = new DiffNodeKeys();
+        foreach ((new ChangedNodes($view, $changed))->pairs() as $from => $to) {
+            if (isset($this->holders[$to]) || $this->positionOf($from) !== null) {
+                continue;
+            }
+            if (!$host || $keys->sameBesideChildren($from, $to)) {
+                $this->carry($from, $to);
+            }
+        }
     }
 
     private function positionOf(object $node): ?Position

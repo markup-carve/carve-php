@@ -78,6 +78,14 @@ final class DiffNodeKeys
         return $a->type() === $b->type() && $this->key($a, false) === $this->key($b, false);
     }
 
+    /**
+     * Whether no slot but the child list differs, such as the slots and the fallback of an extension node.
+     */
+    public function sameBesideChildren(Node $a, Node $b): bool
+    {
+        return $this->nodeText($a, true, false) === $this->nodeText($b, true, false);
+    }
+
     private function key(Node $node, bool $deep): string
     {
         $memo = $deep ? $this->deep : $this->shallow;
@@ -91,7 +99,7 @@ final class DiffNodeKeys
         return $key;
     }
 
-    private function nodeText(Node $node, bool $deep): string
+    private function nodeText(Node $node, bool $deep, bool $children = true): string
     {
         // Generated nodes hold public properties only, so the cast keys them by name.
         $type = $node->type()->value;
@@ -101,7 +109,7 @@ final class DiffNodeKeys
         $results = Tables::AST_RESULTS[$type] ?? null;
         $keyed = $results !== null && ($fields['key'] ?? null) !== null;
         foreach ($fields as $name => $value) {
-            if ($value === null || $this->skipped((string)$name, $deep, $text)) {
+            if ($value === null || (!$children && $name === 'children') || $this->skipped((string)$name, $deep, $text)) {
                 continue;
             }
             if ($results !== null && $this->result($results[$name] ?? null, $keyed)) {
