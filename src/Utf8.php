@@ -118,23 +118,4 @@ final class Utf8
 
         return $column;
     }
-
-    /**
-     * `columnBehind()` for a whole well-formed string from column 0, without a step per character.
-     */
-    public static function columns(string $s): int
-    {
-        $column = 0;
-        $length = strlen($s);
-        for ($at = 0; $at < $length; $at++) {
-            $run = strcspn($s, "\t", $at);
-            $column += $run === 0 ? 0 : mb_strlen(substr($s, $at, $run), 'UTF-8');
-            $at += $run;
-            if ($at < $length) {
-                $column += 4 - $column % 4;
-            }
-        }
-
-        return $column;
-    }
 }

@@ -32,12 +32,9 @@ final class ContentLines implements Sink
      */
     private array $labelEnds = [];
 
-    public static function of(string $source): self
+    public function __construct(string $source)
     {
-        $lines = new self();
-        (new BlockParser($lines))->parse($source);
-
-        return $lines;
+        (new BlockParser($this))->parse($source);
     }
 
     public function enter(Frame $frame, Frame $parent): void

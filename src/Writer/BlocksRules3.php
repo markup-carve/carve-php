@@ -563,7 +563,30 @@ trait BlocksRules3
             return 0;
         }
 
-        return max(0, Utf8::columns($lead) - $this->w->leadSkip - mb_strlen($prefix, 'UTF-8'));
+        return max(0, $this->columnsOf($lead) - $this->w->leadSkip - mb_strlen($prefix, 'UTF-8'));
+    }
+
+    /**
+     * `Utf8::columnBehind()` for a whole well-formed string from column 0, without a step per character.
+     *
+     * @param string $s
+     *
+     * @return int
+     */
+    private function columnsOf(string $s): int
+    {
+        $column = 0;
+        $length = strlen($s);
+        for ($at = 0; $at < $length; $at++) {
+            $run = strcspn($s, "\t", $at);
+            $column += $run === 0 ? 0 : mb_strlen(substr($s, $at, $run), 'UTF-8');
+            $at += $run;
+            if ($at < $length) {
+                $column += 4 - $column % 4;
+            }
+        }
+
+        return $column;
     }
 
     /**

@@ -158,7 +158,7 @@ final class LabelComments
             return false;
         }
         $lineStart = $this->lines[$comment->startLine - 1]->start ?? 0;
-        $contentLines = $this->contentLines ??= ContentLines::of($this->source);
+        $contentLines = $this->contentLines ??= new ContentLines($this->source);
         if ($contentLines->endsLabel((int)strpos($this->source, '%%', $start))) {
             return false;
         }
