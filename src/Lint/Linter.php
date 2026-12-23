@@ -211,7 +211,7 @@ final class Linter
         return new TypedParse(
             Options::from($parseOptions, ['parse', 'resolve']),
             claimPositions: true,
-            slotCopies: SlotCopies::Resolved,
+            slotCopies: SlotCopies::Linted,
         );
     }
 
