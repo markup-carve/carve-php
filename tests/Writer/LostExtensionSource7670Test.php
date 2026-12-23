@@ -66,6 +66,11 @@ final class LostExtensionSource7670Test extends TestCase
                 "AdifferentB\n",
                 [...$lost, 'field-unspellable /children/0/children/1/fallback/0/lang'],
             ],
+            'attributes of the lost extension' => [
+                self::text('A') . ',' . str_replace('"source":', '"attrs":{"classes":["x"]},"source":', $wiki),
+                "Adifferent\n",
+                $lost,
+            ],
             'in a strong with a strong in the body' => [
                 '{"type":"strong","children":[' . self::wiki('*b*') . ']}',
                 "*:wiki[*b*]*\n",

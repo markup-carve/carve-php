@@ -169,16 +169,13 @@ final class SplicedFallbacks
     }
 
     /**
-     * The fallback that stands for a lost extension with a source form, null where the node writes more than that.
+     * The fallback that stands for a lost extension with a source form. The report of the extension covers its attributes.
      *
      * @return array<int, \MarkupCarve\Carve\Ast\Node>|null
      */
     private function fallback(Node $node): ?array
     {
-        if (
-            !$node instanceof InlineExtension || $node->source === null || $node->attrs !== null
-            || $node->lang !== null || $node->dir !== null
-        ) {
+        if (!$node instanceof InlineExtension || $node->source === null) {
             return null;
         }
         $this->names[$node->name] ??= false;
