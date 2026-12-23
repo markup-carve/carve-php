@@ -42,21 +42,35 @@ trait PassesJoinedSigns
         if ($w->refused() || !$this->losesSign() || !$this->roomForJoinedSigns()) {
             return;
         }
-        $heads = array_values(array_filter(
-            (new JoinedSigns($w))->repairs(self::groupNodes($group)),
-            static fn (Escape $escape): bool => !$w->hasEscape($escape->node, $escape->at),
-        ));
+        // An escape that the last round asked for is not written yet.
+        $heads = (new JoinedSigns())->repairs(self::groupNodes($group));
         if ($heads === []) {
             return;
         }
         $saved = $this->save();
         [$log, $lost, $keys] = [$w->lossLog, $w->lost, $w->lostKeys];
         $w->roundState()->addEscapes($heads);
-        if ($this->escapedForm($document, $group, $first && !$w->blankFirst) && count($w->lossLog) < count($log)) {
+        $written = $this->escapedForm($document, $group, $first && !$w->blankFirst);
+        if ($written && $this->countedLosses($w->lossLog) < $this->countedLosses($log)) {
             return;
         }
         $this->restore($saved);
         [$w->lossLog, $w->lost, $w->lostKeys] = [$log, $lost, $keys];
+    }
+
+    /**
+     * The losses but those of a carriage return at a line end, which no spelling keeps.
+     *
+     * @param array<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $log
+     */
+    private function countedLosses(array $log): int
+    {
+        $count = 0;
+        foreach ($log as [$node, $field]) {
+            $count += $field === 'value' && str_ends_with($node->value ?? '', "\r") ? 0 : 1;
+        }
+
+        return $count;
     }
 
     /**
@@ -70,10 +84,13 @@ trait PassesJoinedSigns
         return max($shared->chars, $shared->rewritten) + self::JOINED_SIGN_ROOM * $size <= $shared->limit;
     }
 
+    /**
+     * Whether a sign is lost, or the text that a sign took the end of.
+     */
     private function losesSign(): bool
     {
         foreach ($this->w->lossLog as [$node]) {
-            if ($node->kind === NodeType::SmartPunctuation) {
+            if (in_array($node->kind, [NodeType::SmartPunctuation, NodeType::Text], true)) {
                 return true;
             }
         }

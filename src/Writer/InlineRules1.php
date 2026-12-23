@@ -217,7 +217,85 @@ trait InlineRules1
         }
         $c->kinds = [];
 
-        return $out;
+        return $this->w->smartRun ? $this->withJoinedSigns($nodes, $path, $c, $next, $first, $out) : $out;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
+     *
+     * @return array<string, array<int, true>> The offsets of the characters that join a sign, by the path of their text.
+     */
+    private function signEscapes(array $nodes, string $path): array
+    {
+        $escapes = [];
+        $texts = [];
+        $signs = [];
+        foreach ($nodes as $at => $node) {
+            if ($node instanceof ReadonlyText) {
+                $texts[$at] = $node->value;
+            } elseif ($node instanceof ReadonlySmartPunctuation) {
+                $signs[$at] = $node->source;
+            } else {
+                $escapes += $this->signEscapes($this->read->childList($node), $path . '/' . $at . '/children');
+            }
+        }
+        foreach ((new SignRuns())->offsets($texts, $signs) as $at => $offsets) {
+            $escapes[$path . '/' . $at] = array_fill_keys($offsets, true);
+        }
+
+        return $escapes;
+    }
+
+    /**
+     * @return array<string>
+     */
+    private function signsOf(string $shape): array
+    {
+        preg_match_all('/\(smart_punctuation\{[^}]*\}/', $shape, $signs);
+
+        return $signs[0];
+    }
+
+    /**
+     * C2-W-090: a text that joins the sign beside it takes a backslash where the leaf reads back with it alone.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     * @param \MarkupCarve\Carve\Writer\Context $first
+     * @param string $out
+     */
+    private function withJoinedSigns(array $nodes, string $path, Context $c, int $next, Context $first, string $out): string
+    {
+        $escapes = $this->signEscapes($nodes, $path);
+        if ($escapes === []) {
+            return $out;
+        }
+        $shape = $this->treeShape($nodes);
+        $before = $this->inlineShape($out, $c);
+        if ($before === $shape) {
+            return $out;
+        }
+        $again = clone $first;
+        $again->runPairEscapes = $escapes;
+        $again->writerState = null;
+        $kinds = [];
+        $signed = $this->rewrittenPairs($nodes, $path, $again, $next, $kinds);
+        $read = $this->inlineShape($signed, $c);
+        // Another node of the leaf can have a loss of its own.
+        $signs = $this->signsOf($shape);
+        if ($read !== $shape && ($this->signsOf($read) !== $signs || $this->signsOf($before) === $signs)) {
+            return $out;
+        }
+        foreach (get_object_vars($again) as $name => $field) {
+            $c->{$name} = $field;
+        }
+        $c->writerState = $first->writerState;
+        $c->kinds = [];
+
+        return $signed;
     }
 
     /**
@@ -235,7 +313,7 @@ trait InlineRules1
         // C2-W-146: a pair across the text nodes of a run is tested on the whole content, which is written again
         // with the backslashes it asks for.
         $out = $this->contentOnce($nodes, $path, $c, $next);
-        $forced = [];
+        $forced = $start->runPairEscapes;
         for ($round = 0; $round < 64; $round++) {
             $asked = Text::runPairOpeners($c->runLog);
             $new = false;

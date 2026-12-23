@@ -142,6 +142,7 @@ trait WriteAuthoredReferences
             $written = $this->withUnspelledTextField($written, $tree);
             $written = $this->withLostTextShape($written, $tree);
             $written = $this->withEmptyCodeLosses($written, $tree);
+            $written = (new AltLineEndLosses($this->nodeRead))->with($tree, $written);
             if (!$this->readsSupplied) {
                 $written = $this->withReferenceKeyLosses($written, $tree, $options);
             }
