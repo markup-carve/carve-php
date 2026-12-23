@@ -8,7 +8,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\IncludeSite;
 
 /**
- * C2-W-164: the entries of a lint record in source order.
+ * C2-W-164: the entries of a lint record, and the parse findings of a format call, in source order.
  *
  * @internal
  */
