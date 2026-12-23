@@ -73,15 +73,25 @@ final class LayoutAfterRemovedBlockTest extends TestCase
         self::assertSame('a longer lead' . $title, $written->source);
     }
 
-    public function testAPositionAtAnotherBlockOfTheLayoutIsNotUsed(): void
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function leads(): array
+    {
+        return ['other lead' => ['x'], 'same lead' => ['']];
+    }
+
+    #[DataProvider('leads')]
+    public function testAPositionAtAnotherBlockOfTheLayoutIsNotUsed(string $fill): void
     {
         $title = "::: warning \"\\---->\"\nold\n:::\n";
         $layout = Carve::parseWithLayout("lead\n\n{$title}\n::: warning \"other\"\nold!\n:::\n")->layout;
-        $source = str_repeat('x', strlen("lead\n\n{$title}\n") - 2) . "\n\n" . $title;
+        $size = strlen("lead\n\n{$title}\n");
+        $source = ($fill === '' ? str_pad('lead', $size, "\n") : str_pad('', $size - 2, $fill) . "\n\n") . $title;
         $written = Carve::writeWithDiagnostics(Carve::parse($source), null, $layout);
 
         self::assertSame([], $written->diagnostics);
-        self::assertSame($source, $written->source);
+        self::assertSame((string)preg_replace('/\n{3,}/', "\n\n", $source), $written->source);
     }
 
     public function testABlockWithoutPositionTakesNoSpanOfAPositionedSibling(): void
@@ -110,10 +120,11 @@ final class LayoutAfterRemovedBlockTest extends TestCase
         self::assertSame($edited, $written->source);
     }
 
-    public function testAnEditedBlockTakesNoSpanOfAPositionedSibling(): void
+    #[DataProvider('positions')]
+    public function testAnEditedBlockTakesNoSpanOfASibling(bool $positions): void
     {
         $second = str_replace("\n{*", "\n {*", self::NOTE);
-        $parsed = Carve::parseWithLayout(str_replace('[^a]', '[^b]', self::NOTE) . "\n" . $second . "\nlast\n");
+        $parsed = Carve::parseWithLayout(str_replace('[^a]', '[^b]', self::NOTE) . "\n" . $second . "\nlast\n", null, $positions);
         $children = array_slice($parsed->tree->children, 0, 2);
         self::assertInstanceOf(Footnote::class, $children[0]);
         $children[0] = $children[0]->withKey('a');
@@ -121,5 +132,23 @@ final class LayoutAfterRemovedBlockTest extends TestCase
 
         self::assertStringEndsWith("\n\n" . $second, $written->source);
         self::assertStringNotContainsString("\n {*", substr($written->source, 0, -strlen($second)));
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function positions(): array
+    {
+        return ['positions' => [true], 'no positions' => [false]];
+    }
+
+    #[DataProvider('positions')]
+    public function testEqualBlocksKeepTheirOrder(bool $positions): void
+    {
+        $notes = self::NOTE . "\n" . str_replace("\n{*", "\n {*", self::NOTE);
+        $parsed = Carve::parseWithLayout("first\n\n" . $notes, null, $positions);
+        $tree = $parsed->tree->withChildren(array_slice($parsed->tree->children, 1));
+
+        self::assertSame($notes, Carve::writeWithDiagnostics($tree, null, $parsed->layout)->source);
     }
 }

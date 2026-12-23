@@ -24,9 +24,9 @@ trait WriteAuthoredLeafLines
 
     /**
      * The byte span of each top-level block in the authored source, by path. C2-L-004: the paths of a sidecar name other
-     * blocks once a block of the tree was removed, so a block then takes the span of its own source block. The layout of
-     * a group written alone has only the blocks of the group and is never matched. A caller takes no text from a span
-     * that does not read back as the block.
+     * blocks once a block of the tree was removed, so a block then takes the span of its equal source block; without one
+     * it keeps the span of its path. The layout of a group written alone has only the blocks of the group and is never
+     * matched. A caller takes no text from a span that does not read back as the block.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
@@ -49,8 +49,8 @@ trait WriteAuthoredLeafLines
         $wanted = array_map($prints->printNode(...), $children);
         $places = $this->positionedPlaces($children, $wanted, $blocks, $spans);
         $placed = $spans;
-        foreach ($places + $this->equalPlaces($wanted, $blocks, $places) as $at => $place) {
-            if (isset($spans["/children/{$place}"])) {
+        foreach ($this->equalPlaces($wanted, $blocks, $places) as $at => $place) {
+            if ($place !== null && isset($spans["/children/{$place}"])) {
                 $placed["/children/{$at}"] = $spans["/children/{$place}"];
             }
         }
@@ -59,15 +59,15 @@ trait WriteAuthoredLeafLines
     }
 
     /**
-     * The index of the source block at the position of each child that equals it. A child that was edited counts too if
-     * another one is equal and all positions fit the source, since the tree then comes from it.
+     * The index of the source block at the position of each child, or null where that block does not equal the child: the
+     * child was edited or the tree comes from another source.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param array<int, string> $wanted The print of each child.
      * @param array<int, string> $blocks The print of each source block.
      * @param array<string, array{int, int}> $spans
      *
-     * @return array<int, int>
+     * @return array<int, int|null>
      */
     private function positionedPlaces(array $children, array $wanted, array $blocks, array $spans): array
     {
@@ -75,62 +75,59 @@ trait WriteAuthoredLeafLines
         for ($i = 0; isset($spans["/children/{$i}"]); $i++) {
             $known[implode(':', $spans["/children/{$i}"])] = $i;
         }
-        $positions = [];
-        $equal = [];
-        $related = true;
+        $places = [];
         foreach ($children as $at => $child) {
             $offsets = $this->nodeRead->offsets($child);
-            $place = $offsets === null ? null : $known[implode(':', $offsets)] ?? null;
-            if ($place === null) {
-                $related = $related && $offsets === null;
-
-                continue;
-            }
-            $positions[$at] = $place;
-            if (($blocks[$place] ?? null) === $wanted[$at]) {
-                $equal[$at] = $place;
+            if ($offsets !== null) {
+                $place = $known[implode(':', $offsets)] ?? null;
+                $places[$at] = $place !== null && ($blocks[$place] ?? null) === $wanted[$at] ? $place : null;
             }
         }
 
-        return $related && $equal !== [] ? $positions : $equal;
+        return $places;
     }
 
     /**
-     * The index of an equal source block for each child without a place: the one at its path, or the next one in order.
+     * The index of the next equal source block in order for each child without a position. A child with no block left
+     * takes the one at its path from an earlier child, which was edited then.
      *
      * @param array<int, string> $wanted The print of each child.
      * @param array<int, string> $blocks The print of each source block.
-     * @param array<int, int> $places
+     * @param array<int, int|null> $places
      *
-     * @return array<int, int>
+     * @return array<int, int|null>
      */
     private function equalPlaces(array $wanted, array $blocks, array $places): array
     {
-        $free = array_diff_key($blocks, array_flip($places));
+        $free = $blocks;
+        foreach ($places as $place) {
+            unset($free[$place ?? -1]);
+        }
         $equal = [];
         foreach ($free as $place => $print) {
             $equal[$print][] = $place;
         }
-        $found = [];
+        $owner = [];
         $cursor = [];
         $from = 0;
         foreach ($wanted as $at => $print) {
-            $place = $places[$at] ?? null;
-            if ($place === null) {
+            if (!array_key_exists($at, $places)) {
                 $next = $cursor[$print] ?? 0;
                 while (($equal[$print][$next] ?? $from) < $from) {
                     $next++;
                 }
                 $cursor[$print] = $next;
-                $place = $at >= $from && ($free[$at] ?? null) === $print ? $at : $equal[$print][$next] ?? null;
+                $places[$at] = $equal[$print][$next] ?? null;
+                if ($places[$at] === null && ($free[$at] ?? null) === $print) {
+                    $places[$owner[$at] ?? $at] = null;
+                    $places[$at] = $at;
+                }
+                $owner[$places[$at] ?? -1] = $at;
             }
-            if ($place !== null) {
-                $found[$at] = $place;
-                $from = $place + 1;
-            }
+            $from = max($from, ($places[$at] ?? -1) + 1);
         }
 
-        return $found;
+        return $places;
     }
 
     /**
