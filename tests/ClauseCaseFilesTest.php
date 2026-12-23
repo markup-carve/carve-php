@@ -10,23 +10,22 @@ use RuntimeException;
 
 final class ClauseCaseFilesTest extends TestCase
 {
-    private string $directory = '';
+    /**
+     * @var list<string>
+     */
+    private array $created = [];
 
     protected function tearDown(): void
     {
-        foreach ([...glob($this->directory . '/clause-cases/*') ?: [], ...glob($this->directory . '/*.json') ?: []] as $file) {
-            unlink($file);
+        foreach (array_reverse($this->created) as $path) {
+            is_dir($path) ? rmdir($path) : unlink($path);
         }
-        if (is_dir($this->directory . '/clause-cases')) {
-            rmdir($this->directory . '/clause-cases');
-        }
-        rmdir($this->directory);
     }
 
     public function testAnEmptySplitDirectoryIsAnError(): void
     {
         $directory = $this->conformance([]);
-        mkdir($directory . '/clause-cases');
+        $this->makeDirectory($directory . '/clause-cases');
         $this->expectException(RuntimeException::class);
         ClauseCaseFiles::read($directory);
     }
@@ -51,16 +50,24 @@ final class ClauseCaseFilesTest extends TestCase
      */
     private function conformance(array $files): string
     {
-        $this->directory = sys_get_temp_dir() . '/carve-clause-cases-' . bin2hex(random_bytes(6));
-        mkdir($this->directory);
+        $directory = $this->makeDirectory(sys_get_temp_dir() . '/carve-clause-cases-' . bin2hex(random_bytes(6)));
         foreach ($files as $file => $ids) {
-            $path = $this->directory . '/' . $file;
+            $path = $directory . '/' . $file;
             if (!is_dir(dirname($path))) {
-                mkdir(dirname($path));
+                $this->makeDirectory(dirname($path));
             }
             file_put_contents($path, json_encode(['cases' => array_map(static fn (string $id): array => ['id' => $id], $ids)]));
+            $this->created[] = $path;
         }
 
-        return $this->directory;
+        return $directory;
+    }
+
+    private function makeDirectory(string $path): string
+    {
+        mkdir($path);
+        $this->created[] = $path;
+
+        return $path;
     }
 }

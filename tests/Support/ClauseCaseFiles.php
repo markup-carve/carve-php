@@ -44,7 +44,7 @@ final class ClauseCaseFiles
         if (!is_dir($split)) {
             return self::cases($directory . '/clause-cases.json');
         }
-        $names = array_filter(scandir($split) ?: [], static fn (string $name): bool => str_ends_with($name, '.json'));
+        $names = preg_grep('/^[^.].*\.json$/', scandir($split) ?: []) ?: [];
         if ($names === []) {
             throw new RuntimeException('No clause case files: ' . $split);
         }
