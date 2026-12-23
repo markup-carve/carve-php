@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\PreparedLint;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -433,5 +434,22 @@ final class LabelCommentsTest extends TestCase
         $before = memory_get_usage();
         self::assertSame([strlen($start) + 6], self::offsets($start . ' [x][k %% b]'));
         self::assertLessThan(48 * 1024 * 1024, memory_get_peak_usage() - $before);
+    }
+
+    public function testParseLimitCountsOnlyTheContent(): void
+    {
+        $source = '^[ [^k %%][a[b]]' . str_repeat("\n[x][key %% abc]", 15);
+        self::assertSame(256, strlen($source));
+        self::assertSame(range(24, 248, 16), self::offsets($source));
+    }
+
+    public function testRestoredPreparedParseReadsTheSameLines(): void
+    {
+        foreach (["== [x][k\n%% b]", "- > == ![x %% ][\n  >  %% b]"] as $source) {
+            $prepared = Carve::prepareLint($source);
+            $restored = unserialize(serialize($prepared));
+            self::assertInstanceOf(PreparedLint::class, $restored);
+            self::assertEquals(Carve::lint($prepared), Carve::lint($restored), $source);
+        }
     }
 }

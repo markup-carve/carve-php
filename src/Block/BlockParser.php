@@ -18,8 +18,6 @@ final class BlockParser
      */
     public array $plusEvents = [];
 
-    public ?ContentLines $contentLines = null;
-
     public function __construct(private Sink $sink)
     {
     }
@@ -35,7 +33,6 @@ final class BlockParser
             $session = new ParseSession($this->sink);
             $doc = $session->parse($source, $fileStart);
             $this->plusEvents = $session->plusEvents;
-            $this->contentLines = $session->contentLines;
 
             return $doc;
         } finally {

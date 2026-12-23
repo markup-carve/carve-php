@@ -7,13 +7,18 @@ namespace MarkupCarve\Carve\Block;
 use function count;
 
 /**
- * Where the block pass read the lines of each paragraph, heading, caption and term of a source with comments, which the
- * source alone does not tell. Lint reads the content of a comment again with it (C2-I-077).
+ * Where the block pass reads the lines of each paragraph, heading, caption and term, which the source alone does not
+ * tell. Lint reads the content of a comment again with it (C2-I-077).
  *
  * @internal
  */
-final class ContentLines
+final class ContentLines implements Sink
 {
+    /**
+     * @var array<int, bool>
+     */
+    private const KINDS = [Frame::PARAGRAPH => true, Frame::HEADING => true, Frame::TERM => true, Frame::CAPTION => true];
+
     /**
      * The start and the end of each line of a content behind the prefixes of its containers, in source order. A content of
      * one line is left out.
@@ -27,14 +32,29 @@ final class ContentLines
      */
     private array $labelEnds = [];
 
-    /**
-     * @param array<int> $spans
-     */
-    public function add(array $spans): void
+    public function __construct(string $source)
     {
-        if (count($spans) > 2) {
-            $this->contents[] = $spans;
+        (new BlockParser($this))->parse($source);
+    }
+
+    public function enter(Frame $frame, Frame $parent): void
+    {
+    }
+
+    public function leaf(Frame $frame, Frame $parent): void
+    {
+        if (count($frame->spans) > 2 && isset(self::KINDS[$frame->kind])) {
+            $this->contents[] = $frame->spans;
         }
+    }
+
+    public function exit(Frame $frame): void
+    {
+    }
+
+    public function caption(Frame $caption, Frame $parent, Frame $target): void
+    {
+        $this->leaf($caption, $parent);
     }
 
     /**

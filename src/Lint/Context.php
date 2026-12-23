@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Block\ContentLines;
 use MarkupCarve\Carve\Block\JoinedText;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -128,8 +127,6 @@ final class Context
 
     private ?LabelComments $labelComments = null;
 
-    private ?ContentLines $contentLines = null;
-
     private ?string $labelDefinitions = '';
 
     public Layout $layout;
@@ -189,12 +186,7 @@ final class Context
 
     public function labelComments(): LabelComments
     {
-        return $this->labelComments ??= new LabelComments(
-            $this->source,
-            $this->lines,
-            $this->labelDefinitions,
-            $this->contentLines ?? new ContentLines(),
-        );
+        return $this->labelComments ??= new LabelComments($this->source, $this->lines, $this->labelDefinitions);
     }
 
     /**
@@ -202,9 +194,7 @@ final class Context
      */
     public function readParse(Document $document): void
     {
-        $origin = TypedSources::origin($document);
-        $this->joinedText = $origin?->joinedText;
-        $this->contentLines = $origin?->contentLines;
+        $this->joinedText = TypedSources::origin($document)?->joinedText;
         $this->labelDefinitions = (new PercentDefinitions($document, $this->source))->source;
         if (str_contains($this->source, '#') && !isset($this->options['includes']) && ($this->options['extensions'] ?? []) === []) {
             $this->renderable = $document;

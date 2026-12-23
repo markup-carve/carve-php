@@ -79,17 +79,17 @@ final class LabelComments
 
     private int $tableEnd = 0;
 
+    private ?ContentLines $contentLines = null;
+
     /**
      * @param string $source
      * @param array<\MarkupCarve\Carve\Lint\Line> $lines
      * @param string|null $definitions The source of the `PercentDefinitions`.
-     * @param \MarkupCarve\Carve\Block\ContentLines $contentLines
      */
     public function __construct(
         private readonly string $source,
         private readonly array $lines,
         private readonly ?string $definitions,
-        private readonly ContentLines $contentLines,
     ) {
         if (!str_contains($source, '%%') || !str_contains($source, '[')) {
             return;
@@ -158,7 +158,8 @@ final class LabelComments
             return false;
         }
         $lineStart = $this->lines[$comment->startLine - 1]->start ?? 0;
-        if ($this->contentLines->endsLabel((int)strpos($this->source, '%%', $start))) {
+        $contentLines = $this->contentLines ??= new ContentLines($this->source);
+        if ($contentLines->endsLabel((int)strpos($this->source, '%%', $start))) {
             return false;
         }
         $split = $this->split && $start < $this->tableEnd;
@@ -173,7 +174,7 @@ final class LabelComments
                 $this->contentEnd,
                 $this->content,
                 definitions: $this->definitions,
-                lines: $this->contentLines->around($start),
+                lines: $contentLines->around($start),
             );
 
             return $this->scan->interrupts($start, $comment->endOffset);
