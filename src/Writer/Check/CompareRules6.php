@@ -538,6 +538,7 @@ trait CompareRules6
         if ($block->kind === NodeType::Paragraph) {
             $starts['containers'][$line] = [$container, $column];
             $starts['paragraphs'][$line * WriterState::PLACE_COLUMNS + $column] = true;
+            self::readContentStart($block, $line, $starts);
 
             return;
         }
@@ -549,6 +550,28 @@ trait CompareRules6
         $starts['columns'][$line][$column] = true;
         if ($block->kind === NodeType::Div) {
             $starts['firstDiv'] = min($starts['firstDiv'], $line);
+        }
+    }
+
+    /**
+     * A paragraph below attribute lines starts at the first of them; the writer records the place of its content.
+     *
+     * @phpstan-param OpenerStarts $starts
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $paragraph
+     * @param int $line
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
+     */
+    private static function readContentStart(Node $paragraph, int $line, array &$starts): void
+    {
+        $first = $paragraph->children()[0] ?? null;
+        if ($first?->line === null || $first->start === null || $first->line === $paragraph->line) {
+            return;
+        }
+        $line += $first->line - $paragraph->line;
+        if (isset($starts['lineOffsets'][$line])) {
+            $column = $first->start - $starts['lineOffsets'][$line];
+            $starts['paragraphs'][$line * WriterState::PLACE_COLUMNS + $column] = true;
         }
     }
 
