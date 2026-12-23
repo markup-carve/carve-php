@@ -710,6 +710,6 @@ final class TypedFindings
             }
         }
 
-        return new ByteRange($from, $end);
+        return new ByteRange($from + $origin->delta, $end + $origin->delta);
     }
 }

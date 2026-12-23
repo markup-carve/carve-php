@@ -10,12 +10,15 @@ use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\CodeCallouts;
 use MarkupCarve\Carve\Extension\Details;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Glossary;
 use MarkupCarve\Carve\Extension\IndexTerms;
 use MarkupCarve\Carve\Extension\MathBlock;
 use MarkupCarve\Carve\Extension\Navigation;
+use MarkupCarve\Carve\Extension\SemanticKey;
 use MarkupCarve\Carve\Extension\SemanticSpan;
 use MarkupCarve\Carve\Extension\Wikilinks;
+use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -68,6 +71,15 @@ final class TransformFallback7707Test extends TestCase
                 "```\na <1>\n```\n<1> :foo[Z]{dfn=q}\n", [SemanticSpan::bundle(), CodeCallouts::bundle()->withoutRenderers()],
                 '<span class="ext-foo" DFN="q">Z</span>',
             ],
+            'semantic key of a host' => [
+                "```\na <1>\n```\n<1> :foo[Z]{mark=v}\n",
+                [new Bundle([self::markKey()]), CodeCallouts::bundle()->withoutRenderers()],
+                '<span class="ext-foo" MARK="v">Z</span>',
+            ],
+            'key that is not semantic in this render' => [
+                "```\na <1>\n```\n<1> :foo[Z]{dfn=q}\n", [CodeCallouts::bundle()->withoutRenderers()],
+                '<span class="ext-foo" dfn="q">Z</span>',
+            ],
             'semantic key in a callout list' => [
                 "```\na <1>\n```\n<1> :foo[Z]{abbr=q}\n", [CodeCallouts::bundle()->withoutRenderers()],
                 '<span class="ext-foo" ABBR="q">Z</span>',
@@ -85,6 +97,13 @@ final class TransformFallback7707Test extends TestCase
                 '<p>q <a href="#a">Section 1 - A <span class="ext-foo">Z</span></a></p>',
             ],
         ];
+    }
+
+    private static function markKey(): ExtensionDefinition
+    {
+        return new ExtensionDefinition('x.keys', '1', semanticKeys: [
+            new SemanticKey('abbr', 'title'), new SemanticKey('time', 'datetime'), new SemanticKey('kbd'), new SemanticKey('mark'),
+        ]);
     }
 
     /**
@@ -109,20 +128,52 @@ final class TransformFallback7707Test extends TestCase
     }
 
     /**
-     * C2-H-116: a reserved key in a fallback is dropped with a report.
+     * C2-H-116: a reserved key in a fallback is dropped with a report, and leaves no div behind.
      */
     public function testAReservedAttributeIsReported(): void
     {
-        $placement = Navigation::tocPlacement();
-        $result = Carve::renderWithDocumentTransforms(
-            "::: toc\n{data-marker=x}\n::: details\nq\n:::\n:::\n\n= A\n",
-            $placement->transforms(),
-            ...Opts::render(['extensions' => [Details::bundle()->withoutRenderers(), $placement]]),
-        );
+        $result = self::placed('data-marker=x', false);
 
+        self::assertStringContainsString("<div class=\"toc\">\n  <p>q</p>", $result->html);
         self::assertContains(
             'carrier-attribute-dropped',
             array_map(static fn (Diagnostic $entry): string => $entry->code->value, $result->diagnostics),
+        );
+    }
+
+    public function testAStyleThatTheRenderStripsLeavesNoDiv(): void
+    {
+        $source = 'style="color: red"';
+
+        self::assertStringContainsString("<div class=\"toc\">\n  <p>q</p>", self::placed($source, true)->html);
+        self::assertStringContainsString("  <div style=\"color: red\">\n    <p>q</p>", self::placed($source, false)->html);
+    }
+
+    /**
+     * C2-H-034, C2-H-035: a block in a tight item keeps its paragraph, and an authored paragraph beside it stays bare.
+     */
+    public function testALoweredBlockInATightItemKeepsItsParagraph(): void
+    {
+        $alone = self::rendered("::: toc\n- ::: details\n  q\n  :::\n- > b\n:::\n\n= A\n", false)->html;
+        $beside = self::rendered("::: toc\n- ::: details\n  q\n  :::\n- b\n:::\n\n= A\n", false)->html;
+
+        self::assertStringContainsString('<li><p>q</p></li>', $alone);
+        self::assertStringContainsString('<li>b</li>', $beside);
+    }
+
+    private static function placed(string $attributes, bool $stripsStyle): RenderResult
+    {
+        return self::rendered("::: toc\n{" . $attributes . "}\n::: details\nq\n:::\n:::\n\n= A\n", $stripsStyle);
+    }
+
+    private static function rendered(string $source, bool $stripsStyle): RenderResult
+    {
+        $placement = Navigation::tocPlacement();
+
+        return Carve::renderWithDocumentTransforms(
+            $source,
+            $placement->transforms(),
+            ...Opts::render(['extensions' => [Details::bundle()->withoutRenderers(), $placement], 'stripAuthoredStyle' => $stripsStyle]),
         );
     }
 }

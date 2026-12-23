@@ -12,14 +12,13 @@ use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Extension\Toc;
-use MarkupCarve\Carve\Extension\ViewTransform;
 
 /**
  * `Navigation::tableOfContents()`: a `carve.toc` of the headings a section wraps, at the top or bottom of the view.
  *
  * @internal
  */
-final readonly class TableOfContents implements ViewTransform
+final readonly class TableOfContents implements BuildsFallbacks
 {
     private const JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
 
@@ -32,6 +31,7 @@ final readonly class TableOfContents implements ViewTransform
      * @param string $cssClass
      * @param bool $bottom
      * @param array<string, bool|string> $props
+     * @param \MarkupCarve\Carve\Extension\View\CoreFallback $fallback
      */
     public function __construct(
         private int $minLevel,
@@ -40,8 +40,14 @@ final readonly class TableOfContents implements ViewTransform
         private string $cssClass,
         private bool $bottom,
         private array $props,
+        private CoreFallback $fallback = new CoreFallback(),
     ) {
         $this->edit = new ViewEdit();
+    }
+
+    public function withFallback(CoreFallback $fallback): self
+    {
+        return new self($this->minLevel, $this->maxLevel, $this->ordered, $this->cssClass, $this->bottom, $this->props, $fallback);
     }
 
     public function transform(Document $view): Document
@@ -53,7 +59,7 @@ final readonly class TableOfContents implements ViewTransform
         $toc = new BlockExtension(
             [],
             Toc::TOC,
-            (new CoreFallback())->of([$list], BlockContent::class),
+            $this->fallback->of([$list], BlockContent::class),
             '1',
             props: $this->props === [] ? null : new JsonValue(json_encode($this->props, self::JSON)),
             slots: new NodeSlots(['list' => [$list]]),
