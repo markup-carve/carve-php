@@ -181,8 +181,9 @@ final class SplicedFallbacks
             }
             $this->replaced[$from] = $lost[$from];
             foreach ($fallback as $index => $child) {
-                $out[] = $child;
-                $supplied[] = $from . '/fallback/' . $index;
+                $below = $from . '/fallback/' . $index;
+                $supplied[] = $below;
+                $out[] = $this->node($child, $below, $at . '/' . count($out), $lost);
             }
         }
         if (count($out) !== count($nodes) || $out !== $nodes) {

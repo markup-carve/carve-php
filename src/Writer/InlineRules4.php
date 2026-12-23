@@ -333,7 +333,7 @@ trait InlineRules4
             $points = $c->inCell ? ($this->w->wrapPoints[$path] ?? null) : null;
             $c->here = $points === null ? $c->flatAt[$path] ?? -1 : -1;
             $c->textPath = $path;
-            $out = $points === null ? $this->text($nodes, $at, $c, $next) : $this->wrapped($node, $points, $c, $next, $before);
+            $out = $points === null ? $this->text($nodes, $at, $c, $next) : $this->wrapped($nodes, $at, $points, $c, $next);
             $c->here = -1;
             if ($points === null) {
                 $c->runLog[] = new RunEntry($path, $out, $this->textPrefix, $c->escapedAt, $this->textValue, $c->escapeKinds);
@@ -623,17 +623,18 @@ trait InlineRules4
     /**
      * C2-L-020: a cell text broken by continuation rows; the joining space before each fragment is the line break.
      *
-     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $index
      * @param array<int> $points
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
-     * @param \MarkupCarve\Carve\Ast\Node|null $before
      *
      * @return string
      */
-    private function wrapped(Node $node, array $points, Context $c, int $next, ?Node $before): string
+    private function wrapped(array $nodes, int $index, array $points, Context $c, int $next): string
     {
-        $value = $this->read->value($node);
+        $value = $this->read->value($nodes[$index]);
+        $before = $nodes[$index - 1] ?? null;
         $out = '';
         $from = 0;
         $at = $c->flatAt[$c->textPath] ?? -1;
@@ -654,7 +655,9 @@ trait InlineRules4
         }
         $c->here = $at >= 0 ? $at + $from : -1;
         $c->fragmentFrom = $from;
+        $c->extensionNext = $this->extensionFollows($nodes, $index);
         $out .= $this->w->text->escapePairs(substr($value, $from), $c, $next, $boundary);
+        $c->extensionNext = false;
         $c->fragmentFrom = 0;
 
         return $out;

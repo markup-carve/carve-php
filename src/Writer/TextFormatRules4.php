@@ -12,7 +12,6 @@ use MarkupCarve\Carve\Generated\UnicodeTables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
-use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -185,7 +184,7 @@ trait TextFormatRules4
         if (self::symbolFollows($value, $i)) {
             return true;
         }
-        if ($i === $own - 1 && $this->extensionNodeBehind($c, $own)) {
+        if ($i === $own - 1 && $c->extensionNext) {
             return true;
         }
         if ($prev === Atom::COLON_CODE && !($i > 0 && ($c->escapedAt[$i - 1] ?? false))) {
@@ -198,25 +197,6 @@ trait TextFormatRules4
         $bracket = $i + 1 + strspn($value, Tables::SIGIL_INLINE_EXTENSION_REST, $i + 2) + 1;
 
         return $bracket >= $own || $c->here < 0 || ($this->extensionCloses($c)[$c->here + $bracket] ?? true);
-    }
-
-    /**
-     * C2-I-129: a literal colon before an extension must take the backslash across braced comments too.
-     */
-    protected function extensionNodeBehind(Context $c, int $length): bool
-    {
-        if ($c->here < 0) {
-            return false;
-        }
-        $at = $c->here + $length;
-        while (
-            ($c->flatTypes[$at] ?? null) === NodeType::Comment
-            && $this->read->form($c->flatNodes[$at] ?? null) === Position::COMMENT_FORM
-        ) {
-            $at++;
-        }
-
-        return ($c->flatTypes[$at] ?? null) === NodeType::InlineExtension && ($c->flatFirst[$at] ?? -1) === Atom::COLON_CODE;
     }
 
     /**

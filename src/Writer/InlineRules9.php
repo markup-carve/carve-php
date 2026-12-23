@@ -242,8 +242,11 @@ trait InlineRules9
         $text = $this->read->inlineSourceText($node);
         $this->replaced = null;
         // C2-X-023, C2-X-049, C2-W-006: a source form is tested where it stands.
-        if ($text !== null && $this->barsSource()) {
-            return null;
+        if ($this->barsSource()) {
+            if ($text !== null || str_contains($name, Position::QUALIFIED_NAME_SEPARATOR)) {
+                return null;
+            }
+            $this->w->lose($path, NodeType::InlineExtension->value, null);
         }
         if (!str_contains($name, Position::QUALIFIED_NAME_SEPARATOR)) {
             if ($text !== null) {

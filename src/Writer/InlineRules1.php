@@ -520,7 +520,7 @@ trait InlineRules1
                 $this->planInlinePart($this->w->plan, $node, $first, $at, $path, $part, $c, $text);
             }
             $out .= $part;
-            $hyphens = $this->contentAfterNode($node, $text, $hyphens, $dots, $dotted, $traced, $c, $visible, $visibleNode);
+            $hyphens = $this->contentAfterNode($node, $part, $text, $hyphens, $dots, $dotted, $traced, $c, $visible, $visibleNode);
         }
         $this->finishContentOnce($nodes, $parts, $out, $path, $c);
 

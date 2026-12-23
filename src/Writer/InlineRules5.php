@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
@@ -78,6 +79,7 @@ trait InlineRules5
         $this->textValue = $value;
         $following = $nodes[$at + 1] ?? null;
         $c->nextSmart = $following instanceof SmartPunctuation ? $following->source : '';
+        $c->extensionNext = $this->extensionFollows($nodes, $at);
 
         $label = $this->w->labelEscapes[$c->textPath] ?? [];
         if ($this->w->planMode) {
@@ -98,8 +100,28 @@ trait InlineRules5
         }
 
         $c->nextSmart = '';
+        $c->extensionNext = false;
 
         return $prefix . $written;
+    }
+
+    /**
+     * C2-I-129: whether the text at `$at` ends in a colon before an extension, past braced comments and nodes the writer
+     * spells nothing for. That colon takes a backslash.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     */
+    private function extensionFollows(array $nodes, int $at): bool
+    {
+        if (!str_ends_with($this->read->value($nodes[$at]), Atom::COLON)) {
+            return false;
+        }
+        do {
+            $next = $nodes[++$at] ?? null;
+        } while ($this->isBracedComment($next) || $this->read->writesNothing($next));
+
+        return $next instanceof InlineExtension;
     }
 
     /**

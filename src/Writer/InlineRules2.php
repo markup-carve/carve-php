@@ -102,6 +102,7 @@ trait InlineRules2
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $part The source written for the node.
      * @param bool $text
      * @param int $hyphens
      * @param int $dots
@@ -115,6 +116,7 @@ trait InlineRules2
      */
     private function contentAfterNode(
         AstNode $node,
+        string $part,
         bool $text,
         int $hyphens,
         int &$dots,
@@ -146,7 +148,7 @@ trait InlineRules2
         if (!$node instanceof Comment || $this->read->string($node, 'form') !== Position::COMMENT_FORM) {
             if ($node === $this->replaced) {
                 [$visible, $visibleNode] = $this->lastVisible ?? [$visible, $visibleNode];
-            } else {
+            } elseif ($part !== '') {
                 $visible = $c->lineStart ? -1 : $c->last;
                 $visibleNode = $node;
             }

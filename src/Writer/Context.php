@@ -359,6 +359,11 @@ final class Context
     public string $nextSmart = '';
 
     /**
+     * Whether an inline extension is the next visible node behind the text being escaped.
+     */
+    public bool $extensionNext = false;
+
+    /**
      * @var array<int, bool> Whether each character of the text being escaped took a backslash, so far.
      */
     public array $escapedAt = [];
