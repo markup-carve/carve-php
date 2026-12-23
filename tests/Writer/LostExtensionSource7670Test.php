@@ -89,6 +89,11 @@ final class LostExtensionSource7670Test extends TestCase
                     'field-unspellable /children/0/children/1/fallback/1/lang',
                 ],
             ],
+            'behind a symbol and an empty fallback' => [
+                '{"type":"symbol","name":"ok"},' . str_replace(self::text('different'), '', self::wiki('a]')) . ',' . $wiki,
+                ":ok:different\n",
+                [...$lost, 'structure-unspellable /children/0/children/2'],
+            ],
             'behind an empty strong' => [
                 self::text('A') . ',{"type":"strong","children":[]},' . $wiki,
                 "Adifferent\n",
@@ -141,6 +146,57 @@ final class LostExtensionSource7670Test extends TestCase
 
         self::assertWrites($source, $losses, Carve::writeWithDiagnostics($tree));
         self::assertWrites($source, $losses, Carve::writeWithDiagnostics($tree, layout: new Layout([])));
+    }
+
+    /**
+     * C2-W-158: the losses of a title stand in document order too.
+     */
+    public function testOrdersTheLossesOfAFallbackInATitle(): void
+    {
+        $wiki = str_replace(
+            self::text('different'),
+            '{"type":"strong","children":[]},{"type":"text","value":"d","lang":"de"}',
+            self::wiki('a'),
+        );
+        $tree = Carve::decodeTree(
+            '{"type":"document","astVersion":"3.0","extensions":[{"name":"carve.wiki","version":"1","required":false,"slots":[]}],'
+            . '"children":[{"type":"div","title":[' . self::text('A') . ',' . $wiki . '],"children":[{"type":"paragraph","children":['
+            . self::text('b') . ']}]}]}',
+        );
+
+        self::assertWrites("::: \"Ad\"\nb\n:::\n", [
+            'structure-unspellable /children/0/title/1',
+            'structure-unspellable /children/0/title/1/fallback/0',
+            'field-unspellable /children/0/title/1/fallback/1/lang',
+        ], Carve::writeWithDiagnostics($tree));
+    }
+
+    /**
+     * The fallback of an extension that keeps its source gives no loss after any number of replaced ones.
+     */
+    public function testReportsNoFieldOfAnUnwrittenFallbackBehindAChain(): void
+    {
+        $replaced = str_replace(
+            self::text('different'),
+            self::text('D') . ',{"type":"comment","form":"braced","value":"x"}',
+            self::wiki('a'),
+        );
+        $kept = str_replace(
+            self::text('different'),
+            '{"type":"strong","dir":"rtl","children":[' . self::text('b') . ']}',
+            self::wiki('a'),
+        );
+        $tree = Carve::decodeTree(
+            '{"type":"document","astVersion":"3.0","extensions":[{"name":"carve.wiki","version":"1","required":false,"slots":[]}],'
+            . '"children":[{"type":"paragraph","children":[' . self::text('A') . str_repeat(',' . $replaced, 7) . ',' . self::text(' ')
+            . ',{"type":"span","children":[' . self::text('c') . ']},' . $kept . ']}]}',
+        );
+
+        self::assertWrites(
+            'A' . str_repeat('D{% x %}', 7) . " [c]{}:wiki[a]\n",
+            array_map(static fn (int $at): string => 'structure-unspellable /children/0/children/' . $at, range(1, 7)),
+            Carve::writeWithDiagnostics($tree),
+        );
     }
 
     /**

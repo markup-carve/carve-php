@@ -37,11 +37,6 @@ final class SplicedFallbacks
     private array $replaced = [];
 
     /**
-     * Whether the extensions that stay keep their fallback, for a next splice.
-     */
-    private bool $keepsFallbacks = true;
-
-    /**
      * @var array<string, bool> Whether an extension name stands in the tree beside its replaced nodes.
      */
     private array $names = [];
@@ -51,8 +46,8 @@ final class SplicedFallbacks
     }
 
     /**
-     * The tree without the extensions that `$losses` name, null where a parent cannot hold a fallback. Where it names
-     * none, each extension is written as its source and has no fallback in this tree.
+     * The tree without the extensions that `$losses` name, null where they name none or a parent cannot hold a
+     * fallback.
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $losses
      */
@@ -66,15 +61,11 @@ final class SplicedFallbacks
         }
         try {
             $spliced = $this->node($this->tree, '', '', $lost);
-            if ($this->replaced === []) {
-                $this->keepsFallbacks = false;
-                $spliced = $this->node($this->tree, '', '', $lost);
-            }
         } catch (CarveNodeError|InvalidArgumentException) {
             // The parent cannot hold the fallback as its own content.
             return null;
         }
-        if (!$spliced instanceof Document) {
+        if ($this->replaced === [] || !$spliced instanceof Document) {
             return null;
         }
         $kept = array_values(array_filter(
@@ -83,11 +74,6 @@ final class SplicedFallbacks
         ));
 
         return $spliced->withExtensions($kept === [] ? null : $kept);
-    }
-
-    public function replaced(): bool
-    {
-        return $this->replaced !== [];
     }
 
     /**
@@ -143,10 +129,6 @@ final class SplicedFallbacks
     {
         if ($node instanceof InlineExtension) {
             $this->names[$node->name] = true;
-        }
-        if ($this->read->isCoreSource($node)) {
-            return $this->keepsFallbacks || !$this->read->has($node, 'fallback')
-                ? $node : $this->read->without($node, 'fallback');
         }
         $changes = [];
         foreach ($this->read->fieldValues($node) as $field => $value) {

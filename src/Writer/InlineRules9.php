@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
-use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -241,6 +240,7 @@ trait InlineRules9
     {
         $name = $this->read->str($node, 'name');
         $text = $this->read->inlineSourceText($node);
+        $this->replaced = null;
         // C2-X-023, C2-X-049, C2-W-006: a source form is tested where it stands.
         if ($text !== null && $this->barsSource()) {
             return null;
@@ -270,10 +270,7 @@ trait InlineRules9
      */
     private function barsSource(): bool
     {
-        $before = $this->before instanceof InlineExtension ? $this->read->nodes($this->before, 'fallback') : null;
-        $last = $before === null || $before === [] ? $this->before : $before[count($before) - 1];
-
-        return Chars::isWord($this->visibleLast) || ($this->visibleLast === 0x3A && $last instanceof Symbol);
+        return Chars::isWord($this->visibleLast) || ($this->visibleLast === 0x3A && $this->before instanceof Symbol);
     }
 
     /**

@@ -367,7 +367,9 @@ trait InlineRules4
     {
         $block = $type === NodeType::InlineExtension && $this->read->inlineSourceText($node) === null
             ? $this->attributeBlock($node, $type, $path, $c) : '';
+        $this->lastVisible = null;
         $content = $this->children($node, $path, $c, $block === '' ? $next : 0x7B, 'fallback');
+        $this->replaced = $block === '' ? $node : null;
 
         // Behind no content the block would belong to the node before.
         return $content === '' ? '' : $content . $block;

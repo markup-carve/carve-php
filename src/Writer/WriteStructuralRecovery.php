@@ -39,11 +39,6 @@ trait WriteStructuralRecovery
     private ?CoreSources $coreSources = null;
 
     /**
-     * @var int The splices after which `writeSpliced()` writes the tree as it is.
-     */
-    private const SPLICE_ROUNDS = 4;
-
-    /**
      * @var string The label of a collapsed reference that starts with a caret, bare or escaped.
      */
     private const CARET_LABEL = '/\[\\\\?\^[^\]]*\]\[\]/';
@@ -161,24 +156,16 @@ trait WriteStructuralRecovery
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
      * @param bool $readsSupplied
-     * @param int $rounds The splices before this one: a fallback can keep the next source from reading back.
      */
-    private function writeSpliced(
-        Node|array $tree,
-        ?Layout $layout,
-        array $options,
-        bool $readsSupplied,
-        int $rounds = 0,
-    ): WriteResult {
+    private function writeSpliced(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
+    {
         if ($tree instanceof Document && $this->coreSources?->mayMisplace() === true) {
             $fallbacks = new SplicedFallbacks($this->nodeRead, $tree);
             $spliced = $fallbacks->without($this->misplaced($tree, $layout, $options));
             if ($spliced !== null) {
                 $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
 
-                return $fallbacks->restored($fallbacks->replaced() && $rounds < self::SPLICE_ROUNDS
-                    ? $this->writeSpliced($spliced, $moved, $options, $readsSupplied, $rounds + 1)
-                    : $this->writeRecovered($spliced, $moved, $options, $readsSupplied));
+                return $fallbacks->restored($this->writeRecovered($spliced, $moved, $options, $readsSupplied));
             }
         }
 

@@ -122,6 +122,18 @@ final class Inline
     private int $visibleLast = -1;
 
     /**
+     * The extension written last as its fallback, whose last visible node stands before the node behind it.
+     */
+    private ?Node $replaced = null;
+
+    /**
+     * `$visibleLast` and `$before` behind the last visible node at any depth, null where a fallback shows none so far.
+     *
+     * @var array{int, \MarkupCarve\Carve\Ast\Node|null}|null
+     */
+    private ?array $lastVisible = null;
+
+    /**
      * The first character written behind the node being written past braced comments.
      */
     private int $visibleNext = -1;
