@@ -161,6 +161,32 @@ final class HiddenLosses7689Test extends TestCase
     }
 
     /**
+     * C2-W-070: a group that differs from an earlier one only in the children of the supplied node is written anew.
+     *
+     * @param array<string> $kinds
+     * @param array<string> $pairs
+     */
+    #[TestWith([['text', 'strong'], ['*:box[*b*]*', '{*:box[*b*]*}']])]
+    #[TestWith([['strong', 'text'], ['{*:box[*b*]*}', '*:box[*b*]*']])]
+    public function testLikeGroupsWithUnlikeChildren(array $kinds, array $pairs): void
+    {
+        $text = '{"type":"text","value":"b"}';
+        $child = ['text' => $text, 'strong' => '{"type":"strong","children":[' . $text . ']}'];
+        $blocks = ['{"type":"paragraph","children":[{"type":"text","value":"lead"}]}'];
+        foreach ($kinds as $kind) {
+            $blocks[] = '{"type":"paragraph","children":[{"type":"strong","children":[{"type":"inline_extension","name":"x.box",'
+                . '"version":"1","children":[' . $child[$kind] . '],"fallback":[' . $child[$kind] . '],'
+                . '"source":{"form":"inline","name":"box","body":"*b*"}}]},{"type":"text","value":" [a](b)"}]}';
+        }
+        $tree = Carve::decodeTree(
+            '{"type":"document","astVersion":"3.0","extensions":[{"name":"x.box","version":"1","required":false,"slots":[]}],'
+            . '"children":[' . implode(',', $blocks) . ']}',
+        );
+
+        $this->assertSame("lead\n\n{$pairs[0]} \\[a](b)\n\n{$pairs[1]} \\[a](b)\n", Carve::write($tree));
+    }
+
+    /**
      * C2-X-049: the attributes of a source that does not read back go with it.
      */
     public function testARejectedSourceLeavesNoAttributeBlock(): void

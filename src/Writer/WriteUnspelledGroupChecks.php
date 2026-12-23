@@ -693,7 +693,7 @@ trait WriteUnspelledGroupChecks
      */
     private function groupPassMemo(bool $plain): GroupPassMemo
     {
-        return new GroupPassMemo($plain && $this->verbatimLayout === null);
+        return new GroupPassMemo($plain && $this->verbatimLayout === null, $this->coreSources !== null);
     }
 
     /**

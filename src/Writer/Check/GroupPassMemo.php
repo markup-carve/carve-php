@@ -31,7 +31,11 @@ final class GroupPassMemo
      */
     private array $records = [];
 
-    public function __construct(private readonly bool $enabled)
+    /**
+     * @param bool $enabled
+     * @param bool $readsSources Whether the tree may hold core readings (`CoreSources`).
+     */
+    public function __construct(private readonly bool $enabled, private readonly bool $readsSources)
     {
     }
 
@@ -50,10 +54,26 @@ final class GroupPassMemo
         }
         $key = ($first ? 'f' : 'n') . ($index === 0 ? '0' : '1');
         foreach ($group as $node) {
-            $key .= "\0" . $node->print();
+            $key .= "\0" . $node->print() . ($this->readsSources ? $this->suppliedKinds($node) : '');
         }
 
         return $key;
+    }
+
+    /**
+     * The supplied kinds of the core readings in `$node`, which its print leaves out and the form of a pair depends on.
+     */
+    private function suppliedKinds(Node $node): string
+    {
+        $kinds = $node->suppliedKinds();
+        $out = $kinds === null ? '' : "\0" . implode(' ', $kinds);
+        foreach ($node->slotLists() as $list) {
+            foreach ($list as $child) {
+                $out .= $this->suppliedKinds($child);
+            }
+        }
+
+        return $out;
     }
 
     /**
