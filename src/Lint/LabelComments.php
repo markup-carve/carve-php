@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Lint;
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\ContentLines;
@@ -81,15 +82,19 @@ final class LabelComments
 
     private ?ContentLines $contentLines = null;
 
+    private ?DocumentKeys $keys = null;
+
     /**
      * @param string $source
      * @param array<\MarkupCarve\Carve\Lint\Line> $lines
-     * @param string|null $definitions The source of the `PercentDefinitions`.
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $document The parse of the source.
+     * @param \MarkupCarve\Carve\Lint\LabelAnswers|null $answers The answers of an earlier lint of the parse.
      */
     public function __construct(
         private readonly string $source,
         private readonly array $lines,
-        private readonly ?string $definitions,
+        private readonly ?Document $document,
+        private readonly ?LabelAnswers $answers = null,
     ) {
         if (!str_contains($source, '%%') || !str_contains($source, '[')) {
             return;
@@ -113,7 +118,7 @@ final class LabelComments
     {
         $pos = Support::pos($node);
         if ($node instanceof Comment && $node->form === CommentForm::Line) {
-            return $pos !== null && isset($this->candidates[$pos->endLine]) && $this->startsInLabel($pos) ? $pos : null;
+            return $pos !== null && isset($this->candidates[$pos->endLine]) && $this->hidesCloser($node, $pos) ? $pos : null;
         }
         if (in_array($node->type()->value, self::CONTENT, true)) {
             $this->enterContent($node, $pos);
@@ -150,13 +155,24 @@ final class LabelComments
         }
     }
 
+    private function hidesCloser(Comment $comment, Position $pos): bool
+    {
+        // Only a comment that takes the label's closer leaves the label unclosed; `[ %%` had none to take.
+        if (LabelEnds::nextClose(substr($this->source, $pos->startOffset, $pos->endOffset - $pos->startOffset), 0) === null) {
+            return false;
+        }
+
+        return $this->answers?->of($comment) ?? $this->keep($comment, $this->startsInLabel($pos));
+    }
+
+    private function keep(Comment $comment, bool $inLabel): bool
+    {
+        return $this->answers?->keep($comment, $inLabel) ?? $inLabel;
+    }
+
     private function startsInLabel(Position $comment): bool
     {
         $start = $comment->startOffset;
-        // Only a comment that takes the label's closer leaves the label unclosed; `[ %%` had none to take.
-        if (LabelEnds::nextClose(substr($this->source, $start, $comment->endOffset - $start), 0) === null) {
-            return false;
-        }
         $lineStart = $this->lines[$comment->startLine - 1]->start ?? 0;
         $contentLines = $this->contentLines ??= new ContentLines($this->source);
         if ($contentLines->endsLabel((int)strpos($this->source, '%%', $start))) {
@@ -173,8 +189,8 @@ final class LabelComments
                 $this->contentStart,
                 $this->contentEnd,
                 $this->content,
-                definitions: $this->definitions,
-                lines: $contentLines->around($start),
+                keys: $this->keys(),
+                spans: $contentLines->around($start),
             );
 
             return $this->scan->interrupts($start, $comment->endOffset);
@@ -189,6 +205,11 @@ final class LabelComments
         ));
 
         return (new LabelScan($this->source, $from, $comment->endOffset, null, $before))->interrupts($start, $comment->endOffset);
+    }
+
+    private function keys(): ?DocumentKeys
+    {
+        return $this->keys ??= $this->document === null ? null : new DocumentKeys($this->document);
     }
 
     /**

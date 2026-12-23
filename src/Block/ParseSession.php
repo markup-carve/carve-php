@@ -41,7 +41,7 @@ final class ParseSession
      *
      * @var array<int, bool>
      */
-    private const COUNTED = [
+    public const COUNTED = [
         Frame::QUOTE => true, Frame::LIST => true, Frame::ITEM => true, Frame::DLIST => true,
         Frame::DESC => true, Frame::FOOTNOTE => true, Frame::DIV => true,
     ];
@@ -113,10 +113,11 @@ final class ParseSession
     /**
      * @param string $source
      * @param bool $fileStart
+     * @param int $depth The containers around the source that count toward the depth cap (C2-B-190).
      *
      * @return \MarkupCarve\Carve\Block\Frame The document frame.
      */
-    public function parse(string $source, bool $fileStart = true): Frame
+    public function parse(string $source, bool $fileStart = true, int $depth = 0): Frame
     {
         $this->source = $source;
         $len = strlen($source);
@@ -127,7 +128,7 @@ final class ParseSession
         $this->closed = null;
         $this->closedParent = null;
         $this->blank = 0;
-        $this->depth = 0;
+        $this->depth = $depth;
         $this->resetPlus();
         $this->sink->enter($doc, $doc);
         // C2-B-165: a byte-order mark is skipped before line 1 is read.

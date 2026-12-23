@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Block\ContentSpans;
 use MarkupCarve\Carve\Carve;
 
 /**
@@ -43,6 +44,8 @@ final class LabelScan
     private ?CommentAsText $text = null;
 
     private ?CappedPairs $cappedPairs = null;
+
+    private readonly ContentSpans $spans;
 
     /**
      * @var list<\MarkupCarve\Carve\Ast\Node> The nodes of the content.
@@ -86,8 +89,8 @@ final class LabelScan
      * @param int $to
      * @param \MarkupCarve\Carve\Ast\Node|null $content The node that holds the bytes, null for a part of a line.
      * @param list<\MarkupCarve\Carve\Ast\Node> $nodes The nodes of a part of a line, in tree order.
-     * @param string|null $definitions The source of the `PercentDefinitions`.
-     * @param array<int>|null $lines The start and the end of each line of a content of several lines.
+     * @param \MarkupCarve\Carve\Lint\DocumentKeys|null $keys Null for a part of a line.
+     * @param \MarkupCarve\Carve\Block\ContentSpans|null $spans The lines of a content of several lines.
      */
     public function __construct(
         private readonly string $document,
@@ -95,9 +98,10 @@ final class LabelScan
         private readonly int $to,
         private readonly ?Node $content,
         private readonly array $nodes = [],
-        private readonly ?string $definitions = '',
-        private readonly ?array $lines = null,
+        private readonly ?DocumentKeys $keys = null,
+        ?ContentSpans $spans = null,
     ) {
+        $this->spans = $spans ?? new ContentSpans([$from, $to]);
         $this->source = substr($document, $from, $to - $from);
         $this->ends = new LabelEnds($this->source);
         $note = strpos($this->source, '^[');
@@ -168,22 +172,16 @@ final class LabelScan
             return $this->parsed !== null;
         }
 
-        return $follows && ($this->parsed->hasImageHeldComment() || $this->percentImageEnd <= $start)
-            && !$this->cappedPairs()->countsShortcuts;
+        return $follows && ($this->parsed->hasImageHeldComment() || $this->percentImageEnd <= $start);
     }
 
     private function text(): ?CommentAsText
     {
-        if ($this->content === null) {
+        if ($this->content === null || $this->keys === null) {
             return null;
         }
 
-        return $this->text ??= new CommentAsText(
-            $this->document,
-            $this->lines ?? [$this->from, $this->to],
-            $this->content,
-            $this->definitions,
-        );
+        return $this->text ??= new CommentAsText($this->document, $this->spans, $this->content, $this->keys);
     }
 
     /**
@@ -254,7 +252,7 @@ final class LabelScan
 
     private function cappedPairs(): CappedPairs
     {
-        return $this->cappedPairs ??= new CappedPairs($this->document, $this->lines ?? [$this->from, $this->to], $this->below);
+        return $this->cappedPairs ??= new CappedPairs($this->document, $this->spans->lines, $this->below);
     }
 
     /**

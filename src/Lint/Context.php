@@ -127,7 +127,9 @@ final class Context
 
     private ?LabelComments $labelComments = null;
 
-    private ?string $labelDefinitions = '';
+    private ?Document $parsed = null;
+
+    private ?LabelAnswers $labelAnswers = null;
 
     public Layout $layout;
 
@@ -186,16 +188,17 @@ final class Context
 
     public function labelComments(): LabelComments
     {
-        return $this->labelComments ??= new LabelComments($this->source, $this->lines, $this->labelDefinitions);
+        return $this->labelComments ??= new LabelComments($this->source, $this->lines, $this->parsed, $this->labelAnswers);
     }
 
     /**
      * Reads the facts of the lint's own parse, and keeps it for `$renderable` when the source can hold a fragment link.
      */
-    public function readParse(Document $document): void
+    public function readParse(Document $document, ?LabelAnswers $labelAnswers = null): void
     {
         $this->joinedText = TypedSources::origin($document)?->joinedText;
-        $this->labelDefinitions = (new PercentDefinitions($document, $this->source))->source;
+        $this->parsed = $document;
+        $this->labelAnswers = $labelAnswers;
         if (str_contains($this->source, '#') && !isset($this->options['includes']) && ($this->options['extensions'] ?? []) === []) {
             $this->renderable = $document;
         }

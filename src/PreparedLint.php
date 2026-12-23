@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Lint\LabelAnswers;
 
 /**
  * A resolved parse and its source-layout facts for lint callers that also inspect the document (C2-T-005
@@ -12,6 +13,8 @@ use MarkupCarve\Carve\Ast\Node\Document;
  */
 final class PreparedLint
 {
+    private ?LabelAnswers $labelAnswers = null;
+
     /**
      * @internal Built by `Carve::prepareLint()`.
      */
@@ -28,5 +31,13 @@ final class PreparedLint
     public function document(): Document
     {
         return $this->parsed->tree;
+    }
+
+    /**
+     * @internal
+     */
+    public function labelAnswers(): LabelAnswers
+    {
+        return $this->labelAnswers ??= new LabelAnswers();
     }
 }

@@ -36,7 +36,6 @@ use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
-use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\LintResult;
 use MarkupCarve\Carve\Option\LintRule;
 use MarkupCarve\Carve\Option\Platform;
@@ -164,7 +163,7 @@ final class Linter
             if ($options !== []) {
                 throw new CarveOptionError('lint', 'options belong to prepareLint', OptionErrorReason::UnreadOption);
             }
-            $prepared = $source->parsed;
+            $prepared = $source;
             $options = self::typedOptions($source->options);
             $source = $source->source;
         }
@@ -240,7 +239,7 @@ final class Linter
      * @param string $source
      * @param array<string, mixed> $options Without `includes`.
      * @param \MarkupCarve\Carve\LintResult|null $parse Set to the entries of the parse and the count its cap held back.
-     * @param \MarkupCarve\Carve\LayoutResult|null $prepared
+     * @param \MarkupCarve\Carve\PreparedLint|null $prepared
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
@@ -248,7 +247,7 @@ final class Linter
         string $source,
         array $options,
         ?LintResult &$parse = null,
-        ?LayoutResult $prepared = null,
+        ?PreparedLint $prepared = null,
     ): array {
         // A lint run builds no cycles, so the collector would only rescan the growing tree.
         $gc = gc_enabled();
@@ -288,15 +287,16 @@ final class Linter
      * @param string $source
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\LintResult|null $parse
-     * @param \MarkupCarve\Carve\LayoutResult|null $prepared
+     * @param \MarkupCarve\Carve\PreparedLint|null $prepared
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private static function lintRun(string $source, array $options, ?LintResult &$parse, ?LayoutResult $prepared): array
+    private static function lintRun(string $source, array $options, ?LintResult &$parse, ?PreparedLint $prepared): array
     {
         // The entries are read as arrays: decoding them into layout nodes only to serialize them again costs a parse
         // about a tenth of its time (carve-php#7243).
-        $parsed = $prepared ?? self::typedParse($options)->withLayoutEntries($source);
+        $parsed = $prepared->parsed ?? self::typedParse($options)->withLayoutEntries($source);
+        $labelAnswers = $prepared?->labelAnswers();
         // A refused extension transform is a render loss, not a lint finding (carve-js lints the same way).
         $parse = new LintResult(array_values(array_filter(
             $parsed->diagnostics,
@@ -305,19 +305,14 @@ final class Linter
         $document = $parsed->tree;
         $options['upgrade'] = ($options['upgrade'] ?? false) === true || self::declaresBelow02($document);
         $layoutNodes = $parsed instanceof LayoutEntries ? $parsed->record['nodes'] : (new LayoutDecoder())->entries($parsed->layout);
-        $rawRefs = [];
-        foreach ($layoutNodes as $entry) {
-            if (isset($entry['rawRef'])) {
-                $rawRefs[] = $entry;
-            }
-        }
+        $rawRefs = array_filter($layoutNodes, static fn (mixed $entry): bool => isset($entry['rawRef']));
         $entries = DataRuleSet::shared()->enabled() ? self::layoutEntries($layoutNodes) : [];
         $plus = (new PlusEventStore())->of($document);
         unset($parsed);
         $snippets = Snippets::findings($document, $source, $options);
         $snippetNotes = self::snippetNotes($document, $source);
         $c = new Context($source, $options, self::catalog());
-        $c->readParse($document);
+        $c->readParse($document, $labelAnswers);
 
         $c->layoutEntries = $entries;
         if ($parse->diagnostics !== [] && !empty($options['extensions'])) {

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\PreparedLint;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -452,6 +455,53 @@ final class LabelCommentsTest extends TestCase
             self::assertInstanceOf(PreparedLint::class, $restored);
             self::assertEquals(Carve::lint($prepared), Carve::lint($restored), $source);
         }
+    }
+
+    /**
+     * C2-B-190: at 200 containers a line opens no block, so it stays in the content (#7706).
+     */
+    public function testAContentAtTheContainerLimitIsReadAtItsDepth(): void
+    {
+        foreach (['::: text', '- x', '> q', '1. x', ': x'] as $line) {
+            $prefix = str_repeat('> ', 200);
+            $source = $prefix . "![x %% ][\n{$prefix}{$line}\n{$prefix}%% b]";
+            $this->assertSame([(int)strrpos($source, '%%')], self::offsets($source), $line);
+        }
+        $prefix = str_repeat('> ', 199);
+        $this->assertSame([], self::offsets("{$prefix}![x %% ][\n{$prefix}::: text\n{$prefix}%% b]"));
+        // A list takes two levels, a quote one.
+        $prefix = str_repeat('- ', 100);
+        $indent = str_repeat(' ', 200);
+        $source = "{$prefix}![x %% ][\n{$indent}::: text\n{$indent}%% b]";
+        $this->assertSame([(int)strrpos($source, '%%')], self::offsets($source));
+    }
+
+    public function testAPreparedParseKeepsTheAnswers(): void
+    {
+        $prepared = Carve::prepareLint("== ![x %% ][\n %% b]\n\n[a %% b]");
+        $comments = array_values(array_filter(
+            iterator_to_array((new NodeWalker($prepared->document()))->walk(), false),
+            static fn (Node $node): bool => $node instanceof Comment,
+        ));
+        $first = Carve::lint($prepared);
+        $answers = array_map($prepared->labelAnswers()->of(...), $comments);
+        $this->assertSame([false, true, false], $answers);
+        $this->assertEquals($first, Carve::lint($prepared));
+        $this->assertEquals($first, Carve::lint(unserialize(serialize($prepared))));
+        // The next lint reads the kept answers.
+        $prepared->labelAnswers()->keep($comments[1], false);
+        $this->assertCount(count($first) - 1, Carve::lint($prepared));
+    }
+
+    /**
+     * C2-I-072: a defined shortcut in a long content (#7713).
+     */
+    public function testADefinedShortcutLeavesTheLabel(): void
+    {
+        $links = str_repeat('[x](u) ', 200);
+        $this->assertSame([14], self::offsets("![a %% [\n] ][k %% b]\n[s] {$links}\n\n[s]: u"));
+        $this->assertSame([14], self::offsets("![a %% [\n] ][k %% b]\n![s] {$links}\n\n[S]: u"));
+        $this->assertSame([14], self::offsets("![a %% [\n] ][k %% b]\n[s] {$links}"));
     }
 
     /**
