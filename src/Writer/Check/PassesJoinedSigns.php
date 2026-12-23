@@ -22,6 +22,13 @@ trait PassesJoinedSigns
     private const MAX_JOINED_SIGN_ROUNDS = 4;
 
     /**
+     * The sizes of the group that the probes and rounds can parse.
+     *
+     * @var int
+     */
+    private const JOINED_SIGN_ROOM = 32;
+
+    /**
      * The form with those signs escaped replaces the current one where it reports fewer losses. It is optional, so a
      * spent budget (C2-W-133) refuses nothing.
      *
@@ -32,7 +39,7 @@ trait PassesJoinedSigns
     public function spellJoinedSigns(Node $document, array $group, bool $first): void
     {
         $w = $this->w;
-        if ($w->refused() || $w->exhausted() || !$this->losesSign()) {
+        if ($w->refused() || !$this->losesSign() || !$this->roomForJoinedSigns()) {
             return;
         }
         $heads = array_values(array_filter(
@@ -50,6 +57,17 @@ trait PassesJoinedSigns
         }
         $this->restore($saved);
         [$w->lossLog, $w->lost, $w->lostKeys] = [$log, $lost, $keys];
+    }
+
+    /**
+     * Whether the limit of the repair (C2-W-133) leaves room for every round, so this repair does not spend it.
+     */
+    private function roomForJoinedSigns(): bool
+    {
+        $shared = $this->w->shared;
+        $size = strlen($this->stageBSource(false));
+
+        return max($shared->chars, $shared->rewritten) + self::JOINED_SIGN_ROOM * $size <= $shared->limit;
     }
 
     private function losesSign(): bool

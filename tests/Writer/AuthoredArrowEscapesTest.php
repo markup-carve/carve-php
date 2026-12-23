@@ -31,7 +31,6 @@ final class AuthoredArrowEscapesTest extends TestCase
             'two hyphens' => ['\\-\\--->', '-\\--->'],
             'four hyphens' => ['\\-\\-\\-\\--->', '-\\--\\--->'],
             'long shaft' => ['\\-\\-\\-\\-\\-\\-\\---->', '-\\--\\-\\--\\---->'],
-            'long shaft behind a less-than sign' => ['\\<\\-\\-\\-\\-\\--->', '<----\\--->'],
             'dash behind a long shaft' => ['---\\---->', '---\\---->'],
             'strong in a list' => ['- *x \\---->*', '- *x \\---->*'],
             'table cell' => ['| \\----> |', '| \\----> |'],

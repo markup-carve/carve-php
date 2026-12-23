@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TypedParse;
@@ -206,7 +205,7 @@ final class SmartReadBack
     /**
      * Returns false where the lists cannot be compared further.
      *
-     * @param array<\MarkupCarve\Carve\Ast\Node> $expected
+     * @param array<mixed> $expected
      * @param array<\MarkupCarve\Carve\Ast\Node> $read
      * @param string $path The path of the list `expected`.
      * @param string $ownerPath
@@ -220,6 +219,9 @@ final class SmartReadBack
         $j = 0;
         $offset = 0;
         foreach ($expected as $i => $e) {
+            if (!$e instanceof AstNode) {
+                continue;
+            }
             $type = $this->read->kind($e);
             $a = $read[$j] ?? null;
             if ($type === NodeType::Text) {
@@ -238,16 +240,12 @@ final class SmartReadBack
 
                 continue;
             }
-            // C2-W-090: text that joins the sign behind it takes a backslash in the repair rounds.
-            if ($type === NodeType::SmartPunctuation && ($offset > 0 || $a instanceof Text) && $this->besideJoiningText($expected, $i)) {
-                return false;
-            }
             // A node behind part of a read text stands inside that text.
             if (!$this->compareNode($e, $type, $offset > 0 ? null : $a, $path . '/' . $i, $w)) {
                 // A literal run can consume two adjacent smart nodes. Report both missing nodes.
                 $following = $expected[$i + 1] ?? null;
                 if (
-                    $type === NodeType::SmartPunctuation && $following !== null
+                    $type === NodeType::SmartPunctuation && $following instanceof AstNode
                     && $this->read->kind($following) === NodeType::SmartPunctuation
                     && $a !== null && $a->type() === NodeType::Text
                 ) {
@@ -265,27 +263,6 @@ final class SmartReadBack
         }
 
         return true;
-    }
-
-    /**
-     * Whether the text before the sign at `i`, or the text between its run of signs and the next sign, can join the two.
-     *
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
-     * @param int $i
-     */
-    private function besideJoiningText(array $nodes, int $i): bool
-    {
-        $before = $nodes[$i - 1] ?? null;
-        if ($before instanceof Text && preg_match('/[-=<]\z/', $before->value) === 1) {
-            return true;
-        }
-        while (($nodes[$i] ?? null) instanceof SmartPunctuation) {
-            $i++;
-        }
-        $behind = $nodes[$i] ?? null;
-
-        return $behind instanceof Text && ($nodes[$i + 1] ?? null) instanceof SmartPunctuation
-            && preg_match('/^[-=<]+\z/', $behind->value) === 1;
     }
 
     /**

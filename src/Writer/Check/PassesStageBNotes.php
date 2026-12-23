@@ -113,16 +113,37 @@ trait PassesStageBNotes
 
     /**
      * An escape in the text of a collapsed reference changes its key; that of a closer only where the key holds it
-     * bare (C2-W-075). A pending note reads the caret of the label bare.
+     * bare behind its opener (C2-W-075). A pending note reads the caret of the label bare.
      */
     private function changesLabelKey(Escape $escape, string $key): bool
     {
         $char = $escape->node->value[$escape->at] ?? '';
 
-        $bareCloser = str_contains($key, Atom::CLOSE) && !str_contains($key, Atom::ESCAPE . Atom::CLOSE);
-
-        return $char === Atom::OPEN || ($char === Atom::CLOSE && $bareCloser)
+        return $char === Atom::OPEN || ($char === Atom::CLOSE && $this->pairsClosers($key))
             || ($this->w->noteRounds && $escape->at === 0 && $char === Atom::CARET);
+    }
+
+    /**
+     * Whether `$key` holds closers and each of them is bare behind an opener, so the label can hold them bare.
+     */
+    private function pairsClosers(string $key): bool
+    {
+        if (!str_contains($key, Atom::CLOSE) || str_contains($key, Atom::ESCAPE . Atom::CLOSE)) {
+            return false;
+        }
+        $open = 0;
+        foreach (str_split($key) as $char) {
+            $open += match ($char) {
+                Atom::OPEN => 1,
+                Atom::CLOSE => -1,
+                default => 0,
+            };
+            if ($open < 0) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function opensNote(Escape $escape): bool
