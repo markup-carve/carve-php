@@ -62,7 +62,9 @@ trait WriteAuthoredLeafLines
                 }
             }
             if (count($group) === $last - $first + 1) {
-                $spans = array_replace($spans, $group);
+                foreach ($group as $path => $span) {
+                    $spans[$path] = $span;
+                }
             }
         }
 
