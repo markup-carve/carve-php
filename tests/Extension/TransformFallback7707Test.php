@@ -107,4 +107,22 @@ final class TransformFallback7707Test extends TestCase
             array_map(static fn (Diagnostic $entry): object => $entry->code, $result->diagnostics),
         );
     }
+
+    /**
+     * C2-H-116: a reserved key in a fallback is dropped with a report.
+     */
+    public function testAReservedAttributeIsReported(): void
+    {
+        $placement = Navigation::tocPlacement();
+        $result = Carve::renderWithDocumentTransforms(
+            "::: toc\n{data-marker=x}\n::: details\nq\n:::\n:::\n\n= A\n",
+            $placement->transforms(),
+            ...Opts::render(['extensions' => [Details::bundle()->withoutRenderers(), $placement]]),
+        );
+
+        self::assertContains(
+            'carrier-attribute-dropped',
+            array_map(static fn (Diagnostic $entry): string => $entry->code->value, $result->diagnostics),
+        );
+    }
 }

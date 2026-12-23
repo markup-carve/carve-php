@@ -196,7 +196,7 @@ final readonly class CoreFallback
     }
 
     /**
-     * An attribute that the renderer drops (an event handler) leaves no div behind.
+     * An event handler, which the renderer drops, leaves no div behind. A reserved key does, because the renderer reports it.
      */
     private function isWritten(?Attributes $attrs): bool
     {
@@ -208,7 +208,7 @@ final readonly class CoreFallback
         }
         $policy = new AttrValuePolicy();
         foreach ($attrs->keyValues ?? [] as [$key]) {
-            if (!$policy->omitsName(strtolower($key))) {
+            if (!$policy->blockedName(strtolower($key))) {
                 return true;
             }
         }
