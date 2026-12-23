@@ -613,7 +613,7 @@ trait ParseOperations
                 );
             }
             if ($keep) {
-                SnippetExpander::expand($doc, $opts->roundtrip, $opts->extensions === [], $origins);
+                SnippetExpander::expand($doc, $opts->roundtrip, $opts->semanticKeys, $opts->extensions === [], $origins);
             }
             $facts = Resolver::resolve($doc, $source, $opts, $keep, $findings, $keep)->facts;
             // Only an abbreviation of the parse or a node of an extension can carry an expansion.

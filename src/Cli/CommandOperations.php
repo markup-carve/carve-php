@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 use JsonException;
-use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
@@ -338,7 +337,6 @@ trait CommandOperations
      * @param resource $out
      * @param resource $err
      *
-     * @throws \MarkupCarve\Carve\Cli\InputError
      * @throws \MarkupCarve\Carve\Cli\UsageError
      *
      * @return array<mixed>
@@ -365,21 +363,11 @@ trait CommandOperations
         $encoded = $view === 'render'
             ? Carve::renderView($source, $typed->options, $typed->host)->json()
             : Carve::encodeTree(Carve::parse($source, $typed->options));
-        $tree = json_decode($encoded, true, 4096, JSON_THROW_ON_ERROR);
-        if (!is_array($tree)) {
-            throw new InputError('the AST is not a document', 'ast-json-invalid');
+        $positions = (bool)($parsed['values']['positions'] ?? true);
+        if ($view !== 'render' || !$positions) {
+            $encoded = (new AstJson())->edited($encoded, $positions, (bool)($parsed['values']['envelope'] ?? false));
         }
-        if (($parsed['values']['positions'] ?? true) === false) {
-            self::removePositions($tree);
-        }
-        if ($parsed['values']['envelope'] ?? false) {
-            $envelope = ['astVersion' => $tree['astVersion'] ?? AstVersion::CURRENT, 'document' => $tree];
-            if (isset($tree['extensions'])) {
-                $envelope['extensions'] = $tree['extensions'];
-            }
-            $tree = $envelope;
-        }
-        fwrite($out, json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
+        fwrite($out, $encoded . "\n");
 
         return [
             0, null, isset($parsed['values']['report-includes'])

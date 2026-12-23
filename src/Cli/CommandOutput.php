@@ -453,19 +453,6 @@ trait CommandOutput
         }
     }
 
-    /**
-     * @param array<string|int, mixed> $node
-     */
-    private static function removePositions(array &$node): void
-    {
-        unset($node['pos']);
-        foreach ($node as &$value) {
-            if (is_array($value)) {
-                self::removePositions($value);
-            }
-        }
-    }
-
     private static function firstChange(string $display, string $before, string $after): string
     {
         $old = explode("\n", $before);

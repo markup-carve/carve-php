@@ -115,7 +115,7 @@ trait OutputOperations
                     quotes: $opts->textQuotes(),
                 );
             }
-            SnippetExpander::expand($doc, $opts->roundtrip, $opts->extensions === []);
+            SnippetExpander::expand($doc, $opts->roundtrip, $opts->semanticKeys, $opts->extensions === []);
             // The resolve hands its lists to the renderer, which then skips its own walk of the tree.
             $facts = Resolver::resolve($doc, $source, $opts, true, source: true)->facts;
             if ($opts->headingShift !== 0) {
