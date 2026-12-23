@@ -206,7 +206,6 @@ final readonly class TypedParse
             assert($doc !== null);
             $plusEvents = $parser->plusEvents;
             (new PlusEventStore())->remember($doc, $plusEvents);
-            $contentLines = $parser->contentLines;
             unset($parser);
             // A use reads `{{`, as an include does.
             $snippets = $sink->hasSnippetDefinition || str_contains($source, '{{');
@@ -228,7 +227,7 @@ final readonly class TypedParse
             }
         }
         [$entries, $suppressed] = Cap::apply($entries, $this->options, false);
-        $this->remember($doc, $positions ? $source : null, $snippets, $expander, $claimed !== null, $ownLines, $sink, $contentLines);
+        $this->remember($doc, $positions ? $source : null, $snippets, $expander, $claimed !== null, $ownLines, $sink);
 
         return new ParseResult($doc, $entries, $suppressed);
     }
@@ -241,7 +240,6 @@ final readonly class TypedParse
         bool $claimed,
         ?OwnLines $ownLines,
         TypedTreeSink $sink,
-        ?ContentLines $contentLines,
     ): void {
         TypedSources::remember(
             $doc,
@@ -254,7 +252,6 @@ final readonly class TypedParse
             $source === null ? null : $ownLines,
             $this->renderQuotes,
             $sink->positions?->joinedText,
-            $source === null ? null : $contentLines,
         );
     }
 

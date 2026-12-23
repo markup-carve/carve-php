@@ -99,10 +99,7 @@ final class ParseSession
      */
     public array $plusEvents = [];
 
-    /**
-     * Null for a source where no comment can stand in a label.
-     */
-    public ?ContentLines $contentLines = null;
+    private readonly ?ContentLines $contentLines;
 
     /**
      * @param \MarkupCarve\Carve\Block\Sink $sink
@@ -110,6 +107,7 @@ final class ParseSession
     public function __construct(private Sink $sink)
     {
         $this->findings = $sink instanceof TreeSink ? $sink->findings : new Findings();
+        $this->contentLines = $sink instanceof ContentLines ? $sink : null;
     }
 
     /**
@@ -130,7 +128,6 @@ final class ParseSession
         $this->closedParent = null;
         $this->blank = 0;
         $this->depth = 0;
-        $this->contentLines = str_contains($source, '%%') && str_contains($source, '[') ? new ContentLines() : null;
         $this->resetPlus();
         $this->sink->enter($doc, $doc);
         // C2-B-165: a byte-order mark is skipped before line 1 is read.
