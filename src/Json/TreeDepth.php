@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use stdClass;
 use function is_array;
 use function is_string;
@@ -82,6 +85,69 @@ final class TreeDepth
         'resources' => true,
         'extensions' => true,
     ];
+
+    /**
+     * Counts of inline parents at each depth beyond a single content, before a document transform.
+     *
+     * @var array<int, int>|null
+     */
+    private ?array $parents = null;
+
+    public function __construct(private readonly Document|Node|null $view = null)
+    {
+    }
+
+    /**
+     * C2-N-093, C2-X-054: expansion can join independently bounded contents. Only charge levels already
+     * present in the input view, once per parent. A leaf adds no level. Ordinary readers have no such view.
+     */
+    public function admits(int $level, stdClass $node): bool
+    {
+        if ($level <= Tables::INLINE_DEPTH) {
+            return true;
+        }
+        if ($this->view === null) {
+            return false;
+        }
+        if (!isset($node->children)) {
+            return true;
+        }
+        $this->parents ??= $this->expandedLevels($this->view);
+        if (empty($this->parents[$level])) {
+            return false;
+        }
+        $this->parents[$level]--;
+
+        return true;
+    }
+
+    /**
+     * Only a transform result deeper than one inline content needs this second walk.
+     *
+     * @return array<int, int>
+     */
+    private function expandedLevels(Document|Node $view): array
+    {
+        $root = $view instanceof Document
+            ? (new ReadonlyInput(jsonObjects: true))->tree($view)
+            : (new TreeEncoder())->encode($view, null);
+        $pending = [[$root, 0]];
+        $parents = [];
+        while ($pending !== []) {
+            [$node, $level] = array_pop($pending);
+            $type = $node['type'] ?? null;
+            if (!is_string($type) || !isset(self::INLINE[$type])) {
+                $level = 0;
+            } elseif (isset($node['children']) && ++$level > Tables::INLINE_DEPTH) {
+                $parents[$level] = ($parents[$level] ?? 0) + 1;
+            }
+            foreach (self::arrayNodes($node) as $child) {
+                $pending[] = [$child, $level];
+            }
+        }
+
+        return $parents;
+    }
 
     /**
      * Whether a tree in array form is deeper than `TreeReader::read()` takes, counted as it counts, without encoding or

@@ -34,6 +34,7 @@ use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Include\IncludeReplay;
+use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -227,7 +228,7 @@ final class ReadonlyTransforms
         $views = new ReadonlyRenderView();
         if ($view === null) {
             $json = $views->of($doc, $options, $host, !$uses);
-            $view = $json === null ? null : (new RenderView($json))->tree();
+            $view = $this->decodedView($json, $uses ? $views->encoded : null);
             if ($view !== null && $views->encoded !== null) {
                 $views->expansion?->carriers?->along($views->encoded, $view);
             }
@@ -251,6 +252,18 @@ final class ReadonlyTransforms
         $ownLines = $this->ownLinesOf($origin?->ownLines, $view, $doc);
 
         return $this->changed($final, $view, $entries, $suppressed, $origin?->source, $ownLines, $expansion);
+    }
+
+    /**
+     * The transform view of a tree with snippet uses is encoded without transient origins.
+     */
+    private function decodedView(?string $json, ?Document $expanded): ?Document
+    {
+        if ($json === null) {
+            return null;
+        }
+
+        return $expanded === null ? (new RenderView($json))->tree() : TreeReader::document($json, expanded: new TreeDepth($expanded));
     }
 
     /**
@@ -539,7 +552,7 @@ final class ReadonlyTransforms
                     }
                 }
                 $json = TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($changed));
-                TreeReader::check($json, $this->readerOptions());
+                TreeReader::check($json, $this->readerOptions(), $this->usesExpanded ? new TreeDepth($view) : null);
                 $view = $changed;
                 $changedView = true;
                 $beforeIds = $afterIds;

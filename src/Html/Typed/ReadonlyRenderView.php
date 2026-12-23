@@ -33,12 +33,13 @@ use MarkupCarve\Carve\Extension\UnresolvedClaim;
 use MarkupCarve\Carve\Extension\View\ViewRewrite;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedDepth;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Option\PhpRender;
 use MarkupCarve\Carve\Options as TypedOptions;
-use MarkupCarve\Carve\RenderView;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 
@@ -356,7 +357,7 @@ final class ReadonlyRenderView
         if (!$extension) {
             return $view;
         }
-        $shifted = (new RenderView($this->encoded($doc, $opts, null)))->tree();
+        $shifted = TreeReader::document($this->encoded($doc, $opts, null), expanded: new TreeDepth($doc));
         // C2-H-215: the decoded copies keep the roundtrip carriers of the nodes they copy.
         $this->expansion?->carriers?->along($doc, $shifted);
 

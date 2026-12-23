@@ -26,12 +26,13 @@ trait TreeReaderChecks
      * @param array<string, \stdClass> $declared
      * @param string $prefix
      * @param bool $standardTabs
+     * @param \MarkupCarve\Carve\Json\TreeDepth $depth
      *
      * @throws \MarkupCarve\Carve\Json\CarveTreeError
      *
      * @return bool Whether a node carries an `id`.
      */
-    private static function checkTree(stdClass $root, array $declared, string $prefix, bool $standardTabs): bool
+    private static function checkTree(stdClass $root, array $declared, string $prefix, bool $standardTabs, TreeDepth $depth): bool
     {
         // The stack as parallel lists, with five counters per node: one small array per pending node held about
         // 300 bytes for each child of a long paragraph (carve-php#5722).
@@ -81,7 +82,7 @@ trait TreeReaderChecks
                 $inlines = 0;
                 $blocks += (int)isset(self::CONTAINERS[$type]);
             }
-            if ($blocks > Tables::BLOCK_DEPTH || $inlines > Tables::INLINE_DEPTH) {
+            if ($blocks > Tables::BLOCK_DEPTH || !$depth->admits($inlines, $node)) {
                 throw new CarveTreeError($path, TreeErrorReason::TooDeep, 'depth');
             }
             if ($type === 'include') {
