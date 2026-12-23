@@ -65,7 +65,7 @@ final class ImageNotePasses
             $seen = $scanner->altPercents !== null;
             if ($this->hasOpenNote($scanner)) {
                 // The open scan reads the caret pairs of a note otherwise and may close an image of this scan early.
-                $alts = $alts->withText(array_diff_key($scanner->altPercents?->inFormed($scanner->formed) ?? [], $comments));
+                $alts = $alts->withText($this->withoutComments($scanner, $comments));
                 $open = $this->openScan($alts);
                 $passes = $this->notePasses($open, $alts);
                 $notesSettled = $passes->settled;
@@ -85,7 +85,7 @@ final class ImageNotePasses
             if ($misread === null) {
                 return [$scanner, $tokens];
             }
-            $comments[$misread] = true;
+            $comments[] = $misread;
             $refused += (new UnformedOpeners($this->content->t, $scanner, $misread))->offsets($formed);
             $settled = array_fill_keys(array_keys(array_filter($formed, static fn (int $close): bool => $close < $misread)), true);
         }
@@ -110,6 +110,31 @@ final class ImageNotePasses
         $scanner = $this->planned($this->notePasses($open, $alts, !$openNote), $scanner, $open);
 
         return [$scanner, new TokenList($scanner->scan())];
+    }
+
+    /**
+     * The images of a scan, by their `!`, but none that holds a `%%` known to be a comment.
+     *
+     * @param \MarkupCarve\Carve\Inline\Scanner $scanner
+     * @param array<int> $comments
+     *
+     * @return array<int, int>
+     */
+    private function withoutComments(Scanner $scanner, array $comments): array
+    {
+        if ($scanner->altPercents === null) {
+            return [];
+        }
+        $images = $scanner->formed;
+        foreach ($comments as $at) {
+            $images = array_filter(
+                $images,
+                static fn (int $close, int $start): bool => $at < $start || $at > $close,
+                ARRAY_FILTER_USE_BOTH,
+            );
+        }
+
+        return $images;
     }
 
     private function hasOpenNote(Scanner $scanner): bool

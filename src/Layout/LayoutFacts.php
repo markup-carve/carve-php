@@ -53,6 +53,11 @@ final class LayoutFacts
         return count($this->unplaced) > 0;
     }
 
+    public function isUnplaced(Node $node): bool
+    {
+        return isset($this->unplaced[$node]);
+    }
+
     /**
      * A copy of a node without a position keeps its facts.
      */

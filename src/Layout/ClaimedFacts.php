@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Layout;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\Position;
 
 /**
- * Hands the facts of nodes without a position to their copies: a claim below a joined table row (C2-A-158) rebuilds
- * the row.
+ * Hands the facts of a joined table row, which has no position (C2-A-158), to the copy a claim made of it. A claim may
+ * reorder rows, so a copy is found by the first node below it: by its position, or a joined text, which has none, by itself.
  *
  * @internal
  */
@@ -26,50 +30,51 @@ final readonly class ClaimedFacts
         if (!$this->facts->hasUnplaced()) {
             return;
         }
-        $before = $this->tables($parsed);
-        foreach ($this->tables($claimed) as $range => $copies) {
-            foreach ($copies as $copy) {
-                $this->copy($before[$range][0] ?? $copy, $copy);
+        $originals = [];
+        foreach ($this->unplaced($parsed) as $node) {
+            $key = $this->facts->isUnplaced($node) ? $this->key($node) : null;
+            if ($key !== null) {
+                $originals[$key] = $node;
+            }
+        }
+        foreach ($this->unplaced($claimed) as $node) {
+            $original = $this->facts->isUnplaced($node) ? null : $originals[$this->key($node) ?? ''] ?? null;
+            if ($original !== null) {
+                $this->facts->replaced($original, $node);
             }
         }
     }
 
     /**
-     * @return array<string, non-empty-list<\MarkupCarve\Carve\Ast\Node\Table>> The tables of a tree by source range.
+     * @return array<\MarkupCarve\Carve\Ast\Node>
      */
-    private function tables(Document $tree): array
+    private function unplaced(Document $tree): array
     {
-        $tables = [];
+        $nodes = [];
         foreach ((new NodeWalker($tree))->walk() as $node) {
-            if ($node instanceof Table && $node->pos !== null) {
-                $tables[($node->pos->file ?? '') . ':' . $node->pos->startOffset . ':' . $node->pos->endOffset][] = $node;
+            if (($node instanceof TableRow || $node instanceof TableCell || $node instanceof CellParagraph) && $node->pos === null) {
+                $nodes[] = $node;
             }
         }
 
-        return $tables;
-    }
-
-    private function copy(Node $before, Node $after): void
-    {
-        if ($before === $after || $before::class !== $after::class) {
-            return;
-        }
-        $this->facts->replaced($before, $after);
-        $copies = $this->children($after);
-        foreach ($this->children($before) as $index => $child) {
-            if (isset($copies[$index])) {
-                $this->copy($child, $copies[$index]);
-            }
-        }
+        return $nodes;
     }
 
     /**
-     * @return array<int, \MarkupCarve\Carve\Ast\Node>
+     * The kind of a node with the first position or text below it, or null where there is neither.
      */
-    private function children(Node $node): array
+    private function key(Node $node): ?string
     {
-        $children = $node->children ?? null;
+        foreach ((new NodeWalker($node))->walk() as $inside) {
+            $pos = $inside->pos ?? null;
+            if ($pos instanceof Position) {
+                return $node->type()->value . ':' . ($pos->file ?? '') . ':' . $pos->startOffset;
+            }
+            if ($inside instanceof Text) {
+                return $node->type()->value . '#' . spl_object_id($inside);
+            }
+        }
 
-        return is_array($children) ? array_filter($children, static fn (mixed $child): bool => $child instanceof Node) : [];
+        return null;
     }
 }

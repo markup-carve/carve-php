@@ -20,6 +20,14 @@ final class LineShapes
     use LineShapesLeafLines;
 
     /**
+     * C2-B-137: a region marker line behind its indentation.
+     *
+     * @var string
+     */
+    public const REGION_MARKER = '/^%%[ \t]*#(?:region[ \t]+[A-Za-z_][A-Za-z0-9_-]*'
+        . '|endregion(?:[ \t]+[A-Za-z_][A-Za-z0-9_-]*)?)[ \t]*$/';
+
+    /**
      * @var int The backtick runs a leaf label scan reads directly before it builds the run index.
      */
     private const NEAR_RUNS = 4;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\OutlineSink;
 use MarkupCarve\Carve\Block\PlusEvent;
@@ -70,7 +71,7 @@ final class PlusAttachFix
             if (preg_match('/^[ \t]*%%(?!%)/', $line) !== 1) {
                 return $line !== '' && !str_contains(" \t", $line[0]);
             }
-            if (preg_match('/^[ \t]*%%[ \t]*#(?:end)?region\b/', $line) === 1) {
+            if (preg_match(LineShapes::REGION_MARKER, ltrim($line, " \t")) === 1) {
                 return false;
             }
         }

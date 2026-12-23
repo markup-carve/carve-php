@@ -16,14 +16,14 @@ final readonly class AltReading
      * @param array<int, true> $settled The images that keep one in a label while it is undecided which images form.
      * @param bool $undecided
      * @param array<int, true>|null $formed The images that formed in the scan before, once one ran.
-     * @param array<int, true> $text The `%%`, or the labels that hold one, that are text with no image open too.
+     * @param \MarkupCarve\Carve\Inline\TextNoteSpans|null $text The images whose `%%` are text with none open too.
      */
     public function __construct(
         private array $refused = [],
         private array $settled = [],
         private bool $undecided = false,
         private ?array $formed = null,
-        private array $text = [],
+        private ?TextNoteSpans $text = null,
     ) {
     }
 
@@ -36,11 +36,12 @@ final readonly class AltReading
     }
 
     /**
-     * @param array<int, true> $text
+     * @param array<int, int> $images The closing bracket of each image that keeps its `%%` as text, by its `!`.
      */
-    public function withText(array $text): self
+    public function withText(array $images): self
     {
-        return $text === [] ? $this : new self($this->refused, $this->settled, $this->undecided, $this->formed, $text);
+        return $images === [] ? $this
+            : new self($this->refused, $this->settled, $this->undecided, $this->formed, new TextNoteSpans($images));
     }
 
     /**
@@ -48,7 +49,7 @@ final readonly class AltReading
      */
     public function isText(int $at): bool
     {
-        return isset($this->text[$at]);
+        return $this->text?->covers($at) === true;
     }
 
     public function narrowsImages(): bool

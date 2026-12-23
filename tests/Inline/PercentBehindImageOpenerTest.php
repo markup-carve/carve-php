@@ -145,7 +145,7 @@ final class PercentBehindImageOpenerTest extends TestCase
      */
     public function testAnImageBehindAnUnclosedNoteKeepsACaretBracket(): void
     {
-        foreach (['[^] %% ', '[^] %% [^] b', '[^][^] %% '] as $alt) {
+        foreach (['[^] %% ', '[^] %% [^] b', '[^][^] %% ', '[^][^ %% ][^](v)', '[^][^ %% a %% ] %% '] as $alt) {
             $this->assertSame("<p>^[<img src=\"u\" alt=\"$alt\"></p>", Carve::render("^[![$alt](u)"));
         }
         $this->assertSame('<p>^[![[^]</p>', Carve::render('^[![[^] %% ]'));

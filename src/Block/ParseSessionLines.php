@@ -321,12 +321,7 @@ trait ParseSessionLines
 
     private function regionMarker(int $j): bool
     {
-        $line = substr($this->source, $j, $this->le - $j);
-
-        $shape = '/^%%[ \t]*#(?:region[ \t]+[A-Za-z_][A-Za-z0-9_-]*'
-            . '|endregion(?:[ \t]+[A-Za-z_][A-Za-z0-9_-]*)?)[ \t]*$/';
-
-        return preg_match($shape, $line) === 1;
+        return preg_match(LineShapes::REGION_MARKER, substr($this->source, $j, $this->le - $j)) === 1;
     }
 
     /**

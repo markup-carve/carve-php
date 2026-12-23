@@ -60,31 +60,6 @@ final class AltPercents
      */
     public function firstMisread(array $formed): ?int
     {
-        return $this->misread($formed)[0] ?? null;
-    }
-
-    /**
-     * The `%%` kept as alt source inside the images which formed.
-     *
-     * @param array<int, int> $formed
-     *
-     * @return array<int, true>
-     */
-    public function inFormed(array $formed): array
-    {
-        return array_fill_keys(array_diff($this->kept, $this->misread($formed)), true);
-    }
-
-    /**
-     * Each `%%` kept as alt source that stands in no image which formed, in source order.
-     *
-     * @param array<int, int> $formed
-     *
-     * @return list<int>
-     */
-    private function misread(array $formed): array
-    {
-        $misread = [];
         ksort($formed);
         sort($this->kept);
         $starts = array_keys($formed);
@@ -96,10 +71,10 @@ final class AltPercents
                 $next++;
             }
             if ($at >= $end) {
-                $misread[] = $at;
+                return $at;
             }
         }
 
-        return $misread;
+        return null;
     }
 }

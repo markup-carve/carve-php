@@ -127,6 +127,7 @@ final class PlusAttachTest extends TestCase
             'in a quote' => $kept("> - +\n>\n+\nx\n"),
             'at the start' => $kept("- +\n>\n+\nx\n"),
             'with a comment below' => $kept("- +\n>\n+\n%% c\nx\n"),
+            'with a comment that is no region marker' => $kept("- +\n>\n+\n%% #region\nx\n"),
             'with CRLF' => $kept("- +\r\n>\r\n+\r\nx\r\n"),
             'refused by a blank line too' => ["- +\n>\n+\n\nx\n", "- >\n+\n\nx\n"],
             'refused by an indented line too' => ["- +\n>\n+\n x\n", "- >\n+\n x\n"],
