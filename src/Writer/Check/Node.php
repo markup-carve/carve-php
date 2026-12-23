@@ -54,11 +54,6 @@ final class Node
     private ?string $print = null;
 
     /**
-     * What `Compare::holdsCaretPair()` found for this node.
-     */
-    public ?bool $holdsCaretPair = null;
-
-    /**
      * The read layer the views share; it holds no state of a comparison.
      */
     private static ?NodeRead $reader = null;
