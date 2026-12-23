@@ -67,9 +67,14 @@ final class OpenBrackets
     private array $openNotes = [];
 
     /**
-     * @var list<int> The open brackets that an exclamation mark stands before.
+     * The open brackets that an exclamation mark stands before.
      */
-    private array $openImages = [];
+    private int $openImages = 0;
+
+    /**
+     * The start of the outermost of them.
+     */
+    private int $imageStart = 0;
 
     /**
      * Whether a line comment stood between an image opener and the `]` that closed it.
@@ -192,7 +197,7 @@ final class OpenBrackets
 
     public function isImageOpen(): bool
     {
-        return $this->openImages !== [];
+        return $this->openImages > 0;
     }
 
     public function hasImageHeldComment(): bool
@@ -247,13 +252,15 @@ final class OpenBrackets
 
     private function closeImage(int $at): void
     {
-        $start = array_pop($this->openImages);
+        if (--$this->openImages > 0) {
+            return;
+        }
         $ends = $this->part->commentEnds;
         while (isset($ends[$this->commentsRead]) && $ends[$this->commentsRead] <= $at) {
             $this->commentsRead++;
         }
         $this->imageHeldComment = $this->imageHeldComment
-            || ($this->commentsRead > 0 && $ends[$this->commentsRead - 1] > $start);
+            || ($this->commentsRead > 0 && $ends[$this->commentsRead - 1] > $this->imageStart);
     }
 
     /**
@@ -278,7 +285,9 @@ final class OpenBrackets
             }
         } elseif ($kind === BracketKind::Pair && $this->markBefore($at) === '!') {
             $kind = BracketKind::Image;
-            $this->openImages[] = $at;
+            if ($this->openImages++ === 0) {
+                $this->imageStart = $at;
+            }
         }
         $this->open[$this->depth++] = $kind->value;
 

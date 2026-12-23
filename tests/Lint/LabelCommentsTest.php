@@ -417,6 +417,7 @@ final class LabelCommentsTest extends TestCase
         yield 'closers' => ['^[hi] ' . str_repeat(']', 200000)];
         yield 'closers in a code span and a label that wraps' => ['`' . str_repeat(']', 550000) . "` ^[a [^k %% b] [q][a\nz]]\n\n"];
         yield 'note openers' => ['^[hi] ' . str_repeat('^[', 200000)];
+        yield 'image openers' => ['^[hi] ' . str_repeat('![', 1000000)];
     }
 
     public function testALongCommentStaysInMemory(): void
