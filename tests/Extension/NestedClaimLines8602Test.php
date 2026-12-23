@@ -77,6 +77,13 @@ final class NestedClaimLines8602Test extends TestCase
             ],
             // A comment that ends the item leaves the fences in it open.
             'comment ends item' => ["::::: details\n- ::: details\n  ```\n  x\n%% c\n:::::\n", "```\nx\n```\n"],
+            // The prefix of the item keeps the plus from attaching; written alone it is escaped.
+            'plus in an item' => [":::: details\n- ::: details\n  - +\n  :::\n::::\n", "- \\+\n"],
+            // A colon run inside a fence the comment leaves open is no closer.
+            'colons in an open fence' => [
+                "::::: details\n- ::: details\n  ```\n  x\n  :::\n%% c\n:::::\n",
+                "```\nx\n:::\n```\n",
+            ],
             // At the depth cap a list marker opens nothing.
             'depth cap' => [
                 ":::: details\n" . str_repeat('> ', 198) . "::: details\n" . str_repeat('> ', 198) . "- x\n"

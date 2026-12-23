@@ -43,15 +43,17 @@ use function substr;
 final class ClaimLines
 {
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Div, string>
+     * The lines of each inner div; a body is cut only when a claim asks for it.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Div, \MarkupCarve\Carve\Extension\ClaimRange>
      */
-    private WeakMap $bodies;
+    private WeakMap $ranges;
 
     private ?EngineOptions $parseOptions = null;
 
     public function __construct()
     {
-        $this->bodies = new WeakMap();
+        $this->ranges = new WeakMap();
     }
 
     /**
@@ -59,16 +61,28 @@ final class ClaimLines
      */
     public function bodyOf(Div $div): ?string
     {
-        return $this->bodies[$div] ?? null;
+        $range = $this->ranges[$div] ?? null;
+        $inner = $range === null ? null : self::withoutPrefix($range->lines, $range->startLine, $range->endLine, $range->prefix);
+        $run = $inner === null ? '' : substr($inner[0], 0, strspn($inner[0], ':'));
+        if ($inner === null || strlen($run) < 3 || $inner[count($inner) - 1] !== $run) {
+            return null;
+        }
+        $body = count($inner) > 2 ? implode("\n", array_slice($inner, 1, -1)) . "\n" : '';
+
+        return $body === "\n" ? '' : $body;
     }
 
     /**
-     * Notes the bodies of the divs inside `$div`, written as `$written`. A backslash marks an escape the writer may
-     * have placed for the group around a div, which that div written alone can spell otherwise.
+     * Notes the lines of the divs inside `$div`, written as `$written`, unless a div around it gave them. A backslash
+     * marks an escape the writer may have placed for the group around a div, a plus sign one the prefix of a container
+     * made needless, and a comment can leave the fences of an item open, so a div is then written alone.
      */
     public function noteInner(Div $div, string $written): void
     {
-        if (str_contains($written, '\\') || !self::givesInnerLines($div)) {
+        if (
+            isset($this->ranges[$div]) || str_contains($written, '\\') || str_contains($written, '+')
+            || str_contains($written, '%%') || !self::givesInnerLines($div)
+        ) {
             return;
         }
         $this->parseOptions ??= EngineOptions::from([], ['parse', 'resolve']);
@@ -101,13 +115,7 @@ final class ClaimLines
         if ($pos === null || !$placed->own instanceof Div) {
             return;
         }
-        $inner = self::withoutPrefix($lines, $pos, self::blockPrefix($placed->prefix, $pos));
-        $run = $inner === null ? '' : substr($inner[0], 0, strspn($inner[0], ':'));
-        if ($inner === null || strlen($run) < 3 || $inner[count($inner) - 1] !== $run) {
-            return;
-        }
-        $body = count($inner) > 2 ? implode("\n", array_slice($inner, 1, -1)) . "\n" : '';
-        $this->bodies[$placed->own] = $body === "\n" ? '' : $body;
+        $this->ranges[$placed->own] = new ClaimRange($lines, $pos->startLine, $pos->endLine, self::blockPrefix($placed->prefix, $pos));
     }
 
     /**
@@ -172,20 +180,21 @@ final class ClaimLines
     }
 
     /**
-     * The lines of `$pos` without the prefix of their container, or null when one does not hold it.
+     * The lines from `$startLine` to `$endLine` without the prefix of their container, or null when one does not hold it.
      *
      * @param list<string> $lines
      * @param string $prefix
-     * @param \MarkupCarve\Carve\Ast\Value\Position $pos
+     * @param int $startLine
+     * @param int $endLine
      *
      * @return non-empty-list<string>|null
      */
-    private static function withoutPrefix(array $lines, Position $pos, string $prefix): ?array
+    private static function withoutPrefix(array $lines, int $startLine, int $endLine, string $prefix): ?array
     {
         $blank = rtrim($prefix);
         // The marker of an item can stand before the first line.
-        $out = [substr($lines[$pos->startLine - 1] ?? '', strlen($prefix))];
-        foreach (array_slice($lines, $pos->startLine, $pos->endLine - $pos->startLine) as $line) {
+        $out = [substr($lines[$startLine - 1] ?? '', strlen($prefix))];
+        foreach (array_slice($lines, $startLine, $endLine - $startLine) as $line) {
             if (str_starts_with($line, $prefix)) {
                 $out[] = substr($line, strlen($prefix));
             } elseif ($line === $blank) {
