@@ -170,7 +170,7 @@ trait PassesStageB
         }
         $unformed = $this->save();
         foreach ($bare->forms as $node) {
-            if (!$bare->compare()->repairedBracketBelow($node)) {
+            if (!$bare->compare()->repairedBracketBelow($node) && !$bare->compare()->repairedLineBelow($node)) {
                 $this->w->roundState()->setForm($node);
             }
         }
