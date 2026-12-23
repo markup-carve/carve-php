@@ -107,7 +107,18 @@ final class LeafExtension
      */
     private function label(array $children, string $path): string
     {
-        return $this->inline->content($children, $path, ($this->context)($children), Atom::CLOSE_CODE);
+        $label = $this->inline->content($children, $path, ($this->context)($children), Atom::CLOSE_CODE);
+
+        return $label . self::closerGap($label);
+    }
+
+    /**
+     * C2-W-059: a line comment can end a title or label in a backslash, which would escape the closer. The space behind it
+     * is no part of the comment.
+     */
+    public static function closerGap(string $spelled): string
+    {
+        return (strlen($spelled) - strlen(rtrim($spelled, Atom::ESCAPE))) % 2 === 1 ? ' ' : '';
     }
 
     private static function closes(string $name, string $label): bool

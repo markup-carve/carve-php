@@ -735,11 +735,18 @@ trait WriteUnspelledGroupChecks
         if ($recoverGroups) {
             $typed = $this->authoredLines($authored, $span);
             [$authored, $span] = (new BlankCrLines())->dropFrom($authored, $span);
+            // C2-W-088: the authored spelling of a sign that no parse reports comes before the kind rescue.
+            if ($w->lost !== [] && $w->rescuesSigns()) {
+                $this->keepLocalGroup($w, $group, $index, $lead, $typed);
+            }
+        }
+        // The lint round reads a written form without its CRs. The authored spelling it kept is no text of the writer
+        // (C2-W-146).
+        $restored = !$recoverGroups && $w->rescuesSigns() && $this->endsLineInCr($this->authoredLines($authored, $span) ?? '');
+        if ($restored) {
+            $w->deferredRescue = null;
         }
         $lines = $this->deferredKindRescue($w, $group, $lead, $authored, $span);
-        if ($lines === null) {
-            $w->passes()->spellJoinedSigns($document, $group, $lead);
-        }
         if ($this->noteRetry && $lines === null && $w->lost !== [] && !$w->refused() && !$w->exhausted()) {
             $spent = max($w->shared->chars - $chars, $w->shared->rewritten - $rewritten);
             if ($fresh->passes()->pendingNoteRetry($document, $group, $lead, $spent)) {
@@ -752,6 +759,9 @@ trait WriteUnspelledGroupChecks
             $w->lost = [];
         } elseif ($recoverGroups) {
             $this->keepLocalGroup($w, $group, $index, $lead, $typed);
+        }
+        if ($lines === null && !$restored) {
+            $w->passes()->spellJoinedSigns($document, $group, $lead);
         }
         // `keepLocalGroup()` reads the place of a group with a loss, so that group is not kept.
         if (!$recoverGroups || $w->lost === []) {

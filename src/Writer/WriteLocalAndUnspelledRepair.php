@@ -496,7 +496,7 @@ trait WriteLocalAndUnspelledRepair
             return $lines;
         }
         // Where a sign needs a backslash that no parse reports, a loss-free authored spelling comes first (CC-8484).
-        if (!$early && $authored !== null && ($w->deferredRescue[1]->heads ?? []) !== []) {
+        if (!$early && $authored !== null && $w->rescuesSigns()) {
             $lines = $this->recoverGroup($w, $group, $first, $authored, $span, slotsOnly: true);
             if ($lines !== null) {
                 $w->deferredRescue = null;
@@ -536,7 +536,7 @@ trait WriteLocalAndUnspelledRepair
         }
         $text = str_replace("\r\n", "\n", substr($authored, $start, $end - $start));
         // C2-W-016: a CR at a line end has no writer spelling, even in an authored fallback.
-        if (preg_match('/\r[ \t]*(?:\n|$)/', $text) === 1) {
+        if ($this->endsLineInCr($text)) {
             return null;
         }
         $slots = new AuthoredSlots();
@@ -559,6 +559,11 @@ trait WriteLocalAndUnspelledRepair
         $parsed = Compare::parseChunk($w, ($first ? '' : "\n") . implode("\n", $lines) . "\n");
 
         return $w->roundState()->groupEqual($group, $parsed->children()) ? $lines : null;
+    }
+
+    private function endsLineInCr(string $text): bool
+    {
+        return preg_match('/\r[ \t]*(?:\n|$)/', $text) === 1;
     }
 
     /**
