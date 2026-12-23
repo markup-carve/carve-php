@@ -159,9 +159,11 @@ trait WriteStructuralRecovery
      */
     private function writeSpliced(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
-        if ($tree instanceof Document && $this->coreSources?->mayMisplace() === true) {
+        // A registered source that fails its own test shows only in a write.
+        $written = $this->coreSources?->mayMisplace() === true ? null : $this->writeRecovered($tree, $layout, $options, $readsSupplied);
+        if ($tree instanceof Document && $this->coreSources !== null && $written?->diagnostics !== []) {
             $fallbacks = new SplicedFallbacks($this->nodeRead, $tree);
-            $spliced = $fallbacks->without($this->misplaced($tree, $layout, $options));
+            $spliced = $fallbacks->without($written->diagnostics ?? $this->misplaced($tree, $layout, $options));
             if ($spliced !== null) {
                 $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
 
@@ -169,7 +171,7 @@ trait WriteStructuralRecovery
             }
         }
 
-        return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
+        return $written ?? $this->writeRecovered($tree, $layout, $options, $readsSupplied);
     }
 
     /**

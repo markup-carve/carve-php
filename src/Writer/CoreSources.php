@@ -131,13 +131,7 @@ final class CoreSources
 
     private function isUnread(Node $node): bool
     {
-        if ($this->read->isCoreSource($node)) {
-            return false;
-        }
-        $text = $this->read->inlineSourceText($node);
-
-        return $text === null || !$this->isRegistered($node)
-            || !ExtensionSource::readsBack($node, $text, $this->extensions, $this->state);
+        return !$this->read->isCoreSource($node) && !$this->isRegistered($node);
     }
 
     /**

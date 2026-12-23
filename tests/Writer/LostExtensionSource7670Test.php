@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node\Emphasis;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Strong;
@@ -269,6 +270,49 @@ final class LostExtensionSource7670Test extends TestCase
             "\\:ok\\:\n",
             ['structure-unspellable /children/0/children/0'],
             Carve::writeWithDiagnostics($tree, Opts::of(['extensions' => ['carve.wiki']])),
+        );
+    }
+
+    /**
+     * The same registered source twice, once lost and once kept: the emphasis around the kept one stays braced.
+     */
+    public function testKeepsThePairAroundARepeatedRegisteredSource(): void
+    {
+        $read = Carve::parse(":wiki[a]\n", Opts::of(['extensions' => ['carve.wiki']]))->children[0];
+        self::assertInstanceOf(Paragraph::class, $read);
+        $wiki = $read->children[0];
+        $tree = Carve::parse("x{% n %}{/a/} *b*\n");
+        $paragraph = $tree->children[0];
+        self::assertInstanceOf(Paragraph::class, $paragraph);
+        [$text, $comment, $emphasis, $space, $strong] = $paragraph->children;
+        self::assertInstanceOf(Emphasis::class, $emphasis);
+        self::assertInstanceOf(Strong::class, $strong);
+        $strong = $strong->withChildren([$strong->children[0], $wiki]);
+        $children = [$text, $comment, $emphasis->withChildren([$wiki]), $space, $strong];
+        $tree = $tree->withChildren([$paragraph->withChildren($children)])
+            ->withExtensions(Carve::parse(":wiki[a]\n", Opts::of(['extensions' => ['carve.wiki']]))->extensions);
+
+        self::assertWrites(
+            "x{% n %}{/:wiki[a]/} *ba*\n",
+            ['structure-unspellable /children/0/children/4/children/1'],
+            Carve::writeWithDiagnostics($tree, Opts::of(['extensions' => ['carve.wiki']])),
+        );
+    }
+
+    /**
+     * A strong that an empty fallback leaves without content is written as nothing and reported too.
+     */
+    public function testWritesNoPairAroundAnEmptyFallback(): void
+    {
+        $wiki = str_replace('"fallback":[' . self::text('different') . ']', '"fallback":[]', self::wiki('a]'));
+        $tree = Carve::decodeTree('{"type":"document","astVersion":"3.0","extensions":[{"name":"carve.wiki","version":"1",'
+            . '"required":false,"slots":[]}],"children":[{"type":"paragraph","children":[' . self::text('a')
+            . ',{"type":"strong","children":[' . $wiki . ']},' . self::text('b') . ']}]}');
+
+        self::assertWrites(
+            "ab\n",
+            ['structure-unspellable /children/0/children/1', 'structure-unspellable /children/0/children/1/children/0'],
+            Carve::writeWithDiagnostics($tree),
         );
     }
 

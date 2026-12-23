@@ -121,26 +121,26 @@ final class EntryOrder
         $slot = $segments[$at];
         $rank = self::SLOTS[$slot] ?? null;
         // The array form leaves out the fallback of a core source (`CoreSources`), so the nodes come first.
-        $fields = $node instanceof Node
-            ? array_filter((new NodeRead())->fieldValues($node)) + (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node)
-            : $node;
-        $value = $fields[$slot] ?? null;
+        $value = $node instanceof Node
+            ? (new NodeRead())->fieldValues($node)[$slot] ?? (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node)[$slot] ?? null
+            : $node[$slot] ?? null;
         if ($rank === null) {
             return null;
         }
         if (!is_array($value)) {
             return self::nodeAt($value, $segments, $at + 1, 1, [$rank]);
         }
+        $below = $segments[$at + 1] ?? '';
         if ($slot === 'metadata') {
             return self::metadataStep($value, $segments, $at + 1, [$rank]);
         }
         if ($slot === 'slots') {
-            $name = self::unescape($segments[$at + 1] ?? '');
+            $name = self::unescape($below);
 
             return self::nodeAt($value[$name] ?? null, $segments, $at + 2, 2, [$rank, self::slotRank($tree, $node, $value, $name)]);
         }
         if ($slot === 'locator') {
-            return ($segments[$at + 1] ?? null) === 'children'
+            return $below === 'children'
                 ? self::nodeAt($value['children'] ?? null, $segments, $at + 2, 2, [$rank]) : null;
         }
 

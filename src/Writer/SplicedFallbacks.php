@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
@@ -130,6 +131,11 @@ final class SplicedFallbacks
         if ($node instanceof InlineExtension) {
             $this->names[$node->name] = true;
         }
+        if ($node instanceof Paragraph && $this->isEmptied($node, $path, $lost)) {
+            $this->names = array_fill_keys(array_column($node->children, 'name'), true) + $this->names;
+
+            return $node;
+        }
         $changes = [];
         foreach ($this->read->fieldValues($node) as $field => $value) {
             $below = '/' . $field;
@@ -181,17 +187,6 @@ final class SplicedFallbacks
                 $supplied[] = $from . '/fallback/' . $index;
             }
         }
-        if ($out === [] && $nodes !== []) {
-            // Without the extensions the parent would be empty, which is a loss of its own.
-            foreach ($nodes as $key => $node) {
-                unset($this->replaced[$path . '/' . $key]);
-                if ($node instanceof InlineExtension) {
-                    $this->names[$node->name] = true;
-                }
-            }
-
-            return $nodes;
-        }
         if (count($out) !== count($nodes) || $out !== $nodes) {
             $this->supplied[$at] = $supplied;
             foreach ($supplied as $index => $from) {
@@ -203,13 +198,31 @@ final class SplicedFallbacks
     }
 
     /**
+     * Whether nothing stands for the content of a paragraph. The report of its extensions covers it.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Paragraph $node
+     * @param string $path
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> $lost
+     */
+    private function isEmptied(Paragraph $node, string $path, array $lost): bool
+    {
+        foreach ($node->children as $at => $child) {
+            if (!isset($lost[$path . '/children/' . $at]) || !$child instanceof InlineExtension || $child->fallback !== []) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * The fallback that stands for a lost extension with a source form. The report of the extension covers its attributes.
      *
      * @return array<int, \MarkupCarve\Carve\Ast\Node>|null
      */
     private function fallback(Node $node): ?array
     {
-        if (!$node instanceof InlineExtension || $node->source === null) {
+        if (!$node instanceof InlineExtension || $node->source === null || $node->fallback === null) {
             return null;
         }
         $this->names[$node->name] ??= false;
