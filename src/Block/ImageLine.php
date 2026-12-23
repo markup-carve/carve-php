@@ -123,15 +123,14 @@ final class ImageLine
     /**
      * C2-I-079: a label of only spaces, tabs and line breaks has no key.
      *
-     * @param string $s
      * @param int $start
      * @param int $end
      *
      * @return bool
      */
-    private static function isBlank(string $s, int $start, int $end): bool
+    private function isBlank(int $start, int $end): bool
     {
-        return strspn($s, " \t\n", $start, $end - $start) === $end - $start;
+        return strspn($this->s, " \t\n", $start, $end - $start) === $end - $start;
     }
 
     /**
@@ -204,7 +203,7 @@ final class ImageLine
             return -1;
         }
         // C2-I-072: a collapsed reference takes its key from the alt, which must not fold to nothing.
-        $blank = $end === $close + 2 ? self::isBlank($s, $altStart, $close) : self::isBlank($s, $close + 2, $end);
+        $blank = $end === $close + 2 ? $this->isBlank($altStart, $close) : $this->isBlank($close + 2, $end);
 
         return $blank ? -1 : $end + 1;
     }

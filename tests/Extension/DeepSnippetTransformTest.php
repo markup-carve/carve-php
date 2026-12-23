@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\Transforms;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -34,5 +40,32 @@ final class DeepSnippetTransformTest extends TestCase
             $tree = Carve::parse($source, Opts::of(['extensions' => $extensions]));
             self::assertSame($html, Carve::render($tree, ...$options));
         }
+    }
+
+    public function testAnUnrelatedReplacementGetsNoCopyDepth(): void
+    {
+        $source = '{$s}: ' . str_repeat('[', 101) . 'A' . str_repeat(']{.x}', 101)
+            . "\n\nSee " . str_repeat('[', 100) . '{{ $s }}' . str_repeat(']{.x}', 100);
+        $replace = new DocumentTransform('replace', function (Document $view): Document {
+            $node = new Text('New.');
+            for ($i = 0; $i < 201; $i++) {
+                $node = new Span([$node]);
+            }
+
+            return $view->withChildren([new Paragraph([$node])]);
+        });
+        $result = Carve::renderWithDocumentTransforms($source, [$replace]);
+        self::assertContains('extension-transform-failed', $result->codes());
+        self::assertStringNotContainsString('New.', $result->html);
+    }
+
+    public function testRemovingAFootnoteCanMoveTwoSpansUpOneLevel(): void
+    {
+        $open = str_repeat('[', 100);
+        $close = str_repeat(']{.x}', 100);
+        $source = '{$s}: ' . $open . 'x ^[foo [A]{.a} [B]{.b}]' . $close . "\n\nSee " . $open . '{{ $s }}' . $close;
+        $result = Carve::renderWithDocumentTransforms($source, Transforms::inlineFootnotesToParentheses()->transforms());
+        self::assertNotContains('extension-transform-failed', $result->codes());
+        self::assertStringContainsString('(foo <span class="a">A</span> <span class="b">B</span>)', $result->html);
     }
 }

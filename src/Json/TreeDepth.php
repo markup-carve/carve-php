@@ -86,67 +86,78 @@ final class TreeDepth
         'extensions' => true,
     ];
 
-    /**
-     * Counts of inline parents at each depth beyond a single content, before a document transform.
-     *
-     * @var array<int, int>|null
-     */
-    private ?array $parents = null;
+    private ?stdClass $original = null;
+
+    private int $branchDepth = Tables::INLINE_DEPTH;
 
     public function __construct(private readonly Document|Node|null $view = null)
     {
     }
 
     /**
-     * C2-N-093, C2-X-054: expansion can join independently bounded contents. Only charge levels already
-     * present in the input view, once per parent. A leaf adds no level. Ordinary readers have no such view.
+     * C2-N-093, C2-X-054: a copy joins independently bounded contents. The reader visits a parent before
+     * its descendants, so the boundary parent sets the depth for just its branch. A transform may remove
+     * wrappers within that branch. An ordinary tree read has no expanded view to compare against.
      */
-    public function admits(int $level, stdClass $node): bool
+    public function admits(int $level, stdClass $node, string $path): bool
     {
-        if ($level <= Tables::INLINE_DEPTH) {
-            return true;
+        if ($level === Tables::INLINE_DEPTH && $this->view !== null && isset($node->children)) {
+            $this->original ??= $this->originalView($this->view);
+            $before = $this->branch($this->original, $path);
+            $this->branchDepth = $before !== null && $before->type === $node->type
+                ? $this->deepest($before)
+                : Tables::INLINE_DEPTH;
         }
-        if ($this->view === null) {
-            return false;
-        }
-        if (!isset($node->children)) {
-            return true;
-        }
-        $this->parents ??= $this->expandedLevels($this->view);
-        if (empty($this->parents[$level])) {
-            return false;
-        }
-        $this->parents[$level]--;
 
-        return true;
+        return $level <= $this->branchDepth;
+    }
+
+    private function originalView(Document|Node $view): stdClass
+    {
+        $json = $view instanceof Document
+            ? TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($view))
+            : TreeEncoder::json($view, null);
+        $root = json_decode($json, false, TreeReader::JSON_DEPTH, JSON_THROW_ON_ERROR);
+        assert($root instanceof stdClass);
+
+        return $root;
     }
 
     /**
-     * Only a transform result deeper than one inline content needs this second walk.
-     *
-     * @return array<int, int>
+     * Follow the same JSON pointer in the input view. A newly inserted branch has no prior depth.
      */
-    private function expandedLevels(Document|Node $view): array
+    private function branch(stdClass $root, string $path): ?stdClass
     {
-        $root = $view instanceof Document
-            ? (new ReadonlyInput(jsonObjects: true))->tree($view)
-            : (new TreeEncoder())->encode($view, null);
-        $pending = [[$root, 0]];
-        $parents = [];
+        $value = $root;
+        foreach (explode('/', substr($path, 1)) as $part) {
+            $key = str_replace(['~1', '~0'], ['/', '~'], $part);
+            $value = match (true) {
+                $value instanceof stdClass => $value->{$key} ?? null,
+                is_array($value) => $value[$key] ?? null,
+                default => null,
+            };
+        }
+
+        return $value instanceof stdClass && isset($value->type) ? $value : null;
+    }
+
+    private function deepest(stdClass $parent): int
+    {
+        $pending = [[get_object_vars($parent), Tables::INLINE_DEPTH]];
+        $max = Tables::INLINE_DEPTH;
         while ($pending !== []) {
             [$node, $level] = array_pop($pending);
-            $type = $node['type'] ?? null;
-            if (!is_string($type) || !isset(self::INLINE[$type])) {
-                $level = 0;
-            } elseif (isset($node['children']) && ++$level > Tables::INLINE_DEPTH) {
-                $parents[$level] = ($parents[$level] ?? 0) + 1;
-            }
             foreach (self::arrayNodes($node) as $child) {
-                $pending[] = [$child, $level];
+                $type = $child['type'] ?? null;
+                if (is_string($type) && isset(self::INLINE[$type])) {
+                    $next = $level + (int)isset($child['children']);
+                    $max = max($max, $next);
+                    $pending[] = [$child, $next];
+                }
             }
         }
 
-        return $parents;
+        return $max;
     }
 
     /**
