@@ -338,7 +338,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => 'beaaee7e7e473073d77521c1375616c50505f0d3',
+        'commit' => '8fac917ff856f4ebcbfd4fbde4637c48a4e540d1',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -2130,8 +2130,12 @@ final class Tables
         ],
         'unclosed-comment-fence' => [
             [
-                'when' => 'every finding of this code',
+                'when' => 'no plus ends the block',
                 'text' => 'The ${opener} comment fence opened here has no closing fence and hides everything to the end of its container (or: the document). Add a closing ${opener} where the comment should stop.',
+            ],
+            [
+                'when' => 'a plus on line `${line}` ends the block (C2-B-256)',
+                'text' => 'The ${opener} comment fence opened here has no closing fence; a continuation marker on line ${line} ends it. Add a closing ${opener} where the comment should stop.',
             ],
         ],
         'unclosed-container-fence' => [
@@ -2496,7 +2500,7 @@ final class Tables
             'error',
             'parse',
             [
-                'when' => 'every finding of this code',
+                'when' => 'no plus ends the block',
                 'text' => 'The ${opener} comment fence opened here has no closing fence and hides everything to the end of its container (or: the document). Add a closing ${opener} where the comment should stop.',
             ],
         ],
