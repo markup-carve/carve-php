@@ -614,6 +614,38 @@ final class NodeRulesBTest extends TestCase
         }
     }
 
+    /**
+     * @param string $source
+     * @param array<int> $starts
+     */
+    #[DataProvider('extensionLinkTexts')]
+    public function testNonDescriptiveLinkTextReadsTheFallbackOfAClaimedExtension(string $source, array $starts): void
+    {
+        $options = [
+            'extensions' => ['carve.wiki', 'carve.indexTerm', 'carve.spoiler'],
+            'rules' => ['non-descriptive-link-text' => 'on'],
+        ];
+        $found = $this->findings($source, 'non-descriptive-link-text', $options);
+        self::assertSame($starts, array_column($found, 2));
+    }
+
+    /**
+     * @return array<string, array{string, array<int>}>
+     */
+    public static function extensionLinkTexts(): array
+    {
+        return [
+            'display text' => ['[:wiki[X|here]](u)', [0]],
+            'generic target' => ['[:wiki[here|X]](u)', []],
+            'nested formatting' => ['[*:wiki[X|here]*](u)', [0]],
+            'beside text' => ['[click :wiki[X|here]](u)', [0]],
+            'in an index entry' => [':index[[:wiki[X|here]](u)]', [7]],
+            'image in the fallback' => ['[:spoiler[![here](a)]](u)', []],
+            'silent index entry' => ['[:index[a]here](u)', [0]],
+            'aria-label' => ['[:wiki[X|here]](u){aria-label="Docs"}', []],
+        ];
+    }
+
     public function testTableColumnOverlapUsesTheMatchingAxis(): void
     {
         $source = "{valigns=\"top,bottom\" aligns=\"left,right\"}\n|= A |={?^} B |\n| a | b |";

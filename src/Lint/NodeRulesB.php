@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\AttributeMemo;
@@ -397,47 +396,16 @@ final class NodeRulesB
         if (!$node instanceof Link || $node->href === null) {
             return;
         }
-        if (self::linkHasImage($node)) {
+        $text = new LinkText(Support::kids($node));
+        if ($text->holdsImage()) {
             return;
         }
-        $children = Support::kids($node);
-        $value = self::foldLinkText(DataModel::plain($children));
+        $value = self::foldLinkText($text->shown());
         if (!self::genericLinkText($value) || self::specificAriaLabel($node)) {
             return;
         }
 
         Support::reportNode('non-descriptive-link-text', $node, $path, $c);
-    }
-
-    /**
-     * An image anywhere in a node's fields: its children, title, slots and payloads.
-     */
-    private static function linkHasImage(object $value): bool
-    {
-        if ($value instanceof Image) {
-            return true;
-        }
-        foreach ((array)$value as $field) {
-            if (is_object($field) ? self::linkHasImage($field) : is_array($field) && self::listHasImage($field)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * @param array<mixed> $values
-     */
-    private static function listHasImage(array $values): bool
-    {
-        foreach ($values as $item) {
-            if (is_object($item) ? self::linkHasImage($item) : is_array($item) && self::listHasImage($item)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static function foldLinkText(string $text): string
