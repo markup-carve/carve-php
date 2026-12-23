@@ -372,12 +372,13 @@ trait CompareRules2
     }
 
     /**
-     * Whether `node` or a node below it is link or span text starting with a caret, the bracket of which forms `[^`.
+     * Whether `node` or a node below it is link or span text starting with a caret, which a pending `^[` lets form.
      * One inside an inline footnote opens nothing there (C2-I-089), so it does not count.
      */
     public static function holdsCaretPair(Node $node): bool
     {
-        return self::leadingCaret($node) || ($node->kind !== NodeType::InlineFootnote && self::anyCaretPair($node->children()));
+        return (self::leadingCaret($node) && PendingNotePair::forms($node))
+            || ($node->kind !== NodeType::InlineFootnote && self::anyCaretPair($node->children()));
     }
 
     /**

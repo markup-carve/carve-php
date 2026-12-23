@@ -249,12 +249,17 @@ trait InlineRules4
      */
     private function noBreakSpace(string $path, Context $c, int $next): string
     {
-        if ($c->inCell || ($next !== -1 && $next !== 10) || ($c->inLineBlock && $c->beforeHardBreak)) {
+        if ($this->spellsNoBreakSpace($c, $next, $c->beforeHardBreak)) {
             return '\\ ';
         }
         $this->w->lose($path, 'non_breaking_space', null);
 
         return "\u{00A0}";
+    }
+
+    private function spellsNoBreakSpace(Context $c, int $next, bool $beforeHardBreak): bool
+    {
+        return $c->inCell || ($next !== -1 && $next !== 10) || ($c->inLineBlock && $beforeHardBreak);
     }
 
     /**
