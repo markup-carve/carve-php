@@ -164,13 +164,17 @@ final class CoreSources
     {
         foreach ($nodes as $at => $node) {
             if ($this->read->isCoreSource($node)) {
-                $nodes[$at] = $this->read->without($node, 'source', 'fallback');
+                $nodes[$at] = $this->read->without($node, 'source', 'fallback', 'version');
             }
         }
 
         return $nodes;
     }
 
+    /**
+     * The core node keeps the `version` where the supplied node has no children, which tells the content of its body from
+     * content of the tree (`NodeRead::hasOnlyBody()`).
+     */
     private function core(Node $node): Node
     {
         if (!$node instanceof InlineExtension && !$node instanceof BlockExtension) {
@@ -191,6 +195,7 @@ final class CoreSources
             segments: $node->segments,
             dir: $node->dir,
             lang: $node->lang,
+            version: $node->children === [] ? $node->version : null,
             source: $node->source,
             id: $node->id,
         );

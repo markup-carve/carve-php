@@ -84,11 +84,11 @@ trait NodeReadInline
     }
 
     /**
-     * Whether the node is an extension written as its recorded source, whose body stands for its children (C2-X-027).
+     * C2-W-070: whether the content of the node is that of its source body alone, which the supplied tree does not hold.
      */
-    public function hasRecordedBody(?Node $node): bool
+    public function hasOnlyBody(?Node $node): bool
     {
-        return $node instanceof InlineExtension && $node->source !== null;
+        return $node instanceof InlineExtension && $node->version !== null && $this->isCoreSource($node);
     }
 
     /**

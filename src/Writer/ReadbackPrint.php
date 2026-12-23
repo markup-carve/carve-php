@@ -214,7 +214,7 @@ final class ReadbackPrint
 
         return $this->orders[$node::class][$hidesSource ? 2 : (int)$hasKey][(int)$spanMarks] ??= $this->fieldOrder(
             $node->type()->value,
-            array_diff(array_keys(get_object_vars($node)), $hidesSource ? ['source', 'fallback'] : []),
+            array_diff(array_keys(get_object_vars($node)), $hidesSource ? ['source', 'fallback', 'version'] : []),
             $hasKey,
             $spanMarks,
         );
