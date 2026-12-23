@@ -113,6 +113,9 @@ final class LabelCommentsTest extends TestCase
             ["^[a\n[^foo %% b] $`]\nc `$", 9],
             ["> ^[a\n> [^foo %% b] {% ]\n> c %}", 13],
             ["^[a\n[^foo %% b] {% ]\nc\nd %% ] %}", 9],
+            // The comment fills its line, so the braces before it close nothing behind it (C2-B-138).
+            ["{% [x][k\n%% b]\n%} ^[hi]", 9],
+            ["> {% [x][k\n> %% b]\n> %} ^[hi]", 13],
             // A blank label is none (C2-I-079), so its brackets are a pair that takes the label.
             ["^[a [^n [x][ ][k\nz %% b]]", 18],
             ["> ^[a [^n [x][ \n> ][k %% b]]", 21],

@@ -27,7 +27,7 @@ final class CommentAsText
      *
      * @var int
      */
-    public const LONGEST = 32768;
+    private const LONGEST = 32768;
 
     /**
      * A content is parsed again for so many of its comments, and for more while the parses stay within so many bytes in
@@ -71,11 +71,11 @@ final class CommentAsText
         $before = $inCell ? 'x ' : '';
         $feed = $inCell || $from === 0 ? false : strrpos($document, "\n", $from - 1 - strlen($document));
         $start = $inCell ? $from : ($feed === false ? 0 : $feed + 1);
-        $this->source = $before . rtrim(substr($document, $start, $to - $start), ' ');
+        $this->source = $to - $start > self::LONGEST ? '' : $before . rtrim(substr($document, $start, $to - $start), ' ');
         $this->contentStart = $inCell ? 0 : $from - $start;
         $this->shift = $start - strlen($before);
         $this->ends = new LabelEnds($this->source);
-        $this->allowed = !$this->hasImageBeforePercents() && $this->fits($this->comments($content));
+        $this->allowed = $this->source !== '' && !$this->hasImageBeforePercents() && $this->fits($this->comments($content));
     }
 
     /**
@@ -86,17 +86,28 @@ final class CommentAsText
      */
     public function isInLabel(int $start, int $end): ?bool
     {
-        if (!$this->allowed || !$this->fits($this->parses + 1)) {
+        $start -= $this->shift;
+        if (!$this->allowed || !$this->fits($this->parses + 1) || $this->fillsLine($start)) {
             return null;
         }
         $this->parses++;
-        $start -= $this->shift;
         $end = min($end - $this->shift, strlen($this->source));
         // With the first percent sign changed no line comment starts in the text; the second may close a braced one.
         $text = preg_replace('/(?:^|(?<=[ \t]|\xC2\xA0))%%/', 'x%', substr($this->source, $start, $end - $start)) ?? '';
         $content = $this->content(Carve::parse(substr_replace($this->source, $text, $start, $end - $start)));
 
         return $content === null ? null : $this->holdsLabel($content, $start);
+    }
+
+    /**
+     * C2-B-138: a comment that fills its line ends the atoms before it, which its text would not.
+     */
+    private function fillsLine(int $start): bool
+    {
+        $feed = strrpos(substr($this->source, 0, $start), "\n");
+        $line = $feed === false ? 0 : $feed + 1;
+
+        return $line + strspn($this->source, " \t>", $line) >= $start;
     }
 
     private function fits(int $parses): bool

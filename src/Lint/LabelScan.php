@@ -70,7 +70,7 @@ final class LabelScan
     ) {
         $this->source = substr($document, $from, $to - $from);
         $this->ends = new LabelEnds($this->source);
-        $this->text = $content !== null && $to - $from <= CommentAsText::LONGEST && str_contains($this->source, '^[')
+        $this->text = $content !== null && str_contains($this->source, '^[')
             ? new CommentAsText($document, $from, $to, $content)
             : null;
     }
