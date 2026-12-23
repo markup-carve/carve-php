@@ -154,8 +154,7 @@ final class ExtensionSource
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         $form = self::str($source, 'form');
         $keys = $state === null ? [] : $state->labels;
-        $defined = $state?->abbreviationLines($text) ?? '';
-        $probe = self::withDefinitions($text, $keys, $state) . $defined;
+        $probe = self::withDefinitions($text, $keys, $state) . ($state?->abbreviationLines($text) ?? '');
         $state?->chargeRepair($path, 'extension-core', $probe);
         $core = self::parse($probe, [], $state);
         $claimed = $form === 'inline' ? self::onlyInline($core) : self::only($core);
@@ -166,12 +165,7 @@ final class ExtensionSource
         if (!(new RegisteredMatchers($registered))->has(self::str($node, 'name'))) {
             return true;
         }
-        // C2-X-049: a transform is asked with everything the writer writes, as it can read the attributes and the caption.
-        $written = match ($form) {
-            'inline' => $text . $block,
-            'leaf' => $text,
-            default => ($block === '' ? '' : $block . "\n") . $text . ($form === 'fence' ? self::captionLines($node, $keys) : ''),
-        };
+        $written = self::asWritten($node, $form, $text, $block, $keys);
         if ($written !== $text) {
             $probe = self::withDefinitions($written, $keys, $state) . ($state?->abbreviationLines($written) ?? '');
         }
@@ -180,6 +174,24 @@ final class ExtensionSource
         $back = $form === 'inline' ? self::onlyInline($extended) : self::only($extended);
 
         return $back !== null && TreeEquality::equal(self::bare($back), self::bare($node));
+    }
+
+    /**
+     * C2-X-049: a transform is asked with everything the writer writes, as it can read the attributes and the caption.
+     *
+     * @param array<string, mixed> $node
+     * @param string $form
+     * @param string $text
+     * @param string $block
+     * @param array<string, true> $keys
+     */
+    private static function asWritten(array $node, string $form, string $text, string $block, array $keys): string
+    {
+        return match ($form) {
+            'inline' => $text . $block,
+            'leaf' => $text,
+            default => ($block === '' ? '' : $block . "\n") . $text . ($form === 'fence' ? self::captionLines($node, $keys) : ''),
+        };
     }
 
     /**
