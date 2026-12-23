@@ -43,7 +43,8 @@ final readonly class LabelIndent
         $feed = strrpos($source, "\n", $text - strlen($source) - 1);
         $line = $feed === false ? 0 : $feed + 1;
         $before = substr($source, $line, $text - $line);
-        $isKnown = preg_match(self::PREFIX, $before) === 1;
+        // Behind a `+` the block stands at the column of its host.
+        $isKnown = preg_match(self::PREFIX, $before) === 1 && !str_ends_with(rtrim(substr($source, max(0, $line - 8), min(8, $line))), '+');
         $before = rtrim(rtrim($before, " \t"), '=#^:');
         $this->quotes = substr_count($before, '>');
         $this->column = $isKnown ? $this->width($before) : -1;

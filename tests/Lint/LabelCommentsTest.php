@@ -340,6 +340,8 @@ final class LabelCommentsTest extends TestCase
             "a. == ![x %% ][\n %% b]",
             "> a\n+\n== ![x %% ][\n> %% b]",
             "> a\n+\n- > == ![x %% ][\n>  %% b]",
+            "- [x] +\n== ![x %% ][\n %% b]",
+            "== ^[a [^k\n\t> %% b][a[b]]",
             "[^ab\tc]: == ![x %% ][\n          %% b]",
             "> == ^[a [^k\n>  > %% b][a[b]]",
             "^[a [^k %% b][a[b]] ![x %% ]\n\n[x %%]: u\n"

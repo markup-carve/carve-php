@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Position;
 
 /**
@@ -197,7 +198,10 @@ final class LabelComments
                 definitions: $this->definitions,
             );
 
-            return $this->scan->interrupts($start, $comment->endOffset, $ends === false);
+            // Text before the comment on its line shows that the block holds the line.
+            $stays = $ends === false || $this->holdsText($this->content, $lineStart, $start);
+
+            return $this->scan->interrupts($start, $comment->endOffset, $stays);
         }
         // Content without a node of its own, or one part of a split cell: only what stands on the line.
         $nodes = $this->closed[$comment->endLine] ?? [];
@@ -225,6 +229,24 @@ final class LabelComments
         $this->indent ??= new LabelIndent($this->source, $text);
 
         return $this->indent->endsAt($lineStart);
+    }
+
+    /**
+     * Whether a text under a node ends between two offsets.
+     */
+    private function holdsText(Node $node, int $from, int $to): bool
+    {
+        foreach (Support::kids($node) as $child) {
+            [$start, $end] = Support::bounds($child) ?? [PHP_INT_MAX, 0];
+            if ($start >= $to || $end <= $from) {
+                continue;
+            }
+            if ($child instanceof Text || $this->holdsText($child, $from, $to)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
