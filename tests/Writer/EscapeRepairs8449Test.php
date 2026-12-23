@@ -29,6 +29,10 @@ final class EscapeRepairs8449Test extends TestCase
             'code span inside strong' => ["> - *`\n`*\n- - b", "> - *`\n>   `*\n>   \\- \\- b\n"],
             'letters behind the marker' => ["> - `\n`\n- a", "> - `\n>   `\n>   \\- a\n"],
             'lazy hash below the marker of a note' => ["[^x]: n`\n`\n- >\n#", "[^x]: n`\n  `\n  \\- \\>\n  #\n"],
+            'rows behind a wrapped comment' => [
+                "> \\# x\n>\n> {% a\n> b %}\n> \\|x|\n> |\n",
+                "> \\# x\n>\n> {% a\n> b %}\n> \\|x|\n> \\|\n",
+            ],
             // carve#8456
             'marker behind a quote below an attribute line' => ["{a}\n [x]: u\n>\n> - a", "{a}\n\\[x]: u\n\\>\n\\> \\- a\n"],
             'heading behind a quote below two attribute lines' => [

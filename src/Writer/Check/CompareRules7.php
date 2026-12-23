@@ -35,10 +35,10 @@ trait CompareRules7
         }
         $line = intdiv($place, WriterState::PLACE_COLUMNS);
         $firstLine = $line;
-        $nested = static function (?Node $node) use ($c, &$line, $firstLine, $place, $starts): void {
+        $nested = static function (?Node $node, int $line) use ($c, $firstLine, $place, $starts): void {
             $c->compare()->escapeNestedOpener($node, $line, $firstLine, $place, $starts);
         };
-        $nested($top[0] ?? null);
+        $nested($top[0] ?? null, $line);
         $this->visitOpenerLines($top, $line, $firstLine, $starts, $e, $nested);
     }
 
@@ -88,7 +88,8 @@ trait CompareRules7
      * @param int $line
      * @param array<string, array<int, array<int, int|true>|true>|int> $starts
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
-     * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node|null): void $nested
+     * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node|null, int): void $nested
+     * @param int $inside The line feeds inside nodes other than breaks so far.
      */
     private function visitOpenerLines(
         array $nodes,
@@ -97,25 +98,31 @@ trait CompareRules7
         array $starts,
         Node $e,
         Closure $nested,
+        int &$inside = 0,
     ): void {
         foreach ($nodes as $at => $node) {
             if ($node->hasChildren()) {
-                $this->visitOpenerLines($node->children(), $line, $firstLine, $starts, $e, $nested);
+                $this->visitOpenerLines($node->children(), $line, $firstLine, $starts, $e, $nested, $inside);
 
                 continue;
             }
-            $line += $this->writtenLineFeeds($node, $nodes[$at - 1] ?? null);
+            $feeds = $this->writtenLineFeeds($node, $nodes[$at - 1] ?? null);
+            $line += $feeds;
             if (!$node->isBreak()) {
+                $inside += $feeds;
+
                 continue;
             }
+            // A leading pipe is looked up by its breaks alone, which leaves the authored rows of carve#8490 bare.
+            $read = str_starts_with($nodes[$at + 1]->value ?? '', '|') ? $line - $inside : $line;
             $opens = (
-                $this->opensOn($starts, $line, $firstLine) || self::laterDivFence($starts, $line, $nodes[$at + 1] ?? null)
-                || $this->interruptsAsLine($starts, $line, $nodes, $at + 1)
+                $this->opensOn($starts, $read, $firstLine) || self::laterDivFence($starts, $read, $nodes[$at + 1] ?? null)
+                || $this->interruptsAsLine($starts, $read, $nodes, $at + 1)
             ) && self::hasOpenerShape($nodes, $at + 1);
             if ($opens && !$this->isPending($nodes[$at + 1] ?? null)) {
                 $this->escapeLineStart($nodes, $at + 1, $e);
             }
-            $nested($nodes[$at + 1] ?? null);
+            $nested($nodes[$at + 1] ?? null, $read);
         }
     }
 

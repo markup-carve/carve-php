@@ -375,6 +375,10 @@ final class TreeSpell implements Spell
      */
     private function caseEightPaths(WriterState $w, array $paths): array
     {
+        // Lists without text are written one by one in a walk, so they must not read every link.
+        if ($paths === []) {
+            return [];
+        }
         $links = [];
         foreach ($w->caseEightLinks as $link) {
             $text = $link->children()[0] ?? null;
