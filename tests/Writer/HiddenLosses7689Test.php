@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -131,6 +132,7 @@ final class HiddenLosses7689Test extends TestCase
             '*:spoiler[/:wiki[*b*]/ x]*',
             '{*:spoiler[:spoiler[*b*]]*}',
             '{*:spoiler[:wiki[*b*] *c*]*}',
+            '*:spoiler[:other[:wiki[*b*]]]*',
         ];
         foreach ($lines as $line) {
             $source = $line . "\n";
@@ -139,6 +141,23 @@ final class HiddenLosses7689Test extends TestCase
             $this->assertSame($source, Carve::write($tree, $options));
             $this->assertSame($source, Carve::write(Carve::decodeTree(Carve::encodeTree($tree))));
         }
+    }
+
+    /**
+     * C2-W-070: the children of the supplied node count, also where a transform made them unlike the source body.
+     */
+    #[TestWith(['{"type":"text","value":"b"}', '*b*', '*:box[*b*]*'])]
+    #[TestWith(['{"type":"strong","children":[{"type":"text","value":"b"}]}', 'b', '{*:box[b]*}'])]
+    public function testStrongAroundChildrenUnlikeTheSource(string $child, string $body, string $line): void
+    {
+        $tree = Carve::decodeTree(
+            '{"type":"document","astVersion":"3.0","extensions":[{"name":"x.box","version":"1","required":false,"slots":[]}],'
+            . '"children":[{"type":"paragraph","children":[{"type":"strong","children":[{"type":"inline_extension","name":"x.box",'
+            . '"version":"1","children":[' . $child . '],"fallback":[' . $child . '],'
+            . '"source":{"form":"inline","name":"box","body":"' . $body . '"}}]}]}]}',
+        );
+
+        $this->assertSame($line . "\n", Carve::write($tree));
     }
 
     /**

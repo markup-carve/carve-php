@@ -84,11 +84,14 @@ trait NodeReadInline
     }
 
     /**
-     * C2-W-070: whether the content of the node is that of its source body alone, which the supplied tree does not hold.
+     * C2-W-070: the kinds in the supplied node that a core reading stands for, null for any other node.
+     *
+     * @return list<string>|null
      */
-    public function hasOnlyBody(?Node $node): bool
+    public function suppliedKinds(?Node $node): ?array
     {
-        return $node instanceof InlineExtension && $node->version !== null && $this->isCoreSource($node);
+        return $node instanceof InlineExtension && $node->version !== null && $this->isCoreSource($node)
+            ? explode(' ', $node->version) : null;
     }
 
     /**

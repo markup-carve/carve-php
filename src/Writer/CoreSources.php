@@ -172,8 +172,8 @@ final class CoreSources
     }
 
     /**
-     * The core node keeps the `version` where the supplied node has no children, which tells the content of its body from
-     * content of the tree (`NodeRead::hasOnlyBody()`).
+     * The `version` of the core node lists the kinds of the supplied node and below it, which its body need not hold
+     * (`NodeRead::suppliedKinds()`).
      */
     private function core(Node $node): Node
     {
@@ -189,56 +189,33 @@ final class CoreSources
         }
 
         return new InlineExtension(
-            children: $this->readContent($node, $reading),
+            children: $reading->children,
             name: $reading->name,
             attrs: $node->attrs,
             pos: $node->pos,
             segments: $node->segments,
             dir: $node->dir,
             lang: $node->lang,
-            version: $node->children === [] ? $node->version : null,
+            version: implode(' ', array_keys($this->kinds($node))),
             source: $node->source,
             id: $node->id,
         );
     }
 
     /**
-     * The content of `$reading`, where each extension that has no children in `$supplied` keeps its `version` as well.
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<string, true> $kinds
      *
-     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>
+     * @return array<string, true> `$kinds` with those of `$node` and of each node below it.
      */
-    private function readContent(InlineExtension $supplied, InlineExtension $reading): array
+    private function kinds(Node $node, array $kinds = []): array
     {
-        $extensions = [];
-        $collect = function (Node $node) use (&$extensions, &$collect): ?Node {
-            if ($node instanceof InlineExtension) {
-                $extensions[] = $node;
-
-                return null;
-            }
-
-            return $this->read->withEachNode($node, $collect);
-        };
-        $this->read->withEachNode($supplied, $collect, ['fallback', 'slots']);
-        if ($extensions === []) {
-            return $reading->children;
+        $kinds[$node->type()->value] = true;
+        foreach ($this->read->childList($node) as $child) {
+            $kinds = $this->kinds($child, $kinds);
         }
-        $next = 0;
-        $mark = function (Node $node) use ($extensions, &$next, &$mark): ?Node {
-            if (!$node instanceof InlineExtension) {
-                return $this->read->withEachNode($node, $mark);
-            }
-            $twin = $extensions[$next++] ?? null;
-            if ($twin?->source === null || $twin->source->name !== $node->name) {
-                return null;
-            }
 
-            return $this->read->with($node, $twin->children === [] ? ['version' => $twin->version, 'source' => $twin->source]
-                : ['children' => $this->readContent($twin, $node)]);
-        };
-        $marked = $this->read->withEachNode($reading, $mark, ['fallback', 'slots']);
-
-        return $marked instanceof InlineExtension ? $marked->children : $reading->children;
+        return $kinds;
     }
 
     /**

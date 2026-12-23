@@ -208,8 +208,9 @@ trait InlineRules6
     private function holdsKind(array $nodes, NodeType $type): bool
     {
         foreach ($nodes as $node) {
-            $children = $this->read->hasOnlyBody($node) ? [] : $this->read->childList($node);
-            if ($this->read->is($node, $type) || $this->holdsKind($children, $type)) {
+            $kinds = $this->read->suppliedKinds($node);
+            $holds = $kinds === null ? $this->holdsKind($this->read->childList($node), $type) : in_array($type->value, $kinds, true);
+            if ($this->read->is($node, $type) || $holds) {
                 return true;
             }
         }
