@@ -86,78 +86,107 @@ final class TreeDepth
         'extensions' => true,
     ];
 
-    private ?stdClass $original = null;
-
-    private int $branchDepth = Tables::INLINE_DEPTH;
+    /**
+     * Depths of inline parents beyond a single content, grouped by the fields the parent retains.
+     *
+     * @var array<string, list<int>>
+     */
+    private array $needed = [];
 
     public function __construct(private readonly Document|Node|null $view = null)
     {
     }
 
     /**
-     * C2-N-093, C2-X-054: a copy joins independently bounded contents. The reader visits a parent before
-     * its descendants, so the boundary parent sets the depth for just its branch. A transform may remove
-     * wrappers within that branch. An ordinary tree read has no expanded view to compare against.
+     * C2-N-093, C2-X-054: only a view can already contain parents deeper than a single inline content.
      */
-    public function admits(int $level, stdClass $node, string $path): bool
+    public function admits(int $level, stdClass $node): bool
     {
-        if ($level === Tables::INLINE_DEPTH && $this->view !== null && isset($node->children)) {
-            $this->original ??= $this->originalView($this->view);
-            $before = $this->branch($this->original, $path);
-            $this->branchDepth = $before !== null && $before->type === $node->type
-                ? $this->deepest($before)
-                : Tables::INLINE_DEPTH;
+        if ($level <= Tables::INLINE_DEPTH) {
+            return true;
+        }
+        if ($this->view === null) {
+            return false;
+        }
+        if (isset($node->children)) {
+            $this->needed[$this->key($node)][] = $level;
         }
 
-        return $level <= $this->branchDepth;
+        return true;
     }
 
-    private function originalView(Document|Node $view): stdClass
+    /**
+     * Compare deepest first. Each retained parent may move up when a wrapper disappears, but cannot
+     * account for two parents or move deeper. Inserting a preceding block does not affect the match.
+     */
+    public function retained(): bool
+    {
+        if ($this->needed === [] || $this->view === null) {
+            return true;
+        }
+        $original = $this->originalLevels($this->view);
+        foreach ($this->needed as $key => $levels) {
+            $before = $original[$key] ?? [];
+            rsort($before);
+            rsort($levels);
+            foreach ($levels as $i => $level) {
+                if ($level > ($before[$i] ?? 0)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Children are checked separately. Keep direct text to distinguish replacements, but omit
+     * derived extension properties such as the glossary link a transform supplies.
+     */
+    private function key(stdClass $node): string
+    {
+        $text = [];
+        foreach ($node->children ?? [] as $child) {
+            if (isset($child->children)) {
+                // A wrapper may acquire text from an unwrapped child. Match the descendants themselves.
+                $text = [];
+
+                break;
+            }
+            if (isset($child->value) && is_string($child->value)) {
+                $text[] = $child->value;
+            }
+        }
+
+        return TreeEncoder::canonical([$node->type, $node->attrs ?? null, $node->name ?? null, $text]);
+    }
+
+    /**
+     * @return array<string, list<int>>
+     */
+    private function originalLevels(Document|Node $view): array
     {
         $json = $view instanceof Document
             ? TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($view))
             : TreeEncoder::json($view, null);
         $root = json_decode($json, false, TreeReader::JSON_DEPTH, JSON_THROW_ON_ERROR);
         assert($root instanceof stdClass);
-
-        return $root;
-    }
-
-    /**
-     * Follow the same JSON pointer in the input view. A newly inserted branch has no prior depth.
-     */
-    private function branch(stdClass $root, string $path): ?stdClass
-    {
-        $value = $root;
-        foreach (explode('/', substr($path, 1)) as $part) {
-            $key = str_replace(['~1', '~0'], ['/', '~'], $part);
-            $value = match (true) {
-                $value instanceof stdClass => $value->{$key} ?? null,
-                is_array($value) => $value[$key] ?? null,
-                default => null,
-            };
-        }
-
-        return $value instanceof stdClass && isset($value->type) ? $value : null;
-    }
-
-    private function deepest(stdClass $parent): int
-    {
-        $pending = [[get_object_vars($parent), Tables::INLINE_DEPTH]];
-        $max = Tables::INLINE_DEPTH;
+        $pending = [[get_object_vars($root), 0]];
+        $levels = [];
         while ($pending !== []) {
             [$node, $level] = array_pop($pending);
+            $type = $node['type'] ?? null;
+            if (!is_string($type) || !isset(self::INLINE[$type])) {
+                $level = 0;
+            } elseif (isset($node['children']) && ++$level > Tables::INLINE_DEPTH) {
+                $levels[$this->key((object)$node)][] = $level;
+            }
             foreach (self::arrayNodes($node) as $child) {
-                $type = $child['type'] ?? null;
-                if (is_string($type) && isset(self::INLINE[$type])) {
-                    $next = $level + (int)isset($child['children']);
-                    $max = max($max, $next);
-                    $pending[] = [$child, $next];
-                }
+                $pending[] = [$child, $level];
             }
         }
 
-        return $max;
+        return $levels;
     }
 
     /**

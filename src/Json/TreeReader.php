@@ -467,6 +467,8 @@ final class TreeReader
      * @param bool $fast
      * @param \MarkupCarve\Carve\Json\TreeDepth|null $expanded
      *
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
+     *
      * @return \stdClass The document node.
      */
     private static function checked(mixed $decoded, array $options, bool $fast = true, ?TreeDepth $expanded = null): stdClass
@@ -476,8 +478,12 @@ final class TreeReader
         self::checkIdentityDeclarations($root, $envelope);
         $declared = self::declarations($root, $envelope, $options);
         $standardTabs = self::hasStandardTabs($declared, $options);
-        if (self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs, $expanded ?? new TreeDepth())) {
+        $expanded ??= new TreeDepth();
+        if (self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs, $expanded)) {
             self::checkNodeIds($root, $declared, $envelope ? '/document' : '');
+        }
+        if (!$expanded->retained()) {
+            throw new CarveTreeError('', TreeErrorReason::TooDeep, 'depth');
         }
         if (array_key_exists('annotations', $options)) {
             AnnotationRangeCheck::check($root, $options['annotations'], $declared);

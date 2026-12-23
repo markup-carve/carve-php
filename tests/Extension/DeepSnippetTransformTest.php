@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Extension\Transforms;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -52,7 +53,7 @@ final class DeepSnippetTransformTest extends TestCase
                 $node = new Span([$node]);
             }
 
-            return $view->withChildren([new Paragraph([$node])]);
+            return $view->withChildren([$view->children[0], new Paragraph([new Text('See '), $node])]);
         });
         $result = Carve::renderWithDocumentTransforms($source, [$replace]);
         self::assertContains('extension-transform-failed', $result->codes());
@@ -61,11 +62,25 @@ final class DeepSnippetTransformTest extends TestCase
 
     public function testRemovingAFootnoteCanMoveTwoSpansUpOneLevel(): void
     {
-        $open = str_repeat('[', 100);
-        $close = str_repeat(']{.x}', 100);
-        $source = '{$s}: ' . $open . 'x ^[foo [A]{.a} [B]{.b}]' . $close . "\n\nSee " . $open . '{{ $s }}' . $close;
-        $result = Carve::renderWithDocumentTransforms($source, Transforms::inlineFootnotesToParentheses()->transforms());
-        self::assertNotContains('extension-transform-failed', $result->codes());
-        self::assertStringContainsString('(foo <span class="a">A</span> <span class="b">B</span>)', $result->html);
+        foreach ([100, 150] as $depth) {
+            $open = str_repeat('[', $depth);
+            $close = str_repeat(']{.x}', $depth);
+            $source = '{$s}: ' . $open . 'x ^[foo [A]{.a} [B]{.b}]' . $close . "\n\nSee " . $open . '{{ $s }}' . $close;
+            $result = Carve::renderWithDocumentTransforms($source, Transforms::inlineFootnotesToParentheses()->transforms());
+            self::assertNotContains('extension-transform-failed', $result->codes());
+            self::assertStringContainsString('(foo <span class="a">A</span> <span class="b">B</span>)', $result->html);
+        }
+    }
+
+    public function testTableOfContentsMovesACopyWithoutChangingItsDepth(): void
+    {
+        $source = '{$s}: ' . str_repeat('[', 101) . 'A' . str_repeat(']{.x}', 101)
+            . "\n\n= Heading\n\nSee " . str_repeat('[', 100) . '{{ $s }}' . str_repeat(']{.x}', 100);
+        $options = Opts::of(['extensions' => [Navigation::tableOfContents()], 'renderers' => ['carve.toc' => 'standard']]);
+        foreach ([$source, Carve::parse($source)] as $input) {
+            $result = Carve::renderWithDiagnostics($input, $options);
+            self::assertNotContains('extension-transform-failed', $result->codes());
+            self::assertStringContainsString('<nav', $result->html);
+        }
     }
 }

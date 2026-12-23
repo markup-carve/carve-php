@@ -82,7 +82,7 @@ trait TreeReaderChecks
                 $inlines = 0;
                 $blocks += (int)isset(self::CONTAINERS[$type]);
             }
-            if ($blocks > Tables::BLOCK_DEPTH || !$depth->admits($inlines, $node, $path)) {
+            if ($blocks > Tables::BLOCK_DEPTH || !$depth->admits($inlines, $node)) {
                 throw new CarveTreeError($path, TreeErrorReason::TooDeep, 'depth');
             }
             if ($type === 'include') {
