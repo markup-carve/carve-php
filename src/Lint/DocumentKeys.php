@@ -26,8 +26,8 @@ final readonly class DocumentKeys
     public array $keys;
 
     /**
-     * Stands for the first percent sign of a comment. No key holds it where a comment may start, so it completes none;
-     * empty where every letter is taken.
+     * Stands for the first percent sign of a comment. No key holds it where a comment may start, so it completes none,
+     * unless the keys take every letter.
      */
     public string $letter;
 
@@ -58,7 +58,7 @@ final readonly class DocumentKeys
         foreach ($percentKeys as $key) {
             $free = $this->freeLetters($free, $key);
         }
-        $this->letter = $free[0] ?? '';
+        $this->letter = $free[0] ?? self::LETTERS[0];
         $this->keys = $keys;
     }
 

@@ -96,7 +96,7 @@ final class CommentAsText
         $this->ends = new LabelEnds($this->source);
         $note = strpos($this->source, '^[');
         $this->firstNote = $note === false ? PHP_INT_MAX : $note;
-        $this->allowed = $this->source !== '' && $keys->letter !== '';
+        $this->allowed = $this->source !== '';
         $this->notesFit = $this->allowed && $this->fits($this->commentsBehindNote());
     }
 

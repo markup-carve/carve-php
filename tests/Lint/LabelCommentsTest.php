@@ -522,6 +522,9 @@ final class LabelCommentsTest extends TestCase
         $percents = implode('% ', str_split('abcdefghijklmnopqrstuvwxyz0123456789')) . '%';
         $this->assertSame([], self::offsets("^[a [^k %% b][a[b]]\n\n[{$percents}]: u"));
         $this->assertSame([21], self::offsets("![x% %% ] ^[hi] [x][a %% b]\n\n[x% %%]: u\n[{$percents}]: u"));
+        $percents .= ' ' . strtoupper($percents);
+        $this->assertSame([], self::offsets("^[a [^k %% b][a[b]]\n\n[{$percents}]: u"));
+        $this->assertSame([14], self::offsets("![a %% [\n] ][k %% b]\n\n[{$percents}]: u"));
     }
 
     public function testALongKeyOfPercentSignsStaysInMemory(): void
