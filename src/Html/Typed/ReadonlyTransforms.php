@@ -539,7 +539,7 @@ final class ReadonlyTransforms
                     }
                 }
                 $json = TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($changed));
-                TreeReader::check($json, $this->readerOptions() + [TreeReader::RENDER_VIEW => true]);
+                TreeReader::check($json, $this->readerOptions());
                 $view = $changed;
                 $changedView = true;
                 $beforeIds = $afterIds;

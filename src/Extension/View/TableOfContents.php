@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
@@ -52,7 +53,7 @@ final readonly class TableOfContents implements ViewTransform
         $toc = new BlockExtension(
             [],
             Toc::TOC,
-            [$list],
+            (new CoreFallback())->of([$list], BlockContent::class),
             '1',
             props: $this->props === [] ? null : new JsonValue(json_encode($this->props, self::JSON)),
             slots: new NodeSlots(['list' => [$list]]),

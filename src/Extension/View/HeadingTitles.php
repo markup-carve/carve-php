@@ -260,7 +260,7 @@ final class HeadingTitles
      */
     public function freezeCrossReferences(Document $view, ?Closure $numbered = null): Document
     {
-        return ViewRewrite::document($view, function (Node $node) use ($numbered): ?array {
+        $frozen = ViewRewrite::document($view, function (Node $node) use ($numbered): ?array {
             if (!$node instanceof Xref || !$this->isTitleXref($node)) {
                 return null;
             }
@@ -274,6 +274,9 @@ final class HeadingTitles
 
             return [$this->crossReferenceLink($node, $this->title('t:' . $node->key, $this->texts[$node->key]))];
         }, true, false);
+
+        // A title copied into a fallback brings its extension nodes along. Only a declared extension has a fallback.
+        return $frozen === $view || ($view->extensions ?? []) === [] ? $frozen : (new CoreFallback())->document($frozen);
     }
 
     /**

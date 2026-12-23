@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension\View;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Node;
@@ -124,7 +125,7 @@ final readonly class CodeCalloutsTransform implements ViewTransform
         return new BlockExtension(
             [],
             CodeCallouts::CODE,
-            [$block->withAttrs(null)->withLang(null)],
+            (new CoreFallback())->of([$block->withAttrs(null)->withLang(null)], BlockContent::class),
             '1',
             props: $block->syntax === null ? null : new JsonValue(json_encode(['language' => $block->syntax], self::JSON)),
             payload: [new BlockExtensionPayloadItem('text/plain', new JsonValue(json_encode($block->value, self::JSON)))],
@@ -144,7 +145,7 @@ final readonly class CodeCalloutsTransform implements ViewTransform
         return new BlockExtension(
             [],
             CodeCallouts::LIST,
-            [$this->edit->copies([$paragraph->withAttrs(null)->withLang(null)])[0]],
+            (new CoreFallback())->of($this->edit->copies([$paragraph->withAttrs(null)->withLang(null)]), BlockContent::class),
             '1',
             slots: new NodeSlots(['lines' => $lines]),
             attrs: $paragraph->attrs,
