@@ -195,7 +195,7 @@ final class Context
     public function readParse(Document $document): void
     {
         $this->joinedText = TypedSources::origin($document)?->joinedText;
-        $this->labelDefinitions = LabelComments::definitions($document, $this->source);
+        $this->labelDefinitions = (new PercentDefinitions($document, $this->source))->source;
         if (str_contains($this->source, '#') && !isset($this->options['includes']) && ($this->options['extensions'] ?? []) === []) {
             $this->renderable = $document;
         }

@@ -7,8 +7,6 @@ namespace MarkupCarve\Carve\Lint;
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
-use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Value\Position;
 
@@ -53,13 +51,6 @@ final class LabelComments
     public const NODES = [...self::CLOSED, ...self::CARETS, ...self::CONTENT];
 
     /**
-     * The definitions that are parsed with a content take at most so many bytes, since each content parses them again.
-     *
-     * @var int
-     */
-    private const DEFINITIONS = 256;
-
-    /**
      * @var array<int, true> The numbers of the lines that could hold a finding.
      */
     private array $candidates = [];
@@ -90,7 +81,7 @@ final class LabelComments
     /**
      * @param string $source
      * @param array<\MarkupCarve\Carve\Lint\Line> $lines
-     * @param string|null $definitions The result of `definitions()`.
+     * @param string|null $definitions The source of the `PercentDefinitions`.
      */
     public function __construct(
         private readonly string $source,
@@ -105,29 +96,6 @@ final class LabelComments
                 $this->candidates[$line->number] = true;
             }
         }
-    }
-
-    /**
-     * C2-I-074: the source of the link definitions whose key holds percent signs, one on each line, or null for more than
-     * the limit.
-     */
-    public static function definitions(Document $document, string $source): ?string
-    {
-        if (!str_contains($source, '%%') || !str_contains($source, '![') || !str_contains($source, ']:')) {
-            return '';
-        }
-        $definitions = '';
-        foreach ($document->children as $node) {
-            $bounds = $node instanceof LinkReferenceDefinition && str_contains($node->key, '%%') ? Support::bounds($node) : null;
-            if ($bounds !== null) {
-                if (strlen($definitions) + $bounds[1] - $bounds[0] > self::DEFINITIONS) {
-                    return null;
-                }
-                $definitions .= substr($source, $bounds[0], $bounds[1] - $bounds[0]) . "\n";
-            }
-        }
-
-        return $definitions;
     }
 
     public function possible(): bool

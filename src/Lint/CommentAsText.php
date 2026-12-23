@@ -76,7 +76,7 @@ final class CommentAsText
      * @param int $from Where the content starts.
      * @param int $to
      * @param \MarkupCarve\Carve\Ast\Node $content
-     * @param string|null $definitions The result of `LabelComments::definitions()`.
+     * @param string|null $definitions The source of the `PercentDefinitions`.
      */
     public function __construct(string $document, int $from, int $to, private readonly Node $content, ?string $definitions)
     {
@@ -117,13 +117,25 @@ final class CommentAsText
         if (!$this->allowed || $start < $this->firstNote || !$this->fits($this->parses + 1) || $this->fillsLine($start)) {
             return null;
         }
-        $this->parses++;
         $end = min($end - $this->shift, strlen($this->source));
+        if ($this->changesKey(substr($this->source, $start, $end - $start))) {
+            return null;
+        }
+        $this->parses++;
         // With the first percent sign changed no line comment starts in the text; the second may close a braced one.
         $text = preg_replace('/(?:^|(?<=[ \t]|\xC2\xA0))%%/', $this->letter . '%', substr($this->source, $start, $end - $start)) ?? '';
         $content = $this->content(Carve::parse(substr_replace($this->source, $text, $start, $end - $start) . $this->behind));
 
         return $content === null ? null : $this->holdsLabel($content, $start);
+    }
+
+    /**
+     * Whether the parse would change the key of an image that opens in the comment and wraps. That matters only where the
+     * key holds more percent signs, which start a comment on the next line unless the image forms.
+     */
+    private function changesKey(string $comment): bool
+    {
+        return preg_match('/%%.*%%/', $this->behind) === 1 && preg_match('/!\[[^\]]*%%[^\]]*\z/', $comment) === 1;
     }
 
     /**

@@ -60,7 +60,7 @@ final class LabelScan
      * @param int $to
      * @param \MarkupCarve\Carve\Ast\Node|null $content The node that holds the bytes, null for a part of a line.
      * @param list<\MarkupCarve\Carve\Ast\Node> $nodes The nodes of a part of a line, in tree order.
-     * @param string|null $definitions The result of `LabelComments::definitions()`.
+     * @param string|null $definitions The source of the `PercentDefinitions`.
      */
     public function __construct(
         private readonly string $document,
