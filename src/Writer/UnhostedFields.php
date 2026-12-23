@@ -14,7 +14,7 @@ use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\CitationLocator;
-use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Ast\Value\NodeData;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
@@ -22,8 +22,9 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
- * C2-W-117, C2-I-036: `attrs`, `lang` and `dir` of a text or a non-breaking space have no spelling. They are left out of
- * the tree the writer sees and reported at their own paths after the write.
+ * C2-W-117, C2-I-036: `attrs`, `lang` and `dir` of a text or a non-breaking space have no spelling, and neither have
+ * `metadata` and `data` of any node. They are left out of the tree the writer sees and reported at their own paths after
+ * the write. The `metadata` of a text parts it from the text beside it, so the write itself reports that.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -34,7 +35,19 @@ final class UnhostedFields
     /**
      * @var list<string>
      */
-    private const FIELDS = ['attrs', 'lang', 'dir'];
+    public const TEXT_FIELDS = ['attrs', 'lang', 'dir'];
+
+    /**
+     * @var list<string>
+     */
+    private const NODE_FIELDS = ['metadata', 'data'];
+
+    /**
+     * C2-A-193: data that is no content, so leaving it out is no loss.
+     *
+     * @var array<string, true>
+     */
+    private const SILENT_DATA = ['carve.source' => true, 'carve.style' => true, 'carve.annotation' => true];
 
     /**
      * @var list<array{string, string, list<string>, array<string, true>}> The path, the type and the lost fields of each
@@ -63,46 +76,6 @@ final class UnhostedFields
         private readonly bool $registered,
         private readonly array $failed = [],
     ) {
-    }
-
-    /**
-     * Whether a node at any depth of `$node` carries such a field.
-     */
-    public function in(Node $node): bool
-    {
-        if ($this->holds($node)) {
-            return true;
-        }
-        foreach ($this->read->walkedValues($node) as $value) {
-            if ($value instanceof NodeSlots) {
-                $value = $value->items;
-            }
-            if ($value instanceof Node ? $this->in($value) : is_array($value) && $this->inList($value)) {
-                return true;
-            }
-        }
-
-        return $node instanceof Citation && $node->locator !== null && $this->inList($node->locator->children);
-    }
-
-    /**
-     * @param array<DecodedValue> $values
-     */
-    private function inList(array $values): bool
-    {
-        foreach ($values as $value) {
-            if ($value instanceof Node ? $this->in($value) : is_array($value) && $this->inList($value)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function holds(Node $node): bool
-    {
-        return ($node instanceof Text || $node instanceof NonBreakingSpace)
-            && ($node->attrs !== null || $node->lang !== null || $node->dir !== null);
     }
 
     public function without(Document $tree): Document
@@ -135,6 +108,10 @@ final class UnhostedFields
                 continue;
             }
             foreach ($fields as $field) {
+                // The loss of a node covers its own fields.
+                if (isset($structures[$path]) && in_array($field, self::NODE_FIELDS, true)) {
+                    continue;
+                }
                 $losses[] = new Diagnostic(
                     new RecordCode('field-unspellable'),
                     Severity::Warning,
@@ -159,18 +136,21 @@ final class UnhostedFields
     private function strip(Node $node, string $path, array $needed, ?string $keeper): ?Node
     {
         if ($node instanceof Text || $node instanceof NonBreakingSpace) {
-            return $this->holds($node) ? $this->stripped($node, $path, $needed, $keeper) : null;
+            $changes = $this->stripped($node, $this->fieldsOf($node), $path, $needed, $keeper);
+
+            return $changes === [] ? null : $this->read->with($node, $changes);
         }
         $changes = [];
         if ($this->isExtension($node)) {
             $this->markClaimedCaption($node, $path, $needed, $keeper);
             $needed[$path] = true;
             if (isset($this->failed[$path])) {
-                $changes['source'] = null;
+                $changes = $this->withoutSource($node);
             } elseif ($this->registered && $this->read->has($node, 'source') && !$this->read->isCoreSource($node)) {
                 $keeper ??= $path;
             }
         }
+        $changes += $this->stripped($node, $this->fieldsOf($node), $path, $needed, $keeper);
         foreach ($this->writtenSlots($node) as $field => $value) {
             $at = $path . '/' . $field;
             [$slotNeeded, $slotKeeper] = $this->captions[$at] ?? [$needed, $keeper];
@@ -182,15 +162,55 @@ final class UnhostedFields
             }
         }
 
-        if ($node instanceof Citation && $node->locator !== null) {
-            /** @var array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $children */
-            $children = $this->stripList($node->locator->children, $path . '/locator/children', $needed, $keeper);
-            if ($children !== null) {
-                $changes['locator'] = new CitationLocator($children, $node->locator->label);
-            }
+        $locator = $node instanceof Citation ? $this->strippedLocator($node, $path, $needed, $keeper) : null;
+        if ($locator !== null) {
+            $changes['locator'] = $locator;
         }
 
         return $changes === [] ? null : $this->read->with($node, $changes);
+    }
+
+    /**
+     * The changes that leave out a source which does not read back. Behind an inline fallback the attribute block would
+     * be read as text, so the attributes go with the source.
+     *
+     * @return array<string, null>
+     */
+    private function withoutSource(Node $node): array
+    {
+        return array_fill_keys(['source', ...($node instanceof InlineExtension ? self::TEXT_FIELDS : [])], null);
+    }
+
+    /**
+     * The fields of the node that no source holds. The write itself reports the `metadata` of a text.
+     *
+     * @return list<string>
+     */
+    private function fieldsOf(Node $node): array
+    {
+        return match (true) {
+            $node instanceof Document => [],
+            $node instanceof Text => [...self::TEXT_FIELDS, 'data'],
+            $node instanceof NonBreakingSpace => [...self::TEXT_FIELDS, ...self::NODE_FIELDS],
+            default => self::NODE_FIELDS,
+        };
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Citation $node
+     * @param string $path
+     * @param array<string, true> $needed
+     * @param string|null $keeper
+     */
+    private function strippedLocator(Citation $node, string $path, array $needed, ?string $keeper): ?CitationLocator
+    {
+        if ($node->locator === null) {
+            return null;
+        }
+        /** @var array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $children */
+        $children = $this->stripList($node->locator->children, $path . '/locator/children', $needed, $keeper);
+
+        return $children === null ? null : new CitationLocator($children, $node->locator->label);
     }
 
     /**
@@ -220,22 +240,41 @@ final class UnhostedFields
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node\Text|\MarkupCarve\Carve\Ast\Node\NonBreakingSpace $node
+     * The fields of `$fields` that the node carries, each to be set to null. Their losses are kept for `withLosses()`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param list<string> $fields
      * @param string $path
      * @param array<string, true> $needed
      * @param string|null $keeper
+     *
+     * @return array<string, null>
      */
-    private function stripped(Text|NonBreakingSpace $node, string $path, array $needed, ?string $keeper): ?Node
+    private function stripped(Node $node, array $fields, string $path, array $needed, ?string $keeper): array
     {
+        $held = array_values(array_filter($fields, fn (string $field): bool => $this->read->has($node, $field)));
+        if ($held === []) {
+            return [];
+        }
         if ($keeper !== null) {
             $this->kept[$keeper] = true;
 
-            return null;
+            return [];
         }
-        $fields = array_values(array_filter(self::FIELDS, fn (string $field): bool => $this->read->has($node, $field)));
-        $this->stripped[] = [$path, $node->type()->value, $fields, $needed];
+        $lost = $this->holdsContentData($node) ? $held : array_values(array_diff($held, ['data']));
+        // The source of an extension stands for all its fields, and the loss of one without a source covers them.
+        if ($lost !== [] && !$this->isQualified($node)) {
+            $this->stripped[] = [$path, $node->type()->value, $lost, $needed];
+        }
 
-        return $this->read->without($node, ...self::FIELDS);
+        return array_fill_keys($held, null);
+    }
+
+    private function holdsContentData(Node $node): bool
+    {
+        $data = $node->data ?? null;
+
+        return $data instanceof NodeData && array_diff_key($data->items, self::SILENT_DATA) !== [];
     }
 
     /**
@@ -272,9 +311,13 @@ final class UnhostedFields
 
     private function isExtension(Node $node): bool
     {
+        return $this->isQualified($node) || $this->read->isCoreSource($node);
+    }
+
+    private function isQualified(Node $node): bool
+    {
         return $node instanceof BlockExtension
-            || ($node instanceof InlineExtension && str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR))
-            || $this->read->isCoreSource($node);
+            || ($node instanceof InlineExtension && str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR));
     }
 
     /**

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
@@ -14,7 +15,8 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
  * C2-X-023: a fallback is written as core content, so its text is escaped and read back together with the content
- * around it. This gives the tree with the fallback in the place of each lost extension, and maps its paths back.
+ * around it. This gives the tree with the fallback in the place of each lost extension and without the nodes that are
+ * written as nothing, and maps its paths back.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -33,7 +35,7 @@ final class SplicedFallbacks
     private array $moved = [];
 
     /**
-     * @var array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> The losses of the replaced extensions, by path.
+     * @var array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|null> The losses of the replaced nodes, by path.
      */
     private array $replaced = [];
 
@@ -41,6 +43,11 @@ final class SplicedFallbacks
      * @var array<string, bool> Whether an extension name stands in the tree beside its replaced nodes.
      */
     private array $names = [];
+
+    /**
+     * Whether the replaced nodes are those of `OmittedNodes`, which have no source form.
+     */
+    private bool $omits = false;
 
     public function __construct(private readonly NodeRead $read, private readonly Document $tree)
     {
@@ -60,6 +67,27 @@ final class SplicedFallbacks
                 $lost[$entry->path] = $entry;
             }
         }
+
+        return $this->spliced($lost);
+    }
+
+    /**
+     * The tree without the nodes that no source holds, null where there is none or a parent cannot hold a fallback.
+     *
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|null> $omitted The loss of each, by path.
+     */
+    public function omitting(array $omitted): ?Document
+    {
+        $this->omits = true;
+
+        return $omitted === [] ? null : $this->spliced($omitted);
+    }
+
+    /**
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|null> $lost
+     */
+    private function spliced(array $lost): ?Document
+    {
         try {
             $spliced = $this->node($this->tree, '', '', $lost);
         } catch (CarveNodeError|InvalidArgumentException) {
@@ -82,7 +110,7 @@ final class SplicedFallbacks
      */
     public function restored(WriteResult $spliced): WriteResult
     {
-        $entries = array_values($this->replaced);
+        $entries = array_values(array_filter($this->replaced));
         foreach ($spliced->diagnostics as $entry) {
             $entries[] = $entry->path === null ? $entry
                 : new Diagnostic($entry->code, $entry->severity, $entry->channel, $entry->message, $this->suppliedPath($entry->path));
@@ -113,7 +141,7 @@ final class SplicedFallbacks
         $lost = false;
         foreach (array_slice(explode('/', $path), 1) as $segment) {
             $supplied .= '/' . $segment;
-            $lost = !isset($this->moved[$supplied]) && ($lost || isset($this->replaced[$supplied]));
+            $lost = !isset($this->moved[$supplied]) && ($lost || array_key_exists($supplied, $this->replaced));
             $spliced = $this->moved[$supplied] ?? $spliced . '/' . $segment;
         }
 
@@ -124,11 +152,11 @@ final class SplicedFallbacks
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path The path in the supplied tree.
      * @param string $at The path in the spliced tree.
-     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> $lost
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|null> $lost
      */
     private function node(Node $node, string $path, string $at, array $lost): Node
     {
-        if ($node instanceof InlineExtension) {
+        if ($node instanceof InlineExtension || $node instanceof BlockExtension) {
             $this->names[$node->name] = true;
         }
         if ($node instanceof Paragraph && $node->attrs === null && $this->isEmptied($node, $path, $lost)) {
@@ -152,7 +180,7 @@ final class SplicedFallbacks
      * @param array<DecodedValue> $nodes
      * @param string $path
      * @param string $at
-     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> $lost
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|null> $lost
      *
      * @return array<DecodedValue>
      */
@@ -162,7 +190,7 @@ final class SplicedFallbacks
         $supplied = [];
         foreach ($nodes as $key => $node) {
             $from = $path . '/' . $key;
-            $fallback = $node instanceof Node && isset($lost[$from]) ? $this->fallback($node) : null;
+            $fallback = $node instanceof Node && array_key_exists($from, $lost) ? $this->fallback($node) : null;
             if ($fallback === null) {
                 $to = $at . '/' . (is_int($key) ? count($out) : $key);
                 $supplied[] = $from;
@@ -200,7 +228,7 @@ final class SplicedFallbacks
      *
      * @param \MarkupCarve\Carve\Ast\Node\Paragraph $node
      * @param string $path
-     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> $lost
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|null> $lost
      */
     private function isEmptied(Paragraph $node, string $path, array $lost): bool
     {
@@ -217,13 +245,17 @@ final class SplicedFallbacks
     }
 
     /**
-     * The fallback that stands for a lost extension with a source form. The report of the extension covers its attributes.
+     * What stands for a lost node, null where the write reported it with its content in place. The report of an extension
+     * covers its attributes.
      *
      * @return array<int, \MarkupCarve\Carve\Ast\Node>|null
      */
     private function fallback(Node $node): ?array
     {
-        if (!$node instanceof InlineExtension || $node->source === null || $node->fallback === null) {
+        if (!$node instanceof InlineExtension && !$node instanceof BlockExtension) {
+            return $this->omits ? [] : null;
+        }
+        if ($node->fallback === null || (!$this->omits && ($node instanceof BlockExtension || $node->source === null))) {
             return null;
         }
         $this->names[$node->name] ??= false;

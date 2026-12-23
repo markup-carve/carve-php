@@ -362,6 +362,53 @@ trait TextContextRules3
         $eol = $tail !== null || in_array($next, [-1, 10], true);
         $line = $tail !== null ? $value . $tail : ($eol ? $value : $value . 'x');
         $value = $tail !== null ? $line : $value;
+        // C2-I-002: a reader drops the blanks that start a line, so the opener behind them opens the block.
+        $lead = strspn($value, " \t");
+        if ($lead === 0 || $lead === strlen($value) || $this->opensAtColumnZero(substr($value, $lead))) {
+            return $this->openerMark($value, $line, $eol, $tail !== null, $c, $next);
+        }
+        $mark = $this->openerMark(substr($value, $lead), substr($line, $lead), $eol, $tail !== null, $c, $next);
+        $c->behindMarker = $this->movedMarks($c->behindMarker, $lead);
+
+        return $mark < 0 ? $mark : $mark + $lead;
+    }
+
+    /**
+     * @param array<int, true> $marks
+     * @param int $by
+     *
+     * @return array<int, true>
+     */
+    private function movedMarks(array $marks, int $by): array
+    {
+        $moved = [];
+        foreach ($marks as $at => $mark) {
+            $moved[$at + $by] = $mark;
+        }
+
+        return $moved;
+    }
+
+    /**
+     * Whether the line can only be a definition or a caption, which no blank stands before.
+     */
+    private function opensAtColumnZero(string $line): bool
+    {
+        return $line[0] === Atom::OPEN || $line[0] === Shape::CAPTION || str_starts_with($line, Shape::ABBREVIATION);
+    }
+
+    /**
+     * `lineStartMark()` of a line without leading blanks.
+     *
+     * @param string $value
+     * @param string $line The whole line, as far as it is known.
+     * @param bool $eol Whether the line ends where `$line` does.
+     * @param bool $hasTail Whether `$line` goes on behind the text.
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     */
+    private function openerMark(string $value, string $line, bool $eol, bool $hasTail, Context $c, int $next): int
+    {
         // C2-B-190: at the cap these marker-shaped lines remain paragraph text.
         if ($this->cappedQuoteText($line, $c) || $this->cappedFenceText($line, $c)) {
             return -1;
@@ -376,16 +423,8 @@ trait TextContextRules3
 
             return 0;
         }
-        // C2-B-027: a code fence behind the leading blanks of a line opens too; its first backtick takes the backslash.
-        $lead = strspn($line, " \t");
-        if ($lead > 0 && ($line[$lead] ?? '') === Atom::TICK && LineShapes::isFenceLine($line, $lead, strlen($line))) {
-            $c->openedLine = $line;
-
-            return $lead;
-        }
-
         // C2-B-238: a tail spells other nodes approximately, so a leaf extension shape is left to the written line.
-        if ($tail !== null && str_starts_with($line, Shape::TERM) && LineShapes::leafExtension($line, 0, strlen($line)) !== null) {
+        if ($hasTail && str_starts_with($line, Shape::TERM) && LineShapes::leafExtension($line, 0, strlen($line)) !== null) {
             return -1;
         }
         $mark = $this->lineMark($line, $eol, $c);

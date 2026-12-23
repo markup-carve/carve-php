@@ -270,7 +270,11 @@ final class JoinedTextLosses
             }
             $run = $this->joined($node, $nodes, $at, $path);
             $at += count($run) - 1;
-            $next = $nodes[$at + 1] ?? null;
+            $behind = $at + 1;
+            while (($nodes[$behind] ?? null) instanceof Text && $nodes[$behind]->value === '') {
+                $behind++;
+            }
+            $next = $nodes[$behind] ?? null;
             if (!$this->run($run, $path, $leaves, $next === null ? $endsLine : $next instanceof SoftBreak)) {
                 return false;
             }

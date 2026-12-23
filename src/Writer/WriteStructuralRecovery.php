@@ -34,6 +34,11 @@ trait WriteStructuralRecovery
     private bool $hosted = false;
 
     /**
+     * Whether the tree of the write in progress may hold one of `OmittedNodes`.
+     */
+    private bool $mayOmit = false;
+
+    /**
      * The core readings of the write in progress, where its tree declares an extension.
      */
     private ?CoreSources $coreSources = null;
@@ -69,14 +74,19 @@ trait WriteStructuralRecovery
         $this->hosted = true;
         try {
             $tree = (new WriterInput())->node($tree);
-            $tree = $tree instanceof Document ? $this->withCoreSources($tree, $options) : $tree;
-            if (!$tree instanceof Document || !(new UnhostedFields($this->nodeRead, false, []))->in($tree)) {
-                return $this->writeSpliced($tree, $layout, $options, $readsSupplied);
+            if (!$tree instanceof Document) {
+                return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
             }
+            $tree = $this->withCoreSources($tree, $options);
+            $scan = new SuppliedScan($this->nodeRead, $tree);
+            $this->mayOmit = $scan->mayOmit();
 
-            return $this->writeWithoutUnhosted($tree, $layout, $options, $readsSupplied);
+            return $scan->hasUnhosted()
+                ? $this->writeWithoutUnhosted($tree, $layout, $options, $readsSupplied)
+                : $this->writeOmitting($tree, $layout, $options, $readsSupplied);
         } finally {
             $this->hosted = false;
+            $this->mayOmit = false;
             $this->coreSources = null;
         }
     }
@@ -122,8 +132,10 @@ trait WriteStructuralRecovery
         $failed = [];
         do {
             $fields = new UnhostedFields($this->nodeRead, ($options['extensions'] ?? []) !== [], $failed);
-            $written = $this->writeSpliced($fields->without($tree), $layout, $options, $readsSupplied);
+            $written = $this->writeOmitting($fields->without($tree), $layout, $options, $readsSupplied);
             $refused = $fields->refused($written);
+            // Such an extension is written as its fallback without a source.
+            $this->mayOmit = $this->mayOmit || $refused !== [];
             $failed += $refused;
         } while ($refused !== []);
 
@@ -150,24 +162,55 @@ trait WriteStructuralRecovery
     }
 
     /**
+     * The write of `$tree` without the nodes that no source holds. A fallback may bring in more of them.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     * @param bool $spliced Whether `$tree` already has the fallbacks of `writeSpliced()`.
+     */
+    private function writeOmitting(
+        Document $tree,
+        ?Layout $layout,
+        array $options,
+        bool $readsSupplied,
+        bool $spliced = false,
+    ): WriteResult {
+        if ($this->mayOmit || $spliced) {
+            $fallbacks = new SplicedFallbacks($this->nodeRead, $tree);
+            $kept = $fallbacks->omitting((new OmittedNodes($this->nodeRead))->in($tree));
+            if ($kept !== null) {
+                $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
+
+                return $fallbacks->restored($this->writeOmitting($kept, $moved, $options, $readsSupplied, $spliced));
+            }
+        }
+
+        return $spliced
+            ? $this->writeRecovered($tree, $layout, $options, $readsSupplied)
+            : $this->writeSpliced($tree, $layout, $options, $readsSupplied);
+    }
+
+    /**
      * The write of `$tree` with the fallbacks in the place of the extensions whose source does not read back there.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
      * @param bool $readsSupplied
      */
-    private function writeSpliced(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
+    private function writeSpliced(Document $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
         // A registered source that fails its own test shows only in a write.
         $written = $this->coreSources?->mayMisplace() === true ? null : $this->writeRecovered($tree, $layout, $options, $readsSupplied);
-        if ($tree instanceof Document && $this->coreSources !== null && $written?->diagnostics !== []) {
+        if ($this->coreSources !== null && $written?->diagnostics !== []) {
             $fallbacks = new SplicedFallbacks($this->nodeRead, $tree);
             $spliced = $fallbacks->without($written->diagnostics ?? $this->misplaced($tree, $layout, $options));
             if ($spliced !== null) {
                 $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
 
-                return $fallbacks->restored($this->writeRecovered($spliced, $moved, $options, $readsSupplied));
+                return $fallbacks->restored($this->writeOmitting($spliced, $moved, $options, $readsSupplied, true));
             }
         }
 
