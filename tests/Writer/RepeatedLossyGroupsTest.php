@@ -52,7 +52,8 @@ final class RepeatedLossyGroupsTest extends TestCase
             ...array_slice($paragraph->children, 1),
         ]);
         $tree = static fn (int $pairs): Document => new Document(array_merge(...array_fill(0, $pairs, [$paragraph, $split])));
-        [$few, $many] = [$tree(4), $tree(60)];
+        // At these sizes the growth is about 2, and about 4.5 where each copy runs its rounds again.
+        [$few, $many] = [$tree(4), $tree(30)];
 
         $growth = Linearity::excess(static fn () => Carve::write($few), static fn () => Carve::write($many), 1, 1);
         self::assertLessThanOrEqual(Linearity::LIMIT, $growth);

@@ -325,7 +325,8 @@ final class CharacterRun
         $this->add($title ?? [], $path . '/title', $holder);
         $this->add($this->read->childList($node), $path . '/children', $holder);
         $caption = $this->read->node($node, 'caption');
-        if ($caption !== null && !isset($this->omitted[$path . '/caption'])) {
+        // A lost caption is left out and stands for its texts.
+        if ($caption !== null && !isset($this->omitted[$path . '/caption']) && !isset($this->lost[$path . '/caption'])) {
             $this->node($caption, $path . '/caption');
         }
 
