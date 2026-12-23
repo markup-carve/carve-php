@@ -146,7 +146,11 @@ final class TreeDepth
     private function key(stdClass $node): string
     {
         $text = [];
-        foreach ($node->children ?? [] as $child) {
+        $children = $node->children ?? [];
+        foreach (is_array($children) ? $children : [] as $child) {
+            if (!$child instanceof stdClass) {
+                continue;
+            }
             if (isset($child->children)) {
                 // A wrapper may acquire text from an unwrapped child. Match the descendants themselves.
                 $text = [];
