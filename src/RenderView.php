@@ -81,18 +81,26 @@ final class RenderView
 
                 continue;
             }
-            if ($value instanceof stdClass && $this->isNode($value)) {
-                $value = $this->withoutOrigins($value);
-            } elseif (is_array($value)) {
-                $value = array_map(
-                    fn ($item) => $item instanceof stdClass && $this->isNode($item) ? $this->withoutOrigins($item) : $item,
-                    $value,
-                );
-            }
-            $out->{$key} = $value;
+            $out->{$key} = match (true) {
+                $value instanceof stdClass && $this->isNode($value) => $this->withoutOrigins($value),
+                $value instanceof stdClass && $key === 'slots'
+                    => (object)array_map($this->listWithoutOrigins(...), get_object_vars($value)),
+                default => $this->listWithoutOrigins($value),
+            };
         }
 
         return $out;
+    }
+
+    /**
+     * A field value with the origins of the nodes it lists removed; any other value as it is.
+     */
+    private function listWithoutOrigins(mixed $value): mixed
+    {
+        return is_array($value) ? array_map(
+            fn ($item) => $item instanceof stdClass && $this->isNode($item) ? $this->withoutOrigins($item) : $item,
+            $value,
+        ) : $value;
     }
 
     private function isNode(stdClass $value): bool

@@ -130,6 +130,11 @@ final class Expander
 
     private int $current = 0;
 
+    /**
+     * C2-X-022: whether the walk is in a fallback, which holds no extension node.
+     */
+    private bool $inFallback = false;
+
     private int $copyCount = 0;
 
     private int $copyBytes = 0;
@@ -376,7 +381,7 @@ final class Expander
      * Calls `$visit` with each list of child nodes of `$node`, by reference, so a list can change in place.
      *
      * @param \MarkupCarve\Carve\Node $node
-     * @param callable $visit
+     * @param callable $visit Gets the list and the field that holds it.
      * @param bool $children Whether `children` is one of the lists.
      * @param bool $skipCaption Skip the fallback of an expanded include.
      *
@@ -385,9 +390,14 @@ final class Expander
     public static function eachList(Node $node, callable $visit, bool $children = true, bool $skipCaption = false): void
     {
         if ($children && $node->children !== null && $node->children !== []) {
-            $visit($node->children);
+            $visit($node->children, 'children');
         }
-        foreach ($node->f as $key => $value) {
+        $fields = $node->f;
+        if (isset($fields['slots'], $fields['fallback'])) {
+            // C2-A-024: the slots are walked before the fallback, whatever order the node was read in.
+            $fields = ['slots' => $fields['slots']] + $fields;
+        }
+        foreach ($fields as $key => $value) {
             if ($skipCaption && $key === 'caption') {
                 continue;
             }
@@ -396,7 +406,7 @@ final class Expander
             }
             if ($value instanceof Node) {
                 $list = [$value];
-                $visit($list);
+                $visit($list, $key);
                 $node->f[$key] = $list[0];
 
                 continue;
@@ -405,7 +415,7 @@ final class Expander
                 continue;
             }
             if (array_is_list($value) && $value[0] instanceof Node) {
-                $visit($value);
+                $visit($value, $key);
                 $node->f[$key] = $value;
 
                 continue;
@@ -413,7 +423,7 @@ final class Expander
             if ($key === 'slots' || $key === 'metadata') {
                 foreach ($value as $name => $item) {
                     if (is_array($item) && $item !== [] && array_is_list($item) && $item[0] instanceof Node) {
-                        $visit($item);
+                        $visit($item, $key);
                         $value[$name] = $item;
                     }
                 }
@@ -603,9 +613,12 @@ final class Expander
     {
         $captions = $node->kind === NodeType::IncludeNode && $node->children !== null ? new CaptionUses() : null;
         $captions?->pair($node);
-        self::eachList($node, function (array &$nodes): void {
+        $outer = $this->inFallback;
+        self::eachList($node, function (array &$nodes, string $field) use ($outer): void {
+            $this->inFallback = $outer || $field === 'fallback';
             $this->walkRange($nodes, 0, count($nodes));
         }, skipCaption: $captions !== null);
+        $this->inFallback = $outer;
         $captions?->mirror($node->caption());
     }
 
@@ -779,6 +792,9 @@ final class Expander
         $bytes = $this->copyBytes;
         if ($wraps) {
             $bytes += strlen($inline ? 'span' : 'paragraph') + ($attrs !== null ? self::attrsBytes($attrs) : 0);
+        }
+        if ($this->inFallback) {
+            $copy = (new CoreCopy())->of($copy);
         }
 
         return [$copy, $attrs, $single, $wraps, $this->copyCount + ($wraps ? 1 : 0), $bytes];

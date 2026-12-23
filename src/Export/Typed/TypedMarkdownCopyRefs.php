@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\Extension\View\CoreFallback;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Html\Typed\TypedXrefs;
 use MarkupCarve\Carve\Inline\Chars;
@@ -73,6 +74,14 @@ final class TypedMarkdownCopyRefs
                 $this->abbreviations[$child->key] ??= $child;
             }
         }
+    }
+
+    /**
+     * C2-X-022: the core content of the extension nodes a copy puts in a fallback, as this render writes them.
+     */
+    public function coreFallback(): CoreFallback
+    {
+        return CoreFallback::forRender($this->o);
     }
 
     /**

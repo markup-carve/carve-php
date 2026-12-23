@@ -408,12 +408,15 @@ final class TypedMarkdownSnippets
             return new Span($node->name === 'index' ? [] : $this->inlines($node->children));
         }
         $children = $this->inlines($node->children);
-        $fallback = $node->fallback === null ? null : $this->inlines($node->fallback);
-        $node = $children === $node->children ? $node : $node->withChildren($children);
-        $node = $fallback === $node->fallback ? $node : $node->withFallback($fallback);
         $slots = $this->slots($node->slots);
+        $fallback = $node->fallback;
+        if ($fallback !== null) {
+            $fallback = $this->copier->inFallback(fn (): array => $this->inlines($fallback));
+        }
+        $node = $children === $node->children ? $node : $node->withChildren($children);
+        $node = $slots === $node->slots ? $node : $node->withSlots($slots);
 
-        return $slots === $node->slots ? $node : $node->withSlots($slots);
+        return $fallback === $node->fallback ? $node : $node->withFallback($fallback);
     }
 
     private function titled(Div|Admonition|Directive $node): Div|Admonition|Directive
@@ -448,12 +451,12 @@ final class TypedMarkdownSnippets
             return $this->claimedFence($node) ?? new Div($this->blocks($node->fallback !== [] ? $node->fallback : $node->children));
         }
         $children = $this->blocks($node->children);
-        $fallback = $this->blocks($node->fallback);
-        $node = $children === $node->children ? $node : $node->withChildren($children);
-        $node = $fallback === $node->fallback ? $node : $node->withFallback($fallback);
         $slots = $this->slots($node->slots);
+        $fallback = $this->copier->inFallback(fn (): array => $this->blocks($node->fallback));
+        $node = $children === $node->children ? $node : $node->withChildren($children);
+        $node = $slots === $node->slots ? $node : $node->withSlots($slots);
 
-        return $slots === $node->slots ? $node : $node->withSlots($slots);
+        return $fallback === $node->fallback ? $node : $node->withFallback($fallback);
     }
 
     /**
@@ -696,13 +699,10 @@ final class TypedMarkdownSnippets
         }
         $this->copier->reset();
         $this->copier->scope($this->scopes[$use->name] ?? []);
-        $copy = [];
-        foreach ($definition->children as $child) {
-            $copy[] = $this->copier->inline($child);
-        }
+        $copy = $this->copier->inlines($definition->children);
         $attrs = $definition->attrs === null ? null : new Attributes(null, $definition->attrs->classes, $definition->attrs->keyValues);
         $inline = $use->mode !== SnippetMode::Block;
-        $carrier = $inline && $attrs === null && $this->roundtrip && !(count($copy) === 1 && $this->rendersAsOne($copy[0]));
+        $carrier = $inline && $attrs === null && $this->roundtrip && !(count($definition->children) === 1 && $this->rendersAsOne($definition->children[0]));
         $wraps = !$inline || $attrs !== null || $carrier;
         $count = $this->copier->count + ($wraps ? 1 : 0);
         $wrapper = $inline ? 'span' : 'paragraph';

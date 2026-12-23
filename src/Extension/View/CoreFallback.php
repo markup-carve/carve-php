@@ -67,9 +67,22 @@ final readonly class CoreFallback
      */
     public function inRender(ViewTransform $transform, EngineOptions $options): ViewTransform
     {
-        return $transform instanceof BuildsFallbacks
-            ? $transform->withFallback(new self(array_column($options->semanticKeys, 0), $options->stripAuthoredStyle))
-            : $transform;
+        return $transform instanceof BuildsFallbacks ? $transform->withFallback(self::forRender($options)) : $transform;
+    }
+
+    public static function forRender(EngineOptions $options): self
+    {
+        return new self(array_column($options->semanticKeys, 0), $options->stripAuthoredStyle);
+    }
+
+    /**
+     * One extension node as core content. Its own lists must be core content already.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function ofExtension(InlineExtension $node): array
+    {
+        return $this->edit->inlines($this->lowered([$node]));
     }
 
     /**
