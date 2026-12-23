@@ -235,7 +235,7 @@ trait BlocksRules5
             $this->w->emit($prefix, Shape::QUOTE);
         } else {
             $this->w->lead = ($this->w->lead ?? $prefix) . '> ';
-            $this->w->leadSkip = Utf8::columnBehind($this->w->lead, 0, strlen($this->w->lead), 0) - mb_strlen($prefix, 'UTF-8') - 2;
+            $this->w->leadSkip = Utf8::columns($this->w->lead) - mb_strlen($prefix, 'UTF-8') - 2;
             $this->blocks($children, $path . '/children', $prefix . '> ');
             if ($this->w->lead !== null) {
                 $this->w->emit($prefix, '');

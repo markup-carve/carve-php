@@ -183,7 +183,7 @@ final class CommentAsText
 
     private function fits(int $parses): bool
     {
-        return $parses <= self::COMMENTS || $parses * strlen($this->source) <= self::BYTES;
+        return $parses <= self::COMMENTS || $parses * (strlen($this->source) - strlen(self::OPENER)) <= self::BYTES;
     }
 
     /**
