@@ -726,7 +726,7 @@ trait WriteUnspelledGroupChecks
         $chars = $w->shared->chars;
         $rewritten = $w->shared->rewritten;
         $key = $memo->key($group, $lead, $index, $bytes);
-        if ($memo->replay($key, $w)) {
+        if ($memo->replay($key, $w, $group)) {
             return null;
         }
         $fresh = $this->noteRetry ? clone $w : $w;
@@ -750,7 +750,10 @@ trait WriteUnspelledGroupChecks
         } elseif ($recoverGroups) {
             $this->keepLocalGroup($w, $group, $index, $lead, $typed);
         }
-        $memo->record($key, $w, $chars, $rewritten);
+        // `keepLocalGroup()` reads the place of a group with a loss, so that group is not kept.
+        if (!$recoverGroups || $w->lost === []) {
+            $memo->record($key, $w, $group, $chars, $rewritten);
+        }
 
         return $lines;
     }

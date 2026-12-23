@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 /**
  * C2-W-088, C2-W-133: a group's Stage B pass reads only the group's blocks, whether it is the first written and the
- * document-wide scope of the write. Without a layout or an authored source, a later group with the same blocks, the
- * same first flag and a pass that lost nothing takes the earlier pass's lines and charges instead of running again.
+ * document-wide scope of the write. Without a layout or an authored source, a later group with the same blocks and the
+ * same first flag takes the earlier pass's lines, losses and charges instead of running again.
  *
  * Only small groups far below the parse limit are kept: the passes size their batches by the limit left, so a pass
  * whose work comes near it may run otherwise in another place.
@@ -58,12 +58,25 @@ final class GroupPassMemo
 
     /**
      * Gives `w` the result of the kept pass of `key`; false where none is kept or its charges would leave too little.
+     *
+     * @param string|null $key
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    public function replay(?string $key, WriterState $w): bool
+    public function replay(?string $key, WriterState $w, array $group): bool
     {
         $record = $key === null ? null : $this->records[$key] ?? null;
         if ($record === null || !$this->roomy($w->shared->chars + $record->chars, $w->shared->rewritten + $record->rewritten, $w)) {
             return false;
+        }
+        if ($record->losses !== []) {
+            $shape = new GroupShape($group);
+            if ($shape->outline !== $record->outline) {
+                return false;
+            }
+            foreach ($record->losses as [$place, $field]) {
+                $w->lose($shape->node($place), $field);
+            }
         }
         $w->lines = $record->lines;
         $w->blankFirst = $record->blankFirst;
@@ -74,19 +87,33 @@ final class GroupPassMemo
     }
 
     /**
-     * Keeps the pass `w` just ran from the charges `chars` and `rewritten`, where it lost and refused nothing.
+     * Keeps the pass `w` just ran from the charges `chars` and `rewritten`, where it refused nothing and every loss is a
+     * node of the group.
+     *
+     * @param string|null $key
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param int $chars
+     * @param int $rewritten
      */
-    public function record(?string $key, WriterState $w, int $chars, int $rewritten): void
+    public function record(?string $key, WriterState $w, array $group, int $chars, int $rewritten): void
     {
         if (
-            $key === null || $w->lost !== [] || $w->lossLog !== [] || $w->refused() || $w->exhausted()
+            $key === null || count($w->lost) !== count($w->lossLog) || $w->refused() || $w->exhausted()
             || !$this->roomy($w->shared->chars, $w->shared->rewritten, $w)
         ) {
+            return;
+        }
+        $shape = $w->lossLog === [] ? null : new GroupShape($group);
+        $losses = $shape === null ? [] : $shape->places($w->lossLog);
+        if ($losses === null) {
             return;
         }
         $this->records[$key] = new GroupPassRecord(
             $w->lines,
             $w->blankFirst,
+            $losses,
+            $shape->outline ?? '',
             $w->shared->chars - $chars,
             $w->shared->rewritten - $rewritten,
         );
