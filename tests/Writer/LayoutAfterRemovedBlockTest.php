@@ -71,4 +71,29 @@ final class LayoutAfterRemovedBlockTest extends TestCase
         self::assertSame([], $written->diagnostics);
         self::assertSame('a longer lead' . $title, $written->source);
     }
+
+    public function testAPositionAtAnotherBlockOfTheLayoutIsNotUsed(): void
+    {
+        $title = "::: warning \"\\---->\"\nold\n:::\n";
+        $layout = Carve::parseWithLayout("lead\n\n{$title}\n::: warning \"other\"\nold!\n:::\n")->layout;
+        $source = str_repeat('x', strlen("lead\n\n{$title}\n") - 2) . "\n\n" . $title;
+        $written = Carve::writeWithDiagnostics(Carve::parse($source), null, $layout);
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame($source, $written->source);
+    }
+
+    public function testABlockWithoutPositionTakesNoSpanOfAPositionedSibling(): void
+    {
+        $notes = self::NOTE . "\n" . str_replace("\n{*", "\n {*", self::NOTE);
+        foreach ([[$notes . "\nlast\n", 0], ["first\n\n" . $notes, 1]] as [$source, $from]) {
+            $parsed = Carve::parseWithLayout($source);
+            $children = array_slice($parsed->tree->children, $from, 2);
+            $children[1] = $children[1]->withPos(null);
+            $written = Carve::writeWithDiagnostics($parsed->tree->withChildren($children), null, $parsed->layout);
+
+            self::assertSame([], $written->diagnostics);
+            self::assertSame($notes, $written->source);
+        }
+    }
 }

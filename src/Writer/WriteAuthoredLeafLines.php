@@ -24,9 +24,8 @@ trait WriteAuthoredLeafLines
 
     /**
      * The byte span of each top-level block in the authored source, by path. C2-L-004: the paths of a sidecar name other
-     * blocks once a block of the tree was removed, so the position of a node goes first (carve-js
-     * `authoredGroupSource`) where the layout has a block there. Without positions, a tree with fewer blocks than the
-     * source takes the span of the next equal block. A caller takes no text from a span that does not read back.
+     * blocks once a block of the tree was removed, so a block then takes the span of a source block that equals it. A
+     * caller takes no text from a span that does not read back as the block.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
@@ -38,60 +37,78 @@ trait WriteAuthoredLeafLines
     {
         $spans = $this->blockSpans($layout);
         $known = [];
-        foreach ($spans as [$start, $end]) {
-            $known["{$start}:{$end}"] = true;
+        for ($i = 0; isset($spans["/children/{$i}"]); $i++) {
+            $known[implode(':', $spans["/children/{$i}"])] = $i;
         }
-        $removed = isset($spans['/children/' . count($children)]);
-        $unplaced = [];
+        $positions = [];
+        $moved = $i > count($children);
+        $related = true;
         foreach ($children as $at => $child) {
             $offsets = $this->nodeRead->offsets($child);
-            if ($offsets === null) {
-                $unplaced[$at] = $child;
-            } elseif (isset($known["{$offsets[0]}:{$offsets[1]}"])) {
-                $spans["/children/{$at}"] = $offsets;
+            if ($offsets !== null) {
+                $positions[$at] = $known[implode(':', $offsets)] ?? null;
+                $related = $related && $positions[$at] !== null;
+                $moved = $moved || $positions[$at] !== $at;
             }
         }
-        $source = $removed && $unplaced !== [] ? $layout?->bytes() : null;
+        $source = $moved ? $layout?->bytes() : null;
+        if ($source === null) {
+            return $spans;
+        }
+        $placed = $spans;
+        // A child that equals no source block was edited; it keeps its position if all positions of the tree fit the source.
+        $places = $this->sourcePlaces($children, $positions, $source, $options) + ($related ? $positions : []);
+        foreach ($places as $at => $place) {
+            if (isset($spans["/children/{$place}"])) {
+                $placed["/children/{$at}"] = $spans["/children/{$place}"];
+            }
+        }
 
-        return $source === null ? $spans : $this->matchedSpans($unplaced, $source, $options) + $spans;
+        return $placed;
     }
 
     /**
-     * The spans of the blocks that equal a block of the source, matched in order.
+     * The index of the source block that equals each child: the one at its position, at its path, or next in order.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param array<int, int|null> $positions
      * @param string $source
      * @param array<string, DecodedValue> $options
      *
-     * @return array<string, array{int, int}>
+     * @return array<int, int>
      */
-    private function matchedSpans(array $children, string $source, array $options): array
+    private function sourcePlaces(array $children, array $positions, string $source, array $options): array
     {
         $prints = $this->compare->prints();
-        $places = [];
-        $blocks = array_values($this->nodeRead->childList($this->compare->read($source, $options)));
-        foreach ($blocks as $place => $block) {
-            $places[$prints->printNode($block)][] = $place;
+        $blocks = [];
+        $equal = [];
+        foreach (array_values($this->nodeRead->childList($this->compare->read($source, $options))) as $place => $block) {
+            $blocks[$place] = $prints->printNode($block);
+            $equal[$blocks[$place]][] = $place;
         }
-        $spans = [];
+        $places = [];
         $cursor = [];
         $from = 0;
         foreach ($children as $at => $child) {
             $print = $prints->printNode($child);
+            $position = $positions[$at] ?? null;
             $next = $cursor[$print] ?? 0;
-            while (($places[$print][$next] ?? $from) < $from) {
+            while (($equal[$print][$next] ?? $from) < $from) {
                 $next++;
             }
             $cursor[$print] = $next;
-            $place = $places[$print][$next] ?? null;
-            $offsets = $place === null ? null : $this->nodeRead->offsets($blocks[$place]);
-            if ($place !== null && $offsets !== null) {
-                $spans["/children/{$at}"] = $offsets;
+            $place = match (true) {
+                $position !== null && ($blocks[$position] ?? null) === $print => $position,
+                $at >= $from && ($blocks[$at] ?? null) === $print => $at,
+                default => $equal[$print][$next] ?? null,
+            };
+            if ($place !== null) {
                 $from = $place + 1;
+                $places[$at] = $place;
             }
         }
 
-        return $spans;
+        return $places;
     }
 
     /**
