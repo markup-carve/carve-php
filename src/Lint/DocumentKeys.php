@@ -13,7 +13,7 @@ use MarkupCarve\Carve\Inline\Chars;
  *
  * @internal
  */
-final readonly class DocumentKeys
+final class DocumentKeys
 {
     /**
      * @var string
@@ -23,17 +23,22 @@ final readonly class DocumentKeys
     /**
      * @var array<string, true> The folded keys.
      */
-    public array $keys;
+    public readonly array $keys;
 
     /**
      * Stands for the first percent sign of a comment. No key holds it where a comment may start, so it completes none.
      */
-    public string $letter;
+    public readonly string $letter;
 
     /**
      * Whether a key holds a line comment behind other percent signs.
      */
-    public bool $holdsLaterComment;
+    public readonly bool $holdsLaterComment;
+
+    /**
+     * @var array<string, true>|null
+     */
+    private ?array $cellKeys = null;
 
     public function __construct(Document $document)
     {
@@ -76,12 +81,15 @@ final readonly class DocumentKeys
      */
     public function inCell(): array
     {
+        if ($this->cellKeys !== null) {
+            return $this->cellKeys;
+        }
         $keys = [];
         foreach ($this->keys as $key => $defined) {
             $keys[str_replace('|', '\\|', (string)$key)] = $defined;
         }
 
-        return $keys;
+        return $this->cellKeys = $keys;
     }
 
     /**
