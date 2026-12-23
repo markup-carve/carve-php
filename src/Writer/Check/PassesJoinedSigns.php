@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -47,15 +48,57 @@ trait PassesJoinedSigns
         if ($heads === []) {
             return;
         }
+        $this->takeFewerLosses($document, $group, $first, self::MAX_JOINED_SIGN_ROUNDS, function () use ($heads): void {
+            $this->w->roundState()->addEscapes($heads);
+        });
+    }
+
+    /**
+     * Writes the group with the escapes that `$change` places and keeps that form where it reports fewer losses.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $document
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param int $rounds
+     * @param \Closure(): void $change
+     * @param bool $keepsShape Whether the form may not lose more nodes than the first one, however few fields it loses.
+     */
+    private function takeFewerLosses(
+        Node $document,
+        array $group,
+        bool $first,
+        int $rounds,
+        Closure $change,
+        bool $keepsShape = false,
+    ): bool {
+        $w = $this->w;
         $saved = $this->save();
         [$log, $lost, $keys] = [$w->lossLog, $w->lost, $w->lostKeys];
-        $w->roundState()->addEscapes($heads);
-        $written = $this->escapedForm($document, $group, $first && !$w->blankFirst);
-        if ($written && $this->countedLosses($w->lossLog) < $this->countedLosses($log)) {
-            return;
+        $change();
+        $written = $this->escapedForm($document, $group, $first && !$w->blankFirst, $rounds);
+        if (
+            $written && $this->countedLosses($w->lossLog) < $this->countedLosses($log)
+            && (!$keepsShape || $this->lostNodes($w->lossLog) <= $this->lostNodes($log))
+        ) {
+            return true;
         }
         $this->restore($saved);
         [$w->lossLog, $w->lost, $w->lostKeys] = [$log, $lost, $keys];
+
+        return false;
+    }
+
+    /**
+     * @param array<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $log
+     */
+    private function lostNodes(array $log): int
+    {
+        $count = 0;
+        foreach ($log as [, $field]) {
+            $count += $field === null ? 1 : 0;
+        }
+
+        return $count;
     }
 
     /**
@@ -104,8 +147,9 @@ trait PassesJoinedSigns
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $lead
+     * @param int $rounds
      */
-    private function escapedForm(Node $document, array $group, bool $lead): bool
+    private function escapedForm(Node $document, array $group, bool $lead, int $rounds): bool
     {
         $w = $this->w;
         for ($round = 1;; $round++) {
@@ -118,7 +162,7 @@ trait PassesJoinedSigns
             if ($check->readsBack) {
                 return true;
             }
-            if ($round < self::MAX_JOINED_SIGN_ROUNDS && $this->addRequested($group, $check)) {
+            if ($round < $rounds && $this->addRequested($group, $check)) {
                 continue;
             }
             $this->reportStageBLosses($group, $check->losses, $check, 0);

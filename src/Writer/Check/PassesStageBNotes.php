@@ -34,6 +34,11 @@ trait PassesStageBNotes
     private const NOTE_RETRY_ROOM = 20_000;
 
     /**
+     * @var string
+     */
+    private const CODE_SPAN = '/(?<!`)(`++).*?(?<!`)\1(?!`)/s';
+
+    /**
      * Writes a group again whose every other form lost a node. The state is a fresh one of the group, and `$spent` is
      * what the pass before charged. True where the group reads back.
      *
@@ -124,13 +129,15 @@ trait PassesStageBNotes
     }
 
     /**
-     * Whether `$key` holds closers and each of them is bare behind an opener, so the label can hold them bare.
+     * Whether `$key` holds closers and each of them is bare behind an opener, so the label can hold them bare. A bracket
+     * in a code span is no bracket of the label.
      */
     private function pairsClosers(string $key): bool
     {
         if (!str_contains($key, Atom::CLOSE) || str_contains($key, Atom::ESCAPE . Atom::CLOSE)) {
             return false;
         }
+        $key = (string)preg_replace(self::CODE_SPAN, '', $key);
         $open = 0;
         foreach (str_split($key) as $char) {
             $open += match ($char) {

@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -44,12 +43,13 @@ trait WriteStructuralRecovery
     private ?CoreSources $coreSources = null;
 
     /**
-     * @var string The label of a collapsed reference that starts with a caret, bare or escaped.
+     * @var array<string> A text `^[` and the start of a pair that it can keep from opening, each bare or escaped.
      */
-    private const CARET_LABEL = '/\[\\\\?\^[^\]]*\]\[\]/';
+    private const NOTE_AND_PAIR = ['/\^\\\\?\[/', '/\[\\\\?\^/'];
 
     /**
-     * Whether the group passes write a group that lost a node once more beside a bare `^[` (`pendingNoteRetry()`).
+     * Whether the group passes write a group that lost a node once more beside a bare `^[` (`pendingNoteRetry()`,
+     * `spellNoteBrackets()`).
      */
     private bool $noteRetry = false;
 
@@ -289,7 +289,8 @@ trait WriteStructuralRecovery
         $written = $this->structurallyRecovered($tree, $layout, $options, $readsSupplied);
         if (
             $written->diagnostics === [] || $this->legacyRecovery || $this->noteRetry
-            || !str_contains($written->source, Atom::NOTE) || preg_match(self::CARET_LABEL, $written->source) !== 1
+            || preg_match(self::NOTE_AND_PAIR[0], $written->source) !== 1
+            || preg_match(self::NOTE_AND_PAIR[1], $written->source) !== 1
         ) {
             return $written;
         }
