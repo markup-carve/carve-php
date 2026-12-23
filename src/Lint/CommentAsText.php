@@ -27,7 +27,7 @@ final class CommentAsText
      *
      * @var int
      */
-    private const LONGEST = 32768;
+    public const LONGEST = 32768;
 
     /**
      * A content is parsed again for so many of its comments, and for more while the parses stay within so many bytes in
@@ -75,8 +75,7 @@ final class CommentAsText
         $this->contentStart = $inCell ? 0 : $from - $start;
         $this->shift = $start - strlen($before);
         $this->ends = new LabelEnds($this->source);
-        $this->allowed = strlen($this->source) <= self::LONGEST && !$this->hasImageBeforePercents()
-            && $this->fits($this->comments($content));
+        $this->allowed = !$this->hasImageBeforePercents() && $this->fits($this->comments($content));
     }
 
     /**
