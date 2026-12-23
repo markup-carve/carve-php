@@ -294,6 +294,9 @@ trait InlineRules1
         }
         $c->writerState = $first->writerState;
         $c->kinds = [];
+        if ($read === $shape) {
+            $this->w->text->signEscapes += $escapes;
+        }
 
         return $signed;
     }

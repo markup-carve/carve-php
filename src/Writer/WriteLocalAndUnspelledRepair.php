@@ -268,10 +268,11 @@ trait WriteLocalAndUnspelledRepair
         ?string &$pairPrint,
     ): bool {
         $pairsOnly = $localEscapes !== [] && $result->diagnostics === []
-            && $this->onlyPairEscapes($tree, $localEscapes, $pairEscapes, $result->source)
+            && ($this->onlySignEscapes($localEscapes, $result->source)
+            || ($this->onlyPairEscapes($tree, $localEscapes, $pairEscapes, $result->source)
             && ($parsed === null || !$this->mayTakeBare($tree, $localEscapes, $parsed))
             // C2-W-146 reads the pairs of a whole run of text and soft breaks, as lint does on the written source.
-            && Text::treePairOpeners($tree, []) == $localEscapes;
+            && Text::treePairOpeners($tree, []) == $localEscapes));
         $pairPrint = null;
         if ($pairsOnly) {
             $pairPrint = $wanted ??= $this->trimmedPrint($tree, $layout, $options);

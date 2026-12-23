@@ -208,6 +208,7 @@ trait WriteLossAndStandaloneChecks
         // A nested write (an extension's read-back) must not reset the flag of the outer write.
         $outer = $this->text->suppliedTree;
         $this->text->suppliedTree = $supplied;
+        $this->text->signEscapes = [];
         $records = [];
         $this->lossyRanges = null;
         $this->localRanges = null;
