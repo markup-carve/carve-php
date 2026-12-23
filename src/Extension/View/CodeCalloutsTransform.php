@@ -124,7 +124,7 @@ final readonly class CodeCalloutsTransform implements ViewTransform
         return new BlockExtension(
             [],
             CodeCallouts::CODE,
-            [$block->withAttrs(null)->withLang(null)],
+            (new ViewApparatus())->coreFallback([$block->withAttrs(null)->withLang(null)]),
             '1',
             props: $block->syntax === null ? null : new JsonValue(json_encode(['language' => $block->syntax], self::JSON)),
             payload: [new BlockExtensionPayloadItem('text/plain', new JsonValue(json_encode($block->value, self::JSON)))],

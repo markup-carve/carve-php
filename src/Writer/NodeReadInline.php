@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Writer;
 
 use BackedEnum;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -87,6 +89,27 @@ trait NodeReadInline
     public function spellsExtension(InlineExtension $node): bool
     {
         return $node->source !== null || !str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR);
+    }
+
+    /**
+     * Whether what follows the node still meets the text before it: a braced comment, or a node the writer spells
+     * nothing for.
+     */
+    public function standsBetween(InlineContent|Node|null $node): bool
+    {
+        if ($node instanceof Comment) {
+            return $node->form->value === Position::COMMENT_FORM;
+        }
+        if (!$node instanceof InlineExtension || $this->spellsExtension($node)) {
+            return $this->writesNothing($node instanceof Node ? $node : null);
+        }
+        foreach ($node->fallback ?? [] as $item) {
+            if (!$this->standsBetween($item)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

@@ -210,9 +210,13 @@ trait TextFormatRules4
         if ($next === null || $this->read->spellsExtension($next)) {
             return $next !== null;
         }
-        $first = $next->fallback[0] ?? null;
+        foreach ($next->fallback ?? [] as $item) {
+            if (!$this->read->standsBetween($item)) {
+                return !$item instanceof TextNode || !str_starts_with($item->value, Atom::COLON);
+            }
+        }
 
-        return !$first instanceof TextNode || !str_starts_with($first->value, Atom::COLON);
+        return true;
     }
 
     /**

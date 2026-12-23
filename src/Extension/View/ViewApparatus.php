@@ -11,7 +11,9 @@ use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Directive;
+use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
@@ -19,6 +21,7 @@ use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Extension\CoreSpan;
 
 /**
  * The reference apparatus edits on readonly views (glossary, index, citations): the walk, the ids a view takes, and
@@ -101,7 +104,7 @@ final readonly class ViewApparatus
         return new BlockExtension(
             [],
             $name,
-            $this->coreBlocks([$authored]),
+            $this->coreFallback($this->coreBlocks([$authored])),
             '1',
             slots: new NodeSlots(['body' => $body]),
             pos: $authored->pos,
@@ -157,10 +160,45 @@ final readonly class ViewApparatus
     {
         $out = [];
         foreach ($nodes as $node) {
-            array_push($out, ...$this->edit->nodes($this->core($node) ?? [$node]));
+            if ($node instanceof InlineExtension && !str_contains($node->name, '.')) {
+                $out[] = (new CoreSpan())->of($node);
+
+                continue;
+            }
+            if (!$node instanceof BlockExtension && !$node instanceof InlineExtension) {
+                $out[] = $node;
+
+                continue;
+            }
+            array_push($out, ...$this->carried($node, $this->edit->nodes($this->core($node) ?? [])));
         }
 
         return $out;
+    }
+
+    /**
+     * C2-X-035, C2-X-082: the fallback of a node with attributes stands in an element that carries them, a captioned code
+     * block carries them itself.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\BlockExtension|\MarkupCarve\Carve\Ast\Node\InlineExtension $node
+     * @param list<\MarkupCarve\Carve\Ast\Node> $fallback
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function carried(BlockExtension|InlineExtension $node, array $fallback): array
+    {
+        if ($node->attrs === null && $node->lang === null) {
+            return $fallback;
+        }
+        if ($node instanceof InlineExtension) {
+            return [new Span($this->edit->inlines($fallback), $node->attrs, pos: $node->pos, lang: $node->lang)];
+        }
+        $code = count($fallback) === 1 ? $fallback[0] : null;
+        if ($code instanceof CodeBlock && $code->caption !== null) {
+            return [$code->withAttrs($node->attrs)->withLang($node->lang)];
+        }
+
+        return [new Div($this->edit->blocks($fallback), attrs: $node->attrs, pos: $node->pos, lang: $node->lang)];
     }
 
     /**

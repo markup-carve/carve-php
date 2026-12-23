@@ -119,7 +119,7 @@ trait InlineRules5
         }
         do {
             $next = $nodes[++$at] ?? null;
-        } while ($this->isBracedComment($next) || $this->read->writesNothing($next));
+        } while ($this->read->standsBetween($next));
 
         return $next instanceof InlineExtension ? $next : null;
     }

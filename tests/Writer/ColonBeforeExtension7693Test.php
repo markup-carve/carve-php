@@ -82,8 +82,7 @@ final class ColonBeforeExtension7693Test extends TestCase
             'colon before an extension without a source' => [
                 [
                     self::text('A:'),
-                    '{"type":"inline_extension","name":"carve.wiki","version":"1","props":{"target":"a"},"children":[],"fallback":['
-                    . self::text(':wiki[b]') . ']}',
+                    self::sourceless(self::text(':wiki[b]')),
                 ],
                 "A::wiki[b]\n",
                 ['structure-unspellable 1'],
@@ -91,11 +90,20 @@ final class ColonBeforeExtension7693Test extends TestCase
             'fallback without a source that completes an extension' => [
                 [
                     self::text(':'),
-                    '{"type":"inline_extension","name":"carve.wiki","version":"1","props":{"target":"a"},"children":[],"fallback":['
-                    . self::text('name') . ']}',
+                    self::sourceless(self::text('name')),
                     '{"type":"span","children":[' . self::text('b') . ']}',
                 ],
                 "\\:name[b]{}\n",
+                ['structure-unspellable 1'],
+            ],
+            'extension without a source and with an empty fallback' => [
+                [self::text('A:'), self::sourceless(''), $core],
+                "A\\::wiki[b]\n",
+                ['structure-unspellable 1'],
+            ],
+            'comment in the fallback before a colon' => [
+                [self::text('A:'), self::sourceless(self::COMMENT . ',' . self::text(':wiki[b]'))],
+                "A:{% x %}:wiki[b]\n",
                 ['structure-unspellable 1'],
             ],
             'colon before a span' => [
@@ -132,6 +140,12 @@ final class ColonBeforeExtension7693Test extends TestCase
                 . substr((string)$entry->path, strlen('/children/0/children/')),
             $written->diagnostics,
         ));
+    }
+
+    private static function sourceless(string $fallback): string
+    {
+        return '{"type":"inline_extension","name":"carve.wiki","version":"1","props":{"target":"a"},"children":[],"fallback":['
+            . $fallback . ']}';
     }
 
     private static function text(string $value): string

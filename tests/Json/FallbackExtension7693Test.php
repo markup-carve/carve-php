@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Json;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\CodeCallouts;
+use MarkupCarve\Carve\Extension\Details;
+use MarkupCarve\Carve\Extension\Glossary;
+use MarkupCarve\Carve\Extension\IndexTerms;
+use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Options;
@@ -93,16 +98,50 @@ final class FallbackExtension7693Test extends TestCase
         self::assertStringContainsString($html, Carve::render($source, Opts::of(['extensions' => [$extension]])));
     }
 
-    public function testGivesTheFallbackOfACalloutListAsCoreContent(): void
+    public function testGivesTheFallbacksOfCodeCalloutsAsCoreContent(): void
     {
-        $bundle = CodeCallouts::bundle();
-        $html = Carve::renderWithDocumentTransforms(
-            "```\nfoo()  <1>\n```\n\n<1> the :index[t] call\n",
-            $bundle->transforms(),
-            new Options(extensions: [$bundle]),
-        )->html;
+        $source = "```\nfoo()  <1>\n```\n^ Listing :index[c]\n\n"
+            . "<1> the :kbd[one]{#ok .k} call :term[t]{#i .k lang=de}\n";
+        $bundle = Bundle::merge(CodeCallouts::bundle(), Glossary::bundle());
+        $html = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), new Options(extensions: [$bundle]))->html;
 
-        self::assertStringContainsString('<ol class="callouts"><li value="1">the <span class="ext-index">t</span> call</li></ol>', $html);
+        self::assertStringContainsString('<b class="callout" data-callout="1">1</b>', $html);
+        self::assertStringContainsString('<ol class="callouts"><li value="1">the ', $html);
+
+        $fallbacks = new Options(extensions: [$bundle->withoutRenderers()]);
+        $html = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), $fallbacks)->html;
+
+        self::assertStringContainsString('Listing <span class="ext-index">c</span>', $html);
+        self::assertStringContainsString('the <span id="ok" class="ext-kbd k">one</span> call ', $html);
+        self::assertStringContainsString('call <span id="i" class="k" lang="de">t</span></p>', $html);
+    }
+
+    /**
+     * C2-X-035: the element around the fallback carries the attributes of a claimed block.
+     */
+    public function testKeepsTheAttributesOfABlockInAFallback(): void
+    {
+        $source = "::: toc\n{#d .k}\n:::: details \"T\"\nBody.\n::::\n:::\n\n= H\n";
+        $bundle = Bundle::merge(Details::bundle(), Name::TocPlacement->create());
+        $options = new Options(extensions: [$bundle->withoutRenderers()]);
+        $html = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), $options)->html;
+
+        self::assertMatchesRegularExpression('~<div id="d" class="k">\s*<p>.*T.*</p>\s*<p>Body\.</p>~s', $html);
+    }
+
+    /**
+     * The caption of a code block is copied with it into the fallback of the directive around it.
+     */
+    #[TestWith(['glossary'])]
+    #[TestWith(['index'])]
+    public function testGivesTheFallbackOfADirectiveAsCoreContent(string $directive): void
+    {
+        $source = "::: $directive\n```\ncode\n```\n^ C :kbd[a]\n:::\n";
+        $bundle = Bundle::merge(Glossary::bundle(), IndexTerms::bundle());
+        $result = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), new Options(extensions: [$bundle]));
+
+        self::assertStringContainsString('<div class="' . $directive . '">', $result->html);
+        self::assertSame([], $result->diagnostics);
     }
 
     private static function paragraph(string $children): string
