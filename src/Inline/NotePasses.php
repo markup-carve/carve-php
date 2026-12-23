@@ -77,7 +77,7 @@ final class NotePasses
      * @param int $depth
      * @param int $mode
      * @param \MarkupCarve\Carve\Inline\Scanner $open The scan with every caret pair open, the first pass.
-     * @param \MarkupCarve\Carve\Inline\AltReading|null $alts How the passes read a `%%` behind an open image until they know which images form.
+     * @param \MarkupCarve\Carve\Inline\AltReading|null $alts Null where the content holds no `%%`.
      * @param bool $percentInImage Whether an earlier scan read a `%%` as alt source before the images were known.
      */
     public function __construct(
