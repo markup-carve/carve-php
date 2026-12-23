@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Carve;
 
 /**
@@ -53,9 +54,9 @@ final class LabelScan
     private readonly int $firstImage;
 
     /**
-     * The first percent signs behind an image opener.
+     * The end of the first image with percent signs in its alt.
      */
-    private readonly int $percentsBehindImage;
+    private int $percentImageEnd = PHP_INT_MAX;
 
     /**
      * The first byte that may open an atom which ends at a comment-only line.
@@ -103,8 +104,6 @@ final class LabelScan
         $this->firstNote = $note === false ? PHP_INT_MAX : $note;
         $image = strpos($this->source, '![');
         $this->firstImage = $image === false ? PHP_INT_MAX : $image;
-        $percents = $image === false ? false : strpos($this->source, '%%', $image);
-        $this->percentsBehindImage = $percents === false ? PHP_INT_MAX : $percents;
         $this->firstAtom = strcspn($this->source, '`{<(');
     }
 
@@ -164,12 +163,13 @@ final class LabelScan
         if ($this->content === null || $this->firstImage >= $start) {
             return false;
         }
-        if ($follows && $this->percentsBehindImage < $start) {
-            return true;
-        }
         $this->readTo($start);
+        if ($this->parsed === null || $this->parsed->isImageOpen()) {
+            return $this->parsed !== null;
+        }
 
-        return $this->parsed?->isImageOpen() ?? false;
+        return $follows && ($this->parsed->hasImageHeldComment() || $this->percentImageEnd <= $start)
+            && !$this->cappedPairs()->countsShortcuts;
     }
 
     private function text(): ?CommentAsText
@@ -249,9 +249,12 @@ final class LabelScan
      */
     private function isPairEnd(int $at): bool
     {
-        $this->cappedPairs ??= new CappedPairs($this->document, $this->lines ?? [$this->from, $this->to], $this->below);
+        return $this->cappedPairs()->mayEndAt($at + $this->from);
+    }
 
-        return $this->cappedPairs->mayEndAt($at + $this->from);
+    private function cappedPairs(): CappedPairs
+    {
+        return $this->cappedPairs ??= new CappedPairs($this->document, $this->lines ?? [$this->from, $this->to], $this->below);
     }
 
     /**
@@ -272,6 +275,13 @@ final class LabelScan
     {
         $nodes = $this->content === null ? $this->nodes : (new BracketNode($this->content))->below();
         $this->below = $nodes;
+        foreach ($nodes as $node) {
+            if ($node instanceof Image && str_contains($node->alt ?? '', '%%')) {
+                $this->percentImageEnd = (Support::bounds($node)[1] ?? PHP_INT_MAX) - $this->from;
+
+                break;
+            }
+        }
         $part = new BracketText($this->document, $this->from, $this->to, $nodes);
         $this->parsed = new OpenBrackets($part, CaretReading::Parsed);
         if (str_contains($part->text, '^[')) {

@@ -67,9 +67,19 @@ final class OpenBrackets
     private array $openNotes = [];
 
     /**
-     * The open brackets that an exclamation mark stands before.
+     * @var list<int> The open brackets that an exclamation mark stands before.
      */
-    private int $openImages = 0;
+    private array $openImages = [];
+
+    /**
+     * Whether a line comment stood between an image opener and the `]` that closed it.
+     */
+    private bool $imageHeldComment = false;
+
+    /**
+     * How many line comments ended before the last image that closed.
+     */
+    private int $commentsRead = 0;
 
     private int $at = 0;
 
@@ -182,7 +192,12 @@ final class OpenBrackets
 
     public function isImageOpen(): bool
     {
-        return $this->openImages > 0;
+        return $this->openImages !== [];
+    }
+
+    public function hasImageHeldComment(): bool
+    {
+        return $this->imageHeldComment;
     }
 
     public function depth(): int
@@ -222,12 +237,23 @@ final class OpenBrackets
             array_pop($this->openNotes);
             $this->lastNoteEnd = $at;
         } elseif ($kind === BracketKind::Image) {
-            $this->openImages--;
+            $this->closeImage($at);
         }
         $caret = $kind === BracketKind::Note || $kind === BracketKind::Held;
         if ($kind === BracketKind::Pair || $kind === BracketKind::Image || ($caret && $this->reading === CaretReading::InNote)) {
             $this->pairEnd = $at;
         }
+    }
+
+    private function closeImage(int $at): void
+    {
+        $start = array_pop($this->openImages);
+        $ends = $this->part->commentEnds;
+        while (isset($ends[$this->commentsRead]) && $ends[$this->commentsRead] <= $at) {
+            $this->commentsRead++;
+        }
+        $this->imageHeldComment = $this->imageHeldComment
+            || ($this->commentsRead > 0 && $ends[$this->commentsRead - 1] > $start);
     }
 
     /**
@@ -252,7 +278,7 @@ final class OpenBrackets
             }
         } elseif ($kind === BracketKind::Pair && $this->markBefore($at) === '!') {
             $kind = BracketKind::Image;
-            $this->openImages++;
+            $this->openImages[] = $at;
         }
         $this->open[$this->depth++] = $kind->value;
 

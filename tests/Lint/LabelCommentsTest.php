@@ -482,6 +482,9 @@ final class LabelCommentsTest extends TestCase
         // Comments behind a closed image leave the second reads to the ones that need them.
         $before = '![i](u) ' . str_repeat('a', 900) . "\n" . str_repeat("blah %% ]\n", 4);
         $this->assertSame([strlen($before) + 10], self::offsets($before . "![[] %%][\n%%]"));
+        $before = '![i](u) ' . str_repeat('a', 900) . "\n" . str_repeat("[x][k %% ]\n", 4);
+        $this->assertContains(strlen($before) + 10, self::offsets($before . "![[] %%][\n%%]"));
+        $this->assertSame([619], self::offsets('![i %% ](u) [*a] ' . str_repeat('*a ', 199) . "[x][k %% b]\n\n[*a]: /abc"));
         $this->assertSame([], self::offsets("![ %%`\n]`x`][ %%]\n[`"));
     }
 }

@@ -27,6 +27,11 @@ final readonly class CappedPairs
     private ?array $ends;
 
     /**
+     * Whether a defined shortcut decides how many openers count.
+     */
+    public bool $countsShortcuts;
+
+    /**
      * @param string $document
      * @param array<int> $lines The start and the end of each line of the content.
      * @param list<\MarkupCarve\Carve\Ast\Node> $nodes The nodes of the content; they tell which shortcuts are defined.
@@ -44,6 +49,7 @@ final readonly class CappedPairs
             }
             $scanner->scan();
         }
+        $this->countsShortcuts = $context->linkKeys !== [];
         $this->ends = $scanner->capHit ? array_fill_keys(array_map($content->src(...), $scanner->pairCloses), true) : null;
     }
 
