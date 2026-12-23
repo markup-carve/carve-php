@@ -44,8 +44,8 @@ final readonly class PercentDefinitions
                 return null;
             }
             // The rest of the definition may hold percent signs of its own. A letter would be one less for the comment.
-            // A space keeps a caret or an at-sign at the start of the key from making another definition.
-            $definitions .= (in_array($node->key[0], ['^', '@'], true) ? '[ ' : '[') . $node->key . "]: /\n";
+            // The spaces keep a caret or an at-sign from making another definition and a backslash from hiding the bracket.
+            $definitions .= (in_array($node->key[0], ['^', '@'], true) ? '[ ' : '[') . $node->key . " ]: /\n";
         }
 
         return $definitions;

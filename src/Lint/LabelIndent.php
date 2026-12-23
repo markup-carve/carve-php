@@ -24,9 +24,14 @@ final readonly class LabelIndent
     {
         $feed = strrpos($source, "\n", $text - strlen($source) - 1);
         $line = $feed === false ? 0 : $feed + 1;
-        $before = substr($source, $line, $text - $line);
+        // A `>` in the key of a footnote is no quote mark.
+        $before = preg_replace_callback(
+            '/\[[^\]]*\]:/',
+            static fn (array $key): string => str_repeat('x', strlen($key[0])),
+            substr($source, $line, $text - $line),
+        ) ?? '';
         $this->quotes = substr_count($before, '>');
-        $this->column = $layout->columnOf($line + strlen(rtrim(rtrim($before, " \t"), '=#^:')), $this->quotes);
+        $this->column = $this->columnBehind($line, rtrim(rtrim($before, " \t"), '=#^:'));
     }
 
     /**
@@ -35,13 +40,23 @@ final readonly class LabelIndent
     public function endsAt(int $line): bool
     {
         $before = substr($this->source, $line, strspn($this->source, " \t>", $line));
-        $comment = $line + strlen($before);
         $quotes = substr_count($before, '>');
         // A `>` more than the open quotes have is text.
-        if (substr($this->source, $comment, 2) !== '%%' || $quotes > $this->quotes) {
+        if (substr($this->source, $line + strlen($before), 2) !== '%%' || $quotes > $this->quotes) {
             return false;
         }
 
-        return $quotes < $this->quotes || $this->layout->columnOf($comment, $quotes) <= $this->column;
+        return $quotes < $this->quotes || $this->columnBehind($line, $before) <= $this->column;
+    }
+
+    /**
+     * The column behind the start of a line, counted from the content of its last quote mark.
+     */
+    private function columnBehind(int $line, string $before): int
+    {
+        $quote = strrpos($before, '>');
+        $origin = $quote === false ? 0 : $this->layout->columnOf($line + $quote + 1, 0) + 1;
+
+        return $this->layout->columnOf($line + strlen($before), 0) - $origin;
     }
 }
