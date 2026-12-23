@@ -566,6 +566,22 @@ final class Node
             : TreeEquality::fingerprint($this->toArray());
     }
 
+    /**
+     * How many lines below its own start the content of a parsed paragraph begins, as behind attribute lines, and the
+     * byte it begins at; null where it begins on the first line.
+     *
+     * @return array{int, int}|null
+     */
+    public function contentBelow(): ?array
+    {
+        $first = $this->children()[0] ?? null;
+        if ($this->line === null || $first?->line === null || $first->start === null || $first->line === $this->line) {
+            return null;
+        }
+
+        return [$first->line - $this->line, $first->start];
+    }
+
     public function isBreak(): bool
     {
         return $this->kind === NodeType::SoftBreak || $this->kind === NodeType::HardBreak;
