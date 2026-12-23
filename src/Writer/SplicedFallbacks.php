@@ -181,6 +181,17 @@ final class SplicedFallbacks
                 $supplied[] = $from . '/fallback/' . $index;
             }
         }
+        if ($out === [] && $nodes !== []) {
+            // Without the extensions the parent would be empty, which is a loss of its own.
+            foreach ($nodes as $key => $node) {
+                unset($this->replaced[$path . '/' . $key]);
+                if ($node instanceof InlineExtension) {
+                    $this->names[$node->name] = true;
+                }
+            }
+
+            return $nodes;
+        }
         if (count($out) !== count($nodes) || $out !== $nodes) {
             $this->supplied[$at] = $supplied;
             foreach ($supplied as $index => $from) {

@@ -255,6 +255,43 @@ final class LostExtensionSource7670Test extends TestCase
     }
 
     /**
+     * A registered extension whose source fails its own test is replaced by content, which is spelled with the text
+     * beside it.
+     */
+    public function testSpellsTheFallbackOfAnUnreadRegisteredSource(): void
+    {
+        $wiki = substr(self::wiki('a', ':'), 0, -1) . ',"attrs":{"classes":["x"]}}';
+        $tree = Carve::decodeTree('{"type":"document","astVersion":"3.0","extensions":[{"name":"carve.wiki","version":"1",'
+            . '"required":false,"slots":[]}],"children":[{"type":"paragraph","children":[' . $wiki . ','
+            . self::text('ok:') . ']}]}');
+
+        self::assertWrites(
+            "\\:ok\\:\n",
+            ['structure-unspellable /children/0/children/0'],
+            Carve::writeWithDiagnostics($tree, Opts::of(['extensions' => ['carve.wiki']])),
+        );
+    }
+
+    /**
+     * A reference link without content is written as nothing, so the source stands behind the letter.
+     */
+    #[TestWith(['collapsed'])]
+    #[TestWith(['shortcut'])]
+    public function testWritesTheFallbackBehindAnEmptyReferenceLink(string $form): void
+    {
+        $tree = Carve::decodeTree('{"type":"document","astVersion":"3.0","extensions":[{"name":"carve.wiki","version":"1",'
+            . '"required":false,"slots":[]}],"children":[{"type":"paragraph","children":[' . self::text('A')
+            . ',{"type":"link","href":"/u","key":"","namespace":"link","refForm":"' . $form . '","children":[]},'
+            . self::wiki('a') . ']}]}');
+
+        self::assertWrites(
+            "Adifferent\n",
+            ['structure-unspellable /children/0/children/1', 'structure-unspellable /children/0/children/2'],
+            Carve::writeWithDiagnostics($tree),
+        );
+    }
+
+    /**
      * @param string $source
      * @param list<string> $losses
      * @param \MarkupCarve\Carve\Writer\WriteResult $written

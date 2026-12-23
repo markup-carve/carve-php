@@ -120,35 +120,16 @@ final class EntryOrder
     {
         $slot = $segments[$at];
         $rank = self::SLOTS[$slot] ?? null;
-        if ($node instanceof Node) {
-            // The array form leaves out the fallback of a core source (`CoreSources`), so nodes are read as they are.
-            $nodes = (new NodeRead())->fieldValues($node)[$slot] ?? null;
-            if ($nodes !== null) {
-                return $rank === null ? null : self::nodeAt($nodes, $segments, $at + 1, 1, [$rank]);
-            }
-        }
-
-        return $rank === null ? null : self::recordStep($tree, $node, $segments, $at, $rank);
-    }
-
-    /**
-     * `step()` into a slot that is no node and no list of them.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
-     * @param array<string> $segments
-     * @param int $at
-     * @param int $rank
-     *
-     * @return array{\MarkupCarve\Carve\Ast\Node|array<mixed>, int, array<int>}|null
-     */
-    private static function recordStep(Node $tree, Node|array $node, array $segments, int $at, int $rank): ?array
-    {
-        $slot = $segments[$at];
-        $fields = $node instanceof Node ? (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node) : $node;
+        // The array form leaves out the fallback of a core source (`CoreSources`), so the nodes come first.
+        $fields = $node instanceof Node
+            ? array_filter((new NodeRead())->fieldValues($node)) + (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node)
+            : $node;
         $value = $fields[$slot] ?? null;
-        if (!is_array($value)) {
+        if ($rank === null) {
             return null;
+        }
+        if (!is_array($value)) {
+            return self::nodeAt($value, $segments, $at + 1, 1, [$rank]);
         }
         if ($slot === 'metadata') {
             return self::metadataStep($value, $segments, $at + 1, [$rank]);

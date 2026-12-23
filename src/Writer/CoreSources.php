@@ -131,7 +131,13 @@ final class CoreSources
 
     private function isUnread(Node $node): bool
     {
-        return !$this->read->isCoreSource($node) && !$this->isRegistered($node);
+        if ($this->read->isCoreSource($node)) {
+            return false;
+        }
+        $text = $this->read->inlineSourceText($node);
+
+        return $text === null || !$this->isRegistered($node)
+            || !ExtensionSource::readsBack($node, $text, $this->extensions, $this->state);
     }
 
     /**
@@ -146,7 +152,9 @@ final class CoreSources
             // An empty pair is written as nothing.
             $node instanceof Strong, $node instanceof Emphasis => !($node->children[0] ?? null) instanceof Text
                 || $node->children[0]->value === '',
-            $node instanceof SoftBreak, $node instanceof Code, $node instanceof Link => false,
+            // A reference link without content is written as nothing too.
+            $node instanceof Link => $node->refForm !== null && $node->children === [],
+            $node instanceof SoftBreak, $node instanceof Code => false,
             default => true,
         };
     }
