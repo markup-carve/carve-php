@@ -144,7 +144,13 @@ final class Expander
      */
     private ?array $origin = null;
 
-    private function __construct(private Node $doc, private bool $roundtrip, private bool $origins)
+    /**
+     * @param \MarkupCarve\Carve\Node $doc
+     * @param bool $roundtrip
+     * @param array<array{0: string, 1: string|null}> $semanticKeys
+     * @param bool $origins
+     */
+    private function __construct(private Node $doc, private bool $roundtrip, private array $semanticKeys, private bool $origins)
     {
         $this->registry = self::registry($doc);
         $this->depth = self::$testLimits['snippetDepth'] ?? self::DEPTH;
@@ -189,13 +195,19 @@ final class Expander
      *
      * @param \MarkupCarve\Carve\Node $doc
      * @param bool $roundtrip
+     * @param array<array{0: string, 1: string|null}> $semanticKeys The semantic span keys of the render.
      * @param bool $asParsed Whether `$doc` is as its parse made it, so the parse tells whether it holds a use.
      * @param bool $origins
      *
      * @return void
      */
-    public static function expand(Node $doc, bool $roundtrip, bool $asParsed = false, bool $origins = false): void
-    {
+    public static function expand(
+        Node $doc,
+        bool $roundtrip,
+        array $semanticKeys,
+        bool $asParsed = false,
+        bool $origins = false,
+    ): void {
         if (isset($doc->layout['snippetsExpanded'])) {
             return;
         }
@@ -206,7 +218,7 @@ final class Expander
         if (!self::holds($doc, false)) {
             return;
         }
-        $pass = new self($doc, $roundtrip && !$origins, $origins);
+        $pass = new self($doc, $roundtrip && !$origins, $semanticKeys, $origins);
         $pass->walkNode($doc);
         $doc->layout['snippetBudget'] = [$pass->budget, $pass->left, $pass->reported];
         $doc->layout['snippetLosses'] = [...self::losses($doc), ...$pass->losses];
@@ -794,7 +806,7 @@ final class Expander
             $bytes += strlen($inline ? 'span' : 'paragraph') + ($attrs !== null ? self::attrsBytes($attrs) : 0);
         }
         if ($this->inFallback) {
-            $copy = (new CoreCopy())->of($copy);
+            $copy = (new CoreCopy($this->semanticKeys))->of($copy);
         }
 
         return [$copy, $attrs, $single, $wraps, $this->copyCount + ($wraps ? 1 : 0), $bytes];

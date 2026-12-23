@@ -67,22 +67,39 @@ final readonly class CoreFallback
      */
     public function inRender(ViewTransform $transform, EngineOptions $options): ViewTransform
     {
-        return $transform instanceof BuildsFallbacks ? $transform->withFallback(self::forRender($options)) : $transform;
-    }
-
-    public static function forRender(EngineOptions $options): self
-    {
-        return new self(array_column($options->semanticKeys, 0), $options->stripAuthoredStyle);
+        return $transform instanceof BuildsFallbacks
+            ? $transform->withFallback(new self(array_column($options->semanticKeys, 0), $options->stripAuthoredStyle))
+            : $transform;
     }
 
     /**
-     * One extension node as core content. Its own lists must be core content already.
+     * One extension node as core content, which may be none. Its own lists must be core content already.
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
     public function ofExtension(InlineExtension $node): array
     {
-        return $this->edit->inlines($this->lowered([$node]));
+        return $this->edit->inlines($this->inline($node));
+    }
+
+    /**
+     * A parent that held content stays with its attributes: a paragraph without visible children is not written.
+     *
+     * @template T of object
+     *
+     * @param list<T> $lowered What a list that held an extension node became.
+     *
+     * @return list<T|\MarkupCarve\Carve\Ast\Node\Text>
+     */
+    public function visible(array $lowered): array
+    {
+        foreach ($lowered as $node) {
+            if (!$node instanceof Comment && !$node instanceof SoftBreak && !$node instanceof HardBreak) {
+                return $lowered;
+            }
+        }
+
+        return [...$lowered, new Text('')];
     }
 
     /**
@@ -136,8 +153,7 @@ final readonly class CoreFallback
             });
         }
 
-        // A parent that held content stays with its attributes: a paragraph without visible children is not written.
-        return $this->holds($items, InlineExtension::class) && !$this->isVisible($out) ? [...$out, new Text('')] : $out;
+        return $this->holds($items, InlineExtension::class) ? $this->visible($out) : $out;
     }
 
     /**
@@ -148,20 +164,6 @@ final readonly class CoreFallback
     {
         foreach ($nodes as $node) {
             if ($node instanceof $type) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
-     */
-    private function isVisible(array $nodes): bool
-    {
-        foreach ($nodes as $node) {
-            if (!$node instanceof Comment && !$node instanceof SoftBreak && !$node instanceof HardBreak) {
                 return true;
             }
         }

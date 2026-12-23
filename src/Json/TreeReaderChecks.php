@@ -70,7 +70,7 @@ trait TreeReaderChecks
                 } else {
                     $unqualified++;
                 }
-                if (max($qualified, $unqualified) > TreeDepth::EXTENSIONS && !$depth->admitsExtensions($qualified, $unqualified)) {
+                if (!$depth->admitsExtension($qualified, $unqualified, $node)) {
                     throw new CarveTreeError($path, TreeErrorReason::TooDeep, 'extension-depth');
                 }
             } else {

@@ -81,7 +81,7 @@ final class TypedMarkdownCopyRefs
      */
     public function coreFallback(): CoreFallback
     {
-        return CoreFallback::forRender($this->o);
+        return new CoreFallback(array_column($this->o->semanticKeys, 0), $this->o->stripAuthoredStyle);
     }
 
     /**

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use stdClass;
+use function in_array;
 use function is_array;
 use function is_string;
 
@@ -94,7 +95,8 @@ final class TreeDepth
     ];
 
     /**
-     * Depths of inline parents beyond a single content, grouped by the fields the parent retains.
+     * Depths of inline parents beyond a single content and of extension nodes past the limit, grouped by the fields
+     * the node retains.
      *
      * @var array<string, list<int>>
      */
@@ -112,11 +114,6 @@ final class TreeDepth
      * @var array<int, int> Prefix id at each open inline level.
      */
     private array $ancestry = [0];
-
-    /**
-     * @var array{int, int}|null The deepest qualified and unqualified extension nesting of the view.
-     */
-    private ?array $extensions = null;
 
     public function __construct(private readonly Document|Node|null $view = null)
     {
@@ -141,45 +138,52 @@ final class TreeDepth
     }
 
     /**
-     * C2-X-030, C2-X-031: snippet copies can nest extension nodes in a view deeper than a reader takes. Such a view, and
-     * the one a transform returns for it, may nest them as deep as they stood.
+     * C2-X-030, C2-X-031: snippet copies can nest extension nodes in a view deeper than a reader takes. A transform may
+     * return those nodes as deep as they stood, which `retained()` compares.
      */
-    public function admitsExtensions(int $qualified, int $unqualified): bool
+    public function admitsExtension(int $qualified, int $unqualified, stdClass $node): bool
     {
+        $level = $unqualified ?: $qualified;
+        if ($level <= self::EXTENSIONS) {
+            return true;
+        }
         if ($this->view === null) {
             return false;
         }
-        [$allowed, $core] = $this->extensions ??= $this->deepestExtensions($this->view);
+        $this->needed[$this->extensionKey($node)][] = $level;
 
-        return $qualified <= max(self::EXTENSIONS, $allowed) && $unqualified <= max(self::EXTENSIONS, $core);
+        return true;
+    }
+
+    private function isExtension(stdClass $node): bool
+    {
+        return in_array($node->type ?? null, ['inline_extension', 'block_extension'], true);
     }
 
     /**
-     * The nesting `TreeReaderChecks::checkTree()` counts.
+     * No content of a parent has this prefix, so an extension level is compared with extension levels only.
+     */
+    private function extensionKey(stdClass $node): string
+    {
+        return 'extension:' . TreeEncoder::canonical([$node->type, $node->attrs ?? null, $node->name ?? null]);
+    }
+
+    /**
+     * The levels of qualified and unqualified extension nodes at a node, from those of its parent, as
+     * `TreeReaderChecks::checkTree()` counts them.
+     *
+     * @param \stdClass $node
+     * @param array{int, int} $levels
      *
      * @return array{int, int}
      */
-    private function deepestExtensions(Document|Node $view): array
+    private function extensionLevels(stdClass $node, array $levels): array
     {
-        $deepest = [0, 0];
-        $pending = [[get_object_vars($this->decoded($view)), 0, 0]];
-        while ($pending !== []) {
-            [$node, $qualified, $unqualified] = array_pop($pending);
-            if (($node['type'] ?? null) !== 'inline_extension' && ($node['type'] ?? null) !== 'block_extension') {
-                $unqualified = 0;
-            } elseif (is_string($node['name'] ?? null) && str_contains($node['name'], '.')) {
-                $qualified++;
-                $unqualified = 0;
-            } else {
-                $unqualified++;
-            }
-            $deepest = [max($deepest[0], $qualified), max($deepest[1], $unqualified)];
-            foreach (self::arrayNodes($node) as $child) {
-                $pending[] = [$child, $qualified, $unqualified];
-            }
+        if (!$this->isExtension($node)) {
+            return [$levels[0], 0];
         }
 
-        return $deepest;
+        return is_string($node->name ?? null) && str_contains($node->name, '.') ? [$levels[0] + 1, 0] : [$levels[0], $levels[1] + 1];
     }
 
     private function decoded(Document|Node $view): stdClass
@@ -239,11 +243,17 @@ final class TreeDepth
      */
     private function originalLevels(Document|Node $view): array
     {
-        $pending = [[get_object_vars($this->decoded($view)), 0]];
+        $pending = [[get_object_vars($this->decoded($view)), 0, [0, 0]]];
         $levels = [];
         while ($pending !== []) {
-            [$node, $level] = array_pop($pending);
+            [$node, $level, $extensions] = array_pop($pending);
             $type = $node['type'] ?? null;
+            $extension = (object)$node;
+            $extensions = $this->extensionLevels($extension, $extensions);
+            $nested = $extensions[1] ?: $extensions[0];
+            if ($nested > self::EXTENSIONS && $this->isExtension($extension)) {
+                $levels[$this->extensionKey($extension)][] = $nested;
+            }
             if (!is_string($type) || !isset(self::INLINE[$type])) {
                 $level = 0;
             } elseif (isset($node['children'])) {
@@ -253,7 +263,7 @@ final class TreeDepth
                 }
             }
             foreach (self::arrayNodes($node) as $child) {
-                $pending[] = [$child, $level];
+                $pending[] = [$child, $level, $extensions];
             }
         }
 

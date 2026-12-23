@@ -69,38 +69,30 @@ final class RenderView
      * A decoded node of the view without its `origin` field, nor that of any node in its slots (C2-T-054). Only node
      * slots are walked: `data` and other fields keep an `origin` of their own.
      */
-    private function withoutOrigins(stdClass $node): stdClass
+    private function withoutOrigins(stdClass $node, bool $slots = false): stdClass
     {
         $out = new stdClass();
         foreach (get_object_vars($node) as $key => $value) {
-            if ($key === 'origin') {
+            if (!$slots && $key === 'origin') {
                 continue;
             }
-            if ($key === 'data') {
+            if (!$slots && $key === 'data') {
                 $out->{$key} = $value;
 
                 continue;
             }
-            $out->{$key} = match (true) {
-                $value instanceof stdClass && $this->isNode($value) => $this->withoutOrigins($value),
-                $value instanceof stdClass && $key === 'slots'
-                    => (object)array_map($this->listWithoutOrigins(...), get_object_vars($value)),
-                default => $this->listWithoutOrigins($value),
-            };
+            if ($value instanceof stdClass && ($key === 'slots' || $this->isNode($value))) {
+                $value = $this->withoutOrigins($value, $key === 'slots');
+            } elseif (is_array($value)) {
+                $value = array_map(
+                    fn ($item) => $item instanceof stdClass && $this->isNode($item) ? $this->withoutOrigins($item) : $item,
+                    $value,
+                );
+            }
+            $out->{$key} = $value;
         }
 
         return $out;
-    }
-
-    /**
-     * A field value with the origins of the nodes it lists removed; any other value as it is.
-     */
-    private function listWithoutOrigins(mixed $value): mixed
-    {
-        return is_array($value) ? array_map(
-            fn ($item) => $item instanceof stdClass && $this->isNode($item) ? $this->withoutOrigins($item) : $item,
-            $value,
-        ) : $value;
     }
 
     private function isNode(stdClass $value): bool

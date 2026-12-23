@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Snippet;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Extension\SemanticSpan;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use function in_array;
@@ -26,6 +25,13 @@ final class CoreCopy
     private const SPAN_FIELDS = ['attrs' => true, 'lang' => true, 'dir' => true];
 
     /**
+     * @param array<array{0: string, 1: string|null}> $semanticKeys The span keys the render writes as elements, each with its element.
+     */
+    public function __construct(private array $semanticKeys)
+    {
+    }
+
+    /**
      * @param array<\MarkupCarve\Carve\Node> $nodes
      *
      * @return array<\MarkupCarve\Carve\Node>
@@ -41,9 +47,7 @@ final class CoreCopy
 
                 continue;
             }
-            Expander::eachList($node, function (array &$list): void {
-                $list = $this->of($list);
-            });
+            Expander::eachList($node, $this->lower(...));
             $out[] = $node;
         }
         if ($lowers && !$this->isVisible($out)) {
@@ -53,6 +57,14 @@ final class CoreCopy
         }
 
         return $out;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $list
+     */
+    private function lower(array &$list): void
+    {
+        $list = $this->of($list);
     }
 
     /**
@@ -86,7 +98,7 @@ final class CoreCopy
     private function keepPlainPairs(Attrs $attrs): void
     {
         foreach ($attrs->pairs as $i => [$key, $value]) {
-            if (in_array($key, array_column(SemanticSpan::KEYS, 0), true)) {
+            if (in_array($key, array_column($this->semanticKeys, 0), true)) {
                 $attrs->pairs[$i] = [strtoupper($key), $value];
             }
         }

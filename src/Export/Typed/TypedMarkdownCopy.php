@@ -74,6 +74,11 @@ final class TypedMarkdownCopy
 
     private bool $core = false;
 
+    /**
+     * Whether the walk copies a slot. A slot keeps its parse state: only the active view of a node resolves (C2-X-032).
+     */
+    private bool $inSlot = false;
+
     private ?CoreFallback $coreFallback = null;
 
     /**
@@ -134,34 +139,39 @@ final class TypedMarkdownCopy
     public function inlines(array $nodes): array
     {
         $out = [];
+        $lowered = null;
         foreach ($nodes as $node) {
             $copy = $this->inline($node);
             if ($this->core && $copy instanceof InlineExtension) {
-                array_push($out, ...$this->lowered($copy, $node));
+                $lowered ??= $node;
+                $this->coreFallback ??= $this->refs->coreFallback();
+                array_push($out, ...$this->standingFor($this->coreFallback->ofExtension($copy), $node));
             } else {
                 $out[] = $copy;
             }
         }
 
-        return $out;
+        return $lowered === null || $this->coreFallback === null
+            ? $out : $this->standingFor($this->coreFallback->visible($out), $lowered);
     }
 
     /**
-     * The core content of a copied extension node, whose own lists are core content already.
+     * The core content of a copied extension node, each new node in it standing for the authored one.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $core
+     * @param \MarkupCarve\Carve\Ast\InlineContent $authored
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    private function lowered(InlineExtension $copy, InlineContent $authored): array
+    private function standingFor(array $core, InlineContent $authored): array
     {
-        $this->coreFallback ??= $this->refs->coreFallback();
-        $out = $this->coreFallback->ofExtension($copy);
-        foreach ($out as $core) {
-            if ($this->standIns->of($core) === $core) {
-                $this->standIns->set($core, $authored);
+        foreach ($core as $node) {
+            if ($this->standIns->of($node) === $node) {
+                $this->standIns->set($node, $authored);
             }
         }
 
-        return $out;
+        return $core;
     }
 
     public function inline(InlineContent $node): InlineContent
@@ -175,7 +185,8 @@ final class TypedMarkdownCopy
 
             return $copy;
         }
-        $copy = $this->refs->resolved($this->placed($this->withChildren($node)));
+        $copy = $this->placed($this->withChildren($node));
+        $copy = $this->inSlot ? $copy : $this->refs->resolved($copy);
         $this->standIns->set($copy, $node);
         if ($copy instanceof Link || $copy instanceof Image || $copy instanceof Abbreviation || $copy instanceof FootnoteRef) {
             $this->files?->set($copy, $this->refs->includes[0] ?? null);
@@ -249,7 +260,10 @@ final class TypedMarkdownCopy
     private function withClaim(InlineExtension $node): InlineExtension
     {
         if ($node->slots !== null) {
+            $outer = $this->inSlot;
+            $this->inSlot = true;
             $node = $node->withSlots(new NodeSlots(array_map($this->slot(...), $node->slots->items)));
+            $this->inSlot = $outer;
         }
         if ($node->fallback !== null) {
             $node = $node->withFallback($this->inlines($node->fallback));

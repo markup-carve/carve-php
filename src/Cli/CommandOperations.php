@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 use JsonException;
-use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
@@ -32,13 +31,6 @@ use stdClass;
  */
 trait CommandOperations
 {
-    /**
-     * Snippet copies nest deeper than any source may, past the 512 levels PHP reads and writes by default.
-     *
-     * @var int
-     */
-    private const AST_DEPTH = 100000;
-
     /**
      * C2-T-010: `--extensions` registers standard extensions by name, each with its standard renderer on `render`, and
      * `--extension-options` gives those renderers their options. A name outside the catalog is a usage error, and so is
@@ -373,7 +365,7 @@ trait CommandOperations
             : Carve::encodeTree(Carve::parse($source, $typed->options));
         $positions = (bool)($parsed['values']['positions'] ?? true);
         if ($view !== 'render' || !$positions) {
-            $encoded = self::editedAst($encoded, $positions, (bool)($parsed['values']['envelope'] ?? false));
+            $encoded = (new AstJson())->edited($encoded, $positions, (bool)($parsed['values']['envelope'] ?? false));
         }
         fwrite($out, $encoded . "\n");
 
@@ -381,31 +373,6 @@ trait CommandOperations
             0, null, isset($parsed['values']['report-includes'])
             ? ['file' => $display, 'dependencies' => $dependencies] : null,
         ];
-    }
-
-    /**
-     * The tree without its positions or in an envelope, as the flags ask.
-     *
-     * @throws \MarkupCarve\Carve\Cli\InputError
-     */
-    private static function editedAst(string $encoded, bool $positions, bool $envelope): string
-    {
-        $tree = json_decode($encoded, true, self::AST_DEPTH, JSON_THROW_ON_ERROR);
-        if (!is_array($tree)) {
-            throw new InputError('the AST is not a document', 'ast-json-invalid');
-        }
-        if (!$positions) {
-            self::removePositions($tree);
-        }
-        if ($envelope) {
-            $wrapped = ['astVersion' => $tree['astVersion'] ?? AstVersion::CURRENT, 'document' => $tree];
-            if (isset($tree['extensions'])) {
-                $wrapped['extensions'] = $tree['extensions'];
-            }
-            $tree = $wrapped;
-        }
-
-        return json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR, self::AST_DEPTH);
     }
 
     /**
