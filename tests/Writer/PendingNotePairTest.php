@@ -50,4 +50,35 @@ final class PendingNotePairTest extends TestCase
             json_decode(Carve::encodeTree(Carve::parse($result->source)), true),
         ));
     }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function formingPairs(): array
+    {
+        return [
+            'bracket pair across an emphasis' => ['^b /[a/]'],
+            'blank label over two lines' => ["^\n"],
+            'line comment' => ["^ %% c ]\nb"],
+            'image' => ['^b![x](i)'],
+            'closer in a cross-reference' => ['^b </#a]b>'],
+        ];
+    }
+
+    /**
+     * The label of these pairs does not end at their closer, so the pending `^[` keeps them.
+     */
+    #[DataProvider('formingPairs')]
+    public function testFormingPairKeepsTheOpenerBare(string $text): void
+    {
+        foreach (['(u)', '[]'] as $tail) {
+            $source = '^[a\][' . $text . ']' . $tail . "\n";
+            $result = Carve::formatWithDiagnostics($source);
+
+            self::assertSame($source, $result->source);
+            self::assertSame([], $result->diagnostics);
+        }
+        $link = '^[a\][' . $text . "](u)\n";
+        self::assertSame($link, Carve::writeWithDiagnostics(Carve::parse($link))->source);
+    }
 }

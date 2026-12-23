@@ -57,4 +57,15 @@ final class BackslashBeforeLostSpaceTest extends TestCase
         self::assertSame("*a\\\\\\ \r*\n", Carve::format("*a\\\\\\ \r*"));
         self::assertSame("a\\\\\\ b\n", Carve::format('a\\\\\\ b'));
     }
+
+    public function testDelimiterBeforeLostSpaceStaysBare(): void
+    {
+        $text = static fn (string $value): array => ['type' => 'text', 'value' => $value];
+        $children = [$text('a *'), ['type' => 'non_breaking_space'], ['type' => 'soft_break'], $text('x*')];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
+
+        $result = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
+
+        self::assertSame("a *\u{00A0}\nx*\n", $result->source);
+    }
 }

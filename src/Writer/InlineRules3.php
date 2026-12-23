@@ -172,7 +172,7 @@ trait InlineRules3
     }
 
     /**
-     * The first byte behind the text at `$at`, `$after` unless small caps or a no-break space there write another one.
+     * The first character behind the text at `$at`, `$after` unless small caps or a no-break space there write another one.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
@@ -199,7 +199,7 @@ trait InlineRules3
     }
 
     /**
-     * The first byte of the no-break space at `$at`: `$escaped`, or that of U+00A0 at a line end (C2-W-022).
+     * The first character of the no-break space at `$at`: `$escaped`, or U+00A0 itself at a line end (C2-W-022).
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
@@ -213,7 +213,7 @@ trait InlineRules3
         $after = $following instanceof Node ? $this->first($following, $c) : $next;
         $hardBreak = $following instanceof HardBreak;
 
-        return $this->spellsNoBreakSpace($c, $this->lineEdge($nodes, $at, $c, $after, $next), $hardBreak) ? $escaped : 0xC2;
+        return $this->spellsNoBreakSpace($c, $this->lineEdge($nodes, $at, $c, $after, $next), $hardBreak) ? $escaped : 0xA0;
     }
 
     /**
