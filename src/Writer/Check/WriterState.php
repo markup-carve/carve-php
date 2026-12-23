@@ -148,6 +148,14 @@ final class WriterState
     public array $caseEightLinks = [];
 
     /**
+     * The nodes of `$caseEightLinks` that `PendingCarets` added, by object id, which it takes back once an escape ends
+     * their note.
+     *
+     * @var array<int, true>
+     */
+    public array $pendingCarets = [];
+
+    /**
      * @var array<int, array<int, true>> The backslashes `linkFallback` placed, by text node id.
      */
     public array $linkPlaced = [];

@@ -457,7 +457,8 @@ trait InlineRules6
         // C2-W-125 case five: a caret at the start of span text would read as a footnote reference, except behind a
         // bare `!` and inside an inline footnote.
         if (
-            $caretCase && !$note && !$afterBang && $this->noteDepth === 0 && $this->leadsWithCaretText($children)
+            $caretCase && !$note && !$afterBang && $this->noteDepth === 0 && !isset($this->w->caseEightLinks[$path])
+            && $this->leadsWithCaretText($children)
             && str_starts_with($this->w->repairTrace?->decode($inner)['source'] ?? $inner, Atom::CARET)
         ) {
             $inner = '\\' . $inner;

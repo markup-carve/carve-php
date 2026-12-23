@@ -218,7 +218,7 @@ final class TreeGroupState
             return !$keyIsContent && !isset($this->w->caseEightLinks[spl_object_id($node)])
                 && $this->w->recordedRaw($node) === null;
         }
-        if ($node->kind !== NodeType::Span) {
+        if ($node->kind !== NodeType::Span || isset($this->w->caseEightLinks[spl_object_id($node)])) {
             return false;
         }
         $value = $before?->kind === NodeType::Text ? $before->value ?? '' : '';
