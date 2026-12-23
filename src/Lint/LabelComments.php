@@ -41,7 +41,7 @@ final class LabelComments
      *
      * @var list<string>
      */
-    private const CONTENT = [
+    public const CONTENT = [
         'paragraph', 'heading', 'caption', 'definition_term', 'line', 'table_cell', 'cell_paragraph', 'table',
     ];
 

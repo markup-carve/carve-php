@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-I-077 (carve#8467, carve#8481, carve#8504): a comment is reported where the brackets would form a label without it.
+ * C2-I-077 (carve#8467, carve#8481, carve#8504, #7685): a comment is reported where the brackets would form a label without it.
  */
 final class LabelCommentsTest extends TestCase
 {
@@ -105,6 +105,47 @@ final class LabelCommentsTest extends TestCase
             // The note closes only because the footnote label in it takes the bracket before `x` (C2-I-089).
             ['^[a [^n [x][k %% b]]', 13],
             ['^[a [^q [x][k %% b] [x][k [q]]', 13],
+            // An atom that starts in the text of the comment and ends on a later line closes no note.
+            ["^[a\n[^foo %% b] {% ]\nc %}", 9],
+            ["^[a\n[^foo %% b] {# ]\nc #}", 9],
+            ["^[a\n[^foo %% b] `]\nc `", 9],
+            ["^[a\n[^foo %% b] ``]\nc ` ]``", 9],
+            ["^[a\n[^foo %% b] $`]\nc `$", 9],
+            ["> ^[a\n> [^foo %% b] {% ]\n> c %}", 13],
+            ["^[a\n[^foo %% b] {% ]\nc\nd %% ] %}", 9],
+            // The comment fills its line, so the braces before it close nothing behind it (C2-B-138).
+            ["{% [x][k\n%% b]\n%} ^[hi]", 9],
+            ["> {% [x][k\n> %% b]\n> %} ^[hi]", 13],
+            // A blank label is none (C2-I-079), so its brackets are a pair that takes the label.
+            ["^[a [^n [x][ ][k\nz %% b]]", 18],
+            ["> ^[a [^n [x][ \n> ][k %% b]]", 21],
+            // `[]` behind a pair without a key is no collapsed reference.
+            ['^[a [^n [][][k %% b]]', 14],
+            // The second comment cuts the label, so its brackets stay on the stack.
+            ["^[a [^k %% b] {% x\nz %} [q][k [x %% c\n]]", 7],
+            // An extension may start behind the atom, and it takes no label.
+            ["^[a [^k %% b] {% x\nz %}:s[a][a[b]]", 7],
+            ["^[a [^k %% b]{% x\nz %}:s[a][a[b]]", 7],
+            ["^[a [^\r\n][^k [x %% b]]", 15],
+            // The `]` below the comment closes the extension, which takes no label.
+            ["^[a :s[[^k %% b][a[b]\n][a[b]]", 10],
+            // In the note the caret pair is an ordinary one, so the braces in it open a comment.
+            ["^[a [^k %% b] [^n {%][x[\nz %}[a[b]]", 7],
+            // The pair in the note is the text of a complete reference, since the braces hide what would close the note.
+            ["^[a [^n [x]][k %% b] {% x\n]] %}", 14],
+            // `[q` and `[]` on the next line are a collapsed reference.
+            ["^[a [^k %% b] [q\n][][a[b]]", 7],
+            ["^[a [^k %% b] [^{%[\n]%}", 7],
+            // Both openers are text, so the pair that starts at the second is ordinary.
+            ["^[a [^[^n [x]][k %% b] {% x\n]] %}", 16],
+            ["^[a [^n [x[x]]][k %% b] {% x\n]] %}", 17],
+            ["^[a [^k %% b] [\nx\n][][a[b]]", 7],
+            // Only the caret pairs in the note that is text are ordinary.
+            ['^[a ^[q][k %% b] [^foo [x]]', 10],
+            // The outer pair takes no label from inside the second note.
+            ['^[a][u ^[b [x][k %% b]]]', 16],
+            // The last line starts with a greater-than sign of the content, so no comment fills it.
+            ["^[a [^k %% b] {% x\ny %} {% ]\n> %% c %}", 7],
         ];
         foreach ($cases as $case) {
             yield $case[0] => $case;
@@ -171,6 +212,51 @@ final class LabelCommentsTest extends TestCase
             // The note closes, and in it `[^n][x]` is a complete reference.
             "^[a [^n][x][k\ny %% b]]",
             "^[note [^foo %% b]\n[^n [x]]",
+            // The bracket before the comment is a pair, so the text behind it is a label, taken whole (C2-I-076).
+            '^[a [^k %% b][a[b]]',
+            '| ^[a [^k %% b][a[b]] | c |',
+            '^[a [^k %% b][a[b]]' . str_repeat('%', 100),
+            // The second percent sign closes the braced comment.
+            "^[a [^k %% b] {% 100%%} ]\n{% c %}",
+            "^[a [^k %% b] `\nx ` ![x %% ] `\n[^z][a[b]]\n\n[x %%]: u",
+            "^[a [^k %% b]\n![x %% ][ ] [^x][a[b]]\n\n[x %%]: u",
+            '![^[a][b %% c]][q %% t]',
+            // The definition makes the image one, so the percent signs in it start no comment.
+            "^[a [^k %% b]\n![x %% ] [^x][a[b]]\n\n[x %%]: u",
+            "- > ^[a [^k %% b][a[b\n  > ]]",
+            '= ^[a [^k %% b][a[b]]',
+            '^[a [u [^k %% b] c][a[b]]',
+            '^[a :s[[^k %% b][a[b]]]',
+            '^[a [^k %% b][a[b]][x]',
+            "^[a [^k %% b][a[b\n]]",
+            // The atom ends before the `]` that closes the note, and none crosses a line that a comment fills.
+            "^[a\n[^foo %% b] {% ]\nc %} ]",
+            "^[a\n[^foo %% b] `]\nc ` d %% e\n]",
+            "^[a\n[^foo %% b] {% ]\n%% c %}",
+            // `[x][q]` is a complete reference once the note is text (C2-I-089), and a reference takes no label.
+            "^[a [^n [x][q][k\nz %% b]]",
+            '^[a [^n [x][q][k %% b]]',
+            '^[a [^n ][q][k %% [k]]',
+            "^[a [^n x][][k\nz %% b]]",
+            // The pair opens before the atom and takes a label behind it.
+            "^[a [u [^k %% b] {% x\nz %} c][a[b]]",
+            "^[a [u [^k %% b] {% x\nz %} c\nd\n][a[b]]",
+            "^[a [u [^k %% b] {% x\nz %} c][a[b]]" . str_repeat(' word', 100),
+            "^[a [^k %% b] x{% x\nz %}:s[a][a[b]]",
+            // A label that wraps and holds only space is none (C2-I-079), so its brackets take the next one.
+            "^[a [^k %% b] [q][\n][a[b]]",
+            "^[a [^k %% b][^\n]",
+            '^[a [^n [x]][^q][k %% b]',
+            // The second percent signs stand in the source of an image, where no comment starts (C2-I-074).
+            "^[a [^k %% b] [q]\n![img\nx %% ](u)]",
+            // The outer note stays open, so the inner one is a note, and a note takes no label.
+            '^[a ^[n [^m][a[b]][k %% b][a[b]]',
+            "^[a [^k %% b] ^[q\n][a[b\n]]",
+            // The pair that wraps has no key, so `[]` behind it is a pair that takes the label.
+            "^[a [^k %% b] :\n[\n][][a[b]]",
+            "> ^[a [^k %% b] {% ]\n> y\\\n> %% c %}",
+            // The second comment takes the braces that look like an atom.
+            "^[a [^k %% b] {% x\nz %} y %% {%\nc ] %}",
         ];
         foreach ($sources as $source) {
             yield $source => [$source];
@@ -189,7 +275,16 @@ final class LabelCommentsTest extends TestCase
     public static function longLines(): iterable
     {
         yield 'closers' => ['^[hi] ' . str_repeat(']', 200000)];
+        yield 'closers in a code span and a label that wraps' => ['`' . str_repeat(']', 550000) . "` ^[a [^k %% b] [q][a\nz]]\n\n"];
         yield 'note openers' => ['^[hi] ' . str_repeat('^[', 200000)];
+    }
+
+    public function testALongCommentStaysInMemory(): void
+    {
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        self::assertSame([11], self::offsets('^[hi] [x][k %% b] ' . str_repeat('[x](u)', 70000)));
+        self::assertLessThan(48 * 1024 * 1024, memory_get_peak_usage() - $before);
     }
 
     #[DataProvider('longLines')]

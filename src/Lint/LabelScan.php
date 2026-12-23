@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 
 /**
@@ -38,6 +37,12 @@ final class LabelScan
     private ?OpenBrackets $labels = null;
 
     /**
+     * The exact answer, where the content holds a `^[` whose note depends on the text of the comment; the brackets answer
+     * where it cannot.
+     */
+    private readonly ?CommentAsText $text;
+
+    /**
      * The unmatched `]` behind each line comment by its end, for each reading.
      *
      * @var array<int, array<int, int>>
@@ -65,6 +70,9 @@ final class LabelScan
     ) {
         $this->source = substr($document, $from, $to - $from);
         $this->ends = new LabelEnds($this->source);
+        $this->text = $content !== null && str_contains($this->source, '^[')
+            ? new CommentAsText($document, $from, $to, $content)
+            : null;
     }
 
     /**
@@ -80,6 +88,10 @@ final class LabelScan
         // No `]` stands behind the last end, so a label there follows it directly or is a footnote label.
         if (($this->source[$last + 1] ?? '') !== '[' && !str_contains(substr($this->source, $last + 1, $start - $last - 1), '[^')) {
             return false;
+        }
+        $inLabel = $this->text?->isInLabel($start + $this->from, $end + $this->from);
+        if ($inLabel !== null) {
+            return $inLabel;
         }
         $this->part ??= $this->read();
         $this->parsed?->takeCarets();
@@ -153,7 +165,7 @@ final class LabelScan
 
     private function read(): BracketText
     {
-        $nodes = $this->content === null ? $this->nodes : $this->below($this->content);
+        $nodes = $this->content === null ? $this->nodes : (new BracketNode($this->content))->below();
         $part = new BracketText($this->document, $this->from, $this->to, $nodes);
         $this->parsed = new OpenBrackets($part, CaretReading::Parsed);
         if (str_contains($part->text, '^[')) {
@@ -162,33 +174,6 @@ final class LabelScan
         }
 
         return $part;
-    }
-
-    /**
-     * The nodes under a node in tree order.
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Node>
-     */
-    private function below(Node $node): array
-    {
-        $nodes = [];
-        $this->collect($node, $nodes);
-
-        return $nodes;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
-     */
-    private function collect(Node $node, array &$nodes): void
-    {
-        foreach (Support::kids($node) as $child) {
-            if (!$child instanceof Text) {
-                $nodes[] = $child;
-                $this->collect($child, $nodes);
-            }
-        }
     }
 
     /**
@@ -226,7 +211,7 @@ final class LabelScan
         // The letter keeps the text from starting a block; with the percent signs changed no comment starts in it.
         $from = $label ? (LabelEnds::nextClose($comment, 0) ?? 0) + 1 : 0;
         $text = 'x' . str_replace('%%', 'xx', substr($comment, $from));
-        $nodes = strpbrk($text, '`{<(:[') === false ? [] : $this->below(Carve::parse($text));
+        $nodes = strpbrk($text, '`{<(:[') === false ? [] : (new BracketNode(Carve::parse($text)))->below();
 
         return (new OpenBrackets(new BracketText($text, 0, strlen($text), $nodes), $reading))->advance(strlen($text));
     }

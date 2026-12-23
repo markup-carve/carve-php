@@ -77,7 +77,10 @@ final class LabelEnds
             ? $match[0][1] : $this->length;
     }
 
-    private function lastClose(string $text): int
+    /**
+     * The last `]` that no backslash escapes, or -1.
+     */
+    public function lastClose(string $text): int
     {
         $at = strrpos($text, ']');
         while ($at !== false && Support::escaped($text, $at)) {
