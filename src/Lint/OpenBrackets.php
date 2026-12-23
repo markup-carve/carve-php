@@ -230,7 +230,8 @@ final class OpenBrackets
             array_pop($this->openNotes);
             $this->lastNoteEnd = $at;
         }
-        $caret = $kind === BracketKind::Note || $kind === BracketKind::Held;
+        // The outermost note takes no label, whatever holds the carets in it.
+        $caret = $kind === BracketKind::Held || ($kind === BracketKind::Note && $this->openNotes !== []);
         if ($kind === BracketKind::Pair || ($caret && $this->reading === CaretReading::InNote)) {
             $this->pairEnd = $at;
         }

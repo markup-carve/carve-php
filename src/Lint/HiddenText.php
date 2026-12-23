@@ -71,6 +71,13 @@ final class HiddenText
     private readonly SourceMarks $marks;
 
     /**
+     * The lines and rests of lines read so far, by their start and what stands before them.
+     *
+     * @var array<string, \MarkupCarve\Carve\Lint\HiddenPart>
+     */
+    private array $lines = [];
+
+    /**
      * How many bytes may still be read again.
      */
     private int $left;
@@ -104,7 +111,9 @@ final class HiddenText
         }
         $first = max($note, $mark->depth - strlen($text) - self::KINDS);
         $outer = new OuterBrackets($first - $note, $brackets->kinds($first, $mark->depth));
-        $part = $this->readBehind($outer, $text, $end, '.');
+        $inner = $outer->take(substr_count($text, ']'));
+        $part = $this->read($text, $end, 'x ' . $this->spelling($inner) . '.');
+        $outer->follow($part->closed - $part->before, $part->open);
         while (!$outer->isClosed()) {
             $start = $part->next === $end ? $end + 1 : $part->next;
             if ($start >= strlen($this->source)) {
@@ -115,23 +124,24 @@ final class HiddenText
             if ($this->left < 0) {
                 return $this->behindAtom($start, $part->bars) >= $outer->count();
             }
-            $part = $this->readBehind($outer, substr($this->source, $start, $end - $start), $end, $this->glue($start, $part->bars));
+            $part = $this->readBehind($outer, $start, $end, $this->glue($start, $part->bars));
+            $outer->follow($part->closed - $part->before, $part->open);
         }
 
         return true;
     }
 
     /**
-     * Reads a text with the innermost of the brackets before it and takes what it closes and opens there.
+     * Reads the source to a line end with the innermost of the brackets before it, which it takes off. Comments in a row
+     * leave the same ones, so each reading is kept.
      */
-    private function readBehind(OuterBrackets $outer, string $text, int $end, string $glue): HiddenPart
+    private function readBehind(OuterBrackets $outer, int $start, int $end, string $glue): HiddenPart
     {
+        $text = substr($this->source, $start, $end - $start);
         // The text closes no more brackets than it has `]`. Their kinds count only where a node or a label may start.
         $inner = $outer->take($this->isPlain($text) ? 0 : substr_count($text, ']'));
-        $part = $this->read($text, $end, 'x ' . $this->spelling($inner) . $glue);
-        $outer->follow($part->closed - $part->before, $part->brackets->kinds(0, $part->brackets->depth()));
 
-        return $part;
+        return $this->lines[$start . $glue . $inner] ??= $this->read($text, $end, 'x ' . $this->spelling($inner) . $glue);
     }
 
     /**
@@ -145,6 +155,7 @@ final class HiddenText
             BracketKind::Extension->value => ' :s[',
             BracketKind::Pair->value => '[;',
             BracketKind::Held->value => '[;',
+            BracketKind::Blank->value => '[',
         ]);
     }
 
@@ -219,7 +230,12 @@ final class HiddenText
         $bars = $next > $end + 1 && $close === null && $this->source[$next - 1] === '}' && $this->source[$next - 2] === '%'
             && OpenBrackets::barsExtension($part->text, $to);
 
-        return new HiddenPart($brackets, $depth, $counts[0], $counts[1], $next, $bars);
+        $open = $brackets->kinds(0, $brackets->depth());
+        if (str_ends_with($open, BracketKind::Pair->value) && str_ends_with(rtrim($text, " \t"), '[')) {
+            $open = substr($open, 0, -1) . BracketKind::Blank->value;
+        }
+
+        return new HiddenPart($open, $depth, $counts[0], $counts[1], $next, $bars);
     }
 
     /**
