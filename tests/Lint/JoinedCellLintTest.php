@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Extension\Name;
+use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -82,6 +84,25 @@ final class JoinedCellLintTest extends TestCase
         self::assertSame(self::entries(Carve::lint('|~{v}|')), self::entries(Carve::lint("|~{v}|\n+x|")));
         self::assertSame("| \\~{v} |\n+ x |\n", Carve::format("|~{v}|\n+x|"));
         self::assertSame("| \\~{v} |\n+ x |\n", Carve::format("| \\~{v} |\n+ x |\n"));
+    }
+
+    /**
+     * A claim below the row rebuilds it, and the row keeps its layout entry.
+     */
+    public function testAClaimInTheRowHidesNoFinding(): void
+    {
+        $options = new Options(extensions: [Name::Spoiler]);
+        $row = '/children/0/children/0/children/0';
+        foreach (
+            [
+                ["|:spoiler[z]|\n+<x>|", [['bare-html-tag', $row, 15, 18]]],
+                ["|<x>|\n+:spoiler[z]|", [['bare-html-tag', $row, 1, 4]]],
+                ["|a|\n|:spoiler[z]|\n+<x>|", [['bare-html-tag', '/children/0/children/0/children/1', 19, 22]]],
+            ] as [$source, $expected]
+        ) {
+            self::assertSame($expected, self::entries(Carve::lint($source, $options)));
+            self::assertSame($expected, self::entries(Carve::lint(Carve::prepareLint($source, $options))));
+        }
     }
 
     public function testTheRowOfADelimitedTableIsNoJoinedRow(): void

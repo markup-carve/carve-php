@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use WeakMap;
+use function count;
 
 /**
  * The source-layout facts a typed parse records as it closes nodes. A fact is keyed by the node's kind and byte range:
@@ -42,6 +43,14 @@ final class LayoutFacts
     public function addUnplaced(Node $node, array $facts): void
     {
         $this->unplaced[$node] = $facts;
+    }
+
+    /**
+     * Whether a node without a position has facts.
+     */
+    public function hasUnplaced(): bool
+    {
+        return count($this->unplaced) > 0;
     }
 
     /**
