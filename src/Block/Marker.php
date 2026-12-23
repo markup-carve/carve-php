@@ -31,6 +31,8 @@ final class Marker
 
     public int $content = 0;
 
+    public int $taskAt = 0;
+
     public int $box = 0;
 
     public ?Attrs $attrs = null;

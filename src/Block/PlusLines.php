@@ -205,7 +205,14 @@ trait PlusLines
         $event->lines[] = [$ls, $le];
         // C2-B-252: the next line is read behind the marker, as the merged marker line.
         $this->lineAt($ls, $le, $ls, $p->col, $p->base);
-        $this->openLine($p->host, $ls, $p->col);
+        $task = $p->acceptsTask ? Markers::taskAt($s, $ls, $le) : null;
+        if ($task !== null) {
+            $region->hostFrame->task = $task;
+            $this->i += 4;
+            $this->col += 4;
+            $this->skipWs($this->i, $this->col);
+        }
+        $this->openLine($p->host, $this->i, $this->col);
         $this->blank = 0;
         $this->detectTarget($region);
 
@@ -256,10 +263,11 @@ trait PlusLines
      * C2-B-241: an item whose marker-line content is exactly `+` waits for its next line.
      *
      * @param int $content
+     * @param \MarkupCarve\Carve\Block\Marker $marker
      *
      * @return bool
      */
-    private function markerPlus(int $content): bool
+    private function markerPlus(int $content, Marker $marker): bool
     {
         $s = $this->source;
         if (
@@ -272,6 +280,7 @@ trait PlusLines
         $p->col = $this->col;
         $p->base = $this->base;
         $p->content = $content;
+        $p->acceptsTask = $content === $marker->taskAt;
         $this->plus = $p;
 
         return true;

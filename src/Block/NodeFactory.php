@@ -44,7 +44,7 @@ final class NodeFactory
      */
     public function create(Frame $f): Node
     {
-        if ($f->kind === Frame::ITEM && $f->attrs === null && $f->task === null) {
+        if ($f->kind === Frame::ITEM && $f->attrs === null) {
             $node = $this->builder->container(NodeType::ListItem);
             $node->start = $f->start;
             $node->end = $f->end;
@@ -90,12 +90,7 @@ final class NodeFactory
             case Frame::LIST:
                 return $this->listNode($f);
             case Frame::ITEM:
-                $node = $this->container(NodeType::ListItem, $f);
-                if ($f->task !== null) {
-                    $node->f['task'] = ['mark' => $f->task];
-                }
-
-                return $node;
+                return $this->container(NodeType::ListItem, $f);
             case Frame::DLIST:
                 return $this->container(NodeType::DefinitionList, $f);
             case Frame::DESC:
@@ -253,6 +248,9 @@ final class NodeFactory
         $node->end = $f->end;
         if ($f->kind === Frame::LIST) {
             $node->f['spacing'] = $f->loose ? 'loose' : 'tight';
+        } elseif ($f->kind === Frame::ITEM && $f->task !== null) {
+            // A merged marker can acquire its box after the item opened (C2-B-245).
+            $node->f['task'] = ['mark' => $f->task];
         }
     }
 
