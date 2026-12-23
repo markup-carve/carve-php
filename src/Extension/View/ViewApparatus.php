@@ -28,7 +28,7 @@ final readonly class ViewApparatus
 {
     private ViewEdit $edit;
 
-    public function __construct()
+    public function __construct(private CoreFallback $fallback = new CoreFallback())
     {
         $this->edit = new ViewEdit();
     }
@@ -99,7 +99,7 @@ final readonly class ViewApparatus
         return new BlockExtension(
             [],
             $name,
-            (new CoreFallback())->of($this->edit->copies([$authored]), BlockContent::class),
+            $this->fallback->of($this->edit->copies([$authored]), BlockContent::class),
             '1',
             slots: new NodeSlots(['body' => $body]),
             pos: $authored->pos,

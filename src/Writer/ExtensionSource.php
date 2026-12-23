@@ -166,16 +166,41 @@ final class ExtensionSource
         if (!(new RegisteredMatchers($registered))->has(self::str($node, 'name'))) {
             return true;
         }
-        // C2-X-024: the node takes the language of the block, so a transform that reads it is asked with that block.
-        if (isset($node['lang']) && $form !== 'leaf') {
-            $text = $form === 'inline' ? $text . $block : $block . "\n" . $text;
-            $probe = self::withDefinitions($text, $keys, $state) . $defined;
+        // C2-X-049: a transform is asked with everything the writer writes, as it can read the attributes and the caption.
+        $written = match ($form) {
+            'inline' => $text . $block,
+            'leaf' => $text,
+            default => ($block === '' ? '' : $block . "\n") . $text . ($form === 'fence' ? self::captionLines($node, $keys) : ''),
+        };
+        if ($written !== $text) {
+            $probe = self::withDefinitions($written, $keys, $state) . ($state?->abbreviationLines($written) ?? '');
         }
         $state?->chargeRepair($path, 'extension-registered', $probe);
         $extended = self::parse($probe, $extensions, $state);
         $back = $form === 'inline' ? self::onlyInline($extended) : self::only($extended);
 
         return $back !== null && TreeEquality::equal(self::bare($back), self::bare($node));
+    }
+
+    /**
+     * The caption that the writer puts below the closer of a claimed fence, which its fallback holds.
+     *
+     * @param array<string, mixed> $node
+     * @param array<string, true> $keys
+     */
+    private static function captionLines(array $node, array $keys): string
+    {
+        $fallback = is_array($node['fallback'] ?? null) ? $node['fallback'] : [];
+        $code = count($fallback) === 1 && is_array($fallback[0] ?? null) ? $fallback[0] : [];
+        $caption = $node['caption'] ?? (($code['type'] ?? null) === NodeType::CodeBlock ? $code['caption'] ?? null : null);
+        if ($caption === null) {
+            return '';
+        }
+        $core = ['type' => NodeType::CodeBlock, 'value' => ''];
+        $options = ['linkKeys' => $keys];
+        $bare = rtrim(Writer::writeBlocks([$core], $options), "\n");
+
+        return substr(Writer::writeBlocks([[...$core, 'caption' => $caption]], $options), strlen($bare) + 1);
     }
 
     /**

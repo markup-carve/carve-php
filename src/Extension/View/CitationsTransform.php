@@ -35,7 +35,7 @@ use function is_string;
  *
  * @internal
  */
-final readonly class CitationsTransform implements ScopedViewTransform
+final readonly class CitationsTransform implements ScopedViewTransform, BuildsFallbacks
 {
     private const JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
 
@@ -45,10 +45,19 @@ final readonly class CitationsTransform implements ScopedViewTransform
      * @param string $mode `numbered` or `author-date`.
      * @param array<mixed>|null $bibliography An external CSL-JSON pool (decoded); when given, each use gets an id and
      *   each listed entry back-links to its uses.
+     * @param \MarkupCarve\Carve\Extension\View\CoreFallback $fallback
      */
-    public function __construct(private string $mode, private ?array $bibliography)
+    public function __construct(
+        private string $mode,
+        private ?array $bibliography,
+        CoreFallback $fallback = new CoreFallback(),
+    ) {
+        $this->apparatus = new ViewApparatus($fallback);
+    }
+
+    public function withFallback(CoreFallback $fallback): self
     {
-        $this->apparatus = new ViewApparatus();
+        return new self($this->mode, $this->bibliography, $fallback);
     }
 
     public function transform(Document $view): Document

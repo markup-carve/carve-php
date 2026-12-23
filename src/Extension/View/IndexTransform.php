@@ -34,7 +34,7 @@ use function strlen;
  *
  * @internal
  */
-final readonly class IndexTransform implements ScopedViewTransform
+final readonly class IndexTransform implements ScopedViewTransform, BuildsFallbacks
 {
     /**
      * @var int
@@ -50,10 +50,15 @@ final readonly class IndexTransform implements ScopedViewTransform
 
     private ViewEdit $edit;
 
-    public function __construct(private string $backrefLabel)
+    public function __construct(private string $backrefLabel, CoreFallback $fallback = new CoreFallback())
     {
-        $this->apparatus = new ViewApparatus();
+        $this->apparatus = new ViewApparatus($fallback);
         $this->edit = new ViewEdit();
+    }
+
+    public function withFallback(CoreFallback $fallback): self
+    {
+        return new self($this->backrefLabel, $fallback);
     }
 
     public function transform(Document $view): Document

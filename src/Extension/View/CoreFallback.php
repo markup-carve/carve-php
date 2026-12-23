@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
+use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Node;
@@ -12,12 +14,19 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Extension\SemanticSpan;
+use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Html\AttrValuePolicy;
 use MarkupCarve\Carve\Html\Typed\TypedExtensionView;
 use function in_array;
@@ -30,17 +39,37 @@ use function in_array;
  */
 final readonly class CoreFallback
 {
+    /**
+     * @var list<string>
+     */
+    private array $semanticKeys;
+
     private ChildListRewriter $rewriter;
 
     private TypedExtensionView $extensions;
 
     private ViewEdit $edit;
 
-    public function __construct()
+    /**
+     * @param list<string>|null $semanticKeys The span keys that the render writes as elements, null for all of `SemanticSpan`.
+     * @param bool $stripsStyle Whether the render drops an authored `style`.
+     */
+    public function __construct(?array $semanticKeys = null, private bool $stripsStyle = false)
     {
+        $this->semanticKeys = $semanticKeys ?? array_column(SemanticSpan::KEYS, 0);
         $this->rewriter = new ChildListRewriter($this->lowered(...));
         $this->extensions = new TypedExtensionView([]);
         $this->edit = new ViewEdit();
+    }
+
+    /**
+     * The transform as the render with these options runs it.
+     */
+    public static function inRender(ViewTransform $transform, EngineOptions $options): ViewTransform
+    {
+        return $transform instanceof BuildsFallbacks
+            ? $transform->withFallback(new self(array_column($options->semanticKeys, 0), $options->stripAuthoredStyle))
+            : $transform;
     }
 
     /**
@@ -89,6 +118,7 @@ final readonly class CoreFallback
             array_push($out, ...match (true) {
                 $item instanceof InlineExtension => $this->inline($item),
                 $item instanceof BlockExtension => $this->block($item),
+                $item instanceof ListNode => [$this->list($item)],
                 default => [$item],
             });
         }
@@ -160,8 +190,7 @@ final readonly class CoreFallback
 
     /**
      * C2-H-075: a span reads a semantic key such as `abbr` as an element. The key is case-sensitive and an HTML attribute
-     * name is not, so the uppercase key stays the attribute it is on an extension. A transform does not see the options,
-     * so this covers the keys of `SemanticSpan`, which hold the default ones.
+     * name is not, so the uppercase key stays the attribute it is on an extension.
      *
      * @param array{0: string, 1: string} $pair
      *
@@ -169,9 +198,7 @@ final readonly class CoreFallback
      */
     private function plainPair(array $pair): array
     {
-        $semantic = in_array($pair[0], array_column(SemanticSpan::KEYS, 0), true);
-
-        return $semantic ? [strtoupper($pair[0]), $pair[1]] : $pair;
+        return in_array($pair[0], $this->semanticKeys, true) ? [strtoupper($pair[0]), $pair[1]] : $pair;
     }
 
     /**
@@ -189,14 +216,86 @@ final readonly class CoreFallback
         }
         $content = $this->lowered($this->edit->nodes($node->fallback));
         if ($node->lang === null && $node->dir === null && !$this->isWritten($node->attrs)) {
-            return $content;
+            return $this->reporting($content, $node->attrs);
         }
 
         return [new Div($this->edit->blocks($content), attrs: $node->attrs, pos: $node->pos, dir: $node->dir, lang: $node->lang)];
     }
 
     /**
-     * An event handler, which the renderer drops, leaves no div behind. A reserved key does, because the renderer reports it.
+     * C2-H-034, C2-H-035: the paragraph that an extension leaves at the start of an item keeps its `<p>` only in a loose
+     * list. Beside an authored paragraph, which stays bare, the list stays tight.
+     */
+    private function list(ListNode $node): ListNode
+    {
+        $lowers = false;
+        foreach ($node->children as $item) {
+            $lead = $item instanceof ListItem ? $this->lead($item->children) : null;
+            if ($lead instanceof Paragraph || $lead instanceof IncludeNode) {
+                return $node;
+            }
+            $lowers = $lowers || ($lead instanceof BlockExtension && $this->leavesParagraph($lead));
+        }
+
+        return $lowers ? $node->withSpacing(ListSpacing::Loose) : $node;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function lead(array $nodes): BlockContent|Node|null
+    {
+        foreach ($nodes as $node) {
+            if (!$node instanceof Comment) {
+                return $node;
+            }
+        }
+
+        return null;
+    }
+
+    private function leavesParagraph(BlockExtension $node): bool
+    {
+        do {
+            if ($node->lang !== null || $node->dir !== null || $this->isWritten($node->attrs)) {
+                return false;
+            }
+            $node = $this->lead($node->fallback);
+        } while ($node instanceof BlockExtension);
+
+        return $node instanceof Paragraph;
+    }
+
+    /**
+     * C2-H-116: the renderer reports a reserved key that it drops, so the first block without attributes takes such keys.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node> $content
+     * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function reporting(array $content, ?Attributes $attrs): array
+    {
+        $policy = new AttrValuePolicy();
+        $reserved = array_values(array_filter($attrs->keyValues ?? [], static function (array $pair) use ($policy): bool {
+            $name = strtolower($pair[0]);
+
+            return $policy->omitsName($name) && !$policy->blockedName($name);
+        }));
+        $out = [];
+        foreach ($content as $block) {
+            if ($reserved !== [] && $block instanceof Attributed && $block->attributes() === null) {
+                $block = $block->withAttrs(new Attributes(keyValues: $reserved));
+                $reserved = [];
+            }
+            $out[] = $block;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Whether the renderer writes one of the attributes. A div without any is not what the extension node renders to.
      */
     private function isWritten(?Attributes $attrs): bool
     {
@@ -208,7 +307,8 @@ final readonly class CoreFallback
         }
         $policy = new AttrValuePolicy();
         foreach ($attrs->keyValues ?? [] as [$key]) {
-            if (!$policy->blockedName(strtolower($key))) {
+            $name = strtolower($key);
+            if (!$policy->omitsName($name) && !($name === 'style' && $this->stripsStyle)) {
                 return true;
             }
         }
