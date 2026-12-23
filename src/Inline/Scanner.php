@@ -295,6 +295,8 @@ final class Scanner
      */
     public array $imageOpeners = [];
 
+    private ?int $lastImageClose = null;
+
     /**
      * The closing bracket of every image this scan formed, by the offset of its `!`.
      *

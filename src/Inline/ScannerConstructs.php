@@ -355,6 +355,19 @@ trait ScannerConstructs
             }
         }
 
-        return $this->altPercents->keep($images, $at, $inLabel);
+        return $images !== [] && $at < $this->lastImageClose() && $this->altPercents->keep($images, $at, $inLabel);
+    }
+
+    /**
+     * The last `]` that may close an image, or -1: one with a tail or a label, and any where a shortcut may form.
+     */
+    private function lastImageClose(): int
+    {
+        if ($this->lastImageClose === null) {
+            $ends = $this->ctx->linkKeys === [] ? ['](', ']['] : [']'];
+            $this->lastImageClose = max(-1, ...array_map(fn (string $end): int => (int)(strrpos($this->t, $end) ?: -1), $ends));
+        }
+
+        return $this->lastImageClose;
     }
 }
