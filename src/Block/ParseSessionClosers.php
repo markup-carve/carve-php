@@ -35,6 +35,10 @@ trait ParseSessionClosers
         if ($j < $this->le && $this->source[$j] === "\t") {
             $this->skipWs($j, $c);
         }
+        if ($this->virtual && $j >= $this->le) {
+            // C2-B-252: a blank region line is the prefix without trailing spaces, so the body line is empty.
+            $this->i = $this->le;
+        }
         if ($f->kind === Frame::CODE || $f->kind === Frame::COMMENT_BLOCK) {
             $this->fenceBodyLine($f, $j);
 
