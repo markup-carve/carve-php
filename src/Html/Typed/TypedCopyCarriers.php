@@ -35,12 +35,20 @@ final class TypedCopyCarriers
      */
     private WeakMap $marks;
 
+    /**
+     * The nodes of the changed view that carry something themselves, as the last `follower()` met them.
+     *
+     * @var \WeakMap<object, true>
+     */
+    private WeakMap $kept;
+
     private TypedSnippetCarriers $element;
 
     public function __construct()
     {
         $this->holders = new WeakMap();
         $this->marks = new WeakMap();
+        $this->kept = new WeakMap();
         $this->element = new TypedSnippetCarriers([]);
     }
 
@@ -136,11 +144,11 @@ final class TypedCopyCarriers
     /**
      * A transform's `with...()` copy of a copy's element keeps its position object, and with it the carriers, as the
      * engine's node map keeps the layout of the node a copy shares its position with (C2-X-054). The closure takes each
-     * node of a changed view; null where no element has a position.
+     * node of a changed view.
      *
-     * @return (\Closure(object): void)|null
+     * @return \Closure(object): void
      */
-    public function follower(): ?Closure
+    public function follower(): Closure
     {
         /** @var \WeakMap<\MarkupCarve\Carve\Ast\Value\Position, array<class-string, string>> $held */
         $held = new WeakMap();
@@ -150,13 +158,17 @@ final class TypedCopyCarriers
                 $held[$pos] = [$node::class => $carriers] + ($held[$pos] ?? []);
             }
         }
-        if (count($held) === 0) {
-            return null;
-        }
         $holders = $this->holders;
+        $marks = $this->marks;
+        $kept = $this->kept = new WeakMap();
+        $placed = count($held) > 0;
 
-        return function (object $node) use ($held, $holders): void {
-            $pos = isset($holders[$node]) ? null : $this->positionOf($node);
+        return function (object $node) use ($held, $placed, $holders, $marks, $kept): void {
+            $holds = isset($holders[$node]);
+            if ($holds || isset($marks[$node])) {
+                $kept[$node] = true;
+            }
+            $pos = $holds || !$placed ? null : $this->positionOf($node);
             $carriers = $pos === null ? null : $held[$pos][$node::class] ?? null;
             if ($carriers !== null) {
                 $holders[$node] = $carriers;
@@ -165,18 +177,18 @@ final class TypedCopyCarriers
     }
 
     /**
-     * A copy made without a position, as one of a claimed extension is, is followed by its place: the node a transform
-     * put there carries what the node before it did. A host's transform may put a node of its own there, so under
-     * `$host` only a node whose content alone changed is followed.
+     * A copy made without a position, as one of a claimed extension is, is followed by its place. A carrier on foreign
+     * content loses that content on import, so only a node the view no longer holds is followed, to a node with the
+     * same fields and kinds of children. The visitor of `follower()` has to have seen the changed view.
      */
-    public function follow(Node $view, Node $changed, bool $host): void
+    public function follow(Node $view, Node $changed): void
     {
         $keys = new DiffNodeKeys();
         foreach ((new ChangedNodes($view, $changed))->pairs() as $from => $to) {
-            if (isset($this->holders[$to]) || $this->positionOf($from) !== null) {
+            if ((!isset($this->holders[$from]) && !isset($this->marks[$from])) || $this->positionOf($from) !== null) {
                 continue;
             }
-            if (!$host || $keys->sameBesideChildren($from, $to)) {
+            if (!isset($this->kept[$from]) && !isset($this->holders[$to]) && $keys->sameButContent($from, $to)) {
                 $this->carry($from, $to);
             }
         }

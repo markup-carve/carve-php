@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Snippet;
 
-use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\ChildListRewriter;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Extension\DefaultAttributes;
-use MarkupCarve\Carve\Extension\Transforms;
+use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Html\DiffRenderer;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
@@ -123,14 +125,30 @@ final class SnippetInClaimedExtension7741Test extends TestCase
         self::assertStringContainsString('<p>' . $html . '</p>', Carve::render($tree, $options));
     }
 
-    public function testABuiltInTransformKeepsTheCarrierOfTheNodeItEdits(): void
+    /**
+     * An import replaces the content of a carrier with the use, so a carrier on other content loses it.
+     */
+    public function testNoCarrierMovesToOtherContent(): void
     {
-        $source = '{$s}: *API*' . "\n\n" . 'See {{ $s }}.';
-        $bundle = Transforms::defaultAttributes(new DefaultAttributes(NodeType::Strong, new Attributes(classes: ['d'])));
+        $bundle = Navigation::linkPolicy(deniedDomains: ['bad.org'], rel: ['nofollow']);
+        $source = '{$x}: [hello](https://bad.org)' . "\n\n" . 'See {{ $x }}<https://ok.org>.';
         self::assertStringEndsWith(
-            '<p>See <strong class="d" data-carve-snippet="1:inline:$s">API</strong>.</p>',
-            Carve::renderWithDocumentTransforms($source, $bundle->transforms(), new Options(roundtrip: true))->html,
+            '<p>See hello<a href="https://ok.org" rel="nofollow">https://ok.org</a>.</p>',
+            Carve::render($source, new Options(extensions: [$bundle], roundtrip: true)),
         );
+    }
+
+    public function testAWrapperOfACopyGetsNoCarrier(): void
+    {
+        $wrap = new DocumentTransform('wrap', static fn (Document $view): Document => (
+            new ChildListRewriter(static fn (array $nodes): array => array_map(
+                static fn (Node $node): Node => $node instanceof Span ? new Span([new Span([$node])]) : $node,
+                $nodes,
+            ), enter: static fn (Node $node): bool => !$node instanceof Span)
+        )->document($view));
+        $source = '{$s}: [API]{}' . "\n\n" . 'See {{ $s }}.';
+        $html = Carve::renderWithDocumentTransforms($source, [$wrap], new Options(roundtrip: true))->html;
+        self::assertStringEndsWith('<p>See <span><span><span data-carve-snippet="1:inline:$s">API</span></span></span>.</p>', $html);
     }
 
     /**

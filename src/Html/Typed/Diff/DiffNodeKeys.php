@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html\Typed\Diff;
 use BackedEnum;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Generated\Tables;
@@ -84,6 +85,19 @@ final class DiffNodeKeys
     public function sameBesideChildren(Node $a, Node $b): bool
     {
         return $this->nodeText($a, true, false) === $this->nodeText($b, true, false);
+    }
+
+    /**
+     * Whether two nodes differ below their children at most, whose kinds agree.
+     */
+    public function sameButContent(Node $a, Node $b): bool
+    {
+        $kinds = static fn (Node $node): array => array_map(
+            static fn (Node $child): string => $child::class,
+            (new NodeWalker($node))->children($node),
+        );
+
+        return $a::class === $b::class && $this->sameBesideChildren($a, $b) && $kinds($a) === $kinds($b);
     }
 
     private function key(Node $node, bool $deep): string

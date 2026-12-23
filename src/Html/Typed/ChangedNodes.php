@@ -34,10 +34,45 @@ final readonly class ChangedNodes
 
             yield $from => $to;
 
-            foreach ($this->gaps($old->children($from), $new->children($to)) as [$removed, $added]) {
+            $before = $old->children($from);
+            $after = $new->children($to);
+            $aligned = $this->aligned($before, $after);
+            if ($aligned !== null) {
+                array_push($stack, ...$aligned);
+
+                continue;
+            }
+            foreach ($this->gaps($before, $after) as [$removed, $added]) {
                 array_push($stack, ...$this->paired($removed, $added));
             }
         }
+    }
+
+    /**
+     * The changed children of two lists of the same kinds, or null for other lists.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node> $from
+     * @param list<\MarkupCarve\Carve\Ast\Node> $to
+     *
+     * @return list<array{\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node}>|null
+     */
+    private function aligned(array $from, array $to): ?array
+    {
+        if (count($from) !== count($to)) {
+            return null;
+        }
+        $pairs = [];
+        foreach ($from as $at => $node) {
+            if ($node === $to[$at]) {
+                continue;
+            }
+            if ($node::class !== $to[$at]::class) {
+                return null;
+            }
+            $pairs[] = [$node, $to[$at]];
+        }
+
+        return $pairs;
     }
 
     /**
