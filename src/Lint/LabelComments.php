@@ -8,8 +8,8 @@ use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Table;
-use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Block\ContentLines;
 
 /**
  * C2-I-077: a line comment that starts inside a reference label. The rule asks whether the brackets before the comment
@@ -47,13 +47,6 @@ final class LabelComments
     ];
 
     /**
-     * The nodes that hold only the lines indented past their marker (C2-B-234).
-     *
-     * @var list<string>
-     */
-    private const INDENTED = ['heading', 'caption', 'definition_term'];
-
-    /**
      * @var list<string>
      */
     public const NODES = [...self::CLOSED, ...self::CARETS, ...self::CONTENT];
@@ -80,13 +73,6 @@ final class LabelComments
     private ?LabelScan $scan = null;
 
     /**
-     * Where the first text of each line of the current content starts, read for its first comment that needs it.
-     *
-     * @var array<int, int>|null
-     */
-    private ?array $textStarts = null;
-
-    /**
      * Whether the current content is a table cell that continues on another row; such a cell has no position.
      */
     private bool $split = false;
@@ -94,26 +80,16 @@ final class LabelComments
     private int $tableEnd = 0;
 
     /**
-     * The last heading, caption or term, and where it ends.
-     */
-    private ?Node $indented = null;
-
-    private int $indentedEnd = 0;
-
-    /**
-     * The marker of that node, read for its first comment on a later line.
-     */
-    private ?LabelIndent $indent = null;
-
-    /**
      * @param string $source
      * @param array<\MarkupCarve\Carve\Lint\Line> $lines
      * @param string|null $definitions The source of the `PercentDefinitions`.
+     * @param \MarkupCarve\Carve\Block\ContentLines $contentLines
      */
     public function __construct(
         private readonly string $source,
         private readonly array $lines,
         private readonly ?string $definitions,
+        private readonly ContentLines $contentLines,
     ) {
         if (!str_contains($source, '%%') || !str_contains($source, '[')) {
             return;
@@ -162,7 +138,6 @@ final class LabelComments
     {
         $this->closed = [];
         $this->scan = null;
-        $this->textStarts = null;
         $this->content = $node;
         $this->split = $pos === null;
         if ($pos === null) {
@@ -172,11 +147,6 @@ final class LabelComments
         $this->contentEnd = $pos->endOffset;
         if ($node instanceof Table) {
             $this->tableEnd = $pos->endOffset;
-        }
-        if (in_array($node->type()->value, self::INDENTED, true)) {
-            $this->indented = $node;
-            $this->indentedEnd = $pos->endOffset;
-            $this->indent = null;
         }
     }
 
@@ -188,8 +158,7 @@ final class LabelComments
             return false;
         }
         $lineStart = $this->lines[$comment->startLine - 1]->start ?? 0;
-        $ends = $start < $this->indentedEnd ? $this->endsIndented($lineStart, $start) : false;
-        if ($ends === true) {
+        if ($this->contentLines->endsLabel((int)strpos($this->source, '%%', $start))) {
             return false;
         }
         $split = $this->split && $start < $this->tableEnd;
@@ -204,12 +173,10 @@ final class LabelComments
                 $this->contentEnd,
                 $this->content,
                 definitions: $this->definitions,
+                lines: $this->contentLines->around($start),
             );
 
-            // Text before the comment on its line shows that the block holds the line.
-            $stays = $ends === false || $this->followsText($this->content, $comment);
-
-            return $this->scan->interrupts($start, $comment->endOffset, $stays);
+            return $this->scan->interrupts($start, $comment->endOffset);
         }
         // Content without a node of its own, or one part of a split cell: only what stands on the line.
         $nodes = $this->closed[$comment->endLine] ?? [];
@@ -221,46 +188,6 @@ final class LabelComments
         ));
 
         return (new LabelScan($this->source, $from, $comment->endOffset, null, $before))->interrupts($start, $comment->endOffset);
-    }
-
-    /**
-     * Whether the comment on a line would, as text, end the heading, caption or term before it, or null where that is not
-     * known.
-     */
-    private function endsIndented(int $lineStart, int $start): ?bool
-    {
-        $first = $this->indented === null ? null : (Support::kids($this->indented)[0] ?? null);
-        $text = $first === null ? null : Support::bounds($first)[0] ?? null;
-        if ($text === null || $lineStart <= $text) {
-            return false;
-        }
-        $this->indent ??= new LabelIndent($this->source, $text);
-
-        return $this->indent->endsAt($lineStart, $start);
-    }
-
-    /**
-     * Whether a text of the content stands before a comment on its line.
-     */
-    private function followsText(Node $content, Position $comment): bool
-    {
-        if ($this->textStarts === null) {
-            $this->textStarts = [];
-            $this->collectTexts($content);
-        }
-
-        return ($this->textStarts[$comment->startLine] ?? PHP_INT_MAX) < $comment->startOffset;
-    }
-
-    private function collectTexts(Node $node): void
-    {
-        foreach (Support::kids($node) as $child) {
-            $pos = $child instanceof Text ? Support::pos($child) : null;
-            if ($pos !== null) {
-                $this->textStarts[$pos->startLine] ??= $pos->startOffset;
-            }
-            $this->collectTexts($child);
-        }
     }
 
     /**

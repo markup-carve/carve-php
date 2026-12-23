@@ -288,6 +288,9 @@ trait ParseSessionClosers
         }
         $this->leaf = null;
         $kind = $leaf->kind;
+        if ($kind === Frame::PARAGRAPH || isset(self::LABELS[$kind])) {
+            $this->contentLines?->add($leaf->spans);
+        }
         if ($kind === Frame::PARAGRAPH) {
             $leaf->role = $this->role($leaf);
         } elseif (($kind === Frame::CODE || $kind === Frame::COMMENT_BLOCK || $kind === Frame::LINE_BLOCK) && !$leaf->closed) {

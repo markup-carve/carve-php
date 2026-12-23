@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Utf8;
 use function count;
 
 /**
@@ -167,25 +166,6 @@ trait ParseSessionContainers
             }
             $j++;
         }
-    }
-
-    /**
-     * C2-B-003, C2-B-218: the columns from `$from` to `$to`, one per code point or replaced ill-formed sequence.
-     *
-     * @param string $s
-     * @param int $from
-     * @param int $to
-     *
-     * @return int
-     */
-    private static function width(string $s, int $from, int $to): int
-    {
-        $width = 0;
-        for ($at = $from; $at < $to; $width++) {
-            $at += Utf8::unitLength($s, $at);
-        }
-
-        return $width;
     }
 
     /**
@@ -360,11 +340,8 @@ trait ParseSessionContainers
 
             return true;
         }
-        // C2-B-234: a heading, a caption and a term continue only on owned lines indented past their marker.
-        if ($kind === Frame::HEADING || $kind === Frame::TERM || $kind === Frame::CAPTION) {
-            // A term's frame is its description list, which ownership skips.
-            $home = $kind === Frame::TERM ? $top - 1 : $top;
-            if ($owner !== $home || $c - $this->base <= $leaf->markerCol || $this->interrupts($leaf, $owner, $j, $c)) {
+        if (isset(self::LABELS[$kind])) {
+            if (!$this->holdsLine($leaf, $owner, $c) || $this->interrupts($leaf, $owner, $j, $c)) {
                 return false;
             }
             $this->append($leaf, $j);
@@ -380,6 +357,17 @@ trait ParseSessionContainers
         }
 
         return false;
+    }
+
+    /**
+     * C2-B-234: a heading, a caption and a term hold only owned lines indented past their marker.
+     */
+    private function holdsLine(Frame $label, int $owner, int $c): bool
+    {
+        $top = count($this->stack) - 1;
+
+        // A term's frame is its description list, which ownership skips.
+        return $owner === ($label->kind === Frame::TERM ? $top - 1 : $top) && $c - $this->base > $label->markerCol;
     }
 
     /**

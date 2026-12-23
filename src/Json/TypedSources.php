@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Block\ContentLines;
 use MarkupCarve\Carve\Block\JoinedText;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Engine;
@@ -53,6 +54,7 @@ final class TypedSources
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines See ParseOrigin.
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes See ParseOrigin.
      * @param \MarkupCarve\Carve\Block\JoinedText|null $joinedText See ParseOrigin.
+     * @param \MarkupCarve\Carve\Block\ContentLines|null $contentLines See ParseOrigin.
      */
     public static function remember(
         Document $doc,
@@ -65,6 +67,7 @@ final class TypedSources
         ?OwnLines $ownLines = null,
         ?array $quotes = null,
         ?JoinedText $joinedText = null,
+        ?ContentLines $contentLines = null,
     ): void {
         self::$sources ??= new WeakMap();
         self::$sources[$doc] = new ParseOrigin(
@@ -77,6 +80,7 @@ final class TypedSources
             $ownLines,
             $quotes,
             $joinedText,
+            $contentLines,
         );
     }
 

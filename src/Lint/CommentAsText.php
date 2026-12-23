@@ -44,6 +44,11 @@ final class CommentAsText
     private const BYTES = 4096;
 
     /**
+     * @var string
+     */
+    private const OPENER = 'x ';
+
+    /**
      * The parses for the comments before the first note.
      */
     private int $parses = 0;
@@ -54,11 +59,6 @@ final class CommentAsText
     private int $noteParses = 0;
 
     private readonly string $source;
-
-    /**
-     * Where the content starts in the source that is parsed.
-     */
-    private readonly int $contentStart;
 
     private readonly int $firstNote;
 
@@ -85,32 +85,15 @@ final class CommentAsText
 
     /**
      * @param string $document
-     * @param int $from Where the content starts.
-     * @param int $to
+     * @param array<int> $lines The start and the end of each line of the content.
      * @param \MarkupCarve\Carve\Ast\Node $content
      * @param string|null $definitions The source of the `PercentDefinitions`.
      */
-    public function __construct(string $document, int $from, int $to, private readonly Node $content, ?string $definitions)
+    public function __construct(string $document, array $lines, private readonly Node $content, ?string $definitions)
     {
-        // The letter keeps a cell from starting a block. Other content is parsed with the marks before its first line, as
-        // the later lines have theirs.
         $inCell = $content instanceof TableCell || $content instanceof CellParagraph;
-        $before = $inCell ? 'x ' : '';
-        $feed = $inCell || $from === 0 ? false : strrpos($document, "\n", $from - 1 - strlen($document));
-        $start = $inCell ? $from : ($feed === false ? 0 : $feed + 1);
-        $source = $to - $start > self::LONGEST ? '' : $before . rtrim(substr($document, $start, $to - $start), ' ');
-        $contentStart = $inCell ? 0 : $from - $start;
-        // A caption needs the block above it, so its caret becomes a letter and it is parsed as a paragraph.
-        if ($source !== '' && preg_match('/\^[ \t]+\z/', substr($source, 0, $contentStart), $caret, PREG_OFFSET_CAPTURE) === 1) {
-            $contentStart = $caret[0][1];
-            $source[$contentStart] = 'x';
-        }
-        // A description needs the term above it, so its mark becomes the one of a list item.
-        $marks = preg_replace('/(?<![^ \t]):(?=[ \t])/', '-', substr($source, 0, $contentStart)) ?? '';
-        $source = $marks . substr($source, $contentStart);
-        $this->source = $source;
-        $this->contentStart = $contentStart;
-        $this->shift = $start - strlen($before);
+        $this->source = $this->paragraph($document, $lines);
+        $this->shift = $lines[0] - strlen(self::OPENER);
         $this->ends = new LabelEnds($this->source);
         $note = strpos($this->source, '^[');
         $this->firstNote = $note === false ? PHP_INT_MAX : $note;
@@ -119,6 +102,31 @@ final class CommentAsText
         $this->letter = strtr('xqzjkvwybfghmpucldrnsioate', array_fill_keys(str_split(strtolower($this->behind)), ''))[0] ?? '';
         $this->allowed = $this->source !== '' && $this->letter !== '' && !($needsDefinitions && !$this->readsKeys($inCell, $definitions));
         $this->notesFit = $this->allowed && $this->fits($this->commentsBehindNote());
+    }
+
+    /**
+     * The content as one paragraph, with each byte as far from the start as in the document: the opener keeps the content
+     * from starting a block, and spaces stand for the prefixes of the later lines.
+     *
+     * @param string $document
+     * @param array<int> $lines
+     */
+    private function paragraph(string $document, array $lines): string
+    {
+        $from = $lines[0];
+        $length = $lines[count($lines) - 1] - $from;
+        if ($length > self::LONGEST) {
+            return '';
+        }
+        $source = substr($document, $from, $lines[1] - $from);
+        for ($at = 2, $count = count($lines); $at < $count; $at += 2) {
+            $between = substr($document, $lines[$at - 1], $lines[$at] - $lines[$at - 1]);
+            $feed = strrpos($between, "\n");
+            $source .= str_pad($feed === false ? '' : substr($between, 0, $feed + 1), strlen($between))
+                . substr($document, $lines[$at], $lines[$at + 1] - $lines[$at]);
+        }
+
+        return self::OPENER . rtrim($source, ' ');
     }
 
     /**
@@ -220,11 +228,11 @@ final class CommentAsText
     {
         foreach (Support::kids($node) as $child) {
             [$start, $end] = Support::bounds($child) ?? [PHP_INT_MAX, 0];
-            if ($start > $this->contentStart || $end < strlen($this->source)) {
+            if ($start > 0 || $end < strlen($this->source)) {
                 continue;
             }
 
-            return $start === $this->contentStart && in_array($child->type()->value, LabelComments::CONTENT, true)
+            return in_array($child->type()->value, LabelComments::CONTENT, true)
                 ? $child : $this->content($child);
         }
 

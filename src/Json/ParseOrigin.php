@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use MarkupCarve\Carve\Block\ContentLines;
 use MarkupCarve\Carve\Block\JoinedText;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Option\HeadingIds;
@@ -31,6 +32,7 @@ final readonly class ParseOrigin
      *   resolved with, those of the render it was parsed for.
      * @param \MarkupCarve\Carve\Block\JoinedText|null $joinedText The pieces of the joined table texts of a parse with
      *   positions.
+     * @param \MarkupCarve\Carve\Block\ContentLines|null $contentLines The lines of the contents of a parse with positions.
      */
     public function __construct(
         public ?string $source,
@@ -42,6 +44,7 @@ final readonly class ParseOrigin
         public ?OwnLines $ownLines = null,
         public ?array $quotes = null,
         public ?JoinedText $joinedText = null,
+        public ?ContentLines $contentLines = null,
     ) {
     }
 }

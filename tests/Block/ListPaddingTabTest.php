@@ -44,6 +44,31 @@ final class ListPaddingTabTest extends TestCase
         self::assertStringContainsString("a\nb</h1>", Carve::render("- \t= a\n     b"));
     }
 
+    public function testTabInAMarkerCountsToItsTabStop(): void
+    {
+        $item = "-{title=\"a\tb\"} = x\n" . str_repeat(' ', 16);
+        self::assertStringContainsString("<h1 id=\"x\">x</h1>\n    <p>y</p>", Carve::render($item . 'y'));
+        self::assertStringContainsString("x\ny</h1>", Carve::render($item . ' y'));
+        self::assertStringContainsString("x</h1>\n      <p>y", Carve::render("a[^ab\tc]\n\n[^ab\tc]: = x\n" . str_repeat(' ', 12) . 'y'));
+        self::assertStringContainsString("x\ny</h1>", Carve::render("a[^ab\tc]\n\n[^ab\tc]: = x\n" . str_repeat(' ', 13) . 'y'));
+    }
+
+    public function testFormatKeepsWhatStandsBehindATabInAMarker(): void
+    {
+        foreach (["%%%\n@y\n  %%%", "```\n@  y\n@```", "= x\n@ y", ":: t\n@: d"] as $block) {
+            $source = "-{title=\"ä\tb\"} " . str_replace('@', str_repeat(' ', 16), $block);
+            self::assertSame(Carve::render($source), Carve::render(Carve::format($source)), $source);
+        }
+    }
+
+    public function testFormatKeepsAQuotedBlockBehindATabInAMarker(): void
+    {
+        foreach (["%%%\n@>   y\n@> %%%", "```\n@>   y\n@> ```", "> ```\n@> >   y\n@> > ```", "- x\n@>\n@>   y"] as $block) {
+            $source = "- -{title=\"ä\t\"} > " . str_replace('@', '    ', $block);
+            self::assertSame(Carve::render($source), Carve::render(Carve::format($source)), $source);
+        }
+    }
+
     public function testFenceBehindATabStripsItsColumn(): void
     {
         self::assertSame("- %%%\n  a\n  %%%\n", Carve::format("- \t%%%\n\ta"));

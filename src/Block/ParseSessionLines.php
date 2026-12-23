@@ -189,7 +189,7 @@ trait ParseSessionLines
             }
         }
         if ($s[$j] === '%' && $this->isCommentLine($j, $le)) {
-            $this->readCommentLine($owner, $forced, $j);
+            $this->readCommentLine($owner, $forced, $j, $c);
 
             return;
         }
@@ -226,7 +226,7 @@ trait ParseSessionLines
         return $s[$j] === '%' && $j + 1 < $le && $s[$j + 1] === '%' && ($j + 2 >= $le || $s[$j + 2] !== '%');
     }
 
-    private function readCommentLine(int $owner, bool $forced, int $j): void
+    private function readCommentLine(int $owner, bool $forced, int $j, int $c): void
     {
         if ($this->regionMarker($j)) {
             if ($this->virtual && $this->regionMarkerEnds($owner)) {
@@ -250,6 +250,10 @@ trait ParseSessionLines
             $this->endRegion($this->ls, $this->le);
 
             return;
+        }
+        $leaf = $this->leaf;
+        if ($leaf !== null && isset(self::LABELS[$leaf->kind]) && !$this->holdsLine($leaf, $owner, $c)) {
+            $this->contentLines?->endLabel($j);
         }
         $this->commentLine($j);
     }

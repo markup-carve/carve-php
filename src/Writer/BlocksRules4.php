@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
+use MarkupCarve\Carve\Utf8;
 
 /**
  * @internal
@@ -114,18 +115,6 @@ trait BlocksRules4
     }
 
     /**
-     * How far the lead of the current line reaches past `prefix`: a task box, a label or attributes on a marker line.
-     *
-     * @param string $prefix
-     *
-     * @return int
-     */
-    private function leadIndent(string $prefix): int
-    {
-        return $this->w->lead === null ? 0 : max(0, strlen($this->w->lead) - $this->w->leadSkip - strlen($prefix));
-    }
-
-    /**
      * C2-B-029: an opener behind a lead strips up to its indent from each line. Where a line starts with whitespace, the
      * lines and the closer stand at the opener's column (C2-W-033); otherwise at the content column (C2-W-024).
      *
@@ -136,7 +125,7 @@ trait BlocksRules4
      */
     private function bodyPrefix(string $prefix, array $lines): string
     {
-        $indent = $this->leadIndent($prefix);
+        $indent = $this->leadColumns($prefix);
         if ($indent === 0) {
             return $prefix;
         }
@@ -490,14 +479,14 @@ trait BlocksRules4
     private function body(AstNode $node, string $path, string $prefix, string $mark, int $width, bool $tight): void
     {
         // C2-B-229: a body opened on the marker line of another body has its content column behind its own marker.
-        $behind = $this->leadIndent($prefix);
+        $behind = $this->leadColumns($prefix);
         $this->w->lead = ($this->w->lead ?? $prefix) . $mark;
         $read = $this->w->read;
         $children = $read->childList($node);
         $first = $children[0] ?? null;
         // A footnote still takes its first description list behind its full marker-line lead.
         if (!$node instanceof ListItem && $first instanceof DefinitionList) {
-            $width = mb_strlen($mark, 'UTF-8');
+            $width = Utf8::columnBehind($mark, 0, strlen($mark), 0);
         }
         $priorOwner = $this->bodyOwner;
         $this->bodyOwner = $node instanceof DefinitionDescription ? 'description' : 'body';

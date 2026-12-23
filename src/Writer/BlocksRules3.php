@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
+use MarkupCarve\Carve\Utf8;
 
 /**
  * @internal
@@ -562,7 +563,7 @@ trait BlocksRules3
             return 0;
         }
 
-        return max(0, mb_strlen($lead, 'UTF-8') - mb_strlen(substr($lead, 0, $this->w->leadSkip), 'UTF-8') - mb_strlen($prefix, 'UTF-8'));
+        return max(0, Utf8::columnBehind($lead, 0, strlen($lead), 0) - $this->w->leadSkip - mb_strlen($prefix, 'UTF-8'));
     }
 
     /**
