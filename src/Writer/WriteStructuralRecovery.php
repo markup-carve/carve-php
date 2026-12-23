@@ -179,11 +179,15 @@ trait WriteStructuralRecovery
     ): WriteResult {
         if ($this->mayOmit || $spliced) {
             $fallbacks = new SplicedFallbacks($this->nodeRead, $tree);
-            $kept = $fallbacks->omitting((new OmittedNodes($this->nodeRead))->in($tree));
+            $omitted = new OmittedNodes($this->nodeRead);
+            $kept = $fallbacks->omitting($omitted->in($tree));
             if ($kept !== null) {
                 $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
 
-                return $fallbacks->restored($this->writeOmitting($kept, $moved, $options, $readsSupplied, $spliced));
+                return $omitted->withSlotLosses(
+                    $tree,
+                    $fallbacks->restored($this->writeOmitting($kept, $moved, $options, $readsSupplied, $spliced)),
+                );
             }
         }
 
