@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\TestCase;
@@ -13,15 +14,10 @@ final class Next2WriterCasesTest extends TestCase
 {
     public function testPinnedWriterCases(): void
     {
-        $spec = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        );
+        $spec = ClauseCaseFiles::read();
         $ids = ['CC-499', 'CC-1041', 'CC-1042', 'CC-1047', 'CC-1184'];
         $seen = [];
-        foreach ($spec['cases'] as $case) {
+        foreach ($spec as $case) {
             if (!in_array($case['id'], $ids, true)) {
                 continue;
             }
@@ -38,14 +34,9 @@ final class Next2WriterCasesTest extends TestCase
      */
     public function testLineEndSpacesOfTextAreNoLoss(): void
     {
-        $spec = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        );
+        $spec = ClauseCaseFiles::read();
         $seen = 0;
-        foreach ($spec['cases'] as $case) {
+        foreach ($spec as $case) {
             if (!in_array('C2-W-151', $case['clauses'], true)) {
                 continue;
             }
@@ -76,13 +67,8 @@ final class Next2WriterCasesTest extends TestCase
 
     public function testDecorativeImageIsAWriterLoss(): void
     {
-        $spec = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        );
-        $case = array_values(array_filter($spec['cases'], static fn (array $entry): bool => $entry['id'] === 'CC-515'))[0];
+        $spec = ClauseCaseFiles::read();
+        $case = array_values(array_filter($spec, static fn (array $entry): bool => $entry['id'] === 'CC-515'))[0];
         try {
             Carve::write(Opts::doc($case['tree']));
             self::fail('CC-515 must refuse a decorative field');

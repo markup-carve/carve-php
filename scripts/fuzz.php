@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use MarkupCarve\Carve\Test\Support\FuzzGenerator;
 use MarkupCarve\Carve\Test\Support\FuzzProperties;
 
@@ -44,12 +45,10 @@ const PHP_FLAGS = [
 function seedInputs(): array
 {
     $inputs = [];
-    foreach (['conformance/examples.json' => 'examples', 'conformance/clause-cases.json' => 'cases'] as $file => $key) {
-        $data = json_decode((string)file_get_contents(dirname(__DIR__) . '/spec/' . $file), true, 4096);
-        foreach ($data[$key] ?? [] as $row) {
-            if (is_string($row['input'] ?? null)) {
-                $inputs[] = $row['input'];
-            }
+    $examples = json_decode((string)file_get_contents(dirname(__DIR__) . '/spec/conformance/examples.json'), true, 4096);
+    foreach ([...$examples['examples'] ?? [], ...ClauseCaseFiles::read()] as $row) {
+        if (is_string($row['input'] ?? null)) {
+            $inputs[] = $row['input'];
         }
     }
 

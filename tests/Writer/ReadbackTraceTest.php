@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\ReadbackRound;
 use MarkupCarve\Carve\Writer\RepairAlignment;
@@ -121,12 +122,7 @@ final class ReadbackTraceTest extends TestCase
 
     public function testRepairGroupKeepsLaterLiteralTableSpanMark(): void
     {
-        $cases = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        )['cases'];
+        $cases = ClauseCaseFiles::read();
         foreach ($cases as $case) {
             if (($case['id'] ?? '') !== 'CC-1568') {
                 continue;
@@ -209,12 +205,7 @@ final class ReadbackTraceTest extends TestCase
 
     public function testOrderedRoundsKeepThePinnedNestedSuperscriptBytes(): void
     {
-        $cases = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        )['cases'];
+        $cases = ClauseCaseFiles::read();
         foreach ($cases as $case) {
             if (($case['id'] ?? '') !== 'CC-1568') {
                 continue;
@@ -231,12 +222,7 @@ final class ReadbackTraceTest extends TestCase
 
     public function testReadbackUsesTheActiveExtensionSet(): void
     {
-        $cases = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        )['cases'];
+        $cases = ClauseCaseFiles::read();
         foreach ($cases as $case) {
             if (($case['id'] ?? '') !== 'CC-1568') {
                 continue;
@@ -295,12 +281,7 @@ final class ReadbackTraceTest extends TestCase
 
     public static function cases(): iterable
     {
-        $cases = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        )['cases'];
+        $cases = ClauseCaseFiles::read();
         foreach ($cases as $case) {
             if (($case['id'] ?? '') === 'CC-1566') {
                 yield 'CC-1566' => [$case['input'], 1];

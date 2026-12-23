@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Json;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -26,9 +27,9 @@ class TypedTreeArrayFormTest extends TestCase
 
     public function testEveryClauseInputMatchesTheJsonText(): void
     {
-        $cases = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json'), true, 4096);
+        $cases = ClauseCaseFiles::read();
         $compared = 0;
-        foreach ($cases['cases'] as $case) {
+        foreach ($cases as $case) {
             $source = $case['input'] ?? null;
             if (!is_string($source)) {
                 continue;

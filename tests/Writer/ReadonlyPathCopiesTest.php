@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use MarkupCarve\Carve\Test\Support\CopyResults;
 use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Writer\FlatSlots;
@@ -28,9 +29,9 @@ final class ReadonlyPathCopiesTest extends TestCase
      */
     public static function trees(): array
     {
-        $cases = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json'), true, 4096);
+        $cases = ClauseCaseFiles::read();
         $trees = [];
-        foreach (is_array($cases) && is_array($cases['cases'] ?? null) ? $cases['cases'] : [] as $case) {
+        foreach ($cases as $case) {
             $json = is_array($case) && is_array($case['tree'] ?? null) ? (string)json_encode($case['tree']) : null;
             if ($json !== null && is_string($case['id'] ?? null) && self::decoded($json) !== null) {
                 $trees[$case['id']] = [$json];

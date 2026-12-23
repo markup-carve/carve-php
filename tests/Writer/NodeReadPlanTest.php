@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use MarkupCarve\Carve\Test\Support\NodeReads;
 use MarkupCarve\Carve\Writer\NodeRead;
 use PHPUnit\Framework\TestCase;
@@ -37,12 +38,12 @@ final class NodeReadPlanTest extends TestCase
 
     public function testClauseCasesReadAsTheFormerArrayForm(): void
     {
-        $data = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json'), true, 4096);
+        $data = ClauseCaseFiles::read();
         $recorded = NodeReads::recorded('planCases');
         $this->assertIsArray($data);
         $this->assertIsArray($recorded);
         $documents = 0;
-        foreach (is_array($data['cases'] ?? null) ? $data['cases'] : [] as $case) {
+        foreach ($data as $case) {
             if (is_array($case) && is_string($case['input'] ?? null) && is_string($case['id'] ?? null)) {
                 $reads = NodeReads::plan(new NodeRead(), Carve::parse($case['input']));
                 $this->assertSame($recorded[$case['id']] ?? null, md5((string)json_encode($reads)), $case['id']);

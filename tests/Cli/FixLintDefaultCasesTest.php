@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Cli;
 
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use MarkupCarve\Carve\Test\Support\Held;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -16,18 +17,13 @@ final class FixLintDefaultCasesTest extends TestCase
      */
     public static function cases(): array
     {
-        $spec = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        );
+        $spec = ClauseCaseFiles::read();
         $ids = ['CC-1352', 'CC-1354'];
         for ($n = 1926; $n <= 1951; $n++) {
             $ids[] = 'CC-' . $n;
         }
         $cases = [];
-        foreach ($spec['cases'] as $case) {
+        foreach ($spec as $case) {
             if (in_array($case['id'] ?? null, $ids, true)) {
                 $cases[$case['id']] = [$case];
             }

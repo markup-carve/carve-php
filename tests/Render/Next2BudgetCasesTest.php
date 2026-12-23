@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -12,13 +13,8 @@ final class Next2BudgetCasesTest extends TestCase
 {
     public function testBudgetDiagnosticCarriesItsAllowance(): void
     {
-        $spec = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        );
-        foreach ($spec['cases'] as $case) {
+        $spec = ClauseCaseFiles::read();
+        foreach ($spec as $case) {
             if (!in_array($case['id'], ['CC-590', 'CC-661'], true)) {
                 continue;
             }

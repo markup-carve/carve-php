@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Cli;
 
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -18,15 +19,10 @@ final class ImportNearestSourceCasesTest extends TestCase
      */
     public static function cases(): array
     {
-        $spec = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        );
+        $spec = ClauseCaseFiles::read();
         $ids = ['CC-2251', 'CC-2957', 'CC-3340', 'CC-2670', 'CC-2671'];
         $cases = [];
-        foreach ($spec['cases'] as $case) {
+        foreach ($spec as $case) {
             if (in_array($case['id'], $ids, true)) {
                 $cases[$case['id']] = [$case];
             }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -20,15 +21,10 @@ final class PipeTableHeadCountTest extends TestCase
      */
     public static function clauseCases(): array
     {
-        $data = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        );
+        $data = ClauseCaseFiles::read();
         $ids = ['CC-2070', 'CC-2242', 'CC-2249', 'CC-2468', 'CC-2469', 'CC-2470', 'CC-2471', 'CC-2472', 'CC-2473', 'CC-2474'];
         $cases = [];
-        foreach ($data['cases'] as $case) {
+        foreach ($data as $case) {
             if (in_array($case['id'], $ids, true)) {
                 $cases[$case['id']] = [$case['input'], $case['expected']['carve']];
             }
