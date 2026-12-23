@@ -13,6 +13,11 @@ use RuntimeException;
 final class ClauseCaseFiles
 {
     /**
+     * @var list<array<string, mixed>>|null
+     */
+    private static ?array $pinned = null;
+
+    /**
      * Every clause case, by the number of its id where the cases are split over files.
      *
      * @param string|null $directory The pinned corpus by default.
@@ -21,12 +26,29 @@ final class ClauseCaseFiles
      */
     public static function read(?string $directory = null): array
     {
-        $directory ??= dirname(__DIR__, 2) . '/spec/conformance';
-        if (!is_dir($directory . '/clause-cases')) {
+        return $directory === null
+            ? self::$pinned ??= self::load(dirname(__DIR__, 2) . '/spec/conformance')
+            : self::load($directory);
+    }
+
+    /**
+     * @param string $directory
+     *
+     * @throws \RuntimeException
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function load(string $directory): array
+    {
+        $split = $directory . '/clause-cases';
+        if (!is_dir($split)) {
             return self::cases($directory . '/clause-cases.json');
         }
-        $files = glob($directory . '/clause-cases/*.json') ?: [];
-        $cases = array_merge(...array_map(self::cases(...), $files));
+        $names = array_filter(scandir($split) ?: [], static fn (string $name): bool => str_ends_with($name, '.json'));
+        if ($names === []) {
+            throw new RuntimeException('No clause case files: ' . $split);
+        }
+        $cases = array_merge(...array_map(static fn (string $name): array => self::cases($split . '/' . $name), array_values($names)));
         usort($cases, static fn (array $a, array $b): int => (int)substr($a['id'], 3) <=> (int)substr($b['id'], 3));
 
         return $cases;
