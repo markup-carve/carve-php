@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension\View;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Directive;
@@ -98,7 +99,7 @@ final readonly class ViewApparatus
         return new BlockExtension(
             [],
             $name,
-            $this->coreBlocks([$authored]),
+            (new CoreFallback())->of($this->edit->copies([$authored]), BlockContent::class),
             '1',
             slots: new NodeSlots(['body' => $body]),
             pos: $authored->pos,

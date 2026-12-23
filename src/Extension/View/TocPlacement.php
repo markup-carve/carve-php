@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
@@ -170,7 +171,7 @@ final readonly class TocPlacement implements ViewTransform
         }
         array_push($fallback, ...$fallbackBody);
         // Both the registered renderer and the renderer-free fallback read the same bounded list; a render walks the
-        // slots or the fallback, never both, so they share it.
+        // slots or the fallback, never both, so they share what holds no extension node.
         $slots = ['body' => $directive->children, 'list' => []];
         if ($list !== null) {
             $fallback[] = $list;
@@ -188,7 +189,7 @@ final readonly class TocPlacement implements ViewTransform
         return new BlockExtension(
             [],
             Toc::PLACEMENT,
-            $fallback,
+            (new CoreFallback())->of($fallback, BlockContent::class),
             '1',
             props: $label,
             slots: new NodeSlots(array_map($this->edit->nodes(...), $slots)),

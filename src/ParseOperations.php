@@ -488,7 +488,7 @@ trait ParseOperations
                 }
                 $reader = self::readerExtensions($opts->extensions);
                 if (!ViewCheck::passes($changed, $reader)) {
-                    TreeReader::checkTreeOf($changed, $reader + [TreeReader::RENDER_VIEW => true]);
+                    TreeReader::checkTreeOf($changed, $reader);
                 }
                 $view = $changed;
                 $changedView = true;

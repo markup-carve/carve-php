@@ -59,7 +59,7 @@ final readonly class EngineViewTransform implements ViewTransform
         }
         $changed->syncKinds();
         if (!ViewCheck::passes($changed, $readerOptions)) {
-            TreeReader::checkTreeOf($changed, $readerOptions + [TreeReader::RENDER_VIEW => true]);
+            TreeReader::checkTreeOf($changed, $readerOptions);
         }
         $map = new TypedNodeMap($source === null ? [] : ['' => $source]);
         $result = $map->typed($changed);
