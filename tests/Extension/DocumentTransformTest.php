@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use MarkupCarve\Carve\Test\Support\ClauseHost;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,11 +22,10 @@ final class DocumentTransformTest extends TestCase
      */
     public static function clauseCases(): array
     {
-        $path = dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json';
-        $cases = json_decode((string)file_get_contents($path), true, 4096, JSON_THROW_ON_ERROR);
+        $cases = ClauseCaseFiles::read();
         $wanted = ['CC-1221' => true, 'CC-1229' => true, 'CC-1230' => true];
         $out = [];
-        foreach ($cases['cases'] ?? $cases as $case) {
+        foreach ($cases as $case) {
             if (isset($wanted[$case['id']])) {
                 $out[$case['id']] = [$case];
             }

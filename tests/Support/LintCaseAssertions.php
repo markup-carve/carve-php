@@ -10,7 +10,7 @@ use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
- * Runs a lint clause case (`kind` `lint` of `spec/conformance/clause-cases.json`) and asserts its expected findings.
+ * Runs a lint clause case (`kind` `lint` of `spec/conformance/`) and asserts its expected findings.
  */
 trait LintCaseAssertions
 {

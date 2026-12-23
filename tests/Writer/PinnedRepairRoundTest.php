@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -27,14 +28,9 @@ final class PinnedRepairRoundTest extends TestCase
 
     public static function repairCases(): iterable
     {
-        $spec = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        );
+        $spec = ClauseCaseFiles::read();
         $byId = [];
-        foreach ($spec['cases'] as $case) {
+        foreach ($spec as $case) {
             $byId[$case['id']] = $case;
         }
         foreach (['CC-1565', 'CC-1566', 'CC-1567', 'CC-1568'] as $id) {

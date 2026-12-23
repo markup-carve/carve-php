@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
+
 /**
  * Carve inputs for the bridge tests: the conformance inputs of the pinned spec, and documents generated from them.
  */
@@ -31,7 +33,7 @@ final class Documents
                 $out[$case['id']] = $case['input'];
             }
         }
-        foreach (self::read($dir . 'clause-cases.json')['cases'] as $case) {
+        foreach (ClauseCaseFiles::read() as $case) {
             if (is_string($case['input'] ?? null) && ($case['options'] ?? []) === []) {
                 $out[$case['id']] = $case['input'];
             }

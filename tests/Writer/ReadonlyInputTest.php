@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
@@ -25,9 +26,9 @@ class ReadonlyInputTest extends TestCase
 {
     public function testEveryClauseInputReadsAsTheEncoderGives(): void
     {
-        $cases = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json'), true, 4096);
+        $cases = ClauseCaseFiles::read();
         $compared = 0;
-        foreach ($cases['cases'] as $case) {
+        foreach ($cases as $case) {
             $source = $case['input'] ?? null;
             if (!is_string($source)) {
                 continue;

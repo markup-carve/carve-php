@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Cli;
 
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -20,15 +21,10 @@ final class ExtensionFlagsTest extends TestCase
 
     public function testPinnedClauseCases(): void
     {
-        $spec = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        );
+        $spec = ClauseCaseFiles::read();
         $ids = ['CC-533', 'CC-1717', 'CC-1718', 'CC-1719', 'CC-1720', 'CC-1721', 'CC-1722', 'CC-2146', 'CC-2147', 'CC-2148'];
         $seen = [];
-        foreach ($spec['cases'] as $case) {
+        foreach ($spec as $case) {
             if (!in_array($case['id'], $ids, true)) {
                 continue;
             }

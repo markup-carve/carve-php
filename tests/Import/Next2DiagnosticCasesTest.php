@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use PHPUnit\Framework\TestCase;
 
 final class Next2DiagnosticCasesTest extends TestCase
@@ -23,15 +24,10 @@ final class Next2DiagnosticCasesTest extends TestCase
 
     public function testPinnedImporterDiagnosticsAndBodyPartitions(): void
     {
-        $spec = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        );
+        $spec = ClauseCaseFiles::read();
         $ids = ['CC-480', 'CC-669', 'CC-671', 'CC-673', 'CC-675', 'CC-677', 'CC-679', 'CC-681', 'CC-1044'];
         $seen = [];
-        foreach ($spec['cases'] as $case) {
+        foreach ($spec as $case) {
             if (!in_array($case['id'], $ids, true)) {
                 continue;
             }

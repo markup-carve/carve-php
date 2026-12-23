@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -39,15 +40,10 @@ final class EarlyNoteCloserTest extends TestCase
 
     public function testPinnedClauseCases(): void
     {
-        $spec = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        );
+        $spec = ClauseCaseFiles::read();
         $ids = ['CC-1753', 'CC-1754', 'CC-1755', 'CC-1756'];
         $seen = [];
-        foreach ($spec['cases'] as $case) {
+        foreach ($spec as $case) {
             if (!in_array($case['id'], $ids, true)) {
                 continue;
             }

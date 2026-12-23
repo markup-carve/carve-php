@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Json\CarvePatchError;
 use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -33,8 +34,7 @@ final class Candidate17TreeCallsTest extends TestCase
      */
     public static function cases(): array
     {
-        $path = dirname(__DIR__) . '/spec/conformance/clause-cases.json';
-        $cases = json_decode((string)file_get_contents($path), true, 4096, JSON_THROW_ON_ERROR)['cases'];
+        $cases = ClauseCaseFiles::read();
         $out = [];
         foreach ($cases as $case) {
             $number = (int)substr($case['id'], 3);

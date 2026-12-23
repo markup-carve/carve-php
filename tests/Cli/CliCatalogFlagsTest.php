@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Cli;
 
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -192,10 +193,9 @@ final class CliCatalogFlagsTest extends TestCase
      */
     public function testPinnedShortFlagCases(): void
     {
-        $path = __DIR__ . '/../../spec/conformance/clause-cases.json';
-        $spec = json_decode((string)file_get_contents($path), true, 4096, JSON_THROW_ON_ERROR);
+        $spec = ClauseCaseFiles::read();
         $seen = 0;
-        foreach ($spec['cases'] as $case) {
+        foreach ($spec as $case) {
             if (!in_array($case['id'], ['CC-3410', 'CC-3411'], true)) {
                 continue;
             }

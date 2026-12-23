@@ -62,7 +62,7 @@ final class Corpus
     public static function clauseCases(): array
     {
         $out = [];
-        foreach (self::file('conformance/clause-cases.json')['cases'] as $case) {
+        foreach (ClauseCaseFiles::read() as $case) {
             $out[$case['id']] = $case;
         }
 

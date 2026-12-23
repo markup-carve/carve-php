@@ -5,21 +5,17 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Cli;
 
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use PHPUnit\Framework\TestCase;
 
 final class Next2CliCasesTest extends TestCase
 {
     public function testPinnedCliCases(): void
     {
-        $spec = json_decode(
-            (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        );
+        $spec = ClauseCaseFiles::read();
         $ids = ['CC-570', 'CC-579', 'CC-581', 'CC-584', 'CC-911', 'CC-1035', 'CC-1036', 'CC-1366'];
         $seen = [];
-        foreach ($spec['cases'] as $case) {
+        foreach ($spec as $case) {
             if (!in_array($case['id'], $ids, true)) {
                 continue;
             }
