@@ -221,4 +221,28 @@ final class LayoutAfterRemovedBlockTest extends TestCase
         self::assertSame([], $written->diagnostics);
         self::assertSame(self::NOTE . "\nlast\n", $written->source);
     }
+
+    #[DataProvider('positions')]
+    public function testAGroupWithARemovedBlockInsideKeepsTheSpanOfItsPaths(bool $positions): void
+    {
+        $list = ":: t\n: d\n\n";
+        $tail = "\\---->\n\n| x |\n^ \\---->\n";
+        $parsed = Carve::parseWithLayout("{$list}{$tail}\n{$list}removed\n\n{$tail}", null, $positions);
+        $children = $parsed->tree->children;
+        $tree = $parsed->tree->withChildren([$children[3], $children[5], $children[6]]);
+        $written = Carve::writeWithDiagnostics($tree, null, $parsed->layout);
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame($list . $tail, $written->source);
+    }
+
+    public function testAGroupWithAnEditedFirstBlockWritesWithoutThePlaceOfThatBlock(): void
+    {
+        $parsed = Carve::parseWithLayout("lead\n\n:: t\n: d\n\n\\---->\n\nlast\n");
+        $children = array_slice($parsed->tree->children, 1);
+        $children[0] = Carve::parse(":: new\n: d\n")->children[0];
+        $written = Carve::writeWithDiagnostics($parsed->tree->withChildren($children), null, $parsed->layout);
+
+        self::assertStringStartsWith(":: new\n: d\n", $written->source);
+    }
 }

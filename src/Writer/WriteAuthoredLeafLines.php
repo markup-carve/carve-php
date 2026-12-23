@@ -29,12 +29,13 @@ trait WriteAuthoredLeafLines
      * matched. A caller takes no text from a span that does not read back as the block.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param array<int, array{int, int, int, int, bool}> $ranges The first and last child of each group, and its bytes.
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
      *
      * @return array<string, array{int, int}>
      */
-    private function authoredSpans(array $children, ?Layout $layout, array $options): array
+    private function authoredSpans(array $children, array $ranges, ?Layout $layout, array $options): array
     {
         $spans = $this->blockSpans($layout);
         $top = $this->topSpans($spans);
@@ -49,14 +50,23 @@ trait WriteAuthoredLeafLines
         }
         $wanted = array_map($prints->printNode(...), $children);
         $places = $this->positionedPlaces($children, $wanted, $blocks, $top);
-        $placed = $spans;
-        foreach ($this->equalPlaces($wanted, $blocks, $places) as $at => $place) {
-            if ($place !== null && isset($top[$place])) {
-                $placed["/children/{$at}"] = $top[$place];
+        $places = $this->equalPlaces($wanted, $blocks, $places);
+        foreach ($ranges as [$first, $last]) {
+            // The source of a group is one slice, so its blocks must be neighbors there too.
+            $group = [];
+            $shift = ($places[$first] ?? $first) - $first;
+            for ($at = $first; $at <= $last; $at++) {
+                $place = $places[$at] ?? null;
+                if ($place !== null && $place - $at === $shift && isset($top[$place])) {
+                    $group["/children/{$at}"] = $top[$place];
+                }
+            }
+            if (count($group) === $last - $first + 1) {
+                $spans = array_replace($spans, $group);
             }
         }
 
-        return $placed;
+        return $spans;
     }
 
     /**
