@@ -74,6 +74,7 @@ final class LabelScan
      * @param \MarkupCarve\Carve\Ast\Node|null $content The node that holds the bytes, null for a part of a line.
      * @param list<\MarkupCarve\Carve\Ast\Node> $nodes The nodes of a part of a line, in tree order.
      * @param string|null $definitions The source of the `PercentDefinitions`.
+     * @param array<int>|null $lines The start and the end of each line of a content of several lines.
      */
     public function __construct(
         private readonly string $document,
@@ -82,6 +83,7 @@ final class LabelScan
         private readonly ?Node $content,
         private readonly array $nodes = [],
         private readonly ?string $definitions = '',
+        private readonly ?array $lines = null,
     ) {
         $this->source = substr($document, $from, $to - $from);
         $this->ends = new LabelEnds($this->source);
@@ -93,11 +95,10 @@ final class LabelScan
     }
 
     /**
-     * @param int $start The offset of the comment in the document.
+     * @param int $start The offset in the document of a comment whose text stays in the content.
      * @param int $end
-     * @param bool $mayParse Whether the text of the comment surely stays in the content.
      */
-    public function interrupts(int $start, int $end, bool $mayParse = true): bool
+    public function interrupts(int $start, int $end): bool
     {
         $start -= $this->from;
         $end -= $this->from;
@@ -106,7 +107,7 @@ final class LabelScan
         // No `]` stands behind the last end, so a label there follows it directly or is a footnote label.
         $follows = ($this->source[$last + 1] ?? '') === '['
             || str_contains(substr($this->source, $last + 1, $start - $last - 1), '[^');
-        if ($mayParse && (($follows && $this->changesAtoms($start)) || $this->isInImage($start))) {
+        if (($follows && $this->changesAtoms($start)) || $this->isInImage($start)) {
             $inLabel = $this->text()?->isInLabel($start + $this->from, $end + $this->from);
             if ($inLabel !== null) {
                 return $inLabel;
@@ -157,7 +158,12 @@ final class LabelScan
             return null;
         }
 
-        return $this->text ??= new CommentAsText($this->document, $this->from, $this->to, $this->content, $this->definitions);
+        return $this->text ??= new CommentAsText(
+            $this->document,
+            $this->lines ?? [$this->from, $this->to],
+            $this->content,
+            $this->definitions,
+        );
     }
 
     /**

@@ -46,6 +46,13 @@ final class ParseSession
         Frame::DESC => true, Frame::FOOTNOTE => true, Frame::DIV => true,
     ];
 
+    /**
+     * The leaves that hold only the lines indented past their marker (C2-B-234).
+     *
+     * @var array<int, bool>
+     */
+    private const LABELS = [Frame::HEADING => true, Frame::TERM => true, Frame::CAPTION => true];
+
     private string $source = '';
 
     public readonly Findings $findings;
@@ -93,6 +100,11 @@ final class ParseSession
     public array $plusEvents = [];
 
     /**
+     * Null for a source where no comment can stand in a label.
+     */
+    public ?ContentLines $contentLines = null;
+
+    /**
      * @param \MarkupCarve\Carve\Block\Sink $sink
      */
     public function __construct(private Sink $sink)
@@ -118,6 +130,7 @@ final class ParseSession
         $this->closedParent = null;
         $this->blank = 0;
         $this->depth = 0;
+        $this->contentLines = str_contains($source, '%%') && str_contains($source, '[') ? new ContentLines() : null;
         $this->resetPlus();
         $this->sink->enter($doc, $doc);
         // C2-B-165: a byte-order mark is skipped before line 1 is read.
