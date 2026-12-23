@@ -188,7 +188,7 @@ final class LabelComments
             return false;
         }
         $lineStart = $this->lines[$comment->startLine - 1]->start ?? 0;
-        $ends = $start < $this->indentedEnd ? $this->endsIndented($lineStart) : false;
+        $ends = $start < $this->indentedEnd ? $this->endsIndented($lineStart, $start) : false;
         if ($ends === true) {
             return false;
         }
@@ -227,7 +227,7 @@ final class LabelComments
      * Whether the comment on a line would, as text, end the heading, caption or term before it, or null where that is not
      * known.
      */
-    private function endsIndented(int $lineStart): ?bool
+    private function endsIndented(int $lineStart, int $start): ?bool
     {
         $first = $this->indented === null ? null : (Support::kids($this->indented)[0] ?? null);
         $text = $first === null ? null : Support::bounds($first)[0] ?? null;
@@ -236,7 +236,7 @@ final class LabelComments
         }
         $this->indent ??= new LabelIndent($this->source, $text);
 
-        return $this->indent->endsAt($lineStart);
+        return $this->indent->endsAt($lineStart, $start);
     }
 
     /**

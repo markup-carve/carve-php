@@ -37,7 +37,8 @@ final readonly class PercentDefinitions
     {
         $definitions = '';
         foreach ($document->children as $node) {
-            if (!$node instanceof LinkReferenceDefinition || !str_contains($node->key, '%%')) {
+            // C2-I-078: a key that starts with an at-sign forms no reference.
+            if (!$node instanceof LinkReferenceDefinition || !str_contains($node->key, '%%') || $node->key[0] === '@') {
                 continue;
             }
             // Longer keys are not copied. The rest of a definition may hold percent signs of its own, so only the key counts.
@@ -55,12 +56,11 @@ final readonly class PercentDefinitions
     }
 
     /**
-     * A definition of a key. A space keeps a caret or an at-sign from making another definition and a backslash from hiding
-     * the bracket.
+     * A definition of a key. A space keeps a caret from making another definition and a backslash from hiding the bracket.
      */
     private function definition(string $key): string
     {
-        $start = in_array($key[0], ['^', '@'], true) ? '[ ' : '[';
+        $start = $key[0] === '^' ? '[ ' : '[';
 
         return $start . $key . (Support::escaped($key, strlen($key)) ? ' ]: /' : ']: /');
     }

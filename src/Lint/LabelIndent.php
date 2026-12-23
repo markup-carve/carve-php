@@ -53,11 +53,14 @@ final readonly class LabelIndent
 
     /**
      * Whether the comment of a comment-only line would, as text, end the block, or null where that is not known.
+     *
+     * @param int $line Where its line starts.
+     * @param int $comment Where it starts itself.
      */
-    public function endsAt(int $line): ?bool
+    public function endsAt(int $line, int $comment): ?bool
     {
         $before = substr($this->source, $line, strspn($this->source, " \t>", $line));
-        if (substr($this->source, $line + strlen($before), 2) !== '%%') {
+        if ($line + strlen($before) < $comment) {
             return false;
         }
         if ($this->column < 0 || str_contains($before, "\t")) {
