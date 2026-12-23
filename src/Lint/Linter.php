@@ -296,7 +296,7 @@ final class Linter
         // The entries are read as arrays: decoding them into layout nodes only to serialize them again costs a parse
         // about a tenth of its time (carve-php#7243).
         $parsed = $prepared->parsed ?? self::typedParse($options)->withLayoutEntries($source);
-        $labelAnswers = $prepared?->labelAnswers();
+        $labelAnswers = $prepared === null ? null : TypedSources::labelAnswers($prepared->parsed->tree);
         // A refused extension transform is a render loss, not a lint finding (carve-js lints the same way).
         $parse = new LintResult(array_values(array_filter(
             $parsed->diagnostics,

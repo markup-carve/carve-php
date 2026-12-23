@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\PreparedLint;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -484,12 +485,12 @@ final class LabelCommentsTest extends TestCase
             static fn (Node $node): bool => $node instanceof Comment,
         ));
         $first = Carve::lint($prepared);
-        $answers = array_map($prepared->labelAnswers()->of(...), $comments);
+        $answers = array_map(TypedSources::labelAnswers($prepared->document())->of(...), $comments);
         $this->assertSame([false, true, false], $answers);
         $this->assertEquals($first, Carve::lint($prepared));
         $this->assertEquals($first, Carve::lint(unserialize(serialize($prepared))));
         // The next lint reads the kept answers.
-        $prepared->labelAnswers()->keep($comments[1], false);
+        TypedSources::labelAnswers($prepared->document())->keep($comments[1], false);
         $this->assertCount(count($first) - 1, Carve::lint($prepared));
     }
 
@@ -502,6 +503,31 @@ final class LabelCommentsTest extends TestCase
         $this->assertSame([14], self::offsets("![a %% [\n] ][k %% b]\n[s] {$links}\n\n[s]: u"));
         $this->assertSame([14], self::offsets("![a %% [\n] ][k %% b]\n![s] {$links}\n\n[S]: u"));
         $this->assertSame([14], self::offsets("![a %% [\n] ][k %% b]\n[s] {$links}"));
+        // The labels behind a closed image leave the second reads to the comment in an open one.
+        $source = "![i %% ](u) [s] {$links}\n" . str_repeat("[x][k %% ]\n", 4) . "![x %% ][\n%% b]\n\n[s]: u";
+        $this->assertContains(1471, self::offsets($source));
+    }
+
+    /**
+     * Definitions the content does not use leave its reading alone.
+     */
+    public function testOtherDefinitionsChangeNoReading(): void
+    {
+        $this->assertSame([], self::offsets("| a\\| ^[a [^k %% b][a[b]] |\n\n[unrelated|bar]: u"));
+        $this->assertSame([], self::offsets("^[a [^k %% b][a[b]] ![x %% ]\n\n[@a %% b %%]: u"));
+        $percents = implode('%', str_split('abcdefghijklmnopqrstuvwxyz0123456789')) . '%';
+        $this->assertSame([], self::offsets("^[a [^k %% b][a[b]]\n\n[{$percents}]: u"));
+        $percents = implode('% ', str_split('abcdefghijklmnopqrstuvwxyz0123456789')) . '%';
+        $this->assertSame([], self::offsets("^[a [^k %% b][a[b]]\n\n[{$percents}]: u"));
+    }
+
+    public function testALongKeyOfPercentSignsStaysInMemory(): void
+    {
+        $source = "[x][a %% b]\n\n[" . str_repeat('x%', 1000000) . ']: u';
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $this->assertSame([5], self::offsets($source));
+        $this->assertLessThan(32 * 1024 * 1024, memory_get_peak_usage() - $before);
     }
 
     /**

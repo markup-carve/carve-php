@@ -124,8 +124,10 @@ final class LabelScan
         // No `]` stands behind the last end, so a label there follows it directly or is a footnote label.
         $follows = ($this->source[$last + 1] ?? '') === '['
             || str_contains(substr($this->source, $last + 1, $start - $last - 1), '[^');
-        if (($follows && $this->changesAtoms($start)) || $this->isBehindImage($start, $follows)) {
-            $inLabel = $this->text()?->isInLabel($start + $this->from, $end + $this->from);
+        $changesAtoms = $follows && $this->changesAtoms($start);
+        if ($changesAtoms || $this->isBehindImage($start, $follows)) {
+            $closedImage = !$changesAtoms && $this->parsed?->isImageOpen() !== true;
+            $inLabel = $this->text()?->isInLabel($start + $this->from, $end + $this->from, $closedImage);
             if ($inLabel !== null) {
                 return $inLabel;
             }

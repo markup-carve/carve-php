@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Block\JoinedText;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Lint\LabelAnswers;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\HeadingIds;
 use WeakMap;
@@ -41,6 +42,13 @@ final class TypedSources
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Option\HeadingIds>|null
      */
     private static ?WeakMap $resolvedHeadingIds = null;
+
+    /**
+     * The answers of the label lint on a prepared parse (carve-php#7706).
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Lint\LabelAnswers>|null
+     */
+    private static ?WeakMap $labelAnswers = null;
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $doc
@@ -98,6 +106,13 @@ final class TypedSources
     public static function origin(Document $doc): ?ParseOrigin
     {
         return self::$sources !== null && isset(self::$sources[$doc]) ? self::$sources[$doc] : null;
+    }
+
+    public static function labelAnswers(Document $doc): LabelAnswers
+    {
+        self::$labelAnswers ??= new WeakMap();
+
+        return self::$labelAnswers[$doc] ??= new LabelAnswers();
     }
 
     /**

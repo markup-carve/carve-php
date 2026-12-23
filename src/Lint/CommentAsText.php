@@ -58,6 +58,11 @@ final class CommentAsText
     private int $parses = 0;
 
     /**
+     * The parses for those where only a closed image makes one necessary, so that they take none from the others.
+     */
+    private int $closedImageParses = 0;
+
+    /**
      * The parses for the comments behind it.
      */
     private int $noteParses = 0;
@@ -74,6 +79,11 @@ final class CommentAsText
     private readonly bool $notesFit;
 
     private readonly int $depth;
+
+    /**
+     * @var array<string, true>
+     */
+    private readonly array $linkKeys;
 
     private readonly int $shift;
 
@@ -92,9 +102,8 @@ final class CommentAsText
         $this->ends = new LabelEnds($this->source);
         $note = strpos($this->source, '^[');
         $this->firstNote = $note === false ? PHP_INT_MAX : $note;
-        // Only a cell takes the backslash off a bar, so the parse would read another key.
-        $readsKeys = !$inCell || !$keys->holdsBar || !str_contains($this->source, '\\|');
-        $this->allowed = $this->source !== '' && $keys->letter !== '' && $readsKeys;
+        $this->linkKeys = $inCell && str_contains($this->source, '\\|') ? $keys->inCell() : $keys->keys;
+        $this->allowed = $this->source !== '';
         $this->notesFit = $this->allowed && $this->fits($this->commentsBehindNote());
     }
 
@@ -128,21 +137,24 @@ final class CommentAsText
      *
      * @param int $start The offset of the comment in the document.
      * @param int $end
+     * @param bool $closedImage Whether only a closed image before the comment calls for the parse.
      */
-    public function isInLabel(int $start, int $end): ?bool
+    public function isInLabel(int $start, int $end, bool $closedImage): ?bool
     {
         $start -= $this->shift;
-        if (!$this->allowed || !$this->mayParse($start)) {
+        if (!$this->allowed || !$this->mayParse($start, $closedImage)) {
             return null;
         }
         $end = min($end - $this->shift, strlen($this->source));
         if ($this->changesKey(substr($this->source, $start, $end - $start))) {
             return null;
         }
-        if ($start < $this->firstNote) {
-            $this->parses++;
-        } else {
+        if ($start >= $this->firstNote) {
             $this->noteParses++;
+        } elseif ($closedImage) {
+            $this->closedImageParses++;
+        } else {
+            $this->parses++;
         }
         // With the first percent sign changed no line comment starts in the text; the second may close a braced one.
         $comment = substr($this->source, $start, $end - $start);
@@ -166,15 +178,15 @@ final class CommentAsText
      */
     private function parse(string $text): Document
     {
-        $scope = new ReadbackScope($this->keys->keys, [], true, $this->depth);
+        $scope = new ReadbackScope($this->linkKeys, [], true, $this->depth);
 
         return (new TypedParse(EngineOptions::from([], ['parse', 'resolve'])))->parse($text, true, scope: $scope, findings: false)->tree;
     }
 
-    private function mayParse(int $start): bool
+    private function mayParse(int $start, bool $closedImage): bool
     {
         return $start < $this->firstNote
-            ? $this->fits($this->parses + 1)
+            ? $this->fits(($closedImage ? $this->closedImageParses : $this->parses) + 1)
             : $this->notesFit && $this->fits($this->noteParses + 1);
     }
 

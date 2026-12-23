@@ -16,13 +16,17 @@ use MarkupCarve\Carve\Inline\Chars;
 final readonly class DocumentKeys
 {
     /**
+     * @var string
+     */
+    private const LETTERS = 'xqzjkvwybfghmpucldrnsioate0123456789';
+
+    /**
      * @var array<string, true> The folded keys.
      */
     public array $keys;
 
     /**
-     * Stands for the first percent sign of a comment. No key holds it before a percent sign, so it completes none; empty
-     * where every candidate is taken.
+     * Stands for the first percent sign of a comment. No key holds it where a comment may start, so it completes none.
      */
     public string $letter;
 
@@ -31,30 +35,67 @@ final readonly class DocumentKeys
      */
     public bool $holdsLaterComment;
 
-    public bool $holdsBar;
-
     public function __construct(Document $document)
     {
         $keys = [];
-        $taken = [];
+        $percentKeys = [];
         $laterComment = false;
-        $bar = false;
         foreach ($document->children as $node) {
-            if (!$node instanceof LinkReferenceDefinition) {
+            // C2-I-078: a key that starts with an at-sign forms no reference.
+            if (!$node instanceof LinkReferenceDefinition || $node->key === '' || $node->key[0] === '@') {
                 continue;
             }
             $key = Chars::fold($node->key);
             $keys[$key] = true;
-            $bar = $bar || str_contains($key, '|');
             if (str_contains($key, '%')) {
-                preg_match_all('/[a-z0-9](?=%)/', $key, $letters);
-                $taken += array_fill_keys($letters[0], '');
-                $laterComment = $laterComment || preg_match('/%%.*(?:[ \t]|\xC2\xA0)%%/s', $key) === 1;
+                $percentKeys[] = $key;
+                $laterComment = $laterComment || preg_match('/%%.*(?:[ \t]|\xC2\xA0)%%/', $key) === 1;
+            }
+        }
+        $this->holdsLaterComment = $laterComment;
+        $free = self::LETTERS;
+        foreach ($percentKeys as $key) {
+            $free = $this->freeLetters($free, $key);
+        }
+        $this->letter = $free[0] ?? self::LETTERS[0];
+        if ($free === '') {
+            // Every letter is taken: the keys that the first one may complete are left out.
+            foreach ($percentKeys as $key) {
+                if ($this->freeLetters($this->letter, $key) === '') {
+                    unset($keys[$key]);
+                }
             }
         }
         $this->keys = $keys;
-        $this->letter = strtr('xqzjkvwybfghmpucldrnsioate0123456789', $taken)[0] ?? '';
-        $this->holdsLaterComment = $laterComment;
-        $this->holdsBar = $bar;
+    }
+
+    /**
+     * C2-B-224: the keys as a table cell spells them, with a backslash before each bar.
+     *
+     * @return array<string, true>
+     */
+    public function inCell(): array
+    {
+        $keys = [];
+        foreach ($this->keys as $key => $defined) {
+            $keys[str_replace('|', '\\|', (string)$key)] = $defined;
+        }
+
+        return $keys;
+    }
+
+    /**
+     * The letters that a key does not hold before a percent sign where a comment may start.
+     */
+    private function freeLetters(string $letters, string $key): string
+    {
+        $free = '';
+        foreach ($letters === '' ? [] : str_split($letters) as $letter) {
+            $taken = str_starts_with($key, $letter . '%') || str_contains($key, " {$letter}%")
+                || str_contains($key, "\u{A0}{$letter}%");
+            $free .= $taken ? '' : $letter;
+        }
+
+        return $free;
     }
 }
