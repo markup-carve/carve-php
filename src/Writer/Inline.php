@@ -122,6 +122,13 @@ final class Inline
     private int $visibleLast = -1;
 
     /**
+     * Whether a braced comment stands directly before or behind the node being written in its list.
+     */
+    private bool $commentBefore = false;
+
+    private bool $commentBehind = false;
+
+    /**
      * The extension written last as its fallback, whose last visible node stands before the node behind it.
      */
     private ?Node $replaced = null;

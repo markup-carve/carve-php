@@ -9,7 +9,9 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
@@ -48,15 +50,33 @@ final class OmittedNodes
     }
 
     /**
-     * An attribute block of such an extension stands behind its fallback, and the write reports the losses in its slots,
+     * An attribute block of such an extension stands behind its fallback, and the write reports two fields of its slots,
      * so one with either stays.
      */
     private function isWrittenAsFallback(Node $node): bool
     {
         return ($node instanceof InlineExtension ? !$this->read->spellsExtension($node)
             : $node instanceof BlockExtension && $node->source === null)
-            && $node->slots === null
-            && !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS);
+            && !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS)
+            && !$this->hasReportedSlots($node);
+    }
+
+    /**
+     * Whether a slot of the extension holds a `dir`, or a reference whose `href` may differ from its definition.
+     */
+    private function hasReportedSlots(BlockExtension|InlineExtension $node): bool
+    {
+        foreach ($node->slots->items ?? [] as $slot) {
+            foreach ($slot as $root) {
+                foreach ((new NodeWalker($root))->walk() as $inner) {
+                    if (isset($inner->dir) || ($inner instanceof Link && $inner->key !== null)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     private function isNothing(Node $node): bool

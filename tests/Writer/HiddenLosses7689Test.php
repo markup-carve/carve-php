@@ -115,16 +115,20 @@ final class HiddenLosses7689Test extends TestCase
     }
 
     /**
-     * C2-W-070: the pair around a source that reads back stays bare with the matcher and without it.
+     * C2-W-070: a strong with a strong in the children of an extension is braced, with the matcher and without it. The
+     * content of a source whose node has no children is no descendant.
      */
-    public function testStrongAroundASpoiler(): void
+    public function testStrongAroundAnExtension(): void
     {
-        $options = Opts::of(['extensions' => ['carve.spoiler']]);
-        $source = "*:spoiler[*b*]*\n";
-        $tree = Carve::parse($source, $options);
+        $options = Opts::of(['extensions' => ['carve.spoiler', 'carve.wiki']]);
+        $lines = ['{*:spoiler[*b*]*}', '{*:spoiler[/*b*/]*}', '{/:spoiler[/b/]/}', '*:spoiler[b]*', '*:wiki[*b*]*'];
+        foreach ($lines as $line) {
+            $source = $line . "\n";
+            $tree = Carve::parse($source, $options);
 
-        $this->assertSame($source, Carve::write($tree, $options));
-        $this->assertSame($source, Carve::write(Carve::decodeTree(Carve::encodeTree($tree))));
+            $this->assertSame($source, Carve::write($tree, $options));
+            $this->assertSame($source, Carve::write(Carve::decodeTree(Carve::encodeTree($tree))));
+        }
     }
 
     /**

@@ -216,6 +216,8 @@ trait InlineRules2
         $c->afterText = Kinds::of($visibleNode) === NodeType::Text;
         $this->before = $visibleNode;
         $this->visibleLast = $visible;
+        $this->commentBefore = $this->isBracedComment($nodes[$at - 1] ?? null);
+        $this->commentBehind = $this->isBracedComment($following);
         // The first character behind the node, which `listed()` reads too; past a braced comment it is searched.
         $firstFollowing = $following instanceof AstNode ? $this->first($following, $c) : null;
         $this->visibleNext = $firstFollowing !== null && !$this->isBracedComment($following)

@@ -218,7 +218,7 @@ final class ReadonlyInput
     {
         if ($node instanceof InlineExtension) {
             if (!str_contains($node->name, WriterPosition::QUALIFIED_NAME_SEPARATOR)) {
-                unset($out['source'], $out['fallback']);
+                unset($out['source'], $out['fallback'], $out['version']);
             }
         } elseif ($node->expansion !== null && !$this->spendExpansion($node->expansion)) {
             unset($out['expansion']);

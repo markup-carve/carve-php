@@ -543,9 +543,9 @@ trait InlineRules5
             return '';
         }
         // C2-I-026 also hides comments outside the pair when testing its delimiters.
-        $prev = $c->last;
-        if ($this->isBracedComment($children[0]) && $this->visibleChildPastComments($children, true) === null) {
-            $prev = $this->visibleLast;
+        $hidden = $this->isBracedComment($children[0]) && $this->visibleChildPastComments($children, true) === null;
+        $prev = $hidden || $this->isFlankPast($this->commentBefore, $this->visibleLast, $mark) ? $this->visibleLast : $c->last;
+        if ($hidden || $this->isFlankPast($this->commentBehind, $this->visibleNext, $mark)) {
             $next = $this->visibleNext;
         }
         // The attached attribute block immediately follows this closer; the next sibling follows the block.
@@ -589,6 +589,15 @@ trait InlineRules5
         }
 
         return '{' . $mark . $inner . $mark . '}';
+    }
+
+    /**
+     * Whether the character past a comment beside the pair is a flank of it. Marks with a comment between them are no run
+     * (C2-I-049).
+     */
+    private function isFlankPast(bool $comment, int $visible, string $mark): bool
+    {
+        return $comment && $visible !== ord($mark);
     }
 
     /**

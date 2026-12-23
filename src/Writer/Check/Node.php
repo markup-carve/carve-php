@@ -454,11 +454,11 @@ final class Node
     }
 
     /**
-     * `NodeRead::hasRecordedBody()`; `field()` leaves the source record out.
+     * `NodeRead::hasOnlyBody()`; `field()` leaves the source record out.
      */
-    public function hasRecordedBody(): bool
+    public function hasOnlyBody(): bool
     {
-        return (self::$reader ??= new NodeRead())->hasRecordedBody($this->read);
+        return (self::$reader ??= new NodeRead())->hasOnlyBody($this->read);
     }
 
     /**
