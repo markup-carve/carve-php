@@ -107,6 +107,8 @@ final class TypedClaims
 
     private ?FallbackLowering $lowering = null;
 
+    private readonly ClaimLines $claimLines;
+
     /**
      * The core nodes of refused claims, as found and as kept, which the rewriter does not enter again.
      *
@@ -168,6 +170,7 @@ final class TypedClaims
         $this->moves = new ClaimMoves();
         $this->kept = new WeakMap();
         $this->slotItems = new WeakMap();
+        $this->claimLines = new ClaimLines();
         $types = ['div' => Div::class, 'fence' => CodeBlock::class, 'inline' => InlineExtension::class, 'leaf' => LeafExtension::class];
         foreach ($definitions as $definition) {
             $type = $types[$definition->matcher?->form->value ?? ''] ?? null;
@@ -623,13 +626,17 @@ final class TypedClaims
             $text = count($title) === 1 && $first instanceof Text ? $first->value : '';
             if (!ExtensionSource::isPlainTitle($text)) {
                 $core = new Div($this->blocksOf($div), title: $title);
-                [$spelled, $body] = ExtensionSource::divParts($this->written([$core]));
+                $written = $this->written([$core]);
+                if ($div instanceof Div) {
+                    $this->claimLines->noteInner($div, $written);
+                }
+                [$spelled, $body] = ExtensionSource::divParts($written);
 
                 return new BlockExtensionSource(BlockExtensionForm::Div, $name, $body, $spelled, $this->groupLabelOf($div));
             }
         }
         if ($div instanceof Div) {
-            [, $body] = ExtensionSource::divParts($this->written([new Div($div->children, title: $title)]));
+            $body = $this->claimLines->bodyOf($div) ?? $this->writtenBody($div, $title);
         } else {
             $body = $this->writtenChildren($div);
         }
@@ -659,6 +666,20 @@ final class TypedClaims
     private function blocksOf(Node $node): array
     {
         return $node instanceof Div || $node instanceof Admonition || $node instanceof Directive ? $node->children : [];
+    }
+
+    /**
+     * The body of `$div` written alone; a nest of claimed divs inside it is read from the same lines.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Div $div
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent>|null $title
+     */
+    private function writtenBody(Div $div, ?array $title): string
+    {
+        $written = $this->written([new Div($div->children, title: $title)]);
+        $this->claimLines->noteInner($div, $written);
+
+        return ExtensionSource::divParts($written)[1];
     }
 
     /**
