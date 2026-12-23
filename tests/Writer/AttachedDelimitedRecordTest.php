@@ -41,6 +41,10 @@ final class AttachedDelimitedRecordTest extends TestCase
         $table = new Table(columns: [new TableColumn()], children: [new TableBody(children: [$row])]);
         $tree = $csv->tree->withChildren([$csv->tree->children[0], $table]);
         $result = Carve::writeWithDiagnostics($tree, null, $csv->layout->withoutSource());
-        self::assertSame(['field-unspellable', 'field-unspellable', 'structure-unspellable'], $result->codes());
+        // C2-W-117: the last entry is the text of the lost strong, which the comment took in.
+        self::assertSame(
+            ['field-unspellable', 'field-unspellable', 'structure-unspellable', 'field-unspellable'],
+            $result->codes(),
+        );
     }
 }

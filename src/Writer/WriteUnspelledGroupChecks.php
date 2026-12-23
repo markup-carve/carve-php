@@ -751,6 +751,8 @@ trait WriteUnspelledGroupChecks
             $spent = max($w->shared->chars - $chars, $w->shared->rewritten - $rewritten);
             if ($fresh->passes()->pendingNoteRetry($document, $group, $lead, $spent)) {
                 $w = $fresh;
+            } else {
+                $w->passes()->spellNoteBrackets($document, $group, $lead);
             }
         }
         if ($recoverGroups && $lines !== null) {
@@ -762,6 +764,7 @@ trait WriteUnspelledGroupChecks
         }
         if ($lines === null && !$restored) {
             $w->passes()->spellJoinedSigns($document, $group, $lead);
+            $w->passes()->spellPendingNotes($document, $group, $lead);
         }
         // `keepLocalGroup()` reads the place of a group with a loss, so that group is not kept.
         if (!$recoverGroups || $w->lost === []) {

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
@@ -71,6 +73,15 @@ final class FieldLossScan
         $this->steps = ['children'];
         $this->list($children);
         $this->w->text->blockListScans->rememberLosses($children, $this->losses);
+    }
+
+    /**
+     * The losses in the slots of an extension that is left out of the tree, at their paths below `$path`.
+     */
+    public function scanSlots(BlockExtension|InlineExtension $node, string $path): void
+    {
+        $this->steps = array_slice(explode('/', $path), 1);
+        $this->node($this->w->read->with($node, ['fallback' => []]));
     }
 
     private function lose(string $type, string $field): void

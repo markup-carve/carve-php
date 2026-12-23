@@ -67,6 +67,7 @@ trait InlineRules5
             $this->w->lose($c->textPath, 'text', 'value');
         }
         $value = $this->trimLineEnd($value, $c, $next);
+        $length = strlen($value);
         $prefix = ($before !== null || $c->last === Atom::CLOSE_CODE) && !isset($c->markTexts[$c->textPath])
             ? $this->textPrefixAfter($value, $c, $nodes, $at) : '';
 
@@ -82,6 +83,8 @@ trait InlineRules5
         $c->extensionNext = $this->extensionBehindColon($nodes, $at);
 
         $label = $this->w->labelEscapes[$c->textPath] ?? [];
+        $taken = $this->takenByPrefix($c, $length - strlen($value));
+        $c->fragmentFrom += $taken;
         if ($this->w->planMode) {
             $c->pairEscapes = ($this->w->planEscapes[$c->textPath] ?? []) + $label;
             $written = $this->w->text->escape($value, $c, $next);
@@ -95,6 +98,7 @@ trait InlineRules5
                 $c->labelEscapes = [];
             }
         }
+        $c->fragmentFrom -= $taken;
         if ($this->w->labelProbe !== null) {
             $this->w->labelProbe[$c->textPath] = LeafExtension::escapedOffsets($value, $written);
         }
@@ -103,6 +107,14 @@ trait InlineRules5
         $c->extensionNext = null;
 
         return $prefix . $written;
+    }
+
+    /**
+     * The offsets of the rounds count the characters that the prefix of the text took.
+     */
+    private function takenByPrefix(Context $c, int $taken): int
+    {
+        return $c->writerState?->repairTrace === null ? 0 : $taken;
     }
 
     /**
@@ -574,7 +586,8 @@ trait InlineRules5
         $c->marks = $marks;
         $visibleInner = $this->w->repairTrace?->decode($inner)['source'] ?? $inner;
         $form = $this->w->checkForms[$path] ?? null;
-        $bare = $this->bareForm($form, $children, $type, isset($open[$type->value]), $visibleInner, [$prev, $next], $path, $c);
+        $bare = $this->bareForm($form, $children, $type, isset($open[$type->value]), $visibleInner, [$prev, $next], $path, $c)
+            && !(new UnescapedMarks($this->w->compare))->closeEarly($node, $type, $visibleInner, $mark);
         if ($bare) {
             if ($this->w->plan !== null) {
                 $this->w->planForms[$path] = false;

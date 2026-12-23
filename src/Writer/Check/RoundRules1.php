@@ -99,7 +99,7 @@ trait RoundRules1
         }
         $caretPair = false;
         foreach ($group as $node) {
-            $caretPair = $caretPair || Compare::holdsCaretPair($node);
+            $caretPair = $caretPair || Compare::holdsCaretPair($this->c->w, $node);
         }
         if (!$caretPair) {
             return true;
@@ -386,7 +386,7 @@ trait RoundRules1
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>
      */
-    private static function leafBlocks(array $nodes): array
+    public static function leafBlocks(array $nodes): array
     {
         $leaves = [];
         $pending = array_reverse($nodes);

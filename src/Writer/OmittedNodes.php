@@ -34,8 +34,14 @@ final class OmittedNodes
      */
     private array $found = [];
 
+    private readonly State $slotLosses;
+
+    private readonly FieldLossScan $slotFields;
+
     public function __construct(private readonly NodeRead $read)
     {
+        $this->slotLosses = new State([], false, false);
+        $this->slotFields = new FieldLossScan($this->slotLosses);
     }
 
     /**
@@ -50,7 +56,18 @@ final class OmittedNodes
     }
 
     /**
-     * An attribute block of such an extension stands behind its fallback, and the write reports the fields of its slots,
+     * The losses of the write without these nodes, with those of the fields in their slots, which left the tree too.
+     */
+    public function withSlotLosses(Document $tree, WriteResult $written): WriteResult
+    {
+        $losses = $this->slotLosses->losses;
+
+        return $losses === [] ? $written
+            : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$losses]));
+    }
+
+    /**
+     * An attribute block of such an extension stands behind its fallback, and the write reports a reference in its slots,
      * so one with either stays.
      */
     private function isWrittenAsFallback(Node $node): bool
@@ -58,20 +75,16 @@ final class OmittedNodes
         return ($node instanceof InlineExtension ? !$this->read->spellsExtension($node)
             : $node instanceof BlockExtension && $node->source === null)
             && !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS)
-            && ($node->slots === null || !$this->hasReportedField($node));
+            && ($node->slots === null || !$this->hasReportedReference($node));
     }
 
     /**
-     * Whether the write reports a field of a node in the extension: one that `FieldLossScan` finds, or a reference whose
-     * `href` may differ from its definition.
+     * Whether the extension holds a reference, whose `href` may differ from its definition.
      */
-    private function hasReportedField(BlockExtension|InlineExtension $node): bool
+    private function hasReportedReference(BlockExtension|InlineExtension $node): bool
     {
         foreach ((new NodeWalker($this->read->with($node, ['fallback' => []])))->all() as $at => $inner) {
-            if (
-                $at > 0 && (isset($inner->dir) || ($inner instanceof Link && $inner->key !== null)
-                || $this->read->hasAny($inner, FieldLossScan::UNSPELLED_FIELDS[$inner->type()->value] ?? []))
-            ) {
+            if ($at > 0 && $inner instanceof Link && $inner->key !== null) {
                 return true;
             }
         }
@@ -127,6 +140,9 @@ final class OmittedNodes
                     : $this->isWrittenAsFallback($node);
                 if ($omits) {
                     $this->found[$below] = $node instanceof Text ? null : $this->loss($node, $below);
+                    if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->slots !== null) {
+                        $this->slotFields->scanSlots($node, $below);
+                    }
                 } else {
                     $this->node($node, $below);
                 }

@@ -27,7 +27,9 @@ final class GroupPassMemo
     private const HEADROOM = 2_000_000;
 
     /**
-     * @var array<string, \MarkupCarve\Carve\Writer\Check\GroupPassRecord>
+     * The kept passes by the outline their losses hold for: equal prints can have their text split in other places.
+     *
+     * @var array<string, array<string, \MarkupCarve\Carve\Writer\Check\GroupPassRecord>>
      */
     private array $records = [];
 
@@ -85,15 +87,13 @@ final class GroupPassMemo
      */
     public function replay(?string $key, WriterState $w, array $group): bool
     {
-        $record = $key === null ? null : $this->records[$key] ?? null;
+        $records = $this->records[$key ?? ''] ?? [];
+        $shape = $records === [] || isset($records['']) ? null : new GroupShape($group);
+        $record = $records[$shape->outline ?? ''] ?? null;
         if ($record === null || !$this->roomy($w->shared->chars + $record->chars, $w->shared->rewritten + $record->rewritten, $w)) {
             return false;
         }
-        if ($record->losses !== []) {
-            $shape = new GroupShape($group);
-            if ($shape->outline !== $record->outline) {
-                return false;
-            }
+        if ($shape !== null) {
             foreach ($record->losses as [$place, $field]) {
                 $w->lose($shape->node($place), $field);
             }
@@ -129,11 +129,10 @@ final class GroupPassMemo
         if ($losses === null) {
             return;
         }
-        $this->records[$key] = new GroupPassRecord(
+        $this->records[$key][$shape->outline ?? ''] = new GroupPassRecord(
             $w->lines,
             $w->blankFirst,
             $losses,
-            $shape->outline ?? '',
             $w->shared->chars - $chars,
             $w->shared->rewritten - $rewritten,
         );

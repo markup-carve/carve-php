@@ -15,7 +15,6 @@ final class GroupPassRecord
      * @param list<string> $lines
      * @param bool $blankFirst
      * @param list<array{int, string|null}> $losses The place in the group and the field of each loss, in their order.
-     * @param string $outline The `GroupShape` outline the places hold for; empty without losses.
      * @param int $chars The parse work the pass charged.
      * @param int $rewritten The rewritten bytes the pass charged.
      */
@@ -23,7 +22,6 @@ final class GroupPassRecord
         public readonly array $lines,
         public readonly bool $blankFirst,
         public readonly array $losses,
-        public readonly string $outline,
         public readonly int $chars,
         public readonly int $rewritten,
     ) {

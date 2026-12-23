@@ -135,6 +135,13 @@ final class WriterState
      */
     public array $group = [];
 
+    /**
+     * What `BareBreaks` found in a group.
+     *
+     * @var array{list<\MarkupCarve\Carve\Writer\Check\Node>, array<int, true>}|null
+     */
+    public ?array $bareBreaks = null;
+
     // C2-W-125 case five: the group holds link text, and its bare brackets took their backslash.
     public bool $sawLink = false;
 

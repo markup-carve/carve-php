@@ -695,4 +695,16 @@ trait WriteGroupPasses
 
         return true;
     }
+
+    /**
+     * Whether each backslash of `$written` keeps a text from joining a sign (C2-W-090).
+     *
+     * @param array<string, array<int, true>> $localEscapes
+     * @param string $written
+     */
+    private function onlySignEscapes(array $localEscapes, string $written): bool
+    {
+        return $this->text->signEscapes == $localEscapes
+            && substr_count($written, Atom::ESCAPE) === array_sum(array_map('count', $localEscapes));
+    }
 }

@@ -57,6 +57,24 @@ final class PendingNotesAndLazyRows7662Test extends TestCase
         }
     }
 
+    /**
+     * carve-php#7671 (C2-W-024): a paragraph that keeps its lines takes no trial from the lazy one behind it.
+     */
+    #[DataProvider('paragraphCounts')]
+    public function testAnUnchangedParagraphIsNoLazyTrial(int $count): void
+    {
+        $lead = "[^a]: p\n\n" . str_repeat("  p\n  \\----> x\n\n", $count) . "  *a \\---->\n{*\n- (*\n\n  q\n";
+        $this->assertFormats("{$lead}  \\----> r\n", "{$lead}\\----> r\n");
+    }
+
+    /**
+     * @return array<string, array{int}>
+     */
+    public static function paragraphCounts(): array
+    {
+        return ['below the limit of trials' => [6], 'at the limit' => [7], 'above the limit' => [12]];
+    }
+
     public function testLinesOfABracedCommentAreNotLazyLines(): void
     {
         $parsed = Carve::parseWithLayout("[^a]: *a {% hi\n there %}\n{*\n- (*\n", null, false);

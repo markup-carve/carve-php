@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Metadata;
@@ -32,6 +33,28 @@ final class RepeatedLossyGroupsTest extends TestCase
         self::assertSame([], $written->diagnostics);
         self::assertSame(implode("\n", array_fill(0, 120, $once->source)), $written->source);
         // Factor 1: the 112 further copies cost less than the first eight; rerun rounds cost about seven times as much.
+        $growth = Linearity::excess(static fn () => Carve::write($few), static fn () => Carve::write($many), 1, 1);
+        self::assertLessThanOrEqual(Linearity::LIMIT, $growth);
+    }
+
+    /**
+     * carve-php#7690: the paragraphs have one print and two outlines.
+     */
+    public function testCopiesWithTwoTextSplitsAreRepairedOnceEach(): void
+    {
+        $paragraph = Carve::parse(self::LABEL . "\n", null, false)->children[0];
+        self::assertInstanceOf(Paragraph::class, $paragraph);
+        $text = $paragraph->children[0];
+        self::assertInstanceOf(Text::class, $text);
+        $split = $paragraph->withChildren([
+            new Text(substr($text->value, 0, 2)),
+            new Text(substr($text->value, 2)),
+            ...array_slice($paragraph->children, 1),
+        ]);
+        $tree = static fn (int $pairs): Document => new Document(array_merge(...array_fill(0, $pairs, [$paragraph, $split])));
+        // At these sizes the growth is about 2, and about 4.5 where each copy runs its rounds again.
+        [$few, $many] = [$tree(4), $tree(30)];
+
         $growth = Linearity::excess(static fn () => Carve::write($few), static fn () => Carve::write($many), 1, 1);
         self::assertLessThanOrEqual(Linearity::LIMIT, $growth);
     }

@@ -100,7 +100,7 @@ trait PassesStageBRescue
             [$choices->kinds, $verifiedKinds, $fallbackKinds],
             [...$verifiedRepairs, ...$fallbackRepairs, ...$fallback->dashRepairs],
             $forms,
-            (new JoinedSigns($w))->repairs(self::groupNodes($group)),
+            (new JoinedSigns())->repairs(self::groupNodes($group)),
         );
         if (!$this->kindRescueNowOrLater($group, $first, $rescue)) {
             $this->reportStageBLosses($group, $bareLosses, $verified, $lossStart);

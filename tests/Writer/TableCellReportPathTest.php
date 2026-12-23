@@ -64,10 +64,10 @@ final class TableCellReportPathTest extends TestCase
                 "|{#c} a{/c d/} |\n",
                 ["field-unspellable $p/1/children/0/value"],
             ],
-            'first of two line feeds' => [
+            'two line feeds' => [
                 [$text("a\nb"), ['type' => 'soft_break'], $text("c\nd")],
                 "|{#c} a b c d |\n",
-                ["field-unspellable $p/0/value"],
+                ["field-unspellable $p/0/value", "field-unspellable $p/2/value"],
             ],
             'soft break' => [[$text('a'), ['type' => 'soft_break'], $text('b')], "|{#c} a b |\n", ["structure-unspellable $p/1"]],
             'hard break inside a span at the end' => [

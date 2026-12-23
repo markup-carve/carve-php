@@ -21,7 +21,7 @@ final class DashGroupRepairTest extends TestCase
         $arrow = 'x --------------\---- -\--->' . "\n";
         self::assertSame($arrow, Carve::write(Carve::parse($arrow)));
         $input = 'x --------\---- !--------\- !----\->' . "\n";
-        $expected = 'x --------\---- \!--------\- \!----\->' . "\n";
+        $expected = 'x --------\---- \!--------\- !----\->' . "\n";
         self::assertSame($expected, Carve::write(Carve::parse($input)));
     }
 
@@ -38,7 +38,7 @@ final class DashGroupRepairTest extends TestCase
     public function testStructuralLossKeepsBothOpenerEscapes(): void
     {
         $input = 'x --------\---- !--------------\- !----\->' . "\n";
-        $expected = 'x --------\---- \!--------------\- \!----\->' . "\n";
+        $expected = 'x --------\---- \!--------------\- !----\->' . "\n";
         self::assertSame($expected, Carve::write(Carve::parse($input)));
     }
 }

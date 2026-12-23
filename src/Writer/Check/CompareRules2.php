@@ -275,16 +275,17 @@ trait CompareRules2
 
     private function isCaretPair(Node $node): bool
     {
-        return $this->c->caretPairs[spl_object_id($node)] ??= self::holdsCaretPair($node);
+        return $this->c->caretPairs[spl_object_id($node)] ??= self::holdsCaretPair($this->c->w, $node);
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      */
-    private static function anyCaretPair(array $nodes): bool
+    private static function anyCaretPair(WriterState $w, array $nodes): bool
     {
         foreach ($nodes as $node) {
-            if (self::holdsCaretPair($node)) {
+            if (self::holdsCaretPair($w, $node)) {
                 return true;
             }
         }
@@ -401,10 +402,10 @@ trait CompareRules2
      * Whether `node` or a node below it is link or span text starting with a caret, which a pending `^[` lets form.
      * One inside an inline footnote opens nothing there (C2-I-089), so it does not count.
      */
-    public static function holdsCaretPair(Node $node): bool
+    public static function holdsCaretPair(WriterState $w, Node $node): bool
     {
-        return (self::leadingCaret($node) && (new PendingNotePair($node))->forms())
-            || ($node->kind !== NodeType::InlineFootnote && self::anyCaretPair($node->children()));
+        return (self::leadingCaret($node) && (new PendingNotePair($w, $node))->forms())
+            || ($node->kind !== NodeType::InlineFootnote && self::anyCaretPair($w, $node->children()));
     }
 
     /**

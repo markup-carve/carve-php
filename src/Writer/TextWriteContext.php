@@ -278,6 +278,13 @@ final class TextWriteContext extends Text
     public bool $suppliedTree = false;
 
     /**
+     * C2-W-090: the escapes of the leaves that read back with those of joined signs alone, and as another leaf without.
+     *
+     * @var array<string, array<int, true>>
+     */
+    public array $signEscapes = [];
+
+    /**
      * Whether a conservative write leaves a sigil glued to a node bare, the first retry of an undecided write.
      */
     public bool $bareSigils = false;

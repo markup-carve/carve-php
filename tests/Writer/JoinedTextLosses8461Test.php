@@ -76,6 +76,7 @@ final class JoinedTextLosses8461Test extends TestCase
                     'field /children/0/children/0/value',
                     'field /children/0/children/1/value',
                     'structure /children/0/children/2',
+                    'field /children/0/children/2/fallback/0/value',
                 ],
             ],
             'empty citation at the opening edge' => [
@@ -128,6 +129,8 @@ final class JoinedTextLosses8461Test extends TestCase
                     'field /children/0/children/0/value',
                     'field /children/0/children/1/value',
                     'structure /children/0/children/2',
+                    'field /children/0/children/2/pairs/0/base/0/value',
+                    'field /children/0/children/2/pairs/0/annotation/0/value',
                 ],
             ],
             'direction and a soft break' => [
@@ -184,6 +187,8 @@ final class JoinedTextLosses8461Test extends TestCase
                     'field /children/0/children/0/value',
                     'field /children/0/children/1/value',
                     'structure /children/0/children/2',
+                    'field /children/0/children/2/pairs/0/base/0/value',
+                    'field /children/0/children/2/pairs/0/annotation/0/value',
                 ],
             ],
             'comment that ends in a line feed' => [
@@ -456,7 +461,7 @@ final class JoinedTextLosses8461Test extends TestCase
         self::assertSame(['/children/0/children/0'], self::paths([$group, ...self::texts(' b')]));
         $note = ['type' => 'comment', 'form' => 'line', 'value' => 'hi'];
         self::assertSame(
-            ['/children/0/children/2'],
+            ['/children/0/children/1/value', '/children/0/children/2'],
             self::paths([...self::texts('a'), $note, ['raw' => "xy\n"] + $group, ...self::texts('x', 'y')]),
         );
     }
@@ -479,7 +484,14 @@ final class JoinedTextLosses8461Test extends TestCase
         self::assertSame(['/children/0/children/0'], self::paths([$group, ...self::texts('x'), $blank]));
         self::assertSame(['/children/0/children/0/value'], self::paths([...self::texts(' a'), $braced, ...self::texts(' '), $code]));
         self::assertSame(
-            ['/children/0/children/1/value', '/children/0/children/2', '/children/0/children/3/value'],
+            [
+                '/children/0/children/1/value',
+                '/children/0/children/2',
+                '/children/0/children/2/pairs/0/base/0/value',
+                '/children/0/children/2/pairs/0/base/1/value',
+                '/children/0/children/2/pairs/0/annotation/0/value',
+                '/children/0/children/3/value',
+            ],
             self::paths([...self::texts('a'), $line, ['type' => 'ruby', 'pairs' => [$pair]], ...self::texts(' foo')]),
         );
     }
