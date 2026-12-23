@@ -6,9 +6,30 @@ namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Test\Support\ClauseCaseFiles;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class ClauseCaseFilesTest extends TestCase
 {
+    /**
+     * @var list<string>
+     */
+    private array $created = [];
+
+    protected function tearDown(): void
+    {
+        foreach (array_reverse($this->created) as $path) {
+            is_dir($path) ? rmdir($path) : unlink($path);
+        }
+    }
+
+    public function testAnEmptySplitDirectoryIsAnError(): void
+    {
+        $directory = $this->conformance([]);
+        $this->makeDirectory($directory . '/clause-cases');
+        $this->expectException(RuntimeException::class);
+        ClauseCaseFiles::read($directory);
+    }
+
     public function testSingleFileOfAnOlderPinStaysAsItStands(): void
     {
         $directory = $this->conformance(['clause-cases.json' => ['CC-010', 'CC-002']]);
@@ -29,15 +50,24 @@ final class ClauseCaseFilesTest extends TestCase
      */
     private function conformance(array $files): string
     {
-        $directory = sys_get_temp_dir() . '/carve-clause-cases-' . bin2hex(random_bytes(6));
+        $directory = $this->makeDirectory(sys_get_temp_dir() . '/carve-clause-cases-' . bin2hex(random_bytes(6)));
         foreach ($files as $file => $ids) {
             $path = $directory . '/' . $file;
             if (!is_dir(dirname($path))) {
-                mkdir(dirname($path), 0777, true);
+                $this->makeDirectory(dirname($path));
             }
             file_put_contents($path, json_encode(['cases' => array_map(static fn (string $id): array => ['id' => $id], $ids)]));
+            $this->created[] = $path;
         }
 
         return $directory;
+    }
+
+    private function makeDirectory(string $path): string
+    {
+        mkdir($path);
+        $this->created[] = $path;
+
+        return $path;
     }
 }
