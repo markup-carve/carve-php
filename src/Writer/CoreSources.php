@@ -177,7 +177,8 @@ final class CoreSources
      */
     private function core(Node $node): Node
     {
-        if (!$node instanceof InlineExtension && !$node instanceof BlockExtension) {
+        // The rewriter enters the content of a core node too, which is read already.
+        if ((!$node instanceof InlineExtension && !$node instanceof BlockExtension) || $this->read->isCoreSource($node)) {
             return $node;
         }
         $text = $node instanceof InlineExtension && !$this->isRegistered($node) ? $this->read->inlineSourceText($node) : null;
@@ -222,11 +223,12 @@ final class CoreSources
         if ($extensions === []) {
             return $reading->children;
         }
-        $mark = function (Node $node) use (&$extensions, &$mark): ?Node {
+        $next = 0;
+        $mark = function (Node $node) use ($extensions, &$next, &$mark): ?Node {
             if (!$node instanceof InlineExtension) {
                 return $this->read->withEachNode($node, $mark);
             }
-            $twin = array_shift($extensions);
+            $twin = $extensions[$next++] ?? null;
             if ($twin?->source === null || $twin->source->name !== $node->name) {
                 return null;
             }

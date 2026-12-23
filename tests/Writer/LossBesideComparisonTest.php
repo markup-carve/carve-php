@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -82,6 +83,26 @@ final class LossBesideComparisonTest extends TestCase
             ['/children/0', '/children/0/slots/body/0/children/0/longDescription'],
             array_map(static fn (Diagnostic $entry): string => $entry->path, $written->diagnostics),
         );
+    }
+
+    public function testAnExtensionInsideAnotherAndAlone(): void
+    {
+        $options = Opts::of(['extensions' => ['carve.spoiler', 'carve.wiki']]);
+        $lines = ['*:spoiler[:wiki[*b*]]*', ':wiki[*b*]', '^[a^[b]]'];
+        foreach ([$lines, [$lines[1], $lines[0], $lines[2]]] as $order) {
+            $json = Carve::encodeTree(Carve::parse(implode("\n\n", [$order[0], $order[1], 'n']), $options));
+            $note = '{"type":"inline_footnote","children":[' . self::text('a')
+                . ',{"type":"inline_footnote","children":[' . self::text('b') . ']}]}';
+            $tree = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+            $tree['children'][2]['children'] = [json_decode($note, true, 512, JSON_THROW_ON_ERROR)];
+            $written = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
+
+            self::assertSame(implode("\n\n", $order) . "\n", $written->source);
+            self::assertSame(
+                ['/children/2/children/0/children/1'],
+                array_map(static fn (Diagnostic $entry): string => $entry->path, $written->diagnostics),
+            );
+        }
     }
 
     private static function document(string $children): string
