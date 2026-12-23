@@ -161,6 +161,8 @@ final class LabelCommentsTest extends TestCase
             // The label of an image behind a comment in a note.
             ["^[a [^k %% b] ]\n![i][k %% b]", 22],
             ["^[a [^k %% b] ]\n![i][k %% b]{.a}", 22],
+            // The comment read as text completes no key of a definition.
+            ["^[a [^k %% b] ![x %%\ny %% ] [^x][a[b]]\n\n[x x% y %%]: u", 7],
             // A caption is a content of its own.
             ["| a |\n^ ^[see [^x][label %% b]]", 24],
         ];
@@ -239,6 +241,8 @@ final class LabelCommentsTest extends TestCase
             "^[a [^k %% b]\n![x %% ][ ] [^x][a[b]]\n\n[x %%]: u",
             '![^[a][b %% c]][q %% t]',
             '![^[a][b %% c]{.a}][q %% t]',
+            "![picture\n           ^[a][b %% c]{.a}][q %% t]",
+            '![\\]^[a][b %% c]{.a}][q %% t]',
             // The definition makes the image one, so the percent signs in it start no comment.
             "^[a [^k %% b]\n![x %% ] [^x][a[b]]\n\n[x %%]: u",
             "- > ^[a [^k %% b][a[b\n  > ]]",

@@ -60,7 +60,7 @@ final class LabelScan
      * @param int $to
      * @param \MarkupCarve\Carve\Ast\Node|null $content The node that holds the bytes, null for a part of a line.
      * @param list<\MarkupCarve\Carve\Ast\Node> $nodes The nodes of a part of a line, in tree order.
-     * @param string $definitions The link definitions of the document whose key holds percent signs.
+     * @param string|null $definitions The result of `LabelComments::definitions()`.
      */
     public function __construct(
         private readonly string $document,
@@ -68,7 +68,7 @@ final class LabelScan
         private readonly int $to,
         private readonly ?Node $content,
         private readonly array $nodes = [],
-        string $definitions = '',
+        ?string $definitions = '',
     ) {
         $this->source = substr($document, $from, $to - $from);
         $this->ends = new LabelEnds($this->source);

@@ -127,7 +127,7 @@ final class Context
 
     private ?LabelComments $labelComments = null;
 
-    private string $labelDefinitions = '';
+    private ?string $labelDefinitions = '';
 
     public Layout $layout;
 

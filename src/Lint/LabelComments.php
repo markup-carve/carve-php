@@ -53,6 +53,13 @@ final class LabelComments
     public const NODES = [...self::CLOSED, ...self::CARETS, ...self::CONTENT];
 
     /**
+     * The definitions that are parsed with a content take at most so many bytes, since each content parses them again.
+     *
+     * @var int
+     */
+    private const DEFINITIONS = 256;
+
+    /**
      * @var array<int, true> The numbers of the lines that could hold a finding.
      */
     private array $candidates = [];
@@ -83,12 +90,12 @@ final class LabelComments
     /**
      * @param string $source
      * @param array<\MarkupCarve\Carve\Lint\Line> $lines
-     * @param string $definitions The result of `definitions()`.
+     * @param string|null $definitions The result of `definitions()`.
      */
     public function __construct(
         private readonly string $source,
         private readonly array $lines,
-        private readonly string $definitions,
+        private readonly ?string $definitions,
     ) {
         if (!str_contains($source, '%%') || !str_contains($source, '[')) {
             return;
@@ -101,9 +108,10 @@ final class LabelComments
     }
 
     /**
-     * C2-I-074: the source of the link definitions whose key holds percent signs, one on each line.
+     * C2-I-074: the source of the link definitions whose key holds percent signs, one on each line, or null for more than
+     * the limit.
      */
-    public static function definitions(Document $document, string $source): string
+    public static function definitions(Document $document, string $source): ?string
     {
         if (!str_contains($source, '%%') || !str_contains($source, '![') || !str_contains($source, ']:')) {
             return '';
@@ -112,6 +120,9 @@ final class LabelComments
         foreach ($document->children as $node) {
             $bounds = $node instanceof LinkReferenceDefinition && str_contains($node->key, '%%') ? Support::bounds($node) : null;
             if ($bounds !== null) {
+                if (strlen($definitions) + $bounds[1] - $bounds[0] > self::DEFINITIONS) {
+                    return null;
+                }
                 $definitions .= substr($source, $bounds[0], $bounds[1] - $bounds[0]) . "\n";
             }
         }

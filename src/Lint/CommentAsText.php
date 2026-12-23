@@ -44,13 +44,6 @@ final class CommentAsText
      */
     private const BYTES = 4096;
 
-    /**
-     * The definitions that are parsed with a content take at most so many bytes, since each content parses them again.
-     *
-     * @var int
-     */
-    private const DEFINITIONS = 256;
-
     private int $parses = 0;
 
     private readonly string $source;
@@ -69,6 +62,11 @@ final class CommentAsText
      */
     private readonly string $behind;
 
+    /**
+     * Stands for the first percent sign of a comment. No definition holds it, so it completes no key.
+     */
+    private readonly string $letter;
+
     private readonly int $shift;
 
     private readonly LabelEnds $ends;
@@ -78,9 +76,9 @@ final class CommentAsText
      * @param int $from Where the content starts.
      * @param int $to
      * @param \MarkupCarve\Carve\Ast\Node $content
-     * @param string $definitions The link definitions of the document whose key holds percent signs.
+     * @param string|null $definitions The result of `LabelComments::definitions()`.
      */
-    public function __construct(string $document, int $from, int $to, private readonly Node $content, string $definitions)
+    public function __construct(string $document, int $from, int $to, private readonly Node $content, ?string $definitions)
     {
         // The letter keeps a cell from starting a block. Other content is parsed with the marks before its first line, as
         // the later lines have theirs.
@@ -101,9 +99,10 @@ final class CommentAsText
         $this->ends = new LabelEnds($this->source);
         $this->firstNote = strpos($this->source, '^[') ?: 0;
         $needsDefinitions = $definitions !== '' && $this->hasImageBeforePercents();
-        $tooMany = $needsDefinitions && strlen($definitions) > self::DEFINITIONS;
-        $this->behind = $needsDefinitions && !$tooMany ? "\n\n" . $definitions : '';
-        $this->allowed = $this->source !== '' && !$tooMany && $this->fits($this->comments());
+        $this->behind = $needsDefinitions ? "\n\n" . $definitions : '';
+        $this->letter = strtr('xqzjkvwybfghmpucldrnsioate', array_fill_keys(str_split(strtolower($this->behind)), ''))[0] ?? '';
+        $this->allowed = $this->source !== '' && $this->letter !== '' && !($needsDefinitions && $definitions === null)
+            && $this->fits($this->comments());
     }
 
     /**
@@ -121,7 +120,7 @@ final class CommentAsText
         $this->parses++;
         $end = min($end - $this->shift, strlen($this->source));
         // With the first percent sign changed no line comment starts in the text; the second may close a braced one.
-        $text = preg_replace('/(?:^|(?<=[ \t]|\xC2\xA0))%%/', 'x%', substr($this->source, $start, $end - $start)) ?? '';
+        $text = preg_replace('/(?:^|(?<=[ \t]|\xC2\xA0))%%/', $this->letter . '%', substr($this->source, $start, $end - $start)) ?? '';
         $content = $this->content(Carve::parse(substr_replace($this->source, $text, $start, $end - $start) . $this->behind));
 
         return $content === null ? null : $this->holdsLabel($content, $start);
@@ -224,8 +223,9 @@ final class CommentAsText
                 return $this->holdsLabel($child, $at);
             }
         }
-        [$start, $end] = Support::bounds($node) ?? [$at, $at];
-        $close = $this->ends->lastClose(substr($this->source, $start, $at - $start));
+        $start = Support::bounds($node)[0] ?? $at;
+        $before = substr($this->source, $start, $at - $start);
+        $close = $this->ends->lastClose($before);
         if ($node instanceof FootnoteRef) {
             // C2-I-076: a label holds no `]`, so it starts behind the last one before the comment.
             return $close < 0;
@@ -233,17 +233,14 @@ final class CommentAsText
         $isFull = ($node instanceof Link || $node instanceof Image) && $node->refForm === RefForm::Full;
 
         return $isFull && $close >= 0 && $this->source[$start + $close + 1] === '['
-            && !($node instanceof Image && $this->isInAlt($node, $at - $start, $at, $end));
+            && !($node instanceof Image && $this->isInAlt($node, $before));
     }
 
     /**
-     * The alt of an image has no node, and it may hold brackets of its own. Its text is no longer than its source, and only
-     * attributes stand behind a label.
+     * The alt of an image has no node, and it keeps each `]` of its source, also an escaped one; the next one closes it.
      */
-    private function isInAlt(Image $image, int $offset, int $at, int $end): bool
+    private function isInAlt(Image $image, string $before): bool
     {
-        $close = LabelEnds::nextClose($this->source, $at) ?? $end;
-
-        return $offset < strlen('![' . $image->alt) || ($close + 1 < $end && $this->source[$close + 1] !== '{');
+        return substr_count($before, ']') <= substr_count($image->alt ?? '', ']');
     }
 }
