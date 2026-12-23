@@ -213,6 +213,9 @@ final class LabelCommentsTest extends TestCase
             '^[a [^k %% b][a[b]]',
             '| ^[a [^k %% b][a[b]] | c |',
             '^[a [^k %% b][a[b]]' . str_repeat('%', 100),
+            // The second percent sign closes the braced comment.
+            "^[a [^k %% b] {% 100%%} ]\n{% c %}",
+            "^[a [^k %% b] `\nx ` ![x %% ] `\n[^z][a[b]]\n\n[x %%]: u",
             // The definition makes the image one, so the percent signs in it start no comment.
             "^[a [^k %% b]\n![x %% ] [^x][a[b]]\n\n[x %%]: u",
             "- > ^[a [^k %% b][a[b\n  > ]]",
@@ -269,6 +272,14 @@ final class LabelCommentsTest extends TestCase
         yield 'closers' => ['^[hi] ' . str_repeat(']', 200000)];
         yield 'closers in a code span and a label that wraps' => ['`' . str_repeat(']', 550000) . "` ^[a [^k %% b] [q][a\nz]]\n\n"];
         yield 'note openers' => ['^[hi] ' . str_repeat('^[', 200000)];
+    }
+
+    public function testALongCommentStaysInMemory(): void
+    {
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        self::assertSame([11], self::offsets('^[hi] [x][k %% b] ' . str_repeat('[x](u)', 70000)));
+        self::assertLessThan(48 * 1024 * 1024, memory_get_peak_usage() - $before);
     }
 
     #[DataProvider('longLines')]

@@ -24,6 +24,13 @@ use MarkupCarve\Carve\Carve;
 final class CommentAsText
 {
     /**
+     * The longest content that is parsed again; it bounds the memory.
+     *
+     * @var int
+     */
+    private const LONGEST = 32768;
+
+    /**
      * A content is parsed again for each of its comments up to so many comments, or up to so many bytes in all. This keeps
      * lint linear.
      *
@@ -35,6 +42,14 @@ final class CommentAsText
      * @var int
      */
     private const BYTES = 4096;
+
+    /**
+     * An image with percent signs in its text that may be a shortcut. Its definition stands outside the content, and
+     * without it the percent signs start a comment (C2-I-074).
+     *
+     * @var string
+     */
+    private const SHORTCUT_IMAGE = '/!\[(?:[^\[\]%]|%(?!%))*+%%[^\[\]]*+\](?![(\[])/';
 
     private readonly string $source;
 
@@ -83,8 +98,8 @@ final class CommentAsText
         }
         $start -= $this->shift;
         $end = min($end - $this->shift, strlen($this->source));
-        // With the percent signs changed no comment starts in the text.
-        $text = str_replace('%%', 'xx', substr($this->source, $start, $end - $start));
+        // With the first percent sign changed no line comment starts in the text; the second may close a braced one.
+        $text = preg_replace('/(?:^|(?<=[ \t]|\xC2\xA0))%%/', 'x%', substr($this->source, $start, $end - $start)) ?? '';
         $content = $this->content(Carve::parse(substr_replace($this->source, $text, $start, $end - $start)));
 
         return $content === null ? null : $this->holdsLabel($content, $start);
@@ -92,28 +107,18 @@ final class CommentAsText
 
     private function mayParse(Node $content): bool
     {
-        $marks = substr_count($this->source, '%%');
-        if ($marks <= self::COMMENTS && !str_contains($this->source, '![')) {
+        if (strlen($this->source) > self::LONGEST || preg_match(self::SHORTCUT_IMAGE, $this->source) !== 0) {
+            return false;
+        }
+        if (substr_count($this->source, '%%') <= self::COMMENTS) {
             return true;
         }
         $comments = 0;
         foreach ((new BracketNode($content))->below() as $node) {
-            if ($node instanceof Comment && $node->form === CommentForm::Line) {
-                $comments++;
-            } elseif ($node instanceof Image && $node->refForm === RefForm::Shortcut && str_contains($this->sourceOf($node), '%%')) {
-                // Its definition stands outside the content, and without it the percent signs in it start a comment.
-                return false;
-            }
+            $comments += (int)($node instanceof Comment && $node->form === CommentForm::Line);
         }
 
         return $comments <= self::COMMENTS || $comments * strlen($this->source) <= self::BYTES;
-    }
-
-    private function sourceOf(Node $node): string
-    {
-        [$start, $end] = Support::bounds($node) ?? [$this->shift, $this->shift];
-
-        return substr($this->source, $start - $this->shift, $end - $start);
     }
 
     /**
