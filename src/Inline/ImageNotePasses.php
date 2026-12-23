@@ -75,9 +75,6 @@ final class ImageNotePasses
             if (!$seen) {
                 return [$scanner, $tokens];
             }
-            if (!$notesSettled) {
-                return null;
-            }
             $formed = $scanner->altPercents?->images($scanner->formed) ?? $scanner->formed;
             $misread = (new TextNoteSpans($formed))->firstOutside(array_keys($kept + ($scanner->altPercents->kept ?? [])));
             if ($misread === null) {
@@ -86,6 +83,9 @@ final class ImageNotePasses
             $comments[$misread] = true;
             $refused += (new UnformedOpeners($this->content->t, $scanner, $misread))->offsets($formed);
             $settled = array_fill_keys(array_keys(array_filter($formed, static fn (int $close): bool => $close < $misread)), true);
+            if (!$notesSettled) {
+                return null;
+            }
         }
 
         return null;

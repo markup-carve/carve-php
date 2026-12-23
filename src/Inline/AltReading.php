@@ -15,7 +15,7 @@ final readonly class AltReading
 
     /**
      * @param array<int, true> $refused The openers that form no image.
-     * @param array<int, true> $settled The images that keep one in a label while it is undecided which images form.
+     * @param array<int, true> $settled The images that keep one, in a label too, while it is undecided which other images form.
      * @param bool $undecided
      * @param array<int, true>|null $formed The images that formed in the scan before, once one ran.
      * @param array<int, true> $text The offsets that are text whichever images are open.
@@ -105,6 +105,6 @@ final readonly class AltReading
             return !isset($this->refused[$image]);
         }
 
-        return ($this->formed === null || isset($this->formed[$image])) && (!$inLabel || isset($this->settled[$image]));
+        return isset($this->settled[$image]) || (!$inLabel && ($this->formed === null || isset($this->formed[$image])));
     }
 }

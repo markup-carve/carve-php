@@ -76,4 +76,12 @@ final class ImageOverLinesPercentTest extends TestCase
     {
         $this->assertSame($html, Carve::render($source));
     }
+    /**
+     * More unclosed notes than the bounded passes settle.
+     */
+    public function testRendersEachImageOfALongParagraph(): void
+    {
+        $html = Carve::render(str_repeat("^[![^[[^][^] %%]\n![[^] %%](u)\n", 800));
+        $this->assertSame(800, substr_count($html, "^[<img src=\"u\" alt=\"^[[^][^] %%]\n![[^] %%\">"));
+    }
 }
