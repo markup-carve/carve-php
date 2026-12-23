@@ -124,6 +124,12 @@ final class LabelCommentsTest extends TestCase
             ["^[a [^k %% b] {% x\nz %}:s[a][a[b]]", 7],
             ["^[a [^k %% b]{% x\nz %}:s[a][a[b]]", 7],
             ["^[a [^\r\n][^k [x %% b]]", 15],
+            // The `]` below the comment closes the extension, which takes no label.
+            ["^[a :s[[^k %% b][a[b]\n][a[b]]", 10],
+            // In the note the caret pair is an ordinary one, so the braces in it open a comment.
+            ["^[a [^k %% b] [^n {%][x[\nz %}[a[b]]", 7],
+            // The last line starts with a greater-than sign of the content, so no comment fills it.
+            ["^[a [^k %% b] {% x\ny %} {% ]\n> %% c %}", 7],
         ];
         foreach ($cases as $case) {
             yield $case[0] => $case;
@@ -212,6 +218,7 @@ final class LabelCommentsTest extends TestCase
             "^[a [^k %% b] x{% x\nz %}:s[a][a[b]]",
             // A label that wraps and holds only space is none (C2-I-079), so its brackets take the next one.
             "^[a [^k %% b] [q][\n][a[b]]",
+            "^[a [^k %% b][^\n]",
             // The second comment takes the braces that look like an atom.
             "^[a [^k %% b] {% x\nz %} y %% {%\nc ] %}",
         ];

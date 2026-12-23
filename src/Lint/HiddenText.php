@@ -99,9 +99,6 @@ final class HiddenText
         $outer = new OuterBrackets($first - $note, $brackets->kinds($first, $mark->depth));
         $part = $this->readBehind($outer, $text, $end, '.');
         while (!$outer->isClosed()) {
-            if ($part->next === $end && isset($this->behindComments()[$end])) {
-                return $this->behindComments()[$end] >= $outer->count();
-            }
             $start = $part->next === $end ? $end + 1 : $part->next;
             if ($start >= strlen($this->source)) {
                 return false;
@@ -198,12 +195,12 @@ final class HiddenText
         $text = $before . $text;
         [$to, $next] = $this->openAtom($text, $end) ?? [strlen($text), $end];
         $text = substr($text, 0, $to);
-        $nodes = $plain ? [] : (new BracketNode(Carve::parse($text)))->below();
+        $nodes = $plain ? [] : $this->nodes($text);
         $part = new BracketText($text, 0, $to, $nodes);
         [$brackets, $depth, $counts] = $this->brackets($part, strlen($before), $to);
         $label = $brackets->cutLabel();
         $close = $label === null ? null : $this->marks->labelClose($end);
-        if ($label !== null && $close !== null && trim(substr($text, $label + 1), " \t") === '' && $this->isBlank($end, $close)) {
+        if ($label !== null && $close !== null && $this->isBlankLabel($text, $label, $end, $close)) {
             // C2-I-079: a blank label is none, so the bracket stays open.
             $next = $end + 1;
         } elseif ($label !== null && $close !== null) {
@@ -217,9 +214,30 @@ final class HiddenText
         return new HiddenPart($brackets, $depth, $counts[0], $counts[1], $next, $bars);
     }
 
-    private function isBlank(int $from, int $to): bool
+    /**
+     * The nodes of a text. In a note a caret pair is an ordinary one that is no reference label (C2-I-078, C2-I-089), so
+     * other characters stand for its caret.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function nodes(string $text): array
     {
-        return $from + strspn($this->source, " \t\n", $from, $to - $from) === $to;
+        if ($this->reading === CaretReading::InNote) {
+            $text = strtr($text, ['][^' => '][@', '[^' => '[;']);
+        }
+
+        return (new BracketNode(Carve::parse($text)))->below();
+    }
+
+    /**
+     * Whether only space stands in a label that starts in a text and closes on a later line.
+     */
+    private function isBlankLabel(string $text, int $label, int $end, int $close): bool
+    {
+        $start = $label + (($text[$label + 1] ?? '') === '^' ? 2 : 1);
+
+        return trim(substr($text, $start), " \t") === ''
+            && $end + strspn($this->source, " \t\n", $end, $close - $end) === $close;
     }
 
     /**
@@ -249,8 +267,7 @@ final class HiddenText
             return null;
         }
         // With its closer behind the text the atom is a node of the parse.
-        $document = Carve::parse($text . ' ' . implode(' ', array_keys($ends)));
-        foreach ((new BracketNode($document))->below() as $node) {
+        foreach ($this->nodes($text . ' ' . implode(' ', array_keys($ends))) as $node) {
             [$from, $to] = Support::bounds($node) ?? [0, 0];
             if (
                 $to > strlen($text) && $from < strlen($text) && in_array($node->type()->value, self::ATOMS, true)

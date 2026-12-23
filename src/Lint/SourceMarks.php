@@ -85,7 +85,7 @@ final class SourceMarks
         }
         $line = 0;
         while ($line !== false) {
-            $line += strspn($this->source, " \t>\n", $line);
+            $line += strspn($this->source, " \t\n", $line);
             if (substr_compare($this->source, '%%', $line, 2) === 0) {
                 $places[self::COMMENT_LINE][] = $line;
             }
