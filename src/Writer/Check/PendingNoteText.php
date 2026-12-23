@@ -49,6 +49,11 @@ final class PendingNoteText
      */
     private bool $caret = false;
 
+    /**
+     * Whether two text nodes hold the opener of the note. No escape reaches it as one text, so a blank pair ends it.
+     */
+    private bool $split = false;
+
     private PendingLabel $label = PendingLabel::None;
 
     public function startSequence(): void
@@ -59,7 +64,7 @@ final class PendingNoteText
 
     public function pending(bool $nested): bool
     {
-        return $this->depth === 1 && $this->closers === 0 && ($this->blanks === 0 || (!$nested && !$this->crossed));
+        return $this->depth === 1 && $this->closers === 0 && ($this->blanks === 0 || (!$nested && !$this->crossed && !$this->split));
     }
 
     /**
@@ -133,6 +138,7 @@ final class PendingNoteText
         $at = 0;
         if ($this->caret && str_starts_with($text, Atom::OPEN) && ($this->depth === 0 || $this->closers > 0)) {
             $this->depth = 1;
+            $this->split = true;
             $at = 1;
         }
         $this->caret = str_ends_with($text, Atom::CARET);
@@ -154,6 +160,7 @@ final class PendingNoteText
             $this->outside = 0;
         }
         $this->inherited = false;
+        $this->split = false;
         $this->depth = 1;
     }
 
@@ -227,9 +234,9 @@ final class PendingNoteText
                 if ($end === false) {
                     break;
                 }
-                $length = $end - $at - 2;
-                $text = substr_replace($text, str_replace(Atom::OPEN, 'x', substr($text, $at + 2, $length)), $at + 2, $length);
-                $at = $end;
+                for ($at += 2 + strcspn($text, '[]', $at + 2); $at < $end; $at += 1 + strcspn($text, '[]', $at + 1)) {
+                    $text[$at] = 'x';
+                }
             } else {
                 $depth += match ($text[$at]) {
                     Atom::OPEN => 1,

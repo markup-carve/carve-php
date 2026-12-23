@@ -488,12 +488,13 @@ trait WriteLocalAndUnspelledRepair
             return null;
         }
         $text = $authored === null ? null : (new AuthoredSlots())->source($authored, $span);
+        $slots = null;
         $early = $text !== null
             && ((new AffectedLeaves($w))->any($group)
-                || (new AuthoredSlots())->collect($w, $group, $text, $this->authoredContent(...))->failedLeaf);
+                || ($slots = (new AuthoredSlots())->collect($w, $group, $text, $this->authoredContent(...)))->failedLeaf);
         // Where a sign needs a backslash that no parse reports, a loss-free authored spelling comes first (CC-8484).
         $signs = $text !== null && $w->rescuesSigns();
-        $lines = $early || $signs ? $this->recoverGroup($w, $group, $first, $text, slotsOnly: !$early) : null;
+        $lines = $early || $signs ? $this->recoverGroup($w, $group, $first, $text, slotsOnly: !$early, slots: $slots) : null;
         if ($lines !== null) {
             $w->deferredRescue = null;
 
@@ -519,12 +520,19 @@ trait WriteLocalAndUnspelledRepair
      * @param bool $first
      * @param string $text The authored source of the group's blocks.
      * @param bool $slotsOnly Keep whole-group fallback limited to the original block leaves.
+     * @param \MarkupCarve\Carve\Writer\Check\AuthoredSlots|null $slots The slots if collected already.
      *
      * @return list<string>|null
      */
-    private function recoverGroup(WriterState $w, array $group, bool $first, string $text, bool $slotsOnly = false): ?array
-    {
-        $slots = (new AuthoredSlots())->collect($w, $group, $text, $this->authoredContent(...));
+    private function recoverGroup(
+        WriterState $w,
+        array $group,
+        bool $first,
+        string $text,
+        bool $slotsOnly = false,
+        ?AuthoredSlots $slots = null,
+    ): ?array {
+        $slots ??= (new AuthoredSlots())->collect($w, $group, $text, $this->authoredContent(...));
         if ($slots->content !== []) {
             $lines = $w->passes()->recoveredLines($group, $first, $slots);
             if ($lines !== null) {

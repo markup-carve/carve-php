@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -35,5 +39,28 @@ final class PendingCaretLabelTest extends TestCase
     public function testFormatKeepsTheCaret(string $source): void
     {
         self::assertSame($source . "\n", Carve::format($source . "\n"));
+    }
+
+    /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function splitOpeners(): array
+    {
+        return [
+            'bracket alone' => ['^', '[[^]', '^\[[^][\^](u)'],
+            'text before' => ['x^', '[[^] ', 'x^[[^] [\^](u)'],
+            'space before the pair' => ['^', '[ [^]', '^\[ [^][\^](u)'],
+        ];
+    }
+
+    #[DataProvider('splitOpeners')]
+    public function testOpenerInTwoTextsKeepsTheLink(string $before, string $after, string $expected): void
+    {
+        $link = new Link(children: [new Text('^')], href: 'u');
+        $document = new Document(children: [new Paragraph(children: [new Text($before), new Text($after), $link])]);
+        $result = Carve::writeWithDiagnostics($document);
+
+        self::assertSame($expected . "\n", $result->source);
+        self::assertSame([], $result->diagnostics);
     }
 }

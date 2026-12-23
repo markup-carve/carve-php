@@ -33,4 +33,12 @@ final class AttachedFenceBlankLineTest extends TestCase
         self::assertSame(Carve::render($indented), Carve::render($attached));
         self::assertSame(Carve::format($indented), Carve::format($attached));
     }
+
+    public function testQuoteMarkerKeepsTheSpacesBehindIt(): void
+    {
+        $attached = Carve::render("- a\n+\n> ```\n>     \n> x\n> ```\n");
+
+        self::assertSame(Carve::render("- a\n\n  > ```\n  >     \n  > x\n  > ```\n"), $attached);
+        self::assertStringContainsString("<code>    \nx", $attached);
+    }
 }

@@ -35,7 +35,7 @@ trait ParseSessionClosers
         if ($j < $this->le && $this->source[$j] === "\t") {
             $this->skipWs($j, $c);
         }
-        if ($this->virtual && $j >= $this->le) {
+        if ($this->virtual && strspn($s, " \t", $this->ls, $this->le - $this->ls) === $this->le - $this->ls) {
             // C2-B-252: a blank region line is the prefix without trailing spaces, so the body line is empty.
             $this->i = $this->le;
         }
