@@ -167,7 +167,7 @@ final class UnhostedFields
             $needed[$path] = true;
             if (isset($this->failed[$path])) {
                 $changes['source'] = null;
-            } elseif ($this->registered && $this->read->has($node, 'source')) {
+            } elseif ($this->registered && $this->read->has($node, 'source') && !$this->read->isCoreSource($node)) {
                 $keeper ??= $path;
             }
         }
@@ -273,7 +273,8 @@ final class UnhostedFields
     private function isExtension(Node $node): bool
     {
         return $node instanceof BlockExtension
-            || ($node instanceof InlineExtension && str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR));
+            || ($node instanceof InlineExtension && str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR))
+            || $this->read->isCoreSource($node);
     }
 
     /**

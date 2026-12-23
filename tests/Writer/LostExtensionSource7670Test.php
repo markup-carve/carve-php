@@ -17,8 +17,8 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-X-023, C2-X-027, C2-W-117: the inline source of an extension is written as recorded and compared as the core
- * extension it reads back as, so a source that is text where it stands is reported.
+ * C2-X-023, C2-X-049, C2-W-006: the inline source of an extension is written as recorded where it reads back in the
+ * output, and otherwise the fallback is written and the extension reported.
  */
 final class LostExtensionSource7670Test extends TestCase
 {
@@ -31,15 +31,45 @@ final class LostExtensionSource7670Test extends TestCase
         $lost = ['structure-unspellable /children/0/children/1'];
 
         return [
-            'behind a letter' => [self::text('A') . ",$wiki," . self::text('B'), "A:wiki[a]B\n", $lost],
-            'behind a digit' => [self::text('1') . ",$wiki", "1:wiki[a]\n", $lost],
+            'behind a letter' => [self::text('A') . ",$wiki," . self::text('B'), "AdifferentB\n", $lost],
+            'behind a digit' => [self::text('1') . ",$wiki", "1different\n", $lost],
             'behind a space' => [self::text('A ') . ",$wiki", "A :wiki[a]\n", []],
             'behind an escaped backslash' => [self::text('\\\\') . ",$wiki", "\\\\:wiki[a]\n", []],
             'behind a colon' => [self::text('A:') . ",$wiki", "A\\::wiki[a]\n", []],
             'beside a surviving one' => [
-                self::text('A') . ",$wiki,$wiki," . self::text(' B') . ",$wiki",
-                "A:wiki[a]:wiki[a] B:wiki[a]\n",
-                [...$lost, 'structure-unspellable /children/0/children/4'],
+                self::text('A') . ",$wiki," . self::text(' ') . ",$wiki," . self::text('B') . ",$wiki",
+                "Adifferent :wiki[a]Bdifferent\n",
+                [...$lost, 'structure-unspellable /children/0/children/5'],
+            ],
+            'behind a written fallback' => [
+                self::text('A') . ",$wiki,$wiki",
+                "Adifferentdifferent\n",
+                [...$lost, 'structure-unspellable /children/0/children/2'],
+            ],
+            'behind a symbol' => [
+                '{"type":"symbol","name":"ok"},' . $wiki,
+                ":ok:different\n",
+                $lost,
+            ],
+            'fallback that joins the text around it' => [
+                self::text('`x') . ',' . self::wiki('a', '`'),
+                "\\`x\\`\n",
+                $lost,
+            ],
+            'beside another lost node' => [
+                self::text('A') . ',{"type":"mention","kind":"user","target":"ann"},' . $wiki,
+                "A@anndifferent\n",
+                [...$lost, 'structure-unspellable /children/0/children/2'],
+            ],
+            'field of the written fallback' => [
+                self::text('A') . ',' . str_replace('"different"', '"different","lang":"de"', $wiki) . ',' . self::text('B'),
+                "AdifferentB\n",
+                [...$lost, 'field-unspellable /children/0/children/1/fallback/0/lang'],
+            ],
+            'attributes behind the fallback' => [
+                self::text('A') . ',' . str_replace('"source":', '"attrs":{"classes":["x"]},"source":', $wiki),
+                "Adifferent{.x}\n",
+                $lost,
             ],
             'in a strong with a strong in the body' => [
                 '{"type":"strong","children":[' . self::wiki('*b*') . ']}',
@@ -77,7 +107,7 @@ final class LostExtensionSource7670Test extends TestCase
      * @param string $source
      * @param list<string> $losses
      */
-    #[TestWith(['A', "A:wiki[a]\n", ['structure-unspellable /children/0/children/1']])]
+    #[TestWith(['A', "Aa\n", ['structure-unspellable /children/0/children/1']])]
     #[TestWith(['A:', "A\\::wiki[a]\n", []])]
     #[TestWith(['A ', "A :wiki[a]\n", []])]
     public function testReportsARegisteredExtension(string $before, string $source, array $losses): void
@@ -144,9 +174,9 @@ final class LostExtensionSource7670Test extends TestCase
         return '{"type":"text","value":"' . $value . '"}';
     }
 
-    private static function wiki(string $body): string
+    private static function wiki(string $body, string $fallback = 'different'): string
     {
         return '{"type":"inline_extension","name":"carve.wiki","version":"1","props":{"target":"a"},"children":[],'
-            . '"fallback":[{"type":"text","value":"different"}],"source":{"form":"inline","name":"wiki","body":"' . $body . '"}}';
+            . '"fallback":[' . self::text($fallback) . '],"source":{"form":"inline","name":"wiki","body":"' . $body . '"}}';
     }
 }
