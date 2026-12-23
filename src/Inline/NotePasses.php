@@ -58,6 +58,18 @@ final class NotePasses
     public bool $percentSeen = false;
 
     /**
+     * Each `%%` that some scan of the read kept, by its place: what an earlier one read of the notes rests on those too.
+     *
+     * @var array<int, int>
+     */
+    public array $kept = [];
+
+    /**
+     * Whether the passes stopped at a `%%` in an image that an earlier scan of this read took as a comment.
+     */
+    public bool $restarts = false;
+
+    /**
      * The candidates the last pass read with.
      *
      * @var array<int, int>
@@ -85,21 +97,24 @@ final class NotePasses
         private readonly InlineContext $ctx,
         private readonly int $depth,
         private readonly int $mode,
-        Scanner $open,
-        private readonly ?AltReading $alts,
+        public readonly Scanner $open,
+        private ?AltReading $alts,
         private bool $percentInImage = false,
     ) {
         $this->candidates = $open->noteStates;
         $this->lastAlts = $alts;
         $this->percentSeen = $open->altPercents !== null;
+        $this->kept = $open->altPercents->kept ?? [];
         $this->narrowImages($open);
     }
 
     /**
      * C2-I-089 with C2-I-074: each pass narrows the images and the notes together, as carve-js does (`scanInline`);
      * a pass whose images narrowed settles no swallowed note.
+     *
+     * @param bool $mayRestart Whether to stop where a pass shows another `%%` to be text: what the notes read is wrong then.
      */
-    public function run(): self
+    public function run(bool $mayRestart): self
     {
         for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
             $this->lastCandidates = $this->candidates;
@@ -109,6 +124,16 @@ final class NotePasses
                 ->withCandidates($this->candidates, $this->textNotes);
             $probe->scan();
             $this->percentSeen = $this->percentSeen || $probe->altPercents !== null;
+            $this->kept += $probe->altPercents->kept ?? [];
+            $alts = $this->alts?->withTextOf($probe);
+            if ($alts !== $this->alts) {
+                $this->alts = $alts;
+                if ($mayRestart) {
+                    $this->restarts = true;
+
+                    break;
+                }
+            }
             $images = $this->narrowImages($probe);
             $notes = $this->narrow($probe->noteStates, $images ? [] : $probe->swallowedOpen);
             if ((!$notes && !$images) || ($pass + 1 < self::MAX_PASSES && $this->nextPassIdle())) {

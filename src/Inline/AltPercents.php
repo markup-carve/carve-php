@@ -17,33 +17,60 @@ final class AltPercents
     public bool $undecided = false;
 
     /**
-     * Where a `%%` was kept as alt source, or where the label that holds it starts.
+     * The offset of each `%%` kept as alt source, by its place: that offset, or the one of the label it would cut.
      *
-     * @var array<int>
+     * @var array<int, int>
      */
-    private array $kept = [];
+    public array $kept = [];
+
+    /**
+     * The offset of each `%%` behind an open image that was no alt source, by its place.
+     *
+     * @var array<int, int>
+     */
+    private array $cuts = [];
 
     public function __construct(private readonly AltReading $reading)
     {
     }
 
     /**
-     * Whether an image keeps the `%%` at an offset, or the one in the label that starts there.
+     * Whether an image keeps the `%%` at an offset.
+     *
+     * A `%%` that is text cuts no label, but one that cuts a label may still be text behind the bracket of that label.
      *
      * @param array<int> $images The open images.
      * @param int $at
-     * @param bool $inLabel
+     * @param int|null $label The place of the label it would cut.
      */
-    public function keep(array $images, int $at, bool $inLabel): bool
+    public function keep(array $images, int $at, ?int $label): bool
     {
-        if ($this->reading->isText($at)) {
-            $this->kept[] = $at;
+        $place = $label ?? $at;
+        if ($this->isKept($images, $at, $label)) {
+            $this->kept[$place] = $at;
 
             return true;
         }
+        $this->cuts[$place] = $at;
+
+        return false;
+    }
+
+    /**
+     * @param array<int> $images
+     * @param int $at
+     * @param int|null $label
+     */
+    private function isKept(array $images, int $at, ?int $label): bool
+    {
+        if ($this->reading->isComment($label ?? $at)) {
+            return false;
+        }
+        if ($this->reading->isText($at, $label)) {
+            return true;
+        }
         foreach ($images as $image) {
-            if ($this->reading->keeps($image, $inLabel)) {
-                $this->kept[] = $at;
+            if ($this->reading->keeps($image, $label !== null)) {
                 $this->undecided = $this->undecided || $this->reading->narrowsImages();
 
                 return true;
@@ -54,27 +81,63 @@ final class AltPercents
     }
 
     /**
-     * The first `%%` kept as alt source that stands in no image which formed.
+     * The images of a scan, but none at a refused opener that closed only because a `%%` in it was read as a comment.
      *
      * @param array<int, int> $formed The closing bracket of each image that formed, by its `!`.
+     *
+     * @return array<int, int>
      */
-    public function firstMisread(array $formed): ?int
+    public function images(array $formed): array
     {
+        if ($this->cuts === []) {
+            return $formed;
+        }
+        $cuts = array_keys($this->cuts);
+        sort($cuts);
         ksort($formed);
-        sort($this->kept);
-        $starts = array_keys($formed);
         $next = 0;
-        $end = -1;
-        foreach ($this->kept as $at) {
-            while (isset($starts[$next]) && $starts[$next] < $at) {
-                $end = max($end, $formed[$starts[$next]]);
+        foreach ($formed as $start => $close) {
+            while (isset($cuts[$next]) && $cuts[$next] < $start) {
                 $next++;
             }
-            if ($at >= $end) {
-                return $at;
+            if (($cuts[$next] ?? $close) < $close && $this->reading->isRefused($start)) {
+                unset($formed[$start]);
             }
         }
 
-        return null;
+        return $formed;
+    }
+
+    /**
+     * The `%%` that the images which formed rest on and the reading does not hold as text yet, by their places: each in
+     * an image, and each kept before one of those.
+     *
+     * @param array<int, int> $formed The closing bracket of each image that formed, by its `!`.
+     *
+     * @return array<int, int>
+     */
+    public function newlyText(array $formed): array
+    {
+        $images = new TextNoteSpans($formed);
+        $new = [];
+        $last = -1;
+        foreach ($this->kept + $this->cuts as $place => $at) {
+            if ($images->covers($place) && $this->isNew($place, $at)) {
+                $new[$place] = $at;
+                $last = max($last, $place);
+            }
+        }
+        foreach ($this->kept as $place => $at) {
+            if ($place < $last && $this->isNew($place, $at)) {
+                $new[$place] = $at;
+            }
+        }
+
+        return $new;
+    }
+
+    private function isNew(int $place, int $at): bool
+    {
+        return !$this->reading->isComment($place) && !$this->reading->isText($at, $place === $at ? null : $place);
     }
 }

@@ -11,20 +11,27 @@ namespace MarkupCarve\Carve\Inline;
  */
 final readonly class AltReading
 {
+    private TextNoteSpans $imageSpans;
+
     /**
      * @param array<int, true> $refused The openers that form no image.
-     * @param array<int, true> $settled The images that keep one in a label while it is undecided which images form.
+     * @param array<int, true> $settled The images that keep one, in a label too, while it is undecided which other images form.
      * @param bool $undecided
      * @param array<int, true>|null $formed The images that formed in the scan before, once one ran.
-     * @param \MarkupCarve\Carve\Inline\TextNoteSpans|null $text The images whose `%%` are text with none open too.
+     * @param array<int, true> $text The offsets that are text whichever images are open.
+     * @param array<int, int> $images The closing bracket of each image that holds one of those, by its `!`.
+     * @param array<int, true> $comments The places that are comments whichever images are open.
      */
     public function __construct(
         private array $refused = [],
         private array $settled = [],
         private bool $undecided = false,
         private ?array $formed = null,
-        private ?TextNoteSpans $text = null,
+        private array $text = [],
+        private array $images = [],
+        private array $comments = [],
     ) {
+        $this->imageSpans = new TextNoteSpans($images);
     }
 
     /**
@@ -36,20 +43,49 @@ final readonly class AltReading
     }
 
     /**
-     * @param array<int, int> $images The closing bracket of each image that keeps its `%%` as text, by its `!`.
+     * This reading with each `%%` as text that an image of a scan rests on, or the same object where none is new.
+     *
+     * While it is undecided which images form, the images narrow instead.
      */
-    public function withText(array $images): self
+    public function withTextOf(Scanner $scan): self
     {
-        return $images === [] ? $this
-            : new self($this->refused, $this->settled, $this->undecided, $this->formed, new TextNoteSpans($images));
+        if ($this->undecided || $scan->altPercents === null) {
+            return $this;
+        }
+        $images = $scan->altPercents->images($scan->formed);
+        $new = $scan->altPercents->newlyText($images);
+        if ($new === []) {
+            return $this;
+        }
+        $text = $this->text + array_fill_keys($new, true);
+        $images += $this->images;
+
+        return new self($this->refused, $this->settled, $this->undecided, $this->formed, $text, $images, $this->comments);
     }
 
     /**
-     * Whether the `%%` at an offset, or in the label that starts there, is text whatever image is open.
+     * Whether the `%%` at an offset is text whatever image is open. It cuts no label that stands in its image.
      */
-    public function isText(int $at): bool
+    public function isText(int $at, ?int $label = null): bool
     {
-        return $this->text?->covers($at) === true;
+        if (!isset($this->text[$at]) || $label === null) {
+            return isset($this->text[$at]);
+        }
+
+        return $this->imageSpans->covers($label, $at);
+    }
+
+    /**
+     * Whether the `%%` at a place is a comment, or cuts the label there, whatever image is open.
+     */
+    public function isComment(int $at): bool
+    {
+        return isset($this->comments[$at]);
+    }
+
+    public function isRefused(int $image): bool
+    {
+        return isset($this->refused[$image]);
     }
 
     public function narrowsImages(): bool
@@ -69,6 +105,6 @@ final readonly class AltReading
             return !isset($this->refused[$image]);
         }
 
-        return ($this->formed === null || isset($this->formed[$image])) && (!$inLabel || isset($this->settled[$image]));
+        return isset($this->settled[$image]) || (!$inLabel && ($this->formed === null || isset($this->formed[$image])));
     }
 }

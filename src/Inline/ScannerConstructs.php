@@ -343,10 +343,10 @@ trait ScannerConstructs
     /**
      * C2-I-074, C2-I-024: an image's alt is source text, but an opener that forms no image leaves `%%` a comment.
      *
-     * @param int $at The offset of the `%%`, or of the label that holds it.
-     * @param bool $inLabel
+     * @param int $at The offset of the `%%`.
+     * @param int|null $label Two before the label it would cut, where no `%%` can stand.
      */
-    private function inImageAlt(int $at, bool $inLabel = false): bool
+    private function inImageAlt(int $at, ?int $label = null): bool
     {
         $images = [];
         foreach ($this->frames as $frame) {
@@ -355,12 +355,12 @@ trait ScannerConstructs
             }
         }
 
-        if (($images === [] && $this->alts?->isText($at) !== true) || $at >= $this->lastImageClose()) {
+        if (($images === [] && $this->alts?->isText($at, $label) !== true) || ($label ?? $at) >= $this->lastImageClose()) {
             return false;
         }
         $this->altPercents ??= new AltPercents($this->alts ?? new AltReading());
 
-        return $this->altPercents->keep($images, $at, $inLabel);
+        return $this->altPercents->keep($images, $at, $label);
     }
 
     /**
