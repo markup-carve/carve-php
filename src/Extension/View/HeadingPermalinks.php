@@ -16,7 +16,7 @@ use function in_array;
  *
  * @internal
  */
-final readonly class HeadingPermalinks implements ScopedViewTransform
+final readonly class HeadingPermalinks implements ScopedViewTransform, BuildsFallbacks
 {
     private ViewEdit $edit;
 
@@ -29,6 +29,7 @@ final readonly class HeadingPermalinks implements ScopedViewTransform
      * @param bool $prepend
      * @param bool $showOnHover
      * @param bool $copyToClipboard
+     * @param \MarkupCarve\Carve\Extension\View\CoreFallback $fallback
      */
     public function __construct(
         private string $owner,
@@ -39,8 +40,24 @@ final readonly class HeadingPermalinks implements ScopedViewTransform
         private bool $prepend,
         private bool $showOnHover,
         private bool $copyToClipboard,
+        private CoreFallback $fallback = new CoreFallback(),
     ) {
         $this->edit = new ViewEdit();
+    }
+
+    public function withFallback(CoreFallback $fallback): self
+    {
+        return new self(
+            $this->owner,
+            $this->symbol,
+            $this->cssClass,
+            $this->ariaLabel,
+            $this->levels,
+            $this->prepend,
+            $this->showOnHover,
+            $this->copyToClipboard,
+            $fallback,
+        );
     }
 
     public function transform(Document $view): Document
@@ -50,7 +67,7 @@ final readonly class HeadingPermalinks implements ScopedViewTransform
 
     public function transformIn(Document $view, ?IncludeScope $scope, ViewTypography $typography): Document
     {
-        $titles = new HeadingTitles($this->owner, $scope, $typography);
+        $titles = new HeadingTitles($this->owner, $scope, $typography, $this->fallback);
         $view = $titles->freezeReferences($this->edit->declared($view, $this->owner));
         $titles->read($view);
         $view = ViewRewrite::document($view, function (Node $node): ?array {

@@ -19,7 +19,6 @@ use MarkupCarve\Carve\Ast\Value\BlockExtensionPayloadItem;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Extension\CodeCallouts;
-use MarkupCarve\Carve\Extension\ViewTransform;
 use function count;
 
 /**
@@ -28,7 +27,7 @@ use function count;
  *
  * @internal
  */
-final readonly class CodeCalloutsTransform implements ViewTransform
+final readonly class CodeCalloutsTransform implements BuildsFallbacks
 {
     /**
      * @var string
@@ -44,9 +43,14 @@ final readonly class CodeCalloutsTransform implements ViewTransform
 
     private ViewEdit $edit;
 
-    public function __construct()
+    public function __construct(private CoreFallback $fallback = new CoreFallback())
     {
         $this->edit = new ViewEdit();
+    }
+
+    public function withFallback(CoreFallback $fallback): self
+    {
+        return new self($fallback);
     }
 
     public function transform(Document $view): Document
@@ -125,7 +129,7 @@ final readonly class CodeCalloutsTransform implements ViewTransform
         return new BlockExtension(
             [],
             CodeCallouts::CODE,
-            (new CoreFallback())->of([$block->withAttrs(null)->withLang(null)], BlockContent::class),
+            $this->fallback->of([$block->withAttrs(null)->withLang(null)], BlockContent::class),
             '1',
             props: $block->syntax === null ? null : new JsonValue(json_encode(['language' => $block->syntax], self::JSON)),
             payload: [new BlockExtensionPayloadItem('text/plain', new JsonValue(json_encode($block->value, self::JSON)))],
@@ -145,7 +149,7 @@ final readonly class CodeCalloutsTransform implements ViewTransform
         return new BlockExtension(
             [],
             CodeCallouts::LIST,
-            (new CoreFallback())->of($this->edit->copies([$paragraph->withAttrs(null)->withLang(null)]), BlockContent::class),
+            $this->fallback->of($this->edit->copies([$paragraph->withAttrs(null)->withLang(null)]), BlockContent::class),
             '1',
             slots: new NodeSlots(['lines' => $lines]),
             attrs: $paragraph->attrs,

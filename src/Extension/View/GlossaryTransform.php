@@ -26,7 +26,7 @@ use function is_string;
  *
  * @internal
  */
-final readonly class GlossaryTransform implements ScopedViewTransform
+final readonly class GlossaryTransform implements ScopedViewTransform, BuildsFallbacks
 {
     private const JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
 
@@ -34,10 +34,15 @@ final readonly class GlossaryTransform implements ScopedViewTransform
 
     private ViewEdit $edit;
 
-    public function __construct()
+    public function __construct(CoreFallback $fallback = new CoreFallback())
     {
         $this->edit = new ViewEdit();
-        $this->apparatus = new ViewApparatus();
+        $this->apparatus = new ViewApparatus($fallback);
+    }
+
+    public function withFallback(CoreFallback $fallback): self
+    {
+        return new self($fallback);
     }
 
     public function transform(Document $view): Document

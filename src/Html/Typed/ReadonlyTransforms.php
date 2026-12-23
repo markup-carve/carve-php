@@ -28,6 +28,7 @@ use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ReplayedViewTransform;
+use MarkupCarve\Carve\Extension\View\CoreFallback;
 use MarkupCarve\Carve\Extension\View\ScopedViewTransform;
 use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Generated\OptionsConverter;
@@ -579,17 +580,18 @@ final class ReadonlyTransforms
     private function run(int $at, DocumentTransform $transform, Document $view): Document
     {
         $this->ran = true;
+        $run = CoreFallback::inRender($transform->transform, $this->opts);
         try {
             $result = match (true) {
-                $transform->transform instanceof ScopedViewTransform => $transform->transform->transformIn(
+                $run instanceof ScopedViewTransform => $run->transformIn(
                     $view,
                     // C2-N-053: a scoped transform looks a key up in the file of its use (EXT-153).
                     new TypedIncludeScope($view),
                     new ViewTypography($this->opts->smartTypography, $this->opts->quotes),
                 ),
-                $transform->transform instanceof EngineViewTransform
-                    => $transform->transform->checked($view, $this->readerOptions(), $this->source, $this->adopt(...)),
-                default => $transform->transform->transform($view),
+                $run instanceof EngineViewTransform
+                    => $run->checked($view, $this->readerOptions(), $this->source, $this->adopt(...)),
+                default => $run->transform($view),
             };
         } catch (Throwable $thrown) {
             $this->replayed[$at] = new DocumentTransform($transform->name, new ReplayedViewTransform($view, $thrown));

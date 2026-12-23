@@ -16,7 +16,7 @@ use MarkupCarve\Carve\Ast\Node\Xref;
  *
  * @internal
  */
-final readonly class HeadingNumbers implements ScopedViewTransform
+final readonly class HeadingNumbers implements ScopedViewTransform, BuildsFallbacks
 {
     private ViewEdit $edit;
 
@@ -26,8 +26,14 @@ final readonly class HeadingNumbers implements ScopedViewTransform
         private string $label,
         private CrossReferenceForm $crossref,
         private bool $titled,
+        private CoreFallback $fallback = new CoreFallback(),
     ) {
         $this->edit = new ViewEdit();
+    }
+
+    public function withFallback(CoreFallback $fallback): self
+    {
+        return new self($this->owner, $this->minLevel, $this->label, $this->crossref, $this->titled, $fallback);
     }
 
     public function transform(Document $view): Document
@@ -37,7 +43,7 @@ final readonly class HeadingNumbers implements ScopedViewTransform
 
     public function transformIn(Document $view, ?IncludeScope $scope, ViewTypography $typography): Document
     {
-        $titles = new HeadingTitles($this->owner, $scope, $typography);
+        $titles = new HeadingTitles($this->owner, $scope, $typography, $this->fallback);
         $view = $titles->freezeReferences($this->edit->declared($view, $this->owner));
         $titles->read($view);
         $numbering = new SectionNumbering($this->minLevel, $titles, $this->titled);

@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\ReplayedViewTransform;
+use MarkupCarve\Carve\Extension\View\CoreFallback;
 use MarkupCarve\Carve\Extension\View\ScopedViewTransform;
 use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Extension\ViewTransform;
@@ -468,7 +469,8 @@ trait ParseOperations
             }
             $candidate = Extensions::copy($view);
             try {
-                $changed = self::engineRun($transform->transform, new ViewTypography($opts->smartTypography, $opts->quotes))($candidate);
+                $run = CoreFallback::inRender($transform->transform, $opts);
+                $changed = self::engineRun($run, new ViewTypography($opts->smartTypography, $opts->quotes))($candidate);
                 // An engine-view transform may rewrite a node's `type`; read it, not the kind set before the run.
                 if ($changed->type !== NodeType::Document->value) {
                     throw new UnexpectedValueException('document transform did not return a document');
