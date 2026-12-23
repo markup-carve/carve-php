@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\Node\Admonition;
+use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
@@ -95,5 +96,30 @@ final class LayoutAfterRemovedBlockTest extends TestCase
             self::assertSame([], $written->diagnostics);
             self::assertSame($notes, $written->source);
         }
+    }
+
+    public function testAnEditedBlockAloneAtAnotherBlockOfTheLayoutKeepsItsTitle(): void
+    {
+        $title = "::: warning \"\\---->\"\nold\n:::\n";
+        $layout = Carve::parseWithLayout("{$title}\n::: warning \"other\"\nold!\n:::\n")->layout;
+        $edited = str_replace('old', 'new', $title);
+        $tree = Carve::parse(str_repeat("\n", strlen($title) + 1) . $edited);
+        $written = Carve::writeWithDiagnostics($tree, null, $layout);
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame($edited, $written->source);
+    }
+
+    public function testAnEditedBlockTakesNoSpanOfAPositionedSibling(): void
+    {
+        $second = str_replace("\n{*", "\n {*", self::NOTE);
+        $parsed = Carve::parseWithLayout(str_replace('[^a]', '[^b]', self::NOTE) . "\n" . $second . "\nlast\n");
+        $children = array_slice($parsed->tree->children, 0, 2);
+        self::assertInstanceOf(Footnote::class, $children[0]);
+        $children[0] = $children[0]->withKey('a');
+        $written = Carve::writeWithDiagnostics($parsed->tree->withChildren($children), null, $parsed->layout);
+
+        self::assertStringEndsWith("\n\n" . $second, $written->source);
+        self::assertStringNotContainsString("\n {*", substr($written->source, 0, -strlen($second)));
     }
 }
