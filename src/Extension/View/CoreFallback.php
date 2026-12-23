@@ -8,13 +8,17 @@ use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
-use MarkupCarve\Carve\EngineOptions;
+use MarkupCarve\Carve\Extension\SemanticSpan;
+use MarkupCarve\Carve\Html\AttrValuePolicy;
 use MarkupCarve\Carve\Html\Typed\TypedExtensionView;
 use function in_array;
 
@@ -89,8 +93,37 @@ final readonly class CoreFallback
             });
         }
 
-        // A parent that held content stays with its attributes: a paragraph without children is not written.
-        return $out === [] && $items !== [] && $items[0] instanceof InlineExtension ? [new Text('')] : $out;
+        // A parent that held content stays with its attributes: a paragraph without visible children is not written.
+        return $this->holds($items, InlineExtension::class) && !$this->isVisible($out) ? [...$out, new Text('')] : $out;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param class-string<\MarkupCarve\Carve\Ast\Node> $type
+     */
+    private function holds(array $nodes, string $type): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof $type) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function isVisible(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if (!$node instanceof Comment && !$node instanceof SoftBreak && !$node instanceof HardBreak) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -127,7 +160,8 @@ final readonly class CoreFallback
 
     /**
      * C2-H-075: a span reads a semantic key such as `abbr` as an element. The key is case-sensitive and an HTML attribute
-     * name is not, so the uppercase key stays the attribute it is on an extension.
+     * name is not, so the uppercase key stays the attribute it is on an extension. A transform does not see the options,
+     * so this covers the keys of `SemanticSpan`, which hold the default ones.
      *
      * @param array{0: string, 1: string} $pair
      *
@@ -135,7 +169,7 @@ final readonly class CoreFallback
      */
     private function plainPair(array $pair): array
     {
-        $semantic = in_array($pair[0], array_column(EngineOptions::SEMANTIC_KEYS, 0), true);
+        $semantic = in_array($pair[0], array_column(SemanticSpan::KEYS, 0), true);
 
         return $semantic ? [strtoupper($pair[0]), $pair[1]] : $pair;
     }
@@ -154,10 +188,31 @@ final readonly class CoreFallback
             ];
         }
         $content = $this->lowered($this->edit->nodes($node->fallback));
-        if ($node->attrs === null && $node->lang === null && $node->dir === null) {
+        if ($node->lang === null && $node->dir === null && !$this->isWritten($node->attrs)) {
             return $content;
         }
 
         return [new Div($this->edit->blocks($content), attrs: $node->attrs, pos: $node->pos, dir: $node->dir, lang: $node->lang)];
+    }
+
+    /**
+     * An attribute that the renderer drops (an event handler) leaves no div behind.
+     */
+    private function isWritten(?Attributes $attrs): bool
+    {
+        if ($attrs === null) {
+            return false;
+        }
+        if ($attrs->id !== null || ($attrs->classes ?? []) !== []) {
+            return true;
+        }
+        $policy = new AttrValuePolicy();
+        foreach ($attrs->keyValues ?? [] as [$key]) {
+            if (!$policy->omitsName(strtolower($key))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
