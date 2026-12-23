@@ -339,6 +339,9 @@ final class LabelCommentsTest extends TestCase
             ":: [x][k\n%% b]\n: d",
             "a. == ![x %% ][\n %% b]",
             "> a\n+\n== ![x %% ][\n> %% b]",
+            "> a\n+\n- > == ![x %% ][\n>  %% b]",
+            "[^ab\tc]: == ![x %% ][\n          %% b]",
+            "> == ^[a [^k\n>  > %% b][a[b]]",
             "^[a [^k %% b][a[b]] ![x %% ]\n\n[x %%]: u\n"
                 . implode("\n", array_map(static fn (int $n): string => "[$n %%]: /", range(0, 21))),
         ];

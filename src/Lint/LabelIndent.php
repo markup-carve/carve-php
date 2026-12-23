@@ -17,12 +17,22 @@ final readonly class LabelIndent
      *
      * @var string
      */
-    private const PREFIX = '/^(?:[ ]*+(?:>|[-*:](?=[ ])|\w++[.)]|\[[ -=?-~]\]|\[\^[^\]\\\\>\x80-\xFF]*+\]:))*+[ ]*+[=#^:]++[ \t]*+\z/';
+    private const PREFIX = '/^(?:[ ]*+(?:>|[-*:](?=[ ])|\w++[.)]|\[[ -=?-~]\]|\[\^[ -=?-Z^-~]*+\]:))*+[ ]*+[=#^:]++[ \t]*+\z/';
 
     /**
-     * What stands before the marker, or null where its column is not known.
+     * The quotes that are open at the marker.
      */
-    private ?string $before;
+    private int $quotes;
+
+    /**
+     * The column of the marker behind the last quote mark, or -1 where it is not known.
+     */
+    private int $column;
+
+    /**
+     * Whether an item holds the innermost quote; its indent decides too who owns a line.
+     */
+    private bool $isQuoteInItem;
 
     /**
      * @param string $source
@@ -33,7 +43,11 @@ final readonly class LabelIndent
         $feed = strrpos($source, "\n", $text - strlen($source) - 1);
         $line = $feed === false ? 0 : $feed + 1;
         $before = substr($source, $line, $text - $line);
-        $this->before = preg_match(self::PREFIX, $before) === 1 ? rtrim(rtrim($before, " \t"), '=#^:') : null;
+        $isKnown = preg_match(self::PREFIX, $before) === 1;
+        $before = rtrim(rtrim($before, " \t"), '=#^:');
+        $this->quotes = substr_count($before, '>');
+        $this->column = $isKnown ? $this->width($before) : -1;
+        $this->isQuoteInItem = trim(substr($before, 0, (int)strrpos($before, '>')), ' >') !== '';
     }
 
     /**
@@ -45,16 +59,20 @@ final readonly class LabelIndent
         if (substr($this->source, $line + strlen($before), 2) !== '%%') {
             return false;
         }
-        if ($this->before === null || str_contains($before, "\t")) {
+        if ($this->column < 0 || str_contains($before, "\t")) {
             return null;
         }
-        $extra = substr_count($before, '>') - substr_count($this->before, '>');
-        if ($extra > 0) {
+        $marks = explode('>', $before);
+        $isQuoted = count($marks) - 1 >= $this->quotes;
+        if (count($marks) - 1 > $this->quotes) {
             // Behind the indent of the block a `>` is text. Elsewhere an attached block may stand in a quote of its host.
-            return !str_contains($this->before, '>') && strspn($before, ' ') > strlen($this->before) ? false : null;
+            $before = implode('>', array_slice($marks, 0, $this->quotes + 1));
+        }
+        if ($isQuoted && $this->width($before) > $this->column) {
+            return $this->isQuoteInItem ? null : false;
         }
 
-        return $extra < 0 || $this->width($before) <= $this->width($this->before);
+        return count($marks) - 1 > $this->quotes ? null : true;
     }
 
     /**
