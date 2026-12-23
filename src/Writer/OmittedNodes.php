@@ -68,8 +68,10 @@ final class OmittedNodes
     private function hasReportedField(BlockExtension|InlineExtension $node): bool
     {
         foreach ((new NodeWalker($this->read->with($node, ['fallback' => []])))->all() as $at => $inner) {
-            if ($at > 0 && (isset($inner->dir) || ($inner instanceof Link && $inner->key !== null)
-                || $this->read->hasAny($inner, FieldLossScan::UNSPELLED_FIELDS[$inner->type()->value] ?? []))) {
+            if (
+                $at > 0 && (isset($inner->dir) || ($inner instanceof Link && $inner->key !== null)
+                || $this->read->hasAny($inner, FieldLossScan::UNSPELLED_FIELDS[$inner->type()->value] ?? []))
+            ) {
                 return true;
             }
         }
