@@ -396,11 +396,11 @@ final class NodeRulesB
         if (!$node instanceof Link || $node->href === null) {
             return;
         }
-        $children = Support::kids($node);
-        if (LinkText::holdsImage($children)) {
+        $text = new LinkText(Support::kids($node));
+        if ($text->holdsImage()) {
             return;
         }
-        $value = self::foldLinkText(LinkText::shown($children));
+        $value = self::foldLinkText($text->shown());
         if (!self::genericLinkText($value) || self::specificAriaLabel($node)) {
             return;
         }

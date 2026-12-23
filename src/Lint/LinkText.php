@@ -18,41 +18,42 @@ use MarkupCarve\Carve\Ast\Node\Xref;
  *
  * @internal
  */
-final class LinkText
+final readonly class LinkText
 {
     /**
      * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      */
-    public static function shown(array $nodes): string
+    public function __construct(private array $nodes)
+    {
+    }
+
+    public function shown(): string
     {
         $text = '';
-        foreach ($nodes as $node) {
-            if (!$node instanceof Node || self::isSilent($node)) {
+        foreach ($this->nodes as $node) {
+            if (!$node instanceof Node || $this->isSilent($node)) {
                 continue;
             }
-            $children = self::children($node);
-            $text .= $children === [] && !$node instanceof InlineExtension ? DataModel::plain([$node]) : self::shown($children);
+            $children = $this->children($node);
+            $text .= $children === [] && !$node instanceof InlineExtension ? DataModel::plain([$node]) : (new self($children))->shown();
         }
 
         return $text;
     }
 
-    /**
-     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
-     */
-    public static function holdsImage(array $nodes): bool
+    public function holdsImage(): bool
     {
-        foreach ($nodes as $node) {
+        foreach ($this->nodes as $node) {
             if ($node instanceof Image) {
                 return true;
             }
             if ($node instanceof Ruby) {
                 foreach ($node->pairs as $pair) {
-                    if (self::holdsImage($pair->base) || self::holdsImage($pair->annotation)) {
+                    if ((new self($pair->base))->holdsImage() || (new self($pair->annotation))->holdsImage()) {
                         return true;
                     }
                 }
-            } elseif ($node instanceof Node && self::holdsImage(self::children($node))) {
+            } elseif ($node instanceof Node && (new self($this->children($node)))->holdsImage()) {
                 return true;
             }
         }
@@ -65,7 +66,7 @@ final class LinkText
      *
      * @return array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\InlineContent>
      */
-    private static function children(Node $node): array
+    private function children(Node $node): array
     {
         if ($node instanceof InlineExtension && str_contains($node->name, '.')) {
             return $node->fallback ?? [];
@@ -77,7 +78,7 @@ final class LinkText
     /**
      * C2-H-143: the nodes with children that give no text.
      */
-    private static function isSilent(Node $node): bool
+    private function isSilent(Node $node): bool
     {
         return $node instanceof InlineFootnote || $node instanceof Xref || $node instanceof CriticComment
             || $node instanceof CitationGroup || ($node instanceof InlineExtension && $node->name === 'index');
