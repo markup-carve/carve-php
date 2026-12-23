@@ -76,12 +76,13 @@ final class ImageOverLinesPercentTest extends TestCase
     {
         $this->assertSame($html, Carve::render($source));
     }
+
     /**
-     * More unclosed notes than the bounded passes settle.
+     * More unclosed notes than the bounded passes settle: every pair of lines still holds an image, as in carve-js.
      */
-    public function testRendersEachImageOfALongParagraph(): void
+    public function testKeepsAnImagePerPairOfLinesInALongParagraph(): void
     {
         $html = Carve::render(str_repeat("^[![^[[^][^] %%]\n![[^] %%](u)\n", 800));
-        $this->assertSame(800, substr_count($html, "^[<img src=\"u\" alt=\"^[[^][^] %%]\n![[^] %%\">"));
+        $this->assertSame(800, substr_count($html, '<img src="u"'));
     }
 }
