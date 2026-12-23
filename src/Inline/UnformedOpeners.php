@@ -55,16 +55,17 @@ final class UnformedOpeners
     }
 
     /**
-     * Whether the opener reads the same whatever stands before it. The depth cap counts what is open there (C2-I-118).
+     * Whether the opener reads the same whatever stands before it. The depth cap counts what is open there and may
+     * refuse a bracket inside (C2-I-118), so near it only an opener that closes with none inside does.
      */
     private function standsAlone(int $opener): bool
     {
+        $close = $this->scanner->openerCloses[$opener] ?? null;
         if ($this->scanner->capTracking) {
-            return false;
+            return $close !== null && strcspn($this->text, '[', $opener + 2, $close - $opener - 2) === $close - $opener - 2;
         }
 
-        return $opener < $this->firstNote
-            || $this->nextCaret($opener + 2) >= ($this->scanner->openerCloses[$opener] ?? $this->scanner->n);
+        return $opener < $this->firstNote || $this->nextCaret($opener + 2) >= ($close ?? $this->scanner->n);
     }
 
     private function firstNote(): int

@@ -132,6 +132,14 @@ final class PercentBehindImageOpenerTest extends TestCase
         }
     }
 
+    public function testMoreUnformedImagesThanTheDepthCapLeaveALineAsItIs(): void
+    {
+        $html = Carve::render("x ^[![a [^x %% [b] c] d](u)]\n" . str_repeat("x ![ %% ]\n", 400) . 'z');
+        $this->assertStringContainsString('<img src="u" alt="a [^x %% [b] c] d">', $html);
+        $html = Carve::render("x ^[![a [^x %% [b] c] d](u)]\n" . str_repeat("x ![ %% ]\n", 400) . '[z](v)');
+        $this->assertStringContainsString('<img src="u" alt="a [^x %% [b] c] d">', $html);
+    }
+
     /**
      * The note never closes, so its `^[` is text, and the image behind it forms (carve#8559).
      */
