@@ -212,6 +212,9 @@ final class LabelCommentsTest extends TestCase
             // The bracket before the comment is a pair, so the text behind it is a label, taken whole (C2-I-076).
             '^[a [^k %% b][a[b]]',
             '| ^[a [^k %% b][a[b]] | c |',
+            '^[a [^k %% b][a[b]]' . str_repeat('%', 100),
+            // The definition makes the image one, so the percent signs in it start no comment.
+            "^[a [^k %% b]\n![x %% ] [^x][a[b]]\n\n[x %%]: u",
             "- > ^[a [^k %% b][a[b\n  > ]]",
             '= ^[a [^k %% b][a[b]]',
             '^[a [u [^k %% b] c][a[b]]',

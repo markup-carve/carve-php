@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Carve;
 
 /**
@@ -43,24 +47,27 @@ final class CommentAsText
 
     private readonly int $shift;
 
+    private readonly LabelEnds $ends;
+
     /**
      * @param string $document
      * @param int $from Where the content starts.
      * @param int $to
-     * @param bool $inLine Whether the content is a part of a line; else its first line is parsed with the marks before it,
-     * as the later lines have theirs.
+     * @param \MarkupCarve\Carve\Ast\Node $content
      */
-    public function __construct(string $document, int $from, int $to, bool $inLine)
+    public function __construct(string $document, int $from, int $to, Node $content)
     {
-        $feed = $from === 0 ? false : strrpos($document, "\n", $from - 1 - strlen($document));
-        $start = $inLine ? $from : ($feed === false ? 0 : $feed + 1);
-        // The letter keeps a part of a line from starting a block.
-        $before = $inLine ? 'x ' : '';
+        // The letter keeps a cell from starting a block. Other content is parsed with the marks before its first line, as
+        // the later lines have theirs.
+        $inCell = $content instanceof TableCell || $content instanceof CellParagraph;
+        $before = $inCell ? 'x ' : '';
+        $feed = $inCell || $from === 0 ? false : strrpos($document, "\n", $from - 1 - strlen($document));
+        $start = $inCell ? $from : ($feed === false ? 0 : $feed + 1);
         $this->source = $before . rtrim(substr($document, $start, $to - $start), ' ');
-        $this->contentStart = $inLine ? 0 : $from - $start;
+        $this->contentStart = $inCell ? 0 : $from - $start;
         $this->shift = $start - strlen($before);
-        $comments = substr_count($this->source, '%%');
-        $this->allowed = $comments <= self::COMMENTS || $comments * strlen($this->source) <= self::BYTES;
+        $this->ends = new LabelEnds($this->source);
+        $this->allowed = $this->mayParse($content);
     }
 
     /**
@@ -81,6 +88,32 @@ final class CommentAsText
         $content = $this->content(Carve::parse(substr_replace($this->source, $text, $start, $end - $start)));
 
         return $content === null ? null : $this->holdsLabel($content, $start);
+    }
+
+    private function mayParse(Node $content): bool
+    {
+        $marks = substr_count($this->source, '%%');
+        if ($marks <= self::COMMENTS && !str_contains($this->source, '![')) {
+            return true;
+        }
+        $comments = 0;
+        foreach ((new BracketNode($content))->below() as $node) {
+            if ($node instanceof Comment && $node->form === CommentForm::Line) {
+                $comments++;
+            } elseif ($node instanceof Image && $node->refForm === RefForm::Shortcut && str_contains($this->sourceOf($node), '%%')) {
+                // Its definition stands outside the content, and without it the percent signs in it start a comment.
+                return false;
+            }
+        }
+
+        return $comments <= self::COMMENTS || $comments * strlen($this->source) <= self::BYTES;
+    }
+
+    private function sourceOf(Node $node): string
+    {
+        [$start, $end] = Support::bounds($node) ?? [$this->shift, $this->shift];
+
+        return substr($this->source, $start - $this->shift, $end - $start);
     }
 
     /**
@@ -110,26 +143,12 @@ final class CommentAsText
             }
         }
         $start = Support::bounds($node)[0] ?? $at;
-        $close = $this->lastClose($start, $at);
+        $close = $this->ends->lastClose(substr($this->source, $start, $at - $start));
 
         // C2-I-076: a label holds no `]`, so it starts behind the last one before the comment.
         return $node instanceof FootnoteRef
-            ? $close === null
+            ? $close < 0
             : ($node instanceof Link || $node instanceof Image) && $node->refForm === RefForm::Full
-                && $close !== null && $this->source[$close + 1] === '[';
-    }
-
-    /**
-     * The last `]` between two bytes that no backslash escapes, or null.
-     */
-    private function lastClose(int $from, int $to): ?int
-    {
-        $close = $to;
-        do {
-            $close = strrpos(substr($this->source, $from, $close - $from), ']');
-            $close = $close === false ? null : $from + $close;
-        } while ($close !== null && Support::escaped($this->source, $close));
-
-        return $close;
+                && $close >= 0 && $this->source[$start + $close + 1] === '[';
     }
 }
