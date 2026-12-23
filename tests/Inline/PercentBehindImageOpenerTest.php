@@ -28,6 +28,11 @@ final class PercentBehindImageOpenerTest extends TestCase
             "<p>x ![a ^[<a href=\"u\">^b\n</a></p>",
         ];
 
+        yield 'an opener that closes only once a comment cuts a label' => [
+            "![a [x] [^\n![ %% a[x]]][]",
+            "<p>![a [x] [^\n![</p>",
+        ];
+
         // More openers than passes.
         yield 'many openers' => [str_repeat('![a [^', 20) . ' %% b', '<p>' . str_repeat('![a [^', 20) . '</p>'];
         yield 'many comments that hide the next opener' => [

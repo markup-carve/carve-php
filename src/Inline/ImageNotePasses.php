@@ -68,12 +68,14 @@ final class ImageNotePasses
             if (!$settled) {
                 return null;
             }
-            $misread = $scanner->altPercents->firstMisread($scanner->formed);
+            // A refused opener that closes once a `%%` is a comment has no alt text that keeps one.
+            $formed = array_diff_key($scanner->formed, $refused);
+            $misread = $scanner->altPercents->firstMisread($formed);
             if ($misread === null) {
                 return [$scanner, $tokens];
             }
             foreach ($scanner->imageOpeners as $opener) {
-                if ($opener < $misread && !isset($scanner->formed[$opener])) {
+                if ($opener < $misread && !isset($formed[$opener])) {
                     $refused[$opener] = true;
                 }
             }
