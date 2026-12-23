@@ -48,7 +48,7 @@ final class DelimitedContainerTest extends TestCase
         $cell = new CellParagraph([$comment, new Strong([new Text('s')])]);
         $tree = $csv->tree->withChildren([$csv->tree->children[0], $this->table($cell)]);
         $result = Carve::writeWithDiagnostics($tree, null, $csv->layout->withoutSource());
-        self::assertSame(['field-unspellable', 'field-unspellable', 'structure-unspellable'], $result->codes());
+        self::assertSame(['field-unspellable', 'field-unspellable', 'structure-unspellable', 'field-unspellable'], $result->codes());
     }
 
     private function table(CellParagraph $paragraph): Table

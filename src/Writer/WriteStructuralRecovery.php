@@ -260,6 +260,25 @@ trait WriteStructuralRecovery
      */
     private function writeRecovered(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
+        $written = $this->noteRecovered($tree, $layout, $options, $readsSupplied);
+        if ($written->diagnostics === [] || !$tree instanceof Node || $this->legacyRecovery || $this->noteRetry) {
+            return $written;
+        }
+        // The fields it adds follow from the losses, so no recovery is measured by them.
+        $found = (new MovedTextLosses($this->nodeRead))
+            ->with($tree, $written, $this->compare->unpositioned($written->source, $options));
+
+        return $found === $written ? $written : new WriteResult($found->source, EntryOrder::sort($tree, $found->diagnostics));
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function noteRecovered(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
+    {
         $written = $this->structurallyRecovered($tree, $layout, $options, $readsSupplied);
         if (
             $written->diagnostics === [] || $this->legacyRecovery || $this->noteRetry

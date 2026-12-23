@@ -34,9 +34,10 @@ final class IndependentReadbackTest extends TestCase
         $paragraph = new Paragraph([new Text('a'), $comment, new Strong([new Text('z')])]);
         $tree = $csv->tree->withChildren([$csv->tree->children[0], $paragraph]);
         $result = Carve::writeWithDiagnostics($tree, null, $csv->layout->withoutSource());
-        self::assertSame(['field-unspellable', 'field-unspellable', 'structure-unspellable'], $result->codes());
+        self::assertSame(['field-unspellable', 'field-unspellable', 'structure-unspellable', 'field-unspellable'], $result->codes());
         self::assertSame('/children/1/children/1/value', $result->diagnostics[1]->path);
         self::assertSame('/children/1/children/2', $result->diagnostics[2]->path);
+        self::assertSame('/children/1/children/2/children/0/value', $result->diagnostics[3]->path);
     }
 
     public function testAlignedTableAfterChangedBlockKeepsTheFieldLoss(): void

@@ -126,6 +126,7 @@ final class TableCellParityTest extends TestCase
             [
                 ['field-unspellable', $cellPath . '/children/0/value'],
                 ['structure-unspellable', $cellPath . '/children/1'],
+                ['field-unspellable', $cellPath . '/children/1/children/0/value'],
             ],
             array_map(static fn ($d): array => [$d->code->value, $d->path], $result->diagnostics),
         );
@@ -148,8 +149,8 @@ final class TableCellParityTest extends TestCase
                         ['type' => 'strong', 'children' => [['type' => 'text', 'value' => 's']]],
                     ],
                     "| %% t{*s*} |\n",
-                    ['field-unspellable', 'structure-unspellable'],
-                    ['/children/0/value', '/children/1'],
+                    ['field-unspellable', 'structure-unspellable', 'field-unspellable'],
+                    ['/children/0/value', '/children/1', '/children/1/children/0/value'],
                 ],
                 [
                     [
