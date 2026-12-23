@@ -23,30 +23,45 @@ final readonly class PercentDefinitions
     private const LONGEST = 256;
 
     /**
-     * The source of the definitions, one on each line, or null for more than the limit.
+     * The definitions, one on each line and each with its key and a short destination, or null for more than the limit.
      */
     public ?string $source;
 
     public function __construct(Document $document, string $source)
     {
         $this->source = str_contains($source, '%%') && str_contains($source, '![') && str_contains($source, ']:')
-            ? $this->collect($document, $source) : '';
+            ? $this->collect($document) : '';
     }
 
-    private function collect(Document $document, string $source): ?string
+    private function collect(Document $document): ?string
     {
         $definitions = '';
         foreach ($document->children as $node) {
-            $bounds = $node instanceof LinkReferenceDefinition && str_contains($node->key, '%%') ? Support::bounds($node) : null;
-            if ($bounds === null) {
+            // C2-I-078: a key that starts with an at-sign forms no reference.
+            if (!$node instanceof LinkReferenceDefinition || !str_contains($node->key, '%%') || $node->key[0] === '@') {
                 continue;
             }
-            if (strlen($definitions) + $bounds[1] - $bounds[0] > self::LONGEST) {
+            // Longer keys are not copied. The rest of a definition may hold percent signs of its own, so only the key counts.
+            if (strlen($node->key) > self::LONGEST) {
                 return null;
             }
-            $definitions .= substr($source, $bounds[0], $bounds[1] - $bounds[0]) . "\n";
+            $definition = $this->definition($node->key);
+            if (strlen($definitions) + strlen($definition) > self::LONGEST) {
+                return null;
+            }
+            $definitions .= $definition . "\n";
         }
 
         return $definitions;
+    }
+
+    /**
+     * A definition of a key. A space keeps a caret from making another definition and a backslash from hiding the bracket.
+     */
+    private function definition(string $key): string
+    {
+        $start = $key[0] === '^' ? '[ ' : '[';
+
+        return $start . $key . (Support::escaped($key, strlen($key)) ? ' ]: /' : ']: /');
     }
 }

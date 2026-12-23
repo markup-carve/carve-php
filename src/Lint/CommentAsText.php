@@ -13,7 +13,6 @@ use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\TableCell;
-use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 
 /**
@@ -44,7 +43,15 @@ final class CommentAsText
      */
     private const BYTES = 4096;
 
+    /**
+     * The parses for the comments before the first note.
+     */
     private int $parses = 0;
+
+    /**
+     * The parses for the comments behind it.
+     */
+    private int $noteParses = 0;
 
     private readonly string $source;
 
@@ -56,6 +63,11 @@ final class CommentAsText
     private readonly int $firstNote;
 
     private readonly bool $allowed;
+
+    /**
+     * Whether the comments behind the first note are within the limit all together.
+     */
+    private readonly bool $notesFit;
 
     /**
      * What is parsed behind the content: the definitions that make a shortcut with percent signs an image (C2-I-074).
@@ -93,16 +105,20 @@ final class CommentAsText
             $contentStart = $caret[0][1];
             $source[$contentStart] = 'x';
         }
+        // A description needs the term above it, so its mark becomes the one of a list item.
+        $marks = preg_replace('/(?<![^ \t]):(?=[ \t])/', '-', substr($source, 0, $contentStart)) ?? '';
+        $source = $marks . substr($source, $contentStart);
         $this->source = $source;
         $this->contentStart = $contentStart;
         $this->shift = $start - strlen($before);
         $this->ends = new LabelEnds($this->source);
-        $this->firstNote = strpos($this->source, '^[') ?: 0;
+        $note = strpos($this->source, '^[');
+        $this->firstNote = $note === false ? PHP_INT_MAX : $note;
         $needsDefinitions = $definitions !== '' && $this->hasImageBeforePercents();
         $this->behind = $needsDefinitions ? "\n\n" . $definitions : '';
         $this->letter = strtr('xqzjkvwybfghmpucldrnsioate', array_fill_keys(str_split(strtolower($this->behind)), ''))[0] ?? '';
-        $this->allowed = $this->source !== '' && $this->letter !== '' && !($needsDefinitions && !$this->readsKeys($inCell, $definitions))
-            && $this->fits($this->comments());
+        $this->allowed = $this->source !== '' && $this->letter !== '' && !($needsDefinitions && !$this->readsKeys($inCell, $definitions));
+        $this->notesFit = $this->allowed && $this->fits($this->commentsBehindNote());
     }
 
     /**
@@ -114,14 +130,18 @@ final class CommentAsText
     public function isInLabel(int $start, int $end): ?bool
     {
         $start -= $this->shift;
-        if (!$this->allowed || $start < $this->firstNote || !$this->fits($this->parses + 1) || $this->fillsLine($start)) {
+        if (!$this->allowed || !$this->mayParse($start)) {
             return null;
         }
         $end = min($end - $this->shift, strlen($this->source));
         if ($this->changesKey(substr($this->source, $start, $end - $start))) {
             return null;
         }
-        $this->parses++;
+        if ($start < $this->firstNote) {
+            $this->parses++;
+        } else {
+            $this->noteParses++;
+        }
         // With the first percent sign changed no line comment starts in the text; the second may close a braced one.
         $text = preg_replace('/(?:^|(?<=[ \t]|\xC2\xA0))%%/', $this->letter . '%', substr($this->source, $start, $end - $start)) ?? '';
         $content = $this->content(Carve::parse(substr_replace($this->source, $text, $start, $end - $start) . $this->behind));
@@ -135,7 +155,7 @@ final class CommentAsText
      */
     private function changesKey(string $comment): bool
     {
-        return preg_match('/%%.*%%/', $this->behind) === 1 && str_contains($comment, '![');
+        return preg_match('/%%.*(?:[ \t]|\xC2\xA0)%%/', $this->behind) === 1 && str_contains($comment, '![');
     }
 
     /**
@@ -146,35 +166,11 @@ final class CommentAsText
         return $definitions !== null && !($inCell && str_contains($this->source, '\\|'));
     }
 
-    /**
-     * C2-B-138: a comment that fills its line ends the atoms before it, which its text would not.
-     */
-    private function fillsLine(int $start): bool
+    private function mayParse(int $start): bool
     {
-        $feed = strrpos(substr($this->source, 0, $start), "\n");
-        $line = $feed === false ? 0 : $feed + 1;
-
-        // A `>` that is no mark of a quote is text of the content.
-        return $line + strspn($this->source, " \t>", $line) >= $start
-            && !$this->holdsText($this->content, $line + $this->shift, $start + $this->shift);
-    }
-
-    /**
-     * Whether a text under a node ends between two offsets of the document.
-     */
-    private function holdsText(Node $node, int $from, int $to): bool
-    {
-        foreach (Support::kids($node) as $child) {
-            [$start, $end] = Support::bounds($child) ?? [PHP_INT_MAX, 0];
-            if ($start >= $to || $end <= $from) {
-                continue;
-            }
-            if ($child instanceof Text || $this->holdsText($child, $from, $to)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $start < $this->firstNote
+            ? $this->fits($this->parses + 1)
+            : $this->notesFit && $this->fits($this->noteParses + 1);
     }
 
     private function fits(int $parses): bool
@@ -183,9 +179,9 @@ final class CommentAsText
     }
 
     /**
-     * The line comments of the content that lint asks about, without those in the slots of an extension.
+     * The line comments behind the first note that lint asks about, without those in the slots of an extension.
      */
-    private function comments(): int
+    private function commentsBehindNote(): int
     {
         if (substr_count($this->source, '%%') <= self::COMMENTS) {
             return 0;

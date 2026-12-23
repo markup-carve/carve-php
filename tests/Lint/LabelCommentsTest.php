@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-I-077 (carve#8467, carve#8481, carve#8504, carve#8527, #7685, #7692): a comment is reported where the brackets would
+ * C2-I-077 (carve#8467, carve#8481, carve#8504, carve#8527, #7685, #7692, #7695): a comment is reported where the brackets would
  * form a label without it.
  */
 final class LabelCommentsTest extends TestCase
@@ -114,9 +114,6 @@ final class LabelCommentsTest extends TestCase
             ["^[a\n[^foo %% b] $`]\nc `$", 9],
             ["> ^[a\n> [^foo %% b] {% ]\n> c %}", 13],
             ["^[a\n[^foo %% b] {% ]\nc\nd %% ] %}", 9],
-            // The comment fills its line, so the braces before it close nothing behind it (C2-B-138).
-            ["{% [x][k\n%% b]\n%} ^[hi]", 9],
-            ["> {% [x][k\n> %% b]\n> %} ^[hi]", 13],
             // A blank label is none (C2-I-079), so its brackets are a pair that takes the label.
             ["^[a [^n [x][ ][k\nz %% b]]", 18],
             ["> ^[a [^n [x][ \n> ][k %% b]]", 21],
@@ -170,6 +167,24 @@ final class LabelCommentsTest extends TestCase
             ["| ![x\\| %% ] ^[hi] [x][a %% b] |\n\n[x| %%]: u", 24],
             // A caption is a content of its own.
             ["| a |\n^ ^[see [^x][label %% b]]", 24],
+            // The alt of the image takes the comment before the label as source (C2-I-074).
+            ["![x %% ][\n> %% b]", 11],
+            ["> ![x %% ][\n> > %% b]", 15],
+            ["> | a |\n>  ^ [x][k\n>   %% b]", 23],
+            ["- == [x][k\n   %% b]", 14],
+            ["| a |\n^ [x][k\n  > %% b]", 17],
+            ["   {#id}\n== [x][k\n %% b]", 19],
+            [" \t== [x][k\n     %% b]", 16],
+            ["## [x][k\n  %% b]", 11],
+            [":: t\n: == ![x %% ][\n   %% b]", 23],
+            ["- > == [x][k\n  >  %% b]", 18],
+            ["[^a>b]: == [x][k\n         %% b]", 26],
+            ["[^a\\]>b]: == [x][k\n           %% b]", 30],
+            ["> \t== [x][k\n  > \t%% b]", 17],
+            [". == ![x %% ][\n   %% b]", 18],
+            ["== ![x\n%% alt](url) [x][k %% b]", 25],
+            ["- [>] == [x][k\n       %% b]", 22],
+            ["- a\n+\n| a |\n\t^ [x][k\n   %% b]", 24],
         ];
         foreach ($cases as $case) {
             yield $case[0] => $case;
@@ -301,6 +316,41 @@ final class LabelCommentsTest extends TestCase
             "> | a |\n> ^ ^[a [^k\n>   c %% b][a[b]]",
             // Comments that hide no `]` do not count against the budget.
             "^[a [^k %% b][a[b]]\n" . str_repeat("text %% x\n", 4) . str_repeat('a', 800),
+            // The text of the comment closes an image, whose alt holds no label (C2-I-074).
+            '![(u)[^a %% b] > %% b][a[b]]',
+            '| a | ![[^a %% b]{# ][a[b]][x]][k [x][q] |',
+            '![k [^a %% b] c](u)',
+            "![x %% ] [\n> %% b]",
+            // As text the comment no longer ends the braces before it, which then hold it (C2-B-138).
+            "{% [x][k\n%% b]\n%} ^[hi]",
+            "> {% [x][k\n> %% b]\n> %} ^[hi]",
+            "a {% [^x\n%% b]\nc %}",
+            // Only the key of a definition counts, not its tooltip or a long destination.
+            "^[a [^k %% b][a[b]] ![x %% ]\n\n[x %%]: u \"%%\"",
+            "^[a [^k %% b][a[b]] ![x %% ]\n\n[x %%]: /" . str_repeat('l', 300),
+            "^[a [^k %% b]\n![x %% ] [^x][a[b]]\n\n{title=\"]\"}\n[x %%]: u",
+            "^[a [^k %% b][a[b]] ![x %% ]\n\n[abcdefghijklmnopqrstvwxyz %%]: z",
+            // As text a line that is not indented past the marker ends the caption or the heading (C2-B-234).
+            "| a |\n^ ![x %% ][\n%% b]",
+            "> | a |\n>  ^ [x][k\n>  %% b]",
+            "- == [x][k\n  %% b]",
+            "> | a |\n> ^ ![x %% ][\n%% b]",
+            "^[a [^k %% b]\n![^x %% ] [^x][a[b]]\n\n[ ^x %%]: u",
+            "^[a [^k %% b]\n![x %% \\ ] [^x][a[b]]\n\n[x %% \\ ]: u",
+            "- > == [x][k\n  > %% b]",
+            ":: [x][k\n%% b]\n: d",
+            "a. == ![x %% ][\n %% b]",
+            "> a\n+\n== ![x %% ][\n> %% b]",
+            "> a\n+\n- > == ![x %% ][\n>  %% b]",
+            "- [x] +         \n== ![x %% ][\n %% b]",
+            "^[a [^k %% b][a[b]] ![x %% ]\n\n[x %%]: u\n"
+                . implode("\n", array_map(static fn (int $n): string => "[@$n %%]: /", range(0, 20))),
+            "- [x] +\n== ![x %% ][\n %% b]",
+            "== ^[a [^k\n\t> %% b][a[b]]",
+            "[^ab\tc]: == ![x %% ][\n          %% b]",
+            "> == ^[a [^k\n>  > %% b][a[b]]",
+            "^[a [^k %% b][a[b]] ![x %% ]\n\n[x %%]: u\n"
+                . implode("\n", array_map(static fn (int $n): string => "[$n %%]: /", range(0, 21))),
         ];
         foreach ($sources as $source) {
             yield $source => [$source];

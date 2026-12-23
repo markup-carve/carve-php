@@ -37,10 +37,23 @@ final class LabelScan
     private ?OpenBrackets $labels = null;
 
     /**
-     * The exact answer, where the content holds a `^[` whose note depends on the text of the comment; the brackets answer
-     * where it cannot.
+     * The exact answer, where the text of the comment decides more than its label; the brackets answer where it cannot.
      */
-    private readonly ?CommentAsText $text;
+    private ?CommentAsText $text = null;
+
+    private readonly int $firstNote;
+
+    private readonly int $firstImage;
+
+    /**
+     * The first byte that may open an atom which ends at a comment-only line.
+     */
+    private readonly int $firstAtom;
+
+    /**
+     * How far the parsed reading is.
+     */
+    private int $readTo = -1;
 
     /**
      * The unmatched `]` behind each line comment by its end, for each reading.
@@ -68,36 +81,41 @@ final class LabelScan
         private readonly int $to,
         private readonly ?Node $content,
         private readonly array $nodes = [],
-        ?string $definitions = '',
+        private readonly ?string $definitions = '',
     ) {
         $this->source = substr($document, $from, $to - $from);
         $this->ends = new LabelEnds($this->source);
-        $this->text = $content !== null && str_contains($this->source, '^[')
-            ? new CommentAsText($document, $from, $to, $content, $definitions)
-            : null;
+        $note = strpos($this->source, '^[');
+        $this->firstNote = $note === false ? PHP_INT_MAX : $note;
+        $image = strpos($this->source, '![');
+        $this->firstImage = $image === false ? PHP_INT_MAX : $image;
+        $this->firstAtom = strcspn($this->source, '`{<(');
     }
 
     /**
      * @param int $start The offset of the comment in the document.
      * @param int $end
+     * @param bool $mayParse Whether the text of the comment surely stays in the content.
      */
-    public function interrupts(int $start, int $end): bool
+    public function interrupts(int $start, int $end, bool $mayParse = true): bool
     {
         $start -= $this->from;
         $end -= $this->from;
         $last = $this->ends->last($this->floor, $start);
         $this->floor = $end;
         // No `]` stands behind the last end, so a label there follows it directly or is a footnote label.
-        if (($this->source[$last + 1] ?? '') !== '[' && !str_contains(substr($this->source, $last + 1, $start - $last - 1), '[^')) {
+        $follows = ($this->source[$last + 1] ?? '') === '['
+            || str_contains(substr($this->source, $last + 1, $start - $last - 1), '[^');
+        if ($mayParse && (($follows && $this->changesAtoms($start)) || $this->isInImage($start))) {
+            $inLabel = $this->text()?->isInLabel($start + $this->from, $end + $this->from);
+            if ($inLabel !== null) {
+                return $inLabel;
+            }
+        }
+        if (!$follows) {
             return false;
         }
-        $inLabel = $this->text?->isInLabel($start + $this->from, $end + $this->from);
-        if ($inLabel !== null) {
-            return $inLabel;
-        }
-        $this->part ??= $this->read();
-        $this->parsed?->takeCarets();
-        $this->parsed?->advance($start);
+        $this->readTo($start);
         $caret = $this->caretBehind($last);
         // Taken in source order: a scan only reads on.
         $marks = [$this->inNote?->mark($last + 1), $this->labels?->mark($last + 1)];
@@ -108,6 +126,52 @@ final class LabelScan
 
         return $this->inReferenceLabel($last, $marks, $text, $end)
             || ($caret !== null && !$this->holdsCaret($caretMarks, $text, $end));
+    }
+
+    /**
+     * Whether the text of a comment changes how the content around it reads: a note before it may close (C2-I-089), and a
+     * comment alone on its line no longer ends the atoms before it (C2-B-138).
+     */
+    private function changesAtoms(int $start): bool
+    {
+        return $this->firstNote < $start || ($this->firstAtom < $start && str_contains("\n\t >", $this->source[$start - 1]));
+    }
+
+    /**
+     * C2-I-074: whether an image is open at a comment. Where it closes, the comments in its alt are source, so a label may
+     * also open in one of them.
+     */
+    private function isInImage(int $start): bool
+    {
+        if ($this->content === null || $this->firstImage >= $start) {
+            return false;
+        }
+        $this->readTo($start);
+
+        return $this->parsed?->isImageOpen() ?? false;
+    }
+
+    private function text(): ?CommentAsText
+    {
+        if ($this->content === null) {
+            return null;
+        }
+
+        return $this->text ??= new CommentAsText($this->document, $this->from, $this->to, $this->content, $this->definitions);
+    }
+
+    /**
+     * Reads the brackets of the parse on to a comment, once for each.
+     */
+    private function readTo(int $start): void
+    {
+        if ($this->readTo === $start) {
+            return;
+        }
+        $this->readTo = $start;
+        $this->part ??= $this->read();
+        $this->parsed?->takeCarets();
+        $this->parsed?->advance($start);
     }
 
     /**
