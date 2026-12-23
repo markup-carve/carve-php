@@ -239,7 +239,7 @@ trait CompareRules2
         $bracket = $split
             ? (($es[$i + 1] ?? null)?->kind === NodeType::Text ? (($es[$i + 1]->value ?? '')[0] ?? '') : '')
             : ($value[$start + 1] ?? '');
-        if (($value[$start] ?? '') !== Atom::CARET || $bracket !== Atom::OPEN || !self::anyCaretPair(array_slice($es, $i + 1))) {
+        if (($value[$start] ?? '') !== Atom::CARET || $bracket !== Atom::OPEN || !$this->caretPairBehind($es, $i)) {
             return false;
         }
         if (isset($this->c->notesDone[spl_object_id($es[$i])][$start])) {
@@ -253,6 +253,29 @@ trait CompareRules2
         $this->laterNoteClosers($es, $i, $start + 2);
 
         return true;
+    }
+
+    /**
+     * Whether a sibling behind `es[at]` holds a caret pair. Each sibling is walked once, however many openers ask.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param int $at
+     */
+    private function caretPairBehind(array $es, int $at): bool
+    {
+        $count = count($es);
+        for ($k = $at + 1; $k < $count; $k++) {
+            if ($this->isCaretPair($es[$k])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isCaretPair(Node $node): bool
+    {
+        return $this->c->caretPairs[spl_object_id($node)] ??= self::holdsCaretPair($node);
     }
 
     /**
@@ -291,10 +314,13 @@ trait CompareRules2
      */
     private function laterNoteClosers(array $es, int $i, int $from): void
     {
-        $esCount = count($es);
-        for ($k = $i; $k < $esCount; $k++) {
+        $last = count($es) - 1;
+        while ($last > $i && !$this->isCaretPair($es[$last])) {
+            $last--;
+        }
+        for ($k = $i; $k < $last; $k++) {
             $text = $es[$k];
-            if ($text->kind !== NodeType::Text || !self::anyCaretPair(array_slice($es, $k + 1))) {
+            if ($text->kind !== NodeType::Text) {
                 continue;
             }
             $value = $text->value ?? '';
@@ -372,12 +398,13 @@ trait CompareRules2
     }
 
     /**
-     * Whether `node` or a node below it is link or span text starting with a caret, the bracket of which forms `[^`.
+     * Whether `node` or a node below it is link or span text starting with a caret, which a pending `^[` lets form.
      * One inside an inline footnote opens nothing there (C2-I-089), so it does not count.
      */
     public static function holdsCaretPair(Node $node): bool
     {
-        return self::leadingCaret($node) || ($node->kind !== NodeType::InlineFootnote && self::anyCaretPair($node->children()));
+        return (self::leadingCaret($node) && (new PendingNotePair($node))->forms())
+            || ($node->kind !== NodeType::InlineFootnote && self::anyCaretPair($node->children()));
     }
 
     /**

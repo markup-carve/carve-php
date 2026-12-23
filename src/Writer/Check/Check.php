@@ -204,6 +204,11 @@ final class Check
      */
     public array $notesDone = [];
 
+    /**
+     * @var array<int, bool> Whether a node of the tree holds a caret pair, by object id (C2-W-125 case eight).
+     */
+    public array $caretPairs = [];
+
     public ?Node $note = null;
 
     /**

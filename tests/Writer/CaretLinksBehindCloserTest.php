@@ -24,7 +24,7 @@ final class CaretLinksBehindCloserTest extends TestCase
             'bare first link' => ["^[\\] text [^](u) [\\^](v)\n", "^[\\] text [^](u) [\\^](v)\n"],
             'across a soft break' => ["^[\\]\n[\\^](u) [\\^](v)\n", "^[\\]\n[^](u) [\\^](v)\n"],
             'footnote reference between' => ["^[\\] [^a](u) [\\^](u)\n", "^[\\] [^a](u) [\\^](u)\n"],
-            'caret and space text' => ["^[\\] [\\^ b](u)\n", "^[\\] [\\^ b](u)\n"],
+            'caret and space text' => ["^[\\] [\\^ b](u)\n", "^\\[] [\\^ b](u)\n"],
             'authored full reference behind a node' => [
                 "^[\\] *s* [\\^][n]\n\n[n]: /d\n",
                 "^[\\] *s* [\\^][n]\n\n[n]: /d\n",

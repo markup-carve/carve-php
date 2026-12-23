@@ -61,13 +61,36 @@ final class TreeGroupState
                 if ($child->kind === NodeType::Text) {
                     $next = $children[$at + 1] ?? null;
                     $after = $children[$at + 2] ?? null;
-                    $this->doubleLastBackslash($child, $next, $flags);
+                    if (!$this->spaceEndsLine($node, $children, $at + 1)) {
+                        $this->doubleLastBackslash($child, $next, $flags);
+                    }
                     $this->placeTextEscapes($child, $before, $next, $after, $flags);
                     $this->braceBesidePair($child, $next, $after, $paired && $at === $count - 1, $flags);
                 }
                 $pending[] = [$child, $flags];
             }
         }
+    }
+
+    /**
+     * C2-W-022: whether `children[at]` is a no-break space at the end of a line, which is written as U+00A0. A lone CR
+     * behind it is lost and leaves it there (C2-W-016).
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $parent
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
+     * @param int $at
+     */
+    private function spaceEndsLine(Node $parent, array $children, int $at): bool
+    {
+        if (!isset(TreeGroupWriter::TEXT_LEAVES[$parent->type]) || ($children[$at] ?? null)?->kind !== NodeType::NonBreakingSpace) {
+            return false;
+        }
+        $behind = $children[$at + 1] ?? null;
+        if ($behind?->kind === NodeType::Text && rtrim($behind->value ?? '', " \t") === "\r") {
+            $behind = $children[$at + 2] ?? null;
+        }
+
+        return $behind === null || $behind->kind === NodeType::SoftBreak;
     }
 
     /**
