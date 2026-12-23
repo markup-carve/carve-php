@@ -170,7 +170,7 @@ final readonly class TocPlacement implements ViewTransform
         }
         array_push($fallback, ...$fallbackBody);
         // Both the registered renderer and the renderer-free fallback read the same bounded list; a render walks the
-        // slots or the fallback, never both, so they share it unless an extension in it needs its core form.
+        // slots or the fallback, never both, so they share it.
         $slots = ['body' => $directive->children, 'list' => []];
         if ($list !== null) {
             $fallback[] = $list;
@@ -188,7 +188,7 @@ final readonly class TocPlacement implements ViewTransform
         return new BlockExtension(
             [],
             Toc::PLACEMENT,
-            (new ViewApparatus())->coreFallback($fallback),
+            $fallback,
             '1',
             props: $label,
             slots: new NodeSlots(array_map($this->edit->nodes(...), $slots)),

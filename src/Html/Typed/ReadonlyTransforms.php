@@ -538,7 +538,8 @@ final class ReadonlyTransforms
                         throw new UnexpectedValueException('document transform duplicated an authored id');
                     }
                 }
-                TreeReader::check(TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($changed)), $this->readerOptions());
+                $json = TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($changed));
+                TreeReader::check($json, $this->readerOptions() + [TreeReader::RENDER_VIEW => true]);
                 $view = $changed;
                 $changedView = true;
                 $beforeIds = $afterIds;

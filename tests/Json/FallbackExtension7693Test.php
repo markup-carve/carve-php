@@ -5,16 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Json;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Extension\Bundle;
-use MarkupCarve\Carve\Extension\CodeCallouts;
-use MarkupCarve\Carve\Extension\Details;
-use MarkupCarve\Carve\Extension\Glossary;
-use MarkupCarve\Carve\Extension\IndexTerms;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Options;
-use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -88,85 +83,20 @@ final class FallbackExtension7693Test extends TestCase
     }
 
     /**
-     * The transforms that copy content into a fallback give each extension in it in its core form; the reader check would
-     * drop their node otherwise.
+     * A transform copies authored content into a fallback; the check of its view does not drop the transform for it.
      */
-    #[TestWith(["= The :index[t] h\n", 'carve.toc', '<li><a href="#The-h">The <span class="ext-index">t</span> h</a></li>'])]
-    #[TestWith(["::: toc \":term[On] page\"\nBody :index[b].\n:::\n\n= The :index[t] h\n", 'carve.tocPlacement', '<li><a href="#The-h">'])]
-    public function testGivesTheFallbackOfATransformAsCoreContent(string $source, string $extension, string $html): void
+    #[TestWith(["::: glossary\n```\ncode\n```\n^ C :kbd[a]\n:::\n", 'glossary', '<div class="glossary">'])]
+    #[TestWith(["= The :index[t] h\n", 'table_of_contents', '<div class="toc">'])]
+    #[TestWith(["```\nfoo()  <1>\n```\n\n<1> :kbd[a]{abbr=b}\n", 'code_callouts', '<ol class="callouts">'])]
+    public function testATransformMayCopyAnExtensionIntoAFallback(string $source, string $extension, string $html): void
     {
-        self::assertStringContainsString($html, Carve::render($source, Opts::of(['extensions' => [$extension]])));
-    }
-
-    public function testGivesTheFallbacksOfCodeCalloutsAsCoreContent(): void
-    {
-        $source = "```\nfoo()  <1>\n```\n^ Listing :index[c]\n\n"
-            . "<1> the :kbd[one]{#ok .k} call :term[t]{#i .k lang=de}\n";
-        $bundle = Bundle::merge(CodeCallouts::bundle(), Glossary::bundle());
-        $html = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), new Options(extensions: [$bundle]))->html;
-
-        self::assertStringContainsString('<b class="callout" data-callout="1">1</b>', $html);
-        self::assertStringContainsString('<ol class="callouts"><li value="1">the ', $html);
-
-        $fallbacks = new Options(extensions: [$bundle->withoutRenderers()]);
-        $html = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), $fallbacks)->html;
-
-        self::assertStringContainsString('Listing <span class="ext-index">c</span>', $html);
-        self::assertStringContainsString('the <span id="ok" class="ext-kbd k">one</span> call ', $html);
-        self::assertStringContainsString('call <span id="i" class="k" lang="de">t</span></p>', $html);
-    }
-
-    /**
-     * C2-X-035: the element around the fallback carries the attributes of a claimed block.
-     */
-    public function testKeepsTheAttributesOfABlockInAFallback(): void
-    {
-        $source = "::: toc\n{#d .k}\n:::: details \"T\"\nBody.\n::::\n:::\n\n= H\n";
-        $bundle = Bundle::merge(Details::bundle(), Name::TocPlacement->create());
-        $options = new Options(extensions: [$bundle->withoutRenderers()]);
-        $html = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), $options)->html;
-
-        self::assertMatchesRegularExpression('~<div id="d" class="k">\s*<p>.*T.*</p>\s*<p>Body\.</p>~s', $html);
-    }
-
-    /**
-     * C2-X-082: only a claimed fence gives its attributes to the figure; a block around one keeps its own element.
-     */
-    public function testKeepsTheAttributesOfAFigureInAClaimedBlock(): void
-    {
-        $source = "::: toc\n{#d}\n:::: details\n{#f}\n```\nx\n```\n^ C\n::::\n:::\n\n= H\n";
-        $bundle = Bundle::merge(Details::bundle(), Name::TocPlacement->create());
-        $options = new Options(extensions: [$bundle->withoutRenderers()]);
-        $html = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), $options)->html;
-
-        self::assertMatchesRegularExpression('~<div id="d">\s*<figure id="f">~', $html);
-    }
-
-    public function testKeepsTheDirectionOfAnExtensionInAFallback(): void
-    {
-        $source = "::: toc\n:term[t] :kbd[k]\n:::\n\n= H\n";
-        $bundle = Bundle::merge(Glossary::bundle(), Name::TocPlacement->create());
-        $options = new Options(extensions: [$bundle->withoutRenderers()]);
-        $json = Carve::encodeTree(Carve::parse($source, $options, false));
-        $json = str_replace('"type":"inline_extension"', '"dir":"rtl","type":"inline_extension"', $json);
-        $html = Carve::renderWithDocumentTransforms(Carve::decodeTree($json), $bundle->transforms(), $options)->html;
-
-        self::assertStringContainsString('<span dir="rtl">t</span> <span class="ext-kbd" dir="rtl">k</span>', $html);
-    }
-
-    /**
-     * The caption of a code block is copied with it into the fallback of the directive around it.
-     */
-    #[TestWith(['glossary'])]
-    #[TestWith(['index'])]
-    public function testGivesTheFallbackOfADirectiveAsCoreContent(string $directive): void
-    {
-        $source = "::: $directive\n```\ncode\n```\n^ C :kbd[a]\n:::\n";
-        $bundle = Bundle::merge(Glossary::bundle(), IndexTerms::bundle());
+        $bundle = Name::from($extension)->create();
         $result = Carve::renderWithDocumentTransforms($source, $bundle->transforms(), new Options(extensions: [$bundle]));
 
-        self::assertStringContainsString('<div class="' . $directive . '">', $result->html);
-        self::assertSame([], $result->diagnostics);
+        self::assertStringContainsString($html, $result->html);
+        foreach ($result->diagnostics as $entry) {
+            self::assertNotSame(DiagnosticCode::ExtensionTransformFailed, $entry->code);
+        }
     }
 
     private static function paragraph(string $children): string

@@ -52,7 +52,7 @@ final readonly class TableOfContents implements ViewTransform
         $toc = new BlockExtension(
             [],
             Toc::TOC,
-            (new ViewApparatus())->coreFallback([$list]),
+            [$list],
             '1',
             props: $this->props === [] ? null : new JsonValue(json_encode($this->props, self::JSON)),
             slots: new NodeSlots(['list' => [$list]]),

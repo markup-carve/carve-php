@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 
 /**
@@ -103,12 +104,23 @@ final class FallbackLowering
      */
     private function spans(array $items, ChildSlot $slot): array
     {
-        $core = new CoreSpan();
         $out = [];
         foreach ($items as $item) {
-            $out[] = $item instanceof InlineExtension && !str_contains($item->name, '.') ? $core->of($item) : $item;
+            $out[] = $item instanceof InlineExtension && !str_contains($item->name, '.') ? $this->span($item) : $item;
         }
 
         return $out;
+    }
+
+    private function span(InlineExtension $node): Span
+    {
+        $classes = ['ext-' . $node->name, ...$node->attrs->classes ?? []];
+
+        return new Span(
+            $node->children,
+            $node->attrs === null ? new Attributes(classes: $classes) : $node->attrs->withClasses($classes),
+            pos: $node->pos,
+            lang: $node->lang,
+        );
     }
 }
