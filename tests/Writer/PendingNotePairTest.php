@@ -60,6 +60,7 @@ final class PendingNotePairTest extends TestCase
             'bracket pair across an emphasis' => ['^b /[a/]'],
             'blank label over two lines' => ["^\n"],
             'line comment' => ["^ %% c ]\nb"],
+            'comment marker in a code span' => ['^b `a %% x`'],
             'image' => ['^b![x](i)'],
             'closer in a cross-reference' => ['^b </#a]b>'],
         ];
@@ -80,5 +81,14 @@ final class PendingNotePairTest extends TestCase
         }
         $link = '^[a\][' . $text . "](u)\n";
         self::assertSame($link, Carve::writeWithDiagnostics(Carve::parse($link))->source);
+    }
+
+    public function testBareHardBreakLeavesTheLabelBlank(): void
+    {
+        $source = "::: \\\n^[a\\][^\n][]\n:::\n";
+        $result = Carve::writeWithDiagnostics(Carve::parse($source));
+
+        self::assertSame($source, $result->source);
+        self::assertSame([], $result->diagnostics);
     }
 }

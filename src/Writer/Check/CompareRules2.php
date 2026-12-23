@@ -377,7 +377,7 @@ trait CompareRules2
      */
     public static function holdsCaretPair(Node $node): bool
     {
-        return (self::leadingCaret($node) && (new PendingNotePair($node))->forms())
+        return $node->holdsCaretPair ??= (self::leadingCaret($node) && (new PendingNotePair($node))->forms())
             || ($node->kind !== NodeType::InlineFootnote && self::anyCaretPair($node->children()));
     }
 

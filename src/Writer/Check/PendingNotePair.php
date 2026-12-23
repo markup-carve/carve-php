@@ -32,7 +32,8 @@ final class PendingNotePair
 
     /**
      * Whether the written content ends the label early: with a `]`, or with a line comment, which leaves it unclosed
-     * (C2-I-077). A text `]` without its `[` takes a backslash and does not count.
+     * (C2-I-077). A text `]` without its `[` takes a backslash and does not count. A label reads a code span as plain
+     * characters (C2-I-076), so its value ends the label too.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param int $from Where the first text is read from.
@@ -44,7 +45,7 @@ final class PendingNotePair
                 if ($this->textEndsLabel(substr($node->value ?? '', $from))) {
                     return true;
                 }
-            } elseif ($node->kind !== NodeType::SoftBreak) {
+            } elseif (!$node->isBreak()) {
                 $this->blank = false;
                 if ($this->spellsCloser($node) || $this->endsLabel($node->children())) {
                     return true;
@@ -82,7 +83,7 @@ final class PendingNotePair
         $found = false;
         $fields = $node->fieldMap();
         array_walk_recursive($fields, static function (string|int|float|bool|UnitEnum|null $field) use (&$found): void {
-            $found = $found || (is_string($field) && str_contains($field, Atom::CLOSE));
+            $found = $found || (is_string($field) && preg_match('/\]|[ \t\n]%%/', $field) === 1);
         });
 
         return $found;
