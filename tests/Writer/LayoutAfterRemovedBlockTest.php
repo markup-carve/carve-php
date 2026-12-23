@@ -249,7 +249,8 @@ final class LayoutAfterRemovedBlockTest extends TestCase
     #[DataProvider('positions')]
     public function testARenumberedLayoutKeepsItsSpans(bool $positions): void
     {
-        $parsed = Carve::parseWithLayout("lead\n\n" . self::NOTE . "\nlast\n", null, $positions);
+        $note = str_replace("\n{*", "\n {*", self::NOTE);
+        $parsed = Carve::parseWithLayout(self::NOTE . "\n" . $note . "\nlast\n", null, $positions);
         $nodes = [];
         foreach ($parsed->layout->nodes as $node) {
             if (preg_match('~^/children/([12])(.*)$~', $node->path, $match) === 1) {
@@ -260,7 +261,7 @@ final class LayoutAfterRemovedBlockTest extends TestCase
         $written = Carve::writeWithDiagnostics($tree, null, $parsed->layout->withNodes($nodes));
 
         self::assertSame([], $written->diagnostics);
-        self::assertSame(self::NOTE, $written->source);
+        self::assertSame($note, $written->source);
     }
 
     public function testASiblingWithoutALayoutSpanDoesNotStopTheMatch(): void

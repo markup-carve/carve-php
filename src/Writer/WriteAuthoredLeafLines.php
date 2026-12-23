@@ -45,16 +45,38 @@ trait WriteAuthoredLeafLines
         $prints = $this->compare->prints();
         $blocks = [];
         $top = [];
+        $known = [];
         foreach (array_values($this->nodeRead->childList($this->compare->read($source, $options))) as $place => $block) {
             $blocks[$place] = $prints->printNode($block);
             $offsets = $this->nodeRead->offsets($block);
             if ($offsets !== null) {
                 $top[$place] = $offsets;
+                $known[implode(':', $offsets)] = $place;
             }
         }
         $wanted = array_map($prints->printNode(...), $children);
-        $places = $this->positionedPlaces($children, $wanted, $blocks, $top);
-        $places = $this->equalPlaces($wanted, $blocks, $places);
+        $places = $this->positionedPlaces($children, $wanted, $blocks, $known);
+        $named = [];
+        foreach (array_keys($wanted) as $at) {
+            $named[$at] = $known[implode(':', $spans["/children/{$at}"] ?? [])] ?? null;
+        }
+        $places = $this->equalPlaces($wanted, $blocks, $places, $named);
+
+        return $this->movedSpans($spans, $ranges, $places, $top);
+    }
+
+    /**
+     * `$spans` with the span of the source block for each child of a group whose blocks all have one.
+     *
+     * @param array<string, array{int, int}> $spans
+     * @param array<int, array{int, int, int, int, bool}> $ranges
+     * @param array<int, int|null> $places
+     * @param array<int, array{int, int}> $top The span of each source block.
+     *
+     * @return array<string, array{int, int}>
+     */
+    private function movedSpans(array $spans, array $ranges, array $places, array $top): array
+    {
         foreach ($ranges as [$first, $last]) {
             // The source of a group is one slice, so its blocks must be neighbors there too.
             $group = [];
@@ -99,16 +121,12 @@ trait WriteAuthoredLeafLines
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param array<int, string> $wanted The print of each child.
      * @param array<int, string> $blocks The print of each source block.
-     * @param array<int, array{int, int}> $top The span of each source block.
+     * @param array<string, int> $known The index of each source block by its span.
      *
      * @return array<int, int|null>
      */
-    private function positionedPlaces(array $children, array $wanted, array $blocks, array $top): array
+    private function positionedPlaces(array $children, array $wanted, array $blocks, array $known): array
     {
-        $known = [];
-        foreach ($top as $place => $span) {
-            $known[implode(':', $span)] = $place;
-        }
         $places = [];
         foreach ($children as $at => $child) {
             $offsets = $this->nodeRead->offsets($child);
@@ -128,10 +146,11 @@ trait WriteAuthoredLeafLines
      * @param array<int, string> $wanted The print of each child.
      * @param array<int, string> $blocks The print of each source block.
      * @param array<int, int|null> $places
+     * @param array<int, int|null> $named The source block the layout names for the path of each child.
      *
      * @return array<int, int|null>
      */
-    private function equalPlaces(array $wanted, array $blocks, array $places): array
+    private function equalPlaces(array $wanted, array $blocks, array $places, array $named): array
     {
         if (count($places) === count($wanted)) {
             return $places;
@@ -142,7 +161,8 @@ trait WriteAuthoredLeafLines
             if (array_key_exists($at, $places)) {
                 $place = $places[$at];
             } else {
-                $place = $from;
+                $path = $named[$at] ?? -1;
+                $place = $path >= $from && $blocks[$path] === $print ? $path : $from;
                 while (isset($blocks[$place]) && $blocks[$place] !== $print) {
                     $place++;
                 }

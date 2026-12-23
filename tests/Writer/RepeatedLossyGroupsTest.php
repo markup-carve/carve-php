@@ -96,4 +96,24 @@ final class RepeatedLossyGroupsTest extends TestCase
         self::assertSame(1, substr_count($written, ':wiki[{*b*}]'));
         self::assertSame(1, substr_count($written, ':wiki[*b*]'));
     }
+
+    public function testACopyWithoutSegmentsReportsNoLossOfThem(): void
+    {
+        $children = '"children":[{"type":"text","value":"^[^][]"},'
+            . '{"type":"strong","children":[{"type":"code","value":"b\n\nc"},{"type":"text","value":"{"}]}]}';
+        $plain = '{"type":"paragraph",' . $children;
+        $position = '{"startLine":1,"endLine":1,"startColumn":1,"endColumn":2,"startOffset":0,"endOffset":1}';
+        $segmented = '{"type":"paragraph","segments":[' . $position . '],' . $children;
+        $paths = [];
+        foreach ([[$plain, $segmented, $plain], [$plain, $plain, $plain]] as $paragraphs) {
+            $tree = '{"type":"document","astVersion":"3.0","children":[' . implode(',', $paragraphs) . ']}';
+            $diagnostics = Carve::writeWithDiagnostics(Carve::decodeTree($tree))->diagnostics;
+            $paths[] = array_values(array_filter(
+                array_map(static fn ($entry): ?string => $entry->path, $diagnostics),
+                static fn (?string $path): bool => str_starts_with((string)$path, '/children/2'),
+            ));
+        }
+
+        self::assertSame($paths[1], $paths[0]);
+    }
 }
