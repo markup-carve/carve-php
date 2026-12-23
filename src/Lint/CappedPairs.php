@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Enum\RefForm;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\Content;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\Scanner;
@@ -25,12 +29,19 @@ final readonly class CappedPairs
     /**
      * @param string $document
      * @param array<int> $lines The start and the end of each line of the content.
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes The nodes of the content; they tell which shortcuts are defined.
      */
-    public function __construct(string $document, array $lines)
+    public function __construct(string $document, array $lines, array $nodes)
     {
         $content = new Content($document, $lines);
-        $scanner = new Scanner($content, new InlineContext(), 0);
+        $context = new InlineContext();
+        $scanner = new Scanner($content, $context, 0);
         if ($scanner->capTracking) {
+            foreach ($nodes as $node) {
+                if (($node instanceof Link || $node instanceof Image) && $node->refForm === RefForm::Shortcut && $node->key !== null) {
+                    $context->linkKeys[Chars::fold($node->key)] = true;
+                }
+            }
             $scanner->scan();
         }
         $this->ends = $scanner->capHit ? array_fill_keys(array_map($content->src(...), $scanner->pairCloses), true) : null;

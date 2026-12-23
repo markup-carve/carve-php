@@ -43,12 +43,14 @@ final class LabelScan
 
     private ?CappedPairs $cappedPairs = null;
 
+    /**
+     * @var list<\MarkupCarve\Carve\Ast\Node> The nodes of the content.
+     */
+    private array $below = [];
+
     private readonly int $firstNote;
 
-    /**
-     * The first line comment mark behind an image opener.
-     */
-    private readonly int $percentsBehindImage;
+    private readonly int $firstImage;
 
     /**
      * The first byte that may open an atom which ends at a comment-only line.
@@ -95,8 +97,7 @@ final class LabelScan
         $note = strpos($this->source, '^[');
         $this->firstNote = $note === false ? PHP_INT_MAX : $note;
         $image = strpos($this->source, '![');
-        $percents = $image === false ? false : strpos($this->source, '%%', $image);
-        $this->percentsBehindImage = $percents === false ? PHP_INT_MAX : $percents;
+        $this->firstImage = $image === false ? PHP_INT_MAX : $image;
         $this->firstAtom = strcspn($this->source, '`{<(');
     }
 
@@ -113,7 +114,7 @@ final class LabelScan
         // No `]` stands behind the last end, so a label there follows it directly or is a footnote label.
         $follows = ($this->source[$last + 1] ?? '') === '['
             || str_contains(substr($this->source, $last + 1, $start - $last - 1), '[^');
-        if (($follows && $this->changesAtoms($start)) || $this->followsImage($start)) {
+        if (($follows && $this->changesAtoms($start)) || $this->isBehindImage($start, $follows)) {
             $inLabel = $this->text()?->isInLabel($start + $this->from, $end + $this->from);
             if ($inLabel !== null) {
                 return $inLabel;
@@ -145,12 +146,20 @@ final class LabelScan
     }
 
     /**
-     * C2-I-074: whether a comment, this one or one before it, stands behind an image opener. Where the image closes, the
-     * comments in its alt are source, so a label may also open in one of them.
+     * C2-I-074: whether an image is open at a comment. Where it closes, the comments in its alt are source, so a label may
+     * also open in one of them. Without the comments the image may end elsewhere, also one that a `]` has closed.
+     *
+     * @param int $start
+     * @param bool $follows Whether a label may open behind the last `]`.
      */
-    private function followsImage(int $start): bool
+    private function isBehindImage(int $start, bool $follows): bool
     {
-        return $this->content !== null && $this->percentsBehindImage <= $start + strspn($this->source, " \t", $start);
+        if ($this->content === null || $this->firstImage >= $start) {
+            return false;
+        }
+        $this->readTo($start);
+
+        return $this->parsed !== null && ($this->parsed->isImageOpen() || ($follows && $this->parsed->hasImageHeldComment()));
     }
 
     private function text(): ?CommentAsText
@@ -230,7 +239,7 @@ final class LabelScan
      */
     private function isPairEnd(int $at): bool
     {
-        $this->cappedPairs ??= new CappedPairs($this->document, $this->lines ?? [$this->from, $this->to]);
+        $this->cappedPairs ??= new CappedPairs($this->document, $this->lines ?? [$this->from, $this->to], $this->below);
 
         return $this->cappedPairs->mayEndAt($at + $this->from);
     }
@@ -252,6 +261,7 @@ final class LabelScan
     private function read(): BracketText
     {
         $nodes = $this->content === null ? $this->nodes : (new BracketNode($this->content))->below();
+        $this->below = $nodes;
         $part = new BracketText($this->document, $this->from, $this->to, $nodes);
         $this->parsed = new OpenBrackets($part, CaretReading::Parsed);
         if (str_contains($part->text, '^[')) {

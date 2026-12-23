@@ -28,14 +28,15 @@ final class ImageNotePasses
      */
     public function scan(): array
     {
-        [$scanner, $tokens] = $this->readExactly() ?? $this->narrow();
+        $settled = [];
+        [$scanner, $tokens] = $this->readExactly($settled) ?? $this->narrow(new AltReading(settled: $settled, undecided: true));
         if (!$scanner->delims && !$scanner->images) {
             // The delimiter pass would return the list as it is.
-            return [$scanner, $tokens];
+            return [$scanner, $tokens->list];
         }
 
         // Handed over whole: `Delimiters::run()` frees each token as it reads it only while no list here holds it.
-        return [$scanner, Delimiters::run($scanner, array_splice($tokens, 0), $this->depth)];
+        return [$scanner, Delimiters::run($scanner, array_splice($tokens->list, 0), $this->depth)];
     }
 
     /**
@@ -43,29 +44,31 @@ final class ImageNotePasses
      * where no image formed the read is right, so the openers before it form none, and the notes settle again from the
      * start. Null where that takes too many passes.
      *
-     * @return array{\MarkupCarve\Carve\Inline\Scanner, array<int, array<mixed>>}|null
+     * @param array<int, true> $settled Takes the images that end where the read is right.
+     *
+     * @return array{\MarkupCarve\Carve\Inline\Scanner, \MarkupCarve\Carve\Inline\TokenList}|null
      */
-    private function readExactly(): ?array
+    private function readExactly(array &$settled): ?array
     {
         $refused = [];
         for ($pass = 0; $pass <= NotePasses::MAX_PASSES; $pass++) {
-            $alts = new AltReading(refused: $refused);
+            $alts = new AltReading($refused);
             $scanner = $this->scanner($alts)->withCloser($this->closer);
-            $tokens = $scanner->scan();
-            $settled = true;
+            $tokens = new TokenList($scanner->scan());
+            $notesSettled = true;
             $seen = $scanner->altPercents->seen;
             if ($this->hasOpenNote($scanner)) {
                 $open = $this->openScan($alts);
                 $passes = $this->notePasses($open, $alts);
-                $settled = $passes->settled;
+                $notesSettled = $passes->settled;
                 $seen = $seen || $passes->percentSeen;
                 $scanner = $this->planned($passes, $scanner, $open);
-                $tokens = $scanner->scan();
+                $tokens = new TokenList($scanner->scan());
             }
             if (!$seen) {
                 return [$scanner, $tokens];
             }
-            if (!$settled) {
+            if (!$notesSettled) {
                 return null;
             }
             // A refused opener that closes once a `%%` is a comment has no alt text that keeps one.
@@ -79,6 +82,7 @@ final class ImageNotePasses
                     $refused[$opener] = true;
                 }
             }
+            $settled = array_fill_keys(array_keys(array_filter($formed, static fn (int $close): bool => $close < $misread)), true);
         }
 
         return null;
@@ -87,13 +91,12 @@ final class ImageNotePasses
     /**
      * Narrows the images and the notes in the same passes.
      *
-     * @return array{\MarkupCarve\Carve\Inline\Scanner, array<int, array<mixed>>}
+     * @return array{\MarkupCarve\Carve\Inline\Scanner, \MarkupCarve\Carve\Inline\TokenList}
      */
-    private function narrow(): array
+    private function narrow(AltReading $alts): array
     {
-        $alts = new AltReading();
         $scanner = $this->scanner($alts)->withCloser($this->closer);
-        $tokens = $scanner->scan();
+        $tokens = new TokenList($scanner->scan());
         $openNote = $this->hasOpenNote($scanner);
         if (!$openNote && $scanner->altPercents->firstMisread($scanner->formed) === null) {
             return [$scanner, $tokens];
@@ -101,7 +104,7 @@ final class ImageNotePasses
         $open = $this->openScan($alts);
         $scanner = $this->planned($this->notePasses($open, $alts, !$openNote), $scanner, $open);
 
-        return [$scanner, $scanner->scan()];
+        return [$scanner, new TokenList($scanner->scan())];
     }
 
     private function hasOpenNote(Scanner $scanner): bool

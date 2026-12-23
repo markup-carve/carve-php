@@ -123,7 +123,7 @@ final class NotePasses
 
     public function alts(): AltReading
     {
-        return $this->images === null ? $this->alts : new AltReading(formed: $this->images);
+        return $this->images === null ? $this->alts : $this->alts->narrowed($this->images);
     }
 
     /**

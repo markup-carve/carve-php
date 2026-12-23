@@ -467,6 +467,8 @@ final class LabelCommentsTest extends TestCase
         // A footnote reference is no opener, and the `]` closes the last bracket that opened.
         $this->assertSame([603], self::offsets($open . '[^k %% b]'));
         $this->assertSame([205], self::offsets(str_repeat('[', 200) . '[x][k %% b]'));
+        // A defined shortcut takes its mark off the stack.
+        $this->assertCount(1, self::offsets('[*a] ' . str_repeat('*a ', 199) . "[x][k %% b]\n\n[*a]: /abc"));
         // Many comments are not read again one by one.
         $this->assertSame([], self::offsets($open . str_repeat("[x][k %% b]\n", 1000)));
         $this->assertCount(1000, self::offsets(str_repeat("[x\ny][k %% b]\n", 1000)));
@@ -476,6 +478,9 @@ final class LabelCommentsTest extends TestCase
     {
         $this->assertSame([14], self::offsets("![a %% [\n] ][k %% b]"));
         $this->assertSame([10], self::offsets("![[] %%][\n%%]"));
+        // Comments behind a closed image leave the second reads to the ones that need them.
+        $before = '![i](u) ' . str_repeat('a', 900) . "\n" . str_repeat("blah %% ]\n", 4);
+        $this->assertSame([strlen($before) + 10], self::offsets($before . "![[] %%][\n%%]"));
         $this->assertSame([], self::offsets("![ %%`\n]`x`][ %%]\n[`"));
     }
 }

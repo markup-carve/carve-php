@@ -482,7 +482,7 @@ final class Scanner
         int $mode = 0,
         ?AltReading $alts = null,
     ) {
-        $this->altPercents = new AltPercents($alts ?? new AltReading(refused: []));
+        $this->altPercents = new AltPercents($alts ?? new AltReading());
         $this->t = $c->t;
         $this->n = strlen($this->t);
         // The four counts together never exceed the length, so a short content needs none of them.

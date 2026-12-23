@@ -45,7 +45,7 @@ final class AltPercents
         foreach ($images as $image) {
             if ($this->reading->keeps($image, $inLabel)) {
                 $this->kept[] = $at;
-                $this->undecided = $this->undecided || $this->reading->isUndecided();
+                $this->undecided = $this->undecided || $this->reading->narrowsImages();
 
                 return true;
             }

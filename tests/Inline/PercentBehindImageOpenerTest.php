@@ -95,6 +95,14 @@ final class PercentBehindImageOpenerTest extends TestCase
         }
     }
 
+    public function testALabelInTheAltIsKeptAboveManyComments(): void
+    {
+        $source = "y ![a [^ %% b] c](u)\n" . str_repeat("x ![ %% ]\n", 9);
+        $html = "<p>y <img src=\"u\" alt=\"a [^ %% b] c\">\n" . str_repeat("x ![\n", 9);
+        $this->assertSame($html . 'z</p>', Carve::render($source . 'z'));
+        $this->assertSame($html . '<a href="v">z</a></p>', Carve::render($source . '[z](v)'));
+    }
+
     public function testAnUndefinedImageReferenceShowsItsSource(): void
     {
         foreach (['![^[ %[^ %%]]][]', '![ %%^[[^][^][]', '![^[ %%[^]]][]'] as $source) {

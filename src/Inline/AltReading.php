@@ -12,18 +12,30 @@ namespace MarkupCarve\Carve\Inline;
 final readonly class AltReading
 {
     /**
-     * With neither set every open image keeps a `%%`, except in a label.
-     *
-     * @param array<int, true>|null $formed The images that formed in the scan before; only they keep one.
-     * @param array<int, true>|null $refused The openers that form no image; every other one keeps one, in a label too.
+     * @param array<int, true> $refused The openers that form no image.
+     * @param array<int, true> $settled The images that form, whatever the scan reads behind them.
+     * @param bool $undecided Whether it is open which of the others form; then a label keeps none in them.
+     * @param array<int, true>|null $formed Those of them that formed in the scan before.
      */
-    public function __construct(private ?array $formed = null, private ?array $refused = null)
-    {
+    public function __construct(
+        private array $refused = [],
+        private array $settled = [],
+        private bool $undecided = false,
+        private ?array $formed = null,
+    ) {
     }
 
-    public function isUndecided(): bool
+    /**
+     * @param array<int, true> $formed
+     */
+    public function narrowed(array $formed): self
     {
-        return $this->formed === null && $this->refused === null;
+        return new self($this->refused, $this->settled, true, $formed);
+    }
+
+    public function narrowsImages(): bool
+    {
+        return $this->undecided && $this->formed === null;
     }
 
     /**
@@ -34,10 +46,10 @@ final readonly class AltReading
      */
     public function keeps(int $image, bool $inLabel): bool
     {
-        if ($this->refused !== null) {
-            return !isset($this->refused[$image]);
+        if (isset($this->settled[$image]) || isset($this->refused[$image])) {
+            return isset($this->settled[$image]);
         }
 
-        return !$inLabel && ($this->formed === null || isset($this->formed[$image]));
+        return !$this->undecided || (!$inLabel && ($this->formed === null || isset($this->formed[$image])));
     }
 }
