@@ -17,33 +17,39 @@ final class AltPercents
     public bool $undecided = false;
 
     /**
-     * Where a `%%` was kept as alt source, or where the label that holds it starts.
+     * The offset of each `%%` kept as alt source, by its place: that offset, or the one of the label it would cut.
      *
-     * @var array<int>
+     * @var array<int, int>
      */
-    private array $kept = [];
+    public array $kept = [];
 
     public function __construct(private readonly AltReading $reading)
     {
     }
 
     /**
-     * Whether an image keeps the `%%` at an offset, or the one in the label that starts there.
+     * Whether an image keeps the `%%` at an offset.
+     *
+     * A `%%` that is text cuts no label, but one that cuts a label may still be text behind the bracket of that label.
      *
      * @param array<int> $images The open images.
      * @param int $at
-     * @param bool $inLabel
+     * @param int|null $label The place of the label it would cut.
      */
-    public function keep(array $images, int $at, bool $inLabel): bool
+    public function keep(array $images, int $at, ?int $label): bool
     {
+        $place = $label ?? $at;
+        if ($this->reading->isComment($place)) {
+            return false;
+        }
         if ($this->reading->isText($at)) {
-            $this->kept[] = $at;
+            $this->kept[$place] = $at;
 
             return true;
         }
         foreach ($images as $image) {
-            if ($this->reading->keeps($image, $inLabel)) {
-                $this->kept[] = $at;
+            if ($this->reading->keeps($image, $label !== null)) {
+                $this->kept[$place] = $at;
                 $this->undecided = $this->undecided || $this->reading->narrowsImages();
 
                 return true;
@@ -54,18 +60,41 @@ final class AltPercents
     }
 
     /**
-     * The first `%%` kept as alt source that stands in no image which formed.
+     * The `%%` kept up to the last one that stands in an image which formed.
      *
      * @param array<int, int> $formed The closing bracket of each image that formed, by its `!`.
+     *
+     * @return array<int, true>
      */
-    public function firstMisread(array $formed): ?int
+    public function restedOn(array $formed): array
+    {
+        $images = new TextNoteSpans($formed);
+        krsort($this->kept);
+        $index = 0;
+        foreach (array_keys($this->kept) as $place) {
+            if ($images->covers($place)) {
+                return array_fill_keys(array_slice($this->kept, $index), true);
+            }
+            $index++;
+        }
+
+        return [];
+    }
+
+    /**
+     * The first place of a kept `%%` that stands in no image which formed.
+     *
+     * @param array<int, int> $formed The closing bracket of each image that formed, by its `!`.
+     * @param array<int, int> $kept The kept `%%` by their places.
+     */
+    public static function firstOutside(array $formed, array $kept): ?int
     {
         ksort($formed);
-        sort($this->kept);
+        ksort($kept);
         $starts = array_keys($formed);
         $next = 0;
         $end = -1;
-        foreach ($this->kept as $at) {
+        foreach (array_keys($kept) as $at) {
             while (isset($starts[$next]) && $starts[$next] < $at) {
                 $end = max($end, $formed[$starts[$next]]);
                 $next++;

@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Inline;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * carve#8595, C2-I-074 with C2-I-089: a `%%` in an image over several lines is alt text in every scan that settles the
+ * notes, also where only a later line shows the image.
+ */
+final class ImageOverLinesPercentTest extends TestCase
+{
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function cases(): array
+    {
+        return [
+            'CC-8711' => [
+                "^[![^[[^][^] %%]\n![[^] %%](u)",
+                "<p>^[<img src=\"u\" alt=\"^[[^][^] %%]\n![[^] %%\"></p>",
+            ],
+            'CC-8712' => [
+                "x^[![[^[^][^] %% a]\n![[^]^[ %%]](u)",
+                "<p>x^[<img src=\"u\" alt=\"[^[^][^] %% a]\n![[^]^[ %%]\"></p>",
+            ],
+            'CC-8713' => [
+                "x^[a![[^]^[ %%]\n![[^][^][^] %%](u)\n![[^b] %%]",
+                "<p>x^[a<img src=\"u\" alt=\"[^]^[ %%]\n![[^][^][^] %%\">\n![[^b]</p>",
+            ],
+            'no note in front' => [
+                "![^[[^][^] %%]\n![[^] %%](u)",
+                "<p><img src=\"u\" alt=\"^[[^][^] %%]\n![[^] %%\"></p>",
+            ],
+            'an image over four lines' => [
+                "x^[![[^b] %%\n^[![^[[^][^] %%](u)\n[![ %%\n![[^][^] %% ](u)](u)",
+                "<p>x^[![[^b]\n^[<img src=\"u\" alt=\"^[[^][^] %%](u)\n[![ %%\n![[^][^] %% ](u)\"></p>",
+            ],
+            'comments on the lines below the image' => [
+                "x^[[a![^[[^][^][^] %%]\na![a[^] %% ](u)]\n![[ %%](u)\n![[[^b] %%]]\na![[[^] %%]",
+                "<p>x^[[a<img src=\"u\" alt=\"^[[^][^][^] %%]\na![a[^] %% \">]\n![[\n![[[^b]\na![[[^]</p>",
+            ],
+            'with other text for the percent signs the second line holds the image' => [
+                "x^[[![^[[^][^] %%]\n![[^] %%](u)",
+                "<p>x^[[![^[[^][^]\n![[^]</p>",
+            ],
+            'percent signs that would cut a label in the alt text' => [
+                "x^[a![[^]^[^][ %%]\n![[^][^][^] %%](u)\n![[^b] %%]",
+                "<p>x^[a<img src=\"u\" alt=\"[^]^[^][ %%]\n![[^][^][^] %%\">\n![[^b]</p>",
+            ],
+        ];
+    }
+
+    #[DataProvider('cases')]
+    public function testRenders(string $source, string $html): void
+    {
+        $this->assertSame($html, Carve::render($source));
+    }
+}

@@ -58,19 +58,18 @@ final class ImageNotePasses
         $refused = [];
         $comments = [];
         for ($pass = 0; $pass <= NotePasses::MAX_PASSES; $pass++) {
-            $alts = new AltReading($refused);
+            $alts = new AltReading($refused, comments: $comments);
             $scanner = $this->scanner($alts)->withCloser($this->closer);
             $tokens = new TokenList($scanner->scan());
             $notesSettled = true;
+            $kept = [];
             $seen = $scanner->altPercents !== null;
             if ($this->hasOpenNote($scanner)) {
-                // The open scan reads the caret pairs of a note otherwise and may close an image of this scan early.
-                $alts = $alts->withText($this->withoutComments($scanner, $comments));
-                $open = $this->openScan($alts);
-                $passes = $this->notePasses($open, $alts);
+                $passes = $this->settleNotes($alts);
                 $notesSettled = $passes->settled;
+                $kept = $passes->kept;
                 $seen = $seen || $passes->percentSeen;
-                $scanner = $this->planned($passes, $scanner, $open);
+                $scanner = $this->planned($passes, $scanner, $alts);
                 $tokens = new TokenList($scanner->scan());
             }
             if (!$seen) {
@@ -81,11 +80,11 @@ final class ImageNotePasses
             }
             // A refused opener that closes once a `%%` is a comment has no alt text that keeps one.
             $formed = array_diff_key($scanner->formed, $refused);
-            $misread = $scanner->altPercents?->firstMisread($formed);
+            $misread = AltPercents::firstOutside($formed, $kept + ($scanner->altPercents->kept ?? []));
             if ($misread === null) {
                 return [$scanner, $tokens];
             }
-            $comments[] = $misread;
+            $comments[$misread] = true;
             $refused += (new UnformedOpeners($this->content->t, $scanner, $misread))->offsets($formed);
             $settled = array_fill_keys(array_keys(array_filter($formed, static fn (int $close): bool => $close < $misread)), true);
         }
@@ -103,38 +102,13 @@ final class ImageNotePasses
         $scanner = $this->scanner($alts)->withCloser($this->closer);
         $tokens = new TokenList($scanner->scan());
         $openNote = $this->hasOpenNote($scanner);
-        if (!$openNote && $scanner->altPercents?->firstMisread($scanner->formed) === null) {
+        if (!$openNote && AltPercents::firstOutside($scanner->formed, $scanner->altPercents->kept ?? []) === null) {
             return [$scanner, $tokens];
         }
-        $open = $this->openScan($alts);
-        $scanner = $this->planned($this->notePasses($open, $alts, !$openNote), $scanner, $open);
+        $passes = new NotePasses($this->content, $this->ctx, $this->depth, $this->mode, $this->openScan($alts), $alts, !$openNote);
+        $scanner = $this->planned($passes->run(false), $scanner, $alts);
 
         return [$scanner, new TokenList($scanner->scan())];
-    }
-
-    /**
-     * The images of a scan, by their `!`, but none that holds a `%%` known to be a comment.
-     *
-     * @param \MarkupCarve\Carve\Inline\Scanner $scanner
-     * @param array<int> $comments
-     *
-     * @return array<int, int>
-     */
-    private function withoutComments(Scanner $scanner, array $comments): array
-    {
-        if ($scanner->altPercents === null) {
-            return [];
-        }
-        $images = $scanner->formed;
-        foreach ($comments as $at) {
-            $images = array_filter(
-                $images,
-                static fn (int $close, int $start): bool => $at < $start || $at > $close,
-                ARRAY_FILTER_USE_BOTH,
-            );
-        }
-
-        return $images;
     }
 
     private function hasOpenNote(Scanner $scanner): bool
@@ -159,9 +133,28 @@ final class ImageNotePasses
         return $open;
     }
 
-    private function notePasses(Scanner $open, ?AltReading $alts, bool $percentInImage = false): NotePasses
+    /**
+     * C2-I-074 with C2-I-089: a `%%` in an image is text in every scan that settles the notes. One restart bounds the
+     * scans where each shows another such `%%`.
+     */
+    private function settleNotes(AltReading $alts): NotePasses
     {
-        return (new NotePasses($this->content, $this->ctx, $this->depth, $this->mode, $open, $alts, $percentInImage))->run();
+        $passes = $this->notePasses($alts)->run(true);
+
+        if (!$passes->restarts) {
+            return $passes;
+        }
+        $restarted = $this->notePasses($passes->alts() ?? $alts)->run(false);
+        $restarted->kept += $passes->kept;
+
+        return $restarted;
+    }
+
+    private function notePasses(AltReading $alts): NotePasses
+    {
+        $open = $this->openScan($alts);
+
+        return new NotePasses($this->content, $this->ctx, $this->depth, $this->mode, $open, $alts->withTextOf($open));
     }
 
     /**
@@ -169,9 +162,9 @@ final class ImageNotePasses
      *
      * @param \MarkupCarve\Carve\Inline\NotePasses $passes
      * @param \MarkupCarve\Carve\Inline\Scanner $first The first scan.
-     * @param \MarkupCarve\Carve\Inline\Scanner $open The scan with every caret pair open.
+     * @param \MarkupCarve\Carve\Inline\AltReading|null $firstAlts How the first scan read a `%%`.
      */
-    private function planned(NotePasses $passes, Scanner $first, Scanner $open): Scanner
+    private function planned(NotePasses $passes, Scanner $first, ?AltReading $firstAlts): Scanner
     {
         if (!$passes->settled) {
             // The passes did not settle within their bound: the last one's reading stands.
@@ -180,8 +173,9 @@ final class ImageNotePasses
                 ->withCandidates($passes->lastCandidates, $passes->lastTextNotes);
         }
         $alts = $passes->alts();
-        if ($passes->images !== null) {
-            // The plan reads the closes of the two scans as they read with the narrowed images.
+        $open = $passes->open;
+        if ($alts !== $firstAlts) {
+            // The plan reads the closes of the two scans as they read with the settled `%%`.
             $first = $this->scanner($alts);
             $first->scan();
             $open = $this->openScan($alts);

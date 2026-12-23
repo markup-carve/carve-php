@@ -331,7 +331,7 @@ trait ScannerFrames
     private function label(int $q): int
     {
         [$stop, $close] = $this->labelEnd($q, !$this->lineBlock);
-        if ($close < 0 && $stop < $this->n && $this->inImageAlt($q, true)) {
+        if ($close < 0 && $stop < $this->n && $this->inImageAlt($stop, $q - 2)) {
             [, $close] = $this->labelEnd($q, false);
         }
 
