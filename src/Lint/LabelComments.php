@@ -80,6 +80,13 @@ final class LabelComments
     private ?LabelScan $scan = null;
 
     /**
+     * Where the first text of each line of the current content starts, read for its first comment that needs it.
+     *
+     * @var array<int, int>|null
+     */
+    private ?array $textStarts = null;
+
+    /**
      * Whether the current content is a table cell that continues on another row; such a cell has no position.
      */
     private bool $split = false;
@@ -155,6 +162,7 @@ final class LabelComments
     {
         $this->closed = [];
         $this->scan = null;
+        $this->textStarts = null;
         $this->content = $node;
         $this->split = $pos === null;
         if ($pos === null) {
@@ -199,7 +207,7 @@ final class LabelComments
             );
 
             // Text before the comment on its line shows that the block holds the line.
-            $stays = $ends === false || $this->holdsText($this->content, $lineStart, $start);
+            $stays = $ends === false || $this->followsText($this->content, $comment);
 
             return $this->scan->interrupts($start, $comment->endOffset, $stays);
         }
@@ -232,21 +240,27 @@ final class LabelComments
     }
 
     /**
-     * Whether a text under a node ends between two offsets.
+     * Whether a text of the content stands before a comment on its line.
      */
-    private function holdsText(Node $node, int $from, int $to): bool
+    private function followsText(Node $content, Position $comment): bool
     {
-        foreach (Support::kids($node) as $child) {
-            [$start, $end] = Support::bounds($child) ?? [PHP_INT_MAX, 0];
-            if ($start >= $to || $end <= $from) {
-                continue;
-            }
-            if ($child instanceof Text || $this->holdsText($child, $from, $to)) {
-                return true;
-            }
+        if ($this->textStarts === null) {
+            $this->textStarts = [];
+            $this->collectTexts($content);
         }
 
-        return false;
+        return ($this->textStarts[$comment->startLine] ?? PHP_INT_MAX) < $comment->startOffset;
+    }
+
+    private function collectTexts(Node $node): void
+    {
+        foreach (Support::kids($node) as $child) {
+            $pos = $child instanceof Text ? Support::pos($child) : null;
+            if ($pos !== null) {
+                $this->textStarts[$pos->startLine] ??= $pos->startOffset;
+            }
+            $this->collectTexts($child);
+        }
     }
 
     /**

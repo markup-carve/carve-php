@@ -17,7 +17,7 @@ final readonly class LabelIndent
      *
      * @var string
      */
-    private const PREFIX = '/^(?:[ ]*+(?:>|[-*:](?=[ ])|\w++[.)]|\[[ -=?-~]\]|\[\^[ -=?-Z^-~]*+\]:))*+[ ]*+[=#^:]++[ \t]*+\z/';
+    private const PREFIX = '/^(?:[ ]*+(?:>|[-*:](?=[ ])|\w*+[.)]|\[[ -=?-~]\]|\[\^[ -=?-Z^-~]*+\]:))*+[ ]*+[=#^:]++[ \t]*+\z/';
 
     /**
      * The quotes that are open at the marker.
@@ -44,7 +44,7 @@ final readonly class LabelIndent
         $line = $feed === false ? 0 : $feed + 1;
         $before = substr($source, $line, $text - $line);
         // Behind a `+` the block stands at the column of its host.
-        $isKnown = preg_match(self::PREFIX, $before) === 1 && !str_ends_with(rtrim(substr($source, max(0, $line - 8), min(8, $line))), '+');
+        $isKnown = preg_match(self::PREFIX, $before) === 1 && !str_ends_with(rtrim($this->lineAbove($line)), '+');
         $before = rtrim(rtrim($before, " \t"), '=#^:');
         $this->quotes = substr_count($before, '>');
         $this->column = $isKnown ? $this->width($before) : -1;
@@ -84,5 +84,16 @@ final readonly class LabelIndent
         $quote = strrpos($before, '>');
 
         return $quote === false ? strlen($before) : max(0, strlen($before) - $quote - 2);
+    }
+
+    private function lineAbove(int $line): string
+    {
+        if ($line < 2) {
+            return '';
+        }
+        $feed = strrpos($this->source, "\n", $line - 2 - strlen($this->source));
+        $start = $feed === false ? 0 : $feed + 1;
+
+        return substr($this->source, $start, $line - $start);
     }
 }
