@@ -112,7 +112,8 @@ trait PassesStageBNotes
     }
 
     /**
-     * An escape in the text of a collapsed reference changes its key, unless the key holds it (C2-W-075). A pending note reads the caret of the label bare.
+     * An escape in the text of a collapsed reference changes its key, unless the key holds it (C2-W-075). A pending note
+     * reads the caret of the label bare.
      */
     private function changesLabelKey(Escape $escape, string $key): bool
     {

@@ -488,27 +488,20 @@ trait WriteLocalAndUnspelledRepair
             return null;
         }
         $early = $authored !== null && (new AffectedLeaves($w))->any($group);
-        $lines = $early
-            ? $this->recoverGroup($w, $group, $first, $authored, $span) : null;
+        // Where a sign needs a backslash that no parse reports, a loss-free authored spelling comes first (CC-8484).
+        $signs = $authored !== null && $w->rescuesSigns();
+        $lines = $early || $signs
+            ? $this->recoverGroup($w, $group, $first, $authored, $span, slotsOnly: !$early) : null;
         if ($lines !== null) {
             $w->deferredRescue = null;
 
             return $lines;
         }
-        // Where a sign needs a backslash that no parse reports, a loss-free authored spelling comes first (CC-8484).
-        if (!$early && $authored !== null && $w->rescuesSigns()) {
-            $lines = $this->recoverGroup($w, $group, $first, $authored, $span, slotsOnly: true);
-            if ($lines !== null) {
-                $w->deferredRescue = null;
-
-                return $lines;
-            }
-        }
         if ($w->deferredRescue !== null && $w->passes()->deferredKindRescue($group, $first)) {
             $w->lossLog = [];
             $w->lost = [];
             $w->lostKeys = [];
-        } elseif (!$early && $authored !== null) {
+        } elseif (!$early && !$signs && $authored !== null) {
             return $this->recoverGroup($w, $group, $first, $authored, $span, slotsOnly: true);
         }
 
@@ -536,7 +529,7 @@ trait WriteLocalAndUnspelledRepair
         }
         $text = str_replace("\r\n", "\n", substr($authored, $start, $end - $start));
         // C2-W-016: a CR at a line end has no writer spelling, even in an authored fallback.
-        if ($this->endsLineInCr($text)) {
+        if ((new BlankCrLines())->endsLine($text)) {
             return null;
         }
         $slots = new AuthoredSlots();
@@ -559,11 +552,6 @@ trait WriteLocalAndUnspelledRepair
         $parsed = Compare::parseChunk($w, ($first ? '' : "\n") . implode("\n", $lines) . "\n");
 
         return $w->roundState()->groupEqual($group, $parsed->children()) ? $lines : null;
-    }
-
-    private function endsLineInCr(string $text): bool
-    {
-        return preg_match('/\r[ \t]*(?:\n|$)/', $text) === 1;
     }
 
     /**

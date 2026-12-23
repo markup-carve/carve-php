@@ -17,11 +17,15 @@ final class JoinedSigns
 {
     /**
      * The end of a text that the run of the sign behind it takes in.
+     *
+     * @var string
      */
     private const HEAD = '/(?:<|<?-+|<?=+)\z/';
 
     /**
      * One bar more than an arrow has decides (C2-I-115).
+     *
+     * @var int
      */
     private const HEAD_LENGTH = 4;
 
@@ -64,8 +68,8 @@ final class JoinedSigns
             return false;
         }
         if ($this->isDash($source)) {
-            while ($this->isDash($next = $this->source($nodes[++$at] ?? null))) {
-                $source .= $next;
+            for ($at++; $this->isDash($this->source($nodes[$at] ?? null)); $at++) {
+                $source .= $this->source($nodes[$at]);
             }
         }
         // The letter keeps the run from opening a block.

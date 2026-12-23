@@ -73,7 +73,7 @@ trait PassesJoinedSigns
     private function escapedForm(Node $document, array $group, bool $lead): bool
     {
         $w = $this->w;
-        for ($round = 1; ; $round++) {
+        for ($round = 1;; $round++) {
             [$w->lossLog, $w->lost, $w->lostKeys] = [[], [], []];
             $this->rewrite($group);
             if ($w->exhausted()) {

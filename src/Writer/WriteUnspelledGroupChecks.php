@@ -742,7 +742,7 @@ trait WriteUnspelledGroupChecks
         }
         // The lint round reads a written form without its CRs. The authored spelling it kept is no text of the writer
         // (C2-W-146).
-        $restored = !$recoverGroups && $w->rescuesSigns() && $this->endsLineInCr($this->authoredLines($authored, $span) ?? '');
+        $restored = !$recoverGroups && $w->rescuesSigns() && (new BlankCrLines())->endsLine($this->authoredLines($authored, $span) ?? '');
         if ($restored) {
             $w->deferredRescue = null;
         }

@@ -266,7 +266,7 @@ trait BlocksRules5
             $this->w->smartRun = $outer;
         }
 
-        return $this->openerTail($node, $path, $title, $title === null ? '' : self::titleQuotes($title) . LeafExtension::closerGap($title));
+        return $this->openerTail($node, $path, $title, $title === null ? '' : self::titleQuotes($title) . $this->w->closerGap($title));
     }
 
     /**
