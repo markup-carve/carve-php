@@ -162,7 +162,8 @@ trait PassesStageBRescue
         ));
         $this->w->roundState()->addEscapes(array_values(array_filter(
             [...$reported, ...$choices->repairs, ...$verifiedRepairs],
-            fn (Escape $escape): bool => !isset($labelTexts[spl_object_id($escape->node)]) || !$this->changesLabelKey($escape),
+            fn (Escape $escape): bool => !isset($labelTexts[spl_object_id($escape->node)])
+                || !$this->changesLabelKey($escape, $labelTexts[spl_object_id($escape->node)]),
         )));
         if ($this->w->noteRounds) {
             $this->closeFreedNotes($group, $reported);
@@ -385,31 +386,33 @@ trait PassesStageBRescue
     }
 
     /**
-     * The texts in the labels of collapsed and shortcut references, whose escapes would change the reference key.
+     * The key of the reference of each text in the label of a collapsed or shortcut reference. An escape there would
+     * change that key.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      *
-     * @return array<int, true>
+     * @return array<int, string>
      */
     private function collapsedReferenceTexts(array $group): array
     {
         $texts = [];
         $pending = [];
         foreach ($group as $root) {
-            $pending[] = [$root, false];
+            $pending[] = [$root, null];
         }
         while (($item = array_pop($pending)) !== null) {
             [$node, $label] = $item;
             if ($node->kind === NodeType::Text) {
-                if ($label) {
-                    $texts[spl_object_id($node)] = true;
+                if ($label !== null) {
+                    $texts[spl_object_id($node)] = $label;
                 }
 
                 continue;
             }
             $form = $node->field('refForm');
-            $inside = $label || (($node->kind === NodeType::Link || $node->kind === NodeType::Image)
-                && ($form === 'collapsed' || $form === 'shortcut'));
+            $reference = ($node->kind === NodeType::Link || $node->kind === NodeType::Image)
+                && ($form === 'collapsed' || $form === 'shortcut');
+            $inside = $label ?? ($reference ? $node->string('key') ?? '' : null);
             foreach ($node->children() as $child) {
                 $pending[] = [$child, $inside];
             }

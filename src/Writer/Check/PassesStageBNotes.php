@@ -112,13 +112,14 @@ trait PassesStageBNotes
     }
 
     /**
-     * An escape in the text of a collapsed reference changes its key. A pending note reads the caret of the label bare.
+     * An escape in the text of a collapsed reference changes its key, unless the key holds it (C2-W-075). A pending note reads the caret of the label bare.
      */
-    private function changesLabelKey(Escape $escape): bool
+    private function changesLabelKey(Escape $escape, string $key): bool
     {
         $char = $escape->node->value[$escape->at] ?? '';
 
-        return $char === Atom::OPEN || ($this->w->noteRounds && $escape->at === 0 && $char === Atom::CARET);
+        return $char === Atom::OPEN || ($char === Atom::CLOSE && !str_contains($key, Atom::ESCAPE . Atom::CLOSE))
+            || ($this->w->noteRounds && $escape->at === 0 && $char === Atom::CARET);
     }
 
     private function opensNote(Escape $escape): bool
