@@ -154,15 +154,15 @@ final class AuthoredSlots
      * Lets the lazy lines of the paragraph at `$path` keep their authored prefix, in `$lines` and every later write.
      *
      * @param string $path
-     * @param list<string> $lines The lines of the last write.
+     * @param list<string> $lines The lines of the last write, changed in place.
      *
-     * @return list<string>
+     * @return bool Whether a line changed.
      */
-    public function keepLazyLines(string $path, array $lines): array
+    public function keepLazyLines(string $path, array &$lines): bool
     {
         $this->lazy[$path] = true;
 
-        return $this->withLazyLinesOf($path, $lines);
+        return $this->restoreLazyLines($path, $lines);
     }
 
     /**
@@ -177,7 +177,7 @@ final class AuthoredSlots
     {
         $this->starts = $starts;
         foreach (array_keys($this->lazy) as $path) {
-            $lines = $this->withLazyLinesOf($path, $lines);
+            $this->restoreLazyLines($path, $lines);
         }
 
         return $lines;
@@ -186,23 +186,23 @@ final class AuthoredSlots
     /**
      * @param string $path
      * @param list<string> $lines
-     *
-     * @return list<string>
      */
-    private function withLazyLinesOf(string $path, array $lines): array
+    private function restoreLazyLines(string $path, array &$lines): bool
     {
         $start = $this->starts[substr($path, 0, -strlen('/children'))] ?? null;
         if ($start === null) {
-            return $lines;
+            return false;
         }
+        $changed = false;
         foreach (explode("\n", $this->content[$path]) as $at => $content) {
             $raw = rtrim($this->authoredLines[$path][$at] ?? '', " \t");
             if ($at > 0 && isset($lines[$start + $at]) && $this->lessIndented($raw, $lines[$start + $at], $content)) {
                 $lines[$start + $at] = $raw;
+                $changed = true;
             }
         }
 
-        return $lines;
+        return $changed;
     }
 
     private function lessIndented(string $raw, string $written, string $content): bool
