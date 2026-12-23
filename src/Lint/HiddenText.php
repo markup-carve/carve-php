@@ -112,7 +112,7 @@ final class HiddenText
         $first = max($note, $mark->depth - strlen($text) - self::KINDS);
         $outer = new OuterBrackets($first - $note, $brackets->kinds($first, $mark->depth));
         $inner = $outer->take(substr_count($text, ']'));
-        $part = $this->read($text, $end, 'x ' . $this->spelling($inner) . '.');
+        $part = $this->read($text, $end, 'x ' . $this->spelling($inner) . '.', $outer->count() > 0);
         $outer->follow($part->closed - $part->before, $part->open);
         while (!$outer->isClosed()) {
             $start = $part->next === $end ? $end + 1 : $part->next;
@@ -140,8 +140,13 @@ final class HiddenText
         $text = substr($this->source, $start, $end - $start);
         // The text closes no more brackets than it has `]`. Their kinds count only where a node or a label may start.
         $inner = $outer->take($this->isPlain($text) ? 0 : substr_count($text, ']'));
+        if (trim($text, " \t") !== '') {
+            $outer->fill();
+        }
+        $nested = $outer->count() > 0;
+        $before = 'x ' . $this->spelling($inner) . $glue;
 
-        return $this->lines[$start . $glue . $inner] ??= $this->read($text, $end, 'x ' . $this->spelling($inner) . $glue);
+        return $this->lines[$start . $glue . (int)$nested . $inner] ??= $this->read($text, $end, $before, $nested);
     }
 
     /**
@@ -206,8 +211,9 @@ final class HiddenText
      * @param int $end The end of the text in the source.
      * @param string $before Source to read before the text: it opens the brackets there, and its letters keep the text
      * from starting a block and from joining a bracket.
+     * @param bool $nested Whether a note stands outside what is read.
      */
-    private function read(string $text, int $end, string $before): HiddenPart
+    private function read(string $text, int $end, string $before, bool $nested = true): HiddenPart
     {
         $plain = $this->isPlain($text);
         $text = $before . $text;
@@ -216,7 +222,7 @@ final class HiddenText
         $text = substr($text, 0, $to);
         $nodes = $plain ? [] : $this->nodes($text);
         $part = new BracketText($text, 0, $to, $nodes);
-        [$brackets, $depth, $counts] = $this->brackets($part, strlen($before), $to);
+        [$brackets, $depth, $counts] = $this->brackets($part, strlen($before), $to, $nested);
         $label = $brackets->cutLabel();
         $close = $label === null ? null : $this->marks->labelClose($end);
         if ($label !== null && $close !== null && $this->isBlankLabel($whole, $label, $end, $close)) {
@@ -224,7 +230,7 @@ final class HiddenText
             $next = $end + 1;
         } elseif ($label !== null && $close !== null) {
             [$to, $next] = [$label, $close + 1];
-            [$brackets, $depth, $counts] = $this->brackets($part, strlen($before), $to);
+            [$brackets, $depth, $counts] = $this->brackets($part, strlen($before), $to, $nested);
         }
         // A braced comment leaves what stands before it to decide.
         $bars = $next > $end + 1 && $close === null && $this->source[$next - 1] === '}' && $this->source[$next - 2] === '%'
@@ -269,9 +275,9 @@ final class HiddenText
      *
      * @return array{\MarkupCarve\Carve\Lint\OpenBrackets, int, array{int, int}}
      */
-    private function brackets(BracketText $part, int $start, int $to): array
+    private function brackets(BracketText $part, int $start, int $to, bool $nested): array
     {
-        $brackets = new OpenBrackets($part, $this->reading);
+        $brackets = new OpenBrackets($part, $this->reading, $nested);
         $brackets->advance($start);
         $depth = $brackets->depth();
         $counts = $brackets->advance($to);

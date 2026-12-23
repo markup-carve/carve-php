@@ -91,9 +91,13 @@ final class OpenBrackets
     /**
      * @param \MarkupCarve\Carve\Lint\BracketText $part
      * @param \MarkupCarve\Carve\Lint\CaretReading $reading
+     * @param bool $nested Whether a note holds the part.
      */
-    public function __construct(private readonly BracketText $part, private readonly CaretReading $reading)
-    {
+    public function __construct(
+        private readonly BracketText $part,
+        private readonly CaretReading $reading,
+        private readonly bool $nested = false,
+    ) {
         $this->text = $part->text;
         $this->ends = new LabelEnds($part->source);
     }
@@ -231,7 +235,7 @@ final class OpenBrackets
             $this->lastNoteEnd = $at;
         }
         // The outermost note takes no label, whatever holds the carets in it.
-        $caret = $kind === BracketKind::Held || ($kind === BracketKind::Note && $this->openNotes !== []);
+        $caret = $kind === BracketKind::Held || ($kind === BracketKind::Note && ($this->nested || $this->openNotes !== []));
         if ($kind === BracketKind::Pair || ($caret && $this->reading === CaretReading::InNote)) {
             $this->pairEnd = $at;
         }

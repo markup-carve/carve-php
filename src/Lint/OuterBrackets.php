@@ -48,6 +48,17 @@ final class OuterBrackets
     }
 
     /**
+     * Notes that text stands in the innermost bracket left, so that it is no blank pair.
+     */
+    public function fill(): void
+    {
+        $last = strlen($this->kinds) - 1;
+        if ($last >= 0 && $this->kinds[$last] === BracketKind::Blank->value) {
+            $this->kinds[$last] = BracketKind::Pair->value;
+        }
+    }
+
+    /**
      * @param int $closed How many `]` of a part are left for the brackets that were not taken off; negative where some of
      * those taken off stay open.
      * @param string $open The kinds of the brackets that are open at its end above them.
@@ -57,6 +68,9 @@ final class OuterBrackets
         $this->closed = $closed >= $this->count();
         $kept = strlen($this->kinds) - max(0, $closed);
         $this->below += min(0, $kept);
-        $this->kinds = substr($this->kinds, 0, max(0, $kept)) . $open;
+        if ($closed > 0) {
+            $this->kinds = substr($this->kinds, 0, max(0, $kept));
+        }
+        $this->kinds .= $open;
     }
 }

@@ -126,13 +126,17 @@ final class LabelScan
             return $pairInNote;
         }
         // C2-I-089: a note that closes only because a caret pair in it opens is text, and the caret pairs are ordinary.
+        if ($marks[0]?->note !== null && $marks[1]?->note === null) {
+            return $pairInNote;
+        }
+        if ($this->inNote?->lastNoteEnd() === $last) {
+            return false;
+        }
         if ($this->isHeld(CaretReading::Labels, $marks[1], $this->labels?->pairEnd() === $last, $start, $end)) {
             return $pairInNote;
         }
 
-        return $this->parsed?->pairEnd() === $last
-            || ($pairInNote && $this->inNote->lastNoteEnd() !== $last
-                && in_array($last, [$this->parsed?->lastNoteEnd(), $this->labels?->lastNoteEnd()], true));
+        return $this->parsed?->pairEnd() === $last || ($pairInNote && $this->parsed?->lastNoteEnd() === $last);
     }
 
     /**

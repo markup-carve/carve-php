@@ -133,6 +133,10 @@ final class LabelCommentsTest extends TestCase
             // `[q` and `[]` on the next line are a collapsed reference.
             ["^[a [^k %% b] [q\n][][a[b]]", 7],
             ["^[a [^k %% b] [^{%[\n]%}", 7],
+            // Both openers are text, so the pair that starts at the second is ordinary.
+            ["^[a [^[^n [x]][k %% b] {% x\n]] %}", 16],
+            ["^[a [^n [x[x]]][k %% b] {% x\n]] %}", 17],
+            ["^[a [^k %% b] [\nx\n][][a[b]]", 7],
             // The outer pair takes no label from inside the second note.
             ['^[a][u ^[b [x][k %% b]]]', 16],
             // The last line starts with a greater-than sign of the content, so no comment fills it.
@@ -226,6 +230,9 @@ final class LabelCommentsTest extends TestCase
             // A label that wraps and holds only space is none (C2-I-079), so its brackets take the next one.
             "^[a [^k %% b] [q][\n][a[b]]",
             "^[a [^k %% b][^\n]",
+            // The outer note stays open, so the inner one is a note, and a note takes no label.
+            '^[a ^[n [^m][a[b]][k %% b][a[b]]',
+            "^[a [^k %% b] ^[q\n][a[b\n]]",
             // The pair that wraps has no key, so `[]` behind it is a pair that takes the label.
             "^[a [^k %% b] :\n[\n][][a[b]]",
             "> ^[a [^k %% b] {% ]\n> y\\\n> %% c %}",
