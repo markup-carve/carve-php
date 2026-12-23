@@ -118,11 +118,12 @@ final class CommentAsText
         if ($length > self::LONGEST) {
             return '';
         }
-        $source = substr($document, $from, $length);
+        $source = substr($document, $from, $lines[1] - $from);
         for ($at = 2, $count = count($lines); $at < $count; $at += 2) {
-            $start = $lines[$at] - $from;
-            $prefix = $start - 1 - (int)strrpos($source, "\n", $start - $length - 1);
-            $source = substr_replace($source, str_repeat(' ', $prefix), $start - $prefix, $prefix);
+            $between = substr($document, $lines[$at - 1], $lines[$at] - $lines[$at - 1]);
+            $feed = strrpos($between, "\n");
+            $source .= str_pad($feed === false ? '' : substr($between, 0, $feed + 1), strlen($between))
+                . substr($document, $lines[$at], $lines[$at + 1] - $lines[$at]);
         }
 
         return self::OPENER . rtrim($source, ' ');

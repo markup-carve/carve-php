@@ -61,6 +61,14 @@ final class ListPaddingTabTest extends TestCase
         }
     }
 
+    public function testFormatKeepsAQuotedBlockBehindATabInAMarker(): void
+    {
+        foreach (["%%%\n@>   y\n@> %%%", "```\n@>   y\n@> ```", "> ```\n@> >   y\n@> > ```", "- x\n@>\n@>   y"] as $block) {
+            $source = "- -{title=\"ä\t\"} > " . str_replace('@', '    ', $block);
+            self::assertSame(Carve::render($source), Carve::render(Carve::format($source)), $source);
+        }
+    }
+
     public function testFenceBehindATabStripsItsColumn(): void
     {
         self::assertSame("- %%%\n  a\n  %%%\n", Carve::format("- \t%%%\n\ta"));

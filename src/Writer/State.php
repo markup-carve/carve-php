@@ -125,7 +125,7 @@ final class State
     public ?string $lead = null;
 
     /**
-     * C2-B-003: the width of the pending lead in front of its innermost quote mark that the prefix lacks.
+     * C2-B-003: the columns of the pending lead in front of its innermost quote mark that the prefix lacks.
      */
     public int $leadSkip = 0;
 

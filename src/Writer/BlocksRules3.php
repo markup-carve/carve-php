@@ -563,9 +563,7 @@ trait BlocksRules3
             return 0;
         }
 
-        $skipped = Utf8::columnBehind($lead, 0, $this->w->leadSkip, 0);
-
-        return max(0, Utf8::columnBehind($lead, 0, strlen($lead), 0) - $skipped - mb_strlen($prefix, 'UTF-8'));
+        return max(0, Utf8::columnBehind($lead, 0, strlen($lead), 0) - $this->w->leadSkip - mb_strlen($prefix, 'UTF-8'));
     }
 
     /**
