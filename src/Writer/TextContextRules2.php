@@ -506,7 +506,9 @@ trait TextContextRules2
     {
         return match ($value[$i]) {
             Atom::MENTION, Atom::TAG => !Text::isLetterOrNumber($prev) && Text::sigilName($value, $i, $c, $next),
-            Atom::COLON => !Text::isLetterOrNumber($prev) && $this->colonOpens($value, $i, $prev, $c, $next),
+            Atom::COLON => Text::isLetterOrNumber($prev)
+                ? $c->extensionNext && $i === strlen($value) - 1
+                : $this->colonOpens($value, $i, $prev, $c, $next),
             Atom::ANGLE => Text::angle($value, $i, $after, $next, $c)
                 || ($after === Atom::EQUALS_CODE && $this->comparisonAlone($value, $i, $prev, $next, $c)),
             Atom::ARROW_RIGHT, Tables::SMART_SOURCES['not_equal'][0] => $after === Atom::EQUALS_CODE

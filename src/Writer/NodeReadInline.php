@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use BackedEnum;
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
@@ -76,6 +79,26 @@ trait NodeReadInline
     {
         return $node instanceof InlineExtension && $node->source !== null
             && !str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR);
+    }
+
+    /**
+     * Whether the writer spells nothing for the node: an empty text, a lost pair without content, or a collapsed
+     * or shortcut reference without content. A full reference keeps its label, and an attribute block stands without its host.
+     */
+    public function writesNothing(?Node $node): bool
+    {
+        if ($node === null || $this->childList($node) !== [] || BraceBlock::of($node) !== '') {
+            return false;
+        }
+        if ($node instanceof Link) {
+            return in_array($node->refForm, [RefForm::Collapsed, RefForm::Shortcut], true);
+        }
+        if ($node instanceof Text) {
+            return $node->value === '';
+        }
+        $kind = $node->type()->value;
+
+        return isset(Marks::BARE[$kind]) || isset(Marks::BRACED_ONLY[$kind]);
     }
 
     /**
