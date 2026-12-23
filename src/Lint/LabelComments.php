@@ -179,7 +179,8 @@ final class LabelComments
             return false;
         }
         $lineStart = $this->lines[$comment->startLine - 1]->start ?? 0;
-        if ($start < $this->indentedEnd && $this->endsIndented($lineStart)) {
+        $ends = $start < $this->indentedEnd ? $this->endsIndented($lineStart) : false;
+        if ($ends === true) {
             return false;
         }
         $split = $this->split && $start < $this->tableEnd;
@@ -196,7 +197,7 @@ final class LabelComments
                 definitions: $this->definitions,
             );
 
-            return $this->scan->interrupts($start, $comment->endOffset);
+            return $this->scan->interrupts($start, $comment->endOffset, $ends === false);
         }
         // Content without a node of its own, or one part of a split cell: only what stands on the line.
         $nodes = $this->closed[$comment->endLine] ?? [];
@@ -211,9 +212,10 @@ final class LabelComments
     }
 
     /**
-     * Whether the comment on a line would, as text, end the heading, caption or term before it.
+     * Whether the comment on a line would, as text, end the heading, caption or term before it, or null where that is not
+     * known.
      */
-    private function endsIndented(int $lineStart): bool
+    private function endsIndented(int $lineStart): ?bool
     {
         $first = $this->indented === null ? null : (Support::kids($this->indented)[0] ?? null);
         $text = $first === null ? null : Support::bounds($first)[0] ?? null;

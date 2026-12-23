@@ -95,8 +95,9 @@ final class LabelScan
     /**
      * @param int $start The offset of the comment in the document.
      * @param int $end
+     * @param bool $mayParse Whether the text of the comment surely stays in the content.
      */
-    public function interrupts(int $start, int $end): bool
+    public function interrupts(int $start, int $end, bool $mayParse = true): bool
     {
         $start -= $this->from;
         $end -= $this->from;
@@ -105,7 +106,7 @@ final class LabelScan
         // No `]` stands behind the last end, so a label there follows it directly or is a footnote label.
         $follows = ($this->source[$last + 1] ?? '') === '['
             || str_contains(substr($this->source, $last + 1, $start - $last - 1), '[^');
-        if (($follows && $this->changesAtoms($start)) || $this->isInImage($start)) {
+        if ($mayParse && (($follows && $this->changesAtoms($start)) || $this->isInImage($start))) {
             $inLabel = $this->text()?->isInLabel($start + $this->from, $end + $this->from);
             if ($inLabel !== null) {
                 return $inLabel;

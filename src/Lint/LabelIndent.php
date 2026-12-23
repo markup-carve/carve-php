@@ -13,21 +13,16 @@ final readonly class LabelIndent
 {
     /**
      * The quote marks, item markers, task boxes and footnote keys that may stand before the marker. Behind any other
-     * prefix the column is not known.
+     * prefix, and behind a tab, the column is not known.
      *
      * @var string
      */
-    private const PREFIX = '/^(?:[ \t]*+(?:>|[-*:]|[0-9]+[.)]|\[[ -~]\]|\[\^[^\]\\\\\x80-\xFF]*+\]:))*+[ \t]*+[=#^:]++[ \t]*+\z/';
+    private const PREFIX = '/^(?:[ ]*+(?:>|[-*:](?=[ ])|\w++[.)]|\[[ -=?-~]\]|\[\^[^\]\\\\>\x80-\xFF]*+\]:))*+[ ]*+[=#^:]++[ \t]*+\z/';
 
     /**
-     * The open quotes, or -1 where the column is not known.
+     * What stands before the marker, or null where its column is not known.
      */
-    private int $quotes;
-
-    /**
-     * What stands between the last quote mark and the marker.
-     */
-    private string $indent;
+    private ?string $before;
 
     /**
      * @param string $source
@@ -38,38 +33,37 @@ final readonly class LabelIndent
         $feed = strrpos($source, "\n", $text - strlen($source) - 1);
         $line = $feed === false ? 0 : $feed + 1;
         $before = substr($source, $line, $text - $line);
-        $isKnown = preg_match(self::PREFIX, $before) === 1;
-        // A `>` in a task box or a key is no quote mark.
-        $marks = $isKnown ? (preg_replace('/>(?=[^\[\]]*+\])/', 'x', $before) ?? '') : '';
-        $this->quotes = $isKnown ? substr_count($marks, '>') : -1;
-        $this->indent = $this->behindQuotes(rtrim(rtrim($marks, " \t"), '=#^:'));
+        $this->before = preg_match(self::PREFIX, $before) === 1 ? rtrim(rtrim($before, " \t"), '=#^:') : null;
     }
 
     /**
-     * Whether the comment of a comment-only line would, as text, end the block.
+     * Whether the comment of a comment-only line would, as text, end the block, or null where that is not known.
      */
-    public function endsAt(int $line): bool
+    public function endsAt(int $line): ?bool
     {
         $before = substr($this->source, $line, strspn($this->source, " \t>", $line));
-        $quotes = substr_count($before, '>');
-        // A `>` more than the open quotes have is text.
-        if (substr($this->source, $line + strlen($before), 2) !== '%%' || $quotes > $this->quotes) {
+        if (substr($this->source, $line + strlen($before), 2) !== '%%') {
             return false;
         }
-        $indent = $this->behindQuotes($before);
-        if ($quotes < $this->quotes || str_starts_with($this->indent, $indent)) {
-            return true;
+        if ($this->before === null || str_contains($before, "\t")) {
+            return null;
+        }
+        $extra = substr_count($before, '>') - substr_count($this->before, '>');
+        if ($extra > 0) {
+            // Behind the indent of the block a `>` is text. Elsewhere an attached block may stand in a quote of its host.
+            return !str_contains($this->before, '>') && strspn($before, ' ') > strlen($this->before) ? false : null;
         }
 
-        // A tab is one to four columns wide.
-        return strlen(str_replace("\t", '    ', $indent)) <= strlen($this->indent);
+        return $extra < 0 || $this->width($before) <= $this->width($this->before);
     }
 
     /**
-     * What stands behind the last quote mark and its space.
+     * The width behind the last quote mark and its space.
      */
-    private function behindQuotes(string $before): string
+    private function width(string $before): int
     {
-        return preg_replace('/^.*> ?/', '', $before) ?? '';
+        $quote = strrpos($before, '>');
+
+        return $quote === false ? strlen($before) : max(0, strlen($before) - $quote - 2);
     }
 }
