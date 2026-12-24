@@ -122,7 +122,7 @@ final class BlankCrLines
             $next = $nodes[$at + 1] ?? [];
             $ends = $next === [] || (is_array($next) && $this->isBreak($next));
             if ($ends && is_array($node) && $this->is($node, NodeType::Text) && is_string($node['value'] ?? null)) {
-                $node['value'] = preg_replace('/\r$/D', '', $node['value']) ?? $node['value'];
+                $node['value'] = preg_replace('/[ \t]*\r$/D', '', $node['value']) ?? $node['value'];
                 if ($node['value'] === '') {
                     continue;
                 }

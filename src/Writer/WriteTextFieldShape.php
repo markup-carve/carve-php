@@ -545,6 +545,10 @@ trait WriteTextFieldShape
         if (!str_ends_with($path, $suffix)) {
             return null;
         }
+        $text = $this->nodeAt($tree, $path);
+        if ($text instanceof Text && trim($text->value) !== '') {
+            return null;
+        }
         $body = $this->nodeAt($tree, substr($path, 0, -strlen($suffix)));
         if (!$body instanceof Footnote && !$body instanceof ListItem && !$body instanceof DefinitionDescription) {
             return null;
