@@ -43,22 +43,32 @@ final class NoteCaretScan
      * @param string $source
      * @param int $start
      * @param int $end
-     * @param list<array{int, int}> $notes The ranges of the inline footnotes, whose text is not read.
+     * @param list<array{int, int}> $skipped The ranges that are not read, in their order.
      */
-    public function __construct(private readonly string $source, int $start, int $end, array $notes)
+    public function __construct(private readonly string $source, int $start, int $end, array $skipped)
     {
-        preg_match_all('/\\\\.|[\^\[\]]/s', substr($source, $start, $end - $start), $marks, PREG_OFFSET_CAPTURE);
+        $at = strpos($source, '^', $start);
+        if ($at === false || $at >= $end) {
+            return;
+        }
         $before = '';
         $last = -1;
-        $note = 0;
-        foreach ($marks[0] as [$mark, $offset]) {
-            $at = $start + $offset;
-            while (isset($notes[$note]) && $notes[$note][1] <= $at) {
-                $note++;
+        $skip = 0;
+        // One mark at a time: a leaf can hold more of them than fit in memory.
+        for (; $at < $end; $at = $last) {
+            $at += strcspn($source, '\\^[]', $at, $end - $at);
+            if ($at >= $end) {
+                return;
             }
-            if (isset($notes[$note]) && $notes[$note][0] <= $at + 1) {
+            while (isset($skipped[$skip]) && $skipped[$skip][1] <= $at) {
+                $skip++;
+            }
+            if (isset($skipped[$skip]) && $skipped[$skip][0] <= $at) {
+                $last = $skipped[$skip][1];
+
                 continue;
             }
+            $mark = substr($source, $at, $source[$at] === '\\' ? 2 : 1);
             $this->mark($mark, $at, $last === $at ? $before : '');
             $before = $mark;
             $last = $at + strlen($mark);

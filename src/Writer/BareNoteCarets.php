@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node as TreeNode;
@@ -135,7 +136,7 @@ final class BareNoteCarets
         foreach ($leaves as $index => $leaf) {
             [$start, $stop] = $this->read->offsets($leaf) ?? [0, 0];
             $found = $start < $end ? null
-                : (new NoteCaretScan($source, $start, $stop, $this->notes($leaf)))->leaf($this->holdsPair($leaf));
+                : (new NoteCaretScan($source, $start, $stop, $this->skipped($leaf)))->leaf($this->holdsPair($leaf));
             if ($found !== null) {
                 $this->leaves[$index] = $found;
                 $prints[$index] = $this->fingerprint($leaf);
@@ -168,20 +169,31 @@ final class BareNoteCarets
     }
 
     /**
-     * @return list<array{int, int}> The ranges of the outermost inline footnotes.
+     * @return list<array{int, int}> The ranges without an escape to decide: nodes that are not text, references, which keep
+     *   their raw text (C2-W-075), and what stands behind the text of a link or a span.
      */
-    private function notes(Node $node): array
+    private function skipped(Node $node): array
     {
-        $notes = [];
+        $ranges = [];
         foreach ($this->read->childList($node) as $child) {
-            if ($child instanceof InlineFootnote) {
-                $notes[] = $this->read->offsets($child) ?? [0, 0];
-            } else {
-                array_push($notes, ...$this->notes($child));
+            $range = $this->read->offsets($child);
+            if ($range === null || $child instanceof Text) {
+                continue;
+            }
+            $children = $this->read->childList($child);
+            if ($child instanceof InlineFootnote || ($children === [] && !$child instanceof Image) || $this->read->has($child, 'refForm')) {
+                $ranges[] = $range;
+
+                continue;
+            }
+            array_push($ranges, ...$this->skipped($child));
+            $end = $child instanceof Link || $child instanceof Span ? $this->read->offsets($children[count($children) - 1]) : null;
+            if ($end !== null && $end[1] + 1 < $range[1]) {
+                $ranges[] = [$end[1] + 1, $range[1]];
             }
         }
 
-        return $notes;
+        return $ranges;
     }
 
     /**
@@ -190,7 +202,12 @@ final class BareNoteCarets
     private function leafBlocks(Node $node): array
     {
         $leaves = [];
-        foreach ($this->read->childList($node) as $child) {
+        $caption = $this->read->node($node, 'caption');
+        foreach ([...$this->read->childList($node), ...($caption === null ? [] : [$caption])] as $child) {
+            if ($child instanceof Table && ($this->options['alignTables'] ?? false) === true) {
+                // The columns are padded for the escapes that stand.
+                continue;
+            }
             if (isset(TreeNode::INLINE_PARENTS[$this->read->kind($child)->value ?? ''])) {
                 $leaves[] = $child;
             } else {
