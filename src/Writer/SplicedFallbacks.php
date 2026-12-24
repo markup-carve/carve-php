@@ -11,7 +11,6 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
-use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
@@ -223,7 +222,7 @@ final class SplicedFallbacks
             $this->replaced[$from] = $lost[$from];
             foreach ($fallback as $index => $child) {
                 $out[] = $child;
-                $supplied[] = $from . ($node instanceof SmallCaps ? '/children/' : '/fallback/') . $index;
+                $supplied[] = $from . '/fallback/' . $index;
             }
         }
         if (count($out) !== count($nodes) || $out !== $nodes) {
@@ -266,7 +265,7 @@ final class SplicedFallbacks
     private function fallback(Node $node): ?array
     {
         if (!$node instanceof InlineExtension && !$node instanceof BlockExtension) {
-            return $this->omits ? ($node instanceof SmallCaps ? $this->read->childList($node) : []) : null;
+            return $this->omits ? [] : null;
         }
         if ($node->fallback === null || (!$this->omits && ($node instanceof BlockExtension || $node->source === null))) {
             return null;

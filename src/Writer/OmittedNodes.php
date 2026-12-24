@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -19,8 +20,8 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * C2-W-117, C2-X-023: the nodes that no source holds wherever they stand: an extension without a source form, whose
- * fallback is written, small caps, whose content is written (C2-A-175), and a node that is written as nothing. They
- * leave the tree before the write, since one of them keeps the read-back from being compared with the tree.
+ * fallback is written, and a node that is written as nothing. They leave the tree before the write, since one of them
+ * keeps the read-back from being compared with the tree.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -60,11 +61,7 @@ final class OmittedNodes
      */
     public function withSlotLosses(Document $tree, WriteResult $written): WriteResult
     {
-        $reported = array_column($written->diagnostics, 'path', 'path');
-        $losses = array_values(array_filter(
-            $this->slotLosses->losses,
-            static fn (Diagnostic $entry): bool => !isset($reported[$entry->path]),
-        ));
+        $losses = $this->slotLosses->losses;
 
         return $losses === [] ? $written
             : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$losses]));
@@ -135,17 +132,13 @@ final class OmittedNodes
     private function nodes(array $nodes, string $path, bool $canOmit): void
     {
         $joined = $canOmit ? $this->joinedTexts($nodes) : [];
-        $caps = new SmallCapsContent($this->read, $nodes, $path);
-        foreach ($caps->trimmed() as $text) {
-            $this->slotLosses->lose($text, 'text', 'value');
-        }
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
             if (is_array($node)) {
                 $this->nodes($node, $below, false);
             } elseif ($node instanceof Node) {
                 $omits = $this->isNothing($node) ? $canOmit && (!$node instanceof Text || isset($joined[$at]))
-                    : $caps->givesWay($at) || $this->isWrittenAsFallback($node);
+                    : $this->isWrittenAsFallback($node);
                 if ($omits) {
                     $this->found[$below] = $node instanceof Text ? null : $this->loss($node, $below);
                     if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->slots !== null) {
@@ -160,7 +153,8 @@ final class OmittedNodes
 
     /**
      * C2-A-040: the empty texts of a run that holds other text, which are no loss, since they are read back as part of it.
-     * One that stands alone is a loss, which the write reports, as it does for one with `metadata`.
+     * One that stands alone is a loss, which the write reports, as it does for one with `metadata`. The text at the edge
+     * of small caps joins the run (C2-A-175).
      *
      * @param array<DecodedValue> $nodes
      *
@@ -172,18 +166,40 @@ final class OmittedNodes
         $run = [];
         $holdsText = false;
         foreach ([...$nodes, null] as $at => $node) {
-            if (!$node instanceof Text) {
-                $joined += $holdsText ? $run : [];
-                $run = [];
-                $holdsText = false;
-            } elseif ($node->value !== '') {
-                $holdsText = true;
-            } elseif ($node->metadata === null) {
-                $run[$at] = true;
+            if ($node instanceof Text) {
+                $holdsText = $holdsText || $node->value !== '';
+                if ($node->value === '' && $node->metadata === null) {
+                    $run[$at] = true;
+                }
+
+                continue;
             }
+            $caps = $node instanceof SmallCaps ? $this->read->childList($node) : [];
+            $joined += $holdsText || $this->startsWithText($caps) ? $run : [];
+            $run = [];
+            $holdsText = $this->startsWithText(array_reverse($caps));
         }
 
         return $joined;
+    }
+
+    /**
+     * Whether the first node that is written as something is text. Small caps are written as their content (C2-A-175).
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function startsWithText(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if (!$node instanceof Text) {
+                return $node instanceof SmallCaps && $this->startsWithText($this->read->childList($node));
+            }
+            if ($node->value !== '') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
