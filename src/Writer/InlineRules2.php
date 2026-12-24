@@ -222,6 +222,7 @@ trait InlineRules2
         $firstFollowing = $this->firstBehind($nodes, $at, $c, $next);
         $this->visibleNext = $this->characterBehind($nodes, $at, $c, $next, $firstFollowing);
         $this->textNext = $this->textFollows($nodes, $at);
+        $this->quoteNext = $type === NodeType::SmartPunctuation ? $this->quoteNeighbor($nodes, $at) : -1;
         $c->lineTail = null;
         $c->lineAfterSpan = '';
         $c->lineAfterSpanEnds = false;

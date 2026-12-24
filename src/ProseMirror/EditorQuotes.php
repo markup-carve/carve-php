@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Inline\QuoteRule;
 
 /**
  * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
@@ -63,7 +65,7 @@ final class EditorQuotes
             $left = ($before['type'] ?? null) === NodeType::SmartPunctuation->value ? '' : $this->source($before);
             $break = in_array($before['type'] ?? null, self::BREAKS, true);
             $opens = $index === 0 || $opened === $index - 1 || $break
-                || preg_match('/[ \t\n\x{00a0}(\[{=:“‘]$/uD', $left);
+                || ($left !== '' && QuoteRule::opens(Chars::before($left, strlen($left)), $this->neighbor($after)));
             $single = $nodes[$at]['source'] === "'";
             [$kind, $glyph] = $this->quote($single, $opens, $left, $this->source($after));
             $nodes[$at]['kind'] = $kind;
@@ -72,6 +74,28 @@ final class EditorQuotes
                 $opened = $index;
             }
         }
+    }
+
+    /**
+     * What a quote directly before `$node` sees, as `QuoteRule` reads it; an empty array is the end of the content.
+     *
+     * @phpstan-param EditorNode $node
+     *
+     * @param array<string, array|bool|float|int|string|null|object> $node
+     */
+    private function neighbor(array $node): int
+    {
+        if ($node === []) {
+            return -1;
+        }
+        $type = $node['type'] ?? null;
+        // Only a line comment gets here: it takes the whitespace before it and runs to the end of its line.
+        if ($type === NodeType::Comment->value || in_array($type, self::BREAKS, true)) {
+            return 0x20;
+        }
+        $source = $this->source($node);
+
+        return $source === '' ? QuoteRule::NODE : Chars::at($source, 0);
     }
 
     /**

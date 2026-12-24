@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Inline\QuoteRule;
 
 /**
  * @internal
@@ -737,7 +738,7 @@ trait InlineRules8
      */
     private function quoteKind(string $source, int $before): string
     {
-        $opens = Chars::isSpace($before) || isset(Atom::QUOTE_AFTER[$before]);
+        $opens = QuoteRule::opens($before, $this->quoteNext);
         $next = $this->visibleNext;
 
         return match (true) {
