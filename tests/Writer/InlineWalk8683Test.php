@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Writer\Check\InlineList;
+use MarkupCarve\Carve\Writer\Check\Node;
+use MarkupCarve\Carve\Writer\Check\TreeSpell;
+use MarkupCarve\Carve\Writer\Check\WriterState;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 use MarkupCarve\Carve\Writer\WriteSession;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -80,6 +85,21 @@ final class InlineWalk8683Test extends TestCase
         );
 
         self::assertStringContainsString('{*y \*}*} *\,}*{*y \*}*}. *,}* *,}*. ', self::source("<p>{$items}</p>"));
+    }
+
+    /**
+     * A child that did not read back may stand behind the text a round asks at, but not farther in front of it.
+     */
+    public function testARoundThatSkipsAnUnreadChildEndsTheWalk(): void
+    {
+        $nodes = array_map(Node::text(...), ['a', 'b', 'c', 'd']);
+        $read = array_map(Node::text(...), ['a', 'b c d']);
+        $list = new InlineList(Node::of(NodeType::Paragraph, $nodes), $nodes, 0, $read);
+        $state = new WriterState(new TreeSpell());
+
+        self::assertTrue($list->leavesNoneBefore($state, 1));
+        self::assertTrue($list->leavesNoneBefore($state, 2));
+        self::assertFalse($list->leavesNoneBefore($state, 3));
     }
 
     /**
