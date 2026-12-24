@@ -41,6 +41,7 @@ jobs:
           failed=0
           for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
           tail -n 25 coverage-?.log
+          for shard in 0 1 2 3; do test -s "coverage-$shard.xml" || failed=1; done
           exit "$failed"
       - name: Upload to Codecov
         if: github.event_name != 'pull_request'
