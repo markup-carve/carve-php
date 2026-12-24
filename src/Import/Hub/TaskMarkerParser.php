@@ -53,7 +53,7 @@ final class TaskMarkerParser implements InlineParserInterface
      */
     public static function markBeforeFormFeeds(AbstractBlock $paragraph, string $box, string $tail): void
     {
-        if (($box !== '[ ]' && $box !== '[x]') || strspn($tail, " \t") === 0 || !self::mayHold($paragraph)) {
+        if (!in_array($box, ['[ ]', '[x]', '[X]'], true) || strspn($tail, " \t") === 0 || !self::mayHold($paragraph)) {
             return;
         }
         $paragraph->replaceChildren([new TaskListItemMarker($box !== '[ ]')]);

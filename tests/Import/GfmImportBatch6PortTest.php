@@ -245,6 +245,7 @@ final class GfmImportBatch6PortTest extends TestCase
     {
         $this->assertSame("- [ ] %%\n", $this->gfm("- [ ] \f\n"));
         $this->assertSame("- [x] %%\n", $this->gfm("- [x] \f\n"));
+        $this->assertSame("- [x] %%\n", $this->gfm("- [X] \f\n"));
         $this->assertSame("- [ ]\f\n", $this->gfm("- [ ]\f\n"));
     }
 
