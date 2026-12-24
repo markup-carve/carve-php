@@ -33,6 +33,11 @@ trait WriteStructuralRecovery
     private bool $hosted = false;
 
     /**
+     * Whether the write in progress lost unhosted fields, which its result does not name.
+     */
+    private bool $unhosted = false;
+
+    /**
      * Whether the tree of the write in progress may hold one of `OmittedNodes`.
      */
     private bool $mayOmit = false;
@@ -97,11 +102,14 @@ trait WriteStructuralRecovery
             $scan = new SuppliedScan($this->nodeRead, $tree);
             $this->mayOmit = $scan->mayOmit();
 
-            return $scan->hasUnhosted()
+            $this->unhosted = $scan->hasUnhosted();
+
+            return $this->unhosted
                 ? $this->writeWithoutUnhosted($tree, $layout, $options, $readsSupplied)
                 : $this->writeOmitting($tree, $layout, $options, $readsSupplied);
         } finally {
             $this->hosted = false;
+            $this->unhosted = false;
             $this->mayOmit = false;
             $this->coreSources = null;
         }
@@ -281,7 +289,20 @@ trait WriteStructuralRecovery
     private function writeRecovered(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
         $written = $this->noteRecovered($tree, $layout, $options, $readsSupplied);
-        if ($written->diagnostics === [] || !$tree instanceof Node || $this->legacyRecovery || $this->noteRetry) {
+        if (!$tree instanceof Node || $this->legacyRecovery || $this->noteRetry || ($written->diagnostics === [] && !$this->unhosted)) {
+            return $written;
+        }
+        $removed = [];
+        $trimmed = $this->parsedSource === null && $tree instanceof Document
+            ? $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed) : $tree;
+        if ($trimmed !== $tree) {
+            // C2-W-151: without the blanks that end a line, what stands before them ends it.
+            $written = $this->writeRecovered($trimmed, LineEndBlanks::remapLayout($layout, $removed), $options, $readsSupplied);
+
+            return $removed === [] ? $written
+                : new WriteResult($written->source, (new SuppliedLossPaths($removed))->losses($written->diagnostics));
+        }
+        if ($written->diagnostics === []) {
             return $written;
         }
         $spaces = new LineEndSpaces($this->nodeRead, $written->diagnostics);

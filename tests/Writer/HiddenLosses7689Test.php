@@ -76,7 +76,7 @@ final class HiddenLosses7689Test extends TestCase
                     . '{"type":"inline_extension","name":"carve.wiki","version":"1","attrs":{"classes":["c"]},'
                     . '"children":[{"type":"strong","children":[]}],"fallback":['
                     . '{"type":"text","value":"a"}]}]}',
-                "q a{.c}\n",
+                "q a\n",
                 ['structure-unspellable /children/0/children/1'],
             ],
             'mention beside an extension without a source' => [

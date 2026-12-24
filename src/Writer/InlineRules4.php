@@ -355,7 +355,7 @@ trait InlineRules4
         }
         if ($out === null) {
             $this->w->lose($path, $name, null);
-            $out = $this->lostContent($node, $type, $path, $c, $next);
+            $out = $this->lostContent($node, $path, $c, $next);
         } else {
             $out .= $this->attributeBlock($node, $type, $path, $c);
         }
@@ -365,19 +365,15 @@ trait InlineRules4
     }
 
     /**
-     * C2-A-175: the content of a node with no spelling. The report of an extension that has a source form covers its
-     * attributes (C2-X-049); those of another stand behind its fallback.
+     * C2-A-175, C2-X-028: the content of a node with no spelling. The report of an extension covers its attributes.
      */
-    private function lostContent(Node $node, ?NodeType $type, string $path, Context $c, int $next): string
+    private function lostContent(Node $node, string $path, Context $c, int $next): string
     {
-        $block = $type === NodeType::InlineExtension && $this->read->inlineSourceText($node) === null
-            ? $this->attributeBlock($node, $type, $path, $c) : '';
         $this->lastVisible = null;
-        $content = $this->children($node, $path, $c, $block === '' ? $next : 0x7B, 'fallback');
-        $this->replaced = $block === '' ? $node : null;
+        $content = $this->children($node, $path, $c, $next, 'fallback');
+        $this->replaced = $node;
 
-        // Behind no content the block would belong to the node before.
-        return $content === '' ? '' : $content . $block;
+        return $content;
     }
 
     /**

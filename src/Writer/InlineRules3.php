@@ -185,8 +185,48 @@ trait InlineRules3
         return match (Kinds::of($nodes[$at + 1] ?? null)) {
             NodeType::SmallCaps => $after === 10 ? $this->beforeInnerBreak($nodes[$at], $c) : $after,
             NodeType::NonBreakingSpace => $this->beforeNoBreakSpace($nodes, $at + 1, $c, $after, $next),
+            NodeType::Text => ($after === 32 || $after === 9) && !$c->inCell ? $this->beforeBlanks($nodes, $at, $c, $after, $next) : $after,
             default => $after,
         };
+    }
+
+    /**
+     * C2-W-151: the texts of blanks behind a text go where they end the line, so the blanks that end the text go too.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $after
+     * @param int $next
+     */
+    private function beforeBlanks(array $nodes, int $at, Context $c, int $after, int $next): int
+    {
+        if (!str_ends_with($this->read->value($nodes[$at]), ' ') && !str_ends_with($this->read->value($nodes[$at]), "\t")) {
+            return $after;
+        }
+        if ($this->blankRun === null || $at >= $this->blankRun[1] || $at < $this->blankRun[2] || $this->blankRun[0] !== $nodes) {
+            $this->blankRun = [$nodes, $this->behindBlanks($nodes, $at + 1), $at];
+        }
+        $beyond = $nodes[$this->blankRun[1]] ?? null;
+        $end = $beyond === null ? $next : ($beyond instanceof SoftBreak ? 10 : $after);
+
+        return ($end === 10 && !$c->bareBreaks) || ($end === -1 && !$c->openEnd) ? $end : $after;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     */
+    private function behindBlanks(array $nodes, int $at): int
+    {
+        while (
+            ($nodes[$at] ?? null) instanceof ReadonlyText && trim($this->read->value($nodes[$at]), " \t") === ''
+            && !$this->read->hasAny($nodes[$at], LineEndBlanks::KEEPING_FIELDS)
+        ) {
+            $at++;
+        }
+
+        return $at;
     }
 
     /**
@@ -438,6 +478,26 @@ trait InlineRules3
         for ($k = $at + 1; $k < $count; $k++) {
             if (!$this->isBracedComment($nodes[$k])) {
                 return $this->first($nodes[$k], $c);
+            }
+        }
+
+        return $next;
+    }
+
+    /**
+     * The first character written behind the node at `$at` past nodes written as nothing, `$next` at the end of the list.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     */
+    private function nextWritten(array $nodes, int $at, Context $c, int $next): int
+    {
+        while (isset($nodes[++$at])) {
+            $first = $this->first($nodes[$at], $c);
+            if ($first !== -1) {
+                return $first;
             }
         }
 

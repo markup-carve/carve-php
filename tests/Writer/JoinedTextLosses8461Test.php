@@ -51,7 +51,7 @@ final class JoinedTextLosses8461Test extends TestCase
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b\\r"},{"'
                 . 'type":"inline_extension","name":"ex.empty","version":"1","children":[],"fallback":[{"type":"sof'
                 . 't_break"}],"attrs":{"classes":["x"]}}]}]',
-                " a b\r\n{.x}\n",
+                " a b\r\n",
                 [
                     'field /children/0/children/0/value',
                     'field /children/0/children/1/value',
@@ -71,12 +71,11 @@ final class JoinedTextLosses8461Test extends TestCase
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b "},{"t'
                 . 'ype":"inline_extension","name":"ex.empty","version":"1","children":[],"fallback":[{"type":"comm'
                 . 'ent","form":"line","value":"note"}],"attrs":{"classes":["x"]}}]}]',
-                " a b %% note{.x}\n",
+                " a b %% note\n",
                 [
                     'field /children/0/children/0/value',
                     'field /children/0/children/1/value',
                     'structure /children/0/children/2',
-                    'field /children/0/children/2/fallback/0/value',
                 ],
             ],
             'empty citation at the opening edge' => [
@@ -322,10 +321,9 @@ final class JoinedTextLosses8461Test extends TestCase
             'direction before a soft break' => [
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b "},{"t'
                 . 'ype":"text","value":" ","dir":"rtl"},{"type":"soft_break"},{"type":"text","value":"z"}]}]',
-                " a b \nz\n",
+                " a b\nz\n",
                 [
                     'field /children/0/children/0/value',
-                    'field /children/0/children/1/value',
                     'field /children/0/children/2/dir',
                 ],
             ],

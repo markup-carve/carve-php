@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Writer;
 use BackedEnum;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
-use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -44,18 +43,6 @@ final class NodeRead
             && $node->id === null && $node->role === null && $node->metadata === null
             && $node->lang === null && $node->dir === null
             && count($node->children) === 1 && $node->children[0] instanceof Text && $node->children[0]->value === '';
-    }
-
-    public function listEndsWithPlainEmptyParagraph(?Node $node): bool
-    {
-        if (!$node instanceof ListNode) {
-            return false;
-        }
-        $items = $this->childList($node);
-        $item = $items[count($items) - 1] ?? null;
-        $blocks = $this->childList($item);
-
-        return $this->isPlainEmptyParagraph($blocks[count($blocks) - 1] ?? null);
     }
 
     public function kind(?Node $node): ?NodeType

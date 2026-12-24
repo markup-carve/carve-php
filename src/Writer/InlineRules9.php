@@ -149,10 +149,11 @@ trait InlineRules9
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
      *
      * @return string
      */
-    private function comment(Node $node, string $path, Context $c): string
+    private function comment(Node $node, string $path, Context $c, int $next): string
     {
         $braced = $this->read->string($node, 'form') === Position::COMMENT_FORM;
         // A line comment outside a cell writes its line feeds as spaces below, so it reads back as a comment.
@@ -186,7 +187,12 @@ trait InlineRules9
         $led = $c->last === 32 && str_ends_with($path, '/0');
         $lead = $led || $c->last === -1 || $c->last === 10 ? '' : ' ';
 
-        return $lead . ($kept === '' ? Shape::LINE_COMMENT : Shape::LINE_COMMENT . ' ' . str_replace("\n", ' ', $kept));
+        $written = $lead . ($kept === '' ? Shape::LINE_COMMENT : Shape::LINE_COMMENT . ' ' . str_replace("\n", ' ', $kept));
+
+        $behind = $next === -1 ? $this->visibleNext : $next;
+
+        // C2-W-022: no blank ends a line.
+        return $behind === 10 || $behind === -1 ? rtrim($written, " \t") : $written;
     }
 
     /**
