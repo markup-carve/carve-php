@@ -48,7 +48,7 @@ final class PendingCaretLabelTest extends TestCase
     {
         return [
             'bracket alone' => ['^', '[[^]', '^\[[^][\^](u)'],
-            'text before' => ['x^', '[[^] ', 'x^[[^] [\^](u)'],
+            'text before' => ['x^', '[[^] ', 'x^\[[^] [\^](u)'],
             'space before the pair' => ['^', '[ [^]', '^\[ [^][\^](u)'],
         ];
     }

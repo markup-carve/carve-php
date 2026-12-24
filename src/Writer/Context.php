@@ -119,6 +119,11 @@ final class Context
     public bool $tickedTitles = false;
 
     /**
+     * C2-B-169: which pipes of a verbatim value in a cell take a backslash.
+     */
+    public ValuePipes $valuePipes = ValuePipes::Bare;
+
+    /**
      * Where the text being written starts in its text node: a fragment of a continued cell starts behind the wrap.
      */
     public int $fragmentFrom = 0;
@@ -212,6 +217,11 @@ final class Context
      * C2-W-080: a hard break is the bare line ending.
      */
     public bool $bareBreaks = false;
+
+    /**
+     * C2-A-068: a bare line ending reads as a hard break here, though the writer spells one as a backslash.
+     */
+    public bool $hardLines = false;
 
     /**
      * The list is written alone, as carve-js `writeInlines` writes a probe, so its end is no end of a line and its

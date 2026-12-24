@@ -520,9 +520,12 @@ final class JoinedTextLosses
 
     private function lineBreak(ReadLeaves $leaves): void
     {
-        // A cell has one line, so a break is another character there.
-        if ($this->inCell && $this->open === null) {
+        // A cell has one line, so a break is another character there, which an open comment takes.
+        if ($this->inCell) {
             $leaves->exact = false;
+            if ($this->open?->take(' ') === true) {
+                return;
+            }
         } else {
             $leaves->lineBreak();
         }

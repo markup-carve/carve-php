@@ -18,8 +18,13 @@ final readonly class ClaimedDivSpelling
     private const HARD_BREAKS = 'hardbreaks';
 
     /**
+     * @var list<string> Another class keeps the name on the opener (C2-W-081), so the line ends take a backslash.
+     */
+    private const CLASS_FORM = [self::HARD_BREAKS, 'k'];
+
+    /**
      * C2-W-081: the classes the div keeps. Without a title and a label a hard-break block has its own opener, and its line
-     * ends need no backslash.
+     * ends need no backslash. In both forms a line comment before a break ends its line (`Blocks::$hardLines`).
      *
      * @param array<string> $classes
      * @param bool $described Whether the div has a title or a label.
@@ -28,6 +33,10 @@ final readonly class ClaimedDivSpelling
      */
     public function classes(array $classes, bool $described): array
     {
-        return !$described && end($classes) === self::HARD_BREAKS ? [self::HARD_BREAKS] : [];
+        if (!in_array(self::HARD_BREAKS, $classes, true)) {
+            return [];
+        }
+
+        return !$described && end($classes) === self::HARD_BREAKS ? [self::HARD_BREAKS] : self::CLASS_FORM;
     }
 }

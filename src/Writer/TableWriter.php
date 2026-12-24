@@ -53,6 +53,8 @@ final class TableWriter
      */
     private bool $tickedTitles = false;
 
+    private ValuePipes $valuePipes = ValuePipes::Bare;
+
     /**
      * @var int
      */

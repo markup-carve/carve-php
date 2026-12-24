@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Tag;
@@ -342,6 +343,17 @@ trait InlineRules5
         return $this->spelledFromFields($node, $type, $path, $c, $next) ?? $this->spelledWithContent($node, $type, $path, $c, $next);
     }
 
+    private function spellsBareBreak(Context $c): bool
+    {
+        // C2-I-024, C2-W-005: a line comment would take the backslash.
+        if ($c->hardLines && $this->before instanceof Comment) {
+            return true;
+        }
+
+        // C2-W-080: a bare newline would trim text blanks.
+        return $c->bareBreaks && !$c->lineStart && !in_array($c->last, [9, 32], true);
+    }
+
     /**
      * C2-W-116: the nodes whose one spelling is made of their fields.
      *
@@ -361,8 +373,7 @@ trait InlineRules5
 
         return match ($type) {
             NodeType::SoftBreak => "\n",
-            // C2-W-080: a bare newline would trim text blanks.
-            NodeType::HardBreak => $c->bareBreaks && !$c->lineStart && !in_array($c->last, [9, 32], true) ? "\n" : "\\\n",
+            NodeType::HardBreak => $this->spellsBareBreak($c) ? "\n" : "\\\n",
             NodeType::FootnoteRef => $this->footnoteRef($this->read->str($node, 'key'), $path, $c),
             NodeType::Symbol => $this->sigil(NodeType::Symbol, $path, $next, Atom::COLON
                 . ($this->read->str($node, 'name')) . Atom::SYMBOL_END),
@@ -398,7 +409,7 @@ trait InlineRules5
             NodeType::LiteralInline => $this->spanValue($node, $path, $c, Atom::LITERAL),
             NodeType::Math => $this->spanValue($node, $path, $c, $this->read->bool($node, 'display') === true ? Atom::DISPLAY : Atom::MATH),
             NodeType::RawInline => $this->spanValue($node, $path, $c, '') . Position::RAW_SUFFIX . $this->read->str($node, 'format') . '}',
-            NodeType::Autolink => $this->autolink($node, $path),
+            NodeType::Autolink => $this->autolink($node, $path, $c),
             NodeType::Comment => $this->comment($node, $path, $c, $next),
             NodeType::CriticComment => $this->criticComment($node, $path, $c),
             default => $this->extensionOrCitation($node, $type, $path, $c, $next),

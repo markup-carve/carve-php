@@ -38,6 +38,21 @@ final class NestedCollapsedReferencesTest extends TestCase
      */
     private const LINE = '^[[^[^[]][]^[\][\^a](u)\^[a]' . "\n";
 
+    /**
+     * C2-W-088, C2-W-125: without its source the line takes the forms of the caret pairs first (carve#8648).
+     */
+    public function testATreeOfTheLineIsWrittenWithEachCaretPairCounted(): void
+    {
+        foreach ([1, 2, 5] as $count) {
+            $tree = Carve::parse(str_repeat(self::LINE, $count), null, false);
+            $source = str_repeat('^[[^[^[]][]^[\][\^a](u)^[a\\]' . "\n", $count - 1) . '^[[^[^[]][]^[\][\^a](u)^\[a\]' . "\n";
+            $written = Carve::writeWithDiagnostics($tree);
+
+            self::assertSame([$source, []], [$written->source, $written->diagnostics]);
+        }
+        self::assertSame(self::LINE, Carve::format(self::LINE));
+    }
+
     public function testRoundsReadTheParagraphABoundedNumberOfTimes(): void
     {
         $source = str_repeat(self::LINE, 40);
@@ -47,8 +62,8 @@ final class NestedCollapsedReferencesTest extends TestCase
 
         self::assertSame([], $written->diagnostics);
         self::assertSame('619993f2deeaad3a438fc51da190edce', md5($written->source));
-        // One parse per surplus backslash of each round made these 225.
-        self::assertLessThanOrEqual(64, $session->compare->positionedReads);
+        // One parse per surplus backslash of each round made these 225; the write that counts the caret pairs adds 4.
+        self::assertLessThanOrEqual(68, $session->compare->positionedReads);
     }
 
     /**

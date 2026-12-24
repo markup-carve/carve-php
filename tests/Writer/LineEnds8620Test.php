@@ -136,8 +136,9 @@ final class LineEnds8620Test extends TestCase
             [new TableColumn(), new TableColumn()],
         );
 
+        $cell = '/children/0/children/0/children/0/children/0/children/0/children';
         self::assertSame(
-            ["|  a b %% hi | `c` |\n", ['field-unspellable /children/0/children/0/children/0/children/0/children/0/children/0/value']],
+            ["|  a b %% hi | `c` |\n", ["field-unspellable $cell/0/value", "structure-unspellable $cell/2"]],
             $this->written($table),
         );
     }

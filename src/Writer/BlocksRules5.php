@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -258,8 +259,14 @@ trait BlocksRules5
         if ($inlines !== null) {
             $c = $this->context($inlines, false);
             $c->blockLines = false;
+            $c->bareBreaks = false;
+            $c->hardLines = false;
             $outer = $this->w->takeSmartRun();
             $title = $this->inline->content($inlines, $path . '/title', $c, 0x22);
+            // C2-I-102, C2-W-040: no line ending stands behind a hard break that ends a title.
+            if (end($inlines) instanceof HardBreak && str_ends_with($title, "\\\n")) {
+                $title = substr($title, 0, -1) . ' ';
+            }
             if ($this->w->takeSmartRun()) {
                 SmartReadBack::leafReadBack($this->w, $inlines, $title, $path, 'title');
             }
@@ -386,7 +393,10 @@ trait BlocksRules5
             ? null : $named;
         $this->attributeLine($node, $path, $prefix, $name === null ? [] : ['skipClasses' => [0]]);
         $opener = ($name === null ? '' : ' ' . $name) . $this->titleTail($node, $path);
+        $outer = $this->hardLines;
+        $this->hardLines = $outer || in_array('hardbreaks', $classes, true);
         $this->fenced($node, $path, $prefix, $opener, true, fn () => $this->blocks($children, $path . '/children', $prefix));
+        $this->hardLines = $outer;
     }
 
     /**

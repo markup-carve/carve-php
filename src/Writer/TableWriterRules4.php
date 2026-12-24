@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
-use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\SourceFormat;
 
 /**
@@ -18,42 +21,52 @@ trait TableWriterRules4
     use BareFenceRuns;
 
     /**
-     * C2-W-067, C2-W-117: the first node in the cell whose line feed has no spelling loses it: a text its value, a break
-     * itself.
+     * C2-W-067, C2-W-117: each node in the cell whose line feed has no spelling loses it: a text its value, a break itself.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
      * @param string $path
-     *
-     * @return void
      */
-    private function loseLineFeed(array $blocks, string $path): void
+    private function loseLineFeeds(array $blocks, string $path): void
     {
+        $read = $this->w->read;
         $stack = [];
-        for ($at = count($blocks) - 1; $at >= 0; $at--) {
-            $stack[] = [$blocks[$at] ?? null, $path . '/children/' . $at];
+        foreach ($blocks as $at => $block) {
+            $stack[] = [$block, $path . '/children/' . $at];
         }
-        while ($stack !== []) {
-            [$node, $at] = array_pop($stack);
-            if (!$node instanceof Node) {
+        $kept = $read->endBreak($read->childList($blocks[0] ?? null), $path . '/children/0/children');
+        $found = false;
+        while (($entry = array_pop($stack)) !== null) {
+            [$node, $at] = $entry;
+            if ($node instanceof ReadonlyText) {
+                if (str_contains($node->value, "\n")) {
+                    $this->w->lose($at, 'text', 'value');
+                    $found = true;
+                }
+
                 continue;
             }
-            $type = $this->w->read->kind($node);
-            if ($type === NodeType::Text && str_contains($this->w->read->value($node), "\n")) {
-                $this->w->lose($at, 'text', 'value');
+            if ($node instanceof SoftBreak || $node instanceof HardBreak) {
+                if ($at !== $kept) {
+                    $this->w->lose($at, Kinds::name($node), null);
+                }
+                $found = true;
 
-                return;
+                continue;
             }
-            if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
-                $this->w->lose($at, $type->value, null);
-
-                return;
+            $slot = 'children';
+            $children = $read->childList($node);
+            if ($node instanceof InlineExtension && str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR)) {
+                // Its source is written in place of its content, and its fallback where the source is lost.
+                $slot = 'fallback';
+                $children = $this->w->lostAt($at) ? $read->nodes($node, 'fallback') ?? [] : [];
             }
-            $children = $this->w->read->childList($node);
             for ($k = count($children) - 1; $k >= 0; $k--) {
-                $stack[] = [$children[$k] ?? null, $at . '/children/' . $k];
+                $stack[] = [$children[$k], $at . '/' . $slot . '/' . $k];
             }
         }
-        $this->w->lose($path, 'table_cell', 'children');
+        if (!$found) {
+            $this->w->lose($path, 'table_cell', 'children');
+        }
     }
 
     /**

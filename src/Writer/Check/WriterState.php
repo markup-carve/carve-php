@@ -254,6 +254,11 @@ final class WriterState
     public bool $noteRounds = false;
 
     /**
+     * C2-W-125 case eight: whether every link or span text that starts with a caret counts as one that a note lets form.
+     */
+    public bool $anyCaret = false;
+
+    /**
      * C2-W-088 Stage B (carve#6579): the group takes the bare, verify and fallback procedure.
      */
     public bool $stageB = true;

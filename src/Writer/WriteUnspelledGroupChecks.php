@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\BlankCrLines;
+use MarkupCarve\Carve\Writer\Check\CaretPairWrite;
 use MarkupCarve\Carve\Writer\Check\Counter;
 use MarkupCarve\Carve\Writer\Check\Node as CheckNode;
 use MarkupCarve\Carve\Writer\Check\PlanWhy;
@@ -710,7 +711,13 @@ trait WriteUnspelledGroupChecks
         $chars = $w->shared->chars;
         $rewritten = $w->shared->rewritten;
         $fresh = $this->noteRetry ? clone $w : $w;
-        $w->passes()->writeGroup($document, $group, $lead);
+        // An authored spelling comes before the caret pairs.
+        $paired = $w->stageB || $authored !== null ? null : (new CaretPairWrite($w))->state($document, $group, $lead);
+        if ($paired === null) {
+            $w->passes()->writeGroup($document, $group, $lead);
+        } else {
+            $w = $paired;
+        }
         $typed = null;
         if ($recoverGroups) {
             $typed = $this->authoredLines($authored, $span);

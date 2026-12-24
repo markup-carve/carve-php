@@ -43,11 +43,14 @@ final class ExtensionSource
      */
     public static function divParts(string $written): array
     {
-        $run = strspn($written, Shape::COLON);
-        $end = (int)strpos($written, "\n");
+        // The class form of a hard-break block has an attribute line (`ClaimedDivSpelling`).
+        $from = str_starts_with($written, Shape::COLON) ? 0 : (int)strpos($written, "\n") + 1;
+        $run = strspn($written, Shape::COLON, $from);
+        $end = (int)strpos($written, "\n", $from);
         $body = substr($written, $end + 1, -$run - 1);
+        $quote = strpos(substr($written, 0, $end), Position::OUTPUT_QUOTE, $from);
 
-        return [$end > $run ? substr($written, $run + 2, $end - $run - 3) : '', $body === "\n" ? '' : $body];
+        return [$quote === false ? '' : substr($written, $quote + 1, $end - $quote - 2), $body === "\n" ? '' : $body];
     }
 
     /**
@@ -214,17 +217,16 @@ final class ExtensionSource
     private static function isCanonicalDiv(array $node, string $title, string $body, array $keys): bool
     {
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
+        $classes = (new ClaimedDivSpelling())->classes(
+            is_array($attrs['classes'] ?? null) ? array_filter($attrs['classes'], is_string(...)) : [],
+            $title !== '' || isset($node['groupLabel']),
+        );
+        $core = ['type' => NodeType::Div, 'children' => $children] + ($classes === [] ? [] : ['attrs' => ['classes' => $classes]]);
         if ($title === '' || self::isPlainTitle($title)) {
-            $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
-            $classes = (new ClaimedDivSpelling())->classes(
-                is_array($attrs['classes'] ?? null) ? array_filter($attrs['classes'], is_string(...)) : [],
-                $title !== '' || isset($node['groupLabel']),
-            );
-            $core = ['type' => NodeType::Div, 'children' => $children] + ($classes === [] ? [] : ['attrs' => ['classes' => $classes]]);
-
             return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys]))[1] === $body;
         }
-        $core = ['type' => NodeType::Div, 'title' => $node['title'] ?? [], 'children' => $children];
+        $core += ['title' => $node['title'] ?? []];
 
         return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys])) === [$title, $body];
     }
