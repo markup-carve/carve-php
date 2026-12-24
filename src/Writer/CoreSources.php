@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
+use WeakMap;
 
 /**
  * C2-X-023, C2-W-117: without its matcher, the inline source of an extension reads back as the core inline extension of
@@ -47,6 +48,12 @@ final class CoreSources
 
     private bool $mayMisplace = false;
 
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Value\InlineExtensionSource, \MarkupCarve\Carve\Ast\Node\InlineExtension> The supplied
+     *   node of each core node, by the source record of the core node.
+     */
+    private readonly WeakMap $supplied;
+
     private readonly RegisteredMatchers $registered;
 
     /**
@@ -60,6 +67,7 @@ final class CoreSources
         private readonly array $extensions,
     ) {
         $this->registered = new RegisteredMatchers($extensions);
+        $this->supplied = new WeakMap();
     }
 
     /**
@@ -82,6 +90,19 @@ final class CoreSources
         }
 
         return $core->withExtensions($declared === [] ? null : array_values($declared));
+    }
+
+    /**
+     * The supplied extension that a core node stands for.
+     */
+    public function suppliedOf(InlineExtension $core): ?InlineExtension
+    {
+        return $core->source === null ? null : $this->supplied[$core->source] ?? null;
+    }
+
+    public function hasCores(): bool
+    {
+        return count($this->supplied) > 0;
     }
 
     /**
@@ -188,6 +209,12 @@ final class CoreSources
             return $node;
         }
 
+        // Two supplied nodes can share a source record.
+        $source = $node->source === null ? null : clone $node->source;
+        if ($source !== null) {
+            $this->supplied[$source] = $node;
+        }
+
         return new InlineExtension(
             children: $reading->children,
             name: $reading->name,
@@ -197,7 +224,7 @@ final class CoreSources
             dir: $node->dir,
             lang: $node->lang,
             version: implode(' ', array_keys($this->kinds($node))),
-            source: $node->source,
+            source: $source,
             id: $node->id,
         );
     }

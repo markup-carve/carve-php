@@ -48,6 +48,21 @@ trait WriteStructuralRecovery
     private ?CoreSources $coreSources = null;
 
     /**
+     * A tree may be written this often to settle its extension sources, or until its writes hold `SOURCE_BYTES`, so the
+     * cost stays linear in long text.
+     *
+     * @var int
+     */
+    private const SOURCE_ROUNDS = 8;
+
+    /**
+     * @var int
+     */
+    private const SOURCE_BYTES = 1 << 15;
+
+    private int $sourceRounds = 0;
+
+    /**
      * @var array<string> A text `^[` and the start of a pair that it can keep from opening, each bare or escaped.
      */
     private const NOTE_AND_PAIR = ['/\^\\\\?\[/', '/\[\\\\?\^/'];
@@ -112,6 +127,7 @@ trait WriteStructuralRecovery
             $this->unhosted = false;
             $this->mayOmit = false;
             $this->coreSources = null;
+            $this->sourceRounds = 0;
         }
     }
 
@@ -216,7 +232,7 @@ trait WriteStructuralRecovery
         }
 
         return $spliced
-            ? $this->writeRecovered($tree, $layout, $options, $readsSupplied)
+            ? $this->writeReadSources($tree, $layout, $options, $readsSupplied)
             : $this->writeSpliced($tree, $layout, $options, $readsSupplied);
     }
 
@@ -231,7 +247,7 @@ trait WriteStructuralRecovery
     private function writeSpliced(Document $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
         // A registered source that fails its own test shows only in a write.
-        $written = $this->coreSources?->mayMisplace() === true ? null : $this->writeRecovered($tree, $layout, $options, $readsSupplied);
+        $written = $this->coreSources?->mayMisplace() === true ? null : $this->writeReadSources($tree, $layout, $options, $readsSupplied);
         if ($this->coreSources !== null && $written?->diagnostics !== []) {
             $fallbacks = new SplicedFallbacks($this->nodeRead, $tree);
             $spliced = $fallbacks->without($written->diagnostics ?? $this->misplaced($tree, $layout, $options));
@@ -242,7 +258,36 @@ trait WriteStructuralRecovery
             }
         }
 
-        return $written ?? $this->writeRecovered($tree, $layout, $options, $readsSupplied);
+        return $written ?? $this->writeReadSources($tree, $layout, $options, $readsSupplied);
+    }
+
+    /**
+     * The write of `$tree` in which each extension source that the text does not give back is written as its fallback. A
+     * fallback can end or open the place of the source behind it, so each round settles one source of a leaf.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeReadSources(Document $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
+    {
+        $written = $this->writeRecovered($tree, $layout, $options, $readsSupplied);
+        $rounds = max(self::SOURCE_ROUNDS, intdiv(self::SOURCE_BYTES, max(1, strlen($written->source))));
+        if ($written->diagnostics === [] || $this->coreSources?->hasCores() !== true || $this->sourceRounds >= $rounds - 1) {
+            return $written;
+        }
+        $unread = (new UnreadSources($this->nodeRead))
+            ->in($tree, $written, $this->compare->unpositioned($written->source, $options));
+        $fallbacks = new SplicedFallbacks($this->nodeRead, $tree, $this->coreSources);
+        $spliced = $fallbacks->withoutUnread($unread);
+        if ($spliced === null) {
+            return $written;
+        }
+        $this->sourceRounds++;
+        $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
+
+        return $fallbacks->restored($this->writeOmitting($spliced, $moved, $options, $readsSupplied, true));
     }
 
     /**
