@@ -17,14 +17,32 @@ trait PassesRules2
 {
     /**
      * C2-W-003: each prunable backslash of the written group that the group reads back without is taken out of the
-     * lines, left to right (carve-js `pruneGroupEscapes`, without `pruneBatch`, which can keep a backslash this takes out).
+     * lines, left to right (carve-js `pruneGroupEscapes`, without the batch rounds of `pruneBatch`).
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      */
     private function pruneGroupEscapes(array $group, bool $first): void
     {
-        $source = $this->pruneInOrder($group, $this->w->roundState()->source($first));
+        $source = $this->w->roundState()->source($first);
+        for ($at = strpos($source, Atom::ESCAPE); $at !== false; $at = strpos($source, Atom::ESCAPE, $at + 1)) {
+            if ($this->w->exhausted()) {
+                break;
+            }
+            $before = $at > 0 ? ($source[$at - 1] ?? '') : '';
+            // C2-W-125, case two: a backslash directly behind a quote mark is the escape of the neighbor that decides its direction.
+            $quoted = isset(Atom::QUOTE_MARKS[$before]);
+            if ($quoted || $this->reportedBraceEscape($source, $at) || !$this->prunableOpener($source, $at)) {
+                continue;
+            }
+            $candidate = substr($source, 0, $at) . substr($source, $at + 1);
+            $parsed = Compare::parseChunk($this->w, $candidate);
+            if (self::matchesGroup($parsed->children(), $group)) {
+                $source = $candidate;
+                $this->w->parsed = $parsed;
+                $at--;
+            }
+        }
         // C2-W-099: a repair for a different construct can leave a hyphen run with more escapes than its canonical
         // every-second-hyphen form. Three hyphens retain the thematic-break-safe spelling. Keep the compact form only
         // when the entire group still reads back unchanged.
@@ -46,87 +64,6 @@ trait PassesRules2
         }
         $lines = substr($source, $first ? 0 : 1, -1);
         $this->w->lines = explode("\n", $lines);
-    }
-
-    /**
-     * C2-W-003: the source without each prunable backslash the group reads back without, from left to right. Behind one
-     * that goes, the next ones are tried together, twice as many each time; a failed try goes back to a single one.
-     *
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param string $source
-     */
-    private function pruneInOrder(array $group, string $source): string
-    {
-        $from = 0;
-        $size = 1;
-        while (!$this->w->exhausted()) {
-            $drop = $this->prunableFrom($source, $from, $size);
-            if ($drop === []) {
-                break;
-            }
-            $candidate = self::withoutBackslashes($source, $drop);
-            $parsed = Compare::parseChunk($this->w, $candidate);
-            $count = count($drop);
-            if (self::matchesGroup($parsed->children(), $group)) {
-                $source = $candidate;
-                $this->w->parsed = $parsed;
-                $from = $drop[$count - 1] - $count + 1;
-                $size = $count * 2;
-            } else {
-                $from = $count > 1 ? $drop[0] : $drop[0] + 1;
-                $size = 1;
-            }
-        }
-
-        return $source;
-    }
-
-    /**
-     * The first `size` prunable backslashes of the source from `from` on.
-     *
-     * @param string $source
-     * @param int $from
-     * @param int $size
-     *
-     * @return list<int>
-     */
-    private function prunableFrom(string $source, int $from, int $size): array
-    {
-        $found = [];
-        for ($at = strpos($source, Atom::ESCAPE, $from); $at !== false; $at = strpos($source, Atom::ESCAPE, $at + 1)) {
-            if ($this->prunable($source, $at)) {
-                $found[] = $at;
-                if (count($found) === $size) {
-                    break;
-                }
-            }
-        }
-
-        return $found;
-    }
-
-    /**
-     * @param string $source
-     * @param list<int> $drop Ascending offsets.
-     */
-    private static function withoutBackslashes(string $source, array $drop): string
-    {
-        $text = '';
-        $from = 0;
-        foreach ($drop as $at) {
-            $text .= substr($source, $from, $at - $from);
-            $from = $at + 1;
-        }
-
-        return $text . substr($source, $from);
-    }
-
-    private function prunable(string $source, int $at): bool
-    {
-        // C2-W-125, case two: a backslash directly behind a quote mark is the escape of the neighbor that decides its direction.
-        $quoted = $at > 0 && isset(Atom::QUOTE_MARKS[$source[$at - 1]]);
-
-        return !$quoted && !$this->reportedBraceEscape($source, $at) && $this->prunableOpener($source, $at);
     }
 
     /**

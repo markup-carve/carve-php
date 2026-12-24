@@ -330,7 +330,8 @@ final class RepairTrace
     public function startsWithCaret(string $marked): bool
     {
         $at = 0;
-        while ($this->marker !== '' && substr_compare($marked, $this->marker, $at, strlen($this->marker)) === 0) {
+        $width = strlen($this->marker);
+        while ($width > 0 && substr_compare($marked, $this->marker, $at, $width) === 0) {
             $token = $this->markerAt($marked, $at);
             if ($token === null) {
                 break;

@@ -23,10 +23,11 @@ trait PassesStageBNest
     private function nestAhead(Node $document, array $group, bool $lead, NestRounds $rounds): bool
     {
         $next = $rounds->next();
+        $last = count($next) - 1;
         $good = 0;
         $step = 2;
-        while ($step > 0 && $good + 1 < count($next)) {
-            $to = min($good + $step, count($next) - 1);
+        while ($step > 0 && $good < $last) {
+            $to = min($good + $step, $last);
             $before = $this->save();
             $this->w->roundState()->addEscapes(array_merge(...array_slice($next, $good, $to - $good)));
             $trial = $this->cappedTrial($document, $group, $lead);
