@@ -35,6 +35,11 @@ final class ClosedLines
 
     private int $fewest = 0;
 
+    /**
+     * Whether a note closed there: where a comment takes that bracket, the caret pairs on later lines read in another way.
+     */
+    private bool $closesNote = false;
+
     public function isEmpty(): bool
     {
         return $this->lines === [];
@@ -49,6 +54,7 @@ final class ClosedLines
         if ($this->kept === $this->ended) {
             $this->most = $open;
             $this->fewest = $brackets;
+            $this->closesNote = false;
         } else {
             $this->most = max($this->most, $open);
         }
@@ -64,14 +70,16 @@ final class ClosedLines
         if ($this->kept === $this->ended) {
             return;
         }
-        $this->lines[] = new ClosedLine(
-            $end,
-            $brackets,
-            $this->ended,
-            $this->kept,
-            $this->most - $this->fewest,
-            $brackets + $delimiters > $this->fewest,
-        );
+        if (!$this->closesNote) {
+            $this->lines[] = new ClosedLine(
+                $end,
+                $brackets,
+                $this->ended,
+                $this->kept,
+                $this->most - $this->fewest,
+                $brackets + $delimiters > $this->fewest,
+            );
+        }
         $this->ended = $this->kept;
     }
 
@@ -87,6 +95,11 @@ final class ClosedLines
         for ($last = count($this->lines) - 1; $last >= 0 && $this->lines[$last]->depth > $depth; $last--) {
             array_pop($this->lines);
         }
+    }
+
+    public function closeNote(): void
+    {
+        $this->closesNote = true;
     }
 
     public function forget(): void

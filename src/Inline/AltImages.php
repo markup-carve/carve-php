@@ -51,6 +51,8 @@ final class AltImages
      */
     private ?array $texts = null;
 
+    private bool $textsNarrowed = false;
+
     private int $reads = 0;
 
     private ?int $exactReads = null;
@@ -156,6 +158,11 @@ final class AltImages
         }
     }
 
+    public function closeNote(): void
+    {
+        $this->lines->closeNote();
+    }
+
     public function openImage(): void
     {
         $this->open++;
@@ -215,7 +222,10 @@ final class AltImages
             return true;
         }
         $this->cut[$at] = true;
-        $this->forgetLinesAt($at);
+        if (!isset($this->comments[$at])) {
+            // The label may end on a later line.
+            $this->lines->forget();
+        }
 
         return false;
     }
@@ -247,9 +257,9 @@ final class AltImages
         if ($at > $this->caretFrom) {
             return $this->open > 0 || $this->inBounds($at);
         }
-        // Without a caret pair in an open note no image in front depends on it. So it is a comment for good where no
-        // image can close behind it, or where none is open and no `%%` in front may still leave one open.
-        if ($this->open > 0 ? $at > $this->lastImageClose() : $this->kept === [] && $this->cut === []) {
+        // What stands in front is settled without a caret pair in an open note and without another `%%`. So this one is
+        // a comment for good where no image is open, or none can close behind it.
+        if ($this->kept === [] && $this->cut === [] && ($this->open === 0 || $at > $this->lastImageClose())) {
             $this->comments[$at] = true;
 
             return false;
@@ -290,13 +300,12 @@ final class AltImages
     }
 
     /**
-     * Whether a `]`, or the start of an atom that may cross the line end, stands behind the `%%` on its line.
+     * Whether a `]`, or the start of an atom or a label that may cross the line end, stands behind the `%%` on its line.
      */
     private function hidesBrackets(int $at): bool
     {
         if ($this->hidden[0] !== $at) {
-            $next = $at + strcspn($this->text, "\n]{`<", $at);
-            $this->hidden = [$at, ($this->text[$next] ?? "\n") !== "\n"];
+            $this->hidden = [$at, preg_match('/\G(?:[^\n\]{`<\[]|\[(?!\^))*+[\]{`<\[]/', $this->text, offset: $at) === 1];
         }
 
         return $this->hidden[1];
@@ -324,10 +333,7 @@ final class AltImages
             return false;
         }
         if ($this->texts !== null) {
-            $again = $this->texts !== [];
-            $this->texts = [];
-
-            return $again;
+            return $this->narrowTexts($misread[0]);
         }
         $this->exactReads ??= $this->exactReads();
         $past = ++$this->reads - $this->exactReads;
@@ -338,8 +344,24 @@ final class AltImages
             $this->settleAll($misread, $last->refusedFrom);
         }
         if ($past >= self::HASTY_READS) {
-            $this->texts = array_filter($this->kept, static fn (int $at): bool => $at < $misread[0], ARRAY_FILTER_USE_KEY);
+            $this->texts = array_diff_key($this->kept, array_flip($misread));
         }
+
+        return true;
+    }
+
+    /**
+     * Behind the last read, where the `%%` that stood in images still do not all do: only those in front of the first
+     * misread one stay text, then none. Returns whether the content needs another read.
+     */
+    private function narrowTexts(int $misread): bool
+    {
+        if ($this->texts === []) {
+            return false;
+        }
+        $this->texts = $this->textsNarrowed
+            ? [] : array_filter($this->texts ?? [], static fn (int $at): bool => $at < $misread, ARRAY_FILTER_USE_KEY);
+        $this->textsNarrowed = true;
 
         return true;
     }

@@ -36,6 +36,26 @@ final class PercentLeftToRightTest extends TestCase
             "<p>x <img src=\"u\" alt=\"a %% ]\ny %% ]\n\"></p>",
         ];
 
+        yield 'a comment that reopens a note above a label' => [
+            "![^[ %% ]\n![[^k}[[ %% ]](u)^[ %% ]\n]",
+            "<p>![^[\n![[^k}[[\n]</p>",
+        ];
+
+        yield 'a comment that hides the opener of a label' => [
+            "![a %% ]\nx %% [^\n![b %% [[]](u)",
+            "<p><img src=\"u\" alt=\"a %% ]\nx %% [^\n![b %% [[]\"></p>",
+        ];
+
+        yield 'a label that ends on the next line' => [
+            "![a %% ]\nx [k][ %% \n[]![b %% ]](u)",
+            "<p><img src=\"u\" alt=\"a %% ]\nx [k][ %%\n[]![b %% ]\"></p>",
+        ];
+
+        yield 'an image behind more comments than reads' => [
+            str_repeat("x ![ %% {%\n", 50) . 'y %} ![a %%](u)',
+            '<p>' . str_repeat("x ![\n", 50) . 'y %} <img src="u" alt="a %%"></p>',
+        ];
+
         yield 'a comment that hides the start of a braced comment' => [
             "x ![ %% ]\ny ![a %% {%\nb](u) %}",
             "<p>x ![\ny <img src=\"u\" alt=\"a %% {%\nb\"> %}</p>",
@@ -46,6 +66,11 @@ final class PercentLeftToRightTest extends TestCase
     public function testRenders(string $source, string $html): void
     {
         $this->assertSame($html, Carve::render($source));
+    }
+
+    public function testAnImageInANoteThatACommentReopens(): void
+    {
+        $this->assertStringContainsString('<img src="u" alt="[^x][[ %% ]">', Carve::render("![^[ %% ]\n![[^x][[ %% ]](u)]"));
     }
 
     /**
