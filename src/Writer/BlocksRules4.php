@@ -427,7 +427,10 @@ trait BlocksRules4
         $marker = Position::SNIPPET_OPEN . ($read->name($node) ?? '') . ($block === '' ? '' : ' ' . substr($block, 1, -1)) . '}: ';
         $children = $read->childList($node);
         $broken = false;
-        $node = $read->withChildren($node, $this->spacedBreaks($children, $broken));
+        // C2-W-159: a hard break at the end is a backslash at the end of the line, so it needs no space.
+        $last = end($children) instanceof HardBreak ? array_slice($children, -1) : [];
+        $spaced = $this->spacedBreaks(array_slice($children, 0, count($children) - count($last)), $broken);
+        $node = $read->withChildren($node, [...$spaced, ...$last]);
         if ($broken) {
             $this->w->lose($path, 'snippet_definition', null);
         }
