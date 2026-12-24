@@ -85,44 +85,58 @@ trait HubImporterBodies
     }
 
     /**
-     * carve-js#5935: math glued to a code span has no spelling, so the import keeps 0.1's braced comment between them.
+     * carve-js#5935, carve#8604: code glued to math or raw HTML joins its run, so the import keeps 0.1's braced comment
+     * between them.
      *
      * @param array<mixed> $nodes
      *
      * @return array<mixed>
      */
-    private static function separateMathFromCode(array $nodes): array
+    private static function separateRuns(array $nodes): array
     {
         $result = [];
         $previous = null;
         foreach ($nodes as $node) {
             if (is_array($node) && is_array($node['children'] ?? null)) {
-                $node['children'] = self::separateMathFromCode($node['children']);
+                $node['children'] = self::separateRuns($node['children']);
             }
-            if (is_array($node) && ($node['type'] ?? null) === 'code' && ($previous['type'] ?? null) === 'math') {
+            if (is_array($node) && is_array($previous) && self::runsJoin($previous, $node)) {
                 $result[] = ['type' => 'comment', 'form' => 'braced', 'value' => ''];
             }
             $result[] = $node;
-            $previous = is_array($node) ? $node : null;
+            $previous = $node;
         }
 
         return $result;
     }
 
     /**
+     * Two code spans stay together, as C2-W-112 rules; a written attribute block already parts two runs.
+     *
+     * @param array<mixed> $before
+     * @param array<mixed> $node
+     */
+    private static function runsJoin(array $before, array $node): bool
+    {
+        $joins = match ($before['type'] ?? null) {
+            'math' => in_array($node['type'] ?? null, ['code', 'raw_inline'], true),
+            'code' => ($node['type'] ?? null) === 'raw_inline',
+            default => false,
+        };
+
+        return $joins && ($before['attrs'] ?? []) === [] && !isset($before['lang']) && !isset($before['dir']);
+    }
+
+    /**
      * @param array<mixed> $children
      * @param \MarkupCarve\Carve\Option\ImportFormat $format
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
-     * @param bool $math
      *
      * @return array<mixed>
      */
-    private static function fillBodies(array $children, ImportFormat $format, Sink $sink, bool $math): array
+    private static function fillBodies(array $children, ImportFormat $format, Sink $sink): array
     {
         $children = self::commentEmptyBodies($children, $format === ImportFormat::Djot ? self::DJOT_EMPTY_BODIES : self::EMPTY_BODIES);
-        if ($math) {
-            $children = self::separateMathFromCode($children);
-        }
 
         return $sink->djotSpaceMarker === null ? $children : DjotCommentSpaces::restore($children, $sink->djotSpaceMarker);
     }
