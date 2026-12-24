@@ -22,7 +22,7 @@ final class DivNames
     private ?array $claimed = null;
 
     /**
-     * @param array<mixed> $extensions The registrations of the caller, as definitions or standard names.
+     * @param array<object|string> $extensions The registrations of the caller, as definitions or standard names.
      */
     public function __construct(private readonly array $extensions)
     {

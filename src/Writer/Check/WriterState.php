@@ -70,7 +70,11 @@ final class WriterState
 
     public function divNames(): DivNames
     {
-        return $this->divNames ??= new DivNames(is_array($this->options['extensions'] ?? null) ? $this->options['extensions'] : []);
+        $extensions = $this->options['extensions'] ?? null;
+
+        return $this->divNames ??= new DivNames(
+            is_array($extensions) ? array_filter($extensions, static fn ($item): bool => is_object($item) || is_string($item)) : [],
+        );
     }
 
     /**

@@ -8,8 +8,9 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Image;
 
 /**
- * C2-W-005, C2-W-097: behind an open `^[` an alt text can read back in the form of C2-W-097 that does not read back in
- * the image alone, so `AltSource` wrote another form. Here the form is tested where the image stands.
+ * C2-W-005, C2-W-097: beside an open `^[` an alt text can read back in a form that does not read back in the image
+ * alone, so `AltSource` wrote a later one of its forms. Here the earlier ones are tested where the image stands, in all
+ * leaf blocks at once.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -21,6 +22,10 @@ final readonly class NoteAlts
      * @var int The parses of one write at most (C2-W-133).
      */
     private const MAX_ROUNDS = 16;
+
+    private NoteLeaves $blocks;
+
+    private AltLines $lines;
 
     /**
      * @param \MarkupCarve\Carve\Writer\CompareSession $compare
@@ -34,86 +39,119 @@ final readonly class NoteAlts
         private TextWriteContext $text,
         private array $options,
     ) {
+        $this->blocks = new NoteLeaves($compare, $read, $options);
+        $this->lines = new AltLines();
     }
 
     public function in(string $source): string
     {
-        $note = $this->text->wroteOtherAltForm() ? strpos($source, '^[') : false;
-        if ($note === false) {
+        if (!$this->text->wroteOtherAltForm() || preg_match('/\^\\\\?\[/', $source, $note, PREG_OFFSET_CAPTURE) !== 1) {
             return $source;
         }
         $tree = $this->compare->read($source, $this->options);
-        $found = $this->candidates($tree, $source, $note);
-        if ($found === []) {
-            return $source;
+        $leaves = $this->blocks->of($tree);
+        $open = [];
+        $prints = [];
+        foreach ($leaves as $index => $leaf) {
+            $alts = $this->alts($leaf, $source, $note[0][1]);
+            if ($alts !== []) {
+                $open[$index] = new NoteAltLeaf($alts);
+                $prints[$index] = $this->blocks->fingerprint($leaf);
+            }
         }
-        $print = $this->compare->print($tree);
-        $all = $this->replaced($source, $found);
-        if ($this->readsAs($all, $print)) {
-            return $all;
+        for ($round = 0; $round < self::MAX_ROUNDS && $this->isOpen($open); $round++) {
+            $read = $this->blocks->read($this->trial($source, $open));
+            foreach ($open as $index => $leaf) {
+                if ($leaf->isOpen()) {
+                    $same = count($read) === count($leaves) && $this->blocks->fingerprint($read[$index]) === $prints[$index];
+                    $leaf->decide($same);
+                }
+            }
         }
-        $kept = [];
-        foreach (count($found) === 1 ? [] : array_slice($found, 0, self::MAX_ROUNDS - 1) as $candidate) {
-            if ($this->readsAs($this->replaced($source, [...$kept, $candidate]), $print)) {
-                $kept[] = $candidate;
+        foreach ($open as $leaf) {
+            $leaf->settle();
+        }
+        $result = $this->trial($source, $open);
+
+        return $result !== $source && $this->blocks->same($result, $tree) ? $result : $source;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Writer\NoteAltLeaf> $leaves
+     */
+    private function isOpen(array $leaves): bool
+    {
+        foreach ($leaves as $leaf) {
+            if ($leaf->isOpen()) {
+                return true;
             }
         }
 
-        return $this->replaced($source, $kept);
-    }
-
-    private function readsAs(string $source, string $print): bool
-    {
-        return $this->compare->print($this->compare->unpositioned($source, $this->options)) === $print;
+        return false;
     }
 
     /**
      * @param string $source
-     * @param list<array{int, int, string}> $spans The offset, the length and the new text of each alt, in source order.
+     * @param array<int, \MarkupCarve\Carve\Writer\NoteAltLeaf> $leaves
      */
-    private function replaced(string $source, array $spans): string
+    private function trial(string $source, array $leaves): string
     {
+        $replaced = [];
+        foreach ($leaves as $leaf) {
+            $replaced += $leaf->replaced();
+        }
+        ksort($replaced);
         $out = '';
         $from = 0;
-        foreach ($spans as [$at, $length, $text]) {
-            $out .= substr($source, $from, $at - $from) . $text;
-            $from = $at + $length;
+        foreach ($replaced as $start => [$end, $text]) {
+            $out .= substr($source, $from, $start - $from) . $text;
+            $from = $end;
         }
 
         return $out . substr($source, $from);
     }
 
     /**
-     * @return list<array{int, int, string}>
+     * @return list<\MarkupCarve\Carve\Writer\NoteAlt>
      */
-    private function candidates(Node $node, string $source, int $note): array
+    private function alts(Node $leaf, string $source, int $note): array
     {
         $found = [];
-        foreach ((new ImageRanges($this->read))->of($node) as $start => [, $image]) {
-            $span = $this->candidate($image, $start, $source, $note);
-            if ($span !== null) {
-                $found[] = $span;
+        foreach ((new ImageRanges($this->read))->of($leaf) as $start => [$end, $image]) {
+            // A reference keeps its raw text (C2-W-075).
+            $alt = $end > $note && !$this->read->has($image, 'refForm') ? $this->alt($image, $start + 2, $source) : null;
+            if ($alt !== null) {
+                $found[] = $alt;
             }
         }
 
         return $found;
     }
 
-    /**
-     * @return array{int, int, string}|null
-     */
-    private function candidate(Image $image, int $start, string $source, int $note): ?array
+    private function alt(Image $image, int $start, string $source): ?NoteAlt
     {
         $alt = $image->alt ?? '';
-        // A reference keeps its raw text (C2-W-075).
-        if ($start <= $note || !str_contains($alt, '[') && !str_contains($alt, ']') || $this->read->has($image, 'refForm')) {
+        $written = $this->text->imageSpelling($alt, '()');
+        $forms = [];
+        $earlier = [AltSpelling::spell($alt), AltSpelling::spell($alt, bare: true), AltSpelling::spell($alt, swap: false)];
+        foreach ($earlier as $form) {
+            if ($form === $written) {
+                break;
+            }
+            $forms[] = $form;
+        }
+        if ($forms === []) {
             return null;
         }
-        $written = $this->text->imageSpelling($alt, '()');
-        $spelled = AltSpelling::spell($alt);
-        $length = strlen($written);
+        foreach ([false, true] as $inCell) {
+            $text = $this->lines->escaped($written, $inCell);
+            if (substr($source, $start, strlen($text) + 1) === $text . ']') {
+                $forms = array_map(fn (string $form): string => $this->lines->escaped($form, $inCell), $forms);
 
-        return $written !== $spelled && substr($source, $start + 2, $length + 1) === $written . ']'
-            ? [$start + 2, $length, $spelled] : null;
+                return new NoteAlt($start, $start + strlen($text), array_values(array_unique($forms)));
+            }
+        }
+
+        return null;
     }
 }

@@ -15,7 +15,6 @@ use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
-use MarkupCarve\Carve\Layout\LayoutNode;
 
 /**
  * C2-X-023, C2-X-027, C2-X-049: whether the source form of an extension node's record reads back as the node. This is
@@ -30,11 +29,6 @@ final class ExtensionSource
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const KINDS_LINK_REFERENCE_DEFINITION_ABBREVIATION_DEF = [NodeType::LinkReferenceDefinition, NodeType::AbbreviationDef];
-
-    /**
-     * @var string
-     */
-    private const HARD_BREAKS = 'hardbreaks';
 
     public static function isPlainTitle(string $title): bool
     {
@@ -164,11 +158,12 @@ final class ExtensionSource
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         $form = self::str($source, 'form');
         $keys = $state === null ? [] : $state->labels;
-        $probe = self::coreProbe($node, $form, $text, $keys, $state);
-        $state?->chargeRepair($path, 'extension-core', $probe);
-        $core = self::parse($probe, [], $state);
+        $definitions = self::withDefinitions($text, $keys, $state) . ($state?->abbreviationLines($text) ?? '');
+        $record = new RecordRead($form, (new NodeRead())->classes($typed), $definitions);
+        $probe = $record->source;
+        [$core, $forms] = $record->read($state, $path);
         $claimed = $form === 'inline' ? self::onlyInline($core) : self::only($core);
-        if ($claimed === null || !self::isClaimed($claimed, $source, $keys, self::writtenForms($form, $probe, $state))) {
+        if ($claimed === null || !self::isClaimed($claimed, $source, $keys, $forms)) {
             return false;
         }
         $registered = array_filter($extensions, static fn ($extension): bool => is_object($extension) || is_string($extension));
@@ -184,44 +179,6 @@ final class ExtensionSource
         $back = $form === 'inline' ? self::onlyInline($extended) : self::only($extended);
 
         return $back !== null && TreeEquality::equal(self::bare($back), self::bare($node));
-    }
-
-    /**
-     * The source form as a core parse reads it. C2-A-068: the class of a hard-break div decides how the line ends of its
-     * body read, so it stands above the opener.
-     *
-     * @param array<string, mixed> $node
-     * @param string $form
-     * @param string $text
-     * @param array<string, true> $keys
-     * @param \MarkupCarve\Carve\Writer\State|null $state
-     */
-    private static function coreProbe(array $node, string $form, string $text, array $keys, ?State $state): string
-    {
-        $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
-        $classes = is_array($attrs['classes'] ?? null) ? $attrs['classes'] : [];
-        $above = $form === 'div' && in_array(self::HARD_BREAKS, $classes, true) ? '{.' . self::HARD_BREAKS . "}\n" : '';
-
-        return $above . self::withDefinitions($text, $keys, $state) . ($state?->abbreviationLines($text) ?? '');
-    }
-
-    /**
-     * C2-X-023: the form each hard-break block inside a written div source has, opener or class form, null where the
-     * text holds none. The claimed div itself, the first block, has no fact.
-     */
-    private static function writtenForms(string $form, string $probe, ?State $state): ?Layout
-    {
-        if ($form !== 'div' || (!str_contains($probe, self::HARD_BREAKS) && !str_contains($probe, Shape::DIV_FENCE . " \\\n"))) {
-            return null;
-        }
-        $facts = [];
-        foreach (self::compare($state)->readWithLayout($probe)->layout->nodes as $entry) {
-            if ($entry->hardBreakOpener !== null && $entry->path !== '/children/0') {
-                $facts[] = new LayoutNode($entry->path, hardBreakOpener: $entry->hardBreakOpener);
-            }
-        }
-
-        return $facts === [] ? null : new Layout($facts);
     }
 
     /**
@@ -340,14 +297,9 @@ final class ExtensionSource
         if ($state !== null) {
             ++$state->extensionReadBackParses;
         }
-        $compare = self::compare($state);
+        $compare = $state->compare ?? new CompareSession(new TextWriteContext());
 
         return $compare->tree($compare->unpositioned($text, $extensions === [] ? [] : ['extensions' => $extensions]));
-    }
-
-    private static function compare(?State $state): CompareSession
-    {
-        return $state->compare ?? new CompareSession(new TextWriteContext());
     }
 
     /**

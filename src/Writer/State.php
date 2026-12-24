@@ -234,7 +234,9 @@ final class State
 
     public function divNames(): DivNames
     {
-        return $this->divNames ??= new DivNames($this->extensions);
+        return $this->divNames ??= new DivNames(
+            array_filter($this->extensions, static fn ($extension): bool => is_object($extension) || is_string($extension)),
+        );
     }
 
     /**
