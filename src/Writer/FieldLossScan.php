@@ -142,11 +142,13 @@ final class FieldLossScan
     }
 
     /**
-     * Whether `UnhostedFields` or the first lost field of an atom reports the node.
+     * Whether `UnhostedFields`, the first lost field of an atom or the loss of an extension without a source form reports
+     * the node.
      */
     private function hasOtherReport(Node $node, string $type): bool
     {
         return $node instanceof Text || $node instanceof NonBreakingSpace
+            || ($node instanceof InlineExtension && !$this->w->read->spellsExtension($node))
             || (isset(Inline::NO_HOSTS[$type]) && (isset($node->attrs) || isset($node->lang)));
     }
 

@@ -1,0 +1,169 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Strong;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Writer\Writer;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C2-W-022, C2-W-151: no blank ends a line of the output, and one line ending ends it (carve#8461, carve#8566, carve#8620).
+ */
+final class LineEnds8620Test extends TestCase
+{
+    /**
+     * @return iterable<string, array{string, string, list<int>}> The value, the source and the lost children.
+     */
+    public static function comments(): iterable
+    {
+        yield 'line feed at the end' => ["hi\n", "A %% hi\n", [1]];
+        yield 'two line feeds at the end' => ["hi\n\n", "A %% hi\n", [1]];
+        yield 'only a line feed' => ["\n", "A %%\n", [1]];
+        yield 'line feed inside' => ["hi\nz", "A %% hi z\n", [1]];
+        yield 'blank at the end' => ['hi ', "A %% hi\n", [1]];
+        yield 'no line feed' => ['hi', "A %% hi\n", []];
+    }
+
+    /**
+     * @param string $value
+     * @param string $source
+     * @param list<int> $lost
+     */
+    #[DataProvider('comments')]
+    public function testACommentEndsItsLineWithoutABlank(string $value, string $source, array $lost): void
+    {
+        $children = [new Text('A'), new Comment(CommentForm::Line, $value)];
+        $losses = static fn (string $path): array => array_map(
+            static fn (int $at): string => "field-unspellable $path/children/$at/value",
+            $lost,
+        );
+
+        self::assertSame([$source, $losses('/children/0')], $this->written(new Paragraph($children)));
+        self::assertSame(['= ' . $source, $losses('/children/0')], $this->written(new Heading($children, 1)));
+        self::assertSame(
+            ['> ' . $source, $losses('/children/0/children/0')],
+            $this->written(new BlockQuote([new Paragraph($children)])),
+        );
+        self::assertSame(
+            [$source . "x\n", $losses('/children/0')],
+            $this->written(new Paragraph([...$children, new SoftBreak(), new Text('x')])),
+        );
+        self::assertSame(
+            [$source, $losses('/children/0')],
+            $this->written(new Paragraph([...$children, new Text('  ')])),
+        );
+    }
+
+    public function testTheBlankStaysInsideALine(): void
+    {
+        $comment = new Comment(CommentForm::Line, "hi\n");
+
+        self::assertSame(
+            ["A %% hi x\n", ['field-unspellable /children/0/children/1/value', 'field-unspellable /children/0/children/2/value']],
+            $this->written(new Paragraph([new Text('A'), $comment, new Text('x')])),
+        );
+    }
+
+    public function testEmptiedParagraphsAtTheEndLeaveNoBlankLines(): void
+    {
+        $text = new Paragraph([new Text('d')]);
+        $emptied = [
+            'text' => new Paragraph([new Text('')]),
+            'strong' => new Paragraph([new Strong([])]),
+        ];
+        foreach ($emptied as $empty) {
+            $losses = ['structure-unspellable /children/1/children/0', 'structure-unspellable /children/2/children/0'];
+            self::assertSame(["d\n", [$losses[0]]], $this->written($text, $empty));
+            self::assertSame(["d\n", $losses], $this->written($text, $empty, $empty));
+        }
+        self::assertSame(["\n", ['structure-unspellable /children/0/children/0']], $this->written($emptied['text']));
+    }
+
+    public function testABlankWithADirectionIsDroppedAtTheEndOfItsLine(): void
+    {
+        $lost = ['field-unspellable /children/0/children/0/value', 'field-unspellable /children/0/children/2/dir'];
+        $blank = [new Text(' a'), new Text(' b '), new Text(' ', dir: Dir::Rtl)];
+
+        self::assertSame([" a b\nz\n", $lost], $this->written(new Paragraph([...$blank, new SoftBreak(), new Text('z')])));
+        self::assertSame([" a b\n", $lost], $this->written(new Paragraph($blank)));
+    }
+
+    public function testABlankBeforeABreakAndACommentInACellIsNoLoss(): void
+    {
+        $cells = [
+            [new Text(' a'), new Text(' b '), new SoftBreak(), new Comment(CommentForm::Line, 'hi')],
+            [new Code('c')],
+        ];
+        $table = new Table(
+            [
+                new TableBody([
+                    new TableRow(array_map(
+                        static fn (array $children): TableCell => new TableCell([new CellParagraph($children)], false),
+                        $cells,
+                    )),
+                ]),
+            ],
+            [new TableColumn(), new TableColumn()],
+        );
+
+        self::assertSame(
+            ["|  a b %% hi | `c` |\n", ['field-unspellable /children/0/children/0/children/0/children/0/children/0/children/0/value']],
+            $this->written($table),
+        );
+    }
+
+    public function testAnAttributedFallbackIsWrittenLikeOneWithoutAttributes(): void
+    {
+        $lost = 'structure-unspellable /children/0/children/1';
+        $around = static fn (InlineExtension $node, Code|Text $before, Text $behind): Paragraph => new Paragraph([$before, $node, $behind]);
+        $extension = static fn (array $fallback): InlineExtension => new InlineExtension(
+            children: [],
+            name: 'x.own',
+            attrs: new Attributes(classes: ['k']),
+            lang: 'fr',
+            version: '1',
+            fallback: $fallback,
+        );
+
+        self::assertSame(["a b{.q}\n", [$lost]], $this->written($around($extension([new Text('b')]), new Text('a '), new Text('{.q}'))));
+        self::assertSame(["`c`x*\n", [$lost]], $this->written($around($extension([new Text('x')]), new Code('c'), new Text('*'))));
+        self::assertSame(["a\n", [$lost]], $this->written($around($extension([]), new Text('a'), new Text(''))));
+    }
+
+    /**
+     * @return array{string, list<string>}
+     */
+    private function written(BlockQuote|Heading|Paragraph|Table ...$blocks): array
+    {
+        $result = Writer::writeWithDiagnostics(new Document(array_values($blocks)));
+
+        return [
+            $result->source, array_map(
+                static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+                array_values($result->diagnostics),
+            ),
+        ];
+    }
+}

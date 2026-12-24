@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -68,15 +71,25 @@ final class OmittedNodes
     }
 
     /**
-     * An attribute block of such an extension stands behind its fallback, and the write reports a reference in its slots,
-     * so one with either stays.
+     * The write reports a reference in the slots of such an extension, so one with a reference stays. One with
+     * attributes whose fallback ends its line stays too: the blank and the loss at that line end are its own (carve#8461).
      */
     private function isWrittenAsFallback(Node $node): bool
     {
         return ($node instanceof InlineExtension ? !$this->read->spellsExtension($node)
             : $node instanceof BlockExtension && $node->source === null)
-            && !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS)
+            && (!$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS) || !$this->endsLine($node->fallback))
             && ($node->slots === null || !$this->hasReportedReference($node));
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent>|null $fallback
+     */
+    private function endsLine(?array $fallback): bool
+    {
+        $last = $fallback === null ? null : end($fallback);
+
+        return $last instanceof SoftBreak || ($last instanceof Comment && $last->form === CommentForm::Line);
     }
 
     /**

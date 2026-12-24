@@ -532,7 +532,7 @@ trait WriteCandidateAndSourceRules
         $w->beginRepairDocument($children);
         (new Blocks($w))->blocks($children, '/children', '');
         $this->lineLosses($children, $w);
-        $this->finishDocument($w, $children[count($children) - 1] ?? null);
+        $this->finishDocument($w);
         if ($w->lines === []) {
             return new WriteResult($children === [] ? "\n" : '', $w->losses);
         }
@@ -575,16 +575,9 @@ trait WriteCandidateAndSourceRules
         return $this->sourceForWrite !== null && $this->sourceForWrite === $this->text->layoutBytes($layout);
     }
 
-    private function finishDocument(State $w, ?Node $lastBlock): void
+    private function finishDocument(State $w): void
     {
         $w->repairTrace?->recordFragments($w);
-        if ($this->nodeRead->isPlainEmptyParagraph($lastBlock) || $this->nodeRead->listEndsWithPlainEmptyParagraph($lastBlock)) {
-            if (count($w->lines) === 1 && $w->lines[0] === '') {
-                $w->lines[] = '';
-            }
-
-            return;
-        }
         while ($w->lines !== [] && end($w->lines) === '') {
             array_pop($w->lines);
         }

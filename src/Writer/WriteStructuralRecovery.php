@@ -280,6 +280,17 @@ trait WriteStructuralRecovery
      */
     private function writeRecovered(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
+        if ($tree instanceof Document && $this->parsedSource === null && !$this->legacyRecovery && !$this->noteRetry) {
+            // C2-W-151: the blanks that end a line go before the write, so that what stands before them ends the line.
+            $removed = [];
+            $trimmed = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed);
+            if ($trimmed !== $tree) {
+                $written = $this->writeRecovered($trimmed, LineEndBlanks::remapLayout($layout, $removed), $options, $readsSupplied);
+
+                return $removed === [] ? $written
+                    : new WriteResult($written->source, (new SuppliedLossPaths($removed))->losses($written->diagnostics));
+            }
+        }
         $written = $this->noteRecovered($tree, $layout, $options, $readsSupplied);
         if ($written->diagnostics === [] || !$tree instanceof Node || $this->legacyRecovery || $this->noteRetry) {
             return $written;

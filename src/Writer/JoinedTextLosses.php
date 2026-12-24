@@ -271,9 +271,9 @@ final class JoinedTextLosses
             }
             $run = $this->joined($node, $nodes, $at, $path);
             $at += count($run) - 1;
-            // An empty text is read as nothing, so the node behind it ends the line or not.
+            // C2-W-151: a text of only blanks is dropped at the end of a line, so the node behind it ends the line or not.
             $behind = max($behind, $at + 1);
-            while (($nodes[$behind] ?? null) instanceof Text && $nodes[$behind]->value === '') {
+            while (($nodes[$behind] ?? null) instanceof Text && trim($nodes[$behind]->value, self::BLANK) === '') {
                 $behind++;
             }
             $next = $nodes[$behind] ?? null;
@@ -334,16 +334,13 @@ final class JoinedTextLosses
             return $this->ruby($node, $path, $leaves, $lost);
         } elseif ($node instanceof InlineExtension && $lost) {
             $fallback = $this->read->nodes($node, 'fallback');
-            $aligned = $this->inlines(
+
+            return $this->inlines(
                 $fallback ?? $this->read->childList($node),
                 $path . ($fallback === null ? '/children' : '/fallback'),
                 $leaves,
                 false,
             );
-            // Its attributes stand behind it.
-            $this->delimiter($leaves, false, false);
-
-            return $aligned;
         } elseif (!$leaves->isAtom($node)) {
             // The delimiters of a lost node stand in the text. Small caps have none.
             $bare = !$lost || $node instanceof SmallCaps;
