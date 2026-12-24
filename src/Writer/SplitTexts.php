@@ -60,7 +60,7 @@ final class SplitTexts
         $nodes = [];
         foreach ($layout->nodes as $entry) {
             $nodes[] = $entry->wraps === null ? $entry : $entry->withWraps(array_map(
-                fn (LayoutWrap $wrap): LayoutWrap => $wrap->at(...$this->places[$wrap->path] ?? [$wrap->path]),
+                fn (LayoutWrap $wrap): LayoutWrap => $this->wrapAt($wrap, ...$this->places[$wrap->path] ?? [$wrap->path]),
                 $entry->wraps,
             ));
         }
@@ -92,6 +92,14 @@ final class SplitTexts
         }
 
         return array_intersect_key($this->joined, $named);
+    }
+
+    /**
+     * The same wrap in another child, that many bytes further.
+     */
+    private function wrapAt(LayoutWrap $wrap, string $path, int $behind = 0): LayoutWrap
+    {
+        return new LayoutWrap($wrap->line, $path, $wrap->offset + $behind, $wrap->row, $wrap->col);
     }
 
     private function node(Node $node, string $path): ?Node

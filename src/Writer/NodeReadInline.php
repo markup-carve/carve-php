@@ -9,8 +9,11 @@ use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -214,5 +217,25 @@ trait NodeReadInline
         }
 
         return false;
+    }
+
+    /**
+     * The path of the hard break at the end of `$nodes`, which reads back, also of the small caps there, which are written as their
+     * content (C2-A-175).
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path The path of the list.
+     */
+    public function endBreak(array $nodes, string $path): ?string
+    {
+        $last = array_pop($nodes);
+        while ($last instanceof SoftBreak || ($last instanceof Text && $last->value === '')) {
+            $last = array_pop($nodes);
+        }
+        if ($last instanceof SmallCaps) {
+            return $this->endBreak($this->childList($last), $path . '/' . count($nodes) . '/children');
+        }
+
+        return $last instanceof HardBreak ? $path . '/' . count($nodes) : null;
     }
 }

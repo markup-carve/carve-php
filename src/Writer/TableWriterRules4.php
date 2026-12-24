@@ -33,7 +33,7 @@ trait TableWriterRules4
         foreach ($blocks as $at => $block) {
             $stack[] = [$block, $path . '/children/' . $at];
         }
-        $kept = CellBreakLosses::kept($read, $read->childList($blocks[0] ?? null), $path . '/children/0/children');
+        $kept = $read->endBreak($read->childList($blocks[0] ?? null), $path . '/children/0/children');
         $found = false;
         while (($entry = array_pop($stack)) !== null) {
             [$node, $at] = $entry;

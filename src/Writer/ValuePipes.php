@@ -24,18 +24,15 @@ enum ValuePipes
     {
         $spelled = match ($this) {
             self::Bare => $written,
-            self::Splitting => self::outsideCode($written),
+            // Past an escaped character and a backtick run without a closing run.
+            self::Splitting => preg_replace(
+                '/(?:\\\\.|(`+)(?!`).*?[^`]\1(?!`)|`+)(*SKIP)(*FAIL)|\|/s',
+                '\\\\|',
+                $written,
+            ),
             self::All => preg_replace('/\\\\.(*SKIP)(*FAIL)|\|/s', '\\\\|', $written),
         };
 
         return $spelled ?? $written;
-    }
-
-    /**
-     * A backslash for each pipe outside a code span, past an escaped character and a backtick run without a closing run.
-     */
-    public static function outsideCode(string $text): string
-    {
-        return preg_replace('/(?:\\\\.|(`+)(?!`).*?[^`]\1(?!`)|`+)(*SKIP)(*FAIL)|\|/s', '\\\\|', $text) ?? $text;
     }
 }

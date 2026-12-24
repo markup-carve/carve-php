@@ -472,7 +472,7 @@ trait WriteGroupReadback
             if ($moved === null) {
                 return null;
             }
-            $wraps[$i] = $wrap->at($moved);
+            $wraps[$i] = new LayoutWrap($wrap->line, $moved, $wrap->offset, $wrap->row, $wrap->col);
         }
 
         return $entry->withPath($path)->withWraps($wraps);

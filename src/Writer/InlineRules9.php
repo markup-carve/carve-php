@@ -301,7 +301,7 @@ trait InlineRules9
      */
     private function placedSource(string $text, Context $c): string
     {
-        return $c->inCell && str_contains($text, '|') ? ValuePipes::outsideCode($text) : $text;
+        return $c->inCell && str_contains($text, '|') ? ValuePipes::Splitting->in($text) : $text;
     }
 
     /**

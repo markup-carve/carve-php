@@ -120,7 +120,13 @@ final class LineEndBlanks
             $path = $self->remapPath($entry->path, $removed);
             if ($path !== null) {
                 $nodes[] = $entry->withPath($path)->withWraps($entry->wraps === null ? null : array_map(
-                    static fn (LayoutWrap $wrap): LayoutWrap => $wrap->at($self->remapPath($wrap->path, $removed) ?? $wrap->path),
+                    static fn (LayoutWrap $wrap): LayoutWrap => new LayoutWrap(
+                        $wrap->line,
+                        $self->remapPath($wrap->path, $removed) ?? $wrap->path,
+                        $wrap->offset,
+                        $wrap->row,
+                        $wrap->col,
+                    ),
                     $entry->wraps,
                 ));
             }

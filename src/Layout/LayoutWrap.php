@@ -22,14 +22,6 @@ final readonly class LayoutWrap implements JsonSerializable
     }
 
     /**
-     * The same wrap in another child, that many bytes further.
-     */
-    public function at(string $path, int $behind = 0): self
-    {
-        return new self($this->line, $path, $this->offset + $behind, $this->row, $this->col);
-    }
-
-    /**
      * @return array<string, string|int>
      */
     public function jsonSerialize(): array

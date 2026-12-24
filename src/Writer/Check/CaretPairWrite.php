@@ -28,26 +28,32 @@ final class CaretPairWrite
     private const FLOOR = 6_200;
 
     /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $fresh The state before the group is written.
+     */
+    public function __construct(private readonly WriterState $fresh)
+    {
+    }
+
+    /**
      * The state in which the group reads back, null where it does not.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $fresh The state before the group is written.
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      */
-    public static function of(WriterState $fresh, Node $document, array $group, bool $first): ?WriterState
+    public function state(Node $document, array $group, bool $first): ?WriterState
     {
-        if (!self::holdsCaret($group)) {
+        if (!$this->holdsCaret($group)) {
             return null;
         }
-        $shared = $fresh->shared;
+        $shared = $this->fresh->shared;
         $limit = $shared->limit;
-        $cap = max($shared->chars, $shared->rewritten) + max(self::FLOOR, self::FACTOR * self::textLength($group));
+        $cap = max($shared->chars, $shared->rewritten) + max(self::FLOOR, self::FACTOR * $this->textLength($group));
         if ($cap > $limit) {
             return null;
         }
         $shared->limit = $cap;
-        $w = clone $fresh;
+        $w = clone $this->fresh;
         $w->anyCaret = true;
         try {
             $w->passes()->writeGroup($document, $group, $first);
@@ -62,10 +68,10 @@ final class CaretPairWrite
     /**
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      */
-    private static function holdsCaret(array $nodes): bool
+    private function holdsCaret(array $nodes): bool
     {
         foreach ($nodes as $node) {
-            if (Compare::leadingCaret($node) || self::holdsCaret($node->children())) {
+            if (Compare::leadingCaret($node) || $this->holdsCaret($node->children())) {
                 return true;
             }
         }
@@ -76,11 +82,11 @@ final class CaretPairWrite
     /**
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      */
-    private static function textLength(array $nodes): int
+    private function textLength(array $nodes): int
     {
         $length = 0;
         foreach ($nodes as $node) {
-            $length += $node->kind === NodeType::Text ? strlen($node->value ?? '') : self::textLength($node->children());
+            $length += $node->kind === NodeType::Text ? strlen($node->value ?? '') : $this->textLength($node->children());
         }
 
         return $length;

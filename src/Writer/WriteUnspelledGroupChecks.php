@@ -712,7 +712,7 @@ trait WriteUnspelledGroupChecks
         $rewritten = $w->shared->rewritten;
         $fresh = $this->noteRetry ? clone $w : $w;
         // An authored spelling comes before the caret pairs.
-        $paired = $w->stageB || $authored !== null ? null : CaretPairWrite::of($w, $document, $group, $lead);
+        $paired = $w->stageB || $authored !== null ? null : (new CaretPairWrite($w))->state($document, $group, $lead);
         if ($paired === null) {
             $w->passes()->writeGroup($document, $group, $lead);
         } else {
