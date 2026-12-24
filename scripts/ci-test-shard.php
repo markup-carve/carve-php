@@ -7,7 +7,7 @@ declare(strict_types=1);
 $shard = filter_var($argv[1] ?? null, FILTER_VALIDATE_INT);
 $count = filter_var($argv[2] ?? null, FILTER_VALIDATE_INT);
 if ($shard === false || $count === false || $count < 1 || $shard < 0 || $shard >= $count) {
-    fwrite(STDERR, "Usage: php scripts/ci-test-shard.php SHARD COUNT\n");
+    fwrite(STDERR, "Usage: php scripts/ci-test-shard.php SHARD COUNT [CLOVER_FILE]\n");
 
     exit(2);
 }
@@ -24,6 +24,11 @@ foreach ($iterator as $entry) {
 sort($files, SORT_STRING);
 
 $weights = json_decode((string)file_get_contents(__DIR__ . '/ci-test-weights.json'), true, flags: JSON_THROW_ON_ERROR);
+$clover = $argv[3] ?? null;
+if ($clover !== null) {
+    // Coverage costs time per test: these thousands of short tests get the first shard to themselves.
+    $weights['tests/Conformance/ImportFixturesTest.php'] = 1000;
+}
 usort($files, static function (string $a, string $b) use ($weights): int {
     return ($weights[$b] ?? 0.1) <=> ($weights[$a] ?? 0.1) ?: strcmp($a, $b);
 });
@@ -55,6 +60,12 @@ if ($path === false || $config->save($path) === false) {
     exit(2);
 }
 printf("Shard %d/%d: %d of %d test files (estimated %.1f s)\n", $shard, $count, count($groups[$shard]), count($files), $totals[$shard]);
-$command = [PHP_BINARY, '-d', 'memory_limit=1G', '-d', 'pcov.enabled=0', $root . '/vendor/bin/phpunit', '--configuration', $path];
+$settings = $clover === null ? ['-d', 'memory_limit=1G', '-d', 'pcov.enabled=0'] : ['-d', 'memory_limit=3G', '-d', 'pcov.enabled=1'];
+$command = [PHP_BINARY, ...$settings, $root . '/vendor/bin/phpunit', '--configuration', $path];
+if ($clover !== null) {
+    // Compares the CPU time of two code paths, which line coverage slows down unequally.
+    $timing = 'PlainLinesTest::testPlainLinesSkipTheScanner';
+    array_push($command, '--coverage-clover', $clover, '--exclude-filter', $timing);
+}
 $process = proc_open($command, [STDIN, STDOUT, STDERR], $pipes, $root);
 exit(is_resource($process) ? proc_close($process) : 2);

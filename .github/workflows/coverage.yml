@@ -1,0 +1,53 @@
+name: coverage
+
+on:
+  schedule:
+    - cron: '35 1 * * *'
+  workflow_dispatch:
+  # A change of the measuring itself is tried on its pull request, without an upload.
+  pull_request:
+    paths: ['.github/workflows/coverage.yml', 'scripts/ci-test-shard.php', 'scripts/ci-coverage-unrun.php']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: pcov
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress
+      - name: Run tests with coverage
+        # PHPUnit keeps every test of every covered line in memory, so the shards are small and four run at a time.
+        run: |
+          failed=0
+          seq 0 15 | xargs -P 4 -I{} sh -c 'php scripts/ci-test-shard.php {} 16 coverage-{}.xml > coverage-{}.log 2>&1 || exit 1' || failed=1
+          for shard in $(seq 0 15); do
+            tail -n 25 "coverage-$shard.log"
+            test -s "coverage-$shard.xml" || { echo "No coverage report of shard $shard"; failed=1; }
+          done
+          exit "$failed"
+      - name: Drop guessed misses
+        run: php scripts/ci-coverage-unrun.php coverage-*.xml
+      - name: Upload to Codecov
+        if: github.event_name != 'pull_request'
+        uses: codecov/codecov-action@v7
+        with:
+          use_oidc: true
+          files: coverage-0.xml,coverage-1.xml,coverage-2.xml,coverage-3.xml,coverage-4.xml,coverage-5.xml,coverage-6.xml,coverage-7.xml,coverage-8.xml,coverage-9.xml,coverage-10.xml,coverage-11.xml,coverage-12.xml,coverage-13.xml,coverage-14.xml,coverage-15.xml
+          disable_search: true
+          fail_ci_if_error: true
