@@ -47,15 +47,11 @@ final class NoteCaretScan
      */
     public function __construct(private readonly string $source, int $start, int $end, array $skipped)
     {
-        $at = strpos($source, '^', $start);
-        if ($at === false || $at >= $end) {
-            return;
-        }
         $before = '';
         $last = -1;
         $skip = 0;
         // One mark at a time: a leaf can hold more of them than fit in memory.
-        for (; $at < $end; $at = $last) {
+        for ($at = $start; $at < $end; $at = $last) {
             $at += strcspn($source, '\\^[]', $at, $end - $at);
             if ($at >= $end) {
                 return;
@@ -64,6 +60,7 @@ final class NoteCaretScan
                 $skip++;
             }
             if (isset($skipped[$skip]) && $skipped[$skip][0] <= $at) {
+                $before = '';
                 $last = $skipped[$skip][1];
 
                 continue;

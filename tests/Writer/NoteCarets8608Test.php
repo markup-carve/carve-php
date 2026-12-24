@@ -39,6 +39,7 @@ final class NoteCarets8608Test extends TestCase
             'raw text of a reference' => ["^[a [\\^[b]][r]\n\n[r]: /r", "^[a [\\^[b]][r]\n\n[r]: /r"],
             'escape in a code span' => ["^[a `[\\^x]`\n[\\^[b]](/u)", "^[a `[\\^x]`\n[^[b]](/u)"],
             'escape in a destination' => ['^[a [\\^[b]](a\\[c) z', '^[a [^[b]](a\\[c) z'],
+            'escaped caret before a footnote reference' => ['\\^[^n][\\^]', '\\^[^n][\\^]'],
             'caption' => ["| a |\n^ ^[a [\\^[b]](u) [\\^[b]](u) z", "| a |\n^ ^[a [^[b]](u) [\\^[b]](u) z"],
         ];
     }
