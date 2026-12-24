@@ -26,6 +26,9 @@ final class ClipboardFinds8718Test extends TestCase
 
         return [
             'pre in a link' => ['word', '<a href="x"><pre>' . $use . '</pre></a>' . $second, '[[{{ $a }}]{}](x)' . $break],
+            'a pre that is the carrier' => [
+                'word', '<a href="x"><pre data-carve-snippet="1:inline:$a">x</pre></a>' . $second, '[{{ $a }}](x)' . $break,
+            ],
             'pre in a heading' => ['word', '<h2><pre>' . $use . '</pre></h2>' . $second, '== [{{ $a }}]{}' . $break],
             'pre in a block' => [
                 'word', '<div><pre>' . $use . 'x</pre></div>' . $second, ":::\n```\nx\n```\n:::\n\n" . '{{ $a }}' . "\n",

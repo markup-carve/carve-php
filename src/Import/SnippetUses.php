@@ -47,7 +47,7 @@ final class SnippetUses
     }
 
     /**
-     * Collects the carriers whose mode is read on their element, and tells whether two have one ordinal.
+     * Collects the carriers whose mode is read on their element, and tells whether any two have one ordinal.
      */
     private function collect(HtmlNode $root): bool
     {
@@ -57,10 +57,14 @@ final class SnippetUses
         while ($pending !== []) {
             $node = array_pop($pending);
             array_push($pending, ...$node->children, ...$node->content ?? []);
-            $ordinal = $this->ordinal($node);
-            if ($ordinal !== null) {
-                $repeats = $repeats || isset($ordinals[$ordinal]);
-                $ordinals[$ordinal] = true;
+            $value = $node->attr('data-carve-snippet');
+            $carrier = $value === null ? null : new SnippetCarrier($value);
+            if ($carrier === null || $carrier->name === null) {
+                continue;
+            }
+            $repeats = $repeats || isset($ordinals[$carrier->ordinal]);
+            $ordinals[$carrier->ordinal] = true;
+            if ($this->fits($node, $carrier)) {
                 $this->uses[$node] = true;
             }
         }
@@ -68,18 +72,11 @@ final class SnippetUses
         return $repeats;
     }
 
-    private function ordinal(HtmlNode $node): ?string
+    private function fits(HtmlNode $node, SnippetCarrier $carrier): bool
     {
-        $value = $node->attr('data-carve-snippet');
-        if ($value === null) {
-            return null;
-        }
-        $carrier = new SnippetCarrier($value);
-        $fits = $node->name === 'p'
+        return $node->name === 'p'
             ? $carrier->mode === 'block' && !$this->cleanup->takes($node)
             : $carrier->mode === 'inline' && !Elements::isBlock($node);
-
-        return $fits ? $carrier->ordinal : null;
     }
 
     /**
