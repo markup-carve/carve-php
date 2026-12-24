@@ -61,6 +61,21 @@ final class InlineWalks
     }
 
     /**
+     * Whether the rounds move forward over a list. Each child there has its own repair, so nothing foresees the rounds
+     * from their distance alone.
+     */
+    public function movesForward(): bool
+    {
+        foreach ($this->tracks as $track) {
+            if ($track->followed >= self::FOLLOWED) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The tracks whose coming rounds can be foreseen. The next call waits for twice as many rounds unless `held` is
      * called.
      *

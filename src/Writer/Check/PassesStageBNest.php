@@ -19,10 +19,11 @@ trait PassesStageBNest
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $lead
      * @param \MarkupCarve\Carve\Writer\Check\NestRounds $rounds
+     * @param bool $byDistance Whether rounds at a fixed distance are foreseen too.
      */
-    private function nestAhead(Node $document, array $group, bool $lead, NestRounds $rounds): bool
+    private function nestAhead(Node $document, array $group, bool $lead, NestRounds $rounds, bool $byDistance): bool
     {
-        $next = $rounds->next();
+        $next = $rounds->next($byDistance);
         $last = count($next) - 1;
         $good = 0;
         $step = 2;

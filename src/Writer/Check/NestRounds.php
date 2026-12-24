@@ -57,9 +57,11 @@ final class NestRounds
     /**
      * The rounds that continue the last ones, or none. The trail starts anew, so a wrong guess is not repeated at once.
      *
+     * @param bool $byDistance Whether rounds at a fixed distance are foreseen too.
+     *
      * @return list<list<\MarkupCarve\Carve\Writer\Check\Escape>>
      */
-    public function next(): array
+    public function next(bool $byDistance = true): array
     {
         $walk = $this->braces->next(new Compare(new Check($this->w)));
         if ($walk !== []) {
@@ -68,7 +70,7 @@ final class NestRounds
             return $walk;
         }
         $size = count($this->trail[0] ?? []);
-        if ($size === 0 || count($this->trail) < self::READ_ROUNDS) {
+        if (!$byDistance || $size === 0 || count($this->trail) < self::READ_ROUNDS) {
             return [];
         }
         $this->order ??= ChainProgression::textOrder(null, $this->group);

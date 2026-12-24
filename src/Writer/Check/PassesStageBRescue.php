@@ -531,11 +531,12 @@ trait PassesStageBRescue
             if (!$this->addRequested($group, $failed, $nest, $walks)) {
                 break;
             }
+            $forward = $walks->movesForward();
             $walked = $this->walkAhead($rescue->document, $group, $lead, $walks);
             if ($walked === true) {
                 continue;
             }
-            if ($walked === null || !$this->nestAhead($rescue->document, $group, $lead, $nest)) {
+            if ($walked === null || !$this->nestAhead($rescue->document, $group, $lead, $nest, !$forward)) {
                 return 'refused';
             }
         }
