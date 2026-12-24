@@ -41,11 +41,6 @@ trait ScannerClosures
         if ($kind === self::F_FOOTNOTE) {
             $this->closeNote($start, $i);
         }
-        $lastBrace = count($this->openBraces) - 1;
-        while ($lastBrace >= 0 && $this->openBraces[$lastBrace][1] > $start) {
-            array_pop($this->openBraces);
-            $lastBrace--;
-        }
         if ($kind === self::F_FOOTNOTE || $kind === self::F_EXTENSION) {
             $type = $kind === self::F_FOOTNOTE ? NodeType::InlineFootnote : NodeType::InlineExtension;
             $node = $this->node($type, $start, $i + 1);
@@ -54,8 +49,9 @@ trait ScannerClosures
             }
 
             $end = $this->form($frame, $node, $i, $i + 1);
-            if ($kind === self::F_FOOTNOTE && $this->notes?->mayClose($start) === false) {
-                $this->referencesToText($this->tok, count($this->tok) - 1);
+            $content = $this->tok[count($this->tok) - 1][5];
+            if ($kind === self::F_FOOTNOTE && $this->notes?->mayClose($start) === false && $content instanceof TokenList) {
+                $content->list = $this->caretPairsToText($content->list);
             }
 
             return $kind === self::F_EXTENSION ? $this->emptyBlocks($node, $end) : $end;
@@ -65,27 +61,51 @@ trait ScannerClosures
     }
 
     /**
-     * C2-I-089: in the content of a note, at any depth, a footnote reference is text. Only a note that first forms in a
-     * pass has read one, and that pass stands where it was the last one within the bound.
+     * C2-I-089: in the content of a note, at any depth, a caret pair is text. Only a note that first forms in a pass has
+     * read one, and that pass stands where it was the last one within the bound.
      *
      * @param array<int, array<mixed>> $tokens
-     * @param int $from The first token to look at.
+     *
+     * @return array<int, array<mixed>>
      */
-    private function referencesToText(array &$tokens, int $from): void
+    private function caretPairsToText(array $tokens): array
     {
-        $count = count($tokens);
-        for ($number = $from; $number < $count; $number++) {
-            [$type, $node, $start, $end] = $tokens[$number];
+        $out = [];
+        foreach ($tokens as $token) {
+            [$type, $node, $start, $end] = $token;
+            $content = $token[5] ?? null;
             if ($type !== self::NODE || !$node instanceof InlineBuilder || !is_int($start) || !is_int($end)) {
+                $out[] = $token;
+
                 continue;
             }
-            $content = $tokens[$number][5] ?? null;
             if ($node->kind === NodeType::FootnoteRef) {
-                $tokens[$number] = [self::TEXT, substr($this->t, $start, $end - $start), $start, $end, true];
-            } elseif ($content instanceof TokenList) {
-                $this->referencesToText($content->list, 0);
+                $out[] = $this->textToken($start, $end);
+
+                continue;
             }
+            $inner = $content instanceof TokenList ? $this->caretPairsToText($content->list) : [];
+            if ($node->kind === NodeType::InlineFootnote) {
+                array_push($out, $this->textToken($start, $start + 2), ...$inner);
+                $out[] = $this->textToken($end - 1, $end);
+
+                continue;
+            }
+            if ($content instanceof TokenList) {
+                $content->list = $inner;
+            }
+            $out[] = $token;
         }
+
+        return $out;
+    }
+
+    /**
+     * @return array{int, string, int, int, bool}
+     */
+    private function textToken(int $start, int $end): array
+    {
+        return [self::TEXT, substr($this->t, $start, $end - $start), $start, $end, true];
     }
 
     /**
@@ -175,7 +195,6 @@ trait ScannerClosures
     {
         $t = $this->t;
         $image = $frame->kind === self::F_IMAGE;
-        $text = substr($t, $frame->contentStart, $i - $frame->contentStart);
         $next = $t[$i + 1] ?? '';
         if ($next === '(') {
             $memo = $this->memo ??= new ScanMemo();
@@ -191,13 +210,13 @@ trait ScannerClosures
                 $node->tooltip = $tail[1];
             }
             if ($image) {
-                $node->alt = $this->altText($text);
+                $node->alt = $this->altText($this->pairText($frame, $i));
             }
 
             return $this->form($frame, $node, $i, $tail[2]);
         }
         if ($next === '[') {
-            $r = $this->reference($frame, $i, $text, $image);
+            $r = $this->reference($frame, $i, $image);
             if ($r !== -2) {
                 return $r;
             }
@@ -212,7 +231,7 @@ trait ScannerClosures
             }
         }
 
-        return $this->shortcut($frame, $i, $text, $image);
+        return $this->shortcut($frame, $i, $image);
     }
 
     private function sourceIdRange(Attrs $attrs): void
@@ -247,21 +266,20 @@ trait ScannerClosures
      *
      * @param \MarkupCarve\Carve\Inline\BracketFrame $frame
      * @param int $i
-     * @param string $text
      * @param bool $image
      *
      * @return int
      */
-    private function reference(BracketFrame $frame, int $i, string $text, bool $image): int
+    private function reference(BracketFrame $frame, int $i, bool $image): int
     {
         $t = $this->t;
         if ($i + 2 < $this->n && $t[$i + 2] === ']') {
-            $key = Chars::fold($this->cellPipes($text));
+            $key = Chars::fold($this->cellPipes($this->pairText($frame, $i)));
             if ($key === '') {
                 return $i + 1;
             }
 
-            return $this->refNode($frame, $i, $i + 3, $key, 'collapsed', $text, $image);
+            return $this->refNode($frame, $i, $i + 3, $key, 'collapsed', $image);
         }
         $first = $t[$i + 2] ?? '';
         if ($first === '^' || $first === '@') {
@@ -277,7 +295,7 @@ trait ScannerClosures
             return -2;
         }
 
-        return $this->refNode($frame, $i, $close + 1, $key, 'full', $text, $image);
+        return $this->refNode($frame, $i, $close + 1, $key, 'full', $image);
     }
 
     /**
@@ -286,12 +304,11 @@ trait ScannerClosures
      * @param int $end
      * @param string $key
      * @param string $form
-     * @param string $text
      * @param bool $image
      *
      * @return int
      */
-    private function refNode(BracketFrame $frame, int $i, int $end, string $key, string $form, string $text, bool $image): int
+    private function refNode(BracketFrame $frame, int $i, int $end, string $key, string $form, bool $image): int
     {
         $node = $this->node($image ? NodeType::Image : NodeType::Link, $frame->start, $end);
         $node->key = $key;
@@ -300,10 +317,15 @@ trait ScannerClosures
         // C2-L-049: the bracket that closes the reference.
         $node->refEnd = $this->c->src($end - 1) + 1;
         if ($image) {
-            $node->alt = $this->altText($text);
+            $node->alt = $this->altText($this->pairText($frame, $i));
         }
 
         return $this->form($frame, $node, $i, $end);
+    }
+
+    private function pairText(BracketFrame $frame, int $close): string
+    {
+        return substr($this->t, $frame->contentStart, $close - $frame->contentStart);
     }
 
     private function altText(string $source): string
@@ -329,18 +351,20 @@ trait ScannerClosures
      *
      * @param \MarkupCarve\Carve\Inline\BracketFrame $frame
      * @param int $i
-     * @param string $text
      * @param bool $image
      *
      * @return int
      */
-    private function shortcut(BracketFrame $frame, int $i, string $text, bool $image): int
+    private function shortcut(BracketFrame $frame, int $i, bool $image): int
     {
-        $key = Chars::fold($this->cellPipes($text));
+        if (!$this->ctx->mayHoldLinkKey($this->t, $frame->contentStart, $i)) {
+            return -1;
+        }
+        $key = Chars::fold($this->cellPipes($this->pairText($frame, $i)));
         if ($key === '' || $key[0] === '@' || !isset($this->ctx->linkKeys[$key])) {
             return -1;
         }
 
-        return $this->refNode($frame, $i, $i + 1, $key, 'shortcut', $text, $image);
+        return $this->refNode($frame, $i, $i + 1, $key, 'shortcut', $image);
     }
 }

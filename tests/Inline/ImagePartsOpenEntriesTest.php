@@ -80,4 +80,18 @@ final class ImagePartsOpenEntriesTest extends TestCase
             Carve::render(str_repeat(self::FRONT, 40) . "x ![ ![a][k %% ] b ](u)\n"),
         );
     }
+
+    /**
+     * The text of a pair may be far longer than the key it folds to (C2-I-079), and an escaped pipe of a cell is one byte
+     * of it (C2-B-224).
+     */
+    public function testALongPairStillNamesAShortKey(): void
+    {
+        $blanks = str_repeat(' ', 500);
+
+        $this->assertStringContainsString('<a href="u">', Carve::render("[a{$blanks}b]\n\n[a b]: u\n"));
+        $pipes = str_repeat('\\|', 60);
+        $this->assertStringContainsString('<a href="u">', Carve::render("|= [{$pipes}] |\n\n[" . str_repeat('|', 60) . "]: u\n"));
+        $this->assertStringNotContainsString('<a', Carve::render('[' . str_repeat('ab ', 500) . "]\n\n[a b]: u\n"));
+    }
 }

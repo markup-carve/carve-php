@@ -34,6 +34,12 @@ final class BracketReading
     private int $refused = 0;
 
     /**
+     * Whether an extension found no room, so that its closer took a link tail. A later note may have the room, and then
+     * the closer takes none.
+     */
+    private bool $refusedExtension = false;
+
+    /**
      * @var array<int> The places of the open extension brackets on the bracket stack.
      */
     private array $extensions = [];
@@ -119,6 +125,11 @@ final class BracketReading
         $this->refused++;
     }
 
+    public function refuseExtension(): void
+    {
+        $this->refusedExtension = true;
+    }
+
     public function isInExtension(): bool
     {
         return $this->extensions !== [];
@@ -139,6 +150,7 @@ final class BracketReading
     {
         $this->delimiters = max($this->delimiters, $rest->delimiters);
         $this->refused += $rest->refused;
+        $this->refusedExtension = $this->refusedExtension || $rest->refusedExtension;
         $number = $rest->numbers[$at];
         $this->measure($rest->below[$number], $rest->fall[$number]);
     }
@@ -176,6 +188,9 @@ final class BracketReading
      */
     public function closes(int $noteBracket, int $room, bool $likely): ?bool
     {
+        if ($this->refusedExtension && !$likely) {
+            return null;
+        }
         $number = $this->numbers[$noteBracket];
         if ($this->below[$number + 1] > 0 || $this->fall[$number] >= $room) {
             return true;

@@ -107,20 +107,6 @@ trait ScannerDelimiters
                 return $token[3];
             }
         }
-        if ($token[1] === self::OPENER) {
-            $this->openBraces[] = [$token[4], $token[2]];
-        } elseif ($token[1] === self::CLOSER) {
-            for ($i = count($this->openBraces) - 1; $i >= 0; $i--) {
-                if ($this->openBraces[$i][0] === $token[4]) {
-                    // Pops, not a slice: a copy of the stack at each closer made deep nesting quadratic.
-                    for ($drop = count($this->openBraces) - $i; $drop > 0; $drop--) {
-                        array_pop($this->openBraces);
-                    }
-
-                    break;
-                }
-            }
-        }
 
         return $this->emit($token);
     }

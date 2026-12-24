@@ -196,11 +196,6 @@ final class Scanner
     private array $frames = [];
 
     /**
-     * @var array<array{0: string, 1: int}>
-     */
-    private array $openBraces = [];
-
-    /**
      * C2-I-118: provisional delimiter openers for the bracket cap decision.
      *
      * @var array<array{0: string, 1: int, 2: int, 3: int}>
@@ -554,7 +549,6 @@ final class Scanner
 
     private function resume(ScanMark $mark): void
     {
-        $this->openBraces = $mark->openBraces;
         $this->capDelims = $mark->capDelims;
         $this->capPoison = $mark->capPoison;
         $this->bareSeen = $mark->bareSeen;
@@ -578,7 +572,6 @@ final class Scanner
         return new ScanMark(
             $at,
             $this->frames,
-            $this->openBraces,
             $this->capDelims,
             $this->capPoison,
             $this->bareSeen,

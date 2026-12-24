@@ -15,7 +15,6 @@ final class ScanMark
     /**
      * @param int $at
      * @param array<array{0: int, 1: int, 2: int, 3: int, 4: string, 5: array<array{string, int, int, int}>, 6: array<string, int>}> $frames
-     * @param array<array{0: string, 1: int}> $openBraces
      * @param array<array{0: string, 1: int, 2: int, 3: int}> $capDelims
      * @param array<string, int> $capPoison
      * @param array<string, true> $bareSeen
@@ -27,7 +26,6 @@ final class ScanMark
     public function __construct(
         public readonly int $at = 0,
         public readonly array $frames = [],
-        public readonly array $openBraces = [],
         public readonly array $capDelims = [],
         public readonly array $capPoison = ['*' => 0, '/' => 0],
         public readonly array $bareSeen = [],

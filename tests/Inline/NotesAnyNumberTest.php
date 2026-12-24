@@ -90,6 +90,26 @@ final class NotesAnyNumberTest extends TestCase
         $this->assertSame(1, substr_count($html, 'role="doc-noteref"'));
     }
 
+    public function testANoteInANoteIsTextWhereThePassesEnd(): void
+    {
+        foreach ([6, 7] as $count) {
+            $html = Carve::render(str_repeat('^[[^`]]`', $count) . "^[a ^[b]]`\n");
+
+            $this->assertSame(1, substr_count($html, 'role="doc-noteref"'), $count . ' notes in front');
+            $this->assertStringContainsString('<p>a ^[b]<a href="#fnref1"', $html);
+        }
+    }
+
+    /**
+     * The first note has no room for the extension, so its bracket takes a link tail there but not in the second note.
+     */
+    public function testAnExtensionThatFindsRoomInALaterNoteClosesTheNote(): void
+    {
+        $html = Carve::render('x ' . str_repeat('[', 197) . " ^[[^x[] ^[a :n[b](])\n");
+
+        $this->assertSame(1, substr_count($html, 'role="doc-noteref"'));
+    }
+
     private function paragraph(string $line, int $count): string
     {
         return '<p>' . implode("\n", array_fill(0, $count, $line)) . '</p>';

@@ -121,7 +121,6 @@ trait ScannerNotes
         $this->attributeMemo = null;
         $this->tok = [];
         $this->textStart = $start;
-        $this->openBraces = [];
         $this->commentStart = [];
         $this->breakStart = [];
         $this->formed = [];

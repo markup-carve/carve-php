@@ -30,6 +30,9 @@ trait ScannerFrames
         if ($this->atDepthCap()) {
             $this->capHit = true;
             $this->refusedFrom = min($this->refusedFrom, $ts);
+            if ($kind === self::F_EXTENSION) {
+                $this->reading?->refuseExtension();
+            }
 
             return -1;
         }
