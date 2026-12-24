@@ -41,9 +41,16 @@ final class TextNotes
      */
     private array $newReach = [];
 
+    /**
+     * @param self|null $around The notes that are text for the scan which this one reads ahead of.
+     */
+    public function __construct(private readonly ?self $around = null)
+    {
+    }
+
     public function isEmpty(): bool
     {
-        return $this->ends === [];
+        return $this->ends === [] && ($this->around === null || $this->around->isEmpty());
     }
 
     /**
@@ -77,7 +84,7 @@ final class TextNotes
 
     public function has(int $start): bool
     {
-        return isset($this->ends[$start]);
+        return isset($this->ends[$start]) || ($this->around !== null && $this->around->has($start));
     }
 
     /**
@@ -85,7 +92,8 @@ final class TextNotes
      */
     public function neverClosed(int $start): bool
     {
-        return ($this->ends[$start] ?? -1) === $start + 1;
+        return isset($this->ends[$start])
+            ? $this->ends[$start] === $start + 1 : $this->around !== null && $this->around->neverClosed($start);
     }
 
     /**
@@ -93,7 +101,8 @@ final class TextNotes
      */
     public function covers(int $at): bool
     {
-        return $this->reaches($this->starts, $this->reach, $at) || $this->reaches($this->newStarts, $this->newReach, $at);
+        return $this->reaches($this->starts, $this->reach, $at) || $this->reaches($this->newStarts, $this->newReach, $at)
+            || ($this->around !== null && $this->around->covers($at));
     }
 
     /**

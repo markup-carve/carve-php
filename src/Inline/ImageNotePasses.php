@@ -116,7 +116,7 @@ final class ImageNotePasses
      */
     private function readParts(AltImages $altImages): void
     {
-        $altImages->startPart();
+        $altImages->readInParts();
         $n = strlen($this->content->t);
         $goal = 0;
         $ahead = new ReadBudget(self::FREE_AHEAD, self::READS_AHEAD, $n);

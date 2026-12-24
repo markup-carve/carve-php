@@ -504,6 +504,9 @@ final class Scanner
         $this->flush($n);
         $this->end = $n;
         $this->noteUnclosed = $this->notes === null && !$this->caretsOpen && $this->notesOpen > 0 && $this->caretInNote;
+        if ($n === $this->n && $this->notes === null && !$this->caretsOpen && !$this->noteUnclosed) {
+            $this->altImages?->finishScan($this->depthPeak);
+        }
         if ($this->front !== null) {
             $this->mark = $this->markAt($n);
         }
@@ -539,12 +542,21 @@ final class Scanner
         if ($this->notesOpen > 0 || $this->notes?->texts->isEmpty() === false || $this->altImages === null) {
             return false;
         }
-        if ($this->altImages->isUndecided()) {
+        if ($this->altImages->isUndecided() && !$this->imagesStayOpen($this->altImages, $i)) {
             return false;
         }
 
         return $this->altImages->isUnsettled() || $this->altImages->settledBefore($i) || $this->caretInNote
             || $this->caretsOpen || $this->notes !== null;
+    }
+
+    /**
+     * Whether an earlier scan tells that no open image closes behind an offset.
+     */
+    private function imagesStayOpen(AltImages $altImages, int $i): bool
+    {
+        return $altImages->knows($i) && $this->capDelims === []
+            && $altImages->staysOpen($i, Tables::INLINE_DEPTH - $this->openEntries());
     }
 
     private function resume(ScanMark $mark): void

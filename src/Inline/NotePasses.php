@@ -29,7 +29,19 @@ final class NotePasses
      */
     private array $candidates = [];
 
-    public readonly TextNotes $texts;
+    /**
+     * The notes hidden from the scan with open caret pairs that stay open while they are read as it reads.
+     *
+     * @var array<int, true>
+     */
+    private array $unclosed = [];
+
+    /**
+     * Whether a hidden note is read ahead of the scan to find where it closes.
+     */
+    private bool $isAhead = false;
+
+    public TextNotes $texts;
 
     private readonly NoteRecord $record;
 
@@ -74,6 +86,32 @@ final class NotePasses
     public function mayClose(int $start): bool
     {
         return isset($this->candidates[$start]);
+    }
+
+    /**
+     * A note that an atom or the depth cap hid from the scan with open caret pairs may close too where it closes as
+     * that scan reads. Settled at once, it does not cost a pass. Called where no note is open, so at most one read in a
+     * pass runs to the end.
+     */
+    public function findHidden(Scanner $scanner, int $start): void
+    {
+        if (
+            $this->isAhead || isset($this->candidates[$start]) || isset($this->unclosed[$start])
+            || $this->texts->has($start) || $this->texts->covers($start)
+        ) {
+            return;
+        }
+        $ahead = clone $this;
+        $ahead->isAhead = true;
+        $ahead->texts = new TextNotes($this->texts);
+        $close = $scanner->closeAhead($ahead, $start);
+        // The copy shares the lists below, which would be copied as a whole for each note.
+        unset($ahead);
+        if ($close < 0) {
+            $this->unclosed[$start] = true;
+        } else {
+            $this->candidates[$start] = $close;
+        }
     }
 
     /**
