@@ -52,9 +52,9 @@ final class ImageOverLinesPercentTest extends TestCase
                 "x^[a![[^]^[^][ %%]\n![[^][^][^] %%](u)\n![[^b] %%]",
                 "<p>x^[a<img src=\"u\" alt=\"[^]^[^][ %%]\n![[^][^][^] %%\">\n![[^b]</p>",
             ],
-            'an image inside a label that percent signs would cut' => [
+            'percent signs that a label takes with their opener' => [
                 '^[[![ %%[^](u)[[^]][![ %%](v)]',
-                '<p>^[[<img src="u" alt=" %%[^">[[^]][<img src="v" alt=" %%">]</p>',
+                '<p>^[[![</p>',
             ],
             'an opener that forms its image once later percent signs are a comment' => [
                 "^[![![![ %%[^]](u)] %%]\n![ %%](v)",
@@ -89,17 +89,20 @@ final class ImageOverLinesPercentTest extends TestCase
         $this->assertSame($html, Carve::render($source));
     }
 
-    public function testLeavesAnOpenerRefusedWhoseLabelWouldSwallowAnImage(): void
+    public function testReadsACommentWhereALabelTakesTheOpener(): void
     {
-        $this->assertStringContainsString('[[^<img src="v" alt=" %%[[]]">', Carve::render('^[![^[][[^![ %%[[]]](v)'));
+        $this->assertStringContainsString('</sup></a>[[^![</p>', Carve::render('^[![^[][[^![ %%[[]]](v)'));
     }
 
     /**
-     * More unclosed notes than the bounded passes settle: every pair of lines still holds an image, as in carve-js.
+     * More unclosed notes than the bounded passes settle: as many pairs of lines read as one image as with other text
+     * for the `%%`, as in carve-js. The bound on the passes is the open part of carve#8599.
      */
-    public function testKeepsAnImagePerPairOfLinesInALongParagraph(): void
+    public function testReadsPairsOfLinesInALongParagraphAsWithOtherText(): void
     {
-        $html = Carve::render(str_repeat("^[![^[[^][^] %%]\n![[^] %%](u)\n", 800));
-        $this->assertSame(800, substr_count($html, '<img src="u"'));
+        $lines = str_repeat("^[![^[[^][^] %%]\n![[^] %%](u)\n", 800);
+        $text = substr_count(Carve::render(str_replace('%%', 'aa', $lines)), "aa]\n![[^] aa\">");
+        $this->assertGreaterThanOrEqual(693, $text);
+        $this->assertSame($text, substr_count(Carve::render($lines), "%%]\n![[^] %%\">"));
     }
 }

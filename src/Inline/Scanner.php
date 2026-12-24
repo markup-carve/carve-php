@@ -287,35 +287,12 @@ final class Scanner
     private array $breakStart = [];
 
     /**
-     * Null while no `%%` stood behind an open image.
+     * C2-I-074: what the scans of this content know of the `%%` in alt text, or null where it holds no `%%`.
      */
-    public ?AltPercents $altPercents = null;
+    public readonly ?AltImages $altImages;
 
     /**
-     * The offset of each `%%` that cut a label, by the place of that label.
-     *
-     * @var array<int, int>
-     */
-    public array $labelCuts = [];
-
-    /**
-     * Offsets of the `!` of every image opener this scan pushed.
-     *
-     * @var array<int>
-     */
-    public array $imageOpeners = [];
-
-    /**
-     * The closing bracket of every image opener whose bracket closed, by the offset of its `!`.
-     *
-     * @var array<int, int>
-     */
-    public array $openerCloses = [];
-
-    private ?int $lastImageClose = null;
-
-    /**
-     * The closing bracket of every image this scan formed, by the offset of its `!`.
+     * The closing bracket of every image this scan formed, by the offset of its `!`, in the order of the brackets.
      *
      * @var array<int, int>
      */
@@ -428,6 +405,16 @@ final class Scanner
     public bool $capHit = false;
 
     /**
+     * The first bracket that was refused there.
+     */
+    public int $refusedFrom = PHP_INT_MAX;
+
+    /**
+     * The most entries that were open where an opener was read; counts delimiters only with `$capTracking`.
+     */
+    public int $depthPeak = 0;
+
+    /**
      * Whether the delimiter just read is text: a closer whose bare reading can only open, at the cap (C2-I-118).
      */
     private bool $capText = false;
@@ -490,17 +477,18 @@ final class Scanner
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      * @param int $depth Inline depth at the start of the content (C2-I-118).
      * @param int $mode Bits of LINE_BLOCK, HARD_BREAKS, CAPTION and CELL.
-     * @param \MarkupCarve\Carve\Inline\AltReading|null $alts Null where every open image keeps a `%%` as alt source.
+     * @param \MarkupCarve\Carve\Inline\AltImages|null $altImages What earlier scans of the content know; null in a first one.
      */
     public function __construct(
         public Content $c,
         private InlineContext $ctx,
         public int $depth,
         int $mode = 0,
-        private readonly ?AltReading $alts = null,
+        ?AltImages $altImages = null,
     ) {
         $this->t = $c->t;
         $this->n = strlen($this->t);
+        $this->altImages = $altImages ?? $ctx->altImages($this->t);
         // The four counts together never exceed the length, so a short content needs none of them.
         $this->capTracking = $depth + $this->n >= Tables::INLINE_DEPTH
             && $depth + substr_count($this->t, '[') + substr_count($this->t, '{')
@@ -617,6 +605,7 @@ final class Scanner
     {
         $t = $this->t;
         $n = $this->n;
+        $this->altImages?->startScan();
         $i = 0;
         while ($i < $n) {
             $i += strcspn($t, self::SPECIALS, $i);

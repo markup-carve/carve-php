@@ -211,6 +211,14 @@ final class InlineContext implements InlineLeaves
     }
 
     /**
+     * C2-I-074: what the scans of a content share about its `%%`, or null for one that holds none.
+     */
+    public function altImages(string $text): ?AltImages
+    {
+        return str_contains($text, '%%') ? new AltImages($text, $this->linkKeys !== []) : null;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Node $node
      * @param string $key
      *

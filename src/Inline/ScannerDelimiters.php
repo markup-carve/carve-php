@@ -185,7 +185,7 @@ trait ScannerDelimiters
      */
     private function openCapDelimiter(string $kind, int $end): bool
     {
-        if ($this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes >= Tables::INLINE_DEPTH) {
+        if ($this->atDepthCap()) {
             return false;
         }
         $this->capDelims[] = [$kind, $this->capPoison['*'], $this->capPoison['/'], $end];
