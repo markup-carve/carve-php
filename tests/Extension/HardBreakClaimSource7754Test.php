@@ -74,7 +74,11 @@ final class HardBreakClaimSource7754Test extends TestCase
     #[DataProvider('claimedByTheClass')]
     public function testADivClaimedByTheClassKeepsItsForm(string $source): void
     {
-        $this->assertSame($source, Carve::format($source, new Options(extensions: [self::definition('hardbreaks')])));
+        $options = new Options(extensions: [self::definition('hardbreaks')]);
+        $written = Carve::writeWithDiagnostics(Carve::parse($source, $options), $options);
+
+        $this->assertSame($source, Carve::format($source, $options));
+        $this->assertSame([$source, []], [$written->source, $written->diagnostics]);
     }
 
     /**
