@@ -25,8 +25,8 @@ final class PasteStyles
         foreach ((new CssParts($node->attr('style') ?? ''))->all as $part) {
             $colon = strpos($part->bare, ':');
             if ($colon !== false) {
-                $name = strtolower(trim(substr($part->bare, 0, $colon)));
-                $value = trim(substr($part->bare, $colon + 1));
+                $name = strtolower(trim(substr($part->bare, 0, $colon), CssPart::WS));
+                $value = trim(substr($part->bare, $colon + 1), CssPart::WS);
                 $out[] = new CssDeclaration($name, $value, false, $part->spaced());
             } elseif (count($part->runs) > 1) {
                 $out[] = new CssDeclaration('', '', false, $part->spaced());
