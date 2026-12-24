@@ -157,9 +157,6 @@ trait BlocksRules3
         $c->attributed = $attributed;
         $outer = $this->w->takeSmartRun();
         $text = $this->inline->content($children, $path . '/children', $c, -1);
-        if (Inline::endsInLoneEmptyText($children)) {
-            $this->w->lose($path, $type, null);
-        }
         if ($mark === '') {
             $idAbove = $this->w->read->hasId($node);
             // C2-B-190: a quote mark cannot open another container at the cap, even inside a list or another host.
