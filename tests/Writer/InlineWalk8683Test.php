@@ -122,6 +122,19 @@ final class InlineWalk8683Test extends TestCase
         self::assertStringContainsString('\\{=x {/\\/}/}{=x {/\\/}/} {/y', $source);
     }
 
+    /**
+     * One round asks for the `*` of every `{*` in the list, those in front of the walk too.
+     */
+    public function testAWalkEndsWhereARoundReachesBack(): void
+    {
+        $items = "ab\n- b b b\n- b b a\n- a\n- a. b\n- b a. a b. a\n- a\n- b. a. ";
+        $html = str_replace(['a', 'b'], ['{*<i>/}</i>', '{-- <i>/}</i>'], $items);
+        $source = self::source("<p>{$html}</p>");
+
+        self::assertSame(9, substr_count($source, '{\\*{'));
+        self::assertSame(0, substr_count($source, '{*{'));
+    }
+
     public function testNoWindowIsReadWhereTheBudgetIsSpent(): void
     {
         $nodes = array_map(static fn (int $i): Node => Node::text("{={$i} "), range(0, 39));

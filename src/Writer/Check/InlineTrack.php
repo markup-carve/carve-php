@@ -54,22 +54,41 @@ final class InlineTrack
             return false;
         }
         $held = array_fill_keys($this->list->keys($asked), true);
-        foreach ($this->list->texts($this->place, count($this->list->nodes)) as $text) {
+
+        // A round can ask for all characters of a kind at once, those in front of the walk too.
+        return !$this->leavesBare($w, array_diff_key($kinds, $this->kinds), $held, 0, $this->place)
+            && !$this->leavesBare($w, $kinds, $held, $this->place, count($this->list->nodes), true);
+    }
+
+    /**
+     * Whether a character of one of the kinds is bare below the children from `$from` up to `$to`, or any braced closer
+     * inside one of them where `$closers` is set.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param array<string, true> $kinds
+     * @param array<string, true> $held The places that count as escaped (`InlineList::keys`).
+     * @param int $from
+     * @param int $to
+     * @param bool $closers
+     */
+    private function leavesBare(WriterState $w, array $kinds, array $held, int $from, int $to, bool $closers = false): bool
+    {
+        foreach ($kinds === [] && !$closers ? [] : $this->list->texts($from, $to) as $text) {
             $value = $text->value ?? '';
-            $own = $this->list->holds($text);
+            $inside = $closers && !$this->list->holds($text);
             $length = strlen($value);
             for ($at = strcspn($value, self::MARKS); $at < $length; $at += 1 + strcspn($value, self::MARKS, $at + 1)) {
                 if ($w->hasEscape($text, $at) || isset($held[spl_object_id($text) . '.' . $at])) {
                     continue;
                 }
-                $closes = !$own && ($value[$at + 1] ?? '') === Marks::RBRACE && isset(Tables::BRACED_MARKS[$value[$at]]);
+                $closes = $inside && ($value[$at + 1] ?? '') === Marks::RBRACE && isset(Tables::BRACED_MARKS[$value[$at]]);
                 if ($closes || isset($kinds[$this->list->kindOf($text, $at)])) {
-                    return false;
+                    return true;
                 }
             }
         }
 
-        return true;
+        return false;
     }
 
     /**
