@@ -23,7 +23,7 @@ final class Shared
     private const HEADROOM = 2_000_000;
 
     /**
-     * @var array<string, bool> Whether a line written alone opens a block, by line.
+     * @var array<string, bool> Whether a line opens a block behind the paragraph line written before it.
      */
     public array $lineOpens = [];
 

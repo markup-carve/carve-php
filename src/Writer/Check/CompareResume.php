@@ -15,6 +15,13 @@ use MarkupCarve\Carve\Ast\NodeType;
 trait CompareResume
 {
     /**
+     * A paragraph in an item, up to the start of its second line.
+     *
+     * @var string
+     */
+    private const IN_ITEM = "- x\n  ";
+
+    /**
      * Behind a paragraph whose first line read as another block, the comparison goes on from the next line of the
      * paragraph that a parsed paragraph starts or continues too. Always false: the blocks behind are not compared.
      *
@@ -115,13 +122,40 @@ trait CompareResume
      */
     private function interruptsParagraph(array $nodes, int $from): bool
     {
+        return $this->interruptsBehind("x\n", $nodes, $from);
+    }
+
+    /**
+     * `interruptsParagraph()` in the container under comparison: at a content column a list marker interrupts too.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param int $from
+     */
+    private function interruptsInContainer(array $nodes, int $from): bool
+    {
+        return $this->interruptsBehind($this->c->atContentColumn ? self::IN_ITEM : "x\n", $nodes, $from);
+    }
+
+    /**
+     * @param string $before
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param int $from
+     */
+    private function interruptsBehind(string $before, array $nodes, int $from): bool
+    {
         $w = $this->c->w;
-        $line = "x\n" . $w->spell->inlines($w, self::lineNodes(array_slice($nodes, $from)), $this->c->flags);
+        // A node of the line may hold later lines, which are not the ones asked about.
+        $written = $w->spell->inlines($w, self::lineNodes(array_slice($nodes, $from)), $this->c->flags);
+        $line = $before . explode("\n", $written, 2)[0];
         $known = $w->shared->lineOpens[$line] ?? null;
         if ($known !== null || $w->exhausted()) {
             return $known ?? false;
         }
         $blocks = self::parseChunk($w, $line)->children();
+        if ($before === self::IN_ITEM && count($blocks) === 1) {
+            $items = $blocks[0]->children();
+            $blocks = count($items) === 1 ? $items[0]->children() : $blocks;
+        }
         $opens = count($blocks) !== 1 || $blocks[0]->kind !== NodeType::Paragraph;
         $w->shared->lineOpens[$line] = $opens;
 

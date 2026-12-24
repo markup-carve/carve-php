@@ -119,6 +119,11 @@ final class Check
     public bool $cut = false;
 
     /**
+     * Whether the blocks under comparison stand at a content column, where a list marker interrupts a paragraph.
+     */
+    public bool $atContentColumn = false;
+
+    /**
      * C2-W-040: the content under comparison is a container title, whose markup quotes take a backslash.
      */
     public bool $inTitle = false;

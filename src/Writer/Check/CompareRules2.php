@@ -90,7 +90,7 @@ trait CompareRules2
             $next = $nodes[$at + 1] ?? null;
             if (
                 !$node->isBreak() || $next?->kind !== NodeType::Text || !self::hasOpenerShape($nodes, $at + 1)
-                || !$this->opensBlockAlone($nodes, $at + 1)
+                || !$this->interruptsInContainer($nodes, $at + 1)
             ) {
                 continue;
             }
@@ -100,31 +100,6 @@ trait CompareRules2
         }
 
         return false;
-    }
-
-    /**
-     * Whether the line that starts at `nodes[from]`, written alone, opens a block: its parse is no single paragraph.
-     *
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
-     * @param int $from
-     */
-    private function opensBlockAlone(array $nodes, int $from): bool
-    {
-        $end = $from;
-        $nodesCount = count($nodes);
-        while ($end < $nodesCount && !$nodes[$end]->isBreak()) {
-            $end++;
-        }
-        $line = $this->c->w->spell->inlines($this->c->w, array_slice($nodes, $from, $end - $from), $this->c->flags);
-        $known = $this->c->w->shared->lineOpens[$line] ?? null;
-        if ($known !== null) {
-            return $known;
-        }
-        $blocks = self::parseChunk($this->c->w, $line)->children();
-        $opens = count($blocks) !== 1 || $blocks[0]->kind !== NodeType::Paragraph;
-        $this->c->w->shared->lineOpens[$line] = $opens;
-
-        return $opens;
     }
 
     /**

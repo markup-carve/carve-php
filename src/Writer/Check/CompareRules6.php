@@ -419,7 +419,14 @@ trait CompareRules6
         if ($e->kind === NodeType::Table && $this->compareRegrouped($e, $a)) {
             return;
         }
+        $outer = $this->c->atContentColumn;
+        $this->c->atContentColumn = match ($e->kind) {
+            NodeType::ListItem, NodeType::Footnote, NodeType::DefinitionDescription => true,
+            NodeType::BlockQuote, NodeType::Div => false,
+            default => $outer,
+        };
         $this->compareBlocks($e->compared(), $a->children(), $e, $absorbed);
+        $this->c->atContentColumn = $outer;
     }
 
     private function compareSlots(Node $e, Node $a): void
