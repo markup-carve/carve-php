@@ -584,7 +584,10 @@ trait WriteGroupReadback
             $expected = new Document($tree->children, AstVersion::CURRENT);
             $actual = new Document($readTree->children, AstVersion::CURRENT);
 
-            return $this->compare->fingerprint($expected) === $this->compare->fingerprint($actual);
+            $same = $this->compare->fingerprint($expected) === $this->compare->fingerprint($actual);
+            $this->readBackAs = $same ? [$tree, $source] : $this->readBackAs;
+
+            return $same;
         }
         $read = $this->nodeRead->childList($this->compare->withForms($readTree));
         if (count($read) !== count($children)) {
@@ -620,6 +623,29 @@ trait WriteGroupReadback
         }
 
         return false;
+    }
+
+    /**
+     * The last supplied tree a source was read back or certified as, nothing trimmed, and that source.
+     *
+     * @var array{\MarkupCarve\Carve\Ast\Node, string}|null
+     */
+    private ?array $readBackAs = null;
+
+    /**
+     * Whether this write has settled that `$written` reads back as the supplied tree. False says nothing.
+     */
+    private function provenReadback(Node $tree, WriteResult $written): bool
+    {
+        if ($written->diagnostics !== []) {
+            return false;
+        }
+        if ($this->readBackAs !== null && $this->readBackAs[0] === $tree && $this->readBackAs[1] === $written->source) {
+            return true;
+        }
+        $read = $this->readPrints[$written->source] ?? null;
+
+        return $read !== null && $tree instanceof Document && $read[0] === $this->compare->print($tree);
     }
 
     /**

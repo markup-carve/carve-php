@@ -18,6 +18,11 @@ use WeakMap;
 final class Shared
 {
     /**
+     * @var int The headroom below the limit both a kept pass and its replay must leave.
+     */
+    private const HEADROOM = 2_000_000;
+
+    /**
      * @var array<string, bool> Whether a line written alone opens a block, by line.
      */
     public array $lineOpens = [];
@@ -126,5 +131,14 @@ final class Shared
         $this->pathNodeTokens = new WeakMap();
         $this->codeSpells = new WeakMap();
         $this->plainTexts = new WeakMap();
+    }
+
+    /**
+     * Whether the charges with `chars` and `rewritten` more stay so far below the parse limit that no pass sizes its work
+     * by the rest.
+     */
+    public function roomy(int $chars = 0, int $rewritten = 0): bool
+    {
+        return max($this->chars + $chars, $this->rewritten + $rewritten) + self::HEADROOM <= $this->limit;
     }
 }

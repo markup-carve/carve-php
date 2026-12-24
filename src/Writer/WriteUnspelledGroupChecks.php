@@ -18,7 +18,6 @@ use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\BlankCrLines;
 use MarkupCarve\Carve\Writer\Check\Counter;
-use MarkupCarve\Carve\Writer\Check\GroupPassMemo;
 use MarkupCarve\Carve\Writer\Check\Node as CheckNode;
 use MarkupCarve\Carve\Writer\Check\PlanWhy;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
@@ -688,32 +687,17 @@ trait WriteUnspelledGroupChecks
     }
 
     /**
-     * The memo of the group passes of one write; it keeps passes only where `plain` holds (no layout, no extensions and
-     * no authored source) and there is no verbatim layout.
-     */
-    private function groupPassMemo(bool $plain): GroupPassMemo
-    {
-        return new GroupPassMemo($plain && $this->verbatimLayout === null, $this->coreSources !== null);
-    }
-
-    /**
-     * Runs the Stage B pass of a group into `w`, or replays the pass `memo` kept for the same group, and returns the
-     * lines `deferredKindRescue()` gives.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\GroupPassMemo $memo
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param array{int, int, bool} $at The index of the group's first block, the length of its bare form and whether it
-     *   is written first.
+     * @param array{int, bool} $at The index of the group's first block and whether it is written first.
      * @param string|null $authored
      * @param array{int|null, int|null} $span
      * @param bool $recoverGroups
      *
      * @return list<string>|null
      */
-    private function passGroup(
-        GroupPassMemo $memo,
+    private function runGroup(
         WriterState &$w,
         CheckNode $document,
         array $group,
@@ -722,13 +706,9 @@ trait WriteUnspelledGroupChecks
         array $span,
         bool $recoverGroups,
     ): ?array {
-        [$index, $bytes, $lead] = $at;
+        [$index, $lead] = $at;
         $chars = $w->shared->chars;
         $rewritten = $w->shared->rewritten;
-        $key = $memo->key($group, $lead, $index, $bytes);
-        if ($memo->replay($key, $w, $group)) {
-            return null;
-        }
         $fresh = $this->noteRetry ? clone $w : $w;
         $w->passes()->writeGroup($document, $group, $lead);
         $typed = null;
@@ -765,10 +745,6 @@ trait WriteUnspelledGroupChecks
         if ($lines === null && !$restored) {
             $w->passes()->spellJoinedSigns($document, $group, $lead);
             $w->passes()->spellPendingNotes($document, $group, $lead);
-        }
-        // `keepLocalGroup()` reads the place of a group with a loss, so that group is not kept.
-        if (!$recoverGroups || $w->lost === []) {
-            $memo->record($key, $w, $group, $chars, $rewritten);
         }
 
         return $lines;

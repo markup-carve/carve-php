@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\Check\RoundGroupPasses;
 use MarkupCarve\Carve\Writer\Check\TextLintEscapes;
 
 /**
@@ -91,14 +92,16 @@ trait WriteLossAndStandaloneChecks
         $parsed = $this->parsedSource;
         $outerLint = $this->lintCheckedSource;
         $this->lintCheckedSource = null;
+        $outerPasses = $this->roundPasses;
+        $this->roundPasses = $parsed === null ? new RoundGroupPasses($this->nodeRead) : null;
         $outer = $this->firstUndecided;
         $this->firstUndecided = null;
         try {
             $written ??= $this->writeChecked($tree, $layout, $options);
             // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
             $lint = new TextLintEscapes(($options['alignTables'] ?? false) === true);
-            $original = $parsed === $written->source && !isset($options['extensions']) ? $tree : null;
-            if ($this->needsLintCheck($written->source, $parsed) && $lint->mayNeedRound($written->source, $original, $this->nodeRead)) {
+            $extended = isset($options['extensions']);
+            if ($this->needsLintCheck($written->source, $parsed) && $this->entersLintRound($lint, $tree, $written, $parsed, $extended)) {
                 $read = $this->compare->read($written->source, $options);
                 if ($lint->needsRound($written->source, $read)) {
                     if ($written->diagnostics !== [] && ($this->localRanges[0] ?? null) === $written->source) {
@@ -120,6 +123,7 @@ trait WriteLossAndStandaloneChecks
             $undecided = $this->firstUndecided();
         } finally {
             $this->lintCheckedSource = $outerLint;
+            $this->roundPasses = $outerPasses;
             $this->firstUndecided = $outer;
         }
         if ($written->diagnostics === [] || !$undecided || $this->lossTarget !== null) {

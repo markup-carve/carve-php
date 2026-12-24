@@ -397,7 +397,7 @@ trait WriteLocalAndUnspelledRepair
         $planWhy = $this->passesPlanWhy($tree, $layout, $options, $children, $nodes, $authored);
         $charged = 0;
         $rewritten = 0;
-        $groupMemo = $this->groupPassMemo($plainWrite && $authored === null);
+        $groupMemo = $this->groupPassMemo($plainWrite && $authored === null, $scope);
         foreach ($ranges as [$first, $last, $start, $end]) {
             if (isset($settled[$first])) {
                 $checked = false;
@@ -434,7 +434,7 @@ trait WriteLocalAndUnspelledRepair
                 $w,
                 $document,
                 $groupNodes,
-                [$first, $end - $start, !$written && !$guarded],
+                [$first, substr($bare, $start, $end - $start), !$written && !$guarded],
                 $authored,
                 $span,
                 $recoverGroups,

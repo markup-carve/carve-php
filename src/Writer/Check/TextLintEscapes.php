@@ -218,15 +218,12 @@ final class TextLintEscapes
     }
 
     /**
-     * With the exact parsed spelling, only punctuation in writable text can receive an escape.
+     * With the exact spelling of the tree, only punctuation in writable text can receive an escape.
      * Keep the document check for cross-node pairs, colon markers and extension slots.
      */
-    public function mayNeedRound(string $source, ?AstNode $original, NodeRead $reader): bool
+    public function textMayAsk(string $source, AstNode $original, NodeRead $reader): bool
     {
-        if (!$this->possible($source)) {
-            return false;
-        }
-        if ($original === null || $this->pairContext($source) || preg_match('%:::[^ \t\n]%', $source)) {
+        if ($this->pairContext($source) || preg_match('%:::[^ \t\n]%', $source)) {
             return true;
         }
         $pending = [$original];

@@ -372,6 +372,7 @@ final class CompareSession
      */
     private function parse(string $source, array $options, ?ReadbackScope $scope): Document
     {
+        $this->positionedReads++;
         if ($options === []) {
             $this->parseOptions ??= Options::from([], ['parse', 'resolve']);
 

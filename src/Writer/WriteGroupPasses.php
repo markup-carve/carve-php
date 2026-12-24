@@ -545,6 +545,8 @@ trait WriteGroupPasses
                 && $options === [] && $tree instanceof Document
                 && (new PlainReadbackProof())->proves($tree, $result->source)
             ) {
+                $this->readBackAs = [$tree, $result->source];
+
                 return true;
             }
 
