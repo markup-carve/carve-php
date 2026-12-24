@@ -24,6 +24,11 @@ final class InlineList
     private ?array $places = null;
 
     /**
+     * @var array<int, string> The type of the node that holds each of these texts.
+     */
+    private array $types = [];
+
+    /**
      * @param \MarkupCarve\Carve\Writer\Check\Node $owner
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param int $flags The spelling flags of the content of `$owner`.
@@ -72,16 +77,55 @@ final class InlineList
      */
     public function placeOf(Escape $escape): ?int
     {
-        if ($this->places === null) {
-            $this->places = [];
-            foreach (array_keys($this->nodes) as $at) {
-                foreach ($this->texts($at, $at + 1) as $text) {
-                    $this->places[spl_object_id($text)] = $at;
+        $this->places ??= $this->readPlaces();
+
+        return $this->places[spl_object_id($escape->node)] ?? null;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function readPlaces(): array
+    {
+        $places = [];
+        $pending = [];
+        foreach ($this->nodes as $at => $node) {
+            $pending[] = [$node, $this->owner->type, $at];
+        }
+        while (($item = array_pop($pending)) !== null) {
+            [$node, $type, $at] = $item;
+            if ($node->kind === NodeType::Text) {
+                $places[spl_object_id($node)] = $at;
+                $this->types[spl_object_id($node)] = $type;
+            }
+            foreach ($node->slotLists() as $children) {
+                foreach ($children as $child) {
+                    $pending[] = [$child, $node->type, $at];
                 }
             }
         }
 
-        return $this->places[spl_object_id($escape->node)] ?? null;
+        return $places;
+    }
+
+    /**
+     * Whether the text is a child of the list itself.
+     */
+    public function holds(Node $text): bool
+    {
+        $this->places ??= $this->readPlaces();
+
+        return ($this->nodes[$this->places[spl_object_id($text)] ?? -1] ?? null) === $text;
+    }
+
+    /**
+     * What a backslash at this place is for: the type of the node around the text, the character and the one behind it.
+     */
+    public function kindOf(Node $text, int $at): string
+    {
+        $this->places ??= $this->readPlaces();
+
+        return ($this->types[spl_object_id($text)] ?? '') . ' ' . substr($text->value ?? '', $at, 2);
     }
 
     /**
@@ -121,5 +165,20 @@ final class InlineList
         }
 
         return $texts;
+    }
+
+    /**
+     * The places of the escapes, sorted, to compare two sets of them.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
+     *
+     * @return list<string>
+     */
+    public function keys(array $escapes): array
+    {
+        $keys = array_map(static fn (Escape $escape): string => spl_object_id($escape->node) . '.' . $escape->at, array_values($escapes));
+        sort($keys);
+
+        return $keys;
     }
 }

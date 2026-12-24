@@ -8,6 +8,12 @@ namespace MarkupCarve\Carve\Writer\Check;
  * C2-W-088 (carve#8683): a kind rescue whose rounds move forward over a long list of inlines takes them at once, where
  * the parse of the candidate asks for exactly what the round behind them asks for.
  *
+ * @phpstan-type Jump array{
+ *     \MarkupCarve\Carve\Writer\Check\InlineTrack,
+ *     \MarkupCarve\Carve\Writer\Check\InlineStop,
+ *     list<\MarkupCarve\Carve\Writer\Check\Escape>,
+ * }
+ *
  * @internal
  */
 trait PassesStageBWalk
@@ -27,11 +33,17 @@ trait PassesStageBWalk
         foreach ($walks->next() as $track) {
             $windows = new InlineWindows($this->w, $track->list);
             $stop = $windows->last($track->place);
+            if ($this->w->exhausted()) {
+                return false;
+            }
             if ($stop === null || $stop->place - $track->place < InlineWalks::GAIN) {
                 continue;
             }
-            $stops[] = [$track->list, $stop];
-            array_push($escapes, ...$windows->escapes($track->place, $stop));
+            $foreseen = $windows->escapes($track->place);
+            $stops[] = [$track, $stop, array_merge(...$foreseen)];
+            foreach ($foreseen as $place => $there) {
+                array_push($escapes, ...($place < $stop->reach ? $there : []));
+            }
         }
         if ($stops === []) {
             return false;
@@ -53,22 +65,27 @@ trait PassesStageBWalk
     }
 
     /**
-     * Whether the failed parse asks first at the child of each stop, and there for exactly what the stop asks for.
+     * Whether the failed parse asks first at the child of each stop, and there for exactly what the
+     * stop asks for, and the walk treats the rest of its list alike.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param \MarkupCarve\Carve\Writer\Check\Check $failed
-     * @param list<array{\MarkupCarve\Carve\Writer\Check\InlineList, \MarkupCarve\Carve\Writer\Check\InlineStop}> $stops
+     * @param list<Jump> $stops
      */
     private function asksAt(array $group, Check $failed, array $stops): bool
     {
         $asked = $this->requestedEscapes($group, $failed);
-        foreach ($stops as [$list, $stop]) {
+        foreach ($stops as [$track, $stop, $foreseen]) {
+            $list = $track->list;
             $read = $failed->longLists[spl_object_id($list->owner)] ?? null;
             if ($list->firstPlace($asked) !== $stop->place || $read?->leavesNoneBefore($this->w, $stop->place) !== true) {
                 return false;
             }
             $here = array_filter($asked, static fn (Escape $escape): bool => $list->placeOf($escape) === $stop->place);
-            if (InlineStop::keys($here) !== InlineStop::keys($stop->asked)) {
+            if ($list->keys($here) !== $list->keys($stop->asked)) {
+                return false;
+            }
+            if (!$track->treatsAlike($this->w, $foreseen, [...$asked, ...$stop->ahead])) {
                 return false;
             }
         }

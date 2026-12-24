@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\Check\InlineList;
+use MarkupCarve\Carve\Writer\Check\InlineWindows;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -62,6 +63,16 @@ final class InlineWalk8683Test extends TestCase
     }
 
     /**
+     * The last window of a list ends at any distance from its end.
+     */
+    public function testNoLengthOfTheListEndsTheWalkEarly(): void
+    {
+        foreach (range(40, 56, 2) as $count) {
+            self::assertLessThanOrEqual(30, self::reads('label', 'uneven', $count)[0], "{$count} items");
+        }
+    }
+
+    /**
      * What the rounds never ask for stays bare: here the first braces, whose closers the rounds before the rescue took.
      */
     public function testAWalkLeavesTheBracesBareThatNoRoundAsksFor(): void
@@ -73,18 +84,54 @@ final class InlineWalk8683Test extends TestCase
     }
 
     /**
-     * A round can ask at a child far ahead, which no later round asks for again: the backslash of the bare `,}` below.
-     * A jump over the rounds before that one would lose it.
+     * @return iterable<string, array{string, int, int}>
      */
-    public function testAWalkEndsWhereTheOrderOfTheRoundsMatters(): void
+    public static function reaches(): iterable
     {
-        $items = preg_replace(
-            ['/y/', '/,/', '/[.]/'],
-            ['<b>\0 *}</b>', '<b>\0}</b>', '. '],
-            'y., ,,.y.y.y.,.,.,.y yy,.y.,.,., ,.y., ,,.y y, yy, , y.y ,,.y ,y., ,.yy y.,.,yy , y',
-        );
+        yield 'inside the window' => ['y., ,,.y.y.y.,.,.,.y yy,.y.,.,., ,.y., ,,.y y, yy, , y.y ,,.y ,y., ,.yy y.,.,yy , y', 5, 25];
 
-        self::assertStringContainsString('{*y \*}*} *\,}*{*y \*}*}. *,}* *,}*. ', self::source("<p>{$items}</p>"));
+        yield 'between two windows' => ['y.y.y.y.y.y.y.,.yy,,yyy.,y,,y,y.yy,,.y yy,', 10, 10];
+
+        yield 'behind the window' => ['y., ,,.y.y.y.,.,.,.y yy,.y.,.,., ,.y., ,,  . y.,,.  y., yy .,y ,y ,y.,.', 3, 21];
+    }
+
+    /**
+     * A round can ask at a child far ahead, which no later round asks for again: here a `,}` in a strong node. A jump
+     * over the rounds before that one would lose it.
+     */
+    #[DataProvider('reaches')]
+    public function testAWalkEndsWhereARoundReachesAhead(string $items, int $escaped, int $closers): void
+    {
+        $html = preg_replace(['/y/', '/,/', '/[.]/'], ['<b>\\0 *}</b>', '<b>\\0}</b>', '. '], $items);
+        $source = self::source("<p>{$html}</p>");
+
+        self::assertSame($escaped, substr_count($source, '\\,}'));
+        self::assertSame($closers, substr_count($source, ',}'));
+    }
+
+    /**
+     * An early round asks for a closer far ahead, whose opener then stays bare. No window sees that round reach there.
+     */
+    public function testAWalkOfSeveralKindsWithALooseCloserIsNotForeseen(): void
+    {
+        $html = str_replace(['a', 'b'], ['<i>y /}</i>', '{=x <i>/}</i>'], 'aa aa b aaba b baababa aaa bbbb ab bb ');
+        $source = self::source("<p>{$html}</p>");
+
+        self::assertSame(13, substr_count($source, '{=x'));
+        self::assertSame(12, substr_count($source, '\\{=x'));
+        self::assertStringContainsString('\\{=x {/\\/}/}{=x {/\\/}/} {/y', $source);
+    }
+
+    public function testNoWindowIsReadWhereTheBudgetIsSpent(): void
+    {
+        $nodes = array_map(static fn (int $i): Node => Node::text("{={$i} "), range(0, 39));
+        $list = new InlineList(Node::of(NodeType::Paragraph, $nodes), $nodes, 0);
+        $state = new WriterState(new TreeSpell());
+        $state->shared->limit = 1;
+        $state->shared->chars = 2;
+
+        self::assertNull((new InlineWindows($state, $list))->last(0));
+        self::assertSame(0, $state->compare->windowReads);
     }
 
     /**

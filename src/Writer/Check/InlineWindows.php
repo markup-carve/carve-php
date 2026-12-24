@@ -12,7 +12,8 @@ use MarkupCarve\Carve\Ast\NodeType;
  * the last round with a parse of the group.
  *
  * A round can also ask at children ahead of the first one, some of them behind the window. That is safe to leave to
- * their own rounds only where the order of the rounds changes nothing, which a second run of the window tests.
+ * their own rounds only where the order of the rounds changes nothing. A second run of the window tests that inside it,
+ * and `InlineTrack::treatsAlike` for the whole list.
  *
  * @internal
  */
@@ -55,7 +56,9 @@ final class InlineWindows
         $from = $place;
         do {
             $start = $this->start($from);
-            $end = min($start + self::WINDOW, $count);
+            $end = $start + self::WINDOW;
+            // A window that ends just before the end of the list reads the cut there as a fault.
+            $end = $count - $end < self::MARGIN ? $count : $end;
             $reach = $end === $count ? $count : $end - self::MARGIN;
             $held = $this->offsets($start, $end);
             $stop = $this->walk($start, $end, $reach, true);
@@ -79,16 +82,17 @@ final class InlineWindows
     }
 
     /**
-     * The escapes the rounds before `$stop` placed up to its child, from the child `$from` on.
+     * The escapes the rounds of the windows placed from the child `$from` on, by the child they stand in.
      *
-     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     * @return array<int, list<\MarkupCarve\Carve\Writer\Check\Escape>>
      */
-    public function escapes(int $from, InlineStop $stop): array
+    public function escapes(int $from): array
     {
         $escapes = [];
-        foreach ($this->list->texts($from, $stop->place + 1) as $text) {
+        foreach ($this->list->texts($from, count($this->list->nodes)) as $text) {
             foreach (array_diff($this->probe->escapesOf($text), $this->w->escapesOf($text)) as $at) {
-                $escapes[] = new Escape($text, $at);
+                $escape = new Escape($text, $at);
+                $escapes[$this->list->placeOf($escape) ?? $from][] = $escape;
             }
         }
 
@@ -131,7 +135,7 @@ final class InlineWindows
         if ($this->readsBack !== $readsBack || $stop === null || $ordered === null) {
             return false;
         }
-        if (!$readsBack && ($ordered->place !== $stop->place || !$ordered->asksLike($stop))) {
+        if (!$readsBack && ($ordered->place !== $stop->place || $this->list->keys($ordered->asked) !== $this->list->keys($stop->asked))) {
             return false;
         }
         $settled = $readsBack ? $this->offsets($start, $end) : $ordered->before;
@@ -159,7 +163,7 @@ final class InlineWindows
         $this->asksAhead = false;
         $group = [Node::of(NodeType::Paragraph, array_slice($this->list->nodes, $start, $end - $start))];
         $last = null;
-        for ($round = 0; $round < 4 * self::WINDOW; $round++) {
+        for ($round = 0; $round < 4 * self::WINDOW && !$this->w->exhausted(); $round++) {
             $asked = $this->asked($group);
             $place = $this->list->firstPlace($asked);
             if (
@@ -169,11 +173,12 @@ final class InlineWindows
                 break;
             }
             $here = array_values(array_filter($asked, fn (Escape $escape): bool => $this->list->placeOf($escape) === $place));
-            $last = new InlineStop($place, $here, $this->offsets($start, $end));
+            $ahead = array_values(array_filter($asked, fn (Escape $escape): bool => $this->list->placeOf($escape) !== $place));
+            $last = new InlineStop($place, $here, $this->offsets($start, $end), $ahead, max($reach, $place + 1));
             if ($place >= $reach) {
                 break;
             }
-            $this->asksAhead = $this->asksAhead || count($here) < count($asked);
+            $this->asksAhead = $this->asksAhead || $ahead !== [];
             $this->probe->roundState()->addEscapes($ahead ? $asked : $here);
         }
 
