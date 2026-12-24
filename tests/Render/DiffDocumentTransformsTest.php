@@ -6,12 +6,15 @@ namespace MarkupCarve\Carve\Test\Render;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -100,7 +103,9 @@ final class DiffDocumentTransformsTest extends TestCase
     /**
      * DR-044: the full render moves the note reference out of the link, so its targets come in another order.
      */
-    public function testANoteAndATermInAChangedLinkKeepTheirTargets(): void
+    #[TestWith(['', 'fn1'])]
+    #[TestWith(["= fn1\n\n", 'fn1-2'])]
+    public function testANoteAndATermInAChangedLinkKeepTheirTargets(string $heading, string $note): void
     {
         $rest = "](/v)\n\n[^1]: n" . self::GLOSSARY;
         $read = Opts::of(['extensions' => ['carve.glossary']]);
@@ -109,10 +114,10 @@ final class DiffDocumentTransformsTest extends TestCase
             'renderers' => ['carve.glossary' => 'standard', 'carve.term' => 'standard'],
         ]);
         self::assertStringContainsString(
-            'x<a id="fnref1" href="#fn1" role="doc-noteref"><sup>1</sup></a> <a href="#gloss-API" class="term">API</a>',
+            'x<a id="fnref1" href="#' . $note . '" role="doc-noteref"><sup>1</sup></a> <a href="#gloss-API" class="term">API</a>',
             Carve::renderDiff(
-                Carve::parse('[l x[^1] :term[API]' . $rest, $read),
-                Carve::parse('[l n x[^1] :term[API]' . $rest, $read),
+                Carve::parse($heading . '[l x[^1] :term[API]' . $rest, $read),
+                Carve::parse($heading . '[l n x[^1] :term[API]' . $rest, $read),
                 $options,
             ),
         );
@@ -140,6 +145,46 @@ final class DiffDocumentTransformsTest extends TestCase
         );
         $this->expectException(CarveRenderError::class);
         Carve::renderDiff($before, $after, new Options(extensions: [$failing], strictLosses: true));
+    }
+
+    public function testATransformThatFailsOnTheOldTreeIsALossToo(): void
+    {
+        $failing = self::transform(static fn (Document $view): Document => str_contains((string)json_encode($view), '"A"')
+            ? throw new RuntimeException('no') : $view);
+        $this->expectException(CarveRenderError::class);
+        Carve::renderDiff(Carve::parse("A\n"), Carve::parse("B\n"), new Options(extensions: [$failing], strictLosses: true));
+    }
+
+    /**
+     * A transform may read what the comparison of two trees leaves out.
+     */
+    public function testATransformThatReadsTheSourceLengthMakesAChange(): void
+    {
+        $length = self::transform(static fn (Document $view): Document => $view->withChildren(
+            Carve::parse((string)$view->srcByteLength)->children,
+        ));
+        self::assertSame(
+            '<p><del class="carve-diff">2</del><ins class="carve-diff">3</ins></p>',
+            Carve::renderDiff(Carve::parse("A\n"), Carve::parse("\nA\n"), new Options(extensions: [$length])),
+        );
+    }
+
+    /**
+     * The shift ran before the transform, so a heading the transform adds below level six is no loss of the shift.
+     */
+    public function testADeepHeadingATransformAddsIsNoLossOfTheShift(): void
+    {
+        $adding = self::transform(static fn (Document $view): Document => $view->withChildren(
+            [...$view->children, new Heading([new Text('Deep')], 7)],
+        ));
+        $options = new Options(extensions: [$adding], headingShift: 1, strictLosses: true);
+        $after = Carve::parse("B\n");
+        $deep = substr(Carve::render($after, $options), strlen('<p>B</p>'));
+        self::assertStringContainsString('Deep', $deep);
+        self::assertSame(
+            '<p><del class="carve-diff">A</del><ins class="carve-diff">B</ins></p>' . $deep,
+            Carve::renderDiff(Carve::parse("A\n"), $after, $options),
+        );
     }
 
     /**

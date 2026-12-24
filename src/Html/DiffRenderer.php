@@ -658,44 +658,22 @@ final class DiffRenderer
 
     private function reconcile(string $html, string $canonical): string
     {
-        $expected = self::identityValues($canonical);
-        $settled = self::settledNames($expected, self::identityValues($html));
+        $actual = self::identityValues($html);
+        $values = [];
+        foreach (self::identityValues($canonical) as $name => $expected) {
+            $values[$name] = (new LiveValues($expected))->over($actual[$name]);
+        }
         $seen = array_fill_keys(self::LIVE_NAMES, 0);
 
-        return self::mapLiveTags($html, static function (string $tag) use ($expected, $settled, &$seen): string {
-            return preg_replace_callback(self::LIVE_ATTRIBUTE, static function (array $match) use ($expected, $settled, &$seen): string {
+        return self::mapLiveTags($html, static function (string $tag) use ($values, &$seen): string {
+            return preg_replace_callback(self::LIVE_ATTRIBUTE, static function (array $match) use ($values, &$seen): string {
                 $name = strtolower($match[2]);
                 $index = $seen[$name]++;
-                if ($settled[$name]) {
-                    return $match[0];
-                }
                 $quote = str_contains($match[0], '="') ? '"' : (str_contains($match[0], "='") ? "'" : '');
 
-                return $match[1] . $match[2] . '=' . $quote . $expected[$name][$index] . $quote;
+                return $match[1] . $match[2] . '=' . $quote . $values[$name][$index] . $quote;
             }, $tag) ?? $tag;
         });
-    }
-
-    /**
-     * The names whose values stay: the two renders hold a different number of them, or the same ones in another order,
-     * as when the full render moves a note reference out of a link.
-     *
-     * @param array<string, list<string>> $expected
-     * @param array<string, list<string>> $actual
-     *
-     * @return array<string, bool>
-     */
-    private static function settledNames(array $expected, array $actual): array
-    {
-        $settled = [];
-        foreach ($expected as $name => $values) {
-            $found = $actual[$name] ?? [];
-            sort($values);
-            sort($found);
-            $settled[$name] = count($values) !== count($found) || $values === $found;
-        }
-
-        return $settled;
     }
 
     /**

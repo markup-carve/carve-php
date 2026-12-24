@@ -330,7 +330,7 @@ trait OutputOperations
         if (!$fragment) {
             HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
         }
-        [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true);
+        [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true, null, $fragment);
         if ($opts->strictLosses && $log->entries !== []) {
             throw new CarveRenderError();
         }

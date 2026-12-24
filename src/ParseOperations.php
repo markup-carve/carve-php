@@ -436,7 +436,8 @@ trait ParseOperations
     }
 
     /**
-     * C2-H-219: the view of a tree that `renderDiff` compares, after the registered document transforms.
+     * C2-H-219: the view of a tree that `renderDiff` compares, after the registered document transforms. Under
+     * `strictLosses` a failed transform of either tree refuses the diff.
      *
      * @param \MarkupCarve\Carve\Node $input
      * @param array<string, mixed> $options
@@ -445,7 +446,10 @@ trait ParseOperations
     {
         $opts = EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
 
-        return self::transformedView($input, self::registeredTransforms($opts->extensions), $opts);
+        $view = self::transformedView($input, self::registeredTransforms($opts->extensions), $opts);
+        self::withoutLosses(new RenderResult('', $view->failures), $opts);
+
+        return $view;
     }
 
     /**
