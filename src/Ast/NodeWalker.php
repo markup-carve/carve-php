@@ -78,7 +78,11 @@ final readonly class NodeWalker
     public function children(Node $node): array
     {
         $nodes = [];
+        $metadata = isset($node->metadata);
         foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $path) {
+            if (!$metadata && str_starts_with($path, 'metadata.')) {
+                continue;
+            }
             if ($path === 'slots.*' && ($node instanceof BlockExtension || $node instanceof InlineExtension)) {
                 foreach ($this->extensionSlotNodes($node, false) as $inside) {
                     $nodes[] = $inside;

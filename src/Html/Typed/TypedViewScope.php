@@ -48,6 +48,19 @@ final class TypedViewScope
         }
     }
 
+    /**
+     * This file, or the nearest one around it that has a link definition: both give every key the same definition.
+     */
+    public function linkScope(): self
+    {
+        $scope = $this;
+        while ($scope->links === [] && $scope->parent !== null) {
+            $scope = $scope->parent;
+        }
+
+        return $scope;
+    }
+
     public function link(string $key): ?LinkReferenceDefinition
     {
         for ($scope = $this; $scope !== null; $scope = $scope->parent) {

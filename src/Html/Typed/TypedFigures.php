@@ -144,6 +144,7 @@ final class TypedFigures
         $placed = $image->withAttrs($attrs)->withLang($image->lang ?? $node->lang)->withDir($image->dir ?? $node->dir);
         $this->inline->log->standIn($placed, $image);
         $this->inline->resolution->standIn($placed, $image);
+        $this->inline->files?->standIn($placed, $image);
         $kids = $node->children;
         foreach ($kids as $i => $kid) {
             if ($kid === $image) {

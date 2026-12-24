@@ -248,7 +248,7 @@ trait TypedInlineLeaves
         }
         $src = $this->destination($src, $node, 'src');
 
-        return '<img' . $this->imageAttributes($node, $src, $node->key === null ? null : $this->linkDefs[$node->key] ?? null)
+        return '<img' . $this->imageAttributes($node, $src, $this->definition($node))
             . ($this->o->xhtml ? ' />' : '>');
     }
 
