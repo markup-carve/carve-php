@@ -690,10 +690,18 @@ trait WriteUnspelledGroupChecks
     /**
      * The memo of the group passes of one write; it keeps passes only where `plain` holds (no layout, no extensions and
      * no authored source) and there is no verbatim layout.
+     *
+     * @param bool $plain
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope $scope
+     * @param array<string, mixed> $options
      */
-    private function groupPassMemo(bool $plain): GroupPassMemo
+    private function groupPassMemo(bool $plain, ReadbackScope $scope, array $options): GroupPassMemo
     {
-        return new GroupPassMemo($plain && $this->verbatimLayout === null, $this->coreSources !== null);
+        $plain = $plain && $this->verbatimLayout === null;
+        $round = $plain && $this->coreSources === null && !$this->noteRetry && !$this->legacyRecovery
+            ? $this->roundPasses?->in($scope, $options) : null;
+
+        return new GroupPassMemo($plain, $this->coreSources !== null, $round);
     }
 
     /**
@@ -704,7 +712,7 @@ trait WriteUnspelledGroupChecks
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param array{int, int, bool} $at The index of the group's first block, the length of its bare form and whether it
+     * @param array{int, string, bool} $at The index of the group's first block, its bare form and whether it
      *   is written first.
      * @param string|null $authored
      * @param array{int|null, int|null} $span
@@ -722,13 +730,48 @@ trait WriteUnspelledGroupChecks
         array $span,
         bool $recoverGroups,
     ): ?array {
-        [$index, $bytes, $lead] = $at;
+        [$index, $bare, $lead] = $at;
         $chars = $w->shared->chars;
         $rewritten = $w->shared->rewritten;
-        $key = $memo->key($group, $lead, $index, $bytes);
-        if ($memo->replay($key, $w, $group)) {
+        $key = $memo->key($group, $lead, $index, strlen($bare));
+        $roundKey = $recoverGroups ? null : $memo->round?->key($group, $lead, $index, $bare);
+        if ($memo->replay($key, $w, $group) || $memo->round?->replay($roundKey, $w)) {
             return null;
         }
+        $this->groupPassesRun++;
+        $lines = $this->runGroup($w, $document, $group, [$index, $lead], $authored, $span, $recoverGroups);
+        // `keepLocalGroup()` reads the place of a group with a loss, so that group is not kept.
+        if (!$recoverGroups || $w->lost === []) {
+            $memo->record($key, $w, $group, $chars, $rewritten);
+            $memo->round?->record($roundKey, $w, $chars, $rewritten);
+        }
+
+        return $lines;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param \MarkupCarve\Carve\Writer\Check\Node $document
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param array{int, bool} $at The index of the group's first block and whether it is written first.
+     * @param string|null $authored
+     * @param array{int|null, int|null} $span
+     * @param bool $recoverGroups
+     *
+     * @return list<string>|null
+     */
+    private function runGroup(
+        WriterState &$w,
+        CheckNode $document,
+        array $group,
+        array $at,
+        ?string $authored,
+        array $span,
+        bool $recoverGroups,
+    ): ?array {
+        [$index, $lead] = $at;
+        $chars = $w->shared->chars;
+        $rewritten = $w->shared->rewritten;
         $fresh = $this->noteRetry ? clone $w : $w;
         $w->passes()->writeGroup($document, $group, $lead);
         $typed = null;
@@ -765,10 +808,6 @@ trait WriteUnspelledGroupChecks
         if ($lines === null && !$restored) {
             $w->passes()->spellJoinedSigns($document, $group, $lead);
             $w->passes()->spellPendingNotes($document, $group, $lead);
-        }
-        // `keepLocalGroup()` reads the place of a group with a loss, so that group is not kept.
-        if (!$recoverGroups || $w->lost === []) {
-            $memo->record($key, $w, $group, $chars, $rewritten);
         }
 
         return $lines;

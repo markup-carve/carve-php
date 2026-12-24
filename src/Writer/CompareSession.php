@@ -31,6 +31,9 @@ final class CompareSession
 {
     use CompareSessionOpeners;
 
+    // The sources parsed with positions; tests hold their number.
+    public int $positionedReads = 0;
+
     /**
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
@@ -372,6 +375,7 @@ final class CompareSession
      */
     private function parse(string $source, array $options, ?ReadbackScope $scope): Document
     {
+        $this->positionedReads++;
         if ($options === []) {
             $this->parseOptions ??= Options::from([], ['parse', 'resolve']);
 
