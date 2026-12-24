@@ -110,11 +110,9 @@ final class TypedInlineRenderer
     public array $diffTitleIds = [];
 
     /**
-     * The first link definition of each key among the document's blocks (C2-B-085).
-     *
-     * @var array<string, \MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition>
+     * The link definitions of each file of the document.
      */
-    public array $linkDefs = [];
+    public ?TypedFileScopes $files = null;
 
     private ?VerseText $verseText = null;
 
@@ -443,7 +441,7 @@ final class TypedInlineRenderer
             if ($frozen !== null) {
                 return $frozen;
             }
-            if ($node->key !== null && !isset($this->linkDefs[$node->key])) {
+            if ($node->key !== null && $this->definition($node) === null) {
                 return $this->unresolved($node);
             }
         }
@@ -456,7 +454,7 @@ final class TypedInlineRenderer
             return Escape::text($this->profile->text($node, $this->plain, $this));
         }
         $href = $this->destination($href, $node, 'href');
-        $attributes = $this->linkAttributes($node, $href, $node->key === null ? null : $this->linkDefs[$node->key] ?? null);
+        $attributes = $this->linkAttributes($node, $href, $this->definition($node));
         // An exception ends the render, and the next render starts from fresh state, so no finally restores these.
         $this->linkDepth++;
         $this->linkCopy = $this->o->roundtrip ? $this->copyAround($node) : null;
@@ -471,6 +469,14 @@ final class TypedInlineRenderer
         $this->moved = '';
 
         return '<a' . $attributes . '>' . $inner . '</a>' . $moved;
+    }
+
+    /**
+     * The definition that a reference resolves to: the first file that defines the key decides (C2-N-054).
+     */
+    private function definition(Link|Image $node): ?LinkReferenceDefinition
+    {
+        return $node->key === null ? null : $this->files?->of($node)->link($node->key);
     }
 
     /**

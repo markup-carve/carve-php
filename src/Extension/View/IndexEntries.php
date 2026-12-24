@@ -18,10 +18,6 @@ final class IndexEntries
      */
     private array $entries = [];
 
-    public function __construct(public readonly IndexEntryCost $cost = new IndexEntryCost())
-    {
-    }
-
     public function isEmpty(): bool
     {
         return $this->entries === [];

@@ -185,6 +185,7 @@ final class TypedHtmlRenderer
     public function release(): void
     {
         $this->inline->document = null;
+        $this->inline->files = null;
         $this->inline->snippets = null;
         $this->inline->plain->useText = null;
     }
@@ -225,6 +226,7 @@ final class TypedHtmlRenderer
         $this->used = true;
         $this->inline->targets = $targets === null ? null : $this->targets[$targets] ??= $this->inline->xrefsOf($targets);
         $this->includesExpanded = $includes;
+        $this->inline->files = new TypedFileScopes($doc, $includes);
         $this->inline->spans->oneScope = !$includes;
         $this->snippetDefinitions = $snippets;
         $this->inline->snippetNodes = $snippets;

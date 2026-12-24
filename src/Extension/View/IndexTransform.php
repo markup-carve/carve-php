@@ -15,7 +15,6 @@ use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Link;
-use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
@@ -23,8 +22,11 @@ use MarkupCarve\Carve\Ast\Node\Superscript;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
+use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Extension\IndexTerms;
+use MarkupCarve\Carve\Html\Typed\TypedFileScopes;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
+use MarkupCarve\Carve\Html\Typed\TypedViewScope;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Slug;
 use function count;
@@ -36,7 +38,7 @@ use function strlen;
  *
  * @internal
  */
-final readonly class IndexTransform implements ScopedViewTransform, BuildsFallbacks
+final readonly class IndexTransform implements ScopedViewTransform, BuildsFallbacks, ReadsOptions
 {
     /**
      * @var int
@@ -52,15 +54,26 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
 
     private ViewEdit $edit;
 
-    public function __construct(private string $backrefLabel, CoreFallback $fallback = new CoreFallback())
-    {
+    private EngineOptions $options;
+
+    public function __construct(
+        private string $backrefLabel,
+        private CoreFallback $fallback = new CoreFallback(),
+        ?EngineOptions $options = null,
+    ) {
+        $this->options = $options ?? EngineOptions::from([]);
         $this->apparatus = new ViewApparatus($fallback);
         $this->edit = new ViewEdit();
     }
 
     public function withFallback(CoreFallback $fallback): self
     {
-        return new self($this->backrefLabel, $fallback);
+        return new self($this->backrefLabel, $fallback, $this->options);
+    }
+
+    public function withOptions(EngineOptions $options): self
+    {
+        return new self($this->backrefLabel, $this->fallback, $options);
     }
 
     public function transform(Document $view): Document
@@ -76,12 +89,13 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
             return $view;
         }
         $budget = new IndexBudget(max(self::BUDGET_BYTES, self::BUDGET_FACTOR * ($view->srcByteLength ?? 0)));
+        $files = new TypedFileScopes($view);
         $claimed = false;
-        $view = $this->apparatus->walk($view, function (Node $node) use ($entries, $budget, $typography, &$claimed): Node|false|null {
+        $claim = function (Node $node) use ($entries, $files, $budget, $typography, &$claimed): Node|false|null {
             if (!$node instanceof Directive || $node->kind !== DirectiveKind::Index) {
                 return null;
             }
-            $list = $this->indexList($entries, $budget, $typography);
+            $list = $budget->spent() ? null : $this->indexList($entries, $files->of($node)->referenceScope(), $budget, $typography);
             if ($list === null) {
                 return false;
             }
@@ -89,7 +103,8 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
             $body = $this->edit->copies([$node])[0]->withChildren([...$this->edit->copies($node->children), $list]);
 
             return $this->apparatus->claimDirective(IndexTerms::INDEX, $node, [$body]);
-        });
+        };
+        $view = $this->apparatus->walk($view, $claim);
 
         return $claimed ? $this->apparatus->declared($view, IndexTerms::INDEX) : $view;
     }
@@ -104,9 +119,6 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
         return $this->apparatus->walk($view, function (Node $node) use ($entries, $pool, $plain): Node|false|null {
             if ($node instanceof Footnote || $node instanceof InlineFootnote) {
                 return false;
-            }
-            if ($node instanceof LinkReferenceDefinition) {
-                $entries->cost->define($node);
             }
             if (!$node instanceof InlineExtension || $node->name !== IndexTerms::MARKER) {
                 return null;
@@ -132,12 +144,12 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
         return $this->apparatus->withoutIds($this->apparatus->coreInlines($term), InlineContent::class);
     }
 
-    private function indexList(IndexEntries $entries, IndexBudget $budget, ViewTypography $typography): ?ListNode
+    private function indexList(IndexEntries $entries, TypedViewScope $file, IndexBudget $budget, ViewTypography $typography): ?ListNode
     {
         $plain = $typography->plain();
         $items = [];
         foreach ($entries->sorted() as $entry) {
-            if (!$budget->spend(strlen($plain->of($entry->display)) + $entry->bytes($entries->cost) + 10)) {
+            if (!$budget->spend(strlen($plain->of($entry->display)) + $entry->bytes($file, $this->options) + 10)) {
                 break;
             }
             $items[] = new ListItem([new Paragraph($this->line($entry, $budget, $typography->written()))]);

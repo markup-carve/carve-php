@@ -10,33 +10,40 @@ use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\RawInline;
+use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\EngineOptions;
+use MarkupCarve\Carve\Html\AttributeText;
 use MarkupCarve\Carve\Html\AttrValuePolicy;
 use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Html\Typed\TypedPlainText;
+use MarkupCarve\Carve\Html\Typed\TypedViewScope;
+use MarkupCarve\Carve\Html\UrlPolicy;
 use function is_string;
 use function strlen;
 
 /**
- * What an index entry writes beside its text, which each index that shows it repeats (C2-X-052).
+ * What an index entry writes beside its text, which each index that shows it repeats.
  *
  * @internal
  */
 final class IndexEntryCost
 {
     /**
-     * The first link definition of each key.
-     *
-     * @var array<string, \MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition>
+     * @param \MarkupCarve\Carve\Html\Typed\TypedViewScope $file The definitions of the file that the index stands in.
+     * @param \MarkupCarve\Carve\EngineOptions $options The options of the render that writes the index.
      */
-    private array $definitions = [];
-
-    public function define(LinkReferenceDefinition $definition): void
+    public function __construct(private readonly TypedViewScope $file, private readonly EngineOptions $options)
     {
-        $this->definitions[$definition->key] ??= $definition;
     }
 
     /**
@@ -53,12 +60,14 @@ final class IndexEntryCost
         }
         while ($pending !== []) {
             [$node, $inLink] = array_pop($pending);
-            $anchor = ($node instanceof Link || $node instanceof Autolink || $node instanceof Xref) && $node->href !== null;
+            $target = $this->target($node);
+            $anchor = !$node instanceof Image && $target?->url !== null;
             // C2-H-081: a link inside link text writes no element. An unresolved reference is written there too.
             if (!$inLink || !$anchor) {
-                $bytes += $this->ofNode($node);
+                $bytes += $this->ofNode($node, $target) + $this->silent($node);
             }
-            $below = $inLink || ($node instanceof Link && $node->href !== null);
+            // A note stands outside the link that its mark is in.
+            $below = !$node instanceof InlineFootnote && ($inLink || ($node instanceof Link && $anchor));
             foreach ((new NodeWalker($node))->children($node) as $child) {
                 $pending[] = [$child, $below];
             }
@@ -67,17 +76,56 @@ final class IndexEntryCost
         return $bytes;
     }
 
-    private function ofNode(Node $node): int
+    /**
+     * What a link, an image or a cross-reference resolves to in the file of the index.
+     */
+    private function target(Node $node): ?IndexTarget
     {
-        if ($this->isUnresolved($node)) {
+        if ($node instanceof Autolink || $node instanceof Xref) {
+            return new IndexTarget($node->href);
+        }
+        if (!$node instanceof Link && !$node instanceof Image) {
+            return null;
+        }
+        $url = $node instanceof Link ? $node->href : $node->src;
+        if ($node->key === null) {
+            return new IndexTarget($url, $node->tooltip);
+        }
+        $definition = $this->file->link($node->key);
+        if ($definition !== null) {
+            return new IndexTarget($definition->href, $definition->tooltip, $definition);
+        }
+
+        // Without a definition only a heading resolves it (C2-H-083), and a heading belongs to every file.
+        return new IndexTarget($url !== null && str_starts_with($url, '#') ? $url : null);
+    }
+
+    /**
+     * The bytes of what a node writes that gives no plain text.
+     */
+    private function silent(Node $node): int
+    {
+        return match (true) {
+            $node instanceof RawInline && $node->format === 'html'
+                => strlen($this->options->rawHtml ? $node->value : Escape::text($node->value)),
+            $node instanceof InlineFootnote => strlen(Escape::text((new TypedPlainText(false, null))->of($node->children))),
+            $node instanceof Symbol => strlen($this->options->symbols[$node->name] ?? $node->name),
+            default => 0,
+        };
+    }
+
+    private function ofNode(Node $node, ?IndexTarget $target): int
+    {
+        $undefined = $node instanceof FootnoteRef && $this->file->footnote($node->key) === null;
+        if ($undefined || ($target !== null && $target->url === null)) {
             return $this->literal($node);
         }
-        $bytes = 0;
-        $definition = $this->definition($node);
+        $definition = $target?->definition;
+        $bytes = $this->carriers($node, $definition);
         $lists = [$node instanceof Attributed ? $node->attributes() : null, $definition?->attrs];
-        $written = $this->fields($node, $definition);
+        $written = $this->fields($node, $target);
         foreach ($written as $name => $value) {
-            $bytes += strlen($name) + strlen(Escape::attr($value)) + 4;
+            $bytes += $this->pair($name, $value);
         }
         // Counted with the text of the entry, or as derived text.
         if ($node instanceof Image && $node->alt !== null) {
@@ -114,7 +162,7 @@ final class IndexEntryCost
                 continue;
             }
             $written[$name] = $value;
-            $bytes += strlen($key) + strlen(Escape::attr($policy->blanksValue($name, $value) ? '' : $value)) + 4;
+            $bytes += $this->pair($key, $policy->blanksValue($name, $value, $this->options) ? '' : $value);
         }
 
         return $bytes;
@@ -125,42 +173,63 @@ final class IndexEntryCost
      *
      * @return array<string, string>
      */
-    private function fields(Node $node, ?LinkReferenceDefinition $definition): array
+    private function fields(Node $node, ?IndexTarget $target): array
     {
         $fields = get_object_vars($node);
         // C2-I-029: the shorthand `{:xx}` is a field of the node.
-        $lang = $fields['lang'] ?? ($this->namesLanguage($node) ? null : $definition?->lang);
+        $lang = $fields['lang'] ?? ($this->namesLanguage($node) ? null : $target?->definition?->lang);
         $dir = $fields['dir'] ?? null;
         $written = ['lang' => is_string($lang) ? $lang : null, 'dir' => $dir instanceof Dir ? $dir->value : null];
-        if ($node instanceof Link || $node instanceof Autolink || $node instanceof Xref) {
-            $written['href'] = $this->destination('href', $node->href);
-        }
-        if ($node instanceof Image) {
-            $written['src'] = $this->destination('src', $node->src);
-        }
-        if (($node instanceof Link && $node->href !== null) || ($node instanceof Image && $node->src !== null)) {
-            $written['title'] = $node->tooltip;
+        if ($target?->url !== null) {
+            // C2-H-082: a denied destination is written empty.
+            $written[$node instanceof Image ? 'src' : 'href'] = UrlPolicy::passes($target->url, $this->options) ? $target->url : '';
+            $written['title'] = $target->tooltip;
         }
 
         return array_filter($written, static fn (?string $value): bool => $value !== null);
     }
 
     /**
-     * C2-H-082: a denied destination is written empty.
+     * What `roundtrip` adds to a reference (C2-H-139, C2-H-224).
      */
-    private function destination(string $name, ?string $value): ?string
+    private function carriers(Node $node, ?LinkReferenceDefinition $definition): int
     {
-        return $value !== null && (new AttrValuePolicy())->blanksValue($name, $value) ? '' : $value;
+        if (!$this->options->roundtrip) {
+            return 0;
+        }
+        if ($node instanceof FootnoteRef) {
+            return $this->pair('data-carve-footnote-label', $node->key);
+        }
+        if ((!$node instanceof Link && !$node instanceof Image) || $node->key === null) {
+            return 0;
+        }
+        $merged = $definition === null ? '' : $this->block($definition->attrs, $definition->lang);
+
+        $form = match ($node->refForm) {
+            RefForm::Collapsed => strlen(' data-carve-ref-collapsed'),
+            RefForm::Shortcut => strlen(' data-carve-ref-shortcut'),
+            default => 0,
+        };
+
+        return $this->pair('data-carve-ref', $node->key) + $form + ($merged === '' ? 0 : $this->pair('data-carve-ref-attrs', $merged));
     }
 
     /**
-     * The definition of a resolved reference, whose attributes the element takes too (C2-I-085).
+     * Attributes and a language as one attribute block (C2-H-139).
      */
-    private function definition(Node $node): ?LinkReferenceDefinition
+    private function block(?Attributes $attributes, ?string $lang): string
     {
-        $resolved = ($node instanceof Link && $node->href !== null) || ($node instanceof Image && $node->src !== null);
+        $attrs = new Attrs();
+        $attrs->id = $attributes?->id;
+        $attrs->classes = $attributes->classes ?? [];
+        $attrs->pairs = $attributes->keyValues ?? [];
 
-        return $resolved && $node->key !== null ? $this->definitions[$node->key] ?? null : null;
+        return AttributeText::of($attrs, $lang);
+    }
+
+    private function pair(string $name, string $value): int
+    {
+        return strlen($name) + strlen(Escape::attr($value)) + 4;
     }
 
     /**
@@ -177,12 +246,6 @@ final class IndexEntryCost
         return false;
     }
 
-    private function isUnresolved(Node $node): bool
-    {
-        return (($node instanceof Link || $node instanceof Xref) && $node->href === null)
-            || ($node instanceof Image && $node->src === null);
-    }
-
     /**
      * C2-H-085, C2-H-086: an unresolved reference writes its attribute block as text, and its key unless it is collapsed.
      */
@@ -190,14 +253,9 @@ final class IndexEntryCost
     {
         $attrs = $node instanceof Attributed ? $node->attributes() : null;
         $lang = get_object_vars($node)['lang'] ?? null;
-        $bytes = (is_string($lang) ? strlen($lang) : 0) + 4;
-        foreach ($attrs->classes ?? [] as $class) {
-            $bytes += strlen(Escape::text($class)) + 2;
-        }
-        foreach ($attrs->keyValues ?? [] as [$key, $value]) {
-            $bytes += strlen($key) + strlen(Escape::text($value)) + 4;
-        }
-        $isFull = $node instanceof Xref || (($node instanceof Link || $node instanceof Image) && $node->refForm === RefForm::Full);
+        $bytes = strlen(Escape::text($this->block($attrs, is_string($lang) ? $lang : null))) + 4;
+        $isFull = $node instanceof Xref || $node instanceof FootnoteRef
+            || (($node instanceof Link || $node instanceof Image) && $node->refForm === RefForm::Full);
 
         return $bytes + ($isFull ? strlen(Escape::text($node->key ?? '')) : 0);
     }
