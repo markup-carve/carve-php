@@ -1,0 +1,50 @@
+name: coverage
+
+on:
+  schedule:
+    - cron: '35 1 * * *'
+  workflow_dispatch:
+  # A change of the measuring itself is tried on its pull request, without an upload.
+  pull_request:
+    paths: ['.github/workflows/coverage.yml', 'scripts/ci-test-shard.php']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: pcov
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress
+      # CI gates the tests; a timing test may fail here because pcov slows it down.
+      - name: Run tests with coverage
+        run: |
+          for shard in 0 1 2 3; do
+            php scripts/ci-test-shard.php "$shard" 4 "coverage-$shard.xml" > "coverage-$shard.log" 2>&1 &
+          done
+          wait
+          tail -n 25 coverage-?.log
+          for shard in 0 1 2 3; do test -s "coverage-$shard.xml"; done
+      - name: Upload to Codecov
+        if: github.event_name != 'pull_request'
+        uses: codecov/codecov-action@v7
+        with:
+          use_oidc: true
+          files: coverage-0.xml,coverage-1.xml,coverage-2.xml,coverage-3.xml
+          disable_search: true
+          fail_ci_if_error: true
