@@ -6,6 +6,29 @@ use MarkupCarve\Carve\Test\PublicApi\TypeRatchet;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
+/**
+ * @throws \RuntimeException
+ *
+ * @return array<string, array<string, int>>
+ */
+function countsOfCommit(string $root, string $commit): array
+{
+    $directory = sys_get_temp_dir() . '/type-ratchet-' . bin2hex(random_bytes(6));
+    mkdir($directory);
+    $command = sprintf(
+        'git -C %s archive %s src | tar -x -C %s',
+        escapeshellarg($root),
+        escapeshellarg($commit),
+        escapeshellarg($directory),
+    );
+    exec('bash -o pipefail -c ' . escapeshellarg($command), $output, $status);
+    if ($status !== 0) {
+        throw new RuntimeException("Could not read src of $commit");
+    }
+
+    return (new TypeRatchet())->count($directory . '/src');
+}
+
 $root = dirname(__DIR__);
 $baselinePath = $root . '/tests/PublicApi/type-ratchet-baseline.json';
 $ratchet = new TypeRatchet();
@@ -36,14 +59,40 @@ if ($baseline === null) {
     fwrite(STDERR, "Type ratchet baseline is missing\n");
     exit(1);
 }
+$baseRef = (string)getenv('TYPE_RATCHET_BASE_REF');
+$baseCounts = null;
 if ($counts !== $baseline) {
-    fwrite(STDERR, "Type ratchet differs from baseline; lower it with --write-baseline after reducing debt\n");
-    fwrite(STDERR, 'observed: ' . $ratchet->renderCounts($counts));
-    fwrite(STDERR, 'baseline: ' . $ratchet->renderCounts($baseline));
-    exit(1);
+    // A difference that the base has too came with other merges: a pull request does not fail for it.
+    $baseCounts = $baseRef === '' ? null : countsOfCommit($root, $baseRef);
+    $warnOnly = getenv('TYPE_RATCHET_WARN') === '1';
+    $failed = false;
+    foreach ($counts as $scope => $metrics) {
+        foreach ($metrics as $metric => $count) {
+            $expected = $baseline[$scope][$metric] ?? null;
+            if ($count === $expected) {
+                continue;
+            }
+            $inherited = $baseCounts !== null && $count === ($baseCounts[$scope][$metric] ?? null);
+            $failed = $failed || (!$warnOnly && !$inherited);
+            fwrite(STDERR, sprintf(
+                "::%s::Type ratchet: %s.%s is %d, the baseline has %s%s\n",
+                $warnOnly || $inherited ? 'warning' : 'error',
+                $scope,
+                $metric,
+                $count,
+                $expected ?? 'no value',
+                $inherited ? ', like the base' : '',
+            ));
+        }
+    }
+    if ($failed) {
+        fwrite(STDERR, "Lower the baseline with --write-baseline after reducing debt\n");
+        fwrite(STDERR, 'observed: ' . $ratchet->renderCounts($counts));
+        fwrite(STDERR, 'baseline: ' . $ratchet->renderCounts($baseline));
+        exit(1);
+    }
 }
-$baseRef = getenv('TYPE_RATCHET_BASE_REF');
-if (is_string($baseRef) && $baseRef !== '') {
+if ($baseRef !== '') {
     $baseItems = [
         'tests/PublicApi/type-ratchet-baseline.json' => (string)file_get_contents($baselinePath),
         'tests/PublicApi/phpstan-max-baseline.neon' => $currentPhpstanBaseline,
@@ -83,8 +132,9 @@ if (is_string($baseRef) && $baseRef !== '') {
                 if (!isset($previous[$scope][$metric])) {
                     continue;
                 }
-                if ($count > $previous[$scope][$metric] + ($allowed["$scope.$metric"] ?? 0)) {
-                    fwrite(STDERR, "$scope.$metric baseline rose from {$previous[$scope][$metric]} to $count\n");
+                $before = max($previous[$scope][$metric], $baseCounts[$scope][$metric] ?? 0);
+                if ($count > $before + ($allowed["$scope.$metric"] ?? 0)) {
+                    fwrite(STDERR, "$scope.$metric baseline rose from $before to $count\n");
                     exit(1);
                 }
             }
