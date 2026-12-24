@@ -21,13 +21,7 @@ final class AuthoredPipeEscape7658Test extends TestCase
     public static function restored(): array
     {
         return [
-            'quote' => ["> `\n> >`*[\n|*[^\n{]|", "> `\n> >`*[\n> |*[^\n> {]|\n"],
-            'paragraph' => ["`\n>`*[\n|*[^\n{]|", "`\n>`*[\n|*[^\n{]|\n"],
             'arrow after the pipe line' => ["| a\n\\---->\n", "| a\n\\---->\n"],
-            'text of a full reference' => [
-                "[x\n| abc][ k]\n`\n>`*[\n|*[^\n{]|\n\n[k]: /u\n",
-                "[x\n| abc][ k]\n`\n>`*[\n|*[^\n{]|\n\n[k]: /u\n",
-            ],
             'heading' => ["= x\n  | \\---->\n", "= x\n  | \\---->\n"],
             'list item' => ["- ^ \\---->\n| a", "- ^ \\---->\n  | a\n"],
             'task item' => ["- [x] | a\n  ^ \\---->", "- [x] | a\n  ^ \\---->\n"],
@@ -56,6 +50,14 @@ final class AuthoredPipeEscape7658Test extends TestCase
             'line of a line block' => ["::: |\n| a\n:::\n", "::: |\n\\| a\n:::\n"],
             'line beside a restored one' => ["::: |\n| \\---->\n| b\n:::\n", "::: |\n| \\---->\n\\| b\n:::\n"],
             'caption' => ["| a |\n^ x\n  | b\n", "| a |\n^ x\n  \\| b\n"],
+            // carve#8606: the line stands below a span with a line feed.
+            'below a code span' => ["`\n>`*[\n|*[^\n{]|", "`\n>`*[\n\\|*[^{]|\n"],
+            'below a code span in a quote' => ["> `\n> >`*[\n|*[^\n{]|", "> `\n> >`*[\n> \\|*[^{]|\n"],
+            'below a math span' => ['$' . "`\nx`*[\n|*[^\n{]|", '$' . "`\nx`*[\n\\|*[^{]|\n"],
+            'below a full reference' => [
+                "[x\n| abc][ k]\n`\n>`*[\n|*[^\n{]|\n\n[k]: /u\n",
+                "[x\n| abc][ k]\n`\n>`*[\n\\|*[^{]|\n\n[k]: /u\n",
+            ],
         ];
     }
 

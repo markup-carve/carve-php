@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -152,7 +153,8 @@ final class OmittedNodes
 
     /**
      * C2-A-040: the empty texts of a run that holds other text, which are no loss, since they are read back as part of it.
-     * One that stands alone is a loss, which the write reports, as it does for one with `metadata`.
+     * One that stands alone is a loss, which the write reports, as it does for one with `metadata`. The text at the edge
+     * of small caps joins the run (C2-A-175).
      *
      * @param array<DecodedValue> $nodes
      *
@@ -164,18 +166,40 @@ final class OmittedNodes
         $run = [];
         $holdsText = false;
         foreach ([...$nodes, null] as $at => $node) {
-            if (!$node instanceof Text) {
-                $joined += $holdsText ? $run : [];
-                $run = [];
-                $holdsText = false;
-            } elseif ($node->value !== '') {
-                $holdsText = true;
-            } elseif ($node->metadata === null) {
-                $run[$at] = true;
+            if ($node instanceof Text) {
+                $holdsText = $holdsText || $node->value !== '';
+                if ($node->value === '' && $node->metadata === null) {
+                    $run[$at] = true;
+                }
+
+                continue;
             }
+            $caps = $node instanceof SmallCaps ? $this->read->childList($node) : [];
+            $joined += $holdsText || $this->startsWithText($caps) ? $run : [];
+            $run = [];
+            $holdsText = $this->startsWithText(array_reverse($caps));
         }
 
         return $joined;
+    }
+
+    /**
+     * Whether the first node that is written as something is text. Small caps are written as their content (C2-A-175).
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function startsWithText(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if (!$node instanceof Text) {
+                return $node instanceof SmallCaps && $this->startsWithText($this->read->childList($node));
+            }
+            if ($node->value !== '') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
