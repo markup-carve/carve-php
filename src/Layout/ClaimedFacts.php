@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Layout;
 
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -33,57 +34,89 @@ final readonly class ClaimedFacts
         if (!$this->facts->hasUnplaced()) {
             return;
         }
-        $copies = array_filter($this->unplaced($claimed), fn (Node $node): bool => !$this->facts->isUnplaced($node));
+        $before = $this->unplaced($parsed);
+        $after = $this->unplaced($claimed);
+        $copies = array_diff_key($after, $before);
         if ($copies === []) {
             return;
         }
-        $originals = array_filter($this->unplaced($parsed), $this->facts->isUnplaced(...));
+        $originals = array_filter($before, $this->facts->isUnplaced(...));
         $marks = [];
         $walker = new NodeWalker($parsed);
         foreach ($originals as $original) {
-            foreach ($this->marks($original, $walker) as $mark) {
-                $marks[$mark] = $original;
+            foreach ($this->marks($original, $walker) as $votes) {
+                $marks += array_fill_keys($votes, $original);
             }
         }
         $lost = [];
         $walker = new NodeWalker($claimed);
         foreach ($copies as $copy) {
-            $original = $this->marked($this->marks($copy, $walker), $marks);
+            $votes = array_map(fn (array $part): ?Node => $this->most(
+                array_map(static fn (string $mark): ?Node => $marks[$mark] ?? null, $part),
+            ), $this->marks($copy, $walker));
+            $original = $this->most($votes);
             if ($original !== null) {
-                $this->facts->replaced($original, $copy);
+                $this->hand($original, $copy);
             } else {
                 $lost[] = $copy;
             }
         }
-        $texts = $lost === [] ? [] : $this->byText($originals);
+        // The row of a CSV table has no position and no facts. One the claim left alone is no original of a copy.
+        $texts = $lost === [] ? [] : $this->byText($originals + array_diff_key($before, $after));
         foreach ($this->byText($lost) as $text => $nodes) {
             // The children and the fallback of an extension may hold a copy each.
             if (count($texts[$text] ?? []) !== 1) {
                 continue;
             }
             foreach ($nodes as $node) {
-                $this->facts->replaced($texts[$text][0], $node);
+                $this->hand($texts[$text][0], $node);
             }
         }
     }
 
     /**
-     * The original that holds the most of the marks of a copy, the first of equals.
-     *
-     * @param list<string> $marks
-     * @param array<string, \MarkupCarve\Carve\Ast\Node> $originals By mark.
+     * A wrap names a child of its paragraph, so it stays where the copy has that child in the same place.
      */
-    private function marked(array $marks, array $originals): ?Node
+    private function hand(Node $original, Node $copy): void
+    {
+        $this->facts->replaced($original, $copy);
+        if ($original instanceof CellParagraph && $copy instanceof CellParagraph) {
+            $kept = [];
+            foreach ($copy->children as $at => $child) {
+                $kept[$at] = $this->same($original->children[$at] ?? null, $child);
+            }
+            $this->facts->keepWraps($copy, array_filter($kept));
+        }
+    }
+
+    private function same(?InlineContent $original, InlineContent $copy): bool
+    {
+        if ($original === $copy || $original === null) {
+            return $original !== null;
+        }
+        if ($original instanceof Text && $copy instanceof Text) {
+            return $original->value === $copy->value;
+        }
+        $from = $original->pos ?? null;
+        $to = $copy->pos ?? null;
+
+        return $from instanceof Position && $to instanceof Position
+            && $from->startOffset === $to->startOffset && $from->file === $to->file;
+    }
+
+    /**
+     * The node most of the votes are for, the first of equals.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\Node|null> $votes
+     */
+    private function most(array $votes): ?Node
     {
         $found = [];
         $counts = [];
-        foreach ($marks as $mark) {
-            $original = $originals[$mark] ?? null;
-            if ($original !== null) {
-                $id = spl_object_id($original);
-                $found[$id] = $original;
-                $counts[$id] = ($counts[$id] ?? 0) + 1;
-            }
+        foreach (array_filter($votes) as $node) {
+            $id = spl_object_id($node);
+            $found[$id] = $node;
+            $counts[$id] = ($counts[$id] ?? 0) + 1;
         }
         $id = $counts === [] ? null : array_search(max($counts), $counts, true);
 
@@ -107,32 +140,37 @@ final readonly class ClaimedFacts
     }
 
     /**
-     * The kind of a node with the highest positions and the texts below it.
+     * The kind of a node with the highest positions and the texts below it, by the cell of a row or the inline of a cell.
      *
-     * @return list<string>
+     * @return list<list<string>>
      */
     private function marks(Node $node, NodeWalker $walker): array
     {
         $kind = $node->type()->value;
         $marks = [];
-        $pending = $walker->children($node);
-        while ($pending !== []) {
-            $inside = array_pop($pending);
-            $pos = $inside->pos ?? null;
-            if ($pos instanceof Position) {
-                $marks[] = $kind . ':' . ($pos->file ?? '') . ':' . $pos->startOffset;
-            } elseif ($inside instanceof Text) {
-                $marks[] = $kind . '#' . spl_object_id($inside);
-            } else {
-                array_push($pending, ...$walker->children($inside));
+        $parts = $walker->children($node instanceof TableCell ? $node->children[0] ?? $node : $node);
+        foreach ($parts as $part) {
+            $found = [];
+            $pending = [$part];
+            while ($pending !== []) {
+                $inside = array_pop($pending);
+                $pos = $inside->pos ?? null;
+                if ($pos instanceof Position) {
+                    $found[] = $kind . ':' . ($pos->file ?? '') . ':' . $pos->startOffset;
+                } elseif ($inside instanceof Text) {
+                    $found[] = $kind . '#' . spl_object_id($inside);
+                } else {
+                    array_push($pending, ...$walker->children($inside));
+                }
             }
+            $marks[] = $found;
         }
 
-        return array_reverse($marks);
+        return $marks;
     }
 
     /**
-     * The nodes that hold text, by their kind and the texts below them.
+     * The nodes that hold text, by their kind and the texts below them. The cells of a row count in any order.
      *
      * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      *
@@ -142,17 +180,25 @@ final readonly class ClaimedFacts
     {
         $byText = [];
         foreach ($nodes as $node) {
-            $texts = [];
-            foreach ((new NodeWalker($node))->walk() as $inside) {
-                if ($inside instanceof Text) {
-                    $texts[] = $inside->value;
-                }
-            }
-            if ($texts !== []) {
-                $byText[$node->type()->value . "\0" . implode("\0", $texts)][] = $node;
+            $parts = array_map($this->text(...), $node instanceof TableRow ? $node->children : [$node]);
+            if (implode('', $parts) !== '') {
+                sort($parts, SORT_STRING);
+                $byText[$node->type()->value . "\0" . implode("\1", $parts)][] = $node;
             }
         }
 
         return $byText;
+    }
+
+    private function text(Node $node): string
+    {
+        $text = '';
+        foreach ((new NodeWalker($node))->walk() as $inside) {
+            if ($inside instanceof Text) {
+                $text .= $inside->value . "\0";
+            }
+        }
+
+        return $text;
     }
 }

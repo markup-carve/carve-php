@@ -86,6 +86,62 @@ final class ClaimedJoinedRowLayoutTest extends TestCase
     }
 
     /**
+     * The row of a CSV table has no position either, and no entry.
+     */
+    public function testARowOfACsvTableTakesNoEntryOfARowWithItsText(): void
+    {
+        $plain = "|a|x|\n+b|y|\n\n{table}\n```csv\na b,x y\n```\n";
+        $claimed = $plain . "\n:spoiler[z]\n";
+        self::assertSame([[0, 11, 1]], self::rows($plain, new Options()));
+        self::assertSame([[0, 11, 1]], self::rows($claimed, new Options(extensions: [Name::Spoiler])));
+    }
+
+    /**
+     * A cell counts once for its row, however many inlines it has.
+     */
+    public function testAForeignCellWithManyInlinesDoesNotTakeOverItsRow(): void
+    {
+        $taken = null;
+        $mixed = self::changed(self::inRows(static function (array $cells) use (&$taken): array {
+            [$cells[2], $taken] = [$taken ?? $cells[2], $cells[2]];
+
+            return $cells;
+        }));
+        $source = "::: item\n\n|a|x|z *a* q *r*|\n+ | |y|\n|b|c|d|\n+ | |e|\n+ | |f|\n:::\n";
+        self::assertSame([[10, 35, 1], [36, 59, 2]], self::rows($source, new Options(extensions: [$mixed])));
+    }
+
+    /**
+     * A wrap names a child of the paragraph, which is another one once a claim takes the first away.
+     */
+    public function testACellThatLostAnInlineHasNoWrapOfAnother(): void
+    {
+        foreach ([false, true] as $copy) {
+            $cut = self::changed(self::inRows(static function (array $cells) use ($copy): array {
+                $paragraph = $cells[0]->children[0];
+                $cell = $cells[0]->withChildren([$paragraph->withChildren(array_slice($paragraph->children, 1))]);
+
+                return [$copy ? (new DistinctNodes())->copy($cell) : $cell];
+            }));
+            $entries = self::entries("::: item\n\n|`c` a|\n+b|\n:::\n", new Options(extensions: [$cut]));
+            self::assertStringNotContainsString('children\/1"', $entries);
+        }
+    }
+
+    public function testACopiedRowWithSwappedCellsKeepsItsEntry(): void
+    {
+        $turned = self::changed(static function (Table $table): Node {
+            $table = (new DistinctNodes())->copy($table);
+            self::assertInstanceOf(Table::class, $table);
+
+            return self::inRows(array_reverse(...))($table);
+        });
+        $options = new Options(extensions: [$turned]);
+        self::assertSame([[10, 21, 1]], self::rows("::: item\n\n|a|x|\n+b|y|\n:::\n", $options));
+        self::assertSame([], self::rows("::: item\n\n|a|x|\n+b|y|\n|x|a|\n+y|b|\n:::\n", $options));
+    }
+
+    /**
      * @param \Closure(array<\MarkupCarve\Carve\Ast\Node\TableCell>): array<\MarkupCarve\Carve\Ast\Node\TableCell> $change
      *
      * @return \Closure(\MarkupCarve\Carve\Ast\Node\Table): \MarkupCarve\Carve\Ast\Node
