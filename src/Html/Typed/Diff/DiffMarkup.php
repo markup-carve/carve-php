@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed\Diff;
 
 use Closure;
+use MarkupCarve\Carve\Html\LiveValues;
 
 /**
  * The HTML side of a diff (C2-H-220 to C2-H-222): diff markers, inert old regions, element slots, text runs and the
@@ -265,22 +266,22 @@ final readonly class DiffMarkup
      */
     public function reconcile(string $html, string $canonical): string
     {
-        $expected = $this->identityValues($canonical);
         $actual = $this->identityValues($html);
+        $values = [];
+        foreach ($this->identityValues($canonical) as $name => $expected) {
+            $values[$name] = (new LiveValues($expected))->over($actual[$name]);
+        }
         $seen = array_fill_keys(self::LIVE_NAMES, 0);
 
-        $attribute = static function (string $attribute) use ($expected, $actual, &$seen): string {
+        $attribute = static function (string $attribute) use ($values, &$seen): string {
             if (!preg_match(self::LIVE_ATTRIBUTE, $attribute, $match)) {
                 return $attribute;
             }
             $name = strtolower($match[2]);
             $index = $seen[$name]++;
-            if (count($expected[$name]) !== count($actual[$name])) {
-                return $attribute;
-            }
             $quote = str_contains($attribute, '="') ? '"' : (str_contains($attribute, "='") ? "'" : '');
 
-            return $match[1] . $match[2] . '=' . $quote . $expected[$name][$index] . $quote;
+            return $match[1] . $match[2] . '=' . $quote . $values[$name][$index] . $quote;
         };
 
         return $this->mapLiveTags(

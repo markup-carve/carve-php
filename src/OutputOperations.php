@@ -321,12 +321,16 @@ trait OutputOperations
      */
     private static function treeHtml(Node|array $input, TypedOptions|array $options, EngineOptions $opts): string
     {
-        if (self::registeredTransforms($opts->extensions) !== []) {
+        // A diff fragment is part of a view that was transformed and shifted as a whole.
+        $fragment = $opts->fragmentTargets !== null;
+        if (!$fragment && self::registeredTransforms($opts->extensions) !== []) {
             return self::transformedHtml($input, $options, $opts);
         }
         [$doc, $source, $facts] = self::resolvedTree($input, $opts);
-        HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
-        [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true);
+        if (!$fragment) {
+            HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
+        }
+        [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true, null, $fragment);
         if ($opts->strictLosses && $log->entries !== []) {
             throw new CarveRenderError();
         }
@@ -343,7 +347,9 @@ trait OutputOperations
      */
     public static function renderDiff(Node $before, Node $after, array $options = []): string
     {
-        return DiffRenderer::render($before, $after, $options);
+        $opts = EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
+
+        return DiffRenderer::render($before, $after, $options, $opts);
     }
 
     /**

@@ -124,7 +124,10 @@ final class DiffDefinitions
         ksort($picked);
         $out = [];
         foreach ($picked as $at => $_) {
-            $out[] = $this->definitions[$at];
+            // The fragment of a definition holds it already.
+            if ($this->definitions[$at] !== $node) {
+                $out[] = $this->definitions[$at];
+            }
         }
 
         return $out;
