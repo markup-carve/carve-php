@@ -509,6 +509,14 @@ final class State
         $this->lost = $mark[1];
     }
 
+    public function takeBackLoss(string $path): void
+    {
+        if (isset($this->lost[$path])) {
+            unset($this->lost[$path]);
+            $this->losses = array_values(array_filter($this->losses, static fn (Diagnostic $entry): bool => $entry->path !== $path));
+        }
+    }
+
     public function lostAt(string $path): bool
     {
         return isset($this->lost[$path]);

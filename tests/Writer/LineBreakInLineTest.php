@@ -32,7 +32,7 @@ final class LineBreakInLineTest extends TestCase
             'a soft break inside emphasis' => [
                 [['type' => 'emphasis', 'children' => [$a, $soft, $b]]],
                 "::: |\n/a\nb/\n:::\n",
-                [$at('0/children/1')],
+                [$at('0'), $at('0/children/1')],
             ],
             'a hard break that ends the line' => [[$a, $hard], "::: |\na\\\n:::\n", []],
             'a hard break before spaces only' => [[$a, $hard, ['type' => 'text', 'value' => '  ']], "::: |\na\\\n:::\n", []],
