@@ -205,6 +205,8 @@ trait ScannerAtoms
     }
 
     /**
+     * The offset behind the braced comment that forms at `$i`, or -1. No atom spans a comment-only line (C2-B-138).
+     *
      * @param int $i
      *
      * @return int
@@ -216,7 +218,7 @@ trait ScannerAtoms
         }
         $p = $this->nextPos('%}', $i + 2);
 
-        return $p < 0 ? -1 : $p + 2;
+        return $p < 0 || $this->c->crossesAtomStop($i, $p + 2) ? -1 : $p + 2;
     }
 
     /**
