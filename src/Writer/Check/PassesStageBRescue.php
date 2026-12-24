@@ -42,6 +42,9 @@ trait PassesStageBRescue
         StageBChoices $choices,
     ): void {
         $w = $this->w;
+        if ($this->settleNoteForm($document, $group, $first && !$w->blankFirst)) {
+            return;
+        }
         $preferKinds = false;
         $capRuns = $this->depthCapRuns(self::groupNodes($group), $group, $preferKinds);
         $verified->kinds()->dropTextBraceRepairs($group);
