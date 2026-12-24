@@ -523,8 +523,10 @@ trait BlocksRules5
                 // C2-W-151: text of only spaces and tabs at the end of the line is dropped, so a hard break before it ends the line.
                 $blanks = [];
                 while ($inlines !== [] && $this->blankText(end($inlines))) {
-                    array_pop($inlines);
-                    $blanks[] = $path . '/children/' . $at . '/children/' . count($inlines);
+                    $blank = $read->value(array_pop($inlines));
+                    if ($blank !== '') {
+                        $blanks[] = $path . '/children/' . $at . '/children/' . count($inlines);
+                    }
                 }
                 $c = $this->context($inlines, true);
                 $c->inLineBlock = true;
