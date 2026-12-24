@@ -109,6 +109,8 @@ final class Expander
      */
     private array $stack = [];
 
+    private FileScopes $scopes;
+
     private int $depth;
 
     private int $limit;
@@ -160,6 +162,7 @@ final class Expander
     private function __construct(private Node $doc, private bool $roundtrip, private array $semanticKeys, private bool $origins)
     {
         $this->registry = self::registry($doc);
+        $this->scopes = new FileScopes($doc);
         $this->depth = self::$testLimits['snippetDepth'] ?? self::DEPTH;
         $this->limit = self::$testLimits['snippetNodes'] ?? self::NODES;
         $this->budget = self::budgetOf($doc);
@@ -664,7 +667,7 @@ final class Expander
         }
         [$definition, $include] = $entry;
         $inline = ($use->f['mode'] ?? null) !== 'block';
-        $shape = $this->admittedShape($list, $at, $use, $authored, $name, $definition);
+        $shape = $this->admittedShape($list, $at, $use, $authored, $name, $entry);
         if ($shape === null) {
             return 1;
         }
@@ -790,12 +793,13 @@ final class Expander
      * carries the carriers itself, whether a wrapper holds the copy, and its node count and bytes (C2-N-094).
      *
      * @param \MarkupCarve\Carve\Node $definition
+     * @param \MarkupCarve\Carve\Node|null $include The include whose file holds the definition.
      * @param bool $inline
      *
      * @return array{0: array<\MarkupCarve\Carve\Node>, 1: \MarkupCarve\Carve\Attrs|null, 2: \MarkupCarve\Carve\Node|null,
      *     3: bool, 4: int, 5: int}
      */
-    private function shape(Node $definition, bool $inline): array
+    private function shape(Node $definition, ?Node $include, bool $inline): array
     {
         $this->copyCount = 0;
         $this->copyBytes = 0;
@@ -810,7 +814,7 @@ final class Expander
             ? $copy[0] : null;
         $wraps = !$inline || $attrs !== null || ($this->roundtrip && $single === null);
         if ($this->inFallback) {
-            $copy = (new CoreCopy($this->semanticKeys, $this->doc))->of($copy);
+            $copy = (new CoreCopy($this->semanticKeys, $this->scopes->of($include)))->of($copy);
             // C2-N-094: the copy costs the nodes that stand in the fallback, and content read from a source record is among them.
             $this->copyCount = $this->copyBytes = 0;
             foreach ($copy as $node) {
@@ -833,20 +837,21 @@ final class Expander
      * @param \MarkupCarve\Carve\Node $use
      * @param \MarkupCarve\Carve\Node $authored
      * @param string $name
-     * @param \MarkupCarve\Carve\Node $definition
+     * @param array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Node|null} $entry The definition and the include whose file holds it.
      *
      * @return array{0: array<\MarkupCarve\Carve\Node>, 1: \MarkupCarve\Carve\Attrs|null, 2: \MarkupCarve\Carve\Node|null,
      *     3: bool, 4: int, 5: int}|null
      */
-    private function admittedShape(array &$list, int $at, Node $use, Node $authored, string $name, Node $definition): ?array
+    private function admittedShape(array &$list, int $at, Node $use, Node $authored, string $name, array $entry): ?array
     {
+        [$definition, $include] = $entry;
         $inline = ($use->f['mode'] ?? null) !== 'block';
         $key = spl_object_id($definition) . ($inline ? ':inline' : ':block') . ($this->inFallback ? ':fallback' : '');
         $known = $this->refused[$key] ?? null;
         if ($known !== null && !$this->admits($list, $at, $use, $authored, $name, ...$known)) {
             return null;
         }
-        $shape = $this->shape($definition, $inline);
+        $shape = $this->shape($definition, $include, $inline);
         if ($this->admits($list, $at, $use, $authored, $name, $shape[4], $shape[5])) {
             return $shape;
         }
