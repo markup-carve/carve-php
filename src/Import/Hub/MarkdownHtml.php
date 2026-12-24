@@ -19,9 +19,7 @@ use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\Extension\TaskList\TaskListItemMarker;
 use League\CommonMark\Extension\TaskList\TaskListItemMarkerRenderer;
-use League\CommonMark\MarkdownConverter;
 use League\CommonMark\Node\Block\Paragraph;
-use League\CommonMark\Parser\MarkdownParser;
 use League\CommonMark\Reference\ReferenceMapInterface;
 use League\CommonMark\Renderer\HtmlRenderer;
 use MarkupCarve\Carve\Generated\Tables;
@@ -104,14 +102,14 @@ final class MarkdownHtml
         if (str_contains($input, '```') || str_contains($input, '~~~')) {
             $lineBase = (int)preg_match_all('/\r\n?|\n/', substr($original, 0, strlen($original) - strlen($sink->markdownBody)));
             $fences = new FenceMetaLosses($sink, $lineBase, $foldedLines);
-            $environment->addEventListener(DocumentParsedEvent::class, [$fences, 'onDocumentParsed'], PHP_INT_MAX - 1);
+            $environment->addEventListener(DocumentParsedEvent::class, [$fences, 'onDocumentParsed'], PHP_INT_MAX - 2);
         }
         if ($titles !== null) {
             $input = $titles;
             $environment->addEventListener(
                 DocumentParsedEvent::class,
                 fn (DocumentParsedEvent $event) => TitleEscapes::restore($event, $probe),
-                PHP_INT_MAX,
+                PHP_INT_MAX - 1,
             );
         }
         $html = self::convert($environment, $input, $assessments, $sink);
@@ -146,7 +144,7 @@ final class MarkdownHtml
             references: $references,
             footnoteLabels: $footnoteLabels,
         );
-        $document = (new MarkdownParser($environment))->parse($input);
+        $document = (new TrailingFormFeeds($gfm))->parser($environment, $input)->parse($input);
 
         return [
             $document,
@@ -404,14 +402,16 @@ final class MarkdownHtml
     private static function convert(Environment $environment, string $input, ?GfmAssessments $assessments, Sink $sink): string
     {
         if ($assessments === null) {
-            return (string)(new MarkdownConverter($environment))->convert($input);
+            $document = (new TrailingFormFeeds(false))->parser($environment, $input)->parse($input);
+
+            return (string)(new HtmlRenderer($environment))->renderDocument($document);
         }
         if (self::mayCrossLines($input)) {
             $environment->addInlineParser(new CodeSpanLines($assessments), 151);
         }
         // Before the footnote passes, which drop and move definitions the input still holds.
         $environment->addEventListener(DocumentParsedEvent::class, [$assessments, 'onDocumentParsed'], 35);
-        $parser = new MarkdownParser($environment);
+        $parser = (new TrailingFormFeeds(true))->parser($environment, $input);
         $assessments->attach($parser);
         $html = (string)(new HtmlRenderer($environment))->renderDocument($parser->parse($input));
         $sink->assessments = $assessments->entries;

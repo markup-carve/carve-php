@@ -9,7 +9,6 @@ use League\CommonMark\Extension\Autolink\AutolinkExtension;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
-use League\CommonMark\MarkdownConverter;
 use MarkupCarve\Carve\Import\HtmlImporter;
 
 /**
@@ -31,7 +30,7 @@ final class GfmAbbreviationExpansion
      */
     private const READ_TAG = '/\A<\/?(?:b|code|del|em|i|ins|mark|s|strong|sub|sup|u)>\z/i';
 
-    private static ?MarkdownConverter $converter = null;
+    private static ?FormFeedConverter $converter = null;
 
     private static ?GfmAuthoredHtmlRenderer $authored = null;
 
@@ -99,7 +98,7 @@ final class GfmAbbreviationExpansion
             $renderer->mark = $authored;
             $renderer->count = 0;
             try {
-                $html = rtrim((string)$converter->convert($guard . $expansion), "\r\n");
+                $html = rtrim($converter->convert($guard . $expansion), "\r\n");
             } finally {
                 $renderer->mark = '';
             }
@@ -403,12 +402,12 @@ final class GfmAbbreviationExpansion
         if (!str_contains($line, '**') && !str_contains($line, '__')) {
             return false;
         }
-        $html = (string)self::converter()->convert($line);
+        $html = self::converter()->convert($line);
 
         return substr_count($html, '<strong>') > substr_count(strtolower($line), '<strong>');
     }
 
-    private static function converter(): MarkdownConverter
+    private static function converter(): FormFeedConverter
     {
         if (self::$converter !== null) {
             return self::$converter;
@@ -419,7 +418,7 @@ final class GfmAbbreviationExpansion
         $environment->addExtension(new StrikethroughExtension());
         self::$authored = new GfmAuthoredHtmlRenderer();
         $environment->addRenderer(HtmlInline::class, self::$authored, 10);
-        self::$converter = new MarkdownConverter($environment);
+        self::$converter = new FormFeedConverter($environment);
 
         return self::$converter;
     }
