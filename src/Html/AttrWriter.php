@@ -348,7 +348,7 @@ final class AttrWriter
         $atAuthored = $style['atAuthored'] ?? false;
         foreach ($attrs->pairs as [$name, $value]) {
             $lower = strtolower($name);
-            if ($this->generatedInPlace($out, $seen, $lower, $decl, $atAuthored) || $this->skipped($name, $lower, $seen)) {
+            if ($this->generatedInPlace($out, $seen, $lower, $decl, $atAuthored) || $this->skipped($name, $lower, $value, $seen)) {
                 continue;
             }
             if ($lower === 'align' && $alignDecl !== null) {
@@ -374,11 +374,12 @@ final class AttrWriter
      *
      * @param string $name
      * @param string $lower
+     * @param string $value
      * @param array<string, true> $seen
      */
-    private function skipped(string $name, string $lower, array $seen): bool
+    private function skipped(string $name, string $lower, string $value, array $seen): bool
     {
-        return !self::validName($name) || $this->dropped($lower) || isset($seen[$lower])
+        return !self::validName($name) || $this->dropped($lower, $value) || isset($seen[$lower])
             || ($lower === 'style' && $this->o->stripAuthoredStyle);
     }
 
@@ -446,17 +447,18 @@ final class AttrWriter
 
     /**
      * @param string $lower
+     * @param string $value
      *
      * @return bool
      */
-    private function dropped(string $lower): bool
+    private function dropped(string $lower, string $value): bool
     {
         if ($this->policy->blockedName($lower)) {
             return true;
         }
         // C2-H-116: dropped with roundtrip on or off.
         if (isset(self::RESERVED[$lower])) {
-            $this->log->loss('carrier-attribute-dropped', 'warning', ['key' => $lower]);
+            $this->log->loss('carrier-attribute-dropped', 'warning', ['key' => $lower, 'value' => $value]);
 
             return true;
         }

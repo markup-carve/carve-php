@@ -7,10 +7,14 @@ namespace MarkupCarve\Carve\Html\Typed;
 use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -137,26 +141,38 @@ final class TypedRenderLosses
         }
 
         return match (DiagnosticCode::tryFrom($loss->code)) {
-            DiagnosticCode::CarrierAttributeDropped => $this->carrierRange($source, $loss->slots['key'] ?? null, $start, $end),
+            DiagnosticCode::CarrierAttributeDropped =>
+                $ranges->droppedRange($source, $loss->slots, $start, $end, $this->childPlaces($loss->at), $this->literal($loss->at)),
             DiagnosticCode::DestinationDenied => $this->destinationRange($source, $loss->at, $start, $end, $ranges),
             default => [$start, $end],
         };
     }
 
-    /**
-     * The dropped attribute through the end of its attribute block.
-     *
-     * @return array{0: int, 1: int}
-     */
-    private function carrierRange(string $source, string|int|null $key, int $start, int $end): array
+    private function literal(?Node $node): bool
     {
-        $at = is_string($key) ? stripos($source, $key, $start) : false;
-        if ($at === false || $at >= $end) {
-            return [$start, $end];
-        }
-        $close = strpos($source, '}', $at);
+        return $node instanceof CodeBlock || $node instanceof RawBlock || $node instanceof BlockExtension;
+    }
 
-        return [$at, $close === false ? $at + strlen((string)$key) : $close];
+    /**
+     * @return list<array{int, int}>
+     */
+    private function childPlaces(?Node $node): array
+    {
+        $places = [];
+        $owner = $node instanceof BlockExtension ? $this->position($node)?->endOffset : null;
+        foreach ($node === null ? [] : (new NodeWalker($node))->children($node) as $child) {
+            $pos = $this->position($child);
+            if ($pos === null || $pos->file !== null) {
+                continue;
+            }
+            // The code block in the fallback of a claimed fence is the node itself.
+            if ($child instanceof CodeBlock && $pos->endOffset === $owner) {
+                return $this->childPlaces($child);
+            }
+            $places[] = [$pos->startOffset, $pos->endOffset];
+        }
+
+        return $places;
     }
 
     /**
