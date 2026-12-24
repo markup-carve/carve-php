@@ -552,6 +552,11 @@ final class Extensions
         if (is_array($title)) {
             $core->f['title'] = $title;
         }
+        $classes = ExtensionSource::spelledClasses($div->attrs()->classes ?? [], is_array($title) || isset($div->f['groupLabel']));
+        if ($classes !== []) {
+            $core->f['attrs'] = new Attrs();
+            $core->f['attrs']->classes = $classes;
+        }
         $holder = new Node('div', [$core]);
         $holder->file = $div->file;
         [$spelled, $body] = ExtensionSource::divParts(($this->body)($holder));

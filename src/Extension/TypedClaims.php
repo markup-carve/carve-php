@@ -67,11 +67,6 @@ use function strlen;
 final class TypedClaims
 {
     /**
-     * @var string
-     */
-    private const HARD_BREAKS = 'hardbreaks';
-
-    /**
      * The definitions with a transform, by the readonly class of the core node they claim, in declaration order.
      *
      * @var array<class-string, array<\MarkupCarve\Carve\Extension\ExtensionDefinition>>
@@ -681,11 +676,9 @@ final class TypedClaims
      */
     private function writtenBody(Div $div, ?array $title): string
     {
-        // C2-W-081: without a title a hard-break block has its own opener, and its line ends need no backslash.
-        $classes = $div->attributes()->classes ?? [];
-        $breaks = $title === null && end($classes) === self::HARD_BREAKS;
+        $classes = ExtensionSource::spelledClasses($div->attributes()->classes ?? [], $title !== null || $div->groupLabel !== null);
         $written = $this->written([
-            new Div($div->children, title: $title, attrs: $breaks ? new Attributes(classes: [self::HARD_BREAKS]) : null),
+            new Div($div->children, title: $title, attrs: $classes === [] ? null : new Attributes(classes: $classes)),
         ]);
         $this->claimLines->noteInner($div, $written);
 

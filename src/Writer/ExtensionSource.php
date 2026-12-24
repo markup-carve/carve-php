@@ -25,6 +25,11 @@ use MarkupCarve\Carve\Json\TreeEquality;
 final class ExtensionSource
 {
     /**
+     * @var string
+     */
+    private const HARD_BREAKS = 'hardbreaks';
+
+    /**
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const KINDS_LINK_REFERENCE_DEFINITION_ABBREVIATION_DEF = [NodeType::LinkReferenceDefinition, NodeType::AbbreviationDef];
@@ -202,6 +207,20 @@ final class ExtensionSource
     }
 
     /**
+     * C2-W-081: the class a claimed div keeps when its content is written alone. Without a title and a label a hard-break
+     * block has its own opener, and its line ends need no backslash.
+     *
+     * @param array<mixed> $classes
+     * @param bool $described Whether the div has a title or a label.
+     *
+     * @return array{}|array{'hardbreaks'}
+     */
+    public static function spelledClasses(array $classes, bool $described): array
+    {
+        return !$described && end($classes) === self::HARD_BREAKS ? [self::HARD_BREAKS] : [];
+    }
+
+    /**
      * C2-X-026: whether the writer gives the recorded title and body of a div back unchanged.
      *
      * @param array<mixed> $node
@@ -215,7 +234,12 @@ final class ExtensionSource
     {
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
         if ($title === '' || self::isPlainTitle($title)) {
-            $core = ['type' => NodeType::Div, 'children' => $children];
+            $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
+            $classes = self::spelledClasses(
+                is_array($attrs['classes'] ?? null) ? $attrs['classes'] : [],
+                $title !== '' || isset($node['groupLabel']),
+            );
+            $core = ['type' => NodeType::Div, 'children' => $children] + ($classes === [] ? [] : ['attrs' => ['classes' => $classes]]);
 
             return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys]))[1] === $body;
         }

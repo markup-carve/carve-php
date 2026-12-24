@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Option\Social;
 use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -28,7 +29,7 @@ final class HardBreakClaimSource7754Test extends TestCase
     #[DataProvider('claims')]
     public function testRecordsTheBody(string $source, array $bodies): void
     {
-        $options = new Options(extensions: array_map(self::definition(...), ['details', 'spoiler', 'box']));
+        $options = new Options(extensions: array_map(self::definition(...), ['details', 'spoiler', 'box', 'hardbreaks']));
         $found = [];
         foreach ((new NodeWalker(Carve::parse($source, $options)))->walk() as $node) {
             if ($node instanceof BlockExtension) {
@@ -53,6 +54,9 @@ final class HardBreakClaimSource7754Test extends TestCase
             ["term\\\n: |= A |= B |\n"],
         ];
 
+        yield 'a label, so the class form' => ["{.hardbreaks}\n::: details [L]\na\nb\n:::\n", ["a\\\nb\n"]];
+        yield 'claimed by the class' => ["::: hardbreaks\na\nb\n:::\n", ["a\nb\n"]];
+
         yield 'inside another claimed div' => [
             ":::: spoiler\n{.hardbreaks}\n::: box\nterm\n: para\n:::\n::::\n",
             ["{.box}\n::: \\\nterm\n: para\n:::\n", "term\n: para\n"],
@@ -62,6 +66,49 @@ final class HardBreakClaimSource7754Test extends TestCase
             ":::: details\n= Hello\n\n::: details\n[see][Hello]\n:::\n::::\n",
             ["= Hello\n\n::: details\n[see][Hello]\n:::\n", "[see][Hello]\n"],
         ];
+    }
+
+    /**
+     * The writer checks a recorded source against the same spelling, so the claimed div keeps its form.
+     */
+    #[DataProvider('claimedByTheClass')]
+    public function testADivClaimedByTheClassKeepsItsForm(string $source): void
+    {
+        $this->assertSame($source, Carve::format($source, new Options(extensions: [self::definition('hardbreaks')])));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function claimedByTheClass(): iterable
+    {
+        yield 'own opener' => ["::: hardbreaks\na\nb\n:::\n"];
+        yield 'a title' => ["::: hardbreaks \"T\"\na\\\nb\n:::\n"];
+        yield 'a label' => ["::: hardbreaks [L]\na\\\nb\n:::\n"];
+    }
+
+    /**
+     * A mention resolver takes the claim through the engine tree.
+     */
+    public function testATransformReadsTheSameBodyWithAMentionResolver(): void
+    {
+        $bodies = [];
+        $definition = new ExtensionDefinition(
+            'x.box',
+            '1',
+            matcher: new Matcher(BlockExtensionForm::Div, 'box'),
+            transform: static function (Claim $claim) use (&$bodies): BlockExtension {
+                $bodies[] = $claim->source->body;
+
+                return new BlockExtension(children: [], name: 'x.box', fallback: [], version: '1');
+            },
+        );
+        $source = "{.hardbreaks}\n::: box\na\nb\n:::\n\n{.hardbreaks}\n::: box [L]\na\nb\n:::\n";
+        foreach ([null, new Social(resolveMention: static fn (): ?string => null)] as $social) {
+            Carve::render($source, new Options(extensions: [$definition], social: $social));
+        }
+
+        $this->assertSame(["a\nb\n", "a\\\nb\n", "a\nb\n", "a\\\nb\n"], $bodies);
     }
 
     #[DataProvider('nested')]
