@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Node\Block\AbstractBlock;
+use League\CommonMark\Node\Block\Paragraph;
 use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Node\StringContainerHelper;
 use League\CommonMark\Parser\Block\BlockContinueParserWithInlinesInterface;
@@ -93,9 +94,18 @@ final class TrailingFormFeeds implements InlineParserEngineInterface
      */
     private function stripped(): bool
     {
-        return $this->stripped ??= !str_contains(
-            StringContainerHelper::getChildText((new MarkdownParser(new Environment()))->parse("a\f")),
-            "\f",
-        );
+        return $this->stripped ??= !str_contains(StringContainerHelper::getChildText($this->probe()), "\f");
+    }
+
+    private function probe(): AbstractBlock
+    {
+        if ($this->engine === null) {
+            return (new MarkdownParser(new Environment()))->parse("a\f");
+        }
+        // One table is one instance, and building an environment for each costs more than a cell.
+        $probe = new Paragraph();
+        $this->engine->parse("a\f", $probe);
+
+        return $probe;
     }
 }
