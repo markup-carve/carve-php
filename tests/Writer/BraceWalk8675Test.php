@@ -87,6 +87,17 @@ final class BraceWalk8675Test extends TestCase
             '<blockquote><p><mark>{test ' . str_repeat('{=x ', 6) . 'a</mark></p>' . self::mark(14) . '</blockquote>',
             '> {={test ' . str_repeat('\{=x ', 6) . "a=}\n>\n> {=" . str_repeat('\{=x ', 14) . "a=}\n",
         ];
+
+        yield 'a brace the round before the first opener takes' => [
+            '<mark>{=x {t {t ' . str_repeat('{=x ', 6) . '<b>a</b> ' . str_repeat('{=x ', 3) . 'z</mark>',
+            '{=\{=x {t \{t ' . str_repeat('\{=x ', 6) . '*a* ' . str_repeat('\{=x ', 3) . "z=}\n",
+        ];
+
+        yield 'a brace at the distance of the others that opens another kind' => [
+            '<p><mark>' . str_repeat('{=x ', 6) . '<sup>a</sup> '
+                . str_repeat('{=x ', 3) . '{^a {^a ' . str_repeat('{=x ', 6) . 'z</mark></p>',
+            '{=' . str_repeat('\{=x ', 6) . '{^a^} ' . str_repeat('\{=x ', 3) . '{^a \{^a ' . str_repeat('\{=x ', 6) . "z=}\n",
+        ];
     }
 
     /**
