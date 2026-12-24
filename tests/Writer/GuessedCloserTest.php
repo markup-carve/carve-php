@@ -22,4 +22,16 @@ final class GuessedCloserTest extends TestCase
             Carve::importDocument($html, ...Opts::import(['from' => 'html']))->source,
         );
     }
+
+    /**
+     * The `*}` in the emphasis keeps the walk from being foreseen, and that does not bring the distance back.
+     */
+    public function testAFailedForesightDoesNotBringTheDistanceBack(): void
+    {
+        $items = 'b b b-b b-b-b-z b b-b b b-b b-b-b-b b-i b-b b ';
+        $html = strtr($items, ['b' => '<b>*}</b>', 'z' => '<b>*} z</b>', 'i' => '<i>*}</i>', '-' => ' é ']);
+        $source = strtr(rtrim($items), ['b' => '{*\\*}*}', 'z' => '{*\\*} z*}', 'i' => '/*}/', '-' => ' é ']);
+
+        self::assertSame($source . "\n", Carve::importDocument("<p>{$html}</p>", ...Opts::import(['from' => 'html']))->source);
+    }
 }

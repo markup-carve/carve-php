@@ -25,12 +25,14 @@ final class InlineTrack
      * @param int $place
      * @param int $followed
      * @param array<string, true> $kinds What the rounds of the walk asked for so far (`InlineList::kindOf`).
+     * @param bool $walks Whether enough rounds moved forward, however often a jump failed since.
      */
     public function __construct(
         public readonly InlineList $list,
         public readonly int $place,
         public readonly int $followed,
         public readonly array $kinds,
+        public readonly bool $walks,
     ) {
     }
 

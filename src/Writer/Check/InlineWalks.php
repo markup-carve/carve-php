@@ -55,7 +55,8 @@ final class InlineWalks
                 }
             }
             $followed = $goesOn ? $last->followed + ($place > $last->place ? 1 : 0) : 0;
-            $tracks[$id] = new InlineTrack($list, $place, $followed, $kinds);
+            $walks = $followed >= self::FOLLOWED || ($goesOn && $last->walks);
+            $tracks[$id] = new InlineTrack($list, $place, $followed, $kinds, $walks);
         }
         $this->tracks = $tracks;
     }
@@ -67,7 +68,7 @@ final class InlineWalks
     public function movesForward(): bool
     {
         foreach ($this->tracks as $track) {
-            if ($track->followed >= self::FOLLOWED) {
+            if ($track->walks) {
                 return true;
             }
         }
@@ -91,7 +92,9 @@ final class InlineWalks
         }
         if ($next !== []) {
             $this->tracks = array_map(
-                static fn (InlineTrack $track): InlineTrack => new InlineTrack($track->list, $track->place, 0, $track->kinds),
+                static function (InlineTrack $track): InlineTrack {
+                    return new InlineTrack($track->list, $track->place, 0, $track->kinds, $track->walks);
+                },
                 $this->tracks,
             );
             $this->needed *= 2;
