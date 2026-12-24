@@ -51,7 +51,7 @@ trait ScannerClosures
             $end = $this->form($frame, $node, $i, $i + 1);
             $content = $this->tok[count($this->tok) - 1][5];
             if ($kind === self::F_FOOTNOTE && $this->notes?->mayClose($start) === false && $content instanceof TokenList) {
-                $content->list = $this->caretPairsToText($content->list);
+                $this->caretPairsToText($content);
             }
 
             return $kind === self::F_EXTENSION ? $this->emptyBlocks($node, $end) : $end;
@@ -63,15 +63,11 @@ trait ScannerClosures
     /**
      * C2-I-089: in the content of a note, at any depth, a caret pair is text. Only a note that first forms in a pass has
      * read one, and that pass stands where it was the last one within the bound.
-     *
-     * @param array<int, array<mixed>> $tokens
-     *
-     * @return array<int, array<mixed>>
      */
-    private function caretPairsToText(array $tokens): array
+    private function caretPairsToText(TokenList $tokens): void
     {
         $out = [];
-        foreach ($tokens as $token) {
+        foreach ($tokens->list as $token) {
             [$type, $node, $start, $end] = $token;
             $content = $token[5] ?? null;
             if ($type !== self::NODE || !$node instanceof InlineBuilder || !is_int($start) || !is_int($end)) {
@@ -84,20 +80,18 @@ trait ScannerClosures
 
                 continue;
             }
-            $inner = $content instanceof TokenList ? $this->caretPairsToText($content->list) : [];
+            if ($content instanceof TokenList) {
+                $this->caretPairsToText($content);
+            }
             if ($node->kind === NodeType::InlineFootnote) {
-                array_push($out, $this->textToken($start, $start + 2), ...$inner);
+                array_push($out, $this->textToken($start, $start + 2), ...($content instanceof TokenList ? $content->list : []));
                 $out[] = $this->textToken($end - 1, $end);
 
                 continue;
             }
-            if ($content instanceof TokenList) {
-                $content->list = $inner;
-            }
             $out[] = $token;
         }
-
-        return $out;
+        $tokens->list = $out;
     }
 
     /**

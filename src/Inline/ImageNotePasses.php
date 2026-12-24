@@ -174,7 +174,7 @@ final class ImageNotePasses
             return $this->read($altImages, $mark, PHP_INT_MAX);
         }
 
-        return [$settled[0], new TokenList($settled[1])];
+        return $settled;
     }
 
     private function hasOpenNote(Scanner $scanner): bool

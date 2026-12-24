@@ -49,7 +49,7 @@ final class NotePasses
      * @param \Closure(): \MarkupCarve\Carve\Inline\Scanner $scanner
      * @param int $end The end of the part.
      *
-     * @return array{\MarkupCarve\Carve\Inline\Scanner, array<int, array<mixed>>}|null
+     * @return array{\MarkupCarve\Carve\Inline\Scanner, \MarkupCarve\Carve\Inline\TokenList}|null
      */
     public function run(Closure $scanner, int $end): ?array
     {
@@ -62,7 +62,7 @@ final class NotePasses
         $pass = 0;
         do {
             $last = $scanner()->withNotes($this);
-            $tokens = $last->scan();
+            $tokens = new TokenList($last->scan());
             if ($last->end !== $end) {
                 return null;
             }
