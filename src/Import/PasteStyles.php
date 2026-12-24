@@ -18,7 +18,7 @@ final class PasteStyles
      */
     public function of(HtmlNode $node): array
     {
-        $parts = CssParts::split($node->attr('style') ?? '');
+        $parts = array_column((new CssParts($node->attr('style') ?? ''))->all, 0);
         $out = [];
         foreach ($parts as $part) {
             $colon = strpos($part, ':');

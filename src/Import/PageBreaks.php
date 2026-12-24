@@ -51,43 +51,37 @@ final class PageBreaks
      */
     private WeakMap $openers;
 
-    /**
-     * @param \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, true> $snippets The elements that stand for a snippet use.
-     */
-    private function __construct(private readonly WeakMap $snippets)
+    private readonly PageBreakStyles $styles;
+
+    public function __construct()
     {
+        $this->styles = new PageBreakStyles();
         $this->contents = new WeakMap();
         $this->openers = new WeakMap();
     }
 
-    public static function apply(HtmlNode $root): void
+    public function apply(HtmlNode $root): void
     {
-        /** @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, true> $snippets */
-        $snippets = new WeakMap();
-        $ordinals = [];
-        $declared = false;
-        $pending = [$root];
+        if ($this->declares($root)) {
+            $this->flow($root);
+        }
+    }
+
+    private function declares(HtmlNode $root): bool
+    {
+        $pending = $root->children;
         while ($pending !== []) {
             $node = array_pop($pending);
-            if ($node->isElement()) {
-                $declared = $declared || PageBreakStyle::of($node) !== null;
-                $ordinal = $node->has('data-carve-snippet') ? Snippets::ordinal($node) : null;
-                if ($ordinal !== null && !isset($ordinals[$ordinal])) {
-                    $ordinals[$ordinal] = true;
-                    $snippets[$node] = true;
+            if (!$node->isElement()) {
+                continue;
+            }
+            if ($this->styles->of($node) !== null) {
+                return true;
+            }
+            array_push($pending, ...$node->children);
+        }
 
-                    continue;
-                }
-            }
-            for ($at = count($node->children) - 1; $at >= 0; $at--) {
-                if ($node->children[$at]->isElement()) {
-                    $pending[] = $node->children[$at];
-                }
-            }
-        }
-        if ($declared) {
-            (new self($snippets))->flow($root);
-        }
+        return false;
     }
 
     private function contentOf(HtmlNode $node): PageContent
@@ -97,18 +91,33 @@ final class PageBreaks
 
     private function readContent(HtmlNode $node): PageContent
     {
-        if ($node->has('id') || $node->has('name') || isset($this->snippets[$node])) {
+        if ($node->has('id') || $node->has('name') || $this->isSnippetUse($node)) {
             return PageContent::Filled;
         }
         if ($node->name === 'br') {
-            return PageBreakStyle::of($node) === null ? PageContent::Filled : PageContent::Breaks;
+            return $this->styles->of($node) === null ? PageContent::Filled : PageContent::Breaks;
         }
         if (!in_array($node->name, self::LAYOUT, true) && !in_array(Elements::treatment($node), ['div', 'span'], true)) {
             return PageContent::Filled;
         }
         $held = $this->heldBy($node);
 
-        return $held === PageContent::Blank && PageBreakStyle::of($node) !== null ? PageContent::Breaks : $held;
+        return $held === PageContent::Blank && $this->styles->of($node) !== null ? PageContent::Breaks : $held;
+    }
+
+    /**
+     * Whether an element carries a snippet use of the mode read where it stands. A repeated ordinal is not looked at: the
+     * reader keeps the element and reports it.
+     */
+    private function isSnippetUse(HtmlNode $node): bool
+    {
+        $value = $node->attr('data-carve-snippet');
+        if ($value === null) {
+            return false;
+        }
+        $mode = (new SnippetCarrier($value))->mode;
+
+        return $node->name === 'p' ? $mode === 'block' : $mode === 'inline' && !Elements::isBlock($node);
     }
 
     private function heldBy(HtmlNode $node): PageContent
@@ -159,7 +168,7 @@ final class PageBreaks
             $this->enter($node);
         }
         $part = in_array($node->name, self::PARTS, true) || Elements::treatment($node) === 'drop';
-        $style = $part ? null : PageBreakStyle::of($node);
+        $style = $part ? null : $this->styles->of($node);
         $style?->takeOut($node);
         if ($style !== null && $node->name === 'hr') {
             $output->mark($node, $style);
@@ -180,7 +189,7 @@ final class PageBreaks
      */
     private function leavings(HtmlNode $node, PageBreakFlow $output): void
     {
-        $style = PageBreakStyle::of($node);
+        $style = $this->styles->of($node);
         if ($style?->before === true) {
             $output->before();
         }
@@ -207,7 +216,7 @@ final class PageBreaks
         $heading = BlockReader::sectionHeading($node)[0] ?? null;
         if (
             $heading === null || $this->contentOf($heading) === PageContent::Breaks
-            || PageBreakStyle::of($heading)?->before !== true
+            || $this->styles->of($heading)?->before !== true
         ) {
             return false;
         }

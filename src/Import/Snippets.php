@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use MarkupCarve\Carve\Snippet\Syntax;
-
 /**
  * C2-H-215 to C2-H-217: the snippet carriers of a `roundtrip` render, read back as snippet uses.
  *
@@ -101,40 +99,16 @@ final class Snippets
         );
     }
 
-    /**
-     * The ordinal of a carrier the importer reads where the element stands, unless another carrier holds it already.
-     */
-    public static function ordinal(HtmlNode $node): ?string
-    {
-        $parts = self::parts($node->attr('data-carve-snippet') ?? '');
-        $mode = $node->name === 'p' ? 'block' : 'inline';
-        if ($parts === null || $parts[2] !== $mode || ($mode === 'inline' && Elements::isBlock($node))) {
-            return null;
-        }
-
-        return $parts[1];
-    }
-
-    /**
-     * @return array{0: string, 1: string, 2: string, 3: string}|null The value, its ordinal, its mode and its name.
-     */
-    private static function parts(string $value): ?array
-    {
-        $read = preg_match('/^([1-9][0-9]*):(inline|block):\$(.+)$/D', $value, $m) === 1 && Syntax::isName($m[3]);
-
-        return $read ? $m : null;
-    }
-
     private static function accepted(HtmlNode $node, ImportContext $context, string $mode): ?string
     {
         $value = (string)$node->attr('data-carve-snippet');
         $fault = null;
-        $m = self::parts($value);
-        if ($m === null) {
+        $carrier = new SnippetCarrier($value);
+        if ($carrier->name === null) {
             $fault = 'the value is not N:MODE:$NAME';
-        } elseif ($m[2] !== $mode) {
-            $fault = 'the mode ' . $m[2] . ' does not match a slot of ' . ($mode === 'inline' ? 'inline content' : 'blocks');
-        } elseif (isset($context->snippetOrdinals[$m[1]])) {
+        } elseif ($carrier->mode !== $mode) {
+            $fault = 'the mode ' . $carrier->mode . ' does not match a slot of ' . ($mode === 'inline' ? 'inline content' : 'blocks');
+        } elseif (isset($context->snippetOrdinals[$carrier->ordinal])) {
             $fault = 'another carrier holds the same ordinal';
         }
         if ($fault !== null) {
@@ -145,9 +119,9 @@ final class Snippets
 
             return null;
         }
-        $context->snippetOrdinals[$m[1]] = true;
+        $context->snippetOrdinals[$carrier->ordinal] = true;
         self::scope($node, $context);
 
-        return $m[3];
+        return $carrier->name;
     }
 }

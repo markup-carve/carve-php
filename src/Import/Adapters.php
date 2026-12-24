@@ -83,13 +83,13 @@ final class Adapters
         if ($adapter === Adapter::Word) {
             $paste = new WordPaste();
             $clipboard = $paste->isClipboard($root);
-            PageBreaks::apply($root);
+            (new PageBreaks())->apply($root);
             if ($clipboard) {
                 $paste->apply($root, $rawHtml);
             }
         } elseif ($adapter === Adapter::GoogleDocs) {
             (new GoogleDocsPaste())->apply($root);
-            PageBreaks::apply($root);
+            (new PageBreaks())->apply($root);
         }
     }
 

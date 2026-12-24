@@ -44,12 +44,12 @@ final class PageBreakFlow
 
             return;
         }
-        $this->add(self::rule());
+        $this->add($this->rule());
     }
 
     public function after(): void
     {
-        $this->add(self::rule());
+        $this->add($this->rule());
         $this->endsInBreak = true;
         $this->written = array_key_last($this->nodes);
     }
@@ -78,7 +78,7 @@ final class PageBreakFlow
         }
     }
 
-    private static function rule(): HtmlNode
+    private function rule(): HtmlNode
     {
         return new HtmlNode(HtmlNode::ELEMENT, 'hr', ['class' => 'page-break']);
     }

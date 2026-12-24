@@ -12,27 +12,16 @@ namespace MarkupCarve\Carve\Import;
 final class CssParts
 {
     /**
-     * @return array<string>
+     * Each piece as written, and without its comments.
+     *
+     * @var array<array{0: string, 1: string}>
      */
-    public static function split(string $style): array
-    {
-        return array_column(self::scan($style, false), 0);
-    }
+    public readonly array $all;
 
     /**
      * C2-M-122: a semicolon in a comment outside quotes and parentheses ends no piece either.
-     *
-     * @return array<array{0: string, 1: string}> Each piece as written, and without its comments.
      */
-    public static function splitWithComments(string $style): array
-    {
-        return self::scan($style, true);
-    }
-
-    /**
-     * @return array<array{0: string, 1: string}>
-     */
-    private static function scan(string $style, bool $comments): array
+    public function __construct(string $style)
     {
         $parts = [];
         $start = 0;
@@ -43,11 +32,11 @@ final class CssParts
         for ($at = strcspn($style, '"\'();/'); $at < $length; $at += strcspn($style, '"\'();/', $at)) {
             $char = $style[$at];
             if ($char === '"' || $char === "'") {
-                $at = self::quoteEnd($style, $at);
+                $at = $this->quoteEnd($style, $at);
 
                 continue;
             }
-            if ($char === '/' && $comments && $depth === 0 && ($style[$at + 1] ?? '') === '*') {
+            if ($char === '/' && $depth === 0 && ($style[$at + 1] ?? '') === '*') {
                 $bare .= substr($style, $from, $at - $from);
                 $end = strpos($style, '*/', $at + 2);
                 $at = $end === false ? $length : $end + 2;
@@ -69,13 +58,13 @@ final class CssParts
         }
         $parts[] = [substr($style, $start), $bare . substr($style, $from)];
 
-        return $parts;
+        $this->all = $parts;
     }
 
     /**
      * The offset behind the string that opens at `$at`, or the end of an unclosed one.
      */
-    private static function quoteEnd(string $style, int $at): int
+    private function quoteEnd(string $style, int $at): int
     {
         $quote = $style[$at++];
         $length = strlen($style);

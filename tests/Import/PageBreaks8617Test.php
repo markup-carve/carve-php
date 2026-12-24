@@ -63,6 +63,18 @@ final class PageBreaks8617Test extends TestCase
                 '<p data-carve-snippet="1:block:$g"></p><p data-carve-snippet="1:block:$g" style="break-before:page"></p>',
                 "$use\n$break",
             ],
+            'carrier inside code' => [
+                '<p><code><span data-carve-snippet="1:inline:$x">foo</span></code></p>'
+                    . '<p style="break-before:page" data-carve-snippet="1:block:$g"></p>',
+                "`foo`\n\n$break\n$use",
+            ],
+            'piece without a colon' => ['<p style="break-before:page;break-before">a</p>', "$break\n{style=break-before}\na\n"],
+            'comment mark in parentheses' => [
+                '<p style="background:url(/*);break-before:page">a</p>', "$break\n{style=background:url(/*)}\na\n",
+            ],
+            'comments beside a name and a value' => [
+                '<p style="page-break-before/* a;b */:/* c */always;color:red">a</p>', "$break\n{style=color:red}\na\n",
+            ],
             'section' => ['<section id="s"><h1 style="break-before:page">A</h1></section>', "$break\n{#s}\n= A\n"],
             'section with its own break' => [
                 '<p style="break-after:page">z</p><section style="break-before:page"><h1 style="break-before:page">A</h1></section>',
@@ -93,6 +105,15 @@ final class PageBreaks8617Test extends TestCase
         foreach (['word', 'google-docs'] as $adapter) {
             self::assertSame($source, HtmlImporter::import($html, ['adapter' => $adapter])->source, $adapter);
         }
+    }
+
+    public function testGoogleDocsStyleCleaningKeepsTheComment(): void
+    {
+        $html = '<p><span style="/* a;break-before:page; */">a</span></p>';
+        self::assertSame(
+            "[a]{style=\"/* a;break-before: page; */\"}\n",
+            HtmlImporter::import($html, ['adapter' => 'google-docs'])->source,
+        );
     }
 
     public function testSectionHeadingWithBreakReportsNothing(): void
