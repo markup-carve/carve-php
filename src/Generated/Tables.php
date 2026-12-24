@@ -454,6 +454,44 @@ final class Tables
         'carve.wiki' => false,
     ];
 
+    /** extensions.json: the least items of each required slot by extension name (C2-X-038) */
+    public const EXTENSION_REQUIRED_SLOTS = [
+        'carve.codeGroup' => [
+            'panels' => 1,
+        ],
+        'carve.colorSwatch' => [
+            'value' => 0,
+        ],
+        'carve.details' => [
+            'body' => 0,
+        ],
+        'carve.glossary' => [
+            'body' => 0,
+        ],
+        'carve.index' => [
+            'body' => 0,
+        ],
+        'carve.listTable' => [
+            'rows' => 1,
+        ],
+        'carve.spoilerBlock' => [
+            'body' => 0,
+        ],
+        'carve.tab' => [
+            'body' => 0,
+        ],
+        'carve.tabs' => [
+            'tabs' => 1,
+        ],
+        'carve.toc' => [
+            'list' => 0,
+        ],
+        'carve.tocPlacement' => [
+            'body' => 0,
+            'list' => 0,
+        ],
+    ];
+
     /** C2-B-046 C2-B-048 task-states.json: box character to mark */
     public const TASK_MARKS = [
         ' ' => ' ',

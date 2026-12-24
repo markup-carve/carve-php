@@ -479,7 +479,8 @@ final class TreeReader
         $declared = self::declarations($root, $envelope, $options);
         $standardTabs = self::hasStandardTabs($declared, $options);
         $expanded ??= new TreeDepth();
-        if (self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs, $expanded)) {
+        $requiredSlots = self::requiredSlots($options);
+        if (self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs, $requiredSlots, $expanded)) {
             self::checkNodeIds($root, $declared, $envelope ? '/document' : '');
         }
         if (!$expanded->retained()) {
@@ -534,6 +535,10 @@ final class TreeReader
             $failure = new SchemaFailure($decoded, $schema);
             $error = $failure->error($first);
             $pointer = self::schemaPointer($error);
+            $extension = $failure->missingSlot($pointer, $error);
+            if ($extension !== null) {
+                throw new CarveTreeError($extension, TreeErrorReason::InvalidExtension, $error);
+            }
 
             throw new CarveTreeError($pointer, $failure->reason($pointer, $error), $error);
         }
@@ -591,6 +596,30 @@ final class TreeReader
         }
 
         return false;
+    }
+
+    /**
+     * C2-X-038: the required slots of each registered standard extension, with the least items of each.
+     *
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, array<string, int>>
+     */
+    private static function requiredSlots(array $options): array
+    {
+        $extensions = $options['extensions'] ?? [];
+        $required = [];
+        foreach (is_array($extensions) ? $extensions : [] as $extension) {
+            if ($extension instanceof ExtensionDefinition && $extension->version === '1') {
+                // A host registration under a standard name answers for the slots it declares only.
+                $required[$extension->name] = array_intersect_key(
+                    Tables::EXTENSION_REQUIRED_SLOTS[$extension->name] ?? [],
+                    array_flip($extension->slots),
+                );
+            }
+        }
+
+        return $required;
     }
 
     private static function checkIdentityDeclarations(stdClass $root, ?stdClass $envelope): void

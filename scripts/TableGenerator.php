@@ -151,6 +151,15 @@ final class TableGenerator
             array_column($rows, 'name'),
             array_map(static fn (array $row): bool => ($row['ids'] ?? false) === true, $rows),
         )];
+        $required = [];
+        foreach ($rows as $row) {
+            foreach ($row['slots'] as $slot => $rule) {
+                if (($rule['optional'] ?? false) !== true) {
+                    $required[$row['name']][$slot] = $rule['minItems'] ?? 0;
+                }
+            }
+        }
+        $consts['EXTENSION_REQUIRED_SLOTS'] = ['extensions.json: the least items of each required slot by extension name (C2-X-038)', $required];
     }
 
     /**
