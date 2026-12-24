@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
@@ -316,7 +317,7 @@ final class TypedExtensionRenderer implements HostServices
             is_string($lang) ? $lang : null,
             $style,
             $line,
-            is_string($dir) ? $dir : null,
+            $dir instanceof Dir ? $dir->value : null,
         );
 
         $attributes = [];
