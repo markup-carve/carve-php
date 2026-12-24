@@ -428,12 +428,25 @@ trait WriteGroupReadback
         if ($layouts === [null, null]) {
             return null;
         }
-        $nodes = [];
+
+        return new GroupSource(fn () => $this->groupEntries($layouts, $indexes, $range), $authored, $span);
+    }
+
+    /**
+     * @param array{\MarkupCarve\Carve\Layout\Layout|null, \MarkupCarve\Carve\Layout\Layout|null} $layouts
+     * @param array<array{array<int, \MarkupCarve\Carve\Layout\LayoutNode>, array<int, array<array{int, int}>>, array<int>}> $indexes
+     * @param array{int, int} $range
+     *
+     * @return list<array<\MarkupCarve\Carve\Layout\LayoutNode>|null> The entries of the blocks `$range` in each layout.
+     */
+    private function groupEntries(array $layouts, array $indexes, array $range): array
+    {
+        $entries = [];
         foreach ($layouts as $at => $layout) {
-            $nodes[] = $this->remapRange($layout, $indexes[$at], ...$range)?->nodes;
+            $entries[] = $this->remapRange($layout, $indexes[$at], ...$range)?->nodes;
         }
 
-        return new GroupSource($nodes, $authored, $span);
+        return $entries;
     }
 
     /**

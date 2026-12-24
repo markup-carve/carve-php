@@ -90,7 +90,7 @@ trait WriteLintRound
         $chars = $w->shared->chars;
         $rewritten = $w->shared->rewritten;
         // A recovered group reads its place in the source.
-        $print = $source === null ? '' : ($recoverGroups ? null : $source->print());
+        $print = $source === null ? '' : ($recoverGroups || !$memo->takes(strlen($bare)) ? null : $source->print());
         $key = $memo->key($group, $lead, $index, strlen($bare), $print);
         $roundKey = $recoverGroups ? null : $memo->round?->key($group, $lead, $index, $bare);
         $kept = $memo->replay($key, $w, $group);

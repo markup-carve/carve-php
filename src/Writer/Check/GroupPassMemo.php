@@ -52,7 +52,7 @@ final class GroupPassMemo
      */
     public function key(array $group, bool $first, int $index, int $bytes, ?string $source): ?string
     {
-        if (!$this->enabled || $source === null || $bytes > self::MAX_GROUP_BYTES) {
+        if ($source === null || !$this->takes($bytes)) {
             return null;
         }
         $key = ($first ? 'f' : 'n') . ($index === 0 ? '0' : '1') . $source;
@@ -77,6 +77,14 @@ final class GroupPassMemo
         }
 
         return $out;
+    }
+
+    /**
+     * Whether the pass of a group whose bare form has `$bytes` bytes may be kept.
+     */
+    public function takes(int $bytes): bool
+    {
+        return $this->enabled && $bytes <= self::MAX_GROUP_BYTES;
     }
 
     /**

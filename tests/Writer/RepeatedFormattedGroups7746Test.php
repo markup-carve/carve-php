@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Writer\Check\GroupPassMemo;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 use MarkupCarve\Carve\Writer\WriteSession;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -39,6 +40,10 @@ final class RepeatedFormattedGroups7746Test extends TestCase
         return [
             'equal groups' => ["$group\n$group\n$group", "$group\n$group\n$group"],
             'equal trees from another source' => ["$group\n:::\n> * [\n- ][]\n:::\n\n$group", "$group\n:::\n> * [\n- ][]\n:::\n\n$group"],
+            'equal trees, one with a blank before its lazy line' => [
+                "$group\n$group\n:::\n> - [\n - ][]\n:::\n\n$group\n$group",
+                "$group\n$group\n:::\n> - [\n - ][]\n:::\n\n$group\n$group",
+            ],
             'a loss-free block first' => ["\\*a\\*\n\n$group\n$group", "\\*a*\n\n$group\n$group"],
         ];
     }
@@ -50,6 +55,13 @@ final class RepeatedFormattedGroups7746Test extends TestCase
 
         self::assertSame($expected, $written->source);
         self::assertSame([], $written->diagnostics);
+    }
+
+    public function testKeepsNoPassOfALongGroupOrBesideExtensions(): void
+    {
+        self::assertFalse((new GroupPassMemo(true, false))->takes(2048));
+        self::assertFalse((new GroupPassMemo(false, false))->takes(10));
+        self::assertTrue((new GroupPassMemo(true, false))->takes(10));
     }
 
     /**

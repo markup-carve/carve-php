@@ -76,7 +76,7 @@ trait WriteCandidateAndSourceRules
     private function readsBack(string $source, string $treePrint, array $options, bool $keep = false, ?Document $read = null): bool
     {
         if (isset($options['extensions'])) {
-            return $this->compare->print($this->compare->unpositioned($source, $options)) === $treePrint;
+            return $this->compare->print($read ?? $this->compare->unpositioned($source, $options)) === $treePrint;
         }
         $round = $this->compare->memoActive();
         $known = $this->readPrints[$source] ?? null;
