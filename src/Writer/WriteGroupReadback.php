@@ -22,8 +22,10 @@ use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
 use MarkupCarve\Carve\Layout\LayoutWrap;
+use MarkupCarve\Carve\Writer\Check\GroupSource;
 
 /**
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type BareRead from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedCandidate from \MarkupCarve\Carve\Writer\WriteSession
@@ -130,6 +132,18 @@ trait WriteGroupReadback
     /**
      * The fingerprint a read-back is compared with (C2-W-151).
      *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     */
+    private function trimmedTree(Node $tree, ?Layout $layout, array $options): Node
+    {
+        $removed = [];
+
+        return $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed);
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
@@ -397,6 +411,42 @@ trait WriteGroupReadback
         }
 
         return $layout->withNodes($nodes);
+    }
+
+    /**
+     * What the pass of the group with the blocks `$range` reads of the source, null without a layout.
+     *
+     * @param array{\MarkupCarve\Carve\Layout\Layout|null, \MarkupCarve\Carve\Layout\Layout|null} $layouts The layout and the
+     *   one with the authored reference texts.
+     * @param array<array{array<int, \MarkupCarve\Carve\Layout\LayoutNode>, array<int, array<array{int, int}>>, array<int>}> $indexes
+     * @param array{int, int} $range
+     * @param string|null $authored
+     * @param array{int|null, int|null} $span
+     */
+    private function groupSource(array $layouts, array $indexes, array $range, ?string $authored, array $span): ?GroupSource
+    {
+        if ($layouts === [null, null]) {
+            return null;
+        }
+
+        return new GroupSource(fn () => $this->groupEntries($layouts, $indexes, $range), $authored, $span);
+    }
+
+    /**
+     * @param array{\MarkupCarve\Carve\Layout\Layout|null, \MarkupCarve\Carve\Layout\Layout|null} $layouts
+     * @param array<array{array<int, \MarkupCarve\Carve\Layout\LayoutNode>, array<int, array<array{int, int}>>, array<int>}> $indexes
+     * @param array{int, int} $range
+     *
+     * @return list<array<\MarkupCarve\Carve\Layout\LayoutNode>|null> The entries of the blocks `$range` in each layout.
+     */
+    private function groupEntries(array $layouts, array $indexes, array $range): array
+    {
+        $entries = [];
+        foreach ($layouts as $at => $layout) {
+            $entries[] = $this->remapRange($layout, $indexes[$at], ...$range)?->nodes;
+        }
+
+        return $entries;
     }
 
     /**

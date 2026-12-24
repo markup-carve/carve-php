@@ -10,8 +10,9 @@ use MarkupCarve\Carve\Writer\Check\WriterState;
 use WeakMap;
 
 /**
- * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  */
 trait WriteAuthoredLeafLines
 {
@@ -21,6 +22,13 @@ trait WriteAuthoredLeafLines
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Writer\AuthoredLeaves>|null
      */
     private ?WeakMap $authoredLeaves = null;
+
+    /**
+     * The longest authored source read for its leaves and that read: the whole document, which each fallback asks for.
+     *
+     * @var array{string, \MarkupCarve\Carve\Ast\Node\Document}|null
+     */
+    private ?array $authoredRead = null;
 
     /**
      * The byte span of each top-level block in the authored source, by path. C2-L-004: the paths of a sidecar name other
@@ -291,6 +299,26 @@ trait WriteAuthoredLeafLines
         }
 
         return explode("\n", substr($this->withBlocks($written, $to, $taken), 0, -1));
+    }
+
+    /**
+     * @param string $authored
+     * @param array<string, DecodedValue> $options
+     */
+    private function authoredRead(string $authored, array $options): Document
+    {
+        if (isset($options['extensions']) || isset($options['scope'])) {
+            return $this->compare->read($authored, $options);
+        }
+        if ($this->authoredRead !== null && $this->authoredRead[0] === $authored) {
+            return $this->authoredRead[1];
+        }
+        $read = $this->compare->read($authored, $options);
+        if (strlen($authored) > strlen($this->authoredRead[0] ?? '')) {
+            $this->authoredRead = [$authored, $read];
+        }
+
+        return $read;
     }
 
     private function authoredLeaves(Document $read): AuthoredLeaves

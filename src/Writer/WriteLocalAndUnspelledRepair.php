@@ -389,15 +389,14 @@ trait WriteLocalAndUnspelledRepair
         $refused = false;
         $verifiedSource = null;
         $checked = true;
-        $layoutIndex = $this->layoutIndex($layout);
-        $verbatimIndex = $this->layoutIndex($this->verbatimLayout);
+        [$layoutIndex, $verbatimIndex] = [$this->layoutIndex($layout), $this->layoutIndex($this->verbatimLayout)];
         $authored = $this->authoredSource($layout);
         $sourceBytes = $authored !== null ? strlen($authored) : 0;
         $blockSpans = $this->authoredSpans($children, $ranges, $layout, $parseOptions);
         $planWhy = $this->passesPlanWhy($tree, $layout, $options, $children, $nodes, $authored);
         $charged = 0;
         $rewritten = 0;
-        $groupMemo = $this->groupPassMemo($plainWrite && $authored === null, $scope);
+        $groupMemo = $this->groupPassMemo(isset($options['extensions']), $plainWrite && $authored === null, $scope);
         foreach ($ranges as [$first, $last, $start, $end]) {
             if (isset($settled[$first])) {
                 $checked = false;
@@ -434,6 +433,7 @@ trait WriteLocalAndUnspelledRepair
                 $w,
                 $document,
                 $groupNodes,
+                $this->groupSource([$layout, $this->verbatimLayout], [$layoutIndex, $verbatimIndex], [$first, $last], $authored, $span),
                 [$first, substr($bare, $start, $end - $start), !$written && !$guarded],
                 $authored,
                 $span,
