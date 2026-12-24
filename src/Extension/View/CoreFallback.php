@@ -25,7 +25,6 @@ use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\EngineOptions;
-use MarkupCarve\Carve\Extension\IndexTerms;
 use MarkupCarve\Carve\Extension\SemanticSpan;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Html\AttrValuePolicy;
@@ -94,7 +93,10 @@ final readonly class CoreFallback
     {
         $source = $copy->source;
         $children = $copy->fallback ?? [];
-        if ($source === null || ($children === [] && !self::leavesPlace($copy->name, $source->body)) || !str_contains($copy->name, '.')) {
+        if (
+            $source === null || !str_contains($copy->name, '.')
+            || ($children === [] && !(new CopyPlace())->isKept($copy->name, $source->body))
+        ) {
             return $this->ofExtension($copy);
         }
 
@@ -103,15 +105,6 @@ final readonly class CoreFallback
         $attrs = $copy->attrs?->withClasses($classes) ?? new Attributes(classes: $classes);
 
         return [new Span($children, attrs: $attrs, pos: $copy->pos, dir: $copy->dir, lang: $copy->lang)];
-    }
-
-    /**
-     * Whether an extension without visible content leaves an empty span in a copy (C2-N-091): one that was written empty
-     * does. One whose fallback drops its content does not, nor does an index marker, which is invisible (C2-H-143).
-     */
-    public static function leavesPlace(string $name, string $body): bool
-    {
-        return $body === '' && $name !== IndexTerms::MARKER;
     }
 
     /**

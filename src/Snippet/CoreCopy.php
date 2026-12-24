@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Snippet;
 use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Extension\View\CoreFallback;
+use MarkupCarve\Carve\Extension\View\CopyPlace;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use function in_array;
@@ -109,7 +109,7 @@ final class CoreCopy
         $body = is_array($source) ? $source['body'] ?? null : null;
 
         return $node->fallbackNodes() !== []
-            || (is_string($body) && CoreFallback::leavesPlace(PlainText::str($node->f['name'] ?? ''), $body));
+            || (is_string($body) && (new CopyPlace())->isKept(PlainText::str($node->f['name'] ?? ''), $body));
     }
 
     /**
