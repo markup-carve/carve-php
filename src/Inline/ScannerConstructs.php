@@ -118,7 +118,7 @@ trait ScannerConstructs
         $m = $t[$i + 1];
         if ($m === '%') {
             $close = $this->braceCommentEnd($i);
-            if ($close > 0 && !$this->c->crossesAtomStop($i, $close)) {
+            if ($close > 0) {
                 $node = $this->node(NodeType::Comment, $i, $close);
                 $node->variant = 'braced';
                 $node->value = $this->trimOne(substr($t, $i + 2, $close - $i - 4));
