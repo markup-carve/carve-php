@@ -97,6 +97,27 @@ final class DiffDocumentTransformsTest extends TestCase
         self::assertSame($html, Carve::renderDiff(Carve::parse($before, $read), Carve::parse($after, $read), $options));
     }
 
+    /**
+     * DR-044: the full render moves the note reference out of the link, so its targets come in another order.
+     */
+    public function testANoteAndATermInAChangedLinkKeepTheirTargets(): void
+    {
+        $rest = "](/v)\n\n[^1]: n" . self::GLOSSARY;
+        $read = Opts::of(['extensions' => ['carve.glossary']]);
+        $options = Opts::of([
+            'extensions' => ['carve.glossary'],
+            'renderers' => ['carve.glossary' => 'standard', 'carve.term' => 'standard'],
+        ]);
+        self::assertStringContainsString(
+            'x<a id="fnref1" href="#fn1" role="doc-noteref"><sup>1</sup></a> <a href="#gloss-API" class="term">API</a>',
+            Carve::renderDiff(
+                Carve::parse('[l x[^1] :term[API]' . $rest, $read),
+                Carve::parse('[l n x[^1] :term[API]' . $rest, $read),
+                $options,
+            ),
+        );
+    }
+
     public function testATransformRunsOncePerTree(): void
     {
         $runs = 0;

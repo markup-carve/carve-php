@@ -266,16 +266,16 @@ final readonly class DiffMarkup
     public function reconcile(string $html, string $canonical): string
     {
         $expected = $this->identityValues($canonical);
-        $actual = $this->identityValues($html);
+        $settled = self::settledNames($expected, $this->identityValues($html));
         $seen = array_fill_keys(self::LIVE_NAMES, 0);
 
-        $attribute = static function (string $attribute) use ($expected, $actual, &$seen): string {
+        $attribute = static function (string $attribute) use ($expected, $settled, &$seen): string {
             if (!preg_match(self::LIVE_ATTRIBUTE, $attribute, $match)) {
                 return $attribute;
             }
             $name = strtolower($match[2]);
             $index = $seen[$name]++;
-            if (count($expected[$name]) !== count($actual[$name])) {
+            if ($settled[$name]) {
                 return $attribute;
             }
             $quote = str_contains($attribute, '="') ? '"' : (str_contains($attribute, "='") ? "'" : '');
@@ -307,6 +307,28 @@ final readonly class DiffMarkup
         }
 
         return $out . substr($subject, $at);
+    }
+
+    /**
+     * The names whose values stay: the two renders hold a different number of them, or the same ones in another order,
+     * as when the full render moves a note reference out of a link.
+     *
+     * @param array<string, list<string>> $expected
+     * @param array<string, list<string>> $actual
+     *
+     * @return array<string, bool>
+     */
+    private static function settledNames(array $expected, array $actual): array
+    {
+        $settled = [];
+        foreach ($expected as $name => $values) {
+            $found = $actual[$name] ?? [];
+            sort($values);
+            sort($found);
+            $settled[$name] = count($values) !== count($found) || $values === $found;
+        }
+
+        return $settled;
     }
 
     /**
