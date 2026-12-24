@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Extension\View;
 use MarkupCarve\Carve\Ast\Enum\BulletChar;
 use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
 use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Directive;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -109,10 +110,22 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
             $term = $this->edit->inlines($node->slots->items['term'] ?? []);
             $slug = Slug::of($plain->of($term), HeadingIds::Lower);
             $id = $pool->fresh('idx-' . $slug . '-' . ($entries->uses($slug) + 1));
-            $entries->add($slug, $id, $entries->uses($slug) === 0 ? $this->apparatus->coreInlines($term) : []);
+            $entries->add($slug, $id, $entries->uses($slug) === 0 ? $this->display($term) : []);
 
             return $node->withProps(new JsonValue((string)json_encode(['id' => $id], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
         });
+    }
+
+    /**
+     * The term as an entry shows it. Its ids stay at the marker.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $term
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function display(array $term): array
+    {
+        return $this->apparatus->withoutIds($this->apparatus->coreInlines($term), InlineContent::class);
     }
 
     private function indexList(IndexEntries $entries, IndexBudget $budget, ViewTypography $typography): ?ListNode
