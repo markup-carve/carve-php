@@ -16,6 +16,11 @@ use MarkupCarve\Carve\Generated\WriterTables;
 final class BraceStream
 {
     /**
+     * The escape the row placed. Held here, so that its object id, the key of `Check::$braceStreams`, stays its own.
+     */
+    public ?Escape $asked = null;
+
+    /**
      * @param \MarkupCarve\Carve\Writer\Check\Node $owner The missing node.
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $texts The texts the row searches, the last one first.
      * @param string|null $closer Where the row takes only braces that read as a braced opener, the closing mark behind

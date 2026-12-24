@@ -278,7 +278,8 @@ trait CompareRules1
         if ($brace === null || !$this->escapeAt($brace->node, $brace->at)) {
             return false;
         }
-        $this->c->braceStreams[spl_object_id($this->c->last())] = $stream;
+        $stream->asked = $this->c->last();
+        $this->c->braceStreams[spl_object_id($stream->asked)] = $stream;
 
         return true;
     }
