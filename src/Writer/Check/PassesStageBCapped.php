@@ -104,7 +104,7 @@ trait PassesStageBCapped
 
                 break;
             }
-            if ($this->cappedAsksRound($group, $runs, $trial, $to)) {
+            if ($this->asksExactly($group, $runs->round($to), $trial)) {
                 $good = $to;
                 $step *= 2;
 
@@ -147,14 +147,14 @@ trait PassesStageBCapped
     }
 
     /**
+     * Whether the failed parse asks for the escapes `wanted` and nothing else.
+     *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param int $at
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $wanted
      * @param \MarkupCarve\Carve\Writer\Check\Check $failed
-     * @param \MarkupCarve\Carve\Writer\Check\CappedRuns $runs
      */
-    private function cappedAsksRound(array $group, CappedRuns $runs, Check $failed, int $at): bool
+    private function asksExactly(array $group, array $wanted, Check $failed): bool
     {
-        $wanted = $runs->round($at);
         if (
             $wanted === [] || count($failed->escapes) !== count($wanted)
             || $failed->forms !== [] || $failed->retracted !== []

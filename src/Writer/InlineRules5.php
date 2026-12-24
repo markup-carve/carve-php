@@ -584,7 +584,7 @@ trait InlineRules5
         $c->spanTexts = $spanTexts;
         $c->open = $open;
         $c->marks = $marks;
-        $visibleInner = $this->w->repairTrace?->decode($inner)['source'] ?? $inner;
+        $visibleInner = $this->w->repairTrace?->source($inner) ?? $inner;
         $form = $this->w->checkForms[$path] ?? null;
         $bare = $this->bareForm($form, $children, $type, isset($open[$type->value]), $visibleInner, [$prev, $next], $path, $c)
             && !(new UnescapedMarks($this->w->compare))->closeEarly($node, $type, $visibleInner, $mark);

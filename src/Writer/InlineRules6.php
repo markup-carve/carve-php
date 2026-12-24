@@ -459,7 +459,7 @@ trait InlineRules6
         if (
             $caretCase && !$note && !$afterBang && $this->noteDepth === 0 && !isset($this->w->caseEightLinks[$path])
             && $this->leadsWithCaretText($children)
-            && str_starts_with($this->w->repairTrace?->decode($inner)['source'] ?? $inner, Atom::CARET)
+            && ($this->w->repairTrace?->startsWithCaret($inner) ?? str_starts_with($inner, Atom::CARET))
         ) {
             $inner = '\\' . $inner;
         }
@@ -480,7 +480,7 @@ trait InlineRules6
         if (!str_ends_with($out, Atom::IMAGE) || !$this->leadsWithCaretText($this->read->childList($node))) {
             return false;
         }
-        $out = $this->w->repairTrace?->decode($out)['source'] ?? $out;
+        $out = $this->w->repairTrace?->source($out) ?? $out;
         $at = strlen($out) - 1;
         $slashes = 0;
         while ($at - $slashes - 1 >= 0 && $out[$at - $slashes - 1] === Atom::ESCAPE) {

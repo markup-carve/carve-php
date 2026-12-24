@@ -318,7 +318,7 @@ trait InlineRules7
             $this->noteDepth === 0 && !isset($this->caseEightLinks[$path]) && !isset($this->w->caseEightLinks[$path])
             && !$this->keyIsContent($node)
             && $this->leadsWithCaretText($children)
-            && str_starts_with($this->w->repairTrace?->decode($inner)['source'] ?? $inner, Atom::CARET)
+            && ($this->w->repairTrace?->startsWithCaret($inner) ?? str_starts_with($inner, Atom::CARET))
         ) {
             $inner = '\\' . $inner;
         }
@@ -427,7 +427,7 @@ trait InlineRules7
     private function keySpelled(string $inner, string $key, Node $link): string
     {
         $trace = $this->w->repairTrace;
-        $plain = $trace?->decode($inner)['source'] ?? $inner;
+        $plain = $trace?->source($inner) ?? $inner;
         $like = $this->w->text->collapsedReads->label(
             $link,
             $plain,

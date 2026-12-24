@@ -503,6 +503,7 @@ trait PassesStageBRescue
         $lead = $first && !$this->w->blankFirst;
         $this->cappedWait = 0;
         $this->cappedBackoff = 1;
+        $nest = new NestRounds($this->w, $group);
         while (true) {
             $this->rewrite($group);
             if (!$this->withinBudget($group)) {
@@ -526,8 +527,11 @@ trait PassesStageBRescue
             if ($jumped === 'moved') {
                 continue;
             }
-            if (!$this->addRequested($group, $failed)) {
+            if (!$this->addRequested($group, $failed, $nest)) {
                 break;
+            }
+            if (!$this->nestAhead($rescue->document, $group, $lead, $nest)) {
+                return 'refused';
             }
         }
         $this->restore($saved);
@@ -583,8 +587,9 @@ trait PassesStageBRescue
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param \MarkupCarve\Carve\Writer\Check\Check $failed
+     * @param \MarkupCarve\Carve\Writer\Check\NestRounds|null $nest Takes the escapes that are added.
      */
-    private function addRequested(array $group, Check $failed): bool
+    private function addRequested(array $group, Check $failed, ?NestRounds $nest = null): bool
     {
         $failed->kinds()->dropTextBraceRepairs($group);
         $kinds = new Check($this->w);
@@ -626,6 +631,7 @@ trait PassesStageBRescue
         foreach ($forms as $node) {
             $this->w->roundState()->setForm($node);
         }
+        $nest?->add($escapes, $forms === [] && $failed->retracted === []);
 
         return $escapes !== [] || $forms !== [];
     }
