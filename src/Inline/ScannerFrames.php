@@ -27,8 +27,9 @@ trait ScannerFrames
     {
         $probes = $this->passOwn !== null && $this->readsOwnInPass($kind, $ts);
         // C2-I-118: an opener at the cap is text.
-        if ($this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes >= Tables::INLINE_DEPTH) {
+        if ($this->atDepthCap()) {
             $this->capHit = true;
+            $this->refusedFrom = min($this->refusedFrom, $ts);
 
             return -1;
         }
@@ -39,7 +40,7 @@ trait ScannerFrames
                 $this->passOwn?->start($this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes);
             }
         } elseif ($kind === self::F_IMAGE) {
-            $this->imageOpeners[] = $ts;
+            $this->altImages?->openImage();
         }
         if ($probes) {
             $this->probesOpen++;
@@ -122,10 +123,27 @@ trait ScannerFrames
         return $probes;
     }
 
+    /**
+     * C2-I-118: whether an opener read now is text.
+     */
+    private function atDepthCap(): bool
+    {
+        $open = $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes;
+        if ($open > $this->depthPeak) {
+            $this->depthPeak = $open;
+        }
+
+        return $open >= Tables::INLINE_DEPTH;
+    }
+
     private function closeNote(int $start, int $close): void
     {
         $this->notesOpen--;
         $this->noteStates[$start] = $close;
+        $this->altImages?->closeNote();
+        if ($this->notesOpen === 0 && $this->candidateNotes === null && !$this->caretsOpen) {
+            $this->altImages?->leaveNotes();
+        }
         if ($this->candidateNotes !== null && isset($this->candidateNotes[$start]) && --$this->candidateNotesOpen === 0) {
             $this->passOwn?->stop();
         }
@@ -307,6 +325,9 @@ trait ScannerFrames
      */
     private function caretPairOrdinary(int $i): bool
     {
+        if ($this->notesOpen > 0 && $this->candidateNotes === null) {
+            $this->altImages?->caretInNote($i);
+        }
         if (!$this->caretsOrdinary($i)) {
             return false;
         }
@@ -332,10 +353,9 @@ trait ScannerFrames
     {
         [$stop, $close] = $this->labelEnd($q, !$this->lineBlock);
         if ($close < 0 && $stop < $this->n) {
-            if ($this->inImageAlt($stop, $q - 2)) {
-                [, $close] = $this->labelEnd($q, false);
-            } else {
-                $this->labelCuts[$q - 2] = $stop;
+            [, $close] = $this->altImages?->keepsInLabel($stop) ? $this->labelEnd($q, false) : [$stop, -1];
+            if ($close >= 0) {
+                $this->altImages?->keepInLabel($stop);
             }
         }
 

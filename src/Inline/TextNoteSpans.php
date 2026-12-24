@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Inline;
 use function count;
 
 /**
- * C2-I-089, C2-I-074: the spans of the notes that are text or of images, to ask whether an offset lies inside one.
+ * C2-I-089: the spans of the notes that are text, to ask whether an offset lies inside one.
  *
  * @internal
  */
@@ -40,9 +40,9 @@ final class TextNoteSpans
     }
 
     /**
-     * Whether a span that starts before `$pos` reaches past it, or past `$to` where that is given.
+     * Whether a span that starts before `$pos` reaches past it.
      */
-    public function covers(int $pos, ?int $to = null): bool
+    public function covers(int $pos): bool
     {
         $lo = 0;
         $hi = count($this->starts);
@@ -55,27 +55,6 @@ final class TextNoteSpans
             }
         }
 
-        return $lo > 0 && $this->reaches[$lo - 1] > ($to ?? $pos);
-    }
-
-    /**
-     * The first of the offsets that lies in no span.
-     *
-     * @param array<int> $offsets
-     */
-    public function firstOutside(array $offsets): ?int
-    {
-        sort($offsets);
-        $next = 0;
-        foreach ($offsets as $offset) {
-            while (isset($this->starts[$next]) && $this->starts[$next] < $offset) {
-                $next++;
-            }
-            if ($next === 0 || $this->reaches[$next - 1] <= $offset) {
-                return $offset;
-            }
-        }
-
-        return null;
+        return $lo > 0 && $this->reaches[$lo - 1] > $pos;
     }
 }

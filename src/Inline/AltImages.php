@@ -1,0 +1,480 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Inline;
+
+use MarkupCarve\Carve\Generated\Tables;
+use function strlen;
+
+/**
+ * C2-I-074 with C2-I-024: which `%%` behind an image opener are alt text. The leftmost one that stands in no image once
+ * it is read as text is a comment, and the content is read again, since a comment takes the brackets behind it.
+ *
+ * One read of a content is one or more scans, each settling the notes for the next (C2-I-089). A read keeps every `%%`
+ * that may stand in an image; one that a scan of it kept and that stands in no image of the last scan was misread.
+ *
+ * @internal
+ */
+final class AltImages
+{
+    /**
+     * A content may be read this often, or as often as this many bytes allow, one leftmost `%%` at a time. The cost
+     * stays linear in a document of many contents.
+     *
+     * @var int
+     */
+    private const EXACT_READS = 8;
+
+    /**
+     * @var int
+     */
+    private const FREE_BYTES = 1 << 14;
+
+    /**
+     * The reads past those: each settles every `%%` it shows outside an image, and behind the last every one that is
+     * left is a comment.
+     *
+     * @var int
+     */
+    private const HASTY_READS = 8;
+
+    /**
+     * @var array<int, true> The `%%` settled as comments, by offset.
+     */
+    private array $comments = [];
+
+    /**
+     * Behind the last read: the `%%` that are text, by offset. All others are comments.
+     *
+     * @var array<int, true>|null
+     */
+    private ?array $texts = null;
+
+    private bool $textsNarrowed = false;
+
+    private int $reads = 0;
+
+    private ?int $exactReads = null;
+
+    /**
+     * The first caret pair in an open note whose brackets pair in another way where the notes make its caret text: an
+     * opener in its label is open then.
+     */
+    private int $caretFrom = PHP_INT_MAX;
+
+    /**
+     * The first `![` and the last `]` of the content.
+     *
+     * @var array{int, int}|null
+     */
+    private ?array $bounds = null;
+
+    private ?int $lastImageClose = null;
+
+    /**
+     * @var array<int, true> The `%%` that the scans of this read kept, by offset.
+     */
+    private array $kept = [];
+
+    /**
+     * @var array<int, true> Those of them that some scan kept in a label.
+     */
+    private array $inLabels = [];
+
+    /**
+     * The `%%` the current scan kept, in source order: the number of each by its offset.
+     *
+     * @var array<int, int>
+     */
+    private array $numbers = [];
+
+    /**
+     * @var array<int, true> The `%%` the current scan cut a label at.
+     */
+    private array $cut = [];
+
+    /**
+     * The image openers whose bracket is open in the current scan.
+     */
+    private int $open = 0;
+
+    /**
+     * Whether an image opener with a kept `%%` behind it closes now, so that its image rests on its label.
+     */
+    private bool $closing = false;
+
+    private ClosedLines $lines;
+
+    /**
+     * The last `%%` that `hidesBrackets()` looked behind, and what it found: many labels may be cut at the same one.
+     *
+     * @var array{int, bool}
+     */
+    private array $hidden = [-1, false];
+
+    /**
+     * @param string $text
+     * @param bool $shortcuts Whether a pair with no tail and no label may form an image (C2-I-072).
+     */
+    public function __construct(private readonly string $text, private readonly bool $shortcuts)
+    {
+        $this->lines = new ClosedLines();
+    }
+
+    public function startRead(): void
+    {
+        $this->caretFrom = PHP_INT_MAX;
+        $this->kept = [];
+        $this->inLabels = [];
+    }
+
+    public function startScan(): void
+    {
+        $this->open = 0;
+        $this->closing = false;
+        $this->numbers = [];
+        $this->cut = [];
+        $this->lines = new ClosedLines();
+    }
+
+    /**
+     * A caret pair stands in a note that is open. A reference whose brackets pair with each other either way changes nothing.
+     */
+    public function caretInNote(int $at): void
+    {
+        if ($at < $this->caretFrom && preg_match('/\G\[\^[\w-]+\](?![(\[{])/', $this->text, offset: $at) !== 1) {
+            $this->caretFrom = $at;
+        }
+    }
+
+    /**
+     * Every note so far closed in the first scan. Without an open `%%` in front, what they hold is settled.
+     */
+    public function leaveNotes(): void
+    {
+        if ($this->kept === [] && $this->cut === []) {
+            $this->caretFrom = PHP_INT_MAX;
+        }
+    }
+
+    public function closeNote(): void
+    {
+        $this->lines->closeNote();
+    }
+
+    public function openImage(): void
+    {
+        $this->open++;
+    }
+
+    /**
+     * The bracket of the image opener at an offset closes, whether an image forms or not.
+     */
+    public function closeImage(int $start): void
+    {
+        $this->open--;
+        $this->closing = (array_key_last($this->numbers) ?? -1) > $start;
+    }
+
+    /**
+     * What is glued to the closed bracket was read.
+     */
+    public function closed(): void
+    {
+        $this->closing = false;
+    }
+
+    /**
+     * A closing bracket leaves that many brackets open, or -1 where none was.
+     */
+    public function closeBracket(int $depth): void
+    {
+        $this->lines->close($depth);
+    }
+
+    public function endLine(int $end, int $brackets, int $delimiters): void
+    {
+        $this->lines->end($end, $brackets, $delimiters);
+    }
+
+    /**
+     * Whether the `%%` at an offset, inside that many open brackets and delimiters, is text for now.
+     */
+    public function keeps(int $at, int $brackets, int $delimiters): bool
+    {
+        if (!$this->mayKeep($at)) {
+            $this->forgetLinesAt($at);
+
+            return false;
+        }
+        $this->keep($at, $brackets, $delimiters);
+
+        return true;
+    }
+
+    /**
+     * Whether the `%%` at an offset is text for now and cuts no label. One that is a comment in a label is one behind it.
+     */
+    public function keepsInLabel(int $at): bool
+    {
+        if ($this->mayKeep($at) || ($this->closing && $this->texts === null && !isset($this->comments[$at]))) {
+            return true;
+        }
+        $this->cut[$at] = true;
+        if (!isset($this->comments[$at])) {
+            // The label may end on a later line.
+            $this->lines->forget();
+        }
+
+        return false;
+    }
+
+    /**
+     * Keeps the `%%` at an offset in a label that closes.
+     */
+    public function keepInLabel(int $at): void
+    {
+        $this->inLabels[$at] = true;
+        $this->keep($at, 0, 0);
+    }
+
+    private function keep(int $at, int $brackets, int $delimiters): void
+    {
+        $number = $this->lines->keep($brackets, $delimiters);
+        $this->numbers[$at] ??= $number;
+        $this->kept[$at] = true;
+    }
+
+    private function mayKeep(int $at): bool
+    {
+        if ($this->texts !== null) {
+            return isset($this->texts[$at]);
+        }
+        if (isset($this->comments[$at]) || isset($this->cut[$at])) {
+            return false;
+        }
+        if ($at > $this->caretFrom) {
+            return $this->open > 0 || $this->inBounds($at);
+        }
+        // What stands in front is settled without a caret pair in an open note and without another `%%`. So this one is
+        // a comment for good where no image is open, or none can close behind it.
+        if ($this->kept === [] && $this->cut === [] && ($this->open === 0 || $at > $this->lastImageClose())) {
+            $this->comments[$at] = true;
+
+            return false;
+        }
+
+        return $this->open > 0;
+    }
+
+    /**
+     * The last `]` that may close an image, or -1.
+     */
+    private function lastImageClose(): int
+    {
+        return $this->lastImageClose ??= $this->shortcuts
+            ? strrpos($this->text, ']') ?: -1
+            : max(strrpos($this->text, '](') ?: -1, strrpos($this->text, '][') ?: -1);
+    }
+
+    private function inBounds(int $at): bool
+    {
+        if ($this->bounds === null) {
+            $first = strpos($this->text, '![');
+            $this->bounds = [$first === false ? strlen($this->text) : $first, strrpos($this->text, ']') ?: -1];
+        }
+
+        return $this->bounds[0] < $at && $at < $this->bounds[1];
+    }
+
+    /**
+     * The `%%` at an offset is a comment since no image is open. One that is open once a line above is settled may keep
+     * it, and then a closing bracket or an atom behind it changes what follows.
+     */
+    private function forgetLinesAt(int $at): void
+    {
+        if (!$this->lines->isEmpty() && !isset($this->comments[$at]) && $this->hidesBrackets($at)) {
+            $this->lines->forget();
+        }
+    }
+
+    /**
+     * Whether a `]`, or the start of an atom or a label that may cross the line end, stands behind the `%%` on its line.
+     */
+    private function hidesBrackets(int $at): bool
+    {
+        if ($this->hidden[0] !== $at) {
+            $this->hidden = [$at, preg_match('/\G(?:[^\n\]{`<\[]|\[(?!\^))*+[\]{`<\[]/', $this->text, offset: $at) === 1];
+        }
+
+        return $this->hidden[1];
+    }
+
+    /**
+     * Whether a scan with every `%%` kept so far may have misread one.
+     */
+    public function isUnsettled(): bool
+    {
+        return $this->kept !== [];
+    }
+
+    /**
+     * Settles the leftmost misread `%%` as a comment, along with the next ones where what follows does not depend on
+     * it; returns whether the content needs another read.
+     *
+     * @param \MarkupCarve\Carve\Inline\Scanner $last The last scan of the read.
+     * @param bool $notesSettled Whether the notes settled in the read (C2-I-089).
+     */
+    public function settle(Scanner $last, bool $notesSettled): bool
+    {
+        $misread = $this->misread($last->formed);
+        if ($misread === []) {
+            return false;
+        }
+        if ($this->texts !== null) {
+            return $this->narrowTexts($misread[0]);
+        }
+        $this->exactReads ??= $this->exactReads();
+        $past = ++$this->reads - $this->exactReads;
+        // Where the notes of a long content did not settle, one `%%` at a time is no more exact and takes more reads.
+        if ($past < 0 && ($notesSettled || $this->exactReads > self::EXACT_READS)) {
+            $this->settleRun($misread, $last);
+        } else {
+            $this->settleAll($misread, $last->refusedFrom);
+        }
+        if ($past >= self::HASTY_READS) {
+            $this->texts = array_diff_key($this->kept, array_flip($misread));
+        }
+
+        return true;
+    }
+
+    /**
+     * Behind the last read, where the `%%` that stood in images still do not all do: only those in front of the first
+     * misread one stay text, then none. Returns whether the content needs another read.
+     */
+    private function narrowTexts(int $misread): bool
+    {
+        if ($this->texts === []) {
+            return false;
+        }
+        $this->texts = $this->textsNarrowed
+            ? [] : array_filter($this->texts ?? [], static fn (int $at): bool => $at < $misread, ARRAY_FILTER_USE_KEY);
+        $this->textsNarrowed = true;
+
+        return true;
+    }
+
+    /**
+     * The space behind a `%%` is not counted: the writer adds one (C2-A-074), and what it wrote has to get as many
+     * reads as the source had.
+     */
+    private function exactReads(): int
+    {
+        $length = strlen($this->text) - substr_count($this->text, '%% ');
+
+        return max(self::EXACT_READS, intdiv(self::FREE_BYTES, $length));
+    }
+
+    /**
+     * The `%%` the read kept outside every image of its last scan, in source order.
+     *
+     * @param array<int, int> $formed The closing bracket of each image, by its `!`, in the order of the brackets.
+     *
+     * @return list<int>
+     */
+    private function misread(array $formed): array
+    {
+        krsort($this->kept);
+        $outside = [];
+        $outermost = PHP_INT_MAX;
+        $close = end($formed);
+        foreach ($this->kept as $at => $_) {
+            for (; $close !== false && $close > $at; $close = prev($formed)) {
+                $outermost = min($outermost, (int)key($formed));
+            }
+            if ($at < $outermost) {
+                $outside[] = $at;
+            }
+        }
+
+        return array_reverse($outside);
+    }
+
+    /**
+     * Makes the leading ones comments, up to the first one that what follows depends on.
+     *
+     * @param list<int> $misread
+     * @param \MarkupCarve\Carve\Inline\Scanner $last
+     */
+    private function settleRun(array $misread, Scanner $last): void
+    {
+        $room = $last->capTracking ? Tables::INLINE_DEPTH - $last->depthPeak - 1 : PHP_INT_MAX;
+        $refuses = $room < 0;
+        $lineEnd = -1;
+        foreach ($misread as $at) {
+            $this->comments[$at] = true;
+            if ($at < $lineEnd) {
+                continue;
+            }
+            if (isset($this->inLabels[$at])) {
+                return;
+            }
+            $lineEnd = $this->textEnd($at);
+            if ($lineEnd !== null) {
+                continue;
+            }
+            $lineEnd = strpos($this->text, "\n", $at);
+            $line = $lineEnd === false ? null : $this->closedLine($at, $lineEnd);
+            // Where openers were text for want of room, one entry less lets another in.
+            if ($line === null || ($refuses && $line->opens)) {
+                return;
+            }
+            $room -= $line->reopened;
+            if ($line->reopened > 0 && $room <= 0) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * The line of the `%%` at an offset, where no later bracket reaches back into it and no note depends on it.
+     */
+    private function closedLine(int $at, int $end): ?ClosedLine
+    {
+        // One that only an earlier scan kept stands on no line of the last one.
+        $number = $this->numbers[$at] ?? null;
+
+        return $number === null || $this->caretFrom !== PHP_INT_MAX ? null : $this->lines->find($number, $end);
+    }
+
+    /**
+     * The end of the line of the `%%` at an offset, where only percent signs and characters that start no token follow it.
+     */
+    private function textEnd(int $at): ?int
+    {
+        do {
+            $at += strspn($this->text, '%', $at);
+            $at += strcspn($this->text, Scanner::SPECIALS, $at);
+            $next = $this->text[$at] ?? "\n";
+        } while ($next === '%');
+
+        return $next === "\n" ? $at : null;
+    }
+
+    /**
+     * Makes each one a comment, but those that a comment in front of them may bring into an image: behind the first
+     * bracket that met the depth cap (C2-I-118), or in a label that such a comment takes the opener of.
+     *
+     * @param list<int> $misread
+     * @param int $refusedFrom
+     */
+    private function settleAll(array $misread, int $refusedFrom): void
+    {
+        $settled = array_filter($misread, static fn (int $at): bool => $at < $refusedFrom) ?: $misread;
+        $free = array_filter($settled, fn (int $at): bool => !isset($this->inLabels[$at])) ?: $settled;
+        $this->comments[$settled[0]] = true;
+        $this->comments += array_fill_keys($free, true);
+    }
+}

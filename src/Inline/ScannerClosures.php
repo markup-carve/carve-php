@@ -28,6 +28,7 @@ trait ScannerClosures
      */
     private function closeBracket(int $i): int
     {
+        $this->altImages?->closeBracket(count($this->frames) - 1);
         if ($this->frames === []) {
             return -1;
         }
@@ -61,27 +62,47 @@ trait ScannerClosures
             }
 
             $end = $this->form($frame, $node, $i, $i + 1);
-            if ($kind === self::F_EXTENSION) {
-                while (($this->t[$end] ?? '') === '{') {
-                    $attrs = new Attrs();
-                    $after = AttributeParser::read($this->t, $end, $this->lineEnd($end), $attrs, true, $this->attributeMemo());
-                    if ($after <= $end || strspn($this->t, ' ', $end + 1, $after - $end - 2) !== $after - $end - 2) {
-                        break;
-                    }
-                    $node->end = $this->c->src($after);
-                    $this->tok[count($this->tok) - 1][3] = $after;
-                    $this->textStart = $after;
-                    $end = $after;
-                }
-            }
 
-            return $end;
+            return $kind === self::F_EXTENSION ? $this->emptyBlocks($node, $end) : $end;
         }
+
+        return $this->closePair($frame, $i);
+    }
+
+    /**
+     * Closes an ordinary pair or an image. C2-I-077: the image's own label stands behind its alt text.
+     */
+    private function closePair(BracketFrame $frame, int $close): int
+    {
         if ($this->capTracking) {
-            $this->pairCloses[] = $i;
+            $this->pairCloses[] = $close;
+        }
+        if ($frame->kind === self::F_IMAGE) {
+            $this->altImages?->closeImage($frame->start);
+        }
+        $end = $this->pair($frame, $close);
+        $this->altImages?->closed();
+
+        return $end;
+    }
+
+    /**
+     * C2-I-040: the end of an inline extension behind the empty attribute blocks glued to it.
+     */
+    private function emptyBlocks(InlineBuilder $node, int $end): int
+    {
+        while (($this->t[$end] ?? '') === '{') {
+            $after = AttributeParser::read($this->t, $end, $this->lineEnd($end), new Attrs(), true, $this->attributeMemo());
+            if ($after <= $end || strspn($this->t, ' ', $end + 1, $after - $end - 2) !== $after - $end - 2) {
+                break;
+            }
+            $node->end = $this->c->src($after);
+            $this->tok[count($this->tok) - 1][3] = $after;
+            $this->textStart = $after;
+            $end = $after;
         }
 
-        return $this->pair($frame, $i);
+        return $end;
     }
 
     /**
@@ -134,9 +155,6 @@ trait ScannerClosures
     {
         $t = $this->t;
         $image = $frame->kind === self::F_IMAGE;
-        if ($image) {
-            $this->openerCloses[$frame->start] = $i;
-        }
         $text = substr($t, $frame->contentStart, $i - $frame->contentStart);
         $next = $t[$i + 1] ?? '';
         if ($next === '(') {

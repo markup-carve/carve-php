@@ -315,7 +315,7 @@ trait ScannerConstructs
         if ($prev !== -1 && $prev !== 0x0A && !Chars::isSpace($prev)) {
             return -1;
         }
-        if ($this->inImageAlt($i)) {
+        if ($this->altImages?->keeps($i, count($this->frames), count($this->capDelims) + $this->depthTextNotes)) {
             return -1;
         }
         $start = $i;
@@ -338,41 +338,5 @@ trait ScannerConstructs
         $node->value = $value;
 
         return $this->emit([self::NODE, $node, $start, $end, false, null]);
-    }
-
-    /**
-     * C2-I-074, C2-I-024: an image's alt is source text, but an opener that forms no image leaves `%%` a comment.
-     *
-     * @param int $at The offset of the `%%`.
-     * @param int|null $label Two before the label it would cut, where no `%%` can stand.
-     */
-    private function inImageAlt(int $at, ?int $label = null): bool
-    {
-        $images = [];
-        foreach ($this->frames as $frame) {
-            if ($frame[0] === self::F_IMAGE) {
-                $images[] = $frame[2];
-            }
-        }
-
-        if (($images === [] && $this->alts?->isText($at, $label) !== true) || ($label ?? $at) >= $this->lastImageClose()) {
-            return false;
-        }
-        $this->altPercents ??= new AltPercents($this->alts ?? new AltReading());
-
-        return $this->altPercents->keep($images, $at, $label);
-    }
-
-    /**
-     * The last `]` that may close an image, or -1: one with a tail or a label, and any where a shortcut may form.
-     */
-    private function lastImageClose(): int
-    {
-        if ($this->lastImageClose === null) {
-            $ends = $this->ctx->linkKeys === [] ? ['](', ']['] : [']'];
-            $this->lastImageClose = max(-1, ...array_map(fn (string $end): int => (int)(strrpos($this->t, $end) ?: -1), $ends));
-        }
-
-        return $this->lastImageClose;
     }
 }

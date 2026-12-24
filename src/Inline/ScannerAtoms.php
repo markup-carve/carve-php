@@ -275,6 +275,9 @@ trait ScannerAtoms
      */
     private function lineBreak(int $start, int $nl, NodeType $type): int
     {
+        if ($start === $nl) {
+            $this->altImages?->endLine($nl, count($this->frames), count($this->capDelims) + $this->depthTextNotes);
+        }
         $end = $nl + 1 + strspn($this->t, " \t", $nl + 1);
         $node = isset($this->breakStart[$start])
             ? $this->ctx->node($type, $this->breakStart[$start], $this->c->src($end)) : $this->node($type, $start, $end);

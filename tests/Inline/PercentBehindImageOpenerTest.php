@@ -76,12 +76,12 @@ final class PercentBehindImageOpenerTest extends TestCase
         $this->assertSame("<p>x $image$capped</p>", Carve::render("x ![$alt](u)$capped"));
     }
 
-    public function testAnImageBehindOpenersThatFormNoneIsKept(): void
+    public function testALabelTakesTheOpenerBehindOpenersThatFormNone(): void
     {
         // Also behind more of them than passes.
         foreach ([1, 6, 20] as $count) {
             $openers = str_repeat('![a [^', $count);
-            $this->assertSame("<p>x $openers<img src=\"u\" alt=\" %% \"></p>", Carve::render("x $openers![ %% ](u)"));
+            $this->assertSame("<p>x $openers![</p>", Carve::render("x $openers![ %% ](u)"));
         }
     }
 
