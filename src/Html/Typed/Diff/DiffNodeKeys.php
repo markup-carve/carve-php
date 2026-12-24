@@ -32,6 +32,13 @@ final class DiffNodeKeys
     private const IGNORED = ['pos' => true, 'segments' => true, 'srcByteLength' => true, 'generatedId' => true];
 
     /**
+     * What an edit may change of an element without changing its content.
+     *
+     * @var array<string, true>
+     */
+    private const PRESENTATION = ['attrs' => true, 'lang' => true, 'dir' => true, 'metadata' => true];
+
+    /**
      * Child lists the shallow key leaves out, at any depth.
      *
      * @var array<string, true>
@@ -55,7 +62,10 @@ final class DiffNodeKeys
      */
     private WeakMap $shallow;
 
-    public function __construct()
+    /**
+     * @param bool $contentOnly Whether attributes, language, direction and metadata make no change either.
+     */
+    public function __construct(private readonly bool $contentOnly = false)
     {
         $this->deep = new WeakMap();
         $this->shallow = new WeakMap();
@@ -130,6 +140,10 @@ final class DiffNodeKeys
                 continue;
             }
             if ($results !== null && $this->result($results[$name] ?? null, $keyed)) {
+                continue;
+            }
+            // Only a field of a node: a slot of an extension may have such a name.
+            if ($this->contentOnly && isset(self::PRESENTATION[$name])) {
                 continue;
             }
             if ($value === [] && isset(TreeEncoder::OMIT_EMPTY[$name])) {

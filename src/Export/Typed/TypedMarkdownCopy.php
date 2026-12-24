@@ -146,7 +146,7 @@ final class TypedMarkdownCopy
             if ($this->core && $copy instanceof InlineExtension) {
                 $lowered ??= $node;
                 $this->coreFallback ??= $this->refs->coreFallback();
-                array_push($out, ...$this->standingFor($this->coreFallback->ofExtension($copy), $node));
+                array_push($out, ...$this->standingFor($this->coreFallback->ofCopy($copy), $node));
             } else {
                 $out[] = $copy;
             }

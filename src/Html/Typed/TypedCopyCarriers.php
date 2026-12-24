@@ -13,7 +13,6 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Position;
-use MarkupCarve\Carve\Html\Typed\Diff\DiffNodeKeys;
 use WeakMap;
 
 /**
@@ -35,20 +34,12 @@ final class TypedCopyCarriers
      */
     private WeakMap $marks;
 
-    /**
-     * The nodes of the changed view that carry something themselves, as the last `follower()` met them.
-     *
-     * @var \WeakMap<object, true>
-     */
-    private WeakMap $kept;
-
     private TypedSnippetCarriers $element;
 
     public function __construct()
     {
         $this->holders = new WeakMap();
         $this->marks = new WeakMap();
-        $this->kept = new WeakMap();
         $this->element = new TypedSnippetCarriers([]);
     }
 
@@ -159,16 +150,10 @@ final class TypedCopyCarriers
             }
         }
         $holders = $this->holders;
-        $marks = $this->marks;
-        $kept = $this->kept = new WeakMap();
         $placed = count($held) > 0;
 
-        return function (object $node) use ($held, $placed, $holders, $marks, $kept): void {
-            $holds = isset($holders[$node]);
-            if ($holds || isset($marks[$node])) {
-                $kept[$node] = true;
-            }
-            $pos = $holds || !$placed ? null : $this->positionOf($node);
+        return function (object $node) use ($held, $placed, $holders): void {
+            $pos = !$placed || isset($holders[$node]) ? null : $this->positionOf($node);
             $carriers = $pos === null ? null : $held[$pos][$node::class] ?? null;
             if ($carriers !== null) {
                 $holders[$node] = $carriers;
@@ -177,18 +162,14 @@ final class TypedCopyCarriers
     }
 
     /**
-     * A copy made without a position, as one of a claimed extension is, is followed by its place. A carrier on foreign
-     * content loses that content on import, so only a node the view no longer holds is followed, to a node with the
-     * same fields and kinds of children. The visitor of `follower()` has to have seen the changed view.
+     * An edited copy without a position, as an inline one, is followed by its place. The visitor of `follower()` has to
+     * have seen the changed view.
      */
     public function follow(Node $view, Node $changed): void
     {
-        $keys = new DiffNodeKeys();
-        foreach ((new ChangedNodes($view, $changed))->pairs() as $from => $to) {
-            if ((!isset($this->holders[$from]) && !isset($this->marks[$from])) || $this->positionOf($from) !== null) {
-                continue;
-            }
-            if (!isset($this->kept[$from]) && !isset($this->holders[$to]) && $keys->sameButContent($from, $to)) {
+        $carries = fn (Node $node): bool => isset($this->holders[$node]) || isset($this->marks[$node]);
+        foreach ((new EditedCopies($view, $changed))->pairs($carries) as $from => $to) {
+            if (!isset($this->holders[$to])) {
                 $this->carry($from, $to);
             }
         }

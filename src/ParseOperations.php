@@ -463,7 +463,7 @@ trait ParseOperations
             $candidate = Extensions::copy($view);
             try {
                 $run = (new CoreFallback())->inRender($transform->transform, $opts);
-                $changed = self::engineRun($run, new ViewTypography($opts->smartTypography, $opts->quotes))($candidate);
+                $changed = self::engineRun($run, new ViewTypography($opts->smartTypography, $opts->quotes), $opts->roundtrip)($candidate);
                 // An engine-view transform may rewrite a node's `type`; read it, not the kind set before the run.
                 if ($changed->type !== NodeType::Document->value) {
                     throw new UnexpectedValueException('document transform did not return a document');
@@ -510,13 +510,13 @@ trait ParseOperations
      *
      * @return \Closure(\MarkupCarve\Carve\Node): \MarkupCarve\Carve\Node
      */
-    private static function engineRun(ViewTransform $transform, ViewTypography $typography): Closure
+    private static function engineRun(ViewTransform $transform, ViewTypography $typography, bool $roundtrip): Closure
     {
         if ($transform instanceof EngineViewTransform) {
             return $transform->engine;
         }
 
-        return static function (Node $view) use ($transform, $typography): Node {
+        return static function (Node $view) use ($transform, $typography, $roundtrip): Node {
             $main = $view->layout['transformSource'] ?? null;
             $map = new TypedNodeMap(is_string($main) ? ['' => $main] + $view->includeSources : []);
             // A replay pairs the view the readonly path handed the host with this one, which has the same shape.
@@ -532,6 +532,9 @@ trait ParseOperations
             $result = $transform instanceof ScopedViewTransform
                 ? $transform->transformIn($typed, new EngineIncludeScope($map), $typography)
                 : $transform->transform($typed);
+            if ($roundtrip) {
+                $map->followCopies($typed, $result);
+            }
             $engine = $map->engineOf($result);
             if ($engine !== $view) {
                 // The root facts a host cannot build: the included sources and the source of the view.

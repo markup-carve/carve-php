@@ -83,6 +83,27 @@ final readonly class CoreFallback
     }
 
     /**
+     * A copy of a snippet's extension node as core content (C2-N-091): a node claimed from an inline source is the span
+     * that source gives when it stands in the fallback itself, any other is `ofExtension()`.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function ofCopy(InlineExtension $copy): array
+    {
+        $source = $copy->source;
+        $children = $copy->fallback ?? [];
+        if ($source === null || $children === [] || !str_contains($copy->name, '.')) {
+            return $this->ofExtension($copy);
+        }
+
+        $classes = ['ext-' . $source->name, ...$copy->attrs->classes ?? []];
+        // The span its source gives reads a semantic key such as `abbr`, so the pairs stay as they are.
+        $attrs = $copy->attrs?->withClasses($classes) ?? new Attributes(classes: $classes);
+
+        return [new Span($children, attrs: $attrs, pos: $copy->pos, dir: $copy->dir, lang: $copy->lang)];
+    }
+
+    /**
      * A parent that held content stays with its attributes: a paragraph without visible children is not written.
      *
      * @template T of object

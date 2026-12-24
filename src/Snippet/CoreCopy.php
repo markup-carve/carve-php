@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Snippet;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use function in_array;
+use function is_array;
+use function is_string;
 
 /**
  * C2-X-022: a snippet copy the engine places in a fallback, with each extension node as its core content, as
@@ -74,22 +77,36 @@ final class CoreCopy
     {
         $name = PlainText::str($node->f['name'] ?? '');
         $qualified = str_contains($name, '.');
+        $authored = $qualified && $node->fallbackNodes() !== [] ? $this->authoredName($node) : null;
         $content = $this->of($qualified ? $node->fallbackNodes() : $node->children ?? []);
         $fields = array_intersect_key($node->f, self::SPAN_FIELDS);
-        if ($qualified && $fields === []) {
+        if ($qualified && $authored === null && $fields === []) {
             return $content;
         }
         $attrs = $node->attrs() ?? new Attrs();
-        if (!$qualified) {
-            array_unshift($attrs->classes, 'ext-' . $name);
+        if (!$qualified || $authored !== null) {
+            array_unshift($attrs->classes, 'ext-' . ($authored ?? $name));
         }
-        $this->keepPlainPairs($attrs);
+        if ($authored === null) {
+            $this->keepPlainPairs($attrs);
+        }
         $node->type = NodeType::Span->value;
         $node->kind = NodeType::Span;
         $node->children = $content;
         $node->f = ['attrs' => $attrs] + $fields;
 
         return [$node];
+    }
+
+    /**
+     * The name a claimed inline node was written with. Its copy is the span the same source gives in the fallback.
+     */
+    private function authoredName(Node $node): ?string
+    {
+        $source = $node->f['source'] ?? null;
+        $name = is_array($source) && ($source['form'] ?? null) === InlineExtensionForm::Inline->value ? $source['name'] ?? null : null;
+
+        return is_string($name) ? $name : null;
     }
 
     /**
