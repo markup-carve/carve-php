@@ -31,15 +31,17 @@ jobs:
           coverage: pcov
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress
-      # CI gates the tests; a timing test may fail here because pcov slows it down.
       - name: Run tests with coverage
         run: |
+          pids=()
           for shard in 0 1 2 3; do
             php scripts/ci-test-shard.php "$shard" 4 "coverage-$shard.xml" > "coverage-$shard.log" 2>&1 &
+            pids+=("$!")
           done
-          wait
+          failed=0
+          for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
           tail -n 25 coverage-?.log
-          for shard in 0 1 2 3; do test -s "coverage-$shard.xml"; done
+          exit "$failed"
       - name: Upload to Codecov
         if: github.event_name != 'pull_request'
         uses: codecov/codecov-action@v7
