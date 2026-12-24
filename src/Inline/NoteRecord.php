@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Inline;
+
+use function count;
+
+/**
+ * C2-I-089 with C2-I-118: the brackets read behind the notes that stay open. Inside a note that closes each caret pair
+ * is an ordinary bracket, as it is inside every later note read on its own. So the brackets behind one open note tell of
+ * each later note whether it closes, and one more pass settles all of them.
+ *
+ * @internal
+ */
+final class NoteRecord
+{
+    /**
+     * Notes may read what follows in more than one way: an atom that starts in one of them may hide a bracket of the next.
+     *
+     * @var int
+     */
+    private const MOST_READINGS = 4;
+
+    /**
+     * @var array<\MarkupCarve\Carve\Inline\BracketReading> The readings up to the end of the content.
+     */
+    private array $whole = [];
+
+    /**
+     * The last reading that met one of them.
+     */
+    private ?BracketReading $joined = null;
+
+    public function isEmpty(): bool
+    {
+        return $this->whole === [];
+    }
+
+    /**
+     * The note of a reading stayed open to the end of the content.
+     */
+    public function finish(BracketReading $reading): void
+    {
+        $reading->finish();
+        $this->whole[] = $reading;
+        if (count($this->whole) > self::MOST_READINGS) {
+            array_shift($this->whole);
+        }
+    }
+
+    /**
+     * The reading that goes on from an offset like the given one with that many open brackets behind its note.
+     */
+    public function meeting(BracketReading $reading, int $at, int $open): ?BracketReading
+    {
+        if ($reading->isInExtension()) {
+            return null;
+        }
+        foreach ($this->whole as $whole) {
+            if ($whole->goesOnFrom($at, $open)) {
+                return $whole;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The note of a reading is open where the reading meets another one.
+     */
+    public function join(BracketReading $reading, BracketReading $rest, int $at): void
+    {
+        $reading->join($rest, $at);
+        $this->joined = $reading;
+    }
+
+    /**
+     * Whether the note at a caret closes when that many more entries may be open, itself included, or null where only
+     * reading it tells. Past the room an opener is text and its closer pops one in front of it, so a fall by the whole
+     * room from any later point closes the note too. A likely answer leaves out the delimiters that found no room.
+     */
+    public function closes(int $start, int $room, bool $likely = false): ?bool
+    {
+        if ($this->joined?->holds($start + 1)) {
+            return $this->joined->closes($start + 1, $room, $likely);
+        }
+        foreach ($this->whole as $whole) {
+            if ($whole->holds($start + 1)) {
+                return $whole->closes($start + 1, $room, $likely);
+            }
+        }
+
+        return null;
+    }
+}

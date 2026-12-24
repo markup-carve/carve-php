@@ -9,6 +9,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use function array_slice;
 use function count;
+use function is_int;
 use function ord;
 use function strlen;
 
@@ -35,19 +36,10 @@ trait ScannerClosures
         $frame = new BracketFrame(...array_pop($this->frames));
         $kind = $frame->kind;
         $start = $frame->start;
-        $contentStart = $frame->contentStart;
         $this->dropTextNoteFloors();
-        $this->leaveProbe($start);
+        $this->reading?->close($i, count($this->frames));
         if ($kind === self::F_FOOTNOTE) {
             $this->closeNote($start, $i);
-        }
-        $caretFrame = $kind === self::F_BRACKET && $start > 0
-            && $this->t[$start - 1] === '^';
-        if ($kind === self::F_FOOTNOTE || $caretFrame) {
-            $this->caretCloses[$contentStart - 1] = $i;
-        }
-        if ($kind === self::F_BRACKET && ($this->t[$start + 1] ?? '') === '^') {
-            $this->caretRefCloses[$start] = $i;
         }
         $lastBrace = count($this->openBraces) - 1;
         while ($lastBrace >= 0 && $this->openBraces[$lastBrace][1] > $start) {
@@ -62,11 +54,38 @@ trait ScannerClosures
             }
 
             $end = $this->form($frame, $node, $i, $i + 1);
+            if ($kind === self::F_FOOTNOTE && $this->notes?->mayClose($start) === false) {
+                $this->referencesToText($this->tok, count($this->tok) - 1);
+            }
 
             return $kind === self::F_EXTENSION ? $this->emptyBlocks($node, $end) : $end;
         }
 
         return $this->closePair($frame, $i);
+    }
+
+    /**
+     * C2-I-089: in the content of a note, at any depth, a footnote reference is text. Only a note that first forms in a
+     * pass has read one, and that pass stands where it was the last one within the bound.
+     *
+     * @param array<int, array<mixed>> $tokens
+     * @param int $from The first token to look at.
+     */
+    private function referencesToText(array &$tokens, int $from): void
+    {
+        $count = count($tokens);
+        for ($number = $from; $number < $count; $number++) {
+            [$type, $node, $start, $end] = $tokens[$number];
+            if ($type !== self::NODE || !$node instanceof InlineBuilder || !is_int($start) || !is_int($end)) {
+                continue;
+            }
+            $content = $tokens[$number][5] ?? null;
+            if ($node->kind === NodeType::FootnoteRef) {
+                $tokens[$number] = [self::TEXT, substr($this->t, $start, $end - $start), $start, $end, true];
+            } elseif ($content instanceof TokenList) {
+                $this->referencesToText($content->list, 0);
+            }
+        }
     }
 
     /**
@@ -133,6 +152,7 @@ trait ScannerClosures
         if ($node->kind === NodeType::Image) {
             $this->images = true;
             $this->formed[$frame->start] = $close;
+            $this->altImages?->formImage($frame->start, $close);
         }
         $this->tok[] = [
             self::NODE, $node, $start, $end, true,
