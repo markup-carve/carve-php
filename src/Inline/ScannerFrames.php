@@ -140,6 +140,9 @@ trait ScannerFrames
     {
         $this->notesOpen--;
         $this->noteStates[$start] = $close;
+        if ($this->notesOpen === 0 && $this->candidateNotes === null && !$this->caretsOpen) {
+            $this->altImages?->leaveNotes();
+        }
         if ($this->candidateNotes !== null && isset($this->candidateNotes[$start]) && --$this->candidateNotesOpen === 0) {
             $this->passOwn?->stop();
         }

@@ -31,6 +31,11 @@ final class PercentLeftToRightTest extends TestCase
 
         yield 'carve-php#7768' => ['^[![[[^] %%](u) %%]]', '<p>^[![[[^]</p>'];
         yield 'carve-php#7768 with an empty destination' => ['^[![[[^] %%]() %%]]', '<p>^[![[[^]</p>'];
+        yield 'a comment that takes the closer of an opener above a comment' => [
+            "x ![a %% ]\ny %% ]\n](u)",
+            "<p>x <img src=\"u\" alt=\"a %% ]\ny %% ]\n\"></p>",
+        ];
+
         yield 'a comment that hides the start of a braced comment' => [
             "x ![ %% ]\ny ![a %% {%\nb](u) %}",
             "<p>x ![\ny <img src=\"u\" alt=\"a %% {%\nb\"> %}</p>",
@@ -58,11 +63,15 @@ final class PercentLeftToRightTest extends TestCase
         }
     }
 
-    public function testALineThatNoImageClosesBehindIsReadOnce(): void
+    public function testManyCommentsBehindTheLastImageRead(): void
     {
         $this->assertSame(
             '<p><img src="u" alt="a %% b">' . str_repeat("\nx ![", 2000) . '</p>',
             Carve::render('![a %% b](u)' . str_repeat("\nx ![ %% ]", 2000)),
         );
+        // A closed note with a caret pair in front of them.
+        $html = Carve::render("![i](u) x ^[a ^[b]]\n" . str_repeat("y %% [x](u)\n", 2000) . 'z');
+        $this->assertStringContainsString('a ^[b]', $html);
+        $this->assertStringContainsString("</a>\n" . str_repeat("y\n", 2000) . 'z</p>', $html);
     }
 }

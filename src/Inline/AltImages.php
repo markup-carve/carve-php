@@ -62,7 +62,7 @@ final class AltImages
     private int $caretFrom = PHP_INT_MAX;
 
     /**
-     * The first `![` and the last `]` of the content; without a `![` nothing is misread either way.
+     * The first `![` and the last `]` of the content.
      *
      * @var array{int, int}|null
      */
@@ -143,6 +143,16 @@ final class AltImages
     {
         if ($at < $this->caretFrom && preg_match('/\G\[\^[\w-]+\](?![(\[{])/', $this->text, offset: $at) !== 1) {
             $this->caretFrom = $at;
+        }
+    }
+
+    /**
+     * Every note so far closed in the first scan. Without an open `%%` in front, what they hold is settled.
+     */
+    public function leaveNotes(): void
+    {
+        if ($this->kept === [] && $this->cut === []) {
+            $this->caretFrom = PHP_INT_MAX;
         }
     }
 
@@ -237,8 +247,9 @@ final class AltImages
         if ($at > $this->caretFrom) {
             return $this->open > 0 || $this->inBounds($at);
         }
-        if ($this->open > 0 && $at > $this->lastImageClose()) {
-            // No image can close behind it, and without a caret pair in a note none in front of it depends on it.
+        // Without a caret pair in an open note no image in front depends on it. So it is a comment for good where no
+        // image can close behind it, or where none is open and no `%%` in front may still leave one open.
+        if ($this->open > 0 ? $at > $this->lastImageClose() : $this->kept === [] && $this->cut === []) {
             $this->comments[$at] = true;
 
             return false;
@@ -259,7 +270,10 @@ final class AltImages
 
     private function inBounds(int $at): bool
     {
-        $this->bounds ??= [strpos($this->text, '![') ?: 0, strrpos($this->text, ']') ?: -1];
+        if ($this->bounds === null) {
+            $first = strpos($this->text, '![');
+            $this->bounds = [$first === false ? strlen($this->text) : $first, strrpos($this->text, ']') ?: -1];
+        }
 
         return $this->bounds[0] < $at && $at < $this->bounds[1];
     }
