@@ -242,4 +242,19 @@ final class LineEnds8620Test extends TestCase
             ),
         ];
     }
+
+    /**
+     * A text of blanks that ends the line takes the blanks of the text before it along, with or without a loss.
+     */
+    public function testBlanksInSeveralTextsEndNoLine(): void
+    {
+        $blanks = [new Text('x '), new Text(' '), new Text("\t")];
+        $write = static fn (Paragraph|Heading $block): string => Writer::writeWithDiagnostics(new Document([$block]))->source;
+
+        $this->assertSame("x\n", $write(new Paragraph($blanks)));
+        $this->assertSame("== x\n", $write(new Heading($blanks, 2)));
+        $this->assertSame("x\nend\n", $write(new Paragraph([...$blanks, new SoftBreak(), new Text('end')])));
+        $this->assertSame("*x\nend*\n", $write(new Paragraph([new Strong([...$blanks, new SoftBreak(), new Text('end')])])));
+        $this->assertSame("x  \t`c`\n", $write(new Paragraph([...$blanks, new Code('c')])));
+    }
 }

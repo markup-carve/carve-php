@@ -141,6 +141,13 @@ final class Inline
     private ?array $lastVisible = null;
 
     /**
+     * The list of the last run of blank texts read, the offset behind the run and the offset before it.
+     *
+     * @var array{array<int, \MarkupCarve\Carve\Ast\Node>, int, int}|null
+     */
+    private ?array $blankRun = null;
+
+    /**
      * The first character written behind the node being written past braced comments.
      */
     private int $visibleNext = -1;
