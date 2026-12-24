@@ -54,21 +54,24 @@ final class PageBreaks
 
     private readonly PageBreakStyles $styles;
 
+    private ?SnippetUses $uses = null;
+
     /**
+     * @param \MarkupCarve\Carve\Import\HtmlNode $root
      * @param \Closure(\MarkupCarve\Carve\Import\HtmlNode): bool $leaves Names the paragraphs that become list items after
      *     this pass, where no snippet carrier is read.
      */
-    public function __construct(private readonly Closure $leaves)
+    public function __construct(private readonly HtmlNode $root, private readonly Closure $leaves)
     {
         $this->styles = new PageBreakStyles();
         $this->contents = new WeakMap();
         $this->openers = new WeakMap();
     }
 
-    public function apply(HtmlNode $root): void
+    public function apply(): void
     {
-        if ($this->declares($root)) {
-            $this->flow($root);
+        if ($this->declares($this->root)) {
+            $this->flow($this->root);
         }
     }
 
@@ -111,18 +114,16 @@ final class PageBreaks
     }
 
     /**
-     * Whether an element carries a snippet use of the mode read where it stands. A repeated ordinal is not looked at: the
-     * reader keeps the element and reports it.
+     * Read at the first carrier: the pass drops only elements that stand for no use, so the walk then finds the same ones.
      */
     private function isSnippetUse(HtmlNode $node): bool
     {
-        $value = $node->attr('data-carve-snippet');
-        if ($value === null) {
+        if (!$node->has('data-carve-snippet')) {
             return false;
         }
-        $mode = (new SnippetCarrier($value))->mode;
+        $this->uses ??= new SnippetUses($this->root, $this->leaves);
 
-        return $node->name === 'p' ? $mode === 'block' && !($this->leaves)($node) : $mode === 'inline' && !Elements::isBlock($node);
+        return $this->uses->has($node);
     }
 
     private function heldBy(HtmlNode $node): PageContent

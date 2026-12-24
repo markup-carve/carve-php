@@ -82,14 +82,14 @@ final class Adapters
             // Read first: the note pass can take the paragraph that marks the clipboard.
             $clipboard = $paste->isClipboard($root);
             (new self($root))->notePass();
-            (new PageBreaks($paste->isItem(...)))->apply($root);
+            (new PageBreaks($root, $paste->isItem(...)))->apply();
             if ($clipboard) {
                 $paste->apply($root, $rawHtml);
             }
         } elseif ($adapter === Adapter::GoogleDocs) {
             (new self($root))->notePass();
             (new GoogleDocsPaste())->apply($root);
-            (new PageBreaks(static fn (HtmlNode $node): bool => false))->apply($root);
+            (new PageBreaks($root, static fn (HtmlNode $node): bool => false))->apply();
         }
     }
 
