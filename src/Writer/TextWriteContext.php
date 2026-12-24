@@ -88,6 +88,8 @@ final class TextWriteContext extends Text
 
     public readonly TrimmedTrees $trimmedTrees;
 
+    public readonly CollapsedReads $collapsedReads;
+
     /**
      * Position-free keys of the nodes the write memos read.
      */
@@ -169,6 +171,7 @@ final class TextWriteContext extends Text
         $this->tableReadbacks = new TableReadbacks();
         $this->blockListScans = new BlockListScans();
         $this->trimmedTrees = new TrimmedTrees();
+        $this->collapsedReads = new CollapsedReads();
     }
 
     private ?Inline $inline = null;

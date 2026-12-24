@@ -21,6 +21,7 @@ final class Passes
     use PassesPendingNotes;
     use PassesStageBRescue;
     use PassesStageBCapped;
+    use PassesStageBNest;
     use PassesStageBLosses;
     use PassesStageBNotes;
 

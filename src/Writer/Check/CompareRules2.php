@@ -57,9 +57,16 @@ trait CompareRules2
      */
     public static function textsBelow(Node $node, bool $written = false): array
     {
+        // One list for the whole subtree: a list per level copies the texts of a deep nest once for each level.
         $texts = [];
-        foreach ($written ? $node->writtenInlines() : $node->children() as $child) {
-            array_push($texts, ...($child->kind === NodeType::Text ? [$child] : self::textsBelow($child, $written)));
+        $pending = [$node];
+        while (($next = array_pop($pending)) !== null) {
+            if ($next->kind === NodeType::Text && $next !== $node) {
+                $texts[] = $next;
+
+                continue;
+            }
+            array_push($pending, ...array_reverse($written ? $next->writtenInlines() : $next->children()));
         }
 
         return $texts;

@@ -47,6 +47,7 @@ final class PassState
      * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, int}> $cappedRuns
      * @param array<int, string> $contentKeys
      * @param array<string, true> $reportedBraceKinds
+     * @param bool $pruneDue
      */
     private function __construct(
         public readonly array $lines,
@@ -68,6 +69,7 @@ final class PassState
         public readonly array $cappedRuns,
         public readonly array $contentKeys,
         public readonly array $reportedBraceKinds,
+        public readonly bool $pruneDue,
     ) {
     }
 
@@ -93,6 +95,7 @@ final class PassState
             $w->shared->cappedRuns,
             $w->shared->contentKeys,
             $w->shared->reportedBraceKinds,
+            $w->pruneDue,
         );
     }
 
@@ -120,6 +123,7 @@ final class PassState
         $w->shared->cappedRuns = $this->cappedRuns;
         $w->shared->contentKeys = $this->contentKeys;
         $w->shared->reportedBraceKinds = $this->reportedBraceKinds;
+        $w->pruneDue = $this->pruneDue;
     }
 
     /**
@@ -149,6 +153,7 @@ final class PassState
             $this->cappedRuns,
             $this->contentKeys,
             $this->reportedBraceKinds,
+            $this->pruneDue,
         ];
     }
 

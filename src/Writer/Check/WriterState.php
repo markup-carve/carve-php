@@ -147,6 +147,9 @@ final class WriterState
 
     public bool $linkFallback = false;
 
+    // The lines of the last pass still hold the backslashes that `pruneGroupEscapes` tests.
+    public bool $pruneDue = false;
+
     /**
      * Links whose leading caret stays bare behind a text note closer (C2-W-125 case eight).
      *
