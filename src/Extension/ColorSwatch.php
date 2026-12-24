@@ -215,11 +215,7 @@ final class ColorSwatch
             $value = (new Props($node->props))->string('value') ?? '';
             $attrs = $node->attrs;
             if (self::safeColor($value) === null) {
-                // C2-X-035: the fallback of a node with attributes, a language or a direction stands in a span.
-                $fallback = $host->inlines($node->fallback ?? []);
-                $bare = $attrs === null && $node->lang === null && $node->dir === null;
-
-                return $bare ? $fallback : new Element('span', $host->attributes($node), [$fallback]);
+                return NodeFallback::of($node, $host);
             }
             $contrast = AuthorAttrs::value($attrs, 'contrast') !== null ? self::contrastText($value) : null;
             if ($contrast !== null) {

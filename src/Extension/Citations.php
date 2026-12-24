@@ -146,12 +146,12 @@ final class Citations
         }
         $refs = (new Props($node->props))->citationRefs();
         if ($refs === null) {
-            return $host->inlines($node->fallback ?? []);
+            return NodeFallback::of($node, $host);
         }
         $attrs = $node->attrs;
         $text = self::citationText($attrs, $refs, $mode);
         $integral = Apparatus::attributeOf($attrs, 'mode') === 'author-in-text';
-        $own = $attrs !== null && ($attrs->id !== null || $attrs->classes !== null
+        $own = $node->lang !== null || $node->dir !== null || $attrs !== null && ($attrs->id !== null || $attrs->classes !== null
             || array_filter($attrs->keyValues ?? [], static fn (array $p): bool => !in_array($p[0], self::OWN, true)) !== []);
         // As in 0.1 the citation stands bare unless it is integral or carries attributes of its own.
         if (!$integral && !$own) {

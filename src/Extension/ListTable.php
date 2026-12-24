@@ -157,7 +157,7 @@ final class ListTable
         }
         [$rows, $rowHeads] = self::extract($node->slots?->items['rows'][0] ?? null);
         if ($rows === []) {
-            return $host->blocks($node->fallback);
+            return NodeFallback::of($node, $host);
         }
         $attrs = $node->attrs;
         $count = count($rows);

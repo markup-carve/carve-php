@@ -210,7 +210,10 @@ final readonly class CoreFallback
         }
         $content = $this->lowered($this->edit->nodes($node->fallback ?? $node->children));
 
-        return $attrs === null && $node->lang === null && $node->dir === null ? $content : [$this->span($node, $content, $attrs)];
+        // A span that carries only reserved keys stays: the renderer reports them there (C2-H-116).
+        $carries = $node->lang !== null || $node->dir !== null || $this->isWritten($attrs) || $this->reserved($attrs) !== [];
+
+        return $carries ? [$this->span($node, $content, $attrs)] : $content;
     }
 
     /**
@@ -322,14 +325,7 @@ final readonly class CoreFallback
      */
     private function reporting(array $content, ?Attributes $attrs): array
     {
-        $policy = new AttrValuePolicy();
-        $reserved = [];
-        foreach ($attrs->keyValues ?? [] as $pair) {
-            $name = strtolower($pair[0]);
-            if ($policy->omitsName($name) && !$policy->blockedName($name)) {
-                $reserved[] = $pair;
-            }
-        }
+        $reserved = $this->reserved($attrs);
         $out = [];
         foreach ($content as $block) {
             if ($reserved !== [] && $block instanceof Attributed && $block->attributes() === null) {
@@ -340,6 +336,25 @@ final readonly class CoreFallback
         }
 
         return $out;
+    }
+
+    /**
+     * The pairs whose keys the renderer drops and reports (C2-H-116).
+     *
+     * @return list<array{0: string, 1: string}>
+     */
+    private function reserved(?Attributes $attrs): array
+    {
+        $policy = new AttrValuePolicy();
+        $reserved = [];
+        foreach ($attrs->keyValues ?? [] as $pair) {
+            $name = strtolower($pair[0]);
+            if ($policy->omitsName($name) && !$policy->blockedName($name)) {
+                $reserved[] = $pair;
+            }
+        }
+
+        return $reserved;
     }
 
     /**

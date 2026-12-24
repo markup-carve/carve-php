@@ -60,7 +60,7 @@ final class Wikilinks
             $href = $generate($page) . $anchor;
             // C2-X-057: the target becomes a link only through the URL policy (C2-H-159).
             if ($page === '' && $anchor === '' || !self::allowed($href, $host->urlPolicy)) {
-                return $host->inlines($fallback);
+                return NodeFallback::of($node, $host);
             }
             // The generated href and pairs replace authored ones, so `{rel=opener}` cannot undo `noopener`.
             $generated = [['data-wikilink', $page], ...($newWindow ? [['target', '_blank'], ['rel', 'noopener']] : [])];
