@@ -195,6 +195,11 @@ trait InlineRules4
             default => self::FIRST[$type->value ?? ''] ?? '{',
         };
 
+        if ($text !== '' && $text[0] === "\r" && preg_match('/\A\r[ \t]*(?:\n|\z)/', $text) === 1) {
+            // The reader takes a CR at the line end, and the backslash would then stand before the line feed.
+            return ord(Marks::LBRACE);
+        }
+
         return $text === '' ? -1 : Chars::at($text, 0);
     }
 
@@ -229,7 +234,6 @@ trait InlineRules4
         foreach ($this->read->childList($node) as $child) {
             $first = $this->first($child, $c);
             if ($first >= 0) {
-                // The reader takes a CR at the line end, and the backslash would then stand before the line feed.
                 return $first === ord("\r") ? ord(Marks::LBRACE) : $first;
             }
         }

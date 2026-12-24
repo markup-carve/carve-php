@@ -32,6 +32,11 @@ final class LineEndBlanks
 
     private NodeRead $read;
 
+    /**
+     * Whether the list stands in a table cell, where a line feed of a text is written as a space and ends no line.
+     */
+    private bool $isInCell = false;
+
     private function __construct()
     {
         $this->read = new NodeRead();
@@ -254,7 +259,9 @@ final class LineEndBlanks
             return null;
         }
         $cells = [];
+        $this->isInCell = true;
         $trimmed = $this->list($groups, $slot, false, $formats, $cells);
+        $this->isInCell = false;
         if ($trimmed === null) {
             return null;
         }
@@ -268,7 +275,8 @@ final class LineEndBlanks
     }
 
     /**
-     * The value a text keeps when it ends a line and its spaces and tabs go; null when it stays as it is.
+     * The value a text keeps when the spaces and tabs before a line end behind it or a line feed in it go; null when it
+     * stays as it is.
      *
      * @param \MarkupCarve\Carve\Ast\Node $text
      * @param \MarkupCarve\Carve\Ast\Node|null $after
@@ -276,15 +284,19 @@ final class LineEndBlanks
      */
     private function kept(Node $text, ?Node $after, bool $atLineEnd): ?string
     {
-        $endsLine = $after === null ? $atLineEnd
-            : $after instanceof SoftBreak;
-        if (!$endsLine) {
-            return null;
-        }
+        $endsLine = $after === null ? $atLineEnd : $after instanceof SoftBreak || $this->startsWithLineFeed($after);
         $value = $this->read->value($text);
-        $kept = rtrim($value, " \t");
+        $kept = $endsLine ? rtrim($value, " \t") : $value;
+        if (!$this->isInCell && str_contains($kept, "\n")) {
+            $kept = (string)preg_replace('/(?<![ \t])[ \t]++(?=\r?\n)/', '', $kept);
+        }
 
         return $kept === $value || $this->read->hasAny($text, self::KEEPING_FIELDS) ? null : $kept;
+    }
+
+    private function startsWithLineFeed(Node $node): bool
+    {
+        return !$this->isInCell && $node instanceof ReadonlyText && preg_match('/\A\r?\n/', $node->value) === 1;
     }
 
     /**
