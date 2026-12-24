@@ -508,6 +508,7 @@ trait PassesStageBRescue
         $this->cappedBackoff = 1;
         $nest = new NestRounds($this->w, $group);
         $walks = new InlineWalks();
+        $brackets = new BracketRounds($this->w, $group);
         while (true) {
             $this->rewrite($group);
             if (!$this->withinBudget($group)) {
@@ -519,7 +520,7 @@ trait PassesStageBRescue
                 return 'kept';
             }
             $failed = $this->stageBCompare($rescue->document, $group, $lead, $this->w->parsed, true);
-            $jumped = $this->cappedAhead($rescue->document, $group, $lead, $failed);
+            $jumped = $this->cappedAhead($rescue->document, $group, $lead, $failed, $brackets);
             if ($jumped === 'refused') {
                 return 'refused';
             }
@@ -532,7 +533,13 @@ trait PassesStageBRescue
                 continue;
             }
             if (!$this->addRequested($group, $failed, $nest, $walks)) {
-                break;
+                $pastCap = $brackets->lines()->pastCap();
+                if ($pastCap === []) {
+                    break;
+                }
+                $this->w->roundState()->addEscapes($pastCap);
+
+                continue;
             }
             $walked = $this->walkAhead($rescue->document, $group, $lead, $walks);
             if ($walked === true) {
@@ -672,7 +679,7 @@ trait PassesStageBRescue
             }
         }
         $chains = new BracketChains($failed);
-        $bulkCapped = $this->cappedRuns($failed) === null ? $chains->cappedOpeners($group, $escapes) : [];
+        $bulkCapped = $this->cappedEnds($failed) === null ? $chains->cappedOpeners($group, $escapes) : [];
         foreach ([...(new CloserChains($failed, $group))->later(), ...$chains->laterClosers(), ...$bulkCapped] as $escape) {
             $id = spl_object_id($escape->node);
             if (

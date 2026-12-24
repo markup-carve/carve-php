@@ -12,7 +12,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 final class CappedRuns
 {
     /**
-     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, list<int>}> $runs
+     * @param list<list<\MarkupCarve\Carve\Writer\Check\Escape>> $runs Each in the order the rounds ask.
      * @param int $longest
      */
     public function __construct(private readonly array $runs, public readonly int $longest)
@@ -25,9 +25,9 @@ final class CappedRuns
     public function round(int $at): array
     {
         $escapes = [];
-        foreach ($this->runs as [$node, $offsets]) {
-            if (isset($offsets[$at])) {
-                $escapes[] = new Escape($node, $offsets[$at]);
+        foreach ($this->runs as $run) {
+            if (isset($run[$at])) {
+                $escapes[] = $run[$at];
             }
         }
 
