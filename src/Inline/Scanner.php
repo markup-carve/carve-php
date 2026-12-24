@@ -140,7 +140,7 @@ final class Scanner
 
     private bool $lineBlock;
 
-    private bool $cell;
+    public bool $cell;
 
     private bool $hardBreaks;
 
@@ -222,34 +222,26 @@ final class Scanner
      */
     public array $commentStart = [];
 
-    /**
-     * @var array<string, array{0: int, 1: int}>
-     */
-    private array $nextCache = [];
+    private ScanMemo $memo;
 
     /**
-     * Backtick run length to the run starts in order, and the read pointer per length.
+     * The read pointer into the backtick runs of each length.
      *
-     * @var array<int, array<int>>|null
-     */
-    private ?array $runs = null;
-
-    /**
      * @var array<int, int>
      */
     private array $runPtr = [];
 
     /**
-     * The last label read, by whether a line comment cuts it: from where to where its close holds, and that close.
-     *
-     * @var array{0: array{int, int, int}, 1: array{int, int, int}}
+     * Where the scan starts, and from where on it stops at the first end of a part (`withPart()`).
      */
-    private array $labelCache = [[-1, -1, -1], [-1, -1, -1]];
+    public int $from = 0;
+
+    private int $goal = PHP_INT_MAX;
 
     /**
-     * @var array{0: int, 1: int}
+     * Where the scan stopped.
      */
-    private array $xrefCache = [-1, -1];
+    public int $end = 0;
 
     private ?LinkTail $tails = null;
 
@@ -489,6 +481,7 @@ final class Scanner
         $this->t = $c->t;
         $this->n = strlen($this->t);
         $this->altImages = $altImages ?? $ctx->altImages($this->t);
+        $this->memo = new ScanMemo();
         // The four counts together never exceed the length, so a short content needs none of them.
         $this->capTracking = $depth + $this->n >= Tables::INLINE_DEPTH
             && $depth + substr_count($this->t, '[') + substr_count($this->t, '{')
@@ -512,6 +505,32 @@ final class Scanner
     public function withCloser(?InlineCloser $closer)
     {
         $this->closer = $closer;
+
+        return $this;
+    }
+
+    /**
+     * A scanner that shares what earlier scans of the content searched.
+     *
+     * @return $this
+     */
+    public function withMemo(ScanMemo $memo)
+    {
+        $this->memo = $memo;
+
+        return $this;
+    }
+
+    /**
+     * C2-I-074: a scanner that reads a part of the content from an offset where no bracket is open, and stops at the
+     * first end of a part at the goal or behind it.
+     *
+     * @return $this
+     */
+    public function withPart(int $from, int $goal)
+    {
+        $this->from = $from;
+        $this->goal = $goal;
 
         return $this;
     }
@@ -606,8 +625,14 @@ final class Scanner
         $t = $this->t;
         $n = $this->n;
         $this->altImages?->startScan();
-        $i = 0;
+        $i = $this->from;
+        $this->textStart = $i;
         while ($i < $n) {
+            if ($i >= $this->goal && $this->endsPart($i)) {
+                $n = $i;
+
+                break;
+            }
             $i += strcspn($t, self::SPECIALS, $i);
             if ($i >= $n) {
                 break;
@@ -620,6 +645,7 @@ final class Scanner
             $i = $next < 0 ? $i + 1 : $next;
         }
         $this->flush($n);
+        $this->end = $n;
         $this->noteUnclosed = $this->notePlan === null && !$this->caretsOpen && $this->notesOpen > 0 && $this->caretInNote;
         $this->collectSwallowedOpen();
         $this->frames = [];
@@ -629,5 +655,23 @@ final class Scanner
         $this->tok = [];
 
         return $tokens;
+    }
+
+    /**
+     * Whether a part of the content ends here (C2-I-074): no bracket and no note is open, so nothing behind changes what
+     * stands in front, and the part holds something that took or may take another read.
+     */
+    private function endsPart(int $i): bool
+    {
+        if ($this->frames !== [] || $this->notesOpen > 0 || $this->textNotes !== [] || $this->altImages === null) {
+            return false;
+        }
+        // A part starts with no entry open that the cap counts (C2-I-118).
+        if ($this->capDelims !== [] || $this->depthTextNotes > 0 || $this->capText) {
+            return false;
+        }
+
+        return $this->altImages->isUnsettled() || $this->altImages->settledBefore($i) || $this->caretInNote
+            || $this->candidateNotes !== null || $this->notePlan !== null;
     }
 }

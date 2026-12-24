@@ -31,11 +31,11 @@ trait ScannerConstructs
         $t = $this->t;
         if ($i + 2 < $this->n && $t[$i + 1] === '/' && $t[$i + 2] === '#') {
             $from = $i + 3;
-            if ($from > $this->xrefCache[0] && $from <= $this->xrefCache[1]) {
-                $stop = $this->xrefCache[1];
+            if ($from > $this->memo->xref[0] && $from <= $this->memo->xref[1]) {
+                $stop = $this->memo->xref[1];
             } else {
                 $stop = $from + strcspn($t, "> \n", $from);
-                $this->xrefCache = [$from, $stop];
+                $this->memo->xref = [$from, $stop];
             }
             if ($stop > $from && $stop < $this->n && $t[$stop] === '>') {
                 $node = $this->node(NodeType::Xref, $i, $stop + 1);
