@@ -18,7 +18,9 @@ function countsOfCommit(string $root, string $commit): array
     $directory = sys_get_temp_dir() . '/type-ratchet-' . bin2hex(random_bytes(6));
     mkdir($directory);
     $command = sprintf(
-        'git -C %1$s archive %2$s src tests/PublicApi | tar -x -C %3$s && %4$s %5$s --count-tree=%3$s',
+        // Not `git archive`: it leaves out `tests/`, which is marked export-ignore.
+        'GIT_INDEX_FILE=%3$s/.index git -C %1$s --work-tree=%3$s checkout --quiet %2$s -- src tests/PublicApi'
+            . ' && %4$s %5$s --count-tree=%3$s',
         escapeshellarg($root),
         escapeshellarg($commit),
         escapeshellarg($directory),
@@ -26,7 +28,7 @@ function countsOfCommit(string $root, string $commit): array
         escapeshellarg(__FILE__),
     );
     try {
-        exec('bash -o pipefail -c ' . escapeshellarg($command), $output, $status);
+        exec($command, $output, $status);
         if ($status !== 0) {
             throw new RuntimeException("Could not count the source of $commit");
         }
@@ -39,6 +41,11 @@ function countsOfCommit(string $root, string $commit): array
 
 $tree = getopt('', ['count-tree:'])['count-tree'] ?? null;
 if (is_string($tree)) {
+    foreach (['TypeRatchet', 'PublicSurface', 'KindCompareCounter'] as $name) {
+        if (!is_file("$tree/tests/PublicApi/$name.php")) {
+            throw new RuntimeException("The tree has no $name");
+        }
+    }
     // Before the autoloader of Composer, so that every project class comes from the tree.
     spl_autoload_register(static function (string $class) use ($tree): void {
         foreach (['MarkupCarve\\Carve\\Test\\' => 'tests', 'MarkupCarve\\Carve\\' => 'src'] as $prefix => $directory) {
