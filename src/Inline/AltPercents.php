@@ -24,6 +24,13 @@ final class AltPercents
     public array $kept = [];
 
     /**
+     * The start of the outermost image that kept each of them, by offset.
+     *
+     * @var array<int, int>
+     */
+    public array $keepers = [];
+
+    /**
      * The offset of each `%%` behind an open image that was no alt source, by its place.
      *
      * @var array<int, int>
@@ -66,15 +73,19 @@ final class AltPercents
         if ($this->reading->isComment($label ?? $at)) {
             return false;
         }
-        if ($this->reading->isText($at, $label)) {
-            return true;
-        }
         foreach ($images as $image) {
             if ($this->reading->keeps($image, $label !== null)) {
                 $this->undecided = $this->undecided || $this->reading->narrowsImages();
+                $this->keepers[$at] = min($image, $this->reading->keeper($at), $this->keepers[$at] ?? PHP_INT_MAX);
 
                 return true;
             }
+        }
+
+        if ($this->reading->isText($at, $label)) {
+            $this->keepers[$at] = $this->reading->keeper($at);
+
+            return true;
         }
 
         return false;
@@ -109,35 +120,18 @@ final class AltPercents
     }
 
     /**
-     * The `%%` that the images which formed rest on and the reading does not hold as text yet, by their places: each in
-     * an image, and each kept before one of those.
+     * The `%%` that were kept, by their places, up to the last one in an image that formed.
      *
-     * @param array<int, int> $formed The closing bracket of each image that formed, by its `!`.
+     * @param array<int, int> $formed The closing bracket of each image, by its `!`.
      *
      * @return array<int, int>
      */
-    public function newlyText(array $formed): array
+    public function inImages(array $formed): array
     {
-        $images = new TextNoteSpans($formed);
-        $new = [];
-        $last = -1;
-        foreach ($this->kept + $this->cuts as $place => $at) {
-            if ($images->covers($place) && $this->isNew($place, $at)) {
-                $new[$place] = $at;
-                $last = max($last, $place);
-            }
-        }
-        foreach ($this->kept as $place => $at) {
-            if ($place < $last && $this->isNew($place, $at)) {
-                $new[$place] = $at;
-            }
-        }
+        $images = new TextNoteSpans($this->images($formed));
+        $places = array_filter(array_keys($this->kept), $images->covers(...));
+        $last = $places === [] ? -1 : max($places);
 
-        return $new;
-    }
-
-    private function isNew(int $place, int $at): bool
-    {
-        return !$this->reading->isComment($place) && !$this->reading->isText($at, $place === $at ? null : $place);
+        return array_filter($this->kept, static fn (int $place): bool => $place <= $last, ARRAY_FILTER_USE_KEY);
     }
 }
