@@ -167,7 +167,7 @@ final class InlineEdgesTest extends InlineTestCase
     {
         $this->assertSame('text(value="*1 a*")', self::inline("*1\na*", [], [], Scanner::CELL));
         $this->assertSame('text(value="`1 a`")', self::inline("`1\na`", [], [], Scanner::CELL));
-        $this->assertSame('text@0-1(value="1") hard_break@1-2 text(value=" a")', self::inline("1\\\na", [], [], Scanner::CELL));
+        $this->assertSame('text@0-1(value="1") hard_break@1-2 text@3-4(value="a")', self::inline("1\\\na", [], [], Scanner::CELL));
         $this->assertSame('text(value="1 b") hard_break@3-4', self::inline("1\nb\\", [], [], Scanner::CELL));
     }
 

@@ -70,6 +70,11 @@ final class ImportFixturesTest extends TestCase
         'test-gfm-662ab9bfd1' => 'carve#8604: expects the joined backticks of a code span before a tag',
         'test-gfm-f004f76fa3' => 'carve#8604: expects the joined backticks of a code span before a tag',
         'test-gfm-f42725d1b9' => 'carve#8604: expects the joined backticks of a code span before a tag',
+        'example-17' => 'carve#8724: expects a <br> of a table cell as a space',
+        'test-html-8484e8b355' => 'carve#8724: expects a <br> of a table cell as a space',
+        'test-html-a0453a2faf' => 'carve#8724: expects a <br> of a table cell as a space',
+        'test-html-e530b3a080' => 'carve#8724: expects a <br> of a table cell as a space',
+        'test-html-e84c849526-joined' => 'carve#8724: expects a <br> of a table cell as a space',
     ];
 
     /**

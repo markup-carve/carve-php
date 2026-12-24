@@ -114,6 +114,11 @@ final class Context
     public bool $inCell = false;
 
     /**
+     * C2-W-067: inside a form of a cell that no row crosses, where a hard break has no spelling.
+     */
+    public bool $heldBreaks = false;
+
+    /**
      * C2-B-169: a cell of a row whose quoted titles pair a backtick across a cell pipe; each such backtick is escaped.
      */
     public bool $tickedTitles = false;

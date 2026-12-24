@@ -61,7 +61,7 @@ final class CellBreaks8668Test extends TestCase
         $comment = new Comment(CommentForm::Line, 'x');
 
         yield 'two soft breaks' => [[[$a, $soft, $b, $soft, $c]], "| a b c |\n", ['s 0/0/1', 's 0/0/3']];
-        yield 'soft and hard' => [[[$a, $soft, $b, $hard, $c]], "| a b\\ c |\n", ['s 0/0/1', 's 0/0/3']];
+        yield 'soft and hard' => [[[$a, $soft, $b, $hard, $c]], "| a b\\ |\n+ c |\n", ['s 0/0/1']];
         yield 'around code' => [
             [[$a, $soft, new Code('b'), $soft, $c, $soft, new Text('d')]],
             "| a `b` c d |\n",
@@ -85,7 +85,7 @@ final class CellBreaks8668Test extends TestCase
             ['s 0/0/1/1', 's 0/0/2'],
         ];
 
-        yield 'one hard break node at two places' => [[[$a, $hard, $soft, $b, $hard]], "| a\\  b\\  |\n", ['s 0/0/1', 's 0/0/2']];
+        yield 'one hard break node at two places' => [[[$a, $hard, $soft, $b, $hard]], "| a\\ |\n+ b\\  |\n", ['s 0/0/2']];
         yield 'a hard break at the end reads back' => [[[$a, $soft, $b, $hard]], "| a b\\  |\n", ['s 0/0/1']];
     }
 }

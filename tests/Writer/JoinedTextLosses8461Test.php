@@ -515,11 +515,10 @@ final class JoinedTextLosses8461Test extends TestCase
     }
 
     /**
-     * A break in a table cell is written as a blank, which is not that of the next text.
+     * A soft break in a table cell is written as a blank, which is not that of the next text.
      */
     #[TestWith(['soft_break', ' '])]
     #[TestWith(['soft_break', "\t"])]
-    #[TestWith(['hard_break', ' '])]
     public function testABlankBehindABreakInACellHasNoLoss(string $break, string $blank): void
     {
         $strong = ['type' => 'strong', 'children' => self::texts('a')];

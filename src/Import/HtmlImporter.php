@@ -122,6 +122,7 @@ final class HtmlImporter
      * @param string|null $sourceText Internal: the hub's source text, whose length gives the copy budget (C2-M-119).
      * @param bool $referenceTooltips Internal: the Markdown and GFM hub resolves a reference use's title as its tooltip.
      * @param string|null $djotNoteRoleCarrier Internal: a free carrier name for an authored Djot note-call role.
+     * @param bool $spacedCellBreaks Internal: the BBCode import reads a line break in a cell as a space.
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError C2-M-006, or without `ext-dom`.
      * @throws \MarkupCarve\Carve\CarveOptionError ! An option the importer reads has a value it refuses.
@@ -147,6 +148,7 @@ final class HtmlImporter
         ?string $sourceText = null,
         bool $referenceTooltips = false,
         ?string $djotNoteRoleCarrier = null,
+        bool $spacedCellBreaks = false,
     ): ImportResult {
         if (!HtmlParser::available()) {
             throw new ImportInputError(
@@ -203,6 +205,7 @@ final class HtmlImporter
         $context->alignmentClasses = $alignmentClasses;
         $context->markdownEdges = $markdownEdges;
         $context->djotTerminalBreak = $djotTerminalBreak;
+        $context->spacedCellBreaks = $spacedCellBreaks;
         $context->referenceTooltips = $referenceTooltips;
         $context->commentEmptyTerms = $commentEmptyTerms;
         $context->djotImageAlt = $djotImageAlt;
