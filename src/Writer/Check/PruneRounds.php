@@ -22,7 +22,7 @@ final class PruneRounds
     private const MAX_ROUNDS = 16;
 
     /**
-     * @var array<int, true> The offsets in the written source of the backslashes that were taken out.
+     * @var list<int> The ascending offsets in the written source of the backslashes that were taken out.
      */
     private array $removed = [];
 
@@ -60,13 +60,13 @@ final class PruneRounds
             if ($round === self::MAX_ROUNDS || $this->w->exhausted()) {
                 return null;
             }
-            $drop = $this->removed + array_fill_keys($pending, true);
-            ksort($drop);
+            $drop = [...$this->removed, ...$pending];
+            sort($drop);
             $places = [];
-            foreach (array_keys($drop) as $before => $at) {
+            foreach ($drop as $before => $at) {
                 $places[$at] = $at - $before;
             }
-            $parsed = Compare::parseChunk($this->w, $this->without($drop));
+            $parsed = Compare::parseChunk($this->w, self::without($this->source, $drop));
             $ranges = $this->differing($parsed);
             if ($ranges === []) {
                 $this->removed = $drop;
@@ -90,34 +90,34 @@ final class PruneRounds
     }
 
     /**
-     * @param array<int, true> $drop
+     * @param string $source
+     * @param list<int> $drop The ascending offsets of the backslashes to take out.
      */
-    private function without(array $drop): string
+    public static function without(string $source, array $drop): string
     {
         $text = '';
         $from = 0;
-        foreach ($drop as $at => $_) {
-            $text .= substr($this->source, $from, $at - $from);
+        foreach ($drop as $at) {
+            $text .= substr($source, $from, $at - $from);
             $from = $at + 1;
         }
 
-        return $text . substr($this->source, $from);
+        return $text . substr($source, $from);
     }
 
     private function result(): PrunedSource
     {
         $kept = [];
-        $removed = array_keys($this->removed);
         $before = 0;
         sort($this->kept);
         foreach ($this->kept as $at) {
-            while (isset($removed[$before]) && $removed[$before] < $at) {
+            while (isset($this->removed[$before]) && $this->removed[$before] < $at) {
                 $before++;
             }
             $kept[$at - $before] = true;
         }
 
-        return new PrunedSource($this->without($this->removed), $kept, $this->parsed);
+        return new PrunedSource(self::without($this->source, $this->removed), $kept, $this->parsed);
     }
 
     /**
