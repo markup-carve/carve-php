@@ -65,9 +65,11 @@ final readonly class CoreFallback
      */
     public function inRender(ViewTransform $transform, EngineOptions $options): ViewTransform
     {
-        return $transform instanceof BuildsFallbacks
-            ? $transform->withFallback(new self(array_column($options->semanticKeys, 0)))
-            : $transform;
+        if ($transform instanceof BuildsFallbacks) {
+            $transform = $transform->withFallback(new self(array_column($options->semanticKeys, 0)));
+        }
+
+        return $transform instanceof ReadsOptions ? $transform->withOptions($options) : $transform;
     }
 
     /**

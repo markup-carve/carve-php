@@ -83,7 +83,7 @@ final class TypedFileScopes
                 $scopes[$node] = $scope;
             }
             if ($node instanceof IncludeNode && $node->children !== null) {
-                $scope = (new TypedViewScope($node->children, $scope))->linkScope();
+                $scope = (new TypedViewScope($node->children, $scope))->referenceScope();
             }
             foreach ($walker->children($node) as $child) {
                 if (!$child instanceof Text) {

@@ -49,12 +49,12 @@ final class TypedViewScope
     }
 
     /**
-     * This file, or the nearest one around it that has a link definition: both give every key the same definition.
+     * This file, or the nearest one around it that defines a link or a note: both give every key the same definition.
      */
-    public function linkScope(): self
+    public function referenceScope(): self
     {
         $scope = $this;
-        while ($scope->links === [] && $scope->parent !== null) {
+        while ($scope->links === [] && $scope->footnotes === [] && $scope->parent !== null) {
             $scope = $scope->parent;
         }
 
