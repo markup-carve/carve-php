@@ -28,9 +28,12 @@ final readonly class ViewApparatus
 {
     private ViewEdit $edit;
 
+    private ChildListRewriter $withoutIds;
+
     public function __construct(private CoreFallback $fallback = new CoreFallback())
     {
         $this->edit = new ViewEdit();
+        $this->withoutIds = new ChildListRewriter($this->idless(...));
     }
 
     /**
@@ -143,7 +146,7 @@ final readonly class ViewApparatus
      */
     public function withoutIds(array $nodes, string $role): array
     {
-        return (new ChildListRewriter($this->idless(...)))->list($nodes, ChildSlot::Children, $role);
+        return $this->withoutIds->list($nodes, ChildSlot::Children, $role);
     }
 
     /**
