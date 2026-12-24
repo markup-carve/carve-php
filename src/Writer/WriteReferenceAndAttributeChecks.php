@@ -38,7 +38,8 @@ trait WriteReferenceAndAttributeChecks
         ?Layout $layout,
         array $options,
     ): ?WriteResult {
-        if (!$this->onlyRefused($written)) {
+        // C2-W-088: a group that reads back in its authored source keeps its other lazy lines too.
+        if (!$this->onlyRefused($written) || $this->authoredGroupForm() !== null) {
             return null;
         }
         $authored = $layout?->bytes();
