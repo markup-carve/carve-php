@@ -173,12 +173,12 @@ final class InlineWindows
                 break;
             }
             $here = array_values(array_filter($asked, fn (Escape $escape): bool => $this->list->placeOf($escape) === $place));
-            $ahead = array_values(array_filter($asked, fn (Escape $escape): bool => $this->list->placeOf($escape) !== $place));
+            $more = count($here) < count($asked);
             $last = new InlineStop($place, $here, $this->offsets($start, $end), max($reach, $place + 1));
             if ($place >= $reach) {
                 break;
             }
-            $this->asksAhead = $this->asksAhead || $ahead !== [];
+            $this->asksAhead = $this->asksAhead || $more;
             $this->probe->roundState()->addEscapes($ahead ? $asked : $here);
         }
 

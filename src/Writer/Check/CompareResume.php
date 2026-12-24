@@ -145,7 +145,12 @@ trait CompareResume
     {
         $w = $this->c->w;
         // A node of the line may hold later lines, which are not the ones asked about.
-        $written = $w->spell->inlines($w, self::lineNodes(array_slice($nodes, $from)), $this->c->flags);
+        $end = $from;
+        $count = count($nodes);
+        while ($end < $count && !$nodes[$end]->isBreak()) {
+            $end++;
+        }
+        $written = $w->spell->inlines($w, array_slice($nodes, $from, $end - $from), $this->c->flags);
         $line = $before . explode("\n", $written, 2)[0];
         $known = $w->shared->lineOpens[$line] ?? null;
         if ($known !== null || $w->exhausted()) {

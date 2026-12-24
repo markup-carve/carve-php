@@ -42,7 +42,7 @@ final class TablesDriftTest extends TestCase
         $root = dirname(__DIR__, 2);
         $clone = dirname($root) . '/carve';
         $pin = explode(' ', (string)file_get_contents($root . '/spec/PINNED'))[1] ?? '';
-        if (!is_dir($clone . '/.git') || self::git($clone, 'cat-file', '-e', $pin . '^{commit}') === null) {
+        if (!file_exists($clone . '/.git') || self::git($clone, 'cat-file', '-e', $pin . '^{commit}') === null) {
             $this->markTestSkipped('no carve clone with the pinned commit next to the repository');
         }
         $files = array_map('basename', glob($root . '/spec/data/*.json') ?: []);
