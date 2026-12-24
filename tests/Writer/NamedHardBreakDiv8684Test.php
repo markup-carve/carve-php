@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Option\Social;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Writer\RecordRead;
+use MarkupCarve\Carve\Writer\State;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -137,6 +139,18 @@ final class NamedHardBreakDiv8684Test extends TestCase
         yield 'nested class form' => [":::: details\n" . self::CLAIMED . "::::\n"];
         yield 'opener below a class' => [":::: spoiler\n{.details}\n::: \\\nterm\n: para\n:::\n::::\n"];
         yield 'a longer run than needed' => ["{.hardbreaks}\n:::: details \"t\"\na\\\nb\n\n```\n:::\n```\n::::\n"];
+    }
+
+    public function testTheRecordAndItsFormsAreReadInOneParse(): void
+    {
+        $body = "::: \\\na\\\nb\n:::\n";
+        foreach (["a\n", $body] as $inside) {
+            $state = new State([], false, false);
+            (new RecordRead('div', ['details'], ":::: details\n" . $inside . "::::\n"))->read($state, '/children/0');
+            $this->assertSame(1, $state->extensionReadBackParses);
+        }
+        [, $forms] = (new RecordRead('div', ['details'], ":::: details\n" . $body . "::::\n"))->read(null, '/children/0');
+        $this->assertCount(1, $forms->nodes ?? []);
     }
 
     private static function options(): Options
