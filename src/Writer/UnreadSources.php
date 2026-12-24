@@ -87,7 +87,14 @@ final class UnreadSources
      */
     private function absent(): array
     {
-        return array_keys(array_filter($this->sources, fn (array $source): bool => !isset($this->read[$source[0]])));
+        $paths = [];
+        foreach ($this->sources as $path => [$content]) {
+            if (!isset($this->read[$content])) {
+                $paths[] = $path;
+            }
+        }
+
+        return $paths;
     }
 
     /**

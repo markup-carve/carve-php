@@ -281,10 +281,9 @@ trait InlineRules9
         if (!$c->inCell || !str_contains($text, '|')) {
             return $text;
         }
-        // An escaped character, a code span, a backtick run without a closing run, or a pipe.
-        $places = '/\\\\.|(`+)(?!`).*?[^`]\1(?!`)|`+|\|/s';
 
-        return preg_replace_callback($places, static fn (array $part): string => $part[0] === '|' ? '\|' : $part[0], $text) ?? $text;
+        // Past an escaped character, a code span and a backtick run without a closing run.
+        return preg_replace('/(?:\\\\.|(`+)(?!`).*?[^`]\1(?!`)|`+)(*SKIP)(*FAIL)|\|/s', '\\\\|', $text) ?? $text;
     }
 
     /**
