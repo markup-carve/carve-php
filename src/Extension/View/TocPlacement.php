@@ -199,6 +199,8 @@ final readonly class TocPlacement implements BuildsFallbacks
             slots: new NodeSlots(array_map($this->edit->nodes(...), $slots)),
             attrs: $this->edit->attributes($attrs?->id, $classes, $pairs),
             pos: $directive->pos,
+            dir: $directive->dir,
+            lang: $directive->lang,
         );
     }
 }

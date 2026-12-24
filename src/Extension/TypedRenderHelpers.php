@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
@@ -81,8 +82,10 @@ final class TypedRenderHelpers implements HostServices
             $engine->f['attrs'] = $attrs;
         }
         foreach (['lang', 'dir'] as $field) {
-            if (is_string($vars[$field] ?? null)) {
-                $engine->f[$field] = $vars[$field];
+            $value = $vars[$field] ?? null;
+            $value = $value instanceof Dir ? $value->value : $value;
+            if (is_string($value)) {
+                $engine->f[$field] = $value;
             }
         }
 

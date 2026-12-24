@@ -72,6 +72,13 @@ final readonly class DiffLayout
     ];
 
     /**
+     * How `track()` names the `div` of a heading below level six (C2-H-021), whose lines are inline text.
+     *
+     * @var string
+     */
+    private const HEADING = 'div role="heading"';
+
+    /**
      * @var string
      */
     private const TAG = '~<(/?)([A-Za-z][\w-]*)\b[^>]*?(/?)>~';
@@ -135,18 +142,20 @@ final readonly class DiffLayout
     private function track(string $line, array &$open): void
     {
         preg_match_all(self::TAG, $line, $tags, PREG_SET_ORDER);
-        foreach ($tags as [, $closing, $tag, $selfClosing]) {
+        foreach ($tags as [$text, $closing, $tag, $selfClosing]) {
             $name = strtolower($tag);
             if ($name === 'ins' || $name === 'del' || isset(self::VOID_ELEMENTS[$name]) || $selfClosing === '/') {
                 continue;
             }
             if ($closing === '') {
-                $open[] = $name;
+                // A container with an authored role ends its line behind the tag; a heading does not.
+                $heading = $name === 'div' && str_contains($text, ' role="heading"') && !str_ends_with($line, $text);
+                $open[] = $heading ? self::HEADING : $name;
 
                 continue;
             }
             for ($at = count($open) - 1; $at >= 0; $at--) {
-                if ($open[$at] === $name) {
+                if ($open[$at] === $name || ($name === 'div' && $open[$at] === self::HEADING)) {
                     $open = array_slice($open, 0, $at);
 
                     break;

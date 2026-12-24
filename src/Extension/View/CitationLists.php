@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\BulletChar;
 use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\Enum\OrderedDelimiter;
@@ -18,6 +19,7 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use function array_slice;
 use function count;
+use function spl_object_id;
 
 /**
  * The generated list of cited entries (C2-X-058): numbered, or under author-date a bullet list sorted by author; each
@@ -75,11 +77,20 @@ final readonly class CitationLists
      */
     private function list(array $keys, int $start): ListNode
     {
-        $items = array_map(fn (string $key): ListItem => $this->item(
-            $this->entries[$key] ?? new CitationEntry([]),
-            $this->numbers->refIds[$key] ?? $key,
-            $this->numbers->useIds[$key] ?? [],
-        ), $keys);
+        $items = [];
+        $written = [];
+        foreach ($keys as $key) {
+            $source = ($this->entries[$key] ?? null)->blocks ?? [];
+            $blocks = $this->apparatus->coreBlocks($source);
+            // Terms that share a description each write it, and its ids stay on the first one.
+            $first = $source === [] ? null : spl_object_id($source[0]);
+            if ($first !== null && isset($written[$first])) {
+                $blocks = $this->apparatus->withoutIds($blocks, BlockContent::class);
+            } elseif ($first !== null) {
+                $written[$first] = true;
+            }
+            $items[] = $this->item($blocks, $this->numbers->refIds[$key] ?? $key, $this->numbers->useIds[$key] ?? []);
+        }
         $marker = $this->mode === CitationEntry::AUTHOR_DATE
             ? new ListNodeMarkerBullet(BulletChar::Hyphen)
             : new ListNodeMarkerOrdered(OrderedStyle::Decimal, OrderedDelimiter::Period, $start === 1 ? null : $start);
@@ -88,13 +99,12 @@ final readonly class CitationLists
     }
 
     /**
-     * @param \MarkupCarve\Carve\Extension\View\CitationEntry $entry
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $blocks
      * @param string $id
      * @param list<string> $uses
      */
-    private function item(CitationEntry $entry, string $id, array $uses): ListItem
+    private function item(array $blocks, string $id, array $uses): ListItem
     {
-        $blocks = $this->apparatus->coreBlocks($entry->blocks);
         $links = [];
         foreach ($uses as $use) {
             array_push($links, new Text(' '), new Link([new Text('↩')], '#' . $use, attrs: new Attributes(classes: ['ref-backref'])));

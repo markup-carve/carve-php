@@ -129,12 +129,13 @@ final readonly class CodeCalloutsTransform implements BuildsFallbacks
         return new BlockExtension(
             [],
             CodeCallouts::CODE,
-            $this->fallback->of([$block->withAttrs(null)->withLang(null)], BlockContent::class),
+            $this->fallback->of([$block->withAttrs(null)->withLang(null)->withDir(null)], BlockContent::class),
             '1',
             props: $block->syntax === null ? null : new JsonValue(json_encode(['language' => $block->syntax], self::JSON)),
             payload: [new BlockExtensionPayloadItem('text/plain', new JsonValue(json_encode($block->value, self::JSON)))],
             attrs: $block->attrs,
             pos: $block->pos,
+            dir: $block->dir,
             lang: $block->lang,
         );
     }
@@ -149,11 +150,12 @@ final readonly class CodeCalloutsTransform implements BuildsFallbacks
         return new BlockExtension(
             [],
             CodeCallouts::LIST,
-            $this->fallback->of($this->edit->copies([$paragraph->withAttrs(null)->withLang(null)]), BlockContent::class),
+            $this->fallback->of($this->edit->copies([$paragraph->withAttrs(null)->withLang(null)->withDir(null)]), BlockContent::class),
             '1',
             slots: new NodeSlots(['lines' => $lines]),
             attrs: $paragraph->attrs,
             pos: $paragraph->pos,
+            dir: $paragraph->dir,
             lang: $paragraph->lang,
         );
     }

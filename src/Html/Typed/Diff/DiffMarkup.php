@@ -31,6 +31,13 @@ final readonly class DiffMarkup
     private const INERT_ATTRIBUTE = '/\s(?:id|name|data-carve-[\w-]+|data-source-[\w-]+)="[^"]*"/';
 
     /**
+     * C2-H-021: a heading below level six is a `div` with the heading role.
+     *
+     * @var string
+     */
+    private const TEXT_ELEMENT = '/<(?:(p|h[1-6]|li|dt|dd)\b[^>]*|div\b[^>]*\srole="heading"[^>]*)>/';
+
+    /**
      * HTML tag scanner that accepts quoted attributes.
      *
      * @var string
@@ -191,10 +198,6 @@ final readonly class DiffMarkup
     }
 
     /**
-     * `$html` with the content of its first text element replaced by `$body`.
-     */
-
-    /**
      * The item's text, after the checkbox of a task item.
      */
     public function replaceItemText(string $html, string $value, bool $task): string
@@ -210,14 +213,18 @@ final readonly class DiffMarkup
         return $end === false || $end < $start ? $html : substr($html, 0, $start) . $value . substr($html, $end);
     }
 
+    /**
+     * `$html` with the content of its first text element replaced by `$body`.
+     */
     public function replaceText(string $html, string $body): string
     {
-        if (!preg_match('/<(p|h[1-6]|li|dt|dd)\b[^>]*>/', $html, $match, PREG_OFFSET_CAPTURE)) {
+        if (!preg_match(self::TEXT_ELEMENT, $html, $match, PREG_OFFSET_CAPTURE)) {
             return $this->withInside($html, $body);
         }
-        $tag = $match[1][0];
+        $tag = $match[1][0] ?? 'div';
         $start = $match[0][1] + strlen($match[0][0]);
-        $end = strpos($html, '</' . $tag . '>', $start);
+        // Raw HTML in a heading can hold a `div` of its own.
+        $end = $tag === 'div' ? strrpos($html, '</div>', $start) : strpos($html, '</' . $tag . '>', $start);
 
         return $end === false ? $html : substr($html, 0, $start) . $body . substr($html, $end);
     }

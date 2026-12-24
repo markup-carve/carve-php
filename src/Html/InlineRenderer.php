@@ -1285,12 +1285,10 @@ final class InlineRenderer
             $fallback = $node->f['fallback'] ?? null;
             $wrapped = $attrs !== null && !$attrs->isEmpty() || $lang !== null || isset($node->f['dir']);
             $content = $this->inlines(PlainText::nodes(is_array($fallback) ? $fallback : $node->children), $depth + 1, true, $wrapped);
-            if (!$wrapped) {
-                return $content;
-            }
+            // As for a block: an attribute that the writer drops leaves no carrier behind.
+            $written = $this->aw->build([], null, $attrs, $lang, dir: AttrWriter::dirOf($node));
 
-            return '<span' . $this->aw->build([], null, $attrs, $lang, dir: AttrWriter::dirOf($node)) . '>'
-                . $content . '</span>';
+            return $written === '' ? $content : '<span' . $written . '>' . $content . '</span>';
         }
 
         return '<span' . $this->aw->build([], null, $attrs, $lang, ['ext-' . $name], dir: AttrWriter::dirOf($node)) . '>'
