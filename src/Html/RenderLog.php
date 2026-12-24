@@ -127,12 +127,14 @@ final class RenderLog
      * Runs `$write` with `$node` as the node its losses name. C2-H-205: an attribute of `$node` stands in front of the
      * losses of its content, whichever of the two the renderer builds first.
      *
+     * @phpstan-return T
+     *
      * @template T of string|null
      *
      * @param \MarkupCarve\Carve\Ast\Node|null $node
      * @param \Closure(): T $write
      *
-     * @return T|null
+     * @return string|null
      */
     public function within(?TypedNode $node, Closure $write): ?string
     {
@@ -166,9 +168,11 @@ final class RenderLog
             }
         }
         if ($own !== [] && $others !== []) {
-            foreach ([...$before, ...$own, ...$others] as $at => $loss) {
-                $this->losses[$from + $at] = $loss;
+            // Only the end is replaced: a splice copies the whole log for each node.
+            for ($left = count($this->losses) - $from; $left > 0; $left--) {
+                array_pop($this->losses);
             }
+            array_push($this->losses, ...$before, ...$own, ...$others);
         }
     }
 
