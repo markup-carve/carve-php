@@ -26,7 +26,7 @@ trait TreeReaderChecks
      * @param array<string, \stdClass> $declared
      * @param string $prefix
      * @param bool $standardTabs
-     * @param array<string, array<string, int>> $requiredSlots
+     * @param \MarkupCarve\Carve\Json\RequiredSlots $requiredSlots
      * @param \MarkupCarve\Carve\Json\TreeDepth $depth
      *
      * @throws \MarkupCarve\Carve\Json\CarveTreeError
@@ -38,7 +38,7 @@ trait TreeReaderChecks
         array $declared,
         string $prefix,
         bool $standardTabs,
-        array $requiredSlots,
+        RequiredSlots $requiredSlots,
         TreeDepth $depth,
     ): bool {
         // The stack as parallel lists, with five counters per node: one small array per pending node held about
@@ -67,7 +67,7 @@ trait TreeReaderChecks
                 self::checkStandardTabs($node, $path, $acceptedTabs);
             }
             if ($type === 'inline_extension' || $type === 'block_extension') {
-                self::checkRequiredSlots($node, $path, $requiredSlots);
+                $requiredSlots->check($node, $path);
                 if ($inFallback === 1) {
                     // C2-X-022: a fallback is core content.
                     throw new CarveTreeError($path, TreeErrorReason::InvalidExtension, 'fallback-holds-extension');
@@ -219,32 +219,6 @@ trait TreeReaderChecks
             }
         } elseif (($node->name ?? null) === 'carve.tab' && !isset($acceptedTabs[spl_object_id($node)])) {
             throw new CarveTreeError($path, TreeErrorReason::InvalidExtension, 'standard-tabs');
-        }
-    }
-
-    /**
-     * C2-X-038, C2-X-046: a missing slot is refused at the node, whether `slots` is absent or only lacks that slot.
-     *
-     * @param \stdClass $node
-     * @param string $path
-     * @param array<string, array<string, int>> $required The least items of each required slot, by extension name.
-     *
-     * @throws \MarkupCarve\Carve\Json\CarveTreeError
-     */
-    private static function checkRequiredSlots(stdClass $node, string $path, array $required): void
-    {
-        if (($node->version ?? null) !== '1') {
-            // C2-X-004: another version is an unknown extension, which its fallback stands for.
-            return;
-        }
-        foreach ($required[$node->name ?? ''] ?? [] as $slot => $least) {
-            $items = $node->slots->{$slot} ?? null;
-            if (!is_array($items)) {
-                throw new CarveTreeError($path, TreeErrorReason::InvalidExtension, 'extension-slot-missing');
-            }
-            if (count($items) < $least) {
-                throw new CarveTreeError($path . '/slots/' . $slot, TreeErrorReason::InvalidExtension, 'extension-slot-items');
-            }
         }
     }
 

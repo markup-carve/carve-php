@@ -159,7 +159,10 @@ final class TableGenerator
                 }
             }
         }
-        $consts['EXTENSION_REQUIRED_SLOTS'] = ['extensions.json: the least items of each required slot by extension name (C2-X-038)', $required];
+        $consts['EXTENSION_REQUIRED_SLOTS'] = [
+            'extensions.json: least items of each required slot (C2-X-038) @var array<string, array<string, int>>',
+            $required,
+        ];
     }
 
     /**

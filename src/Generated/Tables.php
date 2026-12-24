@@ -454,7 +454,7 @@ final class Tables
         'carve.wiki' => false,
     ];
 
-    /** extensions.json: the least items of each required slot by extension name (C2-X-038) */
+    /** extensions.json: least items of each required slot (C2-X-038) @var array<string, array<string, int>> */
     public const EXTENSION_REQUIRED_SLOTS = [
         'carve.codeGroup' => [
             'panels' => 1,
