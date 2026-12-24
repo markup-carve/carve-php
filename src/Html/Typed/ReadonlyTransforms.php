@@ -537,7 +537,6 @@ final class ReadonlyTransforms
         $beforeIds = null;
         $this->unexpanded = new TypedUnexpandedSnippets($view);
         $this->snippetNodes = false;
-        $follow = $carriers?->follower();
         foreach ($transforms as $i => $transform) {
             try {
                 $changed = $this->run($i, $transform, $view);
@@ -545,7 +544,7 @@ final class ReadonlyTransforms
                     continue;
                 }
                 $beforeIds ??= $this->authoredIds($view);
-                $afterIds = $this->authoredIds($changed, $follow);
+                $afterIds = $this->authoredIds($changed, $carriers?->follower());
                 $snippetNodes = $this->walkedSnippetNodes;
                 foreach ($afterIds as $id => $count) {
                     if ($count > 1 && $count > ($beforeIds[$id] ?? 0)) {
@@ -554,6 +553,7 @@ final class ReadonlyTransforms
                 }
                 $json = TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($changed));
                 TreeReader::check($json, $this->readerOptions(), $this->usesExpanded ? new TreeDepth($view) : null);
+                $carriers?->follow($view, $changed);
                 $view = $changed;
                 $changedView = true;
                 $beforeIds = $afterIds;
