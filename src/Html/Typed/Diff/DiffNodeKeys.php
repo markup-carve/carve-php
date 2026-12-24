@@ -32,6 +32,13 @@ final class DiffNodeKeys
     private const IGNORED = ['pos' => true, 'segments' => true, 'srcByteLength' => true, 'generatedId' => true];
 
     /**
+     * What an edit may change of an element without changing its content.
+     *
+     * @var array<string, true>
+     */
+    private const PRESENTATION = ['attrs' => true, 'lang' => true, 'dir' => true, 'metadata' => true];
+
+    /**
      * Child lists the shallow key leaves out, at any depth.
      *
      * @var array<string, true>
@@ -55,7 +62,10 @@ final class DiffNodeKeys
      */
     private WeakMap $shallow;
 
-    public function __construct()
+    /**
+     * @param bool $contentOnly Whether attributes, language, direction and metadata make no change either.
+     */
+    public function __construct(private readonly bool $contentOnly = false)
     {
         $this->deep = new WeakMap();
         $this->shallow = new WeakMap();
@@ -143,7 +153,8 @@ final class DiffNodeKeys
 
     private function skipped(string $name, bool $deep, bool $text): bool
     {
-        return isset(self::IGNORED[$name]) || (!$deep && (isset(self::CHILD_SLOTS[$name]) || ($text && $name === 'value')));
+        return isset(self::IGNORED[$name]) || ($this->contentOnly && isset(self::PRESENTATION[$name]))
+            || (!$deep && (isset(self::CHILD_SLOTS[$name]) || ($text && $name === 'value')));
     }
 
     /**

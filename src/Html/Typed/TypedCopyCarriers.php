@@ -179,16 +179,21 @@ final class TypedCopyCarriers
     /**
      * A copy made without a position, as one of a claimed extension is, is followed by its place. A carrier on foreign
      * content loses that content on import, so only a node the view no longer holds is followed, to a node with the
-     * same fields and kinds of children. The visitor of `follower()` has to have seen the changed view.
+     * same fields and kinds of children, or with the same content under other attributes. The visitor of `follower()`
+     * has to have seen the changed view.
      */
     public function follow(Node $view, Node $changed): void
     {
         $keys = new DiffNodeKeys();
+        $content = new DiffNodeKeys(true);
         foreach ((new ChangedNodes($view, $changed))->pairs() as $from => $to) {
             if ((!isset($this->holders[$from]) && !isset($this->marks[$from])) || $this->positionOf($from) !== null) {
                 continue;
             }
-            if (!isset($this->kept[$from]) && !isset($this->holders[$to]) && $keys->sameButContent($from, $to)) {
+            if (isset($this->kept[$from]) || isset($this->holders[$to])) {
+                continue;
+            }
+            if ($keys->sameButContent($from, $to) || $content->equal($from, $to)) {
                 $this->carry($from, $to);
             }
         }
