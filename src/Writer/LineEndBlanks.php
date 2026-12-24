@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutWrap;
 
 /**
  * C2-W-151: spaces and tabs that would end a source line in text are insignificant. The tree without them is what a
@@ -101,7 +102,7 @@ final class LineEndBlanks
     }
 
     /**
-     * The layout record with each node path moved past the dropped texts before it; an entry of a dropped text goes.
+     * The layout record with each node and wrap path moved past the dropped texts before it; an entry of a dropped text goes.
      *
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, array<int>> $removed
@@ -118,7 +119,10 @@ final class LineEndBlanks
         foreach ($layout->nodes as $entry) {
             $path = $self->remapPath($entry->path, $removed);
             if ($path !== null) {
-                $nodes[] = $entry->withPath($path);
+                $nodes[] = $entry->withPath($path)->withWraps($entry->wraps === null ? null : array_map(
+                    static fn (LayoutWrap $wrap): LayoutWrap => $wrap->at($self->remapPath($wrap->path, $removed) ?? $wrap->path),
+                    $entry->wraps,
+                ));
             }
         }
 

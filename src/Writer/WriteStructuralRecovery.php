@@ -43,6 +43,11 @@ trait WriteStructuralRecovery
     private bool $mayOmit = false;
 
     /**
+     * Whether the supplied tree holds adjacent texts.
+     */
+    private bool $splitTexts = false;
+
+    /**
      * The core readings of the write in progress, where its tree declares an extension.
      */
     private ?CoreSources $coreSources = null;
@@ -116,6 +121,7 @@ trait WriteStructuralRecovery
             $tree = $this->withCoreSources($tree, $options);
             $scan = new SuppliedScan($this->nodeRead, $tree);
             $this->mayOmit = $scan->mayOmit();
+            $this->splitTexts = $scan->hasSplitTexts();
 
             $this->unhosted = $scan->hasUnhosted();
 
@@ -126,6 +132,7 @@ trait WriteStructuralRecovery
             $this->hosted = false;
             $this->unhosted = false;
             $this->mayOmit = false;
+            $this->splitTexts = false;
             $this->coreSources = null;
             $this->sourceRounds = 0;
         }
@@ -231,9 +238,42 @@ trait WriteStructuralRecovery
             }
         }
 
-        return $spliced
-            ? $this->writeReadSources($tree, $layout, $options, $readsSupplied)
+        return $this->splitTexts || $this->unhosted || $this->mayOmit || $spliced
+            ? $this->writeJoined($tree, $layout, $options, $readsSupplied, $spliced)
             : $this->writeSpliced($tree, $layout, $options, $readsSupplied);
+    }
+
+    /**
+     * The write of `$tree` with each run of texts joined. A loss of a joined text stands at the first of the run, so where
+     * the texts on their own give the same source, the losses of that write name the text that changed (C2-W-124).
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     * @param bool $spliced
+     */
+    private function writeJoined(Document $tree, ?Layout $layout, array $options, bool $readsSupplied, bool $spliced): WriteResult
+    {
+        $write = function (SplitTexts $texts) use ($tree, $layout, $options, $readsSupplied, $spliced): WriteResult {
+            $joined = $texts->join($tree);
+            $moved = $texts->layout($layout);
+
+            return $texts->supplied($spliced
+                ? $this->writeReadSources($joined, $moved, $options, $readsSupplied)
+                : $this->writeSpliced($joined, $moved, $options, $readsSupplied));
+        };
+        $texts = new SplitTexts($this->nodeRead);
+        $rounds = $this->sourceRounds;
+        $written = $write($texts);
+        $named = $texts->named($written);
+        if ($named === []) {
+            return $written;
+        }
+        $this->sourceRounds = $rounds;
+        $apart = $write(new SplitTexts($this->nodeRead, $named));
+
+        return $apart->source === $written->source ? $apart : $this->withJoinedTextLosses($tree, $written, $options);
     }
 
     /**

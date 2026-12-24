@@ -16,7 +16,7 @@ use MarkupCarve\Carve\Ast\Value\NodeSlots;
 
 /**
  * One walk over a supplied tree for what the writer takes out before the write: fields without a spelling
- * (`UnhostedFields`) and nodes without one (`OmittedNodes`).
+ * (`UnhostedFields`) and nodes without one (`OmittedNodes`), and for texts it joins.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -27,6 +27,8 @@ final class SuppliedScan
     private bool $hasUnhosted = false;
 
     private bool $mayOmit = false;
+
+    private bool $hasSplitTexts = false;
 
     public function __construct(private readonly NodeRead $read, Document $tree)
     {
@@ -47,6 +49,14 @@ final class SuppliedScan
     public function mayOmit(): bool
     {
         return $this->mayOmit;
+    }
+
+    /**
+     * Whether two texts stand side by side (`SplitTexts`).
+     */
+    public function hasSplitTexts(): bool
+    {
+        return $this->hasSplitTexts;
     }
 
     private function node(Node $node): void
@@ -87,7 +97,11 @@ final class SuppliedScan
      */
     private function list(array $values): void
     {
+        $behindText = false;
         foreach ($values as $value) {
+            $isText = $value instanceof Text;
+            $this->hasSplitTexts = $this->hasSplitTexts || ($isText && $behindText);
+            $behindText = $isText;
             if ($value instanceof Node) {
                 $this->node($value);
             } elseif (is_array($value)) {
