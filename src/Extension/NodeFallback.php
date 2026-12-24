@@ -21,6 +21,14 @@ final readonly class NodeFallback
     {
     }
 
+    /**
+     * C2-H-017: an attribute that the renderer drops still counts, so the element stays without it.
+     */
+    private function needsElement(BlockExtension|InlineExtension $node): bool
+    {
+        return $node->attrs !== null || $node->lang !== null || $node->dir !== null;
+    }
+
     public function of(BlockExtension|InlineExtension $node): OutputNode
     {
         return $node instanceof InlineExtension ? $this->inline($node) : $this->block($node);
@@ -31,15 +39,14 @@ final readonly class NodeFallback
         $content = $this->host->inlines($node->fallback ?? []);
         $attributes = $this->host->attributes($node);
 
-        // An attribute that the writer drops leaves no element behind.
-        return $attributes === [] ? $content : new Element('span', $attributes, [$content]);
+        return $attributes === [] && !$this->needsElement($node) ? $content : new Element('span', $attributes, [$content]);
     }
 
     private function block(BlockExtension $node): OutputNode
     {
         $attributes = $this->host->attributes($node, AttributeMode::Block);
         // A source line alone needs no div.
-        if ($attributes == $this->host->attributes($node, AttributeMode::Bare)) {
+        if (!$this->needsElement($node) && $attributes == $this->host->attributes($node, AttributeMode::Bare)) {
             return $this->host->blocks($node->fallback, $this->host->blockDepth);
         }
 

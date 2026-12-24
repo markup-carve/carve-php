@@ -1283,12 +1283,11 @@ final class InlineRenderer
                 $this->log->loss('extension-fallback-rendered', 'warning', ['name' => $name]);
             }
             $fallback = $node->f['fallback'] ?? null;
-            $wrapped = $attrs !== null && !$attrs->isEmpty() || $lang !== null || isset($node->f['dir']);
+            $dir = AttrWriter::dirOf($node);
+            $wrapped = $this->aw->hasWrapper($attrs, $lang, $dir);
             $content = $this->inlines(PlainText::nodes(is_array($fallback) ? $fallback : $node->children), $depth + 1, true, $wrapped);
-            // As for a block: an attribute that the writer drops leaves no carrier behind.
-            $written = $this->aw->build([], null, $attrs, $lang, dir: AttrWriter::dirOf($node));
 
-            return $written === '' ? $content : '<span' . $written . '>' . $content . '</span>';
+            return $wrapped ? '<span' . $this->aw->build([], null, $attrs, $lang, dir: $dir) . '>' . $content . '</span>' : $content;
         }
 
         return '<span' . $this->aw->build([], null, $attrs, $lang, ['ext-' . $name], dir: AttrWriter::dirOf($node)) . '>'

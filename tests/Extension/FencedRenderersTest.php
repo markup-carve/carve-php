@@ -256,10 +256,10 @@ final class FencedRenderersTest extends TestCase
         );
     }
 
-    public function testADroppedEventHandlerLeavesNoFallbackCarrier(): void
+    public function testADroppedEventHandlerKeepsTheFallbackElement(): void
     {
         $this->assertSame(
-            "<pre><code class=\"language-d2\">a\n</code></pre>",
+            "<div>\n  <pre><code class=\"language-d2\">a\n</code></pre>\n</div>",
             self::html("{onclick=\"x\"}\n```d2\na\n```\n", FencedRender::d2(), 'static'),
         );
     }

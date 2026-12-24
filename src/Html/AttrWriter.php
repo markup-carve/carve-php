@@ -121,16 +121,11 @@ final class AttrWriter
     }
 
     /**
-     * C2-X-052: measure the emitted wrapper without reporting its attribute losses twice.
+     * C2-X-035, C2-H-017: whether a fallback has its own element, which stays where every attribute is dropped.
      */
     public function hasWrapper(?Attrs $attrs, ?string $lang, ?string $dir): bool
     {
-        if ($attrs === null && $lang === null && $dir === null) {
-            return false;
-        }
-        $probe = new self($this->o, new RenderLog());
-
-        return $probe->build([], null, $attrs, $lang, dir: $dir) !== '';
+        return ($attrs !== null && !$attrs->isEmpty()) || $lang !== null || $dir !== null;
     }
 
     /**

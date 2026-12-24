@@ -30,7 +30,8 @@ final class ChosenFallback8630Test extends TestCase
                 '<p><span class="k">a</span> <span lang="fr">a</span> <span locator="p. 4">a</span> a</p>',
             ],
             'an attribute that is never written' => [
-                ':wiki[|x]{onclick=y} :cite[a]{onclick=y} :color[nope]{onclick=y}', '<p>x a nope</p>',
+                ':wiki[|x]{onclick=y} :cite[a]{onclick=y} :color[nope]{onclick=y}',
+                '<p><span>x</span> <span>a</span> <span>nope</span></p>',
             ],
         ];
     }

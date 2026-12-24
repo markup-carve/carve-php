@@ -440,8 +440,8 @@ trait ContainerHtml
             return $html;
         }
         $fallback = PlainText::nodes($node->f['fallback'] ?? []);
-        // An attribute that the writer drops (an event handler) leaves no carrier behind.
-        if ($this->attrs($node, block: false) !== '') {
+        $lang = $node->f['lang'] ?? null;
+        if ($this->aw->hasWrapper($node->attrs(), is_string($lang) ? $lang : null, AttrWriter::dirOf($node))) {
             return $this->container('<div' . $this->attrs($node) . '>', '</div>', $this->blocks($fallback, $depth + 1), $depth);
         }
         $blocks = $this->blocks($fallback, $depth);
