@@ -38,6 +38,7 @@ trait PassesStageBNest
             if ($trial !== true && $this->asksExactly($group, $next[$to], $trial)) {
                 $good = $to;
                 $step *= 2;
+                $rounds->held();
             } else {
                 $this->restore($before);
                 $step = intdiv($to - $good, 2);

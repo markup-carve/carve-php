@@ -24,12 +24,15 @@ final class NestRounds
 
     private ?ChainProgression $order = null;
 
+    private readonly BraceWalk $braces;
+
     /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
     public function __construct(private readonly WriterState $w, private readonly array $group)
     {
+        $this->braces = new BraceWalk($w);
     }
 
     /**
@@ -40,6 +43,7 @@ final class NestRounds
      */
     public function add(array $escapes, bool $pure): void
     {
+        $this->braces->add($pure ? $escapes : [], $this->order());
         if (!$pure || ($this->trail !== [] && count($this->trail[0]) !== count($escapes))) {
             $this->trail = [];
         }
@@ -56,12 +60,18 @@ final class NestRounds
      */
     public function next(): array
     {
+        $walk = $this->braces->next($this->order());
+        if ($walk !== []) {
+            $this->trail = [];
+
+            return $walk;
+        }
         $size = count($this->trail[0] ?? []);
         if ($size === 0 || count($this->trail) < self::READ_ROUNDS) {
             return [];
         }
-        $this->order ??= ChainProgression::textOrder(null, $this->group);
-        $index = $this->order->index;
+        $order = $this->order();
+        $index = $order->index;
         $steps = [];
         foreach ($this->trail as $round) {
             usort($round, static fn (Escape $a, Escape $b): int => [$index[spl_object_id($a->node)] ?? -1, $a->at]
@@ -69,11 +79,24 @@ final class NestRounds
             array_push($steps, ...$round);
         }
         $this->trail = [];
-        $next = array_chunk(ChainProgression::progression($this->w, $this->order, $steps) ?? [], $size);
+        $next = array_chunk(ChainProgression::progression($this->w, $order, $steps) ?? [], $size);
         if ($next !== [] && count($next[count($next) - 1]) < $size) {
             array_pop($next);
         }
 
         return $next;
+    }
+
+    /**
+     * A jump over the rounds of `next` stood.
+     */
+    public function held(): void
+    {
+        $this->braces->held();
+    }
+
+    private function order(): ChainProgression
+    {
+        return $this->order ??= ChainProgression::textOrder(null, $this->group);
     }
 }
