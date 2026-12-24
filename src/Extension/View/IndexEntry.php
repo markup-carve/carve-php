@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension\View;
 
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Html\AttrValuePolicy;
 use MarkupCarve\Carve\Html\Escape;
@@ -53,8 +55,14 @@ final class IndexEntry
             foreach ($attrs->classes ?? [] as $class) {
                 $bytes += strlen(Escape::attr($class)) + 1;
             }
+            // C2-I-029: the shorthand `{:xx}` is a field of the node. A field replaces an authored pair of its name (C2-H-010).
+            $fields = $this->written($node);
+            foreach ($fields as $name => $value) {
+                $bytes += $value === null ? 0 : strlen($name) + strlen(Escape::attr($value)) + 4;
+            }
             foreach ($attrs->keyValues ?? [] as [$key, $value]) {
-                if (!$policy->omitsName(strtolower($key))) {
+                $name = strtolower($key);
+                if (!$policy->omitsName($name) && !array_key_exists($name, $fields)) {
                     $bytes += strlen($key) + strlen(Escape::attr($value)) + 4;
                 }
             }
@@ -62,5 +70,35 @@ final class IndexEntry
         }
 
         return $bytes;
+    }
+
+    /**
+     * The attributes that an element writes from the fields of its node. Only the language and the direction have a value
+     * here: the others are not authored attributes.
+     *
+     * @return array<string, string|null>
+     */
+    private function written(Node $node): array
+    {
+        $fields = get_object_vars($node);
+        $lang = $fields['lang'] ?? null;
+        $dir = $fields['dir'] ?? null;
+        $written = [];
+        if (is_string($lang)) {
+            $written['lang'] = $lang;
+        }
+        if ($dir instanceof Dir) {
+            $written['dir'] = $dir->value;
+        }
+        foreach (['href', 'src', 'title', 'alt'] as $name) {
+            if (isset($fields[$name])) {
+                $written[$name] = null;
+            }
+        }
+        if ($node instanceof Abbreviation) {
+            $written['title'] = null;
+        }
+
+        return $written;
     }
 }

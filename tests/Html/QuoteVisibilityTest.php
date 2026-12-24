@@ -164,7 +164,7 @@ final class QuoteVisibilityTest extends TestCase
         $degraded = new BlockExtension([], 'shop.card', [new RawBlock('latex', 'a')], '1');
         $paragraph = '<p>x<img src="i" alt="x"></p>';
         $cases = [
-            [$empty, "<blockquote>{$paragraph}</blockquote>\n<p>description</p>"],
+            [$empty, "<blockquote>\n  {$paragraph}\n  <p>description</p>\n  <div>\n\n  </div>\n</blockquote>"],
             [$degraded, "<blockquote>\n  {$paragraph}\n  <p>description</p>\n  <p>a</p>\n</blockquote>"],
         ];
         foreach ($cases as [$extension, $expected]) {

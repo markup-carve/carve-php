@@ -137,6 +137,13 @@ final class Expander
 
     private int $copyCount = 0;
 
+    /**
+     * The nodes and bytes of each copy that a budget refused. No budget grows, so the next use needs no copy to be refused.
+     *
+     * @var array<string, array{int, int}>
+     */
+    private array $refused = [];
+
     private int $copyBytes = 0;
 
     /**
@@ -657,10 +664,11 @@ final class Expander
         }
         [$definition, $include] = $entry;
         $inline = ($use->f['mode'] ?? null) !== 'block';
-        [$copy, $attrs, $single, $wraps, $count, $bytes] = $this->shape($definition, $inline);
-        if (!$this->admits($list, $at, $use, $authored, $name, $count, $bytes)) {
+        $shape = $this->admittedShape($list, $at, $use, $authored, $name, $definition);
+        if ($shape === null) {
             return 1;
         }
+        [$copy, $attrs, $single, $wraps] = $shape;
         $n = ++$this->admitted;
         $wrapper = $wraps ? self::wrapper($copy, $attrs, $definition, $use) : null;
         self::markOrigin($copy, $wrapper, $include);
@@ -801,15 +809,50 @@ final class Expander
         $single = $inline && $attrs === null && $this->roundtrip && count($copy) === 1 && $this->rendersAsOne($copy[0])
             ? $copy[0] : null;
         $wraps = !$inline || $attrs !== null || ($this->roundtrip && $single === null);
+        if ($this->inFallback) {
+            $copy = (new CoreCopy($this->semanticKeys, $this->doc))->of($copy);
+            // C2-N-094: the copy costs the nodes that stand in the fallback, and content read from a source record is among them.
+            $this->copyCount = $this->copyBytes = 0;
+            foreach ($copy as $node) {
+                $this->copy($node);
+            }
+        }
         $bytes = $this->copyBytes;
         if ($wraps) {
             $bytes += strlen($inline ? 'span' : 'paragraph') + ($attrs !== null ? self::attrsBytes($attrs) : 0);
         }
-        if ($this->inFallback) {
-            $copy = (new CoreCopy($this->semanticKeys))->of($copy);
-        }
 
         return [$copy, $attrs, $single, $wraps, $this->copyCount + ($wraps ? 1 : 0), $bytes];
+    }
+
+    /**
+     * The shape of the copy of `$definition` at a use, or null where a budget refuses it.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $list
+     * @param int $at
+     * @param \MarkupCarve\Carve\Node $use
+     * @param \MarkupCarve\Carve\Node $authored
+     * @param string $name
+     * @param \MarkupCarve\Carve\Node $definition
+     *
+     * @return array{0: array<\MarkupCarve\Carve\Node>, 1: \MarkupCarve\Carve\Attrs|null, 2: \MarkupCarve\Carve\Node|null,
+     *     3: bool, 4: int, 5: int}|null
+     */
+    private function admittedShape(array &$list, int $at, Node $use, Node $authored, string $name, Node $definition): ?array
+    {
+        $inline = ($use->f['mode'] ?? null) !== 'block';
+        $key = spl_object_id($definition) . ($inline ? ':inline' : ':block') . ($this->inFallback ? ':fallback' : '');
+        $known = $this->refused[$key] ?? null;
+        if ($known !== null && !$this->admits($list, $at, $use, $authored, $name, ...$known)) {
+            return null;
+        }
+        $shape = $this->shape($definition, $inline);
+        if ($this->admits($list, $at, $use, $authored, $name, $shape[4], $shape[5])) {
+            return $shape;
+        }
+        $this->refused[$key] = [$shape[4], $shape[5]];
+
+        return null;
     }
 
     /**

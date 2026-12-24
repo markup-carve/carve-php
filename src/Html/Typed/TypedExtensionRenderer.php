@@ -69,10 +69,10 @@ final class TypedExtensionRenderer implements HostServices
         }
         $fallback = $node->fallback;
         $attrs = $this->inline->attrsOf($node->attrs);
-        $line = $this->r->line($node->pos);
-        $written = $this->aw->build([], null, $attrs, $node->lang, sourceLine: $line, dir: $node->dir?->value);
-        // An attribute that the writer drops (an event handler) leaves no carrier behind, and a source line needs none.
-        if ($written !== $this->aw->build([], null, null, sourceLine: $line)) {
+        if ($this->aw->hasWrapper($attrs, $node->lang, $node->dir?->value)) {
+            $line = $this->r->line($node->pos);
+            $written = $this->aw->build([], null, $attrs, $node->lang, sourceLine: $line, dir: $node->dir?->value);
+
             return $this->r->container('<div' . $written . '>', '</div>', $this->r->blocks($fallback, $depth + 1), $depth);
         }
         $blocks = $this->r->blocks($fallback, $depth);
@@ -129,10 +129,11 @@ final class TypedExtensionRenderer implements HostServices
         }
         $attrs = $this->inline->attrsOf($node->attrs);
         $content = $this->inline->inlines($node->fallback ?? $node->children, true);
-        // As for a block: an attribute that the writer drops leaves no carrier behind.
-        $written = $this->aw->build([], null, $attrs, $node->lang, dir: $node->dir?->value);
+        if (!$this->aw->hasWrapper($attrs, $node->lang, $node->dir?->value)) {
+            return $content;
+        }
 
-        return $written === '' ? $content : '<span' . $written . '>' . $content . '</span>';
+        return '<span' . $this->aw->build([], null, $attrs, $node->lang, dir: $node->dir?->value) . '>' . $content . '</span>';
     }
 
     /**
