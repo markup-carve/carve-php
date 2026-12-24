@@ -256,7 +256,7 @@ trait InlineRules9
         }
         if (!str_contains($name, Position::QUALIFIED_NAME_SEPARATOR)) {
             if ($text !== null) {
-                return $text;
+                return $this->placedSource($text, $c);
             }
             $c->last = Atom::OPEN_CODE;
             $this->loseCommentBeforeCloser($node, $path, $c->bareBreaks);
@@ -266,11 +266,25 @@ trait InlineRules9
         if ($text !== null) {
             // C2-X-023, C2-X-049
             if (ExtensionSource::readsBack($node, $text, $this->w->extensions, $this->w, $path)) {
-                return $text;
+                return $this->placedSource($text, $c);
             }
         }
 
         return null;
+    }
+
+    /**
+     * C2-W-098: in a cell each pipe outside a code span takes a backslash.
+     */
+    private function placedSource(string $text, Context $c): string
+    {
+        if (!$c->inCell || !str_contains($text, '|')) {
+            return $text;
+        }
+        // An escaped character, a code span, a backtick run without a closing run, or a pipe.
+        $places = '/\\\\.|(`+)(?!`).*?[^`]\1(?!`)|`+|\|/s';
+
+        return preg_replace_callback($places, static fn (array $part): string => $part[0] === '|' ? '\|' : $part[0], $text) ?? $text;
     }
 
     /**

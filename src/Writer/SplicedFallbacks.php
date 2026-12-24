@@ -49,8 +49,16 @@ final class SplicedFallbacks
      */
     private bool $omits = false;
 
-    public function __construct(private readonly NodeRead $read, private readonly Document $tree)
-    {
+    /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Writer\CoreSources|null $cores Gives the fallbacks of the core nodes, which hold none.
+     */
+    public function __construct(
+        private readonly NodeRead $read,
+        private readonly Document $tree,
+        private readonly ?CoreSources $cores = null,
+    ) {
     }
 
     /**
@@ -69,6 +77,16 @@ final class SplicedFallbacks
         }
 
         return $this->spliced($lost);
+    }
+
+    /**
+     * The tree with the fallbacks of the core extensions at the paths of `$unread`, null where none has one.
+     *
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> $unread The loss of each, by path.
+     */
+    public function withoutUnread(array $unread): ?Document
+    {
+        return $unread === [] ? null : $this->spliced($unread);
     }
 
     /**
@@ -267,11 +285,12 @@ final class SplicedFallbacks
         if (!$node instanceof InlineExtension && !$node instanceof BlockExtension) {
             return $this->omits ? [] : null;
         }
-        if ($node->fallback === null || (!$this->omits && ($node instanceof BlockExtension || $node->source === null))) {
+        $holder = $node->fallback === null && $node instanceof InlineExtension ? $this->cores?->suppliedOf($node) : $node;
+        if ($holder?->fallback === null || (!$this->omits && ($node instanceof BlockExtension || $node->source === null))) {
             return null;
         }
         $this->names[$node->name] ??= false;
 
-        return $this->read->nodes($node, 'fallback');
+        return $this->read->nodes($holder, 'fallback');
     }
 }
