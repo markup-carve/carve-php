@@ -194,7 +194,8 @@ final class BracketLines
             $deepest = 0;
             foreach (Compare::textsBelow($leaf) as $text) {
                 $value = $text->value ?? '';
-                for ($at = strcspn($value, self::BRACKETS); $at < strlen($value); $at += 1 + strcspn($value, self::BRACKETS, $at + 1)) {
+                $length = strlen($value);
+                for ($at = strcspn($value, self::BRACKETS); $at < $length; $at += 1 + strcspn($value, self::BRACKETS, $at + 1)) {
                     if (!$this->isBare($text, $at)) {
                         continue;
                     }
