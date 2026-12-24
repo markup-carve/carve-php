@@ -99,9 +99,9 @@ final class AuthoredSlots
             }
             $slice = substr($source, $start, $last->end - $start);
             if (str_contains($slice, "\n")) {
-                // The indentation inside a braced comment is its content, not a prefix of the paragraph.
-                if ($host->kind === NodeType::Paragraph && !$this->holdsMultilineComment($before)) {
-                    $this->authoredLines[$path] = [...array_fill(0, $blank, ''), ...explode("\n", $slice)];
+                $lines = $host->kind === NodeType::Paragraph ? $this->prefixedLines($slice, $start, $before) : null;
+                if ($lines !== null) {
+                    $this->authoredLines[$path] = [...array_fill(0, $blank, ''), ...$lines];
                 }
                 $leaf = $host->readonly();
                 $slice = $leaf === null ? null : $normalize($source, $leaf);
@@ -225,18 +225,31 @@ final class AuthoredSlots
     }
 
     /**
+     * The lines of `$slice`, empty where the indentation is content of a braced comment and no prefix of the paragraph;
+     * null where such a comment has no position.
+     *
+     * @param string $slice The source of `$nodes`.
+     * @param int $from Where `$slice` starts in the source.
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     *
+     * @return list<string>|null
      */
-    private function holdsMultilineComment(array $nodes): bool
+    private function prefixedLines(string $slice, int $from, array $nodes): ?array
     {
+        $lines = explode("\n", $slice);
         while (($node = array_pop($nodes)) !== null) {
-            if ($node->kind === NodeType::Comment && str_contains($node->value ?? '', "\n")) {
-                return true;
+            $breaks = $node->kind === NodeType::Comment ? substr_count($node->value ?? '', "\n") : 0;
+            if ($breaks > 0 && $node->start === null) {
+                return null;
+            }
+            $first = $breaks > 0 ? substr_count(substr($slice, 0, $node->start - $from), "\n") + 1 : 0;
+            for ($at = $first; $at < $first + $breaks; $at++) {
+                $lines[$at] = '';
             }
             array_push($nodes, ...$node->children());
         }
 
-        return false;
+        return array_values($lines);
     }
 
     private function terminal(string $slice, Node $last, Node $host, string $path): string
