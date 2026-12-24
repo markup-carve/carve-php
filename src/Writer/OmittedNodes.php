@@ -19,8 +19,8 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * C2-W-117, C2-X-023: the nodes that no source holds wherever they stand: an extension without a source form, whose
- * fallback is written, and a node that is written as nothing. They leave the tree before the write, since one of them
- * keeps the read-back from being compared with the tree.
+ * fallback is written, small caps, whose content is written (C2-A-175), and a node that is written as nothing. They
+ * leave the tree before the write, since one of them keeps the read-back from being compared with the tree.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -60,7 +60,11 @@ final class OmittedNodes
      */
     public function withSlotLosses(Document $tree, WriteResult $written): WriteResult
     {
-        $losses = $this->slotLosses->losses;
+        $reported = array_column($written->diagnostics, 'path', 'path');
+        $losses = array_values(array_filter(
+            $this->slotLosses->losses,
+            static fn (Diagnostic $entry): bool => !isset($reported[$entry->path]),
+        ));
 
         return $losses === [] ? $written
             : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$losses]));
@@ -131,13 +135,17 @@ final class OmittedNodes
     private function nodes(array $nodes, string $path, bool $canOmit): void
     {
         $joined = $canOmit ? $this->joinedTexts($nodes) : [];
+        $caps = new SmallCapsContent($this->read, $nodes, $path);
+        foreach ($caps->trimmed() as $text) {
+            $this->slotLosses->lose($text, 'text', 'value');
+        }
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
             if (is_array($node)) {
                 $this->nodes($node, $below, false);
             } elseif ($node instanceof Node) {
                 $omits = $this->isNothing($node) ? $canOmit && (!$node instanceof Text || isset($joined[$at]))
-                    : $this->isWrittenAsFallback($node);
+                    : $caps->givesWay($at) || $this->isWrittenAsFallback($node);
                 if ($omits) {
                     $this->found[$below] = $node instanceof Text ? null : $this->loss($node, $below);
                     if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->slots !== null) {

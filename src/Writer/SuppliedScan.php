@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Citation;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 
@@ -58,7 +59,7 @@ final class SuppliedScan
             return;
         }
         $this->mayOmit = $this->mayOmit || ($node instanceof InlineExtension || $node instanceof BlockExtension
-            ? $node->source === null : isset($node->children) && $node->children === []);
+            ? $node->source === null : $node instanceof SmallCaps || isset($node->children) && $node->children === []);
         $this->hasUnhosted = $this->hasUnhosted || isset($node->data) || isset($node->metadata)
             || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null));
         $this->below($node);
