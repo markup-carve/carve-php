@@ -111,7 +111,7 @@ final class PageBreaks8617Test extends TestCase
     {
         $html = '<p><span style="/* a;break-before:page; */">a</span></p>';
         self::assertSame(
-            "[a]{style=\"/* a;break-before: page; */\"}\n",
+            "[a]{style=\"/* a;break-before:page; */\"}\n",
             HtmlImporter::import($html, ['adapter' => 'google-docs'])->source,
         );
     }

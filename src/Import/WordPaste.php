@@ -51,6 +51,14 @@ final class WordPaste
         return false;
     }
 
+    /**
+     * Whether `apply` makes a list item of the paragraph.
+     */
+    public function isItem(HtmlNode $node): bool
+    {
+        return $this->markers->item($node) !== null;
+    }
+
     private function visit(HtmlNode $parent, bool $rawHtml): void
     {
         $children = $parent->children;

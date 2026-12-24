@@ -77,19 +77,19 @@ final class Adapters
      */
     public static function apply(HtmlNode $root, Adapter $adapter, bool $rawHtml = false): void
     {
-        if ($adapter === Adapter::Word || $adapter === Adapter::GoogleDocs) {
-            (new self($root))->notePass();
-        }
         if ($adapter === Adapter::Word) {
             $paste = new WordPaste();
+            // Read first: the note pass can take the paragraph that marks the clipboard.
             $clipboard = $paste->isClipboard($root);
-            (new PageBreaks())->apply($root);
+            (new self($root))->notePass();
+            (new PageBreaks($paste->isItem(...)))->apply($root);
             if ($clipboard) {
                 $paste->apply($root, $rawHtml);
             }
         } elseif ($adapter === Adapter::GoogleDocs) {
+            (new self($root))->notePass();
             (new GoogleDocsPaste())->apply($root);
-            (new PageBreaks())->apply($root);
+            (new PageBreaks(static fn (HtmlNode $node): bool => false))->apply($root);
         }
     }
 

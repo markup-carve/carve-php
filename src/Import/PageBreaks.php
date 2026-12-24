@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use Closure;
 use WeakMap;
 
 /**
@@ -53,7 +54,11 @@ final class PageBreaks
 
     private readonly PageBreakStyles $styles;
 
-    public function __construct()
+    /**
+     * @param \Closure(\MarkupCarve\Carve\Import\HtmlNode): bool $leaves Names the paragraphs that become list items after
+     *     this pass, where no snippet carrier is read.
+     */
+    public function __construct(private readonly Closure $leaves)
     {
         $this->styles = new PageBreakStyles();
         $this->contents = new WeakMap();
@@ -117,7 +122,7 @@ final class PageBreaks
         }
         $mode = (new SnippetCarrier($value))->mode;
 
-        return $node->name === 'p' ? $mode === 'block' : $mode === 'inline' && !Elements::isBlock($node);
+        return $node->name === 'p' ? $mode === 'block' && !($this->leaves)($node) : $mode === 'inline' && !Elements::isBlock($node);
     }
 
     private function heldBy(HtmlNode $node): PageContent
