@@ -120,15 +120,15 @@ trait CompareRules6
         $this->stepOverBlankLines($es, $as, $at, $owner);
         $esCount = count($es);
         while ($at->i < $esCount) {
-            self::setAnchor($es, $as, $at);
+            // Behind a content that ended early both cursors can stand at a node start without standing at the same byte.
+            if (!$this->c->rescueRound || !$this->c->cut) {
+                self::setAnchor($es, $as, $at);
+            }
             $e = $es[$at->i];
             $more = $e->kind === NodeType::Text
                 ? $this->matchText($e, $es, $as, $at, $owner)
                 : $this->matchNode($e, $es, $as, $at, $owner);
-            if (
-                !$more && !$this->resync($es, $as, $at) && !$this->stepOverLostText($es, $as, $at)
-                && !$this->resyncNextConstructLine($es, $as, $at)
-            ) {
+            if (!$more && !$this->resumeBehind($es, $as, $at)) {
                 if ($this->c->stopNode === null) {
                     $this->c->stopNode = $e;
                     $next = $as[$at->j] ?? $as[count($as) - 1] ?? null;

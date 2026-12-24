@@ -12,8 +12,8 @@ use MarkupCarve\Carve\Ast\NodeType;
  * the last round with a parse of the group.
  *
  * A round can also ask at children ahead of the first one, some of them behind the window. That is safe to leave to
- * their own rounds only where the order of the rounds changes nothing. A second run of the window tests that inside it,
- * and `InlineTrack::treatsAlike` for the whole list.
+ * their own rounds only where the order of the rounds changes nothing, which a second run of the window tests. A round
+ * that reports a construct asks for its kind in the whole leaf block, so it ends the walk.
  *
  * @internal
  */
@@ -174,7 +174,7 @@ final class InlineWindows
             }
             $here = array_values(array_filter($asked, fn (Escape $escape): bool => $this->list->placeOf($escape) === $place));
             $ahead = array_values(array_filter($asked, fn (Escape $escape): bool => $this->list->placeOf($escape) !== $place));
-            $last = new InlineStop($place, $here, $this->offsets($start, $end), $ahead, max($reach, $place + 1));
+            $last = new InlineStop($place, $here, $this->offsets($start, $end), max($reach, $place + 1));
             if ($place >= $reach) {
                 break;
             }
@@ -221,7 +221,15 @@ final class InlineWindows
         $check->source = $source;
         $check->compare()->compareInlines($nodes, $blocks[0]->children(), $this->list->owner);
 
-        return $probe->passes()->requestedEscapes($group, $check);
+        $asked = $probe->passes()->requestedEscapes($group, $check);
+        foreach ($asked as $escape) {
+            // C2-W-088: a reported opener takes every opener of its kind in the leaf block with it, outside the window too.
+            if (Check::has($check->constructs, $escape)) {
+                return [];
+            }
+        }
+
+        return $asked;
     }
 
     /**

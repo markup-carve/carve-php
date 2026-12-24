@@ -109,16 +109,6 @@ final class InlineList
     }
 
     /**
-     * Whether the text is a child of the list itself.
-     */
-    public function holds(Node $text): bool
-    {
-        $this->places ??= $this->readPlaces();
-
-        return ($this->nodes[$this->places[spl_object_id($text)] ?? -1] ?? null) === $text;
-    }
-
-    /**
      * What a backslash at this place is for: the type of the node around the text, the character and the one behind it.
      */
     public function kindOf(Node $text, int $at): string
