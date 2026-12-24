@@ -274,7 +274,7 @@ trait WriteStructuralRecovery
     {
         $written = $this->writeRecovered($tree, $layout, $options, $readsSupplied);
         $rounds = max(self::SOURCE_ROUNDS, intdiv(self::SOURCE_BYTES, max(1, strlen($written->source))));
-        if ($written->diagnostics === [] || $this->coreSources?->hasCores() !== true || $this->sourceRounds >= $rounds) {
+        if ($written->diagnostics === [] || $this->coreSources?->hasCores() !== true || $this->sourceRounds >= $rounds - 1) {
             return $written;
         }
         $unread = (new UnreadSources($this->nodeRead))

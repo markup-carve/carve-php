@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
+use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
+use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -50,6 +58,23 @@ final class UnreadSources8609Test extends TestCase
         }
 
         yield 'one such source on each of nine lines' => [$lines, str_repeat("f`c`\n", 9), $lost];
+    }
+
+    public function testNodesThatShareASourceRecordKeepTheirOwnFallbacks(): void
+    {
+        $one = new InlineExtension(
+            children: [],
+            name: 'x.wiki',
+            version: '1',
+            fallback: [new Text('one')],
+            source: new InlineExtensionSource(InlineExtensionForm::Inline, 'wiki', '`a'),
+        );
+        $written = Carve::writeWithDiagnostics(new Document(
+            [new Paragraph([$one, new Code('c')]), new Paragraph([$one->withFallback([new Text('two')]), new Code('c')])],
+            extensions: [new DocumentExtensionsItem('x.wiki', false, '1', [])],
+        ));
+
+        $this->assertSame("one`c`\n\ntwo`c`\n", $written->source);
     }
 
     #[DataProvider('cells')]
