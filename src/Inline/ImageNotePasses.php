@@ -181,19 +181,18 @@ final class ImageNotePasses
                 ->withCandidates($passes->lastCandidates, $passes->lastTextNotes);
         }
         $alts = $passes->alts();
-        $open = $passes->open;
         if ($alts !== $firstAlts) {
-            // The plan reads the closes of the two scans as they read with the settled `%%`.
-            $first = $this->scanner($alts);
-            $first->scan();
-            $open = $this->openScan($alts);
+            // The first two scans read some `%%` as a comment, so their closes are no plan; the notes the passes settled are.
+            return $this->scanner($alts)
+                ->withCloser($this->closer)
+                ->withCandidates($passes->candidates, $passes->textNotes);
         }
         $capped = $first->capHit;
 
         return $this->scanner($alts)->withCloser($this->closer)->withNotePlan(
             // Past the cap the passes settled which notes close; the capped closes would add others.
             $capped ? [] : $first->caretCloses,
-            $open->caretCloses,
+            $passes->open->caretCloses,
             $first->caretRefCloses,
             $capped ? $passes->textNotes : $passes->closedTextNotes(),
             $passes->candidates,

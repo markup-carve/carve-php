@@ -68,6 +68,14 @@ final class ImageOverLinesPercentTest extends TestCase
                 '^[![[^][![  %% a]](u)',
                 '<p>^[<img src="u" alt="[^][![  %% a]"></p>',
             ],
+            'carve#8600: the first opener forms no image' => [
+                "^[![^[^][^][[^][^ %%]\n![[^] %%](u)",
+                "<p>^[![^[^][^][[^][^\n<img src=\"u\" alt=\"[^] %%\"></p>",
+            ],
+            'percent signs in a label behind percent signs on the line above' => [
+                "x^[![^[[^][^] %%]\n![[k %%][^](v)](u)",
+                "<p>x^[<img src=\"u\" alt=\"^[[^][^] %%]\n![[k %%][^](v)\"></p>",
+            ],
         ];
     }
 

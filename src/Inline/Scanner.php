@@ -292,6 +292,13 @@ final class Scanner
     public ?AltPercents $altPercents = null;
 
     /**
+     * The offset of each `%%` that cut a label, by the place of that label.
+     *
+     * @var array<int, int>
+     */
+    public array $labelCuts = [];
+
+    /**
      * Offsets of the `!` of every image opener this scan pushed.
      *
      * @var array<int>

@@ -65,6 +65,13 @@ final class NotePasses
     public array $kept = [];
 
     /**
+     * The offset of each `%%` that every scan of the read kept and that cut no label.
+     *
+     * @var array<int, true>
+     */
+    private array $alwaysKept;
+
+    /**
      * Whether the passes stopped at a `%%` in an image that an earlier scan of this read took as a comment.
      */
     public bool $restarts = false;
@@ -105,6 +112,7 @@ final class NotePasses
         $this->lastAlts = $alts;
         $this->percentSeen = $open->altPercents !== null;
         $this->kept = $open->altPercents->kept ?? [];
+        $this->alwaysKept = $open->altPercents?->keptWhole($open->labelCuts) ?? [];
         $this->narrowImages($open);
     }
 
@@ -112,7 +120,7 @@ final class NotePasses
      * C2-I-089 with C2-I-074: each pass narrows the images and the notes together, as carve-js does (`scanInline`);
      * a pass whose images narrowed settles no swallowed note.
      *
-     * @param bool $mayRestart Whether to stop where a pass shows another `%%` to be text: what the notes read is wrong then.
+     * @param bool $mayRestart Whether to stop where a `%%` is text that an earlier pass cut at: what the notes read is wrong then.
      */
     public function run(bool $mayRestart): self
     {
@@ -127,13 +135,13 @@ final class NotePasses
             $this->kept += $probe->altPercents->kept ?? [];
             $alts = $this->alts?->withTextOf($probe);
             if ($alts !== $this->alts) {
+                $this->restarts = $mayRestart && $alts?->holdsMoreText($this->alts, $this->alwaysKept) === true;
                 $this->alts = $alts;
-                if ($mayRestart) {
-                    $this->restarts = true;
-
+                if ($this->restarts) {
                     break;
                 }
             }
+            $this->alwaysKept = array_intersect_key($this->alwaysKept, $probe->altPercents?->keptWhole($probe->labelCuts) ?? []);
             $images = $this->narrowImages($probe);
             $notes = $this->narrow($probe->noteStates, $images ? [] : $probe->swallowedOpen);
             if ((!$notes && !$images) || ($pass + 1 < self::MAX_PASSES && $this->nextPassIdle())) {

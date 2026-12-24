@@ -66,7 +66,7 @@ final class AltPercents
         if ($this->reading->isComment($label ?? $at)) {
             return false;
         }
-        if ($this->reading->isText($at, $label)) {
+        if ($this->reading->isText($at)) {
             return true;
         }
         foreach ($images as $image) {
@@ -78,6 +78,20 @@ final class AltPercents
         }
 
         return false;
+    }
+
+    /**
+     * The offsets of the `%%` that were kept and cut no label, but for the labels known to be cut.
+     *
+     * @param array<int, int> $labelCuts The offset of each `%%` that cut a label, by the place of that label.
+     *
+     * @return array<int, true>
+     */
+    public function keptWhole(array $labelCuts): array
+    {
+        $cutting = array_filter($labelCuts, fn (int $place): bool => !$this->reading->isComment($place), ARRAY_FILTER_USE_KEY);
+
+        return array_diff_key(array_fill_keys($this->kept, true), array_flip($cutting));
     }
 
     /**
@@ -122,9 +136,12 @@ final class AltPercents
         $new = [];
         $last = -1;
         foreach ($this->kept + $this->cuts as $place => $at) {
-            if ($images->covers($place) && $this->isNew($place, $at)) {
+            if (!$images->covers($place)) {
+                continue;
+            }
+            $last = max($last, $place);
+            if ($this->isNew($place, $at)) {
                 $new[$place] = $at;
-                $last = max($last, $place);
             }
         }
         foreach ($this->kept as $place => $at) {
@@ -138,6 +155,6 @@ final class AltPercents
 
     private function isNew(int $place, int $at): bool
     {
-        return !$this->reading->isComment($place) && !$this->reading->isText($at, $place === $at ? null : $place);
+        return !$this->reading->isComment($place) && !$this->reading->isText($at);
     }
 }
