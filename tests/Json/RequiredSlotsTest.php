@@ -22,8 +22,14 @@ use PHPUnit\Framework\TestCase;
  */
 final class RequiredSlotsTest extends TestCase
 {
+    /**
+     * @var list<array<string, string>>
+     */
     private const TEXT = [['type' => 'text', 'value' => 'x']];
 
+    /**
+     * @var list<array<string, mixed>>
+     */
     private const BLOCKS = [['type' => 'paragraph', 'children' => self::TEXT]];
 
     /**
