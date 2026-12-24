@@ -72,7 +72,8 @@ final class Adapters
     }
 
     /**
-     * C2-M-102: `word` and `google-docs` run the note pass; every other adapter leaves the tree as it is.
+     * C2-M-102: `word` and `google-docs` run the note pass and the page pass; every other adapter leaves the tree as it is.
+     * C2-M-122: a page break ends a run of Word list paragraphs, and Google Docs wraps its blocks in a `<b>`.
      */
     public static function apply(HtmlNode $root, Adapter $adapter, bool $rawHtml = false): void
     {
@@ -80,9 +81,15 @@ final class Adapters
             (new self($root))->notePass();
         }
         if ($adapter === Adapter::Word) {
-            (new WordPaste())->apply($root, $rawHtml);
+            $paste = new WordPaste();
+            $clipboard = $paste->isClipboard($root);
+            PageBreaks::apply($root);
+            if ($clipboard) {
+                $paste->apply($root, $rawHtml);
+            }
         } elseif ($adapter === Adapter::GoogleDocs) {
             (new GoogleDocsPaste())->apply($root);
+            PageBreaks::apply($root);
         }
     }
 

@@ -18,33 +18,7 @@ final class PasteStyles
      */
     public function of(HtmlNode $node): array
     {
-        $style = $node->attr('style') ?? '';
-        $parts = [];
-        $start = 0;
-        $depth = 0;
-        $quote = '';
-        $escaped = false;
-        for ($at = 0, $length = strlen($style); $at < $length; $at++) {
-            $char = $style[$at];
-            if ($escaped) {
-                $escaped = false;
-            } elseif ($quote !== '') {
-                $escaped = $char === '\\';
-                if ($char === $quote) {
-                    $quote = '';
-                }
-            } elseif ($char === '"' || $char === "'") {
-                $quote = $char;
-            } elseif ($char === '(') {
-                $depth++;
-            } elseif ($char === ')') {
-                $depth = max(0, $depth - 1);
-            } elseif ($char === ';' && $depth === 0) {
-                $parts[] = substr($style, $start, $at - $start);
-                $start = $at + 1;
-            }
-        }
-        $parts[] = substr($style, $start);
+        $parts = CssParts::split($node->attr('style') ?? '');
         $out = [];
         foreach ($parts as $part) {
             $colon = strpos($part, ':');

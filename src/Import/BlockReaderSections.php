@@ -48,7 +48,7 @@ trait BlockReaderSections
      *
      * @return array{0: \MarkupCarve\Carve\Import\HtmlNode, 1: int, 2: int}|null
      */
-    private static function sectionHeading(HtmlNode $node): ?array
+    public static function sectionHeading(HtmlNode $node): ?array
     {
         $first = $node->elements()[0] ?? null;
         $level = $first === null ? null : self::headingLevel($first);

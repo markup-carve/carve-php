@@ -23,13 +23,13 @@ final class WordPaste
 
     public function apply(HtmlNode $root, bool $rawHtml): void
     {
-        if (!$this->isClipboard($root)) {
-            return;
-        }
         $this->visit($root, $rawHtml);
     }
 
-    private function isClipboard(HtmlNode $root): bool
+    /**
+     * C2-M-102: a clipboard fragment, or an input with a Word list paragraph.
+     */
+    public function isClipboard(HtmlNode $root): bool
     {
         $pending = $root->children;
         while ($pending !== []) {
