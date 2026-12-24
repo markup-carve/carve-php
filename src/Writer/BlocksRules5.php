@@ -118,8 +118,11 @@ trait BlocksRules5
     {
         $read = $this->w->read;
         $id = $read->attrId($term);
-        $keys = array_udiff($read->attrKeyValues($term), $read->attrKeyValues($list), static fn (array $a, array $b): int => $a <=> $b);
-        $changes = $keys !== [] || $read->attrClasses($term) !== [] || ($id !== null && $id !== $read->attrId($list));
+        $inList = $read->attrKeyValues($list);
+        $changes = $read->attrClasses($term) !== [] || ($id !== null && $id !== $read->attrId($list));
+        foreach ($read->attrKeyValues($term) as $pair) {
+            $changes = $changes || !in_array($pair, $inList, true);
+        }
         if ($changes && $read->has($list, 'attrs')) {
             $this->w->lose($path, 'definition_list', 'attrs');
         }

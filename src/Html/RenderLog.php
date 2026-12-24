@@ -127,14 +127,14 @@ final class RenderLog
      * Runs `$write` with `$node` as the node its losses name. C2-H-205: an attribute of `$node` stands in front of the
      * losses of its content, whichever of the two the renderer builds first.
      *
-     * @template T
+     * @template T of string|null
      *
      * @param \MarkupCarve\Carve\Ast\Node|null $node
      * @param \Closure(): T $write
      *
-     * @return T
+     * @return T|null
      */
-    public function within(?TypedNode $node, Closure $write): mixed
+    public function within(?TypedNode $node, Closure $write): ?string
     {
         if (!$this->tracking) {
             return $write();

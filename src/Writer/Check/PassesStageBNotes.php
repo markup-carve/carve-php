@@ -77,7 +77,7 @@ trait PassesStageBNotes
             $forms = [];
             $formed = [];
             foreach (Round::leafBlocks($group) as $leaf) {
-                $form = NoteForm::of($this->w, $leaf, $nearest);
+                $form = (new NoteForms($this->w))->of($leaf, $nearest);
                 if ($form !== null) {
                     $forms[] = $form;
                     $formed[] = $leaf;

@@ -57,7 +57,7 @@ trait PassesStageBCapped
         if ($ends === null) {
             return null;
         }
-        $stops = BracketRounds::places($failed->escapes);
+        $stops = $rounds->places($failed->escapes);
         $runs = [];
         $longest = 0;
         foreach ($failed->escapes as $index => $escape) {

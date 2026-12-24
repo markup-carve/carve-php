@@ -48,7 +48,7 @@ final class BracketRounds
      *
      * @return array<int, array<int, true>> The offsets by the id of their text.
      */
-    public static function places(array $escapes): array
+    public function places(array $escapes): array
     {
         $places = [];
         foreach ($escapes as $escape) {
@@ -79,8 +79,8 @@ final class BracketRounds
                 }
             }
         }
-        $places = self::places($asked);
-        $stops = self::places($this->latest);
+        $places = $this->places($asked);
+        $stops = $this->places($this->latest);
         foreach ($asked === [] ? [] : $this->latest as $earlier) {
             $this->passOver($earlier, $stops, $places);
         }
