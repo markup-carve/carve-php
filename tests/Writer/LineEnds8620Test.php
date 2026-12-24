@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Code;
@@ -23,7 +25,13 @@ use MarkupCarve\Carve\Ast\Node\TableColumn;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -152,10 +160,78 @@ final class LineEnds8620Test extends TestCase
         self::assertSame(["a\n", [$lost]], $this->written($around($extension([]), new Text('a'), new Text(''))));
     }
 
+    public function testABlankInTheContentOfARegisteredExtensionStays(): void
+    {
+        $extension = new ExtensionDefinition(
+            'm.item',
+            '1',
+            matcher: new Matcher(BlockExtensionForm::Div, 'item'),
+            transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
+                children: [new Paragraph([new Text('b ')])],
+                name: 'm.item',
+                version: '1',
+                fallback: [new Paragraph([new Text('f')])],
+            ),
+        );
+        $options = new Options(extensions: [$extension]);
+        $source = "::: item\nx\n:::\n";
+        $result = Carve::writeWithDiagnostics(Carve::parse($source, $options), $options);
+
+        self::assertSame([$source, []], [$result->source, $result->diagnostics]);
+    }
+
+    public function testAnAttributedFallbackEndsTheLineOfWhatFollowsIt(): void
+    {
+        $extension = static fn (SoftBreak|Text $fallback): InlineExtension => new InlineExtension(
+            children: [],
+            name: 'x.own',
+            attrs: new Attributes(classes: ['k']),
+            version: '1',
+            fallback: [$fallback],
+        );
+        $lost = 'structure-unspellable /children/0/children/1';
+
+        self::assertSame(
+            ["x\n\nb\n", [$lost, 'structure-unspellable /children/0/children/2']],
+            $this->written(new Paragraph([new Text('x'), $extension(new SoftBreak()), new SoftBreak(), new Text('b')])),
+        );
+        self::assertSame(
+            ["xb\n", ['field-unspellable /children/0/children/0/lang', $lost]],
+            $this->written(new Paragraph([new Text('x', lang: 'fr'), $extension(new Text('b '))])),
+        );
+    }
+
+    public function testADirectionInTheSlotOfALostBlockIsReported(): void
+    {
+        $inner = new InlineExtension(children: [], name: 'x.own', version: '1', fallback: [new Text('b')], dir: Dir::Rtl);
+        $block = new BlockExtension(
+            children: [],
+            name: 'x.box',
+            fallback: [new Paragraph([new Text('f')])],
+            version: '1',
+            slots: new NodeSlots(['s' => [new Paragraph([$inner])]]),
+        );
+
+        self::assertSame(
+            ["f\n", ['structure-unspellable /children/0', 'field-unspellable /children/0/slots/s/0/children/0/dir']],
+            $this->written($block),
+        );
+    }
+
+    public function testAnEmptyTextBehindACommentDoesNotEndItsLine(): void
+    {
+        $comment = new Comment(CommentForm::Line, "hi\n");
+
+        self::assertSame(
+            "x %% hi `b`\n",
+            $this->written(new Paragraph([new Text('x'), $comment, new Text(''), new Code('b')]))[0],
+        );
+    }
+
     /**
      * @return array{string, list<string>}
      */
-    private function written(BlockQuote|Heading|Paragraph|Table ...$blocks): array
+    private function written(BlockExtension|BlockQuote|Heading|Paragraph|Table ...$blocks): array
     {
         $result = Writer::writeWithDiagnostics(new Document(array_values($blocks)));
 

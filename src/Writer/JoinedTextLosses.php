@@ -263,7 +263,8 @@ final class JoinedTextLosses
         for ($at = 0; $at < $count; $at++) {
             $node = $nodes[$at];
             if (!$node instanceof Text) {
-                if (!$this->inline($node, $path . '/' . $at, $leaves)) {
+                $ends = $node instanceof InlineExtension && $this->endsLine($nodes, $at + 1, $endsLine);
+                if (!$this->inline($node, $path . '/' . $at, $leaves, $ends)) {
                     return false;
                 }
 
@@ -271,18 +272,42 @@ final class JoinedTextLosses
             }
             $run = $this->joined($node, $nodes, $at, $path);
             $at += count($run) - 1;
-            // C2-W-151: a text of only blanks is dropped at the end of a line, so the node behind it ends the line or not.
-            $behind = max($behind, $at + 1);
-            while (($nodes[$behind] ?? null) instanceof Text && trim($nodes[$behind]->value, self::BLANK) === '') {
-                $behind++;
-            }
-            $next = $nodes[$behind] ?? null;
-            if (!$this->run($run, $path, $leaves, $next === null ? $endsLine : $next instanceof SoftBreak)) {
+            $behind = $this->behindBlanks($nodes, max($behind, $at + 1));
+            if (!$this->run($run, $path, $leaves, $this->endsLine($nodes, $behind, $endsLine))) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * C2-W-151: a text of only blanks is dropped at the end of a line, so the node behind it ends the line or not.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     */
+    private function behindBlanks(array $nodes, int $at): int
+    {
+        while (($nodes[$at] ?? null) instanceof Text && trim($nodes[$at]->value, self::BLANK) === '') {
+            $at++;
+        }
+
+        return $at;
+    }
+
+    /**
+     * Whether what stands from `$at` on ends the line of what stands before it.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     * @param bool $endsLine Whether the end of `$nodes` ends the line.
+     */
+    private function endsLine(array $nodes, int $at, bool $endsLine): bool
+    {
+        $next = $nodes[$this->behindBlanks($nodes, $at)] ?? null;
+
+        return $next === null ? $endsLine : $next instanceof SoftBreak;
     }
 
     /**
@@ -323,7 +348,13 @@ final class JoinedTextLosses
         return true;
     }
 
-    private function inline(Node $node, string $path, ReadLeaves $leaves): bool
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\ReadLeaves $leaves
+     * @param bool $endsLine Whether the end of an extension ends the line.
+     */
+    private function inline(Node $node, string $path, ReadLeaves $leaves, bool $endsLine): bool
     {
         $lost = $this->lost[$path] ?? false;
         if ($node instanceof Comment) {
@@ -339,7 +370,7 @@ final class JoinedTextLosses
                 $fallback ?? $this->read->childList($node),
                 $path . ($fallback === null ? '/children' : '/fallback'),
                 $leaves,
-                false,
+                $endsLine,
             );
         } elseif (!$leaves->isAtom($node)) {
             // The delimiters of a lost node stand in the text. Small caps have none.

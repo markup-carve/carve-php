@@ -72,13 +72,13 @@ final class OmittedNodes
 
     /**
      * The write reports a reference in the slots of such an extension, so one with a reference stays. One with
-     * attributes whose fallback ends its line stays too: the blank and the loss at that line end are its own (carve#8461).
+     * attributes whose fallback ends the last line stays too: the blank and the loss at that end are its own (carve#8461).
      */
-    private function isWrittenAsFallback(Node $node): bool
+    private function isWrittenAsFallback(Node $node, bool $isLast = false): bool
     {
         return ($node instanceof InlineExtension ? !$this->read->spellsExtension($node)
             : $node instanceof BlockExtension && $node->source === null)
-            && (!$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS) || !$this->endsLine($node->fallback))
+            && (!$isLast || !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS) || !$this->endsLine($node->fallback))
             && ($node->slots === null || !$this->hasReportedReference($node));
     }
 
@@ -132,7 +132,13 @@ final class OmittedNodes
             if ($value instanceof Node) {
                 $this->node($value, $below);
             } else {
-                $this->nodes($value, $below, $field === 'children' && $this->keepsContent($value));
+                $inContent = $field === 'children';
+                $this->nodes(
+                    $value,
+                    $below,
+                    $inContent && $this->keepsContent($value),
+                    $inContent && LineEndBlanks::holdsLines($node->type()),
+                );
             }
         }
     }
@@ -141,17 +147,19 @@ final class OmittedNodes
      * @param array<DecodedValue> $nodes
      * @param string $path
      * @param bool $canOmit Whether the list may lose a node that is written as nothing.
+     * @param bool $holdsLines Whether the end of the list ends a line.
      */
-    private function nodes(array $nodes, string $path, bool $canOmit): void
+    private function nodes(array $nodes, string $path, bool $canOmit, bool $holdsLines = false): void
     {
         $joined = $canOmit ? $this->joinedTexts($nodes) : [];
+        $last = array_key_last($nodes);
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
             if (is_array($node)) {
                 $this->nodes($node, $below, false);
             } elseif ($node instanceof Node) {
                 $omits = $this->isNothing($node) ? $canOmit && (!$node instanceof Text || isset($joined[$at]))
-                    : $this->isWrittenAsFallback($node);
+                    : $this->isWrittenAsFallback($node, $holdsLines && $at === $last);
                 if ($omits) {
                     $this->found[$below] = $node instanceof Text ? null : $this->loss($node, $below);
                     if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->slots !== null) {

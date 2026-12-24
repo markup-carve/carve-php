@@ -48,6 +48,11 @@ final class FieldLossScan
     private array $steps = [];
 
     /**
+     * The depth of the extension whose slots are read, null outside slots. No other extension in them has a report.
+     */
+    private ?int $slotDepth = null;
+
+    /**
      * @var list<array{string, string, string}> The losses of the scan, in its order.
      */
     private array $losses = [];
@@ -81,6 +86,7 @@ final class FieldLossScan
     public function scanSlots(BlockExtension|InlineExtension $node, string $path): void
     {
         $this->steps = array_slice(explode('/', $path), 1);
+        $this->slotDepth = count($this->steps);
         $this->node($this->w->read->with($node, ['fallback' => []]));
     }
 
@@ -148,7 +154,8 @@ final class FieldLossScan
     private function hasOtherReport(Node $node, string $type): bool
     {
         return $node instanceof Text || $node instanceof NonBreakingSpace
-            || ($node instanceof InlineExtension && !$this->w->read->spellsExtension($node))
+            || ($node instanceof InlineExtension && !$this->w->read->spellsExtension($node)
+                && ($this->slotDepth === null || count($this->steps) === $this->slotDepth))
             || (isset(Inline::NO_HOSTS[$type]) && (isset($node->attrs) || isset($node->lang)));
     }
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -160,6 +162,10 @@ final class LineEndBlanks
         }
         $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
+            return null;
+        }
+        // The content of an extension with a source is what its transform gives, blanks included, and is not written.
+        if (($node instanceof InlineExtension || $node instanceof BlockExtension) && $node->source !== null) {
             return null;
         }
         $holder = self::holdsLines($type);

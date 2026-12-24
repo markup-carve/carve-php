@@ -445,6 +445,26 @@ trait InlineRules3
     }
 
     /**
+     * The first character written behind the node at `$at` past nodes written as nothing, `$next` at the end of the list.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     */
+    private function nextWritten(array $nodes, int $at, Context $c, int $next): int
+    {
+        while (isset($nodes[++$at])) {
+            $first = $this->first($nodes[$at], $c);
+            if ($first !== -1) {
+                return $first;
+            }
+        }
+
+        return $next;
+    }
+
+    /**
      * C2-W-093: the content of a node flattened as the leaf is, where a text of it holds a `/` or a `*`.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes

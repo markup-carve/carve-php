@@ -189,8 +189,10 @@ trait InlineRules9
 
         $written = $lead . ($kept === '' ? Shape::LINE_COMMENT : Shape::LINE_COMMENT . ' ' . str_replace("\n", ' ', $kept));
 
+        $behind = $next === -1 ? $this->visibleNext : $next;
+
         // C2-W-022: no blank ends a line.
-        return $next === 10 || $next === -1 ? rtrim($written, " \t") : $written;
+        return $behind === 10 || $behind === -1 ? rtrim($written, " \t") : $written;
     }
 
     /**
