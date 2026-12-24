@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Import\Hub\GfmAssessmentFinish;
 use MarkupCarve\Carve\Import\Hub\GfmComments;
 use MarkupCarve\Carve\Import\Hub\GfmDefinitionCarriers;
 use MarkupCarve\Carve\Import\Hub\GfmReferences;
+use MarkupCarve\Carve\Import\Hub\JoinedRuns;
 use MarkupCarve\Carve\Import\Hub\MarkdownDialect;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
 use MarkupCarve\Carve\Import\Hub\NoteKeys;
@@ -150,7 +151,6 @@ final class HubImporter
                 finish: static function (array $children) use (
                     $sink,
                     $format,
-                    $math,
                     $hasAbbreviations,
                     $headingIds,
                     $input,
@@ -163,7 +163,6 @@ final class HubImporter
                         $children,
                         $sink,
                         $format,
-                        $math,
                         $hasAbbreviations,
                         $headingIds,
                         $input,
@@ -275,7 +274,6 @@ final class HubImporter
      * @param array<mixed> $children
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
      * @param \MarkupCarve\Carve\Option\ImportFormat $format
-     * @param bool $math
      * @param bool $hasAbbreviations
      * @param array<string>|null $headingIds
      * @param string $input
@@ -288,7 +286,6 @@ final class HubImporter
         array $children,
         Sink $sink,
         ImportFormat $format,
-        bool $math,
         bool $hasAbbreviations,
         ?array $headingIds,
         string $input,
@@ -297,7 +294,7 @@ final class HubImporter
     ): array {
         $lead = $sink->frontmatterFormat === null ? []
             : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
-        $children = self::fillBodies($children, $format, $sink, $math);
+        $children = self::fillBodies($children, $format, $sink);
         if ($format === ImportFormat::Djot && $sink->djotNotePositions !== []) {
             $children = self::placeDjotNotes($children, $sink->djotNotePositions);
         }
@@ -315,10 +312,16 @@ final class HubImporter
                 // carve#7172: each note and reference takes its definition's label as written, not the lower-cased id.
                 NoteKeys::rename($children, $sink->noteLabels);
             }
+        }
+        if ($format === ImportFormat::Gfm || $format === ImportFormat::Markdown) {
             $children = GfmReferences::restore($children, $sink);
+        }
+        if (strpbrk($input, '`$') !== false) {
+            // Before the fixup, whose diagnostics hold paths into the finished tree.
+            (new JoinedRuns())->separate($children);
+        }
+        if ($format === ImportFormat::Gfm) {
             $children = HeadingFragmentFixup::apply($children, $fixups);
-        } elseif ($format === ImportFormat::Markdown) {
-            $children = GfmReferences::restore($children, $sink);
         }
         if ($headingIds !== null) {
             $children = PublishedHeadingIds::apply($children, $headingIds, $format);

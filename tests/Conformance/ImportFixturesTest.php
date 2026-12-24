@@ -63,7 +63,14 @@ final class ImportFixturesTest extends TestCase
      *
      * @var array<string, string>
      */
-    public const SUPERSEDED = [];
+    public const SUPERSEDED = [
+        'test-gfm-0233ab4105' => 'carve#8604: expects the joined backticks of a code span before a tag',
+        'test-gfm-3d9afcef27' => 'carve#8604: expects the joined backticks of a code span before a tag',
+        'test-gfm-5caf2d879f' => 'carve#8604: expects the joined backticks of a code span before a tag',
+        'test-gfm-662ab9bfd1' => 'carve#8604: expects the joined backticks of a code span before a tag',
+        'test-gfm-f004f76fa3' => 'carve#8604: expects the joined backticks of a code span before a tag',
+        'test-gfm-f42725d1b9' => 'carve#8604: expects the joined backticks of a code span before a tag',
+    ];
 
     /**
      * Rows whose expected tree pins carve-js's document-level import provenance, which the import README leaves out of
