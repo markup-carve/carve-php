@@ -233,6 +233,10 @@ trait TreeReaderChecks
      */
     private static function checkRequiredSlots(stdClass $node, string $path, array $required): void
     {
+        if (($node->version ?? null) !== '1') {
+            // C2-X-004: another version is an unknown extension, which its fallback stands for.
+            return;
+        }
         foreach ($required[$node->name ?? ''] ?? [] as $slot => $least) {
             $items = $node->slots->{$slot} ?? null;
             if (!is_array($items)) {

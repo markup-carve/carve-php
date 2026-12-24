@@ -88,6 +88,10 @@ final class RequiredSlotsTest extends TestCase
         Carve::validateTree(self::tree('carve.colorSwatch', ['value' => []]), self::registered());
         Carve::validateTree(self::tree('carve.colorSwatch', null));
         Carve::validateTree(self::tree('carve.details', null));
+        // C2-X-004: another version than the registered one is an unknown extension.
+        $details = '"name":"carve.details","version":"1"';
+        $other = str_replace($details, '"name":"carve.details","version":"2"', self::tree('carve.details', null));
+        Carve::validateTree($other, self::registered());
         // A host registration under a standard name requires only the slots it declares.
         Carve::validateTree(self::tree('carve.details', null), new Options(extensions: [new ExtensionDefinition('carve.details', '1')]));
     }
