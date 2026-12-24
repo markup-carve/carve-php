@@ -535,7 +535,7 @@ trait PassesStageBRescue
             if ($walked === true) {
                 continue;
             }
-            if ($walked === null || !$this->nestAhead($rescue->document, $group, $lead, $nest)) {
+            if ($walked === null || !$this->nestAhead($rescue->document, $group, $lead, $nest, $walks)) {
                 return 'refused';
             }
         }

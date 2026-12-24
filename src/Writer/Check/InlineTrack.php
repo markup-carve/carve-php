@@ -25,12 +25,14 @@ final class InlineTrack
      * @param int $place
      * @param int $followed
      * @param array<string, true> $kinds What the rounds of the walk asked for so far (`InlineList::kindOf`).
+     * @param bool $walks Whether enough rounds moved forward, however often a jump failed since.
      */
     public function __construct(
         public readonly InlineList $list,
         public readonly int $place,
         public readonly int $followed,
         public readonly array $kinds,
+        public readonly bool $walks,
     ) {
     }
 
@@ -120,5 +122,30 @@ final class InlineTrack
         }
 
         return false;
+    }
+
+    /**
+     * The first of these rounds that ask only for kinds `$steps`, the rounds before them, asked for.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $steps
+     * @param list<list<\MarkupCarve\Carve\Writer\Check\Escape>> $rounds
+     *
+     * @return list<list<\MarkupCarve\Carve\Writer\Check\Escape>>
+     */
+    public function alike(array $steps, array $rounds): array
+    {
+        $kinds = [];
+        foreach ($steps as $escape) {
+            $kinds[$this->list->kindOf($escape->node, $escape->at)] = true;
+        }
+        foreach ($rounds as $at => $round) {
+            foreach ($round as $escape) {
+                if (!isset($kinds[$this->list->kindOf($escape->node, $escape->at)])) {
+                    return array_slice($rounds, 0, $at);
+                }
+            }
+        }
+
+        return $rounds;
     }
 }

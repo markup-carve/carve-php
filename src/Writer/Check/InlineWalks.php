@@ -55,9 +55,30 @@ final class InlineWalks
                 }
             }
             $followed = $goesOn ? $last->followed + ($place > $last->place ? 1 : 0) : 0;
-            $tracks[$id] = new InlineTrack($list, $place, $followed, $kinds);
+            $walks = $followed >= self::FOLLOWED || ($goesOn && $last->walks);
+            $tracks[$id] = new InlineTrack($list, $place, $followed, $kinds, $walks);
         }
         $this->tracks = $tracks;
+    }
+
+    /**
+     * The rounds foreseen by distance that can be trusted. Each child of a list has its own repair, so where the rounds
+     * walk over one, `InlineTrack::alike` cuts them.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $steps The rounds they continue.
+     * @param list<list<\MarkupCarve\Carve\Writer\Check\Escape>> $rounds
+     *
+     * @return list<list<\MarkupCarve\Carve\Writer\Check\Escape>>
+     */
+    public function alike(array $steps, array $rounds): array
+    {
+        foreach ($this->tracks as $track) {
+            if ($track->walks) {
+                $rounds = $track->alike($steps, $rounds);
+            }
+        }
+
+        return $rounds;
     }
 
     /**
@@ -76,7 +97,9 @@ final class InlineWalks
         }
         if ($next !== []) {
             $this->tracks = array_map(
-                static fn (InlineTrack $track): InlineTrack => new InlineTrack($track->list, $track->place, 0, $track->kinds),
+                static function (InlineTrack $track): InlineTrack {
+                    return new InlineTrack($track->list, $track->place, 0, $track->kinds, $track->walks);
+                },
                 $this->tracks,
             );
             $this->needed *= 2;

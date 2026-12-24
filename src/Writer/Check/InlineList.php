@@ -16,7 +16,7 @@ final class InlineList
     /**
      * @var int The children from which on a walk over the list is worth foreseeing.
      */
-    public const LONG = 32;
+    public const LONG = 6;
 
     /**
      * @var array<int, int>|null The child each text below the list stands in, by text node id.

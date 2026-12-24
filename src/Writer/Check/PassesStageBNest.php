@@ -19,10 +19,11 @@ trait PassesStageBNest
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $lead
      * @param \MarkupCarve\Carve\Writer\Check\NestRounds $rounds
+     * @param \MarkupCarve\Carve\Writer\Check\InlineWalks $walks
      */
-    private function nestAhead(Node $document, array $group, bool $lead, NestRounds $rounds): bool
+    private function nestAhead(Node $document, array $group, bool $lead, NestRounds $rounds, InlineWalks $walks): bool
     {
-        $next = $rounds->next();
+        $next = $rounds->next($walks);
         $last = count($next) - 1;
         $good = 0;
         $step = 2;

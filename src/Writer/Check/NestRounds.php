@@ -57,9 +57,11 @@ final class NestRounds
     /**
      * The rounds that continue the last ones, or none. The trail starts anew, so a wrong guess is not repeated at once.
      *
+     * @param \MarkupCarve\Carve\Writer\Check\InlineWalks|null $walks
+     *
      * @return list<list<\MarkupCarve\Carve\Writer\Check\Escape>>
      */
-    public function next(): array
+    public function next(?InlineWalks $walks = null): array
     {
         $walk = $this->braces->next(new Compare(new Check($this->w)));
         if ($walk !== []) {
@@ -85,7 +87,7 @@ final class NestRounds
             array_pop($next);
         }
 
-        return $next;
+        return $walks?->alike($steps, $next) ?? $next;
     }
 
     /**
