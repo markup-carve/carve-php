@@ -53,7 +53,7 @@ final class PageBreaks
 
     private readonly PageBreakStyles $styles;
 
-    private ?SnippetUses $uses = null;
+    private SnippetUses $uses;
 
     /**
      * @param \MarkupCarve\Carve\Import\HtmlNode $root
@@ -68,9 +68,20 @@ final class PageBreaks
 
     public function apply(): void
     {
-        if ($this->declares($this->root)) {
-            $this->flow($this->root);
+        if (!$this->declares($this->root)) {
+            return;
         }
+        $uses = new SnippetUses($this->root, $this->cleanup);
+        if ($uses->repeats) {
+            $uses->settle();
+        }
+        $this->write($uses);
+    }
+
+    public function write(SnippetUses $uses): void
+    {
+        $this->uses = $uses;
+        $this->flow($this->root);
     }
 
     private function declares(HtmlNode $root): bool
@@ -97,7 +108,7 @@ final class PageBreaks
 
     private function readContent(HtmlNode $node): PageContent
     {
-        if ($node->has('id') || $node->has('name') || $this->isSnippetUse($node)) {
+        if ($node->has('id') || $node->has('name') || $this->uses->has($node)) {
             return PageContent::Filled;
         }
         if ($node->name === 'br') {
@@ -109,19 +120,6 @@ final class PageBreaks
         $held = $this->heldBy($node);
 
         return $held === PageContent::Blank && $this->styles->of($node) !== null ? PageContent::Breaks : $held;
-    }
-
-    /**
-     * Read at the first carrier: the pass drops only elements that stand for no use, so the walk then finds the same ones.
-     */
-    private function isSnippetUse(HtmlNode $node): bool
-    {
-        if (!$node->has('data-carve-snippet')) {
-            return false;
-        }
-        $this->uses ??= new SnippetUses($this->root, $this->cleanup);
-
-        return $this->uses->has($node);
     }
 
     private function heldBy(HtmlNode $node): PageContent

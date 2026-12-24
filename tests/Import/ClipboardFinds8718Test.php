@@ -34,6 +34,10 @@ final class ClipboardFinds8718Test extends TestCase
                 'word', '<div><pre>' . $use . 'x</pre></div>' . $second, ":::\n```\nx\n```\n:::\n\n" . '{{ $a }}' . "\n",
             ],
             'two copies' => ['word', '<p>' . $use . '</p>' . $second, '{{ $a }}' . $break],
+            'a break in front of the first copy' => [
+                'word', '<div><p class="div-label" style="break-before:page">' . $use . 'x</p></div>' . $second,
+                ":::\n{.page-break}\n***\n\n{.div-label}\n" . '{{ $a }}x' . "\n:::" . $break,
+            ],
             'unread in a table cell' => ['word', '<table><tr><td><pre>' . $use . 'x</pre></td></tr></table>' . $block, '| x |' . $kept],
             'unread in a note reference' => [
                 'word', '<p>a<a role="doc-noteref" href="#fn1">' . $use . '</a></p>' . $block, 'a[^1]' . $kept,

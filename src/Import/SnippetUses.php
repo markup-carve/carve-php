@@ -9,9 +9,6 @@ use WeakMap;
 /**
  * C2-H-186: the elements whose carrier the import reads as a snippet use.
  *
- * Of carriers with one ordinal only the first the reader comes to is a use, and only the reader knows which it reaches,
- * so a copy of the tree is then imported.
- *
  * @internal
  */
 final class SnippetUses
@@ -29,16 +26,19 @@ final class SnippetUses
     private WeakMap $originals;
 
     /**
+     * Whether two carriers have one ordinal, so that only one of them is a use.
+     */
+    public readonly bool $repeats;
+
+    /**
      * @param \MarkupCarve\Carve\Import\HtmlNode $root
      * @param \MarkupCarve\Carve\Import\PageBreakCleanup $cleanup
      */
-    public function __construct(HtmlNode $root, private readonly PageBreakCleanup $cleanup)
+    public function __construct(private readonly HtmlNode $root, private readonly PageBreakCleanup $cleanup)
     {
         $this->uses = new WeakMap();
         $this->originals = new WeakMap();
-        if ($this->collect($root)) {
-            $this->uses = $this->accepted($root);
-        }
+        $this->repeats = $this->collect($root);
     }
 
     public function has(HtmlNode $node): bool
@@ -47,7 +47,7 @@ final class SnippetUses
     }
 
     /**
-     * Collects the carriers whose mode is read on their element, and tells whether any two have one ordinal.
+     * Collects the carriers whose mode is read on their element, and tells whether two carriers have one ordinal.
      */
     private function collect(HtmlNode $root): bool
     {
@@ -80,13 +80,13 @@ final class SnippetUses
     }
 
     /**
-     * The nodes whose carrier an import of the tree accepts.
-     *
-     * @return \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, true>
+     * Keeps the carriers the reader uses. Only the reader knows which carrier of an ordinal it comes to first, so it reads
+     * a copy with its breaks.
      */
-    private function accepted(HtmlNode $root): WeakMap
+    public function settle(): void
     {
-        $copy = $this->copy($root);
+        $copy = $this->copy($this->root);
+        (new PageBreaks($copy, $this->cleanup))->write(new self($copy, $this->cleanup));
         $this->cleanup->apply($copy);
         $context = new ImportContext($this->cleanup->rawHtml, [], CopyBudget::for('', null));
         /** @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, true> $accepted */
@@ -103,7 +103,7 @@ final class SnippetUses
             (new BlockReader(new InlineReader($context)))->flow($copy->children, $copy, true);
         }
 
-        return $accepted;
+        $this->uses = $accepted;
     }
 
     private function copy(HtmlNode $node): HtmlNode
