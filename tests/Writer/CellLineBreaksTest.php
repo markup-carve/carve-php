@@ -287,6 +287,20 @@ final class CellLineBreaksTest extends TestCase
         self::assertSame(['0'], self::losses($written->diagnostics));
     }
 
+    public function testASplitReferenceWithAnEscapedPipeInItsKeyKeepsItsForm(): void
+    {
+        $document = Carve::parse("[a\\|b\\\nc][]\n\n[a|b c]: /x\n");
+        [$paragraph, $definition] = $document->children;
+        self::assertInstanceOf(Paragraph::class, $paragraph);
+        $table = self::table($paragraph->children)->children[0];
+        $source = Carve::writeWithDiagnostics($document->withChildren([$table, $definition]))->source;
+
+        self::assertStringStartsWith("| [a\\|b][]\\ |\n+ [c][] |\n", $source);
+        $read = Carve::parse($source)->children[0];
+        self::assertInstanceOf(Table::class, $read);
+        self::assertCount(1, $read->columns);
+    }
+
     public function testKeepsTheSpaceOfEachSoftBreakBehindAnEscapedBackslash(): void
     {
         $content = [new Text('a\\'), new SoftBreak(), new SoftBreak(), new Text('b')];
@@ -392,6 +406,12 @@ final class CellLineBreaksTest extends TestCase
         $ruby = static fn (array $base, ?array $annotation = null): Ruby => new Ruby([new RubyPair($base, $annotation ?? [$c])]);
 
         yield 'in a ruby base' => [[$ruby([new Strong([$a, $hard, $b])])], "| *a*\\ |\n+ *b*(c) |\n", ['0', '0/pairs/0/base/0']];
+        yield 'in a ruby base behind a word' => [
+            [new Text('p'), $ruby([new Strong([$a, $hard, $b])])],
+            "| p{*a*}\\ |\n+ *b*(c) |\n",
+            ['1', '1/pairs/0/base/0'],
+        ];
+
         yield 'between text in a ruby base' => [
             [new Text('x '), $ruby([new Text('p'), new Strong([$a, $hard, $b]), new Text('q')]), new Text(' y')],
             "| x p{*a*}\\ |\n+ {*b*}q(c) y |\n",

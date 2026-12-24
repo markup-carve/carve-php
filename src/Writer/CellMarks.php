@@ -47,6 +47,13 @@ final class CellMarks
     ];
 
     /**
+     * A pipe behind an odd run of backslashes.
+     *
+     * @var string
+     */
+    private const ESCAPED_PIPE = '/(?<!\\\\)(?:\\\\\\\\)*\\\\\|/';
+
+    /**
      * The split marks, by their path in the supplied tree.
      *
      * @var array<string, \MarkupCarve\Carve\Ast\Node>
@@ -300,8 +307,10 @@ final class CellMarks
     {
         $parts = [];
         $side = [];
-        // The text of a part is not the label of a collapsed or shortcut reference.
-        $mark = $mark instanceof Link && $mark->key !== null ? $this->read->with($mark, ['refForm' => RefForm::Full]) : $mark;
+        // The text of a part is not the label of a collapsed or shortcut reference. A key with an escaped pipe has no full
+        // form in a cell, since the cell takes that backslash (C2-B-169), so such a link keeps its form and the loss report.
+        $full = $mark instanceof Link && $mark->key !== null && !preg_match(self::ESCAPED_PIPE, $mark->key);
+        $mark = $full ? $this->read->with($mark, ['refForm' => RefForm::Full]) : $mark;
         $next = $mark;
         foreach ([...$content, null] as $item) {
             if ($item !== null && !$item->node instanceof HardBreak) {
