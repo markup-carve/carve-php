@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\Comment;
@@ -56,6 +56,17 @@ final class LineBlockLosses
     private bool $afterBlank = false;
 
     /**
+     * The path of the inlines of the current line.
+     */
+    private string $line = '';
+
+    /**
+     * Whether a hard break that reads back has ended the source line of the current line, so the next node moves to
+     * a line of its own.
+     */
+    private bool $splits = false;
+
+    /**
      * Whether the source so far ends in a backslash of a comment.
      */
     private bool $escapes = false;
@@ -74,16 +85,20 @@ final class LineBlockLosses
         $blocks = $this->blocks($tree, '');
         $read = null;
         foreach ($blocks as $nth => [$block, $path]) {
-            $this->escaped = [];
+            $escaped = [];
             foreach ($block->children as $at => $line) {
                 if ($line instanceof Line) {
-                    [$this->afterBlank, $this->escapes] = [true, false];
-                    $this->inlines($this->read->childList($line), $path . '/children/' . $at . '/children', false);
+                    $this->escaped = [];
+                    [$this->afterBlank, $this->escapes, $this->splits] = [true, false, false];
+                    $this->line = $path . '/children/' . $at . '/children';
+                    $this->inlines($this->read->childList($line), $this->line, false);
+                    $escaped[$at] = $this->escaped;
                 }
             }
-            if ($this->escaped !== []) {
+            $escaped = array_filter($escaped);
+            if ($escaped !== []) {
                 $read ??= $this->blocks($readback, '');
-                $this->loseEscaped($block, count($read) === count($blocks) ? $read[$nth][0] : null);
+                $this->loseEscaped($block, count($read) === count($blocks) ? $read[$nth][0] : null, $escaped);
             }
         }
         $found = array_values(array_filter(
@@ -114,7 +129,7 @@ final class LineBlockLosses
         $found = [];
         foreach ($this->read->fieldValues($node) as $field => $value) {
             foreach ($value instanceof Node ? [$value] : $value as $at => $child) {
-                if ($child instanceof Node && $child instanceof BlockContent) {
+                if ($child instanceof Node && !$child instanceof InlineContent) {
                     $below = $path . '/' . $field . ($value instanceof Node ? '' : '/' . $at);
                     array_push($found, ...$this->blocks($child, $below));
                 }
@@ -125,27 +140,35 @@ final class LineBlockLosses
     }
 
     /**
-     * A mark whose braces a comment escapes can still read as its bare form.
+     * A mark whose braces a comment escapes can still read as its bare form. It is looked for in its own line where the
+     * lines of the block read back.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\LineBlock $block
+     * @param \MarkupCarve\Carve\Ast\Node\LineBlock|null $read
+     * @param array<int, array<string, \MarkupCarve\Carve\Ast\Node>> $escaped The nodes of each line, by path.
      */
-    private function loseEscaped(LineBlock $block, ?LineBlock $read): void
+    private function loseEscaped(LineBlock $block, ?LineBlock $read, array $escaped): void
     {
-        $written = $this->marks($block);
-        $kept = $read === null ? [] : $this->marks($read);
-        foreach ($this->escaped as $path => $node) {
-            $key = $this->key($node);
-            if (($kept[$key] ?? 0) < ($written[$key] ?? 0)) {
-                $this->crossed[$path] = Kinds::name($node);
+        $byLine = $read !== null && count($read->children) === count($block->children);
+        foreach ($escaped as $at => $nodes) {
+            $written = $this->marks($byLine ? $block->children[$at] : $block);
+            $kept = $read === null ? [] : $this->marks($byLine ? $read->children[$at] : $read);
+            foreach ($nodes as $path => $node) {
+                $key = $this->key($node);
+                if (($kept[$key] ?? 0) < ($written[$key] ?? 0)) {
+                    $this->crossed[$path] = Kinds::name($node);
+                }
             }
         }
     }
 
     /**
-     * @return array<string, int> How often each node with a mark stands in `$block`.
+     * @return array<string, int> How often each node with a mark stands in `$within`.
      */
-    private function marks(LineBlock $block): array
+    private function marks(Node $within): array
     {
         $counts = [];
-        foreach ((new NodeWalker($block))->walk() as $node) {
+        foreach ((new NodeWalker($within))->walk() as $node) {
             if (!$node instanceof Text) {
                 $counts[$this->key($node)] = ($counts[$this->key($node)] ?? 0) + 1;
             }
@@ -171,11 +194,19 @@ final class LineBlockLosses
         $breaks = false;
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
+            $moved = $this->splits && $path === $this->line && !($node instanceof Text && $node->value === '');
+            if ($moved) {
+                $this->crossed[$below] = Kinds::name($node);
+                $this->splits = false;
+            }
             if ($node instanceof SoftBreak || $node instanceof HardBreak) {
                 $breaks = true;
                 // C2-W-080: only a hard break at a line start or behind a blank keeps its backslash.
                 if ($node instanceof HardBreak && $this->afterBlank) {
-                    $this->kept[$below] = true;
+                    $this->splits = !$marked;
+                    if (!$moved) {
+                        $this->kept[$below] = true;
+                    }
                 } elseif ($marked) {
                     $this->crossed[$below] = Kinds::name($node);
                 }

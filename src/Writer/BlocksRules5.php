@@ -118,10 +118,13 @@ trait BlocksRules5
     {
         $read = $this->w->read;
         $id = $read->attrId($term);
-        $inList = $read->attrKeyValues($list);
+        $inList = [];
+        foreach ($read->attrKeyValues($list) as [$key, $value]) {
+            $inList[strtolower($key)] = $value;
+        }
         $changes = $read->attrClasses($term) !== [] || ($id !== null && $id !== $read->attrId($list));
-        foreach ($read->attrKeyValues($term) as $pair) {
-            $changes = $changes || !in_array($pair, $inList, true);
+        foreach ($read->attrKeyValues($term) as [$key, $value]) {
+            $changes = $changes || ($inList[strtolower($key)] ?? null) !== $value;
         }
         if ($changes && $read->has($list, 'attrs')) {
             $this->w->lose($path, 'definition_list', 'attrs');

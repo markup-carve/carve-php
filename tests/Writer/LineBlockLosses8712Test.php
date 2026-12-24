@@ -4,18 +4,28 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use Closure;
+use MarkupCarve\Carve\Ast\Enum\BulletChar;
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Node\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\LineBlock;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -43,6 +53,46 @@ final class LineBlockLosses8712Test extends TestCase
         }, $written->diagnostics);
 
         self::assertSame(["::: |\n" . $source . "\n:::\n", $losses], [$written->source, $found]);
+    }
+
+    /**
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\LineBlock): \MarkupCarve\Carve\Ast\BlockContent $host
+     * @param string $path
+     */
+    #[DataProvider('hosts')]
+    public function testNamesTheLostNodesInEachHost(Closure $host, string $path): void
+    {
+        $block = new LineBlock([new Line([new Strong([new Text('a'), new SoftBreak(), new Text('b')])])]);
+        $written = Carve::writeWithDiagnostics(new Document([$host($block)]));
+
+        self::assertSame(
+            [$path . '/children/0/children/0', $path . '/children/0/children/0/children/1'],
+            array_map(static fn (Diagnostic $entry): ?string => $entry->path, $written->diagnostics),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(\MarkupCarve\Carve\Ast\Node\LineBlock): \MarkupCarve\Carve\Ast\BlockContent, string}>
+     */
+    public static function hosts(): iterable
+    {
+        yield 'div' => [static fn (LineBlock $block): Div => new Div([$block]), '/children/0/children/0'];
+        yield 'list item' => [
+            static fn (LineBlock $block): ListNode => new ListNode(
+                [new ListItem([$block])],
+                new ListNodeMarkerBullet(BulletChar::Hyphen),
+                ListSpacing::Tight,
+            ),
+            '/children/0/children/0/children/0',
+        ];
+
+        yield 'description' => [
+            static fn (LineBlock $block): DefinitionList => new DefinitionList([
+                new DefinitionTerm([new Text('t')]),
+                new DefinitionDescription([$block]),
+            ]),
+            '/children/0/children/1/children/0',
+        ];
     }
 
     /**
@@ -75,6 +125,20 @@ final class LineBlockLosses8712Test extends TestCase
             ['/0/1/1'],
         ];
 
+        yield 'only the escaped mark of its own line' => [
+            [[$comment('x\\'), new Strong([$a])], [$comment('x\\'), new Strong([$a]), $b]],
+            "%% x\\*a*\n%% x\\{*a*}b",
+            ['/0/0', '/0/1', '/1/0'],
+        ];
+
+        yield 'a hard break that splits its line' => [[[$hard, $b]], "\\\nb", ['/0/1']];
+        yield 'a hard break behind a blank that splits its line' => [
+            [[new Text('a '), $hard, new Strong([$b]), $c]],
+            "a \\\n{*b*}c",
+            ['/0/2'],
+        ];
+
+        yield 'a hard break at the end of its line' => [[[new Text('a '), $hard], [$c]], "a \\\nc", []];
         yield 'an empty text before a comment' => [[[new Text(''), $comment('x')]], '', ['/0/1']];
         yield 'a soft break before a comment' => [[[$a, $soft, $comment('x')]], 'a', ['/0/1', '/0/2']];
     }

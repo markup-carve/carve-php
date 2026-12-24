@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Ruby;
+use MarkupCarve\Carve\Ast\Node\RubyPair;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -85,6 +87,8 @@ final class LeafEnds8714Test extends TestCase
         yield 'hard break' => [[new Text('x'), new HardBreak()]];
         yield 'soft break' => [[new Text('x'), new SoftBreak(), new Text('y')]];
         yield 'break in a strong' => [[new Strong([new Text('x'), new HardBreak()])]];
+        yield 'break in a ruby base' => [[new Ruby([new RubyPair([new Text('x'), new SoftBreak(), new Text('y')], [new Text('z')])])]];
+        yield 'break in a ruby annotation' => [[new Ruby([new RubyPair([new Text('x')], [new HardBreak(), new Text('z')])])]];
     }
 
     /**

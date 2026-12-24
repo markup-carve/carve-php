@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -27,6 +29,22 @@ final class DroppedAttributeHosts7800Test extends TestCase
         );
 
         self::assertSame($expected, $losses);
+    }
+
+    /**
+     * A loss held back from an earlier sibling stays in front of the attribute that releases it.
+     */
+    public function testKeepsTheLossOfAnEarlierSiblingInFront(): void
+    {
+        $losses = Carve::renderWithDiagnostics(
+            "> %% hi\n>\n> [x](javascript:a)\n",
+            new Options(profile: RenderProfile::Comment),
+        )->diagnostics;
+
+        self::assertSame(
+            ['/children/0/children/0', '/children/0/children/1/children/0/href'],
+            array_map(static fn (Diagnostic $loss): ?string => $loss->path, $losses),
+        );
     }
 
     /**
@@ -65,6 +83,11 @@ final class DroppedAttributeHosts7800Test extends TestCase
         yield 'span around a denied link' => [
             "[[a](javascript:x)]$a\n",
             [['/children/0/children/0', 20, 33], ['/children/0/children/0/children/0/href', 5, 17]],
+        ];
+
+        yield 'paragraph of an item with a denied link' => [
+            "- $a\n  [a](javascript:x)\n",
+            [['/children/0/children/0/children/0', 3, 16], ['/children/0/children/0/children/0/children/0/href', 24, 36]],
         ];
 
         yield 'denied link' => [

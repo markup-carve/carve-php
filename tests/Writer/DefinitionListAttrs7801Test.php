@@ -50,6 +50,10 @@ final class DefinitionListAttrs7801Test extends TestCase
         yield 'only the term' => ['', $style, "{style=break-before:page}\n", ['/children/0/attrs']];
         yield 'the same id' => [$id, $id, "{#i33}\n{#i33}\n", ['/children/0/attrs']];
         yield 'the same class' => [$class, $class, "{.c}\n{.c}\n", ['/attrs', '/children/0/attrs']];
+
+        $key = static fn (string $name): string => ',"attrs":{"keyValues":[["' . $name . '","x"]]}';
+
+        yield 'the same key in another case' => [$key('K'), $key('k'), "{K=x}\n{k=x}\n", ['/children/0/attrs']];
         yield 'two languages' => [',"lang":"de"', ',"lang":"fr"', "{:de}\n{:fr}\n", ['/lang', '/children/0/lang']];
     }
 }

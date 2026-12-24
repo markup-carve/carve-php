@@ -153,18 +153,41 @@ final class RenderLog
 
     private function attributesFirst(int $from, ?TypedNode $node): void
     {
+        $before = [];
         $own = [];
         $others = [];
         foreach (array_slice($this->losses, $from) as $loss) {
             if ($loss->at === $node && in_array(DiagnosticCode::tryFrom($loss->code), self::OF_ATTRIBUTES, true)) {
                 $own[] = $loss;
+            } elseif ($this->standsBefore($loss->at, $node)) {
+                $before[] = $loss;
             } else {
                 $others[] = $loss;
             }
         }
         if ($own !== [] && $others !== []) {
-            array_splice($this->losses, $from, null, [...$own, ...$others]);
+            foreach ([...$before, ...$own, ...$others] as $at => $loss) {
+                $this->losses[$from + $at] = $loss;
+            }
         }
+    }
+
+    /**
+     * Whether `$other` is an earlier sibling, whose held loss was released by one of `$node`.
+     */
+    private function standsBefore(?TypedNode $other, ?TypedNode $node): bool
+    {
+        $pos = $this->posOf($node);
+        $place = $this->posOf($other);
+
+        return $pos !== null && $place !== null && $place->file === $pos->file && $place->startOffset < $pos->startOffset;
+    }
+
+    private function posOf(?TypedNode $node): ?Position
+    {
+        $pos = $node->pos ?? null;
+
+        return $pos instanceof Position ? $pos : null;
     }
 
     private function typedOf(?TypedNode $node): ?TypedNode
@@ -265,8 +288,8 @@ final class RenderLog
 
     private function releaseBeforeTyped(TypedNode $node): void
     {
-        $pos = property_exists($node, 'pos') ? $node->pos : null;
-        if (!$pos instanceof Position) {
+        $pos = $this->posOf($node);
+        if ($pos === null) {
             return;
         }
         $heap = $this->held[$pos->file ?? ''] ?? null;

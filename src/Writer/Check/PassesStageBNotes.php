@@ -91,7 +91,7 @@ trait PassesStageBNotes
             $saved = $this->save();
             $this->clearNoteEscapes($formed, $forms);
             $cleared = $this->save();
-            $escapes = array_merge(...array_map(static fn (NoteForm $form): array => $form->escapes, $forms));
+            $escapes = array_merge(...array_column($forms, 'escapes'));
             $read = $this->tryNoteEscapes($document, $group, $lead, $escapes);
             if ($read === true) {
                 $this->bareNoteOpeners($document, $group, $lead, $escapes, $cleared);
@@ -161,9 +161,10 @@ trait PassesStageBNotes
     {
         $labels = $this->collapsedReferenceTexts($leaves);
         $texts = array_filter(self::groupNodes($leaves), static fn (Node $node): bool => isset($labels[spl_object_id($node)]));
-        foreach ([$texts, ...array_map(static fn (NoteForm $form): array => $form->texts(), $forms)] as $cleared) {
-            array_map($this->dropLabelEscapes(...), $cleared);
+        foreach ($forms as $form) {
+            array_push($texts, ...$form->texts());
         }
+        array_map($this->dropLabelEscapes(...), $texts);
     }
 
     /**

@@ -92,6 +92,14 @@ trait TypedHtmlRareBlocks
     }
 
     /**
+     * C2-H-205: the losses of a paragraph name it on every path that writes it.
+     */
+    public function paragraph(Paragraph $node, int $depth, bool $bare): ?string
+    {
+        return $this->log->within($node, fn (): ?string => $this->paragraphOf($node, $depth, $bare));
+    }
+
+    /**
      * C2-H-016, C2-H-215: the attributes of a paragraph; the source line stands after the snippet carriers too.
      */
     public function paragraphAttrs(Paragraph $node, string $carriers = ''): string

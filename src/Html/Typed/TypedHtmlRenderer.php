@@ -497,7 +497,7 @@ final class TypedHtmlRenderer
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function paragraph(Paragraph $node, int $depth, bool $bare): ?string
+    private function paragraphOf(Paragraph $node, int $depth, bool $bare): ?string
     {
         if (!$this->visible($node)) {
             if ($this->log->tracking) {
