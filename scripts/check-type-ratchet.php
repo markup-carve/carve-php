@@ -7,6 +7,8 @@ use MarkupCarve\Carve\Test\PublicApi\TypeRatchet;
 require dirname(__DIR__) . '/vendor/autoload.php';
 
 /**
+ * Counts the source of a commit in a process of its own, because the counters reflect on loaded classes.
+ *
  * @throws \RuntimeException
  *
  * @return array<string, array<string, int>>
@@ -16,17 +18,43 @@ function countsOfCommit(string $root, string $commit): array
     $directory = sys_get_temp_dir() . '/type-ratchet-' . bin2hex(random_bytes(6));
     mkdir($directory);
     $command = sprintf(
-        'git -C %s archive %s src | tar -x -C %s',
+        'git -C %1$s archive %2$s src tests/PublicApi | tar -x -C %3$s && %4$s %5$s --count-tree=%3$s',
         escapeshellarg($root),
         escapeshellarg($commit),
         escapeshellarg($directory),
+        escapeshellarg(PHP_BINARY),
+        escapeshellarg(__FILE__),
     );
-    exec('bash -o pipefail -c ' . escapeshellarg($command), $output, $status);
-    if ($status !== 0) {
-        throw new RuntimeException("Could not read src of $commit");
-    }
+    try {
+        exec('bash -o pipefail -c ' . escapeshellarg($command), $output, $status);
+        if ($status !== 0) {
+            throw new RuntimeException("Could not count the source of $commit");
+        }
 
-    return (new TypeRatchet())->count($directory . '/src');
+        return (new TypeRatchet())->decodeCounts(implode("\n", $output), true);
+    } finally {
+        exec('rm -rf -- ' . escapeshellarg($directory));
+    }
+}
+
+$tree = getopt('', ['count-tree:'])['count-tree'] ?? null;
+if (is_string($tree)) {
+    // Before the autoloader of Composer, so that every project class comes from the tree.
+    spl_autoload_register(static function (string $class) use ($tree): void {
+        foreach (['MarkupCarve\\Carve\\Test\\' => 'tests', 'MarkupCarve\\Carve\\' => 'src'] as $prefix => $directory) {
+            if (str_starts_with($class, $prefix)) {
+                $file = "$tree/$directory/" . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+                if (is_file($file)) {
+                    require $file;
+                }
+
+                return;
+            }
+        }
+    }, true, true);
+    $ratchet = new TypeRatchet();
+    echo $ratchet->renderCounts($ratchet->count("$tree/src"));
+    exit(0);
 }
 
 $root = dirname(__DIR__);
@@ -60,37 +88,35 @@ if ($baseline === null) {
     exit(1);
 }
 $baseRef = (string)getenv('TYPE_RATCHET_BASE_REF');
-$baseCounts = null;
-if ($counts !== $baseline) {
-    // A difference that the base has too came with other merges: a pull request does not fail for it.
-    $baseCounts = $baseRef === '' ? null : countsOfCommit($root, $baseRef);
-    $warnOnly = getenv('TYPE_RATCHET_WARN') === '1';
-    $failed = false;
-    foreach ($counts as $scope => $metrics) {
-        foreach ($metrics as $metric => $count) {
-            $expected = $baseline[$scope][$metric] ?? null;
-            if ($count === $expected) {
-                continue;
-            }
-            $inherited = $baseCounts !== null && $count === ($baseCounts[$scope][$metric] ?? null);
-            $failed = $failed || (!$warnOnly && !$inherited);
-            fwrite(STDERR, sprintf(
-                "::%s::Type ratchet: %s.%s is %d, the baseline has %s%s\n",
-                $warnOnly || $inherited ? 'warning' : 'error',
-                $scope,
-                $metric,
-                $count,
-                $expected ?? 'no value',
-                $inherited ? ', like the base' : '',
-            ));
+$previous = null;
+if ($baseRef !== '') {
+    exec(sprintf(
+        'git -C %s show %s 2>/dev/null',
+        escapeshellarg($root),
+        escapeshellarg("$baseRef:tests/PublicApi/type-ratchet-baseline.json"),
+    ), $previousLines, $status);
+    $previous = $status === 0 ? $ratchet->decodeCounts(implode("\n", $previousLines), true) : null;
+}
+// Counting the base takes seconds, and it matters only where something differs.
+$baseCounts = $previous !== null && ($counts !== $baseline || $baseline !== $previous)
+    ? countsOfCommit($root, $baseRef) : null;
+$own = $ratchet->ownDifferences($counts, $baseline, $previous, $baseCounts);
+$warnOnly = getenv('TYPE_RATCHET_WARN') === '1';
+foreach ($counts as $scope => $metrics) {
+    foreach ($metrics as $metric => $count) {
+        $expected = $baseline[$scope][$metric] ?? null;
+        if ($count !== $expected) {
+            $level = !$warnOnly && in_array("$scope.$metric", $own, true) ? 'error' : 'warning';
+            $expected ??= 'no value';
+            fwrite(STDERR, "::$level::Type ratchet: $scope.$metric is $count, the baseline has $expected\n");
         }
     }
-    if ($failed) {
-        fwrite(STDERR, "Lower the baseline with --write-baseline after reducing debt\n");
-        fwrite(STDERR, 'observed: ' . $ratchet->renderCounts($counts));
-        fwrite(STDERR, 'baseline: ' . $ratchet->renderCounts($baseline));
-        exit(1);
-    }
+}
+if ($own !== [] && !$warnOnly) {
+    fwrite(STDERR, "Lower the baseline with --write-baseline after reducing debt\n");
+    fwrite(STDERR, 'observed: ' . $ratchet->renderCounts($counts));
+    fwrite(STDERR, 'baseline: ' . $ratchet->renderCounts($baseline));
+    exit(1);
 }
 if ($baseRef !== '') {
     $baseItems = [
@@ -126,6 +152,7 @@ if ($baseRef !== '') {
             continue;
         }
         $previous = $ratchet->decodeCounts($text, true);
+        // The base may already count more than its file says; only a rise above both is new.
         $allowed = $ratchet->allowedRises($root, $baseRef);
         foreach ($baseline as $scope => $metrics) {
             foreach ($metrics as $metric => $count) {

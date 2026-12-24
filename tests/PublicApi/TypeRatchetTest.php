@@ -52,6 +52,19 @@ final class TypeRatchetTest extends TestCase
         self::assertSame(1, $counts['source']['files_over_800_lines']);
     }
 
+    public function testOnlyADifferenceTheBaseHasTooIsInherited(): void
+    {
+        $counts = static fn (int $mixed): array => ['source' => ['mixed' => $mixed]];
+        $ratchet = new TypeRatchet();
+
+        self::assertSame([], $ratchet->ownDifferences($counts(12), $counts(12), null, null));
+        self::assertSame(['source.mixed'], $ratchet->ownDifferences($counts(12), $counts(10), null, null));
+        self::assertSame([], $ratchet->ownDifferences($counts(12), $counts(10), $counts(10), $counts(12)));
+        self::assertSame(['source.mixed'], $ratchet->ownDifferences($counts(13), $counts(10), $counts(10), $counts(12)));
+        self::assertSame(['source.mixed'], $ratchet->ownDifferences($counts(12), $counts(10), $counts(12), $counts(12)));
+        self::assertSame(['source.mixed'], $ratchet->ownDifferences($counts(12), [], $counts(12), $counts(12)));
+    }
+
     public function testStaticPropertiesAndStaticVariablesCountAsSourceDebt(): void
     {
         $counts = (new TypeRatchet())->count(__DIR__ . '/fixtures');
