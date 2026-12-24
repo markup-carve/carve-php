@@ -65,11 +65,18 @@ final class NotePasses
     public array $kept = [];
 
     /**
-     * The offset of each `%%` that every scan of the read kept and that cut no label.
+     * The offset of each `%%` that every scan of the read kept.
      *
      * @var array<int, true>
      */
     private array $alwaysKept;
+
+    /**
+     * The places of the labels that some scan of the read cut at a `%%`.
+     *
+     * @var array<int, int>
+     */
+    private array $cutLabels;
 
     /**
      * Whether the passes stopped at a `%%` in an image that an earlier scan of this read took as a comment.
@@ -112,7 +119,8 @@ final class NotePasses
         $this->lastAlts = $alts;
         $this->percentSeen = $open->altPercents !== null;
         $this->kept = $open->altPercents->kept ?? [];
-        $this->alwaysKept = $open->altPercents?->keptWhole($open->labelCuts) ?? [];
+        $this->alwaysKept = array_fill_keys($this->kept, true);
+        $this->cutLabels = $open->labelCuts;
         $this->narrowImages($open);
     }
 
@@ -133,15 +141,13 @@ final class NotePasses
             $probe->scan();
             $this->percentSeen = $this->percentSeen || $probe->altPercents !== null;
             $this->kept += $probe->altPercents->kept ?? [];
-            $alts = $this->alts?->withTextOf($probe);
-            if ($alts !== $this->alts) {
-                $this->restarts = $mayRestart && $alts?->holdsMoreText($this->alts, $this->alwaysKept) === true;
-                $this->alts = $alts;
-                if ($this->restarts) {
-                    break;
-                }
+            $this->restarts = $mayRestart && $this->wasMisread($probe);
+            $this->alts = $this->alts?->withTextOf($probe);
+            if ($this->restarts) {
+                break;
             }
-            $this->alwaysKept = array_intersect_key($this->alwaysKept, $probe->altPercents?->keptWhole($probe->labelCuts) ?? []);
+            $this->alwaysKept = array_intersect_key($this->alwaysKept, array_flip($probe->altPercents->kept ?? []));
+            $this->cutLabels += $probe->labelCuts;
             $images = $this->narrowImages($probe);
             $notes = $this->narrow($probe->noteStates, $images ? [] : $probe->swallowedOpen);
             if ((!$notes && !$images) || ($pass + 1 < self::MAX_PASSES && $this->nextPassIdle())) {
@@ -152,6 +158,20 @@ final class NotePasses
         }
 
         return $this;
+    }
+
+    /**
+     * Whether a `%%` that the last scan shows to be alt text was a comment or cut a label in an earlier one.
+     */
+    private function wasMisread(Scanner $pass): bool
+    {
+        foreach ($pass->altPercents?->inImages($pass->formed) ?? [] as $place => $at) {
+            if (isset($this->cutLabels[$place]) || (!isset($this->alwaysKept[$at]) && $this->alts?->isText($at) !== true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function alts(): ?AltReading

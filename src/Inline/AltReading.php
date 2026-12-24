@@ -16,7 +16,7 @@ final readonly class AltReading
      * @param array<int, true> $settled The images that keep one, in a label too, while it is undecided which other images form.
      * @param bool $undecided
      * @param array<int, true>|null $formed The images that formed in the scan before, once one ran.
-     * @param array<int, true> $text The offsets that are text whichever images are open, also in a label.
+     * @param array<int, int> $text The offsets that are text whichever images are open, with the outermost image that kept each.
      * @param array<int, true> $comments The places that are comments whichever images are open.
      */
     public function __construct(
@@ -47,32 +47,33 @@ final readonly class AltReading
         if ($this->undecided || $scan->altPercents === null) {
             return $this;
         }
-        $new = $scan->altPercents->newlyText($scan->altPercents->images($scan->formed));
-        if ($new === []) {
-            return $this;
+        $text = $this->text;
+        $known = true;
+        foreach ($scan->altPercents->inImages($scan->formed) as $at) {
+            $image = $scan->altPercents->keepers[$at];
+            if ($image < ($text[$at] ?? PHP_INT_MAX)) {
+                $text[$at] = $image;
+                $known = false;
+            }
         }
-        $text = $this->text + array_fill_keys($new, true);
 
-        return new self($this->refused, $this->settled, $this->undecided, $this->formed, $text, $this->comments);
+        return $known ? $this : new self($this->refused, $this->settled, $this->undecided, $this->formed, $text, $this->comments);
     }
 
     /**
-     * Whether the `%%` at an offset is text whatever image is open, so that it cuts no label either.
+     * Whether the `%%` at an offset is text whatever image is open. It cuts a label in front of the image that kept it.
      */
-    public function isText(int $at): bool
+    public function isText(int $at, ?int $label = null): bool
     {
-        return isset($this->text[$at]);
+        return isset($this->text[$at]) && ($label === null || $this->text[$at] < $label);
     }
 
     /**
-     * Whether an offset is text here that is not in the reading before, but for the ones given.
-     *
-     * @param self|null $before
-     * @param array<int, true> $except
+     * The outermost image that kept the `%%` at an offset that is text.
      */
-    public function holdsMoreText(?self $before, array $except): bool
+    public function keeper(int $at): int
     {
-        return array_diff_key($this->text, $before->text ?? [], $except) !== [];
+        return $this->text[$at] ?? PHP_INT_MAX;
     }
 
     /**

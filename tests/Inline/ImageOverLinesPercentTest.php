@@ -72,6 +72,10 @@ final class ImageOverLinesPercentTest extends TestCase
                 "^[![^[^][^][[^][^ %%]\n![[^] %%](u)",
                 "<p>^[![^[^][^][[^][^\n<img src=\"u\" alt=\"[^] %%\"></p>",
             ],
+            'a label that an earlier scan cut at percent signs in an inner image' => [
+                '^[![[^][![ %%](v)](u)',
+                '<p>^[<img src="u" alt="[^][![ %%](v)"></p>',
+            ],
             'percent signs in a label behind percent signs on the line above' => [
                 "x^[![^[[^][^] %%]\n![[k %%][^](v)](u)",
                 "<p>x^[<img src=\"u\" alt=\"^[[^][^] %%]\n![[k %%][^](v)\"></p>",
@@ -83,6 +87,11 @@ final class ImageOverLinesPercentTest extends TestCase
     public function testRenders(string $source, string $html): void
     {
         $this->assertSame($html, Carve::render($source));
+    }
+
+    public function testLeavesAnOpenerRefusedWhoseLabelWouldSwallowAnImage(): void
+    {
+        $this->assertStringContainsString('[[^<img src="v" alt=" %%[[]]">', Carve::render('^[![^[][[^![ %%[[]]](v)'));
     }
 
     /**
