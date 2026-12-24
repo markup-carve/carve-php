@@ -80,7 +80,7 @@ final class NoteCarets8608Test extends TestCase
         $limit = (string)ini_get('memory_limit');
         $source = "^[a [\\^b](u)\n\n" . str_repeat(']', 600000) . "\n";
         memory_reset_peak_usage();
-        $before = memory_get_usage();
+        $before = memory_get_usage(true);
         ini_set('memory_limit', (string)($before + 100 * 1024 * 1024));
         try {
             self::assertSame($source, Carve::format($source));
