@@ -83,21 +83,23 @@ trait WriteLossAudit
      *
      * @param array<mixed> $blocks
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
      * @return string
      */
-    public function writeBlocks(array $blocks, array $options = []): string
+    public function writeBlocks(array $blocks, array $options = [], ?Layout $layout = null): string
     {
-        return $this->writeBlocksWithDiagnostics($blocks, $options)->source;
+        return $this->writeBlocksWithDiagnostics($blocks, $options, $layout)->source;
     }
 
     /**
      * @param array<mixed> $blocks
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
-    public function writeBlocksWithDiagnostics(array $blocks, array $options = []): WriteResult
+    public function writeBlocksWithDiagnostics(array $blocks, array $options = [], ?Layout $layout = null): WriteResult
     {
         $document = [
             'type' => NodeType::Document,
@@ -105,7 +107,7 @@ trait WriteLossAudit
             'children' => (new Kinds())->blocks(array_values($blocks)),
         ];
 
-        $result = $this->writeWithDiagnostics($document, null, $options);
+        $result = $this->writeWithDiagnostics($document, $layout, $options);
 
         return $blocks === [] ? new WriteResult('', $result->diagnostics) : $result;
     }

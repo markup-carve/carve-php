@@ -67,13 +67,19 @@ final class FlatSlots
      */
     public array $children = [];
 
+    /**
+     * The marks of the cells it leaves in place.
+     */
+    private readonly CellMarks $marks;
+
     private function __construct(private readonly NodeRead $nodeRead)
     {
+        $this->marks = new CellMarks($nodeRead);
     }
 
     /**
      * The pass over the children of `$tree`: the text of the blocks of each caption and cell that source cannot hold
-     * in their place, or null where there is none.
+     * in their place and the marks of a cell split around its hard breaks, or null where there is none.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param \MarkupCarve\Carve\Ast\Node $tree
@@ -89,6 +95,9 @@ final class FlatSlots
             return null;
         }
         $flat->children = $children;
+        foreach ($flat->marks->split as $path => $mark) {
+            $flat->lose($mark, (string)$path);
+        }
 
         return $flat;
     }
@@ -102,10 +111,10 @@ final class FlatSlots
      */
     public function layout(?Layout $layout): ?Layout
     {
-        return $layout?->withNodes(array_values(array_filter(
+        return $this->marks->layout($layout?->withNodes(array_values(array_filter(
             $layout->nodes,
-            fn (LayoutNode $entry): bool => $this->origin($entry->path) === $entry->path,
-        )));
+            fn (LayoutNode $entry): bool => $this->slotOrigin($entry->path) === $entry->path,
+        ))));
     }
 
     /**
@@ -142,10 +151,14 @@ final class FlatSlots
         foreach ($w->losses as $loss) {
             $own[(string)$loss->path] = true;
         }
+        // The parts of a split mark have the losses of its fields once each.
+        $known = [];
         foreach ($located as $entry) {
-            if (!isset($own[(string)$entry->path])) {
+            $key = $entry->code->value . ' ' . $entry->path;
+            if (!isset($own[(string)$entry->path]) && ($entry->path === null || !isset($known[$key]))) {
                 $w->losses[] = $entry;
             }
+            $known[$key] = true;
         }
 
         return $w->losses;
@@ -174,6 +187,11 @@ final class FlatSlots
      * The path in the supplied tree of `$path` in the written one; null where it is that of text the pass made.
      */
     private function origin(string $path): ?string
+    {
+        return $this->slotOrigin($this->marks->origin($path));
+    }
+
+    private function slotOrigin(string $path): ?string
     {
         for ($at = $path; $at !== ''; $at = substr($at, 0, (int)strrpos($at, '/'))) {
             if (array_key_exists($at, $this->origins)) {
@@ -259,7 +277,7 @@ final class FlatSlots
                 NodeType::SoftBreak,
             ));
 
-            return null;
+            return $this->marks->cell($node, $path);
         }
         if ($type === null || !$this->nodeRead->holdsInlines($type)) {
             return $this->fields($node, $path);

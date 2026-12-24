@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Inline\QuoteRule;
 
 /**
  * @internal
@@ -71,6 +72,33 @@ trait InlineRules9
         }
 
         return $source;
+    }
+
+    /**
+     * C2-I-104: what a quote at `$at` sees behind it, as `QuoteRule` reads it.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     */
+    private function quoteNeighbor(array $nodes, int $at): int
+    {
+        for ($k = $at + 1; isset($nodes[$k]); $k++) {
+            $node = $nodes[$k];
+            if ($node instanceof Comment || ($node instanceof ReadonlyText && $node->value === '')) {
+                continue;
+            }
+            if ($node instanceof ReadonlyText) {
+                return Chars::at($node->value, 0);
+            }
+
+            return match ($this->read->kind($node)) {
+                NodeType::SoftBreak, NodeType::HardBreak, NodeType::NonBreakingSpace => 0x20,
+                NodeType::SmartPunctuation => Chars::at($this->read->str($node, 'source'), 0),
+                default => QuoteRule::NODE,
+            };
+        }
+
+        return -1;
     }
 
     /**

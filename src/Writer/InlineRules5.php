@@ -369,11 +369,11 @@ trait InlineRules5
     {
         if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
             $this->loseBreakInLine($type, $path, $c, $next);
+
+            return $type === NodeType::SoftBreak ? $this->softBreak($c) : $this->hardBreak($c);
         }
 
         return match ($type) {
-            NodeType::SoftBreak => "\n",
-            NodeType::HardBreak => $this->spellsBareBreak($c) ? "\n" : "\\\n",
             NodeType::FootnoteRef => $this->footnoteRef($this->read->str($node, 'key'), $path, $c),
             NodeType::Symbol => $this->sigil(NodeType::Symbol, $path, $next, Atom::COLON
                 . ($this->read->str($node, 'name')) . Atom::SYMBOL_END),
@@ -387,6 +387,21 @@ trait InlineRules5
             NodeType::Abbreviation => $this->abbreviation($node, $path),
             default => $this->atom($node),
         };
+    }
+
+    private function softBreak(Context $c): string
+    {
+        // The comment of a cell may end in a backslash, which is no hard break.
+        return $c->inCell && $this->before instanceof Comment ? ' ' : "\n";
+    }
+
+    private function hardBreak(Context $c): string
+    {
+        if ($c->heldBreaks) {
+            return '\\ ';
+        }
+
+        return $this->spellsBareBreak($c) ? "\n" : "\\\n";
     }
 
     /**
@@ -448,7 +463,7 @@ trait InlineRules5
             }
             $out .= $this->content($base, $path . '/pairs/' . $k . '/base', $c, 0x28) . '(';
             $c->last = 0;
-            $out .= $this->content($annotation, $path . '/pairs/' . $k . '/annotation', $c, 0x29) . ')';
+            $out .= $this->enclosed($annotation, $path . '/pairs/' . $k . '/annotation', $c, 0x29) . ')';
         }
         $c->inBracket = $inBracket;
         $this->moved($c, $out);
@@ -590,7 +605,7 @@ trait InlineRules5
             $behind = $braced ? Marks::RBRACE_CODE : $next;
             $this->noteSpanTexts($children, $path . '/children', $mark, $c, $braced, $behind);
         }
-        $inner = $this->content($children, $path . '/children', $c, ord($mark));
+        $inner = $this->enclosed($children, $path . '/children', $c, ord($mark));
         $c->spanTexts = $spanTexts;
         $c->open = $open;
         $c->marks = $marks;

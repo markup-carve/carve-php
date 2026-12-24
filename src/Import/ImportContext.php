@@ -118,6 +118,11 @@ final class ImportContext
     public bool $djotTerminalBreak = false;
 
     /**
+     * The BBCode import reads a line break in a cell as a space.
+     */
+    public bool $spacedCellBreaks = false;
+
+    /**
      * A resolved reference use carries its definition's title as `tooltip`, as the Markdown and GFM hub reads it (C2-A-106).
      */
     public bool $referenceTooltips = false;

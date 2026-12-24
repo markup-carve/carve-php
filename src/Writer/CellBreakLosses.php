@@ -5,9 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\HardBreak;
-use MarkupCarve\Carve\Ast\Node\InlineExtension;
-use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -16,8 +13,8 @@ use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
- * C2-I-102, C2-W-117: a row of a pipe table without continuation rows is one line, so no break of its cells reads back but
- * a hard break at the end. The rounds name only the first difference of a cell.
+ * C2-L-035, C2-W-117: names each break of a pipe table cell that has no spelling (`CellLosses`). The rounds name only the
+ * first difference of a cell.
  *
  * @internal
  */
@@ -82,12 +79,11 @@ final class CellBreakLosses
         if ($block === null || $read === null) {
             return;
         }
-        $kept = $this->read->endBreak($this->read->childList($read), '/children');
-        if ($this->breaks($read, '', $kept) !== []) {
+        // A cell of a block table keeps its breaks.
+        if ($this->find($read, '')->hasSoftBreak) {
             return;
         }
-        $kept = $this->read->endBreak($this->read->childList($block), $path . '/children/0/children');
-        foreach ($this->breaks($block, $path . '/children/0', $kept) as $at => $kind) {
+        foreach ($this->find($block, $path . '/children/0')->breaks as $at => $kind) {
             if (!isset($this->lost[$at])) {
                 $this->found[] = new Diagnostic(
                     new RecordCode('structure-unspellable'),
@@ -100,24 +96,11 @@ final class CellBreakLosses
         }
     }
 
-    /**
-     * @return array<string, string> The kinds of the breaks below `$node` other than the one at `$kept`, by path.
-     */
-    private function breaks(Node $node, string $path, ?string $kept): array
+    private function find(Node $block, string $path): CellLosses
     {
-        $found = [];
-        $pending = [[$node, $path]];
-        while (($entry = array_pop($pending)) !== null) {
-            [$node, $path] = $entry;
-            if (($node instanceof SoftBreak || $node instanceof HardBreak) && $path !== $kept) {
-                $found[$path] = Kinds::name($node);
-            }
-            // A lost extension is written as its fallback, whose losses the write of the fallback names.
-            foreach ($node instanceof InlineExtension ? [] : $this->read->childList($node) as $at => $child) {
-                $pending[] = [$child, $path . '/children/' . $at];
-            }
-        }
+        $losses = new CellLosses($this->read, fn (string $at): bool => isset($this->lost[$at]));
+        $losses->find($this->read->childList($block), $path . '/children', false);
 
-        return $found;
+        return $losses;
     }
 }

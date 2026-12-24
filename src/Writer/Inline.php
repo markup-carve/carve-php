@@ -158,6 +158,11 @@ final class Inline
     private bool $textNext = false;
 
     /**
+     * What a quote being written sees behind it (C2-I-104).
+     */
+    private int $quoteNext = -1;
+
+    /**
      * The prefix and the value of the text node last written by `text`, for the run log of C2-W-146.
      */
     private int $textPrefix = 0;

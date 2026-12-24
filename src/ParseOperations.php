@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\ReplayedViewTransform;
+use MarkupCarve\Carve\Extension\UnclaimedOpeners;
 use MarkupCarve\Carve\Extension\View\CoreFallback;
 use MarkupCarve\Carve\Extension\View\ScopedViewTransform;
 use MarkupCarve\Carve\Extension\View\ViewTypography;
@@ -598,10 +599,11 @@ trait ParseOperations
             self::expand($doc, $findings, $opts, $hasInclude, $tally);
             if ($opts->extensions !== []) {
                 $linkKeys = (new LinkKeysByFile())->of($doc);
+                $openers = new UnclaimedOpeners($opts->extensions);
                 Extensions::apply(
                     $doc,
                     $opts->extensions,
-                    static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? []),
+                    static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? [], $openers),
                     $findings,
                     $source,
                     $opts->replay?->takeClaims(),
@@ -630,14 +632,15 @@ trait ParseOperations
      *
      * @param \MarkupCarve\Carve\Node $div
      * @param array<string, true> $linkKeys
+     * @param \MarkupCarve\Carve\Extension\UnclaimedOpeners $openers
      *
      * @return string
      */
-    private static function divBody(Node $div, array $linkKeys): string
+    private static function divBody(Node $div, array $linkKeys, UnclaimedOpeners $openers): string
     {
         $blocks = (new TreeEncoder())->encode($div, null)['children'] ?? [];
 
-        return Writer::writeBlocks(is_array($blocks) ? $blocks : [], ['linkKeys' => $linkKeys]);
+        return Writer::writeBlocks(is_array($blocks) ? $blocks : [], ['linkKeys' => $linkKeys], $openers->layout($div->children ?? []));
     }
 
     /**

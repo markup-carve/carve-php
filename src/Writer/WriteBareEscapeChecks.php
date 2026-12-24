@@ -232,8 +232,14 @@ trait WriteBareEscapeChecks
         if ($starts === []) {
             return $source;
         }
+        $images = [];
+        if (str_contains($source, '![')) {
+            $ranges = new ImageRanges($this->nodeRead);
+            $images = $ranges->of($this->compare->read($source, $options));
+            $starts = $ranges->outside($starts, $images);
+        }
         // C2-W-088: the brackets of that text took their backslashes only as the partners of the caret pair.
-        $bare = $this->bareNoteBrackets($source, $starts, ['[', ']', '^']);
+        $bare = $this->bareNoteBrackets($source, $starts, ['[', ']', '^'], $images);
         if ($bare !== $pruned && $readsBack($bare)) {
             return $bare;
         }
@@ -241,7 +247,7 @@ trait WriteBareEscapeChecks
             return $pruned;
         }
         // C2-W-125 case five keeps the caret's backslash where the link would not form without it.
-        $brackets = $this->bareNoteBrackets($source, $starts, ['[', ']']);
+        $brackets = $this->bareNoteBrackets($source, $starts, ['[', ']'], $images);
 
         return $brackets !== $source && $brackets !== $bare && $readsBack($brackets) ? $brackets : $source;
     }
@@ -691,8 +697,9 @@ trait WriteBareEscapeChecks
      * @param string $source
      * @param array<int> $starts The offsets of the `[` before an escaped caret.
      * @param array<string> $chars The escaped characters whose backslash is taken out.
+     * @param array<int, array{int, \MarkupCarve\Carve\Ast\Node\Image}> $images The images of the source, which keep theirs.
      */
-    private function bareNoteBrackets(string $source, array $starts, array $chars): string
+    private function bareNoteBrackets(string $source, array $starts, array $chars, array $images): string
     {
         $bare = '';
         $from = 0;
@@ -704,6 +711,11 @@ trait WriteBareEscapeChecks
             }
             $depth = 0;
             for ($at = $start; $at < $n && $source[$at] !== "\n"; $at++) {
+                if (isset($images[$at])) {
+                    $at = $images[$at][0] - 1;
+
+                    continue;
+                }
                 $ch = $source[$at];
                 if ($ch === Atom::ESCAPE && in_array($source[$at + 1] ?? '', $chars, true)) {
                     $bare .= substr($source, $from, $at - $from);

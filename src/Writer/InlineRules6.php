@@ -424,7 +424,7 @@ trait InlineRules6
         if ($c->writerState?->repairTrace === null) {
             $this->noteSpanTexts($children, $path . '/children', $mark, $c);
         }
-        $inner = $this->content($children, $path . '/children', $c, ord($mark));
+        $inner = $this->enclosed($children, $path . '/children', $c, ord($mark));
         $c->spanTexts = $spanTexts;
         $c->marks = $marks;
 
@@ -552,7 +552,7 @@ trait InlineRules6
         $c->flatNodes = [];
         $c->closers = null;
         $c->partners = null;
-        $inner = $this->content($children, $path, $c, Atom::CLOSE_CODE);
+        $inner = $this->enclosed($children, $path, $c, Atom::CLOSE_CODE);
         $c->flat = $outer->flat;
         $c->flatAt = $outer->flatAt;
         $c->flatTypes = $outer->flatTypes;
@@ -573,5 +573,23 @@ trait InlineRules6
         $c->marks = $marks;
 
         return $inner;
+    }
+
+    /**
+     * The content of a pair or a bracket.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     */
+    private function enclosed(array $nodes, string $path, Context $c, int $next): string
+    {
+        $held = $c->heldBreaks;
+        $c->heldBreaks = $c->inCell;
+        $out = $this->content($nodes, $path, $c, $next);
+        $c->heldBreaks = $held;
+
+        return $out;
     }
 }

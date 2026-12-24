@@ -17,7 +17,7 @@ final class TablesDriftTest extends TestCase
      *
      * @var array
      */
-    private const AHEAD_OF_PIN = ['cli.json', 'lint-model.json', 'lint-rules.json'];
+    private const AHEAD_OF_PIN = ['cli.json', 'lint-model.json', 'lint-rules.json', 'smart-punctuation.json'];
 
     /**
      * @return void

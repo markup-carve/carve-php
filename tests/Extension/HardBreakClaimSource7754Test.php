@@ -45,9 +45,9 @@ final class HardBreakClaimSource7754Test extends TestCase
      */
     public static function claims(): iterable
     {
-        yield 'authored backslash' => ["{.hardbreaks}\n::: details\na\\\nb\n:::\n", ["a\nb\n"]];
-        yield 'bare line end' => ["{.hardbreaks}\n::: details\na\nb\n:::\n", ["a\nb\n"]];
-        yield 'another class before' => ["{.k .hardbreaks}\n::: details\na\nb\n:::\n", ["a\nb\n"]];
+        yield 'authored backslash' => ["{.hardbreaks}\n::: details\na\\\nb\n:::\n", ["a\\\nb\n"]];
+        yield 'bare line end' => ["{.hardbreaks}\n::: details\na\nb\n:::\n", ["a\\\nb\n"]];
+        yield 'another class before' => ["{.k .hardbreaks}\n::: details\na\nb\n:::\n", ["a\\\nb\n"]];
         yield 'another class behind, so the class form' => ["{.hardbreaks .k}\n::: details\na\nb\n:::\n", ["a\\\nb\n"]];
         yield 'a title, so the class form' => [
             "{.hardbreaks}\n::: spoiler \"a *b* c\"\nterm\n: |= A |= B |\n:::\n",
@@ -59,7 +59,7 @@ final class HardBreakClaimSource7754Test extends TestCase
 
         yield 'inside another claimed div' => [
             ":::: spoiler\n{.hardbreaks}\n::: box\nterm\n: para\n:::\n::::\n",
-            ["{.box}\n::: \\\nterm\n: para\n:::\n", "term\n: para\n"],
+            ["{.hardbreaks}\n::: box\nterm\\\n: para\n:::\n", "term\\\n: para\n"],
         ];
 
         yield 'reference to a heading of the outer div' => [
@@ -112,7 +112,7 @@ final class HardBreakClaimSource7754Test extends TestCase
             Carve::render($source, new Options(extensions: [$definition], social: $social));
         }
 
-        $this->assertSame(["a\nb\n", "a\\\nb\n", "a\nb\n", "a\\\nb\n"], $bodies);
+        $this->assertSame(["a\\\nb\n", "a\\\nb\n", "a\\\nb\n", "a\\\nb\n"], $bodies);
     }
 
     #[DataProvider('nested')]

@@ -59,6 +59,8 @@ final class Finisher
      */
     private int $smartEnd = -2;
 
+    private QuoteNeighbor $behind;
+
     private string $smartKind = '';
 
     private bool $captionSeen = false;
@@ -76,6 +78,7 @@ final class Finisher
     public function __construct(private Scanner $sc, private InlineContext $ctx, private ?InlineCloser $closer = null)
     {
         $this->t = $sc->t;
+        $this->behind = new QuoteNeighbor($sc);
     }
 
     /**
@@ -112,9 +115,10 @@ final class Finisher
                     $k++;
                 }
                 $next = $this->ctx->abbreviations === [] ? -1 : $this->firstVisible($items, $k, $after);
-                $this->textRun($run, $prev, $next, $out);
                 $last = $run[count($run) - 1];
                 assert(is_int($last[3]));
+                $this->behind->enter($items, $k, $last[3]);
+                $this->textRun($run, $prev, $next, $out);
                 $prev = $this->context($last[3], Chars::before($this->t, $last[3]));
 
                 continue;
@@ -130,7 +134,7 @@ final class Finisher
                 continue;
             }
             assert($node instanceof InlineBuilder);
-            $prev = $this->nodeItem($item, $node, $prev, $items, $k + 1, $after);
+            $prev = $this->nodeItem($node, $prev, $items, $k, $after);
             if ($item[5] instanceof TokenList) {
                 // Built: its tokens and builders go now, not with the whole content.
                 $item[5]->list = [];
@@ -170,8 +174,7 @@ final class Finisher
     }
 
     /**
-     * @param array<mixed> $item
-     * @param \MarkupCarve\Carve\Inline\InlineBuilder $node
+     * @param \MarkupCarve\Carve\Inline\InlineBuilder $node The node of `$items[$k]`.
      * @param int $prev
      * @param array<int, array<mixed>> $items
      * @param int $k
@@ -179,8 +182,9 @@ final class Finisher
      *
      * @return int The context for the next quote.
      */
-    private function nodeItem(array $item, InlineBuilder $node, int $prev, array $items, int $k, int $after): int
+    private function nodeItem(InlineBuilder $node, int $prev, array $items, int $k, int $after): int
     {
+        $item = $items[$k];
         if ($item[5] instanceof TokenList && count($item[5]->list) === 1 && $item[5]->list[0][0] === Scanner::TEXT) {
             $text = $this->plainNode($item[5]->list[0]);
             if ($text !== null) {
@@ -198,7 +202,7 @@ final class Finisher
             return self::NODE_END;
         }
         if ($item[5] instanceof TokenList) {
-            $inner = $this->ctx->abbreviations === [] ? -1 : $this->firstVisible($items, $k, $after);
+            $inner = $this->ctx->abbreviations === [] ? -1 : $this->firstVisible($items, $k + 1, $after);
             $node->children = $this->children($item[5], $inner);
 
             return self::NODE_END;
@@ -666,7 +670,7 @@ final class Finisher
     }
 
     /**
-     * C2-I-104, C2-I-105: a straight quote reads only its immediate neighbors.
+     * C2-I-104, C2-I-105: a straight quote reads only its two neighbors.
      *
      * @param int $j
      * @param int $first
@@ -679,13 +683,7 @@ final class Finisher
         $t = $this->t;
         $before = $j > $first ? Chars::before($t, $j) : $prev;
         $before = $this->context($j, $before);
-        $after = false;
-        if ($before >= 0 && $before !== self::NODE_END) {
-            $after = $before < 128
-                ? str_contains(Tables::SMART_QUOTE_OPENS_AFTER, chr($before))
-                : mb_strpos(Tables::SMART_QUOTE_OPENS_AFTER, mb_chr($before, 'UTF-8')) !== false;
-        }
-        $opens = $before === self::START || Chars::isSpace($before) || $after;
+        $opens = QuoteRule::opens($before, QuoteRule::readsNext($before) ? $this->behind->after($j + 1) : -1);
         if ($t[$j] === '"') {
             return [$opens ? 'left_double_quote' : 'right_double_quote', 1];
         }
