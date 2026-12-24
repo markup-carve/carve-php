@@ -120,6 +120,9 @@ final class Snippets
             return null;
         }
         $context->snippetOrdinals[$carrier->ordinal] = true;
+        if ($context->onSnippetUse !== null) {
+            ($context->onSnippetUse)($node);
+        }
         self::scope($node, $context);
 
         return $carrier->name;

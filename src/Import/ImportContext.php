@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use Closure;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
@@ -58,6 +59,13 @@ final class ImportContext
      * @var array<int|string, true>
      */
     public array $snippetOrdinals = [];
+
+    /**
+     * Told of each element whose snippet carrier is accepted.
+     *
+     * @var (\Closure(\MarkupCarve\Carve\Import\HtmlNode): void)|null
+     */
+    public ?Closure $onSnippetUse = null;
 
     /**
      * C2-H-191: one rebuilt definition per reference key.

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use Closure;
 use WeakMap;
 
 /**
@@ -54,22 +53,35 @@ final class PageBreaks
 
     private readonly PageBreakStyles $styles;
 
+    private SnippetUses $uses;
+
     /**
-     * @param \Closure(\MarkupCarve\Carve\Import\HtmlNode): bool $leaves Names the paragraphs that become list items after
-     *     this pass, where no snippet carrier is read.
+     * @param \MarkupCarve\Carve\Import\HtmlNode $root
+     * @param \MarkupCarve\Carve\Import\PageBreakCleanup $cleanup
      */
-    public function __construct(private readonly Closure $leaves)
+    public function __construct(private readonly HtmlNode $root, private readonly PageBreakCleanup $cleanup)
     {
         $this->styles = new PageBreakStyles();
         $this->contents = new WeakMap();
         $this->openers = new WeakMap();
     }
 
-    public function apply(HtmlNode $root): void
+    public function apply(): void
     {
-        if ($this->declares($root)) {
-            $this->flow($root);
+        if (!$this->declares($this->root)) {
+            return;
         }
+        $uses = new SnippetUses($this->root, $this->cleanup);
+        if ($uses->repeats) {
+            $uses->settle();
+        }
+        $this->write($uses);
+    }
+
+    public function write(SnippetUses $uses): void
+    {
+        $this->uses = $uses;
+        $this->flow($this->root);
     }
 
     private function declares(HtmlNode $root): bool
@@ -96,7 +108,7 @@ final class PageBreaks
 
     private function readContent(HtmlNode $node): PageContent
     {
-        if ($node->has('id') || $node->has('name') || $this->isSnippetUse($node)) {
+        if ($node->has('id') || $node->has('name') || $this->uses->has($node)) {
             return PageContent::Filled;
         }
         if ($node->name === 'br') {
@@ -108,21 +120,6 @@ final class PageBreaks
         $held = $this->heldBy($node);
 
         return $held === PageContent::Blank && $this->styles->of($node) !== null ? PageContent::Breaks : $held;
-    }
-
-    /**
-     * Whether an element carries a snippet use of the mode read where it stands. A repeated ordinal is not looked at: the
-     * reader keeps the element and reports it.
-     */
-    private function isSnippetUse(HtmlNode $node): bool
-    {
-        $value = $node->attr('data-carve-snippet');
-        if ($value === null) {
-            return false;
-        }
-        $mode = (new SnippetCarrier($value))->mode;
-
-        return $node->name === 'p' ? $mode === 'block' && !($this->leaves)($node) : $mode === 'inline' && !Elements::isBlock($node);
     }
 
     private function heldBy(HtmlNode $node): PageContent

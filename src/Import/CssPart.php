@@ -12,6 +12,13 @@ namespace MarkupCarve\Carve\Import;
 final class CssPart
 {
     /**
+     * ASCII whitespace, which PHP's default for `trim()` does not match.
+     *
+     * @var string
+     */
+    public const WS = " \t\n\f\r";
+
+    /**
      * @param string $text The piece as written.
      * @param string $bare The piece without its comments.
      * @param list<string> $runs The piece cut at its comments: text and comments in turn, text first.
@@ -30,7 +37,7 @@ final class CssPart
     {
         $left = strpos($this->bare, ':');
         if ($left === false) {
-            return trim($this->text);
+            return trim($this->text, self::WS);
         }
         $name = '';
         foreach ($this->runs as $at => $run) {
@@ -48,6 +55,6 @@ final class CssPart
             $left -= strlen($run);
         }
 
-        return trim($name) . ': ' . trim(substr($this->text, strlen($name) + 1));
+        return trim($name, self::WS) . ': ' . trim(substr($this->text, strlen($name) + 1), self::WS);
     }
 }
