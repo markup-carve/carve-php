@@ -130,7 +130,7 @@ final class UnreadSources8645Test extends TestCase
         self::assertSame([], $kept->diagnostics);
 
         $lost = Carve::writeWithDiagnostics(self::inCell(':spoiler[{% a|b %}]', $options), $options);
-        self::assertSame("| {% a|b %} |\n", $lost->source);
+        self::assertSame("| {% a\\|b %} |\n", $lost->source);
         self::assertContains('structure-unspellable ' . $cell, self::losses($lost->diagnostics));
     }
 

@@ -6,6 +6,9 @@ namespace MarkupCarve\Carve\Writer;
 
 use Generator;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\CriticComment;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell;
@@ -34,7 +37,8 @@ trait TableWriterRules3
     ];
 
     /**
-     * C2-B-169: a backtick of a quoted title can pair with one in a later cell, so a written line splits otherwise.
+     * C2-B-169: whether a written line splits otherwise: at a pipe in a verbatim value, or as a backtick of a quoted title
+     * pairs with one in a later cell.
      *
      * @param array<array<string>> $lines
      */
@@ -42,7 +46,7 @@ trait TableWriterRules3
     {
         foreach ($lines as $segments) {
             $line = Shape::PIPE . implode(Shape::PIPE, $segments) . Shape::PIPE;
-            if (str_contains($line, Atom::TICK) && count(TableBuilder::split($line, 0, strlen($line))['seps'] ?? []) !== count($segments)) {
+            if (count(TableBuilder::split($line, 0, strlen($line))['seps'] ?? []) !== count($segments)) {
                 return true;
             }
         }
@@ -67,6 +71,46 @@ trait TableWriterRules3
         }
 
         return false;
+    }
+
+    /**
+     * Whether a comment or an autolink of the row holds a pipe.
+     */
+    private function verbatimPipes(Node $node): bool
+    {
+        $value = match (true) {
+            $node instanceof Comment, $node instanceof CriticComment => $node->value,
+            $node instanceof Autolink => $node->href,
+            default => '',
+        };
+        if (str_contains($value, Shape::PIPE)) {
+            return true;
+        }
+        foreach ($this->w->read->childList($node) as $child) {
+            if ($this->verbatimPipes($child)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The forms of a row that the line of its first form splits otherwise: the backticks of its titles escaped or not,
+     * and which pipes of its verbatim values are, from the least to the most.
+     *
+     * @return list<array{bool, \MarkupCarve\Carve\Writer\ValuePipes}>
+     */
+    private function escapedForms(Node $row): array
+    {
+        $titles = $this->titleTicks($row);
+        $forms = $titles ? [[true, ValuePipes::Bare]] : [];
+        if (!$this->verbatimPipes($row)) {
+            return $forms;
+        }
+
+        // Where no form keeps the row, the one with fewer backslashes stands.
+        return [...$forms, [$titles, ValuePipes::Splitting], [$titles, ValuePipes::All], [$titles, ValuePipes::Splitting]];
     }
 
     /**
@@ -537,6 +581,7 @@ trait TableWriterRules3
         $c->writerState = $this->w;
         $c->inCell = true;
         $c->tickedTitles = $this->tickedTitles;
+        $c->valuePipes = $this->valuePipes;
         $c->cellKind = $kind;
         $c->blockLines = false;
         $c->counts = Inline::counts($inlines);
@@ -581,7 +626,7 @@ trait TableWriterRules3
         }
         if (str_contains($content, "\n")) {
             if (!$terminalHardBreak || !str_ends_with($content, "\\\n") || substr_count($content, "\n") !== 1) {
-                $this->loseLineFeed($blocks, $path);
+                $this->loseLineFeeds($blocks, $path);
             }
             $content = str_replace("\n", ' ', $content);
         }

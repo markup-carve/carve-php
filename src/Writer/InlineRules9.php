@@ -95,17 +95,19 @@ trait InlineRules9
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
      *
      * @return string
      */
-    private function autolink(Node $node, string $path): string
+    private function autolink(Node $node, string $path, Context $c): string
     {
-        $href = $this->read->str($node, 'href');
+        $supplied = $this->read->str($node, 'href');
+        $href = $this->pipedValue($node, $path, $c, $supplied, 'href');
         if (!$this->read->has($node, 'text')) {
             return '<' . $href . '>';
         }
         $text = $this->read->str($node, 'text');
-        if ($href !== 'mailto:' . $text) {
+        if ($supplied !== 'mailto:' . $text) {
             $this->w->lose($path, 'autolink', 'text');
         }
 
@@ -159,6 +161,7 @@ trait InlineRules9
         $braced = $this->read->string($node, 'form') === Position::COMMENT_FORM;
         // A line comment outside a cell writes its line feeds as spaces below, so it reads back as a comment.
         $value = $braced || $c->inCell ? $this->cellValue($node, $path, $c, $this->read->value($node)) : $this->read->value($node);
+        $value = $this->pipedValue($node, $path, $c, $value, 'value');
         if ($braced) {
             if ($value === '') {
                 return Marks::COMMENT_OPEN . Marks::COMMENT_CLOSE;
@@ -205,7 +208,7 @@ trait InlineRules9
      */
     private function criticComment(Node $node, string $path, Context $c): string
     {
-        $value = $this->cellValue($node, $path, $c, $this->read->value($node));
+        $value = $this->pipedValue($node, $path, $c, $this->cellValue($node, $path, $c, $this->read->value($node)), 'value');
         if ($value === '') {
             // C2-W-116, C2-I-063: `{##}` reads back as text.
             $this->w->lose($path, 'critic_comment', null);
@@ -214,6 +217,19 @@ trait InlineRules9
         }
 
         return Marks::EDITORIAL_OPEN . $value . Marks::EDITORIAL_CLOSE;
+    }
+
+    /**
+     * The verbatim value of a cell with the pipes of `ValuePipes`; the field is lost where one takes a backslash.
+     */
+    private function pipedValue(Node $node, string $path, Context $c, string $value, string $field): string
+    {
+        $spelled = $c->valuePipes->in($value);
+        if ($spelled !== $value) {
+            $this->w->lose($path, Kinds::name($node), $field);
+        }
+
+        return $spelled;
     }
 
     /**
@@ -285,12 +301,7 @@ trait InlineRules9
      */
     private function placedSource(string $text, Context $c): string
     {
-        if (!$c->inCell || !str_contains($text, '|')) {
-            return $text;
-        }
-
-        // Past an escaped character, a code span and a backtick run without a closing run.
-        return preg_replace('/(?:\\\\.|(`+)(?!`).*?[^`]\1(?!`)|`+)(*SKIP)(*FAIL)|\|/s', '\\\\|', $text) ?? $text;
+        return $c->inCell && str_contains($text, '|') ? ValuePipes::outsideCode($text) : $text;
     }
 
     /**

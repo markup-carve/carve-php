@@ -119,6 +119,11 @@ final class Context
     public bool $tickedTitles = false;
 
     /**
+     * C2-B-169: which pipes of a verbatim value in a cell take a backslash.
+     */
+    public ValuePipes $valuePipes = ValuePipes::Bare;
+
+    /**
      * Where the text being written starts in its text node: a fragment of a continued cell starts behind the wrap.
      */
     public int $fragmentFrom = 0;

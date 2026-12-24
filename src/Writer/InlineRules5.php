@@ -409,7 +409,7 @@ trait InlineRules5
             NodeType::LiteralInline => $this->spanValue($node, $path, $c, Atom::LITERAL),
             NodeType::Math => $this->spanValue($node, $path, $c, $this->read->bool($node, 'display') === true ? Atom::DISPLAY : Atom::MATH),
             NodeType::RawInline => $this->spanValue($node, $path, $c, '') . Position::RAW_SUFFIX . $this->read->str($node, 'format') . '}',
-            NodeType::Autolink => $this->autolink($node, $path),
+            NodeType::Autolink => $this->autolink($node, $path, $c),
             NodeType::Comment => $this->comment($node, $path, $c, $next),
             NodeType::CriticComment => $this->criticComment($node, $path, $c),
             default => $this->extensionOrCitation($node, $type, $path, $c, $next),
