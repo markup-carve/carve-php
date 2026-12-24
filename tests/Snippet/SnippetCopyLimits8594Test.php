@@ -88,11 +88,11 @@ final class SnippetCopyLimits8594Test extends TestCase
     }
 
     /**
-     * Only a fallback without any visible content takes an empty text.
+     * C2-N-091: a copied index marker is an extension beside the text of the fallback.
      */
-    public function testAnInvisibleExtensionBesideText(): void
+    public function testACopiedIndexMarkerBesideText(): void
     {
-        foreach (['Hi :index[ABC] world' => ['Hi ', ' world'], ':index[ABC]' => ['']] as $definition => $texts) {
+        foreach (['Hi :index[ABC] world' => ['Hi ', ' world'], ':index[ABC]' => []] as $definition => $texts) {
             $term = $this->term('{$s}: ' . $definition . "\n\n" . 'See :term[{{ $s }}].', ['carve.indexTerm', 'carve.term']);
             self::assertSame($texts, array_column($term['fallback'], 'value'));
         }

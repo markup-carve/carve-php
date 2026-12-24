@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Snippet;
 use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Extension\View\CopyPlace;
+use MarkupCarve\Carve\Extension\View\CopiedClaim;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use function in_array;
@@ -30,8 +30,9 @@ final class CoreCopy
 
     /**
      * @param array<array{0: string, 1: string|null}> $semanticKeys The span keys the render writes as elements, each with its element.
+     * @param \MarkupCarve\Carve\Node $doc
      */
-    public function __construct(private array $semanticKeys)
+    public function __construct(private array $semanticKeys, private Node $doc)
     {
     }
 
@@ -78,8 +79,17 @@ final class CoreCopy
     {
         $name = PlainText::str($node->f['name'] ?? '');
         $qualified = str_contains($name, '.');
-        $authored = $qualified && $this->hasPlace($node) ? $this->authoredName($node) : null;
-        $content = $this->of($qualified ? $node->fallbackNodes() : $node->children ?? []);
+        $authored = $qualified ? $this->authoredName($node) : null;
+        $written = $authored === null ? [] : (new CopiedClaim())->engine($node, $this->doc);
+        // One that was written empty keeps its span. One whose content the claim dropped does not.
+        if ($written === [] && !$this->isWrittenEmpty($node)) {
+            $authored = null;
+        }
+        $content = $this->of(match (true) {
+            !$qualified => $node->children ?? [],
+            $authored === null => $node->fallbackNodes(),
+            default => $written,
+        });
         $fields = array_intersect_key($node->f, self::SPAN_FIELDS);
         if ($qualified && $authored === null && $fields === []) {
             return $content;
@@ -99,17 +109,11 @@ final class CoreCopy
         return [$node];
     }
 
-    /**
-     * Whether the copy leaves a span.
-     */
-    private function hasPlace(Node $node): bool
+    private function isWrittenEmpty(Node $node): bool
     {
         $source = $node->f['source'] ?? null;
 
-        $body = is_array($source) ? $source['body'] ?? null : null;
-
-        return $node->fallbackNodes() !== []
-            || (is_string($body) && (new CopyPlace())->isKept(PlainText::str($node->f['name'] ?? ''), $body));
+        return is_array($source) && ($source['body'] ?? null) === '';
     }
 
     /**

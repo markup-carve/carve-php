@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Comment;
@@ -84,18 +85,19 @@ final readonly class CoreFallback
 
     /**
      * A copy of a snippet's extension node as core content (C2-N-091): a node claimed from an inline source is the span
-     * that source gives when it stands in the fallback itself, any other is `ofExtension()`.
+     * that source gives when it stands in the fallback itself (`CopiedClaim`), any other is `ofExtension()`.
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
     public function ofCopy(InlineExtension $copy): array
     {
         $source = $copy->source;
-        $children = $copy->fallback ?? [];
-        if (
-            $source === null || !str_contains($copy->name, '.')
-            || ($children === [] && !(new CopyPlace())->isKept($copy->name, $source->body))
-        ) {
+        if ($source === null || !str_contains($copy->name, '.')) {
+            return $this->ofExtension($copy);
+        }
+        $children = $this->of((new CopiedClaim())->typed($copy), InlineContent::class);
+        // One that was written empty keeps its span. One whose content the claim dropped does not.
+        if ($children === [] && $source->body !== '') {
             return $this->ofExtension($copy);
         }
 

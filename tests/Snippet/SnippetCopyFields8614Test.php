@@ -44,14 +44,14 @@ final class SnippetCopyFields8614Test extends TestCase
     }
 
     /**
-     * An index marker shows nothing, so its copy leaves nothing.
+     * C2-N-091: a copied index marker reads as the text written in the caption, which no extension claims.
      */
-    public function testAnIndexMarkerLeavesNoSpan(): void
+    public function testAnIndexMarkerReadsAsWritten(): void
     {
         foreach (['ABC', ''] as $term) {
             $source = '{$s}: a :index[' . $term . '] b' . "\n\n```mermaid\ngraph\n```\n" . '^ Cap {{ $s }}' . "\n";
             $html = Carve::render($source, Opts::of(['extensions' => self::EXTENSIONS]));
-            self::assertStringContainsString('<figcaption>Cap a  b</figcaption>', $html);
+            self::assertStringContainsString('<figcaption>Cap a <span class="ext-index">' . $term . '</span> b</figcaption>', $html);
         }
     }
 
