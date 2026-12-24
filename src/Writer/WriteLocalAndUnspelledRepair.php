@@ -397,7 +397,7 @@ trait WriteLocalAndUnspelledRepair
         $planWhy = $this->passesPlanWhy($tree, $layout, $options, $children, $nodes, $authored);
         $charged = 0;
         $rewritten = 0;
-        $groupMemo = $this->groupPassMemo($plainWrite && $authored === null, $scope, $options);
+        $groupMemo = $this->groupPassMemo($plainWrite && $authored === null, $scope);
         foreach ($ranges as [$first, $last, $start, $end]) {
             if (isset($settled[$first])) {
                 $checked = false;

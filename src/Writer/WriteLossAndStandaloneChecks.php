@@ -100,14 +100,15 @@ trait WriteLossAndStandaloneChecks
             $written ??= $this->writeChecked($tree, $layout, $options);
             // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
             $lint = new TextLintEscapes(($options['alignTables'] ?? false) === true);
-            if ($this->needsLintCheck($written->source, $parsed) && $this->mayNeedRound($lint, $tree, $written, $parsed, $options)) {
+            $extended = isset($options['extensions']);
+            if ($this->needsLintCheck($written->source, $parsed) && $this->entersLintRound($lint, $tree, $written, $parsed, $extended)) {
                 $read = $this->compare->read($written->source, $options);
                 if ($lint->needsRound($written->source, $read)) {
                     if ($written->diagnostics !== [] && ($this->localRanges[0] ?? null) === $written->source) {
                         $lint->survivingBlocks($this->localRanges[1] ?? []);
                     }
                     // The verified spelling already includes C2-W-151 trimming and extension fallbacks.
-                    [$candidate, $lost, , $authored] = $this->roundRepair($read, $layout, $options);
+                    [$candidate, $lost, , $authored] = $this->passesRepair($read, $layout, $options);
                     // A group that only its authored text spells keeps it, so the escapes of the other groups survive.
                     $candidate = $authored ?? $candidate;
                     if ($lost || $written->diagnostics !== [] || !$lint->sameSpelling($written->source, $candidate)) {
@@ -136,57 +137,12 @@ trait WriteLossAndStandaloneChecks
         return $this->withLossTarget($tree, $layout, $options, $parsed, $written) ?? $written;
     }
 
-    // The group passes of a supplied tree, for the lint round over its read-back.
-    private ?RoundGroupPasses $roundPasses = null;
-
-    // The group passes no kept one stood in for; tests hold their number.
-    public int $groupPassesRun = 0;
-
     // Exact spelling from a complete, lossless group pass in this write.
     private ?string $lintCheckedSource = null;
 
     private function needsLintCheck(string $source, ?string $parsed): bool
     {
         return $parsed === null || $this->lintCheckedSource !== $source;
-    }
-
-    /**
-     * `passesRepair()` of the read-back, whose unchanged groups take their first pass.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $read
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, mixed> $options
-     *
-     * @return array{string, bool, bool, string|null, bool}
-     */
-    private function roundRepair(Node $read, ?Layout $layout, array $options): array
-    {
-        if ($this->roundPasses !== null) {
-            $this->roundPasses->inRound = true;
-        }
-
-        return $this->passesRepair($read, $layout, $options);
-    }
-
-    /**
-     * Whether the read-back of the written source can hold a request of C2-W-146. Where the source is known to read back
-     * as the tree, the texts of the tree decide it without that read-back.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\TextLintEscapes $lint
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param \MarkupCarve\Carve\Writer\WriteResult $written
-     * @param string|null $parsed
-     * @param array<string, mixed> $options
-     */
-    private function mayNeedRound(TextLintEscapes $lint, Node $tree, WriteResult $written, ?string $parsed, array $options): bool
-    {
-        if (!$lint->possible($written->source)) {
-            return false;
-        }
-        $known = !isset($options['extensions'])
-            && ($parsed === null ? $this->provenReadback($tree, $written) : $parsed === $written->source);
-
-        return !$known || $lint->textMayAsk($written->source, $tree, $this->nodeRead);
     }
 
     private function rememberLintCheck(string $source, bool $checked, bool $lost, bool $refused, bool $authored): void

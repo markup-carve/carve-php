@@ -18,7 +18,6 @@ use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\BlankCrLines;
 use MarkupCarve\Carve\Writer\Check\Counter;
-use MarkupCarve\Carve\Writer\Check\GroupPassMemo;
 use MarkupCarve\Carve\Writer\Check\Node as CheckNode;
 use MarkupCarve\Carve\Writer\Check\PlanWhy;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
@@ -685,68 +684,6 @@ trait WriteUnspelledGroupChecks
         $w->planWhy = $planWhy;
 
         return $w;
-    }
-
-    /**
-     * The memo of the group passes of one write; it keeps passes only where `plain` holds (no layout, no extensions and
-     * no authored source) and there is no verbatim layout.
-     *
-     * @param bool $plain
-     * @param \MarkupCarve\Carve\Writer\ReadbackScope $scope
-     * @param array<string, mixed> $options
-     */
-    private function groupPassMemo(bool $plain, ReadbackScope $scope, array $options): GroupPassMemo
-    {
-        $plain = $plain && $this->verbatimLayout === null;
-        $round = $plain && $this->coreSources === null && !$this->noteRetry && !$this->legacyRecovery
-            ? $this->roundPasses?->in($scope, $options) : null;
-
-        return new GroupPassMemo($plain, $this->coreSources !== null, $round);
-    }
-
-    /**
-     * Runs the Stage B pass of a group into `w`, or replays the pass `memo` kept for the same group, and returns the
-     * lines `deferredKindRescue()` gives.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\GroupPassMemo $memo
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param \MarkupCarve\Carve\Writer\Check\Node $document
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param array{int, string, bool} $at The index of the group's first block, its bare form and whether it
-     *   is written first.
-     * @param string|null $authored
-     * @param array{int|null, int|null} $span
-     * @param bool $recoverGroups
-     *
-     * @return list<string>|null
-     */
-    private function passGroup(
-        GroupPassMemo $memo,
-        WriterState &$w,
-        CheckNode $document,
-        array $group,
-        array $at,
-        ?string $authored,
-        array $span,
-        bool $recoverGroups,
-    ): ?array {
-        [$index, $bare, $lead] = $at;
-        $chars = $w->shared->chars;
-        $rewritten = $w->shared->rewritten;
-        $key = $memo->key($group, $lead, $index, strlen($bare));
-        $roundKey = $recoverGroups ? null : $memo->round?->key($group, $lead, $index, $bare);
-        if ($memo->replay($key, $w, $group) || $memo->round?->replay($roundKey, $w)) {
-            return null;
-        }
-        $this->groupPassesRun++;
-        $lines = $this->runGroup($w, $document, $group, [$index, $lead], $authored, $span, $recoverGroups);
-        // `keepLocalGroup()` reads the place of a group with a loss, so that group is not kept.
-        if (!$recoverGroups || $w->lost === []) {
-            $memo->record($key, $w, $group, $chars, $rewritten);
-            $memo->round?->record($roundKey, $w, $chars, $rewritten);
-        }
-
-        return $lines;
     }
 
     /**

@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Writer\ReadbackScope;
  * Unlike `GroupPassMemo` this compares two trees, so a match also needs the same bare spelling: a print leaves out the
  * derived fields and has the span marks of C2-W-145 in place of the counts.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class RoundGroupPasses
@@ -30,27 +31,19 @@ final class RoundGroupPasses
 
     private ?ReadbackScope $scope = null;
 
-    /**
-     * @var array<string, mixed>
-     */
-    private array $options = [];
-
     public function __construct(private readonly NodeRead $nodeRead)
     {
     }
 
     /**
-     * These passes for a write with the document scope and options, without the ones of another scope or options.
-     *
-     * @param \MarkupCarve\Carve\Writer\ReadbackScope $scope
-     * @param array<string, mixed> $options
+     * These passes for a write with the document scope, without the ones of another scope. One write has the same options
+     * in all its passes.
      */
-    public function in(ReadbackScope $scope, array $options): self
+    public function in(ReadbackScope $scope): self
     {
-        if ($this->scope != $scope || $this->options !== $options) {
+        if ($this->scope != $scope) {
             $this->records = [];
             $this->scope = $scope;
-            $this->options = $options;
         }
 
         return $this;
@@ -80,7 +73,7 @@ final class RoundGroupPasses
     public function replay(?string $key, WriterState $w): bool
     {
         $record = $this->inRound ? $this->records[$key ?? ''] ?? null : null;
-        if ($record === null || !GroupPassMemo::roomy($w->shared->chars + $record->chars, $w->shared->rewritten + $record->rewritten, $w)) {
+        if ($record === null || !$w->shared->roomy($record->chars, $record->rewritten)) {
             return false;
         }
         $w->lines = $record->lines;
@@ -99,7 +92,7 @@ final class RoundGroupPasses
     {
         if (
             $key === null || !$w->lintChecked || $w->lost !== [] || $w->lossLog !== [] || $w->refused() || $w->exhausted()
-            || !GroupPassMemo::roomy($w->shared->chars, $w->shared->rewritten, $w)
+            || !$w->shared->roomy()
         ) {
             return;
         }
@@ -140,7 +133,7 @@ final class RoundGroupPasses
     }
 
     /**
-     * @param array<mixed> $slot
+     * @param array<DecodedValue> $slot
      * @param list<\MarkupCarve\Carve\Ast\Node> $pending Takes the nodes of the slot.
      */
     private function wholeSlot(array $slot, array &$pending): bool

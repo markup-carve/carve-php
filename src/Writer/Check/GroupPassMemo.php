@@ -22,11 +22,6 @@ final class GroupPassMemo
     private const MAX_GROUP_BYTES = 1024;
 
     /**
-     * @var int The headroom below the limit both the kept pass and its replay must leave.
-     */
-    private const HEADROOM = 2_000_000;
-
-    /**
      * The kept passes by the outline their losses hold for: equal prints can have their text split in other places.
      *
      * @var array<string, array<string, \MarkupCarve\Carve\Writer\Check\GroupPassRecord>>
@@ -94,7 +89,7 @@ final class GroupPassMemo
         $records = $this->records[$key ?? ''] ?? [];
         $shape = $records === [] || isset($records['']) ? null : new GroupShape($group);
         $record = $records[$shape->outline ?? ''] ?? null;
-        if ($record === null || !self::roomy($w->shared->chars + $record->chars, $w->shared->rewritten + $record->rewritten, $w)) {
+        if ($record === null || !$w->shared->roomy($record->chars, $record->rewritten)) {
             return false;
         }
         if ($shape !== null) {
@@ -124,7 +119,7 @@ final class GroupPassMemo
     {
         if (
             $key === null || count($w->lost) !== count($w->lossLog) || $w->refused() || $w->exhausted()
-            || !self::roomy($w->shared->chars, $w->shared->rewritten, $w)
+            || !$w->shared->roomy()
         ) {
             return;
         }
@@ -140,13 +135,5 @@ final class GroupPassMemo
             $w->shared->chars - $chars,
             $w->shared->rewritten - $rewritten,
         );
-    }
-
-    /**
-     * Whether the charges stay so far below the parse limit that no pass sizes its work by the rest.
-     */
-    public static function roomy(int $chars, int $rewritten, WriterState $w): bool
-    {
-        return max($chars, $rewritten) + self::HEADROOM <= $w->shared->limit;
     }
 }

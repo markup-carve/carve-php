@@ -31,9 +31,6 @@ final class CompareSession
 {
     use CompareSessionOpeners;
 
-    // The sources parsed with positions; tests hold their number.
-    public int $positionedReads = 0;
-
     /**
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
