@@ -468,4 +468,22 @@ trait CompareRules7
 
         return $check;
     }
+
+    /**
+     * Whether the spelling of the link `e` holds a line ending for sure, because its own text holds a line break. Writing
+     * each link of a nest to find that out takes time that grows with the depth.
+     */
+    private function spellsLineBreak(Node $e): bool
+    {
+        if ($e->kind !== NodeType::Link || ($this->c->flags & Spell::IN_CELL) !== 0 || isset($this->c->w->raws[spl_object_id($e)])) {
+            return false;
+        }
+        foreach ($e->children() as $child) {
+            if ($child->kind === NodeType::SoftBreak) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

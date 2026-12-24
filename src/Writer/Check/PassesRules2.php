@@ -17,20 +17,14 @@ trait PassesRules2
 {
     /**
      * C2-W-003: each prunable backslash of the written group that the group reads back without is taken out of the
-     * lines: many per parse where `PruneRounds` settles them, then in order (carve-js `pruneGroupEscapes`).
+     * lines, left to right (carve-js `pruneGroupEscapes`, without `pruneBatch`, which can keep a backslash this takes out).
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      */
     private function pruneGroupEscapes(array $group, bool $first): void
     {
-        $source = $this->w->roundState()->source($first);
-        $batch = $this->pruneBatch($group, $source);
-        if ($batch !== null) {
-            $source = $batch->source;
-            $this->w->parsed = $batch->parsed ?? $this->w->parsed;
-        }
-        $source = $this->pruneInOrder($group, $source, $batch->kept ?? []);
+        $source = $this->pruneInOrder($group, $this->w->roundState()->source($first));
         // C2-W-099: a repair for a different construct can leave a hyphen run with more escapes than its canonical
         // every-second-hyphen form. Three hyphens retain the thematic-break-safe spelling. Keep the compact form only
         // when the entire group still reads back unchanged.
@@ -60,26 +54,23 @@ trait PassesRules2
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param string $source
-     * @param array<int, true> $kept The offsets of backslashes that are known to stay.
      */
-    private function pruneInOrder(array $group, string $source, array $kept): string
+    private function pruneInOrder(array $group, string $source): string
     {
         $from = 0;
-        $pruned = 0;
         $size = 1;
         while (!$this->w->exhausted()) {
-            $drop = $this->prunableFrom($source, $from, $size, $kept, $pruned);
+            $drop = $this->prunableFrom($source, $from, $size);
             if ($drop === []) {
                 break;
             }
-            $candidate = PruneRounds::without($source, $drop);
+            $candidate = self::withoutBackslashes($source, $drop);
             $parsed = Compare::parseChunk($this->w, $candidate);
             $count = count($drop);
             if (self::matchesGroup($parsed->children(), $group)) {
                 $source = $candidate;
                 $this->w->parsed = $parsed;
                 $from = $drop[$count - 1] - $count + 1;
-                $pruned += $count;
                 $size = $count * 2;
             } else {
                 $from = $count > 1 ? $drop[0] : $drop[0] + 1;
@@ -96,16 +87,14 @@ trait PassesRules2
      * @param string $source
      * @param int $from
      * @param int $size
-     * @param array<int, true> $kept
-     * @param int $pruned The backslashes taken out before `from` since `kept` was set.
      *
      * @return list<int>
      */
-    private function prunableFrom(string $source, int $from, int $size, array $kept, int $pruned): array
+    private function prunableFrom(string $source, int $from, int $size): array
     {
         $found = [];
         for ($at = strpos($source, Atom::ESCAPE, $from); $at !== false; $at = strpos($source, Atom::ESCAPE, $at + 1)) {
-            if (!isset($kept[$at + $pruned]) && $this->prunable($source, $at)) {
+            if ($this->prunable($source, $at)) {
                 $found[] = $at;
                 if (count($found) === $size) {
                     break;
@@ -117,22 +106,19 @@ trait PassesRules2
     }
 
     /**
-     * The group source after the rounds of `PruneRounds`, or null where they do not apply.
-     *
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param string $source
+     * @param list<int> $drop Ascending offsets.
      */
-    private function pruneBatch(array $group, string $source): ?PrunedSource
+    private static function withoutBackslashes(string $source, array $drop): string
     {
-        $candidates = $this->prunableFrom($source, 0, PHP_INT_MAX, [], 0);
-        if (
-            count($candidates) < 2 || $this->w->exhausted()
-            || !self::matchesGroup(Compare::parseChunk($this->w, $source)->children(), $group)
-        ) {
-            return null;
+        $text = '';
+        $from = 0;
+        foreach ($drop as $at) {
+            $text .= substr($source, $from, $at - $from);
+            $from = $at + 1;
         }
 
-        return (new PruneRounds($this->w, $group, $source))->prune($candidates);
+        return $text . substr($source, $from);
     }
 
     private function prunable(string $source, int $at): bool

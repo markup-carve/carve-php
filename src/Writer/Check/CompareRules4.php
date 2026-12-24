@@ -635,9 +635,12 @@ trait CompareRules4
      */
     private function extentDiffers(Node $e, Node $a): bool
     {
+        if ($a->start === null || $a->end === null || $this->spellsLineBreak($e)) {
+            return false;
+        }
         $own = $this->spelling([$e]);
 
-        return $a->start !== null && $a->end !== null && !str_contains($own, "\n") && $a->end - $a->start !== strlen($own);
+        return !str_contains($own, "\n") && $a->end - $a->start !== strlen($own);
     }
 
     /**
