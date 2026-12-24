@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use League\CommonMark\Extension\CommonMark\Node\Block\ListItem;
 use League\CommonMark\Extension\TaskList\TaskListItemMarker;
+use League\CommonMark\Node\Block\AbstractBlock;
 use League\CommonMark\Node\Block\Paragraph;
 use League\CommonMark\Parser\Inline\InlineParserInterface;
 use League\CommonMark\Parser\Inline\InlineParserMatch;
@@ -27,13 +28,7 @@ final class TaskMarkerParser implements InlineParserInterface
     public function parse(InlineParserContext $context): bool
     {
         $paragraph = $context->getContainer();
-        $item = $paragraph->parent();
-        if (
-            $paragraph->hasChildren()
-            || !$paragraph instanceof Paragraph
-            || !$item instanceof ListItem
-            || $paragraph->previous() !== null
-        ) {
+        if ($paragraph->hasChildren() || !self::mayHold($paragraph)) {
             return false;
         }
         $cursor = $context->getCursor();
@@ -51,5 +46,21 @@ final class TaskMarkerParser implements InlineParserInterface
         $paragraph->appendChild(new TaskListItemMarker($context->getFullMatch() !== '[ ]'));
 
         return true;
+    }
+
+    /**
+     * Mark a box whose only content is the form feeds the inline engine stripped, so that `parse()` saw none.
+     */
+    public static function markBeforeFormFeeds(AbstractBlock $paragraph, string $box, string $tail): void
+    {
+        if (($box !== '[ ]' && $box !== '[x]') || strspn($tail, " \t") === 0 || !self::mayHold($paragraph)) {
+            return;
+        }
+        $paragraph->replaceChildren([new TaskListItemMarker($box !== '[ ]')]);
+    }
+
+    private static function mayHold(AbstractBlock $paragraph): bool
+    {
+        return $paragraph instanceof Paragraph && $paragraph->parent() instanceof ListItem && $paragraph->previous() === null;
     }
 }

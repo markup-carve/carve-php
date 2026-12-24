@@ -134,7 +134,7 @@ final class ImportFixturesTest extends TestCase
         }
         $mismatches = $this->mismatches($case, $from);
         $html5Only = in_array($case['id'], ['ticket-carve-7681', 'ticket-carve-7683'], true);
-        if (isset(ImportFixtureKnownFails::BY_FORMAT[$case['format']][$case['id']]) && (!$html5Only || !HtmlParser::html5())) {
+        if (ImportFixtureKnownFails::has($case['format'], $case['id']) && (!$html5Only || !HtmlParser::html5())) {
             $this->assertNotSame([], $mismatches, $case['id'] . ' passes now: remove its expected failure');
 
             return;
@@ -161,6 +161,9 @@ final class ImportFixturesTest extends TestCase
         $cases = self::cases();
         foreach ($manifest['formats'] as $format => $entry) {
             $known = array_keys(ImportFixtureKnownFails::BY_FORMAT[$format] ?? []);
+            if ($format === 'gfm') {
+                $known = [...$known, ...array_keys(ImportFixtureKnownFails::GFM_BELOW_COMMONMARK_2_11_2)];
+            }
             $this->assertSame([], array_diff($known, $entry['expectedFails']['php']), $format);
             $this->assertSame([], array_diff($known, array_keys($cases)), $format);
         }

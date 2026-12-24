@@ -225,6 +225,29 @@ final class GfmImportBatch6PortTest extends TestCase
         }
     }
 
+    // The same result with league/commonmark 2.11.1 and 2.11.2, which strips the form feeds (carve-php#7750).
+
+    public function testATrailingFormFeedIsKeptAfterEveryInline(): void
+    {
+        $this->assertSame("= a\f\n", $this->gfm("# a\f\n"));
+        $this->assertSame("= a\f\n", $this->gfm("a\f\n===\n"));
+        $this->assertSame("a  \f\f\n", $this->gfm("a  \f\f \n"));
+        $this->assertSame("/e/\f\n", $this->gfm("*e*\f\n"));
+        $this->assertSame("`c`\f\n", $this->gfm("`c`\f\n"));
+        $this->assertSame("[l](u)\f\n", $this->gfm("[l](u)\f\n"));
+        $this->assertSame("*[AB]: [l](u \"t\\\"\")\f\n", $this->gfm("*[AB]: [l](u \"t\\\"\")\f\n"));
+        $this->assertSame("|= a |\n| b\v |\n", $this->gfm("| a |\n|---|\n| b\v\f |\n"));
+        $this->assertSame("- [ ] a\f\n", $this->gfm("- [ ] a\f\n"));
+        $this->assertSame("a\f\n", Carve::importDocument("a\f\n", ...Opts::import(['from' => 'markdown']))->source);
+    }
+
+    public function testATaskBoxBeforeOnlyAFormFeedStaysATask(): void
+    {
+        $this->assertSame("- [ ] %%\n", $this->gfm("- [ ] \f\n"));
+        $this->assertSame("- [x] %%\n", $this->gfm("- [x] \f\n"));
+        $this->assertSame("- [ ]\f\n", $this->gfm("- [ ]\f\n"));
+    }
+
     private function gfm(string $input): string
     {
         return Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source;
