@@ -86,6 +86,10 @@ final class Notes
         bool $allPairs,
     ): void {
         if ($child->kind === NodeType::Text) {
+            if ($scan->waiting && strpbrk($child->value ?? '', Atom::OPEN . Atom::CLOSE) !== false) {
+                // A bracket behind the escaped caret can close the note, so the rounds decide.
+                $scan->reset();
+            }
             $scan->scan($child, $allPairs, $w->noteRounds ? $w->escapesOf($child) : []);
 
             return;
@@ -112,7 +116,7 @@ final class Notes
             $scan->caret = false;
 
             return;
-        } elseif (!$allPairs && $child->isBreak()) {
+        } elseif ((!$allPairs && $child->isBreak()) || ($allPairs && $scan->staysPending($w, $child))) {
             return;
         }
         $scan->reset();
