@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
@@ -12,6 +13,7 @@ use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Writer\Check\Escape;
 use MarkupCarve\Carve\Writer\Check\NestRounds;
 use MarkupCarve\Carve\Writer\Check\Node;
+use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
 use MarkupCarve\Carve\Writer\CollapsedReads;
@@ -42,6 +44,28 @@ final class NestedCollapsedReferencesTest extends TestCase
         self::assertSame('619993f2deeaad3a438fc51da190edce', md5($written->source));
         // One parse per surplus backslash of each round made these 225.
         self::assertLessThanOrEqual(64, $session->compare->positionedReads);
+    }
+
+    /**
+     * The parses that take out backslashes count against the budget, also after the pass that is kept.
+     */
+    public function testPruneThatSpendsTheBudgetRefusesTheGroup(): void
+    {
+        $document = ReadonlyTree::written(Carve::parse(str_repeat(self::LINE, 2), null, false));
+        $refusals = [];
+        foreach ([940, 1_200] as $limit) {
+            $writer = self::repaired($document, $limit);
+            $refusals[$limit] = [$writer->exhausted(), $writer->lossLog !== []];
+        }
+
+        self::assertSame([940 => [true, true], 1_200 => [false, false]], $refusals);
+    }
+
+    public function testPassThatIsNotKeptLeavesThePassMemoUsable(): void
+    {
+        $document = ReadonlyTree::written(new Document([new Heading([new Text('   y')], 2)], '3.0'));
+
+        self::assertSame(32, self::repaired($document, 1_000)->shared->rewritten);
     }
 
     public function testAnswersAreAskedOncePerForm(): void
@@ -126,6 +150,16 @@ final class NestedCollapsedReferencesTest extends TestCase
         self::assertTrue($trace->startsWithCaret($marked));
         self::assertFalse($trace->startsWithCaret($trace->bareText('a^', '/children/1')));
         self::assertFalse($trace->startsWithCaret(''));
+    }
+
+    private static function repaired(Node $document, int $limit): WriterState
+    {
+        $writer = new WriterState(new TreeSpell());
+        $writer->groupWriter = new TreeGroupWriter();
+        $writer->shared->limit = $limit;
+        $writer->passes()->repairGroup($document, $document->children(), true);
+
+        return $writer;
     }
 
     /**

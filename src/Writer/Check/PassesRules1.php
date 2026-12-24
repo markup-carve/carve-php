@@ -240,7 +240,7 @@ trait PassesRules1
             $this->pruneDue($group, $first);
         }
 
-        return true;
+        return !$this->w->exhausted();
     }
 
     /**
@@ -313,6 +313,8 @@ trait PassesRules1
     private function repairOnce(Node $document, array $group, bool $first, PassMemo $memo): void
     {
         $w = $this->w;
+        // Left set by a pass that was not kept; the memo compares it.
+        $w->pruneDue = false;
         $memo->memoPass($w, 'rounds', static fn (): bool => $w->passes()->repairRounds($document, $group, $first));
     }
 
@@ -327,7 +329,6 @@ trait PassesRules1
     {
         $this->w->shared->cappedRuns = [];
         $this->w->shared->contentKeys = [];
-        $this->w->pruneDue = false;
         $this->w->linkFallback = false;
         $this->w->sawLink = false;
         $reported = count($this->w->lossLog);
