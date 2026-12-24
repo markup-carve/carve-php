@@ -137,6 +137,23 @@ final class AltImages
     private ClosedLines $lines;
 
     /**
+     * Once the content is read in parts: the line starts of the current scan, and those of the last scan that reached
+     * the end of the content.
+     */
+    private ?OpenLines $starts = null;
+
+    private ?OpenLines $record = null;
+
+    /**
+     * The last `%%` settled behind that scan, and the last one the current scan cut a label at, or -1.
+     */
+    private int $settledSince = -1;
+
+    private int $cutTo = -1;
+
+    public bool $inParts = false;
+
+    /**
      * The last `%%` that `hidesBrackets()` looked behind, and what it found: many labels may be cut at the same one.
      *
      * @var array{int, bool}
@@ -171,7 +188,9 @@ final class AltImages
         $this->closing = false;
         $this->numbers = [];
         $this->cut = [];
+        $this->cutTo = -1;
         $this->lines = new ClosedLines();
+        $this->starts = $this->inParts ? new OpenLines() : null;
     }
 
     /**
@@ -188,6 +207,7 @@ final class AltImages
         $ahead->cut = [];
         $ahead->keptInFront = $this->lastKept();
         $ahead->lines = new ClosedLines();
+        $ahead->starts = null;
         $ahead->isAhead = true;
 
         return $ahead;
@@ -218,6 +238,46 @@ final class AltImages
     }
 
     /**
+     * A line starts at an offset outside every note and delimiter, inside that many open brackets and entries.
+     */
+    public function startLine(int $at, int $brackets, int $entries): void
+    {
+        if ($at > $this->cutTo) {
+            $this->starts?->start($at, $brackets, $entries);
+        }
+    }
+
+    /**
+     * The scan reached the end of the content, and its open notes are no question to later ones.
+     */
+    public function finishScan(int $peak): void
+    {
+        if ($this->starts === null || $this->texts !== null) {
+            return;
+        }
+        $this->starts->finish($peak);
+        $this->record = $this->starts;
+        $this->settledSince = -1;
+    }
+
+    /**
+     * Whether the last scan that reached the end tells what follows a line start.
+     */
+    public function knows(int $at): bool
+    {
+        return $this->record !== null && $this->record->has($at);
+    }
+
+    /**
+     * Whether the images that are open at such a line start, with room for that many more entries, never close.
+     */
+    public function staysOpen(int $at, int $room): bool
+    {
+        return $this->record !== null && $this->texts === null && $at > $this->settledSince && $at > $this->cutTo
+            && $this->record->staysOpen($at, $room);
+    }
+
+    /**
      * An image formed from its `!` to its closing bracket.
      */
     public function formImage(int $start, int $close): void
@@ -228,6 +288,12 @@ final class AltImages
         // One in the label behind the alt text is not covered.
         $last = array_key_last($this->numbers) ?? -1;
         $this->loose = $last > $close ? $last : -1;
+    }
+
+    public function readInParts(): void
+    {
+        $this->inParts = true;
+        $this->startPart();
     }
 
     /**
@@ -250,7 +316,7 @@ final class AltImages
     {
         foreach ($this->cut as $at => $_) {
             if ($at >= $end) {
-                $this->comments[$at] = true;
+                $this->comment($at);
             }
         }
         $this->startPart();
@@ -326,6 +392,7 @@ final class AltImages
     public function closeBracket(int $depth): void
     {
         $this->lines->close($depth);
+        $this->starts?->close($depth);
     }
 
     public function endLine(int $end, int $brackets, int $delimiters): void
@@ -340,6 +407,7 @@ final class AltImages
     {
         if (!$this->mayKeep($at)) {
             $this->forgetLinesAt($at);
+            $this->forgetStartsAt($at);
 
             return false;
         }
@@ -356,7 +424,9 @@ final class AltImages
         if ($this->mayKeep($at) || ($this->closing && $this->texts === null && !isset($this->comments[$at]))) {
             return true;
         }
+        $this->forgetStartsAt($at);
         $this->cut[$at] = true;
+        $this->cutTo = max($this->cutTo, $at);
         if (!isset($this->comments[$at])) {
             // The label may end on a later line.
             $this->lines->forget();
@@ -404,7 +474,7 @@ final class AltImages
         // a comment for good where no image is open, or none can close behind it.
         if ($this->settlesNext() && ($this->open === 0 || $at > $this->lastImageClose())) {
             if (!$this->isAhead) {
-                $this->comments[$at] = true;
+                $this->comment($at);
                 $this->passedComment = true;
             }
 
@@ -450,6 +520,16 @@ final class AltImages
     {
         if (!$this->lines->isEmpty() && !isset($this->comments[$at]) && $this->hidesBrackets($at)) {
             $this->lines->forget();
+        }
+    }
+
+    /**
+     * The `%%` at an offset is no text here, but may be behind another front that leaves an image open.
+     */
+    private function forgetStartsAt(int $at): void
+    {
+        if ($this->starts !== null && !isset($this->comments[$at])) {
+            $this->starts = new OpenLines();
         }
     }
 
@@ -636,7 +716,13 @@ final class AltImages
 
     private function settleAt(int $at): void
     {
-        $this->comments[$at] = true;
+        $this->comment($at);
         $this->settledTo = max($this->settledTo, $at);
+    }
+
+    private function comment(int $at): void
+    {
+        $this->comments[$at] = true;
+        $this->settledSince = max($this->settledSince, $at);
     }
 }
