@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Placement;
+use MarkupCarve\Carve\Writer\ClaimedDivSpelling;
 use MarkupCarve\Carve\Writer\ExtensionSource;
 use function array_slice;
 use function count;
@@ -552,7 +553,7 @@ final class Extensions
         if (is_array($title)) {
             $core->f['title'] = $title;
         }
-        $classes = ExtensionSource::spelledClasses($div->attrs()->classes ?? [], is_array($title) || isset($div->f['groupLabel']));
+        $classes = (new ClaimedDivSpelling())->classes($div->attrs()->classes ?? [], is_array($title) || isset($div->f['groupLabel']));
         if ($classes !== []) {
             $core->f['attrs'] = new Attrs();
             $core->f['attrs']->classes = $classes;

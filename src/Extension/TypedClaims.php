@@ -50,6 +50,7 @@ use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Resolve\TypedPlainText;
+use MarkupCarve\Carve\Writer\ClaimedDivSpelling;
 use MarkupCarve\Carve\Writer\ExtensionSource;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
@@ -676,7 +677,7 @@ final class TypedClaims
      */
     private function writtenBody(Div $div, ?array $title): string
     {
-        $classes = ExtensionSource::spelledClasses($div->attributes()->classes ?? [], $title !== null || $div->groupLabel !== null);
+        $classes = (new ClaimedDivSpelling())->classes($div->attributes()->classes ?? [], $title !== null || $div->groupLabel !== null);
         $written = $this->written([
             new Div($div->children, title: $title, attrs: $classes === [] ? null : new Attributes(classes: $classes)),
         ]);
