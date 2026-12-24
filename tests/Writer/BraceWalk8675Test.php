@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\ReadonlyTree;
+use MarkupCarve\Carve\Writer\Check\BraceStream;
 use MarkupCarve\Carve\Writer\Check\Escape;
 use MarkupCarve\Carve\Writer\Check\NestRounds;
 use MarkupCarve\Carve\Writer\Check\Node;
@@ -67,23 +68,47 @@ final class BraceWalk8675Test extends TestCase
         self::assertLessThanOrEqual($reads[0] + 8, $reads[1]);
     }
 
-    public function testEachBraceBelongsToTheNearestWalkBehindIt(): void
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function neighbors(): iterable
     {
-        [$state, $texts] = self::texts(['{a {bc {', 'x', '{ {d {', '{e {f {g']);
-        $rounds = new NestRounds($state, $texts);
-        self::place($state, $rounds, [new Escape($texts[2], 5), new Escape($texts[3], 6)]);
-        self::place($state, $rounds, [new Escape($texts[2], 2), new Escape($texts[3], 3)]);
-        self::assertSame([], $rounds->next());
-        self::place($state, $rounds, [new Escape($texts[2], 0), new Escape($texts[3], 0)]);
+        yield 'a brace that opens nothing' => [
+            '<p>x <mark>{=x {test ' . str_repeat('{=x ', 8) . 'a</mark></p>',
+            'x {=\{=x {test ' . str_repeat('\{=x ', 8) . "a=}\n",
+        ];
 
-        $places = array_map(
-            static fn (array $escapes): array => array_map(
-                static fn (Escape $escape): array => [array_search($escape->node, $texts, true), $escape->at],
-                $escapes,
-            ),
-            $rounds->next(),
-        );
-        self::assertSame([[[0, 7]], [[0, 3]], [[0, 0]]], $places);
+        yield 'text between two nodes' => [
+            '<blockquote>' . self::mark(10) . '<p>foo {=x</p>' . self::mark(7) . '</blockquote>',
+            '> {=' . str_repeat('\{=x ', 10) . "a=}\n>\n> foo {=x\n>\n> {=" . str_repeat('\{=x ', 7) . "a=}\n",
+        ];
+
+        yield 'a node that forms before its first brace' => [
+            '<blockquote><p><mark>{test ' . str_repeat('{=x ', 6) . 'a</mark></p>' . self::mark(14) . '</blockquote>',
+            '> {={test ' . str_repeat('\{=x ', 6) . "a=}\n>\n> {=" . str_repeat('\{=x ', 14) . "a=}\n",
+        ];
+    }
+
+    /**
+     * The rounds never ask for these braces, so a jump over the rounds leaves them bare too.
+     */
+    #[DataProvider('neighbors')]
+    public function testAJumpLeavesOtherBracesBare(string $html, string $source): void
+    {
+        self::assertSame($source, Carve::importDocument($html, ...Opts::import(['from' => 'html']))->source);
+    }
+
+    public function testAWalkEndsWithItsShortestStream(): void
+    {
+        [$state, $texts] = self::texts([str_repeat('{', 9), str_repeat('{', 6)]);
+        $rounds = new NestRounds($state, $texts);
+        foreach ([[8, 5], [7, 4], [6, 3]] as $places) {
+            self::assertSame([], $rounds->next());
+            self::place($state, $rounds, $texts, $places);
+        }
+
+        $foreseen = array_map(static fn (array $escapes): array => array_column($escapes, 'at'), $rounds->next());
+        self::assertSame([[5, 2], [4, 1], [3, 0]], $foreseen);
     }
 
     public function testAWalkThatDidNotHoldWaitsLonger(): void
@@ -93,7 +118,7 @@ final class BraceWalk8675Test extends TestCase
             $rounds = new NestRounds($state, $texts);
             $foreseen = [];
             foreach ([31, 28, 27, 24, 23, 20, 19] as $at) {
-                self::place($state, $rounds, [new Escape($texts[0], $at)]);
+                self::place($state, $rounds, $texts, [$at]);
                 $next = $rounds->next();
                 if ($next !== []) {
                     $foreseen[] = [$at, count($next)];
@@ -104,6 +129,11 @@ final class BraceWalk8675Test extends TestCase
             }
             self::assertSame($held ? [[27, 13], [23, 11], [19, 9]] : [[27, 13], [19, 9]], $foreseen);
         }
+    }
+
+    private static function mark(int $braces): string
+    {
+        return '<p><mark>' . str_repeat('{=x ', $braces) . 'a</mark></p>';
     }
 
     private static function item(string $shape, int $i): string
@@ -127,14 +157,23 @@ final class BraceWalk8675Test extends TestCase
     }
 
     /**
+     * Places one brace of each text, as a round that records their streams does.
+     *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $state
      * @param \MarkupCarve\Carve\Writer\Check\NestRounds $rounds
-     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $texts
+     * @param list<int> $places
      */
-    private static function place(WriterState $state, NestRounds $rounds, array $escapes): void
+    private static function place(WriterState $state, NestRounds $rounds, array $texts, array $places): void
     {
+        $escapes = [];
+        $streams = [];
+        foreach ($places as $index => $at) {
+            $escapes[] = $escape = new Escape($texts[$index], $at);
+            $streams[spl_object_id($escape)] = new BraceStream($texts[$index], [$texts[$index]], null);
+        }
         $state->roundState()->addEscapes($escapes);
-        $rounds->add($escapes, true);
+        $rounds->add($escapes, true, $streams);
     }
 
     /**

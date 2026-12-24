@@ -4,72 +4,83 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
-use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
-
 /**
- * C2-W-125 row one: a round of the kind rescue asks for the last bare `{` in the content of a missing node, whatever
- * follows that brace, so the rounds walk back over the braces of its texts (carve#8675).
+ * carve#8675: the rounds of a kind rescue (C2-W-088) that walk back over the braces of missing nodes, one brace of each
+ * node per round, and the rounds that continue them.
  *
  * @internal
  */
 final class BraceWalk
 {
     /**
-     * @var int The rounds in a row that each continue the one before, from which on the walk is foreseen.
+     * @var int The rounds that must continue the one before them until the walk is foreseen.
      */
     private const FOLLOWED = 2;
 
     /**
-     * @var list<\MarkupCarve\Carve\Writer\Check\Escape>
+     * @var array<int, \MarkupCarve\Carve\Writer\Check\BraceStream> The streams of the last round by the id of their node.
      */
-    private array $last = [];
+    private array $streams = [];
 
     private int $followed = 0;
 
     private int $needed = self::FOLLOWED;
 
-    public function __construct(private readonly WriterState $w)
-    {
-    }
-
     /**
-     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $escapes The escapes a round placed; empty ends the walk.
-     * @param \MarkupCarve\Carve\Writer\Check\ChainProgression $order
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $escapes The escapes the round placed.
+     * @param array<int, \MarkupCarve\Carve\Writer\Check\BraceStream> $recorded The streams its comparison found.
      */
-    public function add(array $escapes, ChainProgression $order): void
+    public function add(array $escapes, array $recorded): void
     {
-        $this->followed = $this->follows($escapes, $order) ? $this->followed + 1 : 0;
-        $this->last = $escapes;
+        $streams = [];
+        $follows = $escapes !== [];
+        foreach ($escapes as $escape) {
+            $stream = $recorded[spl_object_id($escape)] ?? null;
+            if ($stream === null) {
+                $streams = [];
+                $follows = false;
+
+                break;
+            }
+            $id = spl_object_id($stream->owner);
+            $follows = $follows && isset($this->streams[$id]) && $stream->continues($this->streams[$id]);
+            $streams[$id] = $stream;
+        }
+        $this->followed = $follows ? $this->followed + 1 : 0;
+        $this->streams = $streams;
     }
 
     /**
-     * The coming rounds. A brace belongs to the nearest stream behind it, so no two streams share one. The next call
-     * waits twice as long unless `held` is called.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\ChainProgression $order
+     * The coming rounds up to the end of the shortest stream: past it no parse would confirm the last braces of that
+     * stream. The next call waits for twice as many rounds unless `held` is called.
      *
      * @return list<list<\MarkupCarve\Carve\Writer\Check\Escape>>
      */
-    public function next(ChainProgression $order): array
+    public function next(Compare $compare): array
     {
         if ($this->followed < $this->needed) {
             return [];
         }
-        $this->followed = 0;
-        $this->needed *= 2;
-        $starts = self::keys($this->last);
         $rounds = [];
-        foreach ($this->last as $start) {
+        $end = PHP_INT_MAX;
+        foreach ($this->streams as $stream) {
             $at = 0;
-            foreach ($this->before($start, $order, $starts) as $brace) {
-                if (isset($starts[self::key($brace)])) {
+            foreach ($stream->braces($compare) as $brace) {
+                if ($at === $end) {
                     break;
                 }
                 $rounds[$at++][] = $brace;
             }
+            $end = $at;
         }
+        $rounds = array_slice($rounds, 0, $end);
+        if (count($rounds) < 2) {
+            return [];
+        }
+        $this->followed = 0;
+        $this->needed *= 2;
 
-        return array_values($rounds);
+        return $rounds;
     }
 
     /**
@@ -78,86 +89,5 @@ final class BraceWalk
     public function held(): void
     {
         $this->needed = self::FOLLOWED;
-    }
-
-    /**
-     * Whether each of `escapes` is the brace that stood bare directly before one of the last round.
-     *
-     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
-     * @param \MarkupCarve\Carve\Writer\Check\ChainProgression $order
-     */
-    private function follows(array $escapes, ChainProgression $order): bool
-    {
-        if ($escapes === [] || $this->last === []) {
-            return false;
-        }
-        foreach ($escapes as $escape) {
-            if (($escape->node->value[$escape->at] ?? '') !== Marks::LBRACE) {
-                return false;
-            }
-        }
-        $asked = self::keys($escapes);
-        foreach ($this->last as $earlier) {
-            foreach ($this->before($earlier, $order, $asked) as $brace) {
-                unset($asked[self::key($brace)]);
-
-                break;
-            }
-        }
-
-        return $asked === [];
-    }
-
-    /**
-     * The braces before `$from` in text order, the nearest first, that are bare or among `$also`.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\Escape $from
-     * @param \MarkupCarve\Carve\Writer\Check\ChainProgression $order
-     * @param array<string, true> $also
-     *
-     * @return iterable<\MarkupCarve\Carve\Writer\Check\Escape>
-     */
-    private function before(Escape $from, ChainProgression $order, array $also): iterable
-    {
-        $end = $from->at;
-        for ($index = $order->index[spl_object_id($from->node)] ?? -1; $index >= 0; $index--) {
-            $node = $order->texts[$index];
-            for ($at = self::braceBefore($node, $end); $at !== null; $at = self::braceBefore($node, $at)) {
-                $brace = new Escape($node, $at);
-                if (!$this->w->hasEscape($node, $at) || isset($also[self::key($brace)])) {
-                    yield $brace;
-                }
-            }
-            $end = null;
-        }
-    }
-
-    /**
-     * The last `{` before byte `$end` of the text, or of the whole text.
-     */
-    private static function braceBefore(Node $text, ?int $end): ?int
-    {
-        $value = $text->value ?? '';
-        if ($end === 0) {
-            return null;
-        }
-        $at = strrpos($value, Marks::LBRACE, $end === null ? 0 : $end - 1 - strlen($value));
-
-        return $at === false ? null : $at;
-    }
-
-    /**
-     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
-     *
-     * @return array<string, true>
-     */
-    private static function keys(array $escapes): array
-    {
-        return array_fill_keys(array_map(self::key(...), $escapes), true);
-    }
-
-    private static function key(Escape $escape): string
-    {
-        return spl_object_id($escape->node) . ':' . $escape->at;
     }
 }

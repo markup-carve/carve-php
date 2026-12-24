@@ -278,6 +278,11 @@ final class Check
     public bool $rescueRound = false;
 
     /**
+     * @var array<int, \MarkupCarve\Carve\Writer\Check\BraceStream> The streams of the row-one escapes, by the object id of the escape.
+     */
+    public array $braceStreams = [];
+
+    /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape> Escapes C2-W-125 rows one and five place in the bare
      *   round (carve#7900): a construct reported there keeps its kind.
      */

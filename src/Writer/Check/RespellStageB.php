@@ -361,14 +361,18 @@ trait RespellStageB
         if (!isset(Compare::CLOSING_MARKS[$root->type])) {
             return false;
         }
-        foreach (array_reverse($this->textsIn($root->children())) as $text) {
+        $texts = array_reverse($this->textsIn($root->children()));
+        if ($this->c->rescueRound) {
+            return $this->c->compare()->escapeStream(new BraceStream($root, $texts, null));
+        }
+        foreach ($texts as $text) {
             $value = $text->value ?? '';
             for (
                 $at = strrpos($value, Marks::LBRACE);
                 $at !== false;
                 $at = $at > 0 ? strrpos(substr($value, 0, $at), Marks::LBRACE) : false
             ) {
-                if (($this->c->rescueRound || $this->braceOpens($value, $at)) && $this->c->compare()->escapeAt($text, $at)) {
+                if ($this->braceOpens($value, $at) && $this->c->compare()->escapeAt($text, $at)) {
                     return $this->bareRow();
                 }
             }

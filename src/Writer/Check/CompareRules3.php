@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Writer\Check;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
-use MarkupCarve\Carve\Generated\WriterTables;
 
 /**
  * @internal
@@ -545,20 +544,8 @@ trait CompareRules3
         if ($text === null) {
             return false;
         }
-        $value = $text->value ?? '';
-        $closer = self::CLOSING_MARKS[$owner->type] ?? '';
-        for ($at = strrpos($value, Marks::LBRACE); $at !== false;) {
-            $next = $at + 1 < strlen($value) ? $value[$at + 1] : $closer;
-            if ($next !== '' && isset(WriterTables::BRACED_NODES[$next]) && !$this->isEscaped($text, $at)) {
-                return $this->escapeAt($text, $at);
-            }
-            if ($at === 0) {
-                break;
-            }
-            $at = strrpos(substr($value, 0, $at), Marks::LBRACE);
-        }
 
-        return false;
+        return $this->escapeStream(new BraceStream($owner, [$text], self::CLOSING_MARKS[$owner->type] ?? ''));
     }
 
     /**

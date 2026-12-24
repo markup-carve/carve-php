@@ -631,7 +631,7 @@ trait PassesStageBRescue
         foreach ($forms as $node) {
             $this->w->roundState()->setForm($node);
         }
-        $nest?->add($escapes, $forms === [] && $failed->retracted === []);
+        $nest?->add($escapes, $forms === [] && $failed->retracted === [], $failed->braceStreams);
 
         return $escapes !== [] || $forms !== [];
     }

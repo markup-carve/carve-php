@@ -32,7 +32,7 @@ final class NestRounds
      */
     public function __construct(private readonly WriterState $w, private readonly array $group)
     {
-        $this->braces = new BraceWalk($w);
+        $this->braces = new BraceWalk();
     }
 
     /**
@@ -40,10 +40,11 @@ final class NestRounds
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
      * @param bool $pure
+     * @param array<int, \MarkupCarve\Carve\Writer\Check\BraceStream> $streams The brace streams of the escapes by object id.
      */
-    public function add(array $escapes, bool $pure): void
+    public function add(array $escapes, bool $pure, array $streams = []): void
     {
-        $this->braces->add($pure ? $escapes : [], $this->order());
+        $this->braces->add($pure ? $escapes : [], $streams);
         if (!$pure || ($this->trail !== [] && count($this->trail[0]) !== count($escapes))) {
             $this->trail = [];
         }
@@ -60,7 +61,7 @@ final class NestRounds
      */
     public function next(): array
     {
-        $walk = $this->braces->next($this->order());
+        $walk = $this->braces->next(new Compare(new Check($this->w)));
         if ($walk !== []) {
             $this->trail = [];
 
@@ -70,8 +71,8 @@ final class NestRounds
         if ($size === 0 || count($this->trail) < self::READ_ROUNDS) {
             return [];
         }
-        $order = $this->order();
-        $index = $order->index;
+        $this->order ??= ChainProgression::textOrder(null, $this->group);
+        $index = $this->order->index;
         $steps = [];
         foreach ($this->trail as $round) {
             usort($round, static fn (Escape $a, Escape $b): int => [$index[spl_object_id($a->node)] ?? -1, $a->at]
@@ -79,7 +80,7 @@ final class NestRounds
             array_push($steps, ...$round);
         }
         $this->trail = [];
-        $next = array_chunk(ChainProgression::progression($this->w, $order, $steps) ?? [], $size);
+        $next = array_chunk(ChainProgression::progression($this->w, $this->order, $steps) ?? [], $size);
         if ($next !== [] && count($next[count($next) - 1]) < $size) {
             array_pop($next);
         }
@@ -93,10 +94,5 @@ final class NestRounds
     public function held(): void
     {
         $this->braces->held();
-    }
-
-    private function order(): ChainProgression
-    {
-        return $this->order ??= ChainProgression::textOrder(null, $this->group);
     }
 }
