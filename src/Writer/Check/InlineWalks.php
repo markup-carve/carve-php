@@ -62,18 +62,23 @@ final class InlineWalks
     }
 
     /**
-     * Whether the rounds move forward over a list. Each child there has its own repair, so nothing foresees the rounds
-     * from their distance alone.
+     * The rounds foreseen by distance that can be trusted. Each child of a list has its own repair, so where the rounds
+     * walk over one, `InlineTrack::alike` cuts them.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $steps The rounds they continue.
+     * @param list<list<\MarkupCarve\Carve\Writer\Check\Escape>> $rounds
+     *
+     * @return list<list<\MarkupCarve\Carve\Writer\Check\Escape>>
      */
-    public function movesForward(): bool
+    public function alike(array $steps, array $rounds): array
     {
         foreach ($this->tracks as $track) {
             if ($track->walks) {
-                return true;
+                $rounds = $track->alike($steps, $rounds);
             }
         }
 
-        return false;
+        return $rounds;
     }
 
     /**

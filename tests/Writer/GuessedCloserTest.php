@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Writer\TextWriteContext;
+use MarkupCarve\Carve\Writer\WriteSession;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -33,5 +35,28 @@ final class GuessedCloserTest extends TestCase
         $source = strtr(rtrim($items), ['b' => '{*\\*}*}', 'z' => '{*\\*} z*}', 'i' => '/*}/', '-' => ' é ']);
 
         self::assertSame($source . "\n", Carve::importDocument("<p>{$html}</p>", ...Opts::import(['from' => 'html']))->source);
+    }
+
+    /**
+     * The bare closer at the end keeps the windows from jumping, so the rounds before it need the distance.
+     */
+    public function testABareCloserAtTheEndDoesNotCostAParsePerItem(): void
+    {
+        $few = self::reads(30);
+
+        self::assertLessThanOrEqual(25, $few);
+        self::assertLessThanOrEqual($few + 6, self::reads(90));
+    }
+
+    /**
+     * @return int The parses of the whole group.
+     */
+    private static function reads(int $count): int
+    {
+        $html = '<p>' . str_repeat('<b>y *}</b> ', $count) . '<sub>y *}</sub></p>';
+        $session = new WriteSession(new TextWriteContext());
+        $session->writeWithDiagnostics(Carve::importDocument($html, ...Opts::import(['from' => 'html']))->tree, readsSupplied: false);
+
+        return $session->compare->positionedReads - $session->compare->windowReads;
     }
 }

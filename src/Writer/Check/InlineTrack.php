@@ -123,4 +123,29 @@ final class InlineTrack
 
         return false;
     }
+
+    /**
+     * The first of these rounds that ask only for kinds `$steps`, the rounds before them, asked for.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $steps
+     * @param list<list<\MarkupCarve\Carve\Writer\Check\Escape>> $rounds
+     *
+     * @return list<list<\MarkupCarve\Carve\Writer\Check\Escape>>
+     */
+    public function alike(array $steps, array $rounds): array
+    {
+        $kinds = [];
+        foreach ($steps as $escape) {
+            $kinds[$this->list->kindOf($escape->node, $escape->at)] = true;
+        }
+        foreach ($rounds as $at => $round) {
+            foreach ($round as $escape) {
+                if (!isset($kinds[$this->list->kindOf($escape->node, $escape->at)])) {
+                    return array_slice($rounds, 0, $at);
+                }
+            }
+        }
+
+        return $rounds;
+    }
 }
