@@ -520,6 +520,7 @@ trait BlocksRules5
                     }
                 }
                 $text = $this->endContent($text, $inlines, $c);
+                $this->loseEnd($inlines, $path . '/children/' . $at);
                 if ($this->w->takeSmartRun()) {
                     SmartReadBack::leafReadBack($this->w, $inlines, $text, $path . '/children/' . $at, 'line');
                 }
