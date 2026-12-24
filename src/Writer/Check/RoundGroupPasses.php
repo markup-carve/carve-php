@@ -22,6 +22,23 @@ use MarkupCarve\Carve\Writer\ReadbackScope;
 final class RoundGroupPasses
 {
     /**
+     * @var int The longest bare form, in bytes, of a group whose pass is kept.
+     */
+    private const MAX_GROUP_BYTES = 65_536;
+
+    /**
+     * @var int What the kept passes may hold together, in bytes; further groups are passed again.
+     */
+    private const MAX_BYTES = 4_194_304;
+
+    /**
+     * @var int What a line takes besides its bytes.
+     */
+    private const LINE_BYTES = 48;
+
+    private int $bytes = 0;
+
+    /**
      * @var array<string, \MarkupCarve\Carve\Writer\Check\GroupPassRecord>
      */
     private array $records = [];
@@ -43,6 +60,7 @@ final class RoundGroupPasses
     {
         if ($this->scope != $scope) {
             $this->records = [];
+            $this->bytes = 0;
             $this->scope = $scope;
         }
 
@@ -50,7 +68,7 @@ final class RoundGroupPasses
     }
 
     /**
-     * The key of a group's pass, or null where equal keys do not prove equal passes.
+     * The key of a group's pass, or null where it is not kept or equal keys do not prove equal passes.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first Whether the group is written first.
@@ -59,7 +77,7 @@ final class RoundGroupPasses
      */
     public function key(array $group, bool $first, int $index, string $bare): ?string
     {
-        if (!$this->wholeTexts($group)) {
+        if (strlen($bare) > self::MAX_GROUP_BYTES || !$this->wholeTexts($group)) {
             return null;
         }
         $key = ($first ? 'f' : 'n') . ($index === 0 ? '0' : '1') . hash('xxh128', $bare);
@@ -96,6 +114,11 @@ final class RoundGroupPasses
         ) {
             return;
         }
+        $bytes = strlen($key) + count($w->lines) * self::LINE_BYTES + array_sum(array_map(strlen(...), $w->lines));
+        if ($this->bytes + $bytes > self::MAX_BYTES) {
+            return;
+        }
+        $this->bytes += $bytes;
         $this->records[$key] = new GroupPassRecord(
             $w->lines,
             $w->blankFirst,
