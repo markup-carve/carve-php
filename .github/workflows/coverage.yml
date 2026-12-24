@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   # A change of the measuring itself is tried on its pull request, without an upload.
   pull_request:
-    paths: ['.github/workflows/coverage.yml', 'scripts/ci-test-shard.php']
+    paths: ['.github/workflows/coverage.yml', 'scripts/ci-test-shard.php', 'scripts/ci-coverage-unrun.php']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
@@ -41,6 +41,8 @@ jobs:
             test -s "coverage-$shard.xml" || { echo "No coverage report of shard $shard"; failed=1; }
           done
           exit "$failed"
+      - name: Drop guessed misses
+        run: php scripts/ci-coverage-unrun.php coverage-*.xml
       - name: Upload to Codecov
         if: github.event_name != 'pull_request'
         uses: codecov/codecov-action@v7
