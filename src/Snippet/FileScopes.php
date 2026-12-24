@@ -30,6 +30,15 @@ final class FileScopes
      */
     private ?array $around = null;
 
+    /**
+     * The nodes still to walk, each with the include it stands in.
+     *
+     * @var array<int, array{\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Node|null}>
+     */
+    private array $pending = [];
+
+    private ?Node $file = null;
+
     public function __construct(private readonly Node $doc)
     {
     }
@@ -74,22 +83,35 @@ final class FileScopes
     private function includes(): array
     {
         $around = [];
-        $pending = [[$this->doc, null]];
-        while ($pending !== []) {
-            [$node, $file] = array_pop($pending);
-            if ($node->kind === NodeType::IncludeNode) {
-                if ($file !== null) {
-                    $around[spl_object_id($node)] = $file;
-                }
-                $file = $node;
+        $this->queue([$this->doc]);
+        while (($next = $this->next()) !== null) {
+            [$node, $file] = $next;
+            $isInclude = $node->kind === NodeType::IncludeNode;
+            if ($isInclude && $file !== null) {
+                $around[spl_object_id($node)] = $file;
             }
-            Expander::eachList($node, static function (array $nodes) use (&$pending, $file): void {
-                foreach ($nodes as $child) {
-                    $pending[] = [$child, $file];
-                }
-            });
+            $this->file = $isInclude ? $node : $file;
+            Expander::eachList($node, $this->queue(...));
         }
 
         return $around;
+    }
+
+    /**
+     * @return array{\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Node|null}|null
+     */
+    private function next(): ?array
+    {
+        return array_pop($this->pending);
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Node> $nodes
+     */
+    private function queue(array $nodes): void
+    {
+        foreach ($nodes as $child) {
+            $this->pending[] = [$child, $this->file];
+        }
     }
 }
