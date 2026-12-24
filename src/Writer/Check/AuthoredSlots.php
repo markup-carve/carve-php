@@ -209,7 +209,19 @@ final class AuthoredSlots
     {
         return $content !== '' && strlen($raw) < strlen($written)
             && str_ends_with($raw, $content) && str_ends_with($written, $content)
-            && ltrim($raw, " \t") === ltrim($written, " \t");
+            && (ltrim($raw, " \t") === ltrim($written, " \t") || $this->leavesOutQuotes($raw, $written, $content));
+    }
+
+    /**
+     * C2-B-024: whether fewer quote marks stand before the content on the lazy line than on the written one, with
+     * nothing but marks and blanks before it on either.
+     */
+    private function leavesOutQuotes(string $raw, string $written, string $content): bool
+    {
+        $before = substr($raw, 0, -strlen($content));
+        $prefix = substr($written, 0, -strlen($content));
+
+        return trim($before . $prefix, "> \t") === '' && substr_count($before, '>') < substr_count($prefix, '>');
     }
 
     /**
