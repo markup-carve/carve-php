@@ -80,16 +80,14 @@ final class Adapters
         if ($adapter === Adapter::Word) {
             $paste = new WordPaste();
             // Read first: the note pass can take the paragraph that marks the clipboard.
-            $clipboard = $paste->isClipboard($root);
+            $cleanup = new PageBreakCleanup($rawHtml, $paste, $paste->isClipboard($root));
             (new self($root))->notePass();
-            (new PageBreaks($root, $paste->isItem(...)))->apply();
-            if ($clipboard) {
-                $paste->apply($root, $rawHtml);
-            }
+            (new PageBreaks($root, $cleanup))->apply();
+            $cleanup->apply($root);
         } elseif ($adapter === Adapter::GoogleDocs) {
             (new self($root))->notePass();
             (new GoogleDocsPaste())->apply($root);
-            (new PageBreaks($root, static fn (HtmlNode $node): bool => false))->apply();
+            (new PageBreaks($root, new PageBreakCleanup($rawHtml)))->apply();
         }
     }
 

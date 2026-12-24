@@ -4,53 +4,40 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use Closure;
 use WeakMap;
 
 /**
- * C2-H-186: the elements an import reads as a snippet use where they stand. Of two with one ordinal, that is the first in
- * the document.
+ * C2-H-186: the elements whose carrier the import reads as a snippet use.
+ *
+ * Of carriers with one ordinal only the first the reader comes to is a use, and only the reader knows which it reaches,
+ * so a copy of the tree is then imported.
  *
  * @internal
  */
 final class SnippetUses
 {
     /**
-     * Block elements that hold inline content.
-     *
-     * @var array<string>
-     */
-    private const INLINE_SLOTS = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'dt', 'summary', 'legend'];
-
-    /**
      * @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, true>
      */
     private WeakMap $uses;
 
     /**
-     * @param \MarkupCarve\Carve\Import\HtmlNode $root
-     * @param \Closure(\MarkupCarve\Carve\Import\HtmlNode): bool $leaves Names the paragraphs that a later pass turns into
-     *     something else.
+     * The node each copy stands for.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, \MarkupCarve\Carve\Import\HtmlNode>
      */
-    public function __construct(HtmlNode $root, private readonly Closure $leaves)
+    private WeakMap $originals;
+
+    /**
+     * @param \MarkupCarve\Carve\Import\HtmlNode $root
+     * @param \MarkupCarve\Carve\Import\PageBreakCleanup $cleanup
+     */
+    public function __construct(HtmlNode $root, private readonly PageBreakCleanup $cleanup)
     {
         $this->uses = new WeakMap();
-        $ordinals = [];
-        $pending = [[$root, false]];
-        while ($pending !== []) {
-            [$node, $inline] = array_pop($pending);
-            $ordinal = $this->ordinal($node);
-            if ($ordinal !== null && !isset($ordinals[$ordinal])) {
-                $ordinals[$ordinal] = true;
-                $this->uses[$node] = true;
-            } elseif (!$this->readsNoElements($node, $inline)) {
-                $inline = $inline || $this->holdsInline($node);
-                foreach (array_reverse($node->content ?? $node->children) as $child) {
-                    if ($child->isElement()) {
-                        $pending[] = [$child, $inline];
-                    }
-                }
-            }
+        $this->originals = new WeakMap();
+        if ($this->collect($root)) {
+            $this->uses = $this->accepted($root);
         }
     }
 
@@ -60,8 +47,27 @@ final class SnippetUses
     }
 
     /**
-     * The ordinal of a carrier whose mode is read on this element.
+     * Collects the carriers whose mode is read on their element, and tells whether two have one ordinal.
      */
+    private function collect(HtmlNode $root): bool
+    {
+        $repeats = false;
+        $ordinals = [];
+        $pending = [$root];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            array_push($pending, ...$node->children, ...$node->content ?? []);
+            $ordinal = $this->ordinal($node);
+            if ($ordinal !== null) {
+                $repeats = $repeats || isset($ordinals[$ordinal]);
+                $ordinals[$ordinal] = true;
+                $this->uses[$node] = true;
+            }
+        }
+
+        return $repeats;
+    }
+
     private function ordinal(HtmlNode $node): ?string
     {
         $value = $node->attr('data-carve-snippet');
@@ -69,29 +75,66 @@ final class SnippetUses
             return null;
         }
         $carrier = new SnippetCarrier($value);
-        $isRead = $node->name === 'p'
-            ? $carrier->mode === 'block' && !($this->leaves)($node)
+        $fits = $node->name === 'p'
+            ? $carrier->mode === 'block' && !$this->cleanup->takes($node)
             : $carrier->mode === 'inline' && !Elements::isBlock($node);
 
-        return $isRead ? $carrier->ordinal : null;
+        return $fits ? $carrier->ordinal : null;
     }
 
     /**
-     * Whether the content of an element is read as text, kept as raw HTML or dropped; in inline content a `<pre>` is a
-     * span (C2-M-014).
+     * The nodes whose carrier an import of the tree accepts.
+     *
+     * @return \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, true>
      */
-    private function readsNoElements(HtmlNode $node, bool $inline): bool
+    private function accepted(HtmlNode $root): WeakMap
     {
-        if (!$node->isElement()) {
-            return false;
+        $copy = $this->copy($root);
+        $this->cleanup->apply($copy);
+        $context = new ImportContext($this->cleanup->rawHtml, [], CopyBudget::for('', null));
+        /** @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, true> $accepted */
+        $accepted = new WeakMap();
+        $context->onSnippetUse = function (HtmlNode $node) use ($accepted): void {
+            $original = $this->originals[$node] ?? null;
+            if ($original !== null) {
+                $accepted[$original] = true;
+            }
+        };
+        Notes::collect($copy->children, $context);
+        Templates::collect($copy->children, $context);
+        if ($copy->children !== []) {
+            (new BlockReader(new InlineReader($context)))->flow($copy->children, $copy, true);
         }
 
-        return ($node->name === 'pre' && !$inline) || $node->name === 'code' || $node->name === 'math'
-            || in_array(Elements::treatment($node), ['raw', 'drop'], true);
+        return $accepted;
     }
 
-    private function holdsInline(HtmlNode $node): bool
+    private function copy(HtmlNode $node): HtmlNode
     {
-        return $node->isElement() && (!Elements::isBlock($node) || in_array($node->name, self::INLINE_SLOTS, true));
+        $copy = clone $node;
+        $copy->parent = null;
+        $this->originals[$copy] = $node;
+        $copy->children = $this->copies($node->children, $copy);
+        $copy->content = $node->content === null ? null : $this->copies($node->content, $copy);
+
+        return $copy;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param \MarkupCarve\Carve\Import\HtmlNode $parent
+     *
+     * @return array<\MarkupCarve\Carve\Import\HtmlNode>
+     */
+    private function copies(array $nodes, HtmlNode $parent): array
+    {
+        $copies = [];
+        foreach ($nodes as $node) {
+            $copy = $this->copy($node);
+            $copy->parent = $node->parent === null ? null : $parent;
+            $copies[] = $copy;
+        }
+
+        return $copies;
     }
 }

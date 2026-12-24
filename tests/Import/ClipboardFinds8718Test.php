@@ -21,6 +21,8 @@ final class ClipboardFinds8718Test extends TestCase
         $use = '<span data-carve-snippet="1:inline:$a"></span>';
         $second = '<p>' . $use . '<br style="break-before:page"></p>';
         $break = "\n\n{.page-break}\n***\n";
+        $block = '<p data-carve-snippet="1:block:$b" style="break-before:page"></p>';
+        $kept = $break . "\n" . '{{ $b }}' . "\n";
 
         return [
             'pre in a link' => ['word', '<a href="x"><pre>' . $use . '</pre></a>' . $second, '[[{{ $a }}]{}](x)' . $break],
@@ -29,6 +31,18 @@ final class ClipboardFinds8718Test extends TestCase
                 'word', '<div><pre>' . $use . 'x</pre></div>' . $second, ":::\n```\nx\n```\n:::\n\n" . '{{ $a }}' . "\n",
             ],
             'two copies' => ['word', '<p>' . $use . '</p>' . $second, '{{ $a }}' . $break],
+            'unread in a table cell' => ['word', '<table><tr><td><pre>' . $use . 'x</pre></td></tr></table>' . $block, '| x |' . $kept],
+            'unread in a note reference' => [
+                'word', '<p>a<a role="doc-noteref" href="#fn1">' . $use . '</a></p>' . $block, 'a[^1]' . $kept,
+            ],
+            'unread in a cross-reference' => [
+                'google-docs', '<p>a<a data-carve-xref="y" href="#y">' . $use . '</a></p>' . $block, 'a</#y>' . $kept,
+            ],
+            'unread beside list items' => ['word', '<ul>' . $use . '<li>a</li></ul>' . $block, '- a' . $kept],
+            'unread in a list marker' => [
+                'word', '<p style="mso-list:l0 level1 lfo1"><span style="mso-list:Ignore">1.' . $use . '</span>a</p>' . $block,
+                '. a' . $kept,
+            ],
             'form feed beside a name' => [
                 'google-docs', "<p>x <span style='color:red;\f font-weight\f:bold'>b</span></p>", "x *b*{style=\"color: red\"}\n",
             ],

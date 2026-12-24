@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use Closure;
 use WeakMap;
 
 /**
@@ -58,10 +57,9 @@ final class PageBreaks
 
     /**
      * @param \MarkupCarve\Carve\Import\HtmlNode $root
-     * @param \Closure(\MarkupCarve\Carve\Import\HtmlNode): bool $leaves Names the paragraphs that become list items after
-     *     this pass, where no snippet carrier is read.
+     * @param \MarkupCarve\Carve\Import\PageBreakCleanup $cleanup
      */
-    public function __construct(private readonly HtmlNode $root, private readonly Closure $leaves)
+    public function __construct(private readonly HtmlNode $root, private readonly PageBreakCleanup $cleanup)
     {
         $this->styles = new PageBreakStyles();
         $this->contents = new WeakMap();
@@ -121,7 +119,7 @@ final class PageBreaks
         if (!$node->has('data-carve-snippet')) {
             return false;
         }
-        $this->uses ??= new SnippetUses($this->root, $this->leaves);
+        $this->uses ??= new SnippetUses($this->root, $this->cleanup);
 
         return $this->uses->has($node);
     }
