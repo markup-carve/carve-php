@@ -98,6 +98,13 @@ final class BraceWalk8675Test extends TestCase
                 . str_repeat('{=x ', 3) . '{^a {^a ' . str_repeat('{=x ', 6) . 'z</mark></p>',
             '{=' . str_repeat('\{=x ', 6) . '{^a^} ' . str_repeat('\{=x ', 3) . '{^a \{^a ' . str_repeat('\{=x ', 6) . "z=}\n",
         ];
+
+        yield 'a kind of brace only the other paragraph has asked for (carve#8709)' => [
+            '<blockquote><p><mark>{=x {_u {=x {^a {^a ' . str_repeat('{=x ', 9) . 'z</mark></p><p><sup>'
+                . str_repeat('{^a ', 7) . '{=x ' . str_repeat('{^a ', 6) . 'z</sup></p></blockquote>',
+            '> {=\{=x {_u \{=x {^a \{^a ' . str_repeat('\{=x ', 9) . "z=}\n>\n> {^"
+                . str_repeat('\{^a ', 7) . '\{=x ' . str_repeat('\{^a ', 6) . "z^}\n",
+        ];
     }
 
     /**
