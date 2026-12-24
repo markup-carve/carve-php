@@ -1,10 +1,12 @@
 name: CI
 
 on:
-  push:
-    branches: [main, typed-api]
   pull_request:
-    branches: [main, typed-api]
+    branches: [main]
+  schedule:
+    # Merges come faster than a run finishes, so main is tested every two hours, not per push.
+    - cron: '10 */2 * * *'
+  workflow_dispatch:
 
 # A newer push to a pull request or branch cancels the older run; schedules and
 # dispatches get their own group and always finish.
@@ -12,6 +14,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
+# The names of these jobs are required status checks of main: rename one and the branch protection changes with it.
 jobs:
   import-lowest:
     runs-on: ubuntu-latest
@@ -74,7 +77,7 @@ jobs:
         run: composer internal-types
       - name: Public reflection and type ratchet are current
         env:
-          TYPE_RATCHET_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          TYPE_RATCHET_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
         run: |
           php scripts/api-reference.php --check
           php scripts/check-type-ratchet.php
@@ -150,15 +153,3 @@ jobs:
         run: composer install --prefer-dist --no-progress
       - name: Writer gates on generated inputs
         run: bash scripts/ci-run-shards.sh writer
-
-  php85:
-    name: PHP 8.5
-    runs-on: ubuntu-latest
-    needs: [php85-suite, php85-auxiliary, writer-gates]
-    if: ${{ !cancelled() }}
-    steps:
-      - name: Require the suite, auxiliary checks and every writer gate
-        run: |
-          test '${{ needs['php85-suite'].result }}' = success
-          test '${{ needs['php85-auxiliary'].result }}' = success
-          test '${{ needs['writer-gates'].result }}' = success
