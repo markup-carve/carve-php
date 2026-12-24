@@ -40,13 +40,13 @@ final class PageBreakStyles
         $texts = [];
         $sides = [];
         $applying = [];
-        foreach ((new CssParts($style))->all as $at => [$text, $bare]) {
-            $text = trim($text, self::WS);
+        foreach ((new CssParts($style))->all as $at => $part) {
+            $text = trim($part->text, self::WS);
             if ($text === '') {
                 continue;
             }
             $texts[$at] = $text;
-            $declaration = $this->declaration($bare);
+            $declaration = $this->declaration($part->bare);
             if ($declaration === null) {
                 continue;
             }

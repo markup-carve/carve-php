@@ -1,0 +1,128 @@
+[
+  {
+    "name": "a note that is the only marked paragraph",
+    "adapter": "word",
+    "html": "<p>x<a href=\"#_ftn1\" name=\"_ftnref1\">[1]</a></p><p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">1.</span><a href=\"#_ftnref1\" name=\"_ftn1\">[1]</a> Note.</p>",
+    "expected": "x[^1]\n\n[^1]: [1.]{} Note.\n"
+  },
+  {
+    "name": "a line break with an inline copy",
+    "adapter": "word",
+    "html": "<br data-carve-snippet=\"1:inline:$a\" style=\"break-before:page\">",
+    "expected": "{.page-break}\n***\n\n{{ $a }}\n"
+  },
+  {
+    "name": "a marker inside pre",
+    "adapter": "word",
+    "html": "<pre><span data-carve-snippet=\"1:inline:$a\">code</span></pre><p data-carve-snippet=\"1:block:$g\" style=\"break-before:page\"></p>",
+    "expected": "```\ncode\n```\n\n{.page-break}\n***\n\n{{ $g }}\n"
+  },
+  {
+    "name": "a disabled declaration",
+    "adapter": "word",
+    "html": "<!--StartFragment--><p style=\"color:red;/* a;font-size:12pt; */\">b</p>",
+    "expected": "{style=\"color: red; /* a;font-size:12pt; */\"}\nb\n"
+  },
+  {
+    "name": "a comment in a value",
+    "adapter": "word",
+    "html": "<!--StartFragment--><p style=\"color:/* a;b */red;mso-y:1\">b</p>",
+    "expected": "{style=\"color: /* a;b */red\"}\nb\n"
+  },
+  {
+    "name": "a comment behind the last declaration",
+    "adapter": "word",
+    "html": "<!--StartFragment--><p style=\"color:red;/* note */\">b</p>",
+    "expected": "{style=\"color: red; /* note */\"}\nb\n"
+  },
+  {
+    "name": "only a comment left",
+    "adapter": "word",
+    "html": "<!--StartFragment--><p style=\"mso-y:1;/* note */\">b</p>",
+    "expected": "{style=\"/* note */\"}\nb\n"
+  },
+  {
+    "name": "a comment in a removed declaration",
+    "adapter": "word",
+    "html": "<!--StartFragment--><p style=\"mso-/* a;b */y:1;color:red\">b</p>",
+    "expected": "{style=\"color: red\"}\nb\n"
+  },
+  {
+    "name": "a comment beside a property name",
+    "adapter": "word",
+    "html": "<!--StartFragment--><p style=\"/* A:B */COLOR/* C */:Red\">b</p>",
+    "expected": "{style=\"/* A:B */color/* C */: Red\"}\nb\n"
+  },
+  {
+    "name": "two comments in a property name",
+    "adapter": "word",
+    "html": "<!--StartFragment--><p style=\"CO/* A */LO/* B:C */R : Red\">b</p>",
+    "expected": "{style=\"co/* A */lo/* B:C */r: Red\"}\nb\n"
+  },
+  {
+    "name": "an unclosed comment",
+    "adapter": "word",
+    "html": "<!--StartFragment--><p style=\"color:red;/* a;mso-y:1\">b</p>",
+    "expected": "{style=\"color: red; /* a;mso-y:1\"}\nb\n"
+  },
+  {
+    "name": "a comment opener in a string",
+    "adapter": "word",
+    "html": "<!--StartFragment--><p style=\"font-family:'/*';mso-y:1;color:red\">b</p>",
+    "expected": "{style=\"font-family: '/*'; color: red\"}\nb\n"
+  },
+  {
+    "name": "a comment opener in parentheses",
+    "adapter": "word",
+    "html": "<!--StartFragment--><p style=\"background:url(/*);mso-y:1;color:red\">b</p>",
+    "expected": "{style=\"background: url(/*); color: red\"}\nb\n"
+  },
+  {
+    "name": "a comment in a list declaration",
+    "adapter": "word",
+    "html": "<p style=\"mso-list:l0 level1/* a;b */ lfo1\"><span style=\"mso-list:/* c */Ignore\">1.</span>a</p>",
+    "expected": ". a\n"
+  },
+  {
+    "name": "a disabled list declaration",
+    "adapter": "word",
+    "html": "<p style=\"/* ;mso-list:l0 level1 lfo1; */color:red\">a</p>",
+    "expected": "{style=\"/* ;mso-list:l0 level1 lfo1; */color:red\"}\na\n"
+  },
+  {
+    "name": "a marked paragraph without a list",
+    "adapter": "word",
+    "html": "<p style=\"mso-list:none;mso-y:1;color:red\">a</p>",
+    "expected": "{style=\"color: red\"}\na\n"
+  },
+  {
+    "name": "a disabled weight",
+    "adapter": "google-docs",
+    "html": "<p>x <span style=\"color:red;/* a;font-weight:bold; */\">b</span></p>",
+    "expected": "x [b]{style=\"color: red; /* a;font-weight:bold; */\"}\n"
+  },
+  {
+    "name": "a comment beside the property name",
+    "adapter": "google-docs",
+    "html": "<p>x <span style=\"font-weight/* a */:bold;color:red\">b</span></p>",
+    "expected": "x *b*{style=\"color: red\"}\n"
+  },
+  {
+    "name": "a comment in the value",
+    "adapter": "google-docs",
+    "html": "<p>x <span style=\"font-style:/* a;b */italic\">b</span></p>",
+    "expected": "x /b/\n"
+  },
+  {
+    "name": "a comment alone",
+    "adapter": "google-docs",
+    "html": "<p>x <span style=\"font-weight:bold;/* a */\">b</span></p>",
+    "expected": "x *b*{style=\"/* a */\"}\n"
+  },
+  {
+    "name": "a snippet carrier on a Word list paragraph",
+    "adapter": "word",
+    "html": "<p data-carve-snippet=\"1:block:$g\" style=\"break-before:page;mso-list:l0 level1 lfo1\"></p>",
+    "expected": "{.page-break}\n***\n"
+  }
+]

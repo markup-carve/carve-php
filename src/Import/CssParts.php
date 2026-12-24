@@ -12,14 +12,12 @@ namespace MarkupCarve\Carve\Import;
 final class CssParts
 {
     /**
-     * Each piece as written, and without its comments.
-     *
-     * @var array<array{0: string, 1: string}>
+     * @var list<\MarkupCarve\Carve\Import\CssPart>
      */
     public readonly array $all;
 
     /**
-     * C2-M-122: a semicolon in a comment outside quotes and parentheses ends no piece either.
+     * C2-M-102, C2-M-122: a semicolon in a comment outside quotes and parentheses ends no piece either.
      */
     public function __construct(string $style)
     {
@@ -27,6 +25,7 @@ final class CssParts
         $start = 0;
         $from = 0;
         $bare = '';
+        $runs = [];
         $depth = 0;
         $length = strlen($style);
         for ($at = strcspn($style, '"\'();/'); $at < $length; $at += strcspn($style, '"\'();/', $at)) {
@@ -37,17 +36,23 @@ final class CssParts
                 continue;
             }
             if ($char === '/' && $depth === 0 && ($style[$at + 1] ?? '') === '*') {
-                $bare .= substr($style, $from, $at - $from);
+                $before = substr($style, $from, $at - $from);
+                $bare .= $before;
                 $end = strpos($style, '*/', $at + 2);
-                $at = $end === false ? $length : $end + 2;
-                $from = $at;
+                $from = $end === false ? $length : $end + 2;
+                $runs[] = $before;
+                $runs[] = substr($style, $at, $from - $at);
+                $at = $from;
 
                 continue;
             }
             if ($char === ';' && $depth === 0) {
-                $parts[] = [substr($style, $start, $at - $start), $bare . substr($style, $from, $at - $from)];
+                $last = substr($style, $from, $at - $from);
+                $runs[] = $last;
+                $parts[] = new CssPart(substr($style, $start, $at - $start), $bare . $last, $runs);
                 $start = $from = $at + 1;
                 $bare = '';
+                $runs = [];
             }
             $depth = match ($char) {
                 '(' => $depth + 1,
@@ -56,7 +61,9 @@ final class CssParts
             };
             $at++;
         }
-        $parts[] = [substr($style, $start), $bare . substr($style, $from)];
+        $last = substr($style, $from);
+        $runs[] = $last;
+        $parts[] = new CssPart(substr($style, $start), $bare . $last, $runs);
 
         $this->all = $parts;
     }

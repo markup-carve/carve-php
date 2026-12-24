@@ -7,25 +7,29 @@ namespace MarkupCarve\Carve\Import;
 use Closure;
 
 /**
- * CSS declarations read by producer-specific paste passes. Semicolons inside functions and quoted strings stay in a value.
+ * CSS declarations read by producer-specific paste passes. A semicolon in a function, a quoted string or a comment
+ * stays in its declaration, and a comment is no part of a name or a value.
  *
  * @internal
  */
 final class PasteStyles
 {
     /**
+     * A comment that stands alone gives a declaration without a name.
+     *
      * @return array<\MarkupCarve\Carve\Import\CssDeclaration>
      */
     public function of(HtmlNode $node): array
     {
-        $parts = array_column((new CssParts($node->attr('style') ?? ''))->all, 0);
         $out = [];
-        foreach ($parts as $part) {
-            $colon = strpos($part, ':');
+        foreach ((new CssParts($node->attr('style') ?? ''))->all as $part) {
+            $colon = strpos($part->bare, ':');
             if ($colon !== false) {
-                $name = strtolower(trim(substr($part, 0, $colon)));
-                $value = trim(substr($part, $colon + 1));
-                $out[] = new CssDeclaration($name, $value, false, trim($part));
+                $name = strtolower(trim(substr($part->bare, 0, $colon)));
+                $value = trim(substr($part->bare, $colon + 1));
+                $out[] = new CssDeclaration($name, $value, false, $part->spaced());
+            } elseif (count($part->runs) > 1) {
+                $out[] = new CssDeclaration('', '', false, $part->spaced());
             }
         }
 
@@ -34,6 +38,11 @@ final class PasteStyles
 
     public function last(HtmlNode $node, string $name): ?string
     {
+        $style = $node->attr('style') ?? '';
+        // A comment can stand inside the name.
+        if (stripos($style, $name) === false && !str_contains($style, '/*')) {
+            return null;
+        }
         $value = null;
         foreach ($this->of($node) as $entry) {
             if ($entry->name === $name) {
@@ -56,7 +65,7 @@ final class PasteStyles
         $kept = [];
         foreach ($this->of($node) as $entry) {
             if (!$drop($entry->name)) {
-                $kept[] = $entry->name . ': ' . $entry->value;
+                $kept[] = $entry->text;
             }
         }
         if ($kept === []) {
