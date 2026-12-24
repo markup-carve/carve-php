@@ -34,9 +34,9 @@ final class TypedNodeMap
     /**
      * The layout facts of an element or a note mark of a snippet copy.
      *
-     * @var array<string, true>
+     * @var array<string>
      */
-    private const CARRIED = ['snippetCarrier' => true, 'snippetMark' => true];
+    private const CARRIED = ['snippetCarrier', 'snippetMark'];
 
     /**
      * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Node>
@@ -91,20 +91,21 @@ final class TypedNodeMap
         if (!$this->carries) {
             return;
         }
-        $carries = fn (TypedNode $node): bool => $this->carried($this->mapped($node)) !== [];
+        $carries = fn (TypedNode $node): bool => $this->hasCarried($this->mapped($node));
         foreach ((new EditedCopies($view, $changed))->pairs($carries) as $from => $to) {
             $this->edited[$to] = $this->engine[$from];
         }
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function carried(?Node $node): array
+    private function hasCarried(?Node $node): bool
     {
-        $layout = $node->layout ?? [];
+        foreach (self::CARRIED as $key) {
+            if (isset($node->layout[$key])) {
+                return true;
+            }
+        }
 
-        return $layout === [] ? [] : array_intersect_key($layout, self::CARRIED);
+        return false;
     }
 
     /**
@@ -299,7 +300,7 @@ final class TypedNodeMap
     private function keepFacts(TypedNode $typed, Node $engine): void
     {
         if ($this->edited->offsetExists($typed)) {
-            $engine->layout += $this->carried($this->edited[$typed]);
+            $engine->layout += array_intersect_key($this->edited[$typed]->layout, array_flip(self::CARRIED));
         }
         $pos = property_exists($typed, 'pos') ? $typed->pos : null;
         $origin = $pos instanceof Position && $this->positions->offsetExists($pos) ? $this->positions[$pos] : null;
@@ -326,7 +327,7 @@ final class TypedNodeMap
     {
         $this->engine[$typed] = $node;
         $this->rememberPosition($typed, $node);
-        $this->carries = $this->carries || $this->carried($node) !== [];
+        $this->carries = $this->carries || $this->hasCarried($node);
         foreach (get_object_vars($typed) as $field => $value) {
             if ($field === 'children' && is_array($value)) {
                 $this->pairList($value, $node->children ?? []);
