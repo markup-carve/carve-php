@@ -59,7 +59,9 @@ $clover = $argv[3] ?? null;
 $settings = $clover === null ? ['-d', 'memory_limit=1G', '-d', 'pcov.enabled=0'] : ['-d', 'memory_limit=3G', '-d', 'pcov.enabled=1'];
 $command = [PHP_BINARY, ...$settings, $root . '/vendor/bin/phpunit', '--configuration', $path];
 if ($clover !== null) {
-    array_push($command, '--coverage-clover', $clover);
+    // Compares the CPU time of two code paths, which line coverage slows down unequally.
+    $timing = 'PlainLinesTest::testPlainLinesSkipTheScanner';
+    array_push($command, '--coverage-clover', $clover, '--exclude-filter', $timing);
 }
 $process = proc_open($command, [STDIN, STDOUT, STDERR], $pipes, $root);
 exit(is_resource($process) ? proc_close($process) : 2);
