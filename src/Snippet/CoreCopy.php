@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Snippet;
 use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Extension\View\CopyPlace;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use function in_array;
@@ -77,7 +78,7 @@ final class CoreCopy
     {
         $name = PlainText::str($node->f['name'] ?? '');
         $qualified = str_contains($name, '.');
-        $authored = $qualified && $node->fallbackNodes() !== [] ? $this->authoredName($node) : null;
+        $authored = $qualified && $this->hasPlace($node) ? $this->authoredName($node) : null;
         $content = $this->of($qualified ? $node->fallbackNodes() : $node->children ?? []);
         $fields = array_intersect_key($node->f, self::SPAN_FIELDS);
         if ($qualified && $authored === null && $fields === []) {
@@ -96,6 +97,19 @@ final class CoreCopy
         $node->f = ['attrs' => $attrs] + $fields;
 
         return [$node];
+    }
+
+    /**
+     * Whether the copy leaves a span.
+     */
+    private function hasPlace(Node $node): bool
+    {
+        $source = $node->f['source'] ?? null;
+
+        $body = is_array($source) ? $source['body'] ?? null : null;
+
+        return $node->fallbackNodes() !== []
+            || (is_string($body) && (new CopyPlace())->isKept(PlainText::str($node->f['name'] ?? ''), $body));
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
@@ -12,6 +13,7 @@ use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\Fragment;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\View\CoreFallback;
 use MarkupCarve\Carve\Extension\View\GlossaryTransform;
 
 /**
@@ -57,7 +59,7 @@ final class Glossary
                     self::TERM,
                     '1',
                     slots: $slot === [] ? null : new NodeSlots(['text' => $slot]),
-                    fallback: $claim->fallbackInlines(true),
+                    fallback: (new CoreFallback(positions: false))->of($core->children, InlineContent::class),
                 );
             }),
             renderer: new ClosureRenderer(self::renderTerm(...)),
