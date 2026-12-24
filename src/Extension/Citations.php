@@ -146,7 +146,7 @@ final class Citations
         }
         $refs = (new Props($node->props))->citationRefs();
         if ($refs === null) {
-            return NodeFallback::of($node, $host);
+            return (new NodeFallback($host))->of($node);
         }
         $attrs = $node->attrs;
         $text = self::citationText($attrs, $refs, $mode);

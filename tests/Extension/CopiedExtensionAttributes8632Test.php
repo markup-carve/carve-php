@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use function strlen;
 
 /**
  * C2-H-076, C2-X-055: an index or reference entry keeps the attributes of an extension it copies, but not a second id
@@ -60,5 +61,29 @@ final class CopiedExtensionAttributes8632Test extends TestCase
 
         self::assertStringContainsString($html, $result->html);
         self::assertSame([], $result->diagnostics);
+    }
+
+    /**
+     * Each index writes the attributes of a term again, so they count against the output budget of 1,000,000 bytes.
+     */
+    #[DataProvider('longTerms')]
+    public function testRepeatedIndexesStayInTheBudget(string $term): void
+    {
+        $names = ['carve.index', 'carve.indexTerm'];
+        $html = Carve::render(
+            ":index[{$term}{data-v=" . str_repeat('v', 12000) . "}]\n" . str_repeat("\n::: index\n:::\n", 200),
+            Opts::of(['extensions' => $names, 'renderers' => array_fill_keys($names, 'standard')]),
+        );
+
+        self::assertLessThan(1050000, strlen($html));
+        self::assertGreaterThan(900000, strlen($html));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function longTerms(): array
+    {
+        return ['an extension' => [':foo[a]'], 'a span' => ['[a]'], 'an emphasis' => ['/a/']];
     }
 }

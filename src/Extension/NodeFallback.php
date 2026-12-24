@@ -15,34 +15,38 @@ use MarkupCarve\Carve\Extension\Output\Text;
  *
  * @internal
  */
-final class NodeFallback
+final readonly class NodeFallback
 {
-    public static function of(BlockExtension|InlineExtension $node, RenderHost $host): OutputNode
+    public function __construct(private RenderHost $host)
     {
-        return $node instanceof InlineExtension ? self::inline($node, $host) : self::block($node, $host);
     }
 
-    private static function inline(InlineExtension $node, RenderHost $host): OutputNode
+    public function of(BlockExtension|InlineExtension $node): OutputNode
     {
-        $content = $host->inlines($node->fallback ?? []);
-        $attributes = $host->attributes($node);
+        return $node instanceof InlineExtension ? $this->inline($node) : $this->block($node);
+    }
+
+    private function inline(InlineExtension $node): OutputNode
+    {
+        $content = $this->host->inlines($node->fallback ?? []);
+        $attributes = $this->host->attributes($node);
 
         // An attribute that the writer drops leaves no element behind.
         return $attributes === [] ? $content : new Element('span', $attributes, [$content]);
     }
 
-    private static function block(BlockExtension $node, RenderHost $host): OutputNode
+    private function block(BlockExtension $node): OutputNode
     {
-        $attributes = $host->attributes($node, AttributeMode::Block);
+        $attributes = $this->host->attributes($node, AttributeMode::Block);
         // A source line alone needs no div.
-        if ($attributes == $host->attributes($node, AttributeMode::Bare)) {
-            return $host->blocks($node->fallback, $host->blockDepth);
+        if ($attributes == $this->host->attributes($node, AttributeMode::Bare)) {
+            return $this->host->blocks($node->fallback, $this->host->blockDepth);
         }
 
         return new Element('div', $attributes, [
             new Text("\n"),
-            $host->blocks($node->fallback, $host->blockDepth + 1),
-            new Text("\n" . str_repeat('  ', $host->blockDepth)),
+            $this->host->blocks($node->fallback, $this->host->blockDepth + 1),
+            new Text("\n" . str_repeat('  ', $this->host->blockDepth)),
         ]);
     }
 }

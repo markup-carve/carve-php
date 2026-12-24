@@ -133,7 +133,7 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
         $plain = $typography->plain();
         $items = [];
         foreach ($entries->sorted() as $entry) {
-            if (!$budget->spend(strlen($plain->of($entry->display)) + 10)) {
+            if (!$budget->spend(strlen($plain->of($entry->display)) + $entry->attributeBytes + 10)) {
                 break;
             }
             $items[] = new ListItem([new Paragraph($this->line($entry, $budget, $typography->written()))]);

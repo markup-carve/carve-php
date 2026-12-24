@@ -215,7 +215,7 @@ final class ColorSwatch
             $value = (new Props($node->props))->string('value') ?? '';
             $attrs = $node->attrs;
             if (self::safeColor($value) === null) {
-                return NodeFallback::of($node, $host);
+                return (new NodeFallback($host))->of($node);
             }
             $contrast = AuthorAttrs::value($attrs, 'contrast') !== null ? self::contrastText($value) : null;
             if ($contrast !== null) {
