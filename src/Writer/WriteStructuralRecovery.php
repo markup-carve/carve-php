@@ -194,9 +194,9 @@ trait WriteStructuralRecovery
         if ($written->diagnostics === []) {
             return $written;
         }
-
-        $found = (new JoinedTextLosses($this->nodeRead, $written))
-            ->with($tree, $read ?? $this->compare->unpositioned($written->source, $options));
+        $read ??= $this->compare->unpositioned($written->source, $options);
+        $found = (new CellBreakLosses($this->nodeRead, $written))->with($tree, $read);
+        $found = (new JoinedTextLosses($this->nodeRead, $found))->with($tree, $read);
 
         return $found === $written ? $written : new WriteResult($found->source, EntryOrder::sort($tree, $found->diagnostics));
     }

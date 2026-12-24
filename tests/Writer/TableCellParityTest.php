@@ -162,8 +162,8 @@ final class TableCellParityTest extends TestCase
                         ['type' => 'soft_break'], ['type' => 'text', 'value' => 'z'],
                     ],
                     "| %% t z |\n",
-                    ['field-unspellable', 'structure-unspellable'],
-                    ['/children/0/value', '/children/2'],
+                    ['field-unspellable', 'structure-unspellable', 'field-unspellable'],
+                    ['/children/0/value', '/children/1', '/children/2/value'],
                 ],
             ] as [$children, $source, $codes, $suffixes]
         ) {

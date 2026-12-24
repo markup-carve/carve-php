@@ -97,6 +97,7 @@ final class TextsBesideLosses7678Test extends TestCase
                 [
                     'field /children/0/children/0/children/0/children/0/children/0/children/0/value',
                     'field /children/0/children/0/children/0/children/0/children/0/children/1/value',
+                    'structure /children/0/children/0/children/0/children/0/children/0/children/2',
                     'field /children/0/children/0/children/0/children/0/children/0/children/3/value',
                 ],
             ],
