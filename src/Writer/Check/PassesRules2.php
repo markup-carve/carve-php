@@ -17,7 +17,7 @@ trait PassesRules2
 {
     /**
      * C2-W-003: each prunable backslash of the written group that the group reads back without is taken out of the
-     * lines, left to right (carve-js `pruneGroupEscapes`, without the batch rounds of `pruneBatch`).
+     * lines: many per parse where `PruneRounds` settles them, then left to right (carve-js `pruneGroupEscapes`).
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
@@ -25,14 +25,19 @@ trait PassesRules2
     private function pruneGroupEscapes(array $group, bool $first): void
     {
         $source = $this->w->roundState()->source($first);
+        $batch = $this->pruneBatch($group, $source);
+        $kept = [];
+        if ($batch !== null) {
+            $source = $batch->source;
+            $kept = $batch->kept;
+            $this->w->parsed = $batch->parsed ?? $this->w->parsed;
+        }
+        $pruned = 0;
         for ($at = strpos($source, Atom::ESCAPE); $at !== false; $at = strpos($source, Atom::ESCAPE, $at + 1)) {
             if ($this->w->exhausted()) {
                 break;
             }
-            $before = $at > 0 ? ($source[$at - 1] ?? '') : '';
-            // C2-W-125, case two: a backslash directly behind a quote mark is the escape of the neighbor that decides its direction.
-            $quoted = isset(Atom::QUOTE_MARKS[$before]);
-            if ($quoted || $this->reportedBraceEscape($source, $at) || !$this->prunableOpener($source, $at)) {
+            if (isset($kept[$at + $pruned]) || !$this->prunable($source, $at)) {
                 continue;
             }
             $candidate = substr($source, 0, $at) . substr($source, $at + 1);
@@ -41,6 +46,7 @@ trait PassesRules2
                 $source = $candidate;
                 $this->w->parsed = $parsed;
                 $at--;
+                $pruned++;
             }
         }
         // C2-W-099: a repair for a different construct can leave a hyphen run with more escapes than its canonical
@@ -64,6 +70,38 @@ trait PassesRules2
         }
         $lines = substr($source, $first ? 0 : 1, -1);
         $this->w->lines = explode("\n", $lines);
+    }
+
+    /**
+     * The group source after the rounds of `PruneRounds`, or null where they do not apply.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param string $source
+     */
+    private function pruneBatch(array $group, string $source): ?PrunedSource
+    {
+        $candidates = [];
+        for ($at = strpos($source, Atom::ESCAPE); $at !== false; $at = strpos($source, Atom::ESCAPE, $at + 1)) {
+            if ($this->prunable($source, $at)) {
+                $candidates[] = $at;
+            }
+        }
+        if (
+            count($candidates) < 2 || $this->w->exhausted()
+            || !self::matchesGroup(Compare::parseChunk($this->w, $source)->children(), $group)
+        ) {
+            return null;
+        }
+
+        return (new PruneRounds($this->w, $group, $source))->prune($candidates);
+    }
+
+    private function prunable(string $source, int $at): bool
+    {
+        // C2-W-125, case two: a backslash directly behind a quote mark is the escape of the neighbor that decides its direction.
+        $quoted = $at > 0 && isset(Atom::QUOTE_MARKS[$source[$at - 1]]);
+
+        return !$quoted && !$this->reportedBraceEscape($source, $at) && $this->prunableOpener($source, $at);
     }
 
     /**

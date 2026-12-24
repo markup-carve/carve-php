@@ -181,24 +181,6 @@ final class Inline
     private array $caseEightLinks = [];
 
     /**
-     * @var array<string, string|null> `collapsedShape()` by key and candidate. Kept across the writes of one outer
-     *   write: each round writes every link again.
-     */
-    private array $collapsedReads = [];
-
-    /**
-     * The bytes of the keys and shapes `$collapsedReads` holds.
-     */
-    private int $collapsedBytes = 0;
-
-    /**
-     * The bytes `$collapsedReads` holds at most before it starts again.
-     *
-     * @var int
-     */
-    private const COLLAPSED_BYTES = 4194304;
-
-    /**
      * Whether the span being written follows a bare `!`, behind which its bracket reads as span text (C2-W-125).
      */
     private bool $spanAfterBang = false;
