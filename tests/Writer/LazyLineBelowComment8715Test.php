@@ -32,6 +32,9 @@ final class LazyLineBelowComment8715Test extends TestCase
 
         yield 'comment over two lines' => ["[^a]: *a \\----> {% b\n  c %}\n" . $plus, "[^a]: *a \\----> {% b\n  c %}\n" . $item];
         yield 'comment on one line' => ["[^a]: *a \\----> {% b %}\n" . $plus, "[^a]: *a \\----> {% b %}\n" . $item];
-        yield 'comment over three lines' => ["[^a]: *a \\----> {% b\n  c\n  d %}\n" . $plus, "[^a]: *a \\----> {% b\n  c\n  d %}\n" . $item];
+        yield 'comment over three lines' => [
+            "[^a]: *a \\----> {% b\n  c\n  d %}\n" . $plus,
+            "[^a]: *a \\----> {% b\n  c\n  d %}\n" . $item,
+        ];
     }
 }
