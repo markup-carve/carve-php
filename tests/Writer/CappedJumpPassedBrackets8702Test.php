@@ -65,7 +65,7 @@ final class CappedJumpPassedBrackets8702Test extends TestCase
      */
     public static function pastCapRuns(): iterable
     {
-        yield 'single brackets' => ['[ '];
-        yield 'uneven runs' => ['[[[^'];
+        yield 'runs of three' => ['[[[^'];
+        yield 'runs of two' => ['[[^'];
     }
 }
