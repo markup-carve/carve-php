@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+
 /**
  * The escapes the kind rescue asks for round by round, where each round asks for those of the next deeper level of a
  * nest: the last rounds, and the rounds that would continue them.
@@ -87,7 +89,34 @@ final class NestRounds
             array_pop($next);
         }
 
+        $next = $this->sameBraces($next, $steps);
+
         return $walks?->alike($steps, $next) ?? $next;
+    }
+
+    /**
+     * The rounds before the first one with a brace of a sort the trail does not hold (see `BraceWalk::next`).
+     *
+     * @param list<list<\MarkupCarve\Carve\Writer\Check\Escape>> $next
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $steps
+     *
+     * @return list<list<\MarkupCarve\Carve\Writer\Check\Escape>>
+     */
+    private function sameBraces(array $next, array $steps): array
+    {
+        $sorts = [];
+        foreach ($steps as $step) {
+            $sorts[$step->behind()] = true;
+        }
+        foreach ($next as $at => $round) {
+            foreach ($round as $escape) {
+                if (($escape->node->value ?? '')[$escape->at] === Marks::LBRACE && !isset($sorts[$escape->behind()])) {
+                    return array_slice($next, 0, $at);
+                }
+            }
+        }
+
+        return $next;
     }
 
     /**

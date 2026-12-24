@@ -22,6 +22,11 @@ final class BraceWalk
      */
     private array $streams = [];
 
+    /**
+     * @var array<int, array<string, true>> The characters behind the braces the rounds asked for, by the id of the node.
+     */
+    private array $sorts = [];
+
     private int $followed = 0;
 
     private int $needed = self::FOLLOWED;
@@ -45,6 +50,7 @@ final class BraceWalk
             $id = spl_object_id($stream->owner);
             $follows = $follows && isset($this->streams[$id]) && $stream->continues($this->streams[$id]);
             $streams[$id] = $stream;
+            $this->sorts[$id][$escape->behind()] = true;
         }
         $this->followed = $follows ? $this->followed + 1 : 0;
         $this->streams = $streams;
@@ -52,7 +58,8 @@ final class BraceWalk
 
     /**
      * The coming rounds up to the end of the shortest stream: past it no parse would confirm the last braces of that
-     * stream. The next call waits for twice as many rounds unless `held` is called.
+     * stream. A round that comes to a new sort of brace can also ask for braces far in front, which no later round
+     * repeats, so the rounds end before one. The next call waits for twice as many rounds unless `held` is called.
      *
      * @return list<list<\MarkupCarve\Carve\Writer\Check\Escape>>
      */
@@ -63,10 +70,10 @@ final class BraceWalk
         }
         $rounds = [];
         $end = PHP_INT_MAX;
-        foreach ($this->streams as $stream) {
+        foreach ($this->streams as $id => $stream) {
             $at = 0;
             foreach ($stream->braces($compare) as $brace) {
-                if ($at === $end) {
+                if ($at === $end || !isset($this->sorts[$id][$brace->behind()])) {
                     break;
                 }
                 $rounds[$at++][] = $brace;
