@@ -20,7 +20,6 @@ use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\Extension\TaskList\TaskListItemMarker;
 use League\CommonMark\Extension\TaskList\TaskListItemMarkerRenderer;
 use League\CommonMark\Node\Block\Paragraph;
-use League\CommonMark\Parser\MarkdownParser;
 use League\CommonMark\Reference\ReferenceMapInterface;
 use League\CommonMark\Renderer\HtmlRenderer;
 use MarkupCarve\Carve\Generated\Tables;
@@ -145,7 +144,7 @@ final class MarkdownHtml
             references: $references,
             footnoteLabels: $footnoteLabels,
         );
-        $document = self::parser($environment, $input, $gfm)->parse($input);
+        $document = (new TrailingFormFeeds($gfm))->parser($environment, $input)->parse($input);
 
         return [
             $document,
@@ -403,33 +402,21 @@ final class MarkdownHtml
     private static function convert(Environment $environment, string $input, ?GfmAssessments $assessments, Sink $sink): string
     {
         if ($assessments === null) {
-            return (string)(new HtmlRenderer($environment))->renderDocument(self::parser($environment, $input, false)->parse($input));
+            $document = (new TrailingFormFeeds(false))->parser($environment, $input)->parse($input);
+
+            return (string)(new HtmlRenderer($environment))->renderDocument($document);
         }
         if (self::mayCrossLines($input)) {
             $environment->addInlineParser(new CodeSpanLines($assessments), 151);
         }
         // Before the footnote passes, which drop and move definitions the input still holds.
         $environment->addEventListener(DocumentParsedEvent::class, [$assessments, 'onDocumentParsed'], 35);
-        $parser = self::parser($environment, $input, true);
+        $parser = (new TrailingFormFeeds(true))->parser($environment, $input);
         $assessments->attach($parser);
         $html = (string)(new HtmlRenderer($environment))->renderDocument($parser->parse($input));
         $sink->assessments = $assessments->entries;
 
         return $html;
-    }
-
-    private static function parser(Environment $environment, string $input, bool $gfm): MarkdownParser
-    {
-        $parser = new MarkdownParser($environment);
-        if (str_contains($input, "\f")) {
-            $environment->addEventListener(
-                DocumentParsedEvent::class,
-                static fn () => TrailingFormFeeds::restore($parser, $gfm),
-                PHP_INT_MAX,
-            );
-        }
-
-        return $parser;
     }
 
     /**

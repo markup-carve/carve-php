@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use League\CommonMark\Environment\Environment;
-use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
+use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Node\Block\AbstractBlock;
 use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Node\StringContainerHelper;
@@ -26,7 +26,7 @@ final class TrailingFormFeeds implements InlineParserEngineInterface
      */
     private const SPACE = " \t\n\r\0\x0B";
 
-    private static ?bool $stripped = null;
+    private ?bool $stripped = null;
 
     /**
      * @param bool $gfm Whether a task box may stand before the form feeds.
@@ -37,19 +37,31 @@ final class TrailingFormFeeds implements InlineParserEngineInterface
     }
 
     /**
-     * Restore them in the document this parser has just read, before any other pass sees the tree.
+     * A parser for this input that restores them before any other pass sees the tree.
      */
-    public static function restore(MarkdownParser $parser, bool $gfm): void
+    public function parser(Environment $environment, string $input): MarkdownParser
     {
-        if (!self::stripped()) {
+        $parser = new MarkdownParser($environment);
+        if (str_contains($input, "\f")) {
+            $environment->addEventListener(DocumentParsedEvent::class, fn () => $this->restore($parser), PHP_INT_MAX);
+        }
+
+        return $parser;
+    }
+
+    /**
+     * Restore them in the document this parser has just read.
+     */
+    public function restore(MarkdownParser $parser): void
+    {
+        if (!$this->stripped()) {
             return;
         }
-        $restorer = new self($gfm);
         $closed = (new ReflectionProperty(MarkdownParser::class, 'closedBlockParsers'))->getValue($parser);
         foreach (is_array($closed) ? $closed : [] as $block) {
             // A table parser builds its rows here, so it must not run twice; it restores its cells itself.
             if ($block instanceof BlockContinueParserWithInlinesInterface && !$block instanceof BudgetTableParser) {
-                $block->parseInlines($restorer);
+                $block->parseInlines($this);
             }
         }
     }
@@ -57,7 +69,7 @@ final class TrailingFormFeeds implements InlineParserEngineInterface
     public function parse(string $contents, AbstractBlock $block): void
     {
         $this->engine?->parse($contents, $block);
-        if (!str_contains($contents, "\f") || !self::stripped()) {
+        if (!str_contains($contents, "\f") || !$this->stripped()) {
             return;
         }
         $parsed = ltrim(rtrim($contents, self::SPACE . "\f"), self::SPACE);
@@ -66,7 +78,7 @@ final class TrailingFormFeeds implements InlineParserEngineInterface
             return;
         }
         if ($this->gfm) {
-            TaskMarkerParser::markBeforeFormFeeds($block, $parsed, $tail);
+            (new TaskMarkerParser())->markBeforeFormFeeds($block, $parsed, $tail);
         }
         $last = $block->lastChild();
         if ($last instanceof Text) {
@@ -76,15 +88,14 @@ final class TrailingFormFeeds implements InlineParserEngineInterface
         }
     }
 
-    private static function stripped(): bool
+    /**
+     * Whether the installed library strips them.
+     */
+    private function stripped(): bool
     {
-        if (self::$stripped === null) {
-            $environment = new Environment();
-            $environment->addExtension(new CommonMarkCoreExtension());
-            $text = StringContainerHelper::getChildText((new MarkdownParser($environment))->parse("a\f"));
-            self::$stripped = !str_contains($text, "\f");
-        }
-
-        return self::$stripped;
+        return $this->stripped ??= !str_contains(
+            StringContainerHelper::getChildText((new MarkdownParser(new Environment()))->parse("a\f")),
+            "\f",
+        );
     }
 }

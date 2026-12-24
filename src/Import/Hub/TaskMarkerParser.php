@@ -28,7 +28,7 @@ final class TaskMarkerParser implements InlineParserInterface
     public function parse(InlineParserContext $context): bool
     {
         $paragraph = $context->getContainer();
-        if ($paragraph->hasChildren() || !self::mayHold($paragraph)) {
+        if ($paragraph->hasChildren() || !$this->mayHold($paragraph)) {
             return false;
         }
         $cursor = $context->getCursor();
@@ -51,15 +51,15 @@ final class TaskMarkerParser implements InlineParserInterface
     /**
      * Mark a box whose only content is the form feeds the inline engine stripped, so that `parse()` saw none.
      */
-    public static function markBeforeFormFeeds(AbstractBlock $paragraph, string $box, string $tail): void
+    public function markBeforeFormFeeds(AbstractBlock $paragraph, string $box, string $tail): void
     {
-        if (!in_array($box, ['[ ]', '[x]', '[X]'], true) || strspn($tail, " \t") === 0 || !self::mayHold($paragraph)) {
+        if (!in_array($box, ['[ ]', '[x]', '[X]'], true) || strspn($tail, " \t") === 0 || !$this->mayHold($paragraph)) {
             return;
         }
         $paragraph->replaceChildren([new TaskListItemMarker($box !== '[ ]')]);
     }
 
-    private static function mayHold(AbstractBlock $paragraph): bool
+    private function mayHold(AbstractBlock $paragraph): bool
     {
         return $paragraph instanceof Paragraph && $paragraph->parent() instanceof ListItem && $paragraph->previous() === null;
     }

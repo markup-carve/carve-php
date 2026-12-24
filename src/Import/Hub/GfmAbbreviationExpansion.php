@@ -9,8 +9,6 @@ use League\CommonMark\Extension\Autolink\AutolinkExtension;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
-use League\CommonMark\Parser\MarkdownParser;
-use League\CommonMark\Renderer\HtmlRenderer;
 use MarkupCarve\Carve\Import\HtmlImporter;
 
 /**
@@ -32,7 +30,7 @@ final class GfmAbbreviationExpansion
      */
     private const READ_TAG = '/\A<\/?(?:b|code|del|em|i|ins|mark|s|strong|sub|sup|u)>\z/i';
 
-    private static ?Environment $environment = null;
+    private static ?FormFeedConverter $converter = null;
 
     private static ?GfmAuthoredHtmlRenderer $authored = null;
 
@@ -89,7 +87,7 @@ final class GfmAbbreviationExpansion
     {
         // An ASCII guard keeps the parser off its multibyte path; it is removed by position, so it needs no uniqueness.
         $guard = 'x ';
-        $environment = self::environment();
+        $converter = self::converter();
         $renderer = self::$authored;
         assert($renderer !== null);
         $authored = "\u{E500}";
@@ -100,7 +98,7 @@ final class GfmAbbreviationExpansion
             $renderer->mark = $authored;
             $renderer->count = 0;
             try {
-                $html = rtrim(self::convert($environment, $guard . $expansion), "\r\n");
+                $html = rtrim($converter->convert($guard . $expansion), "\r\n");
             } finally {
                 $renderer->mark = '';
             }
@@ -404,26 +402,15 @@ final class GfmAbbreviationExpansion
         if (!str_contains($line, '**') && !str_contains($line, '__')) {
             return false;
         }
-        $html = self::convert(self::environment(), $line);
+        $html = self::converter()->convert($line);
 
         return substr_count($html, '<strong>') > substr_count(strtolower($line), '<strong>');
     }
 
-    private static function convert(Environment $environment, string $markdown): string
+    private static function converter(): FormFeedConverter
     {
-        $parser = new MarkdownParser($environment);
-        $document = $parser->parse($markdown);
-        if (str_contains($markdown, "\f")) {
-            TrailingFormFeeds::restore($parser, false);
-        }
-
-        return (string)(new HtmlRenderer($environment))->renderDocument($document);
-    }
-
-    private static function environment(): Environment
-    {
-        if (self::$environment !== null) {
-            return self::$environment;
+        if (self::$converter !== null) {
+            return self::$converter;
         }
         $environment = new Environment(['html_input' => 'allow', 'allow_unsafe_links' => true]);
         $environment->addExtension(new CommonMarkCoreExtension());
@@ -431,8 +418,8 @@ final class GfmAbbreviationExpansion
         $environment->addExtension(new StrikethroughExtension());
         self::$authored = new GfmAuthoredHtmlRenderer();
         $environment->addRenderer(HtmlInline::class, self::$authored, 10);
-        self::$environment = $environment;
+        self::$converter = new FormFeedConverter($environment);
 
-        return $environment;
+        return self::$converter;
     }
 }
