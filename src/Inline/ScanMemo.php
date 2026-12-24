@@ -37,4 +37,11 @@ final class ScanMemo
      * @var array{0: int, 1: int}
      */
     public array $xref = [-1, -1];
+
+    public ?LinkTail $tails = null;
+
+    /**
+     * The brackets, braces, stars and slashes of the text, which may count toward the depth cap (C2-I-118).
+     */
+    public ?int $capMarks = null;
 }

@@ -369,7 +369,8 @@ trait ScannerFrames
      */
     private function labelEnd(int $q, bool $comments): array
     {
-        [$from, $stop, $close] = $this->memo->labels[(int)$comments];
+        $memo = $this->memo ??= new ScanMemo();
+        [$from, $stop, $close] = $memo->labels[(int)$comments];
         if ($q > $from && $q <= $stop && $from >= 0) {
             return [$stop, $close];
         }
@@ -399,7 +400,7 @@ trait ScannerFrames
             $p++;
         }
         $stop = min($p, $n);
-        $this->memo->labels[(int)$comments] = [$q, $stop, $close];
+        $memo->labels[(int)$comments] = [$q, $stop, $close];
 
         return [$stop, $close];
     }

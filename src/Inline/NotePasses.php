@@ -58,6 +58,11 @@ final class NotePasses
     public int $end = 0;
 
     /**
+     * The bytes that the passes read.
+     */
+    public int $read = 0;
+
+    /**
      * @param \MarkupCarve\Carve\Inline\Content $content
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      * @param int $depth
@@ -85,14 +90,12 @@ final class NotePasses
         for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
             $this->lastCandidates = $this->candidates;
             $this->lastTextNotes = $this->textNotes;
-            $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $this->altImages))
+            $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $this->altImages, $this->memo))
                 ->withCandidates($this->candidates, $this->textNotes)
                 ->withPart(...$this->part);
-            if ($this->memo !== null) {
-                $probe->withMemo($this->memo);
-            }
             $probe->scan();
             $this->end = max($this->end, $probe->end);
+            $this->read += $probe->end - $this->part[0];
             $changed = $this->narrow($probe->noteStates, $probe->swallowedOpen);
             if (!$changed || ($pass + 1 < self::MAX_PASSES && $this->nextPassIdle())) {
                 $this->settled = true;

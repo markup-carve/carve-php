@@ -158,8 +158,9 @@ trait ScannerClosures
         $text = substr($t, $frame->contentStart, $i - $frame->contentStart);
         $next = $t[$i + 1] ?? '';
         if ($next === '(') {
-            $this->tails ??= new LinkTail($t, $this->n);
-            $tail = $this->tails->read($i + 1);
+            $memo = $this->memo ??= new ScanMemo();
+            $memo->tails ??= new LinkTail($t, $this->n);
+            $tail = $memo->tails->read($i + 1);
             if ($tail === null) {
                 // C2-I-069: the pair and the parenthesis are text.
                 return $i + 2;

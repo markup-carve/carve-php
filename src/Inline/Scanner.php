@@ -222,7 +222,7 @@ final class Scanner
      */
     public array $commentStart = [];
 
-    private ScanMemo $memo;
+    private ?ScanMemo $memo = null;
 
     /**
      * The read pointer into the backtick runs of each length.
@@ -242,8 +242,6 @@ final class Scanner
      * Where the scan stopped.
      */
     public int $end = 0;
-
-    private ?LinkTail $tails = null;
 
     private ?AttributeMemo $attributeMemo = null;
 
@@ -470,6 +468,7 @@ final class Scanner
      * @param int $depth Inline depth at the start of the content (C2-I-118).
      * @param int $mode Bits of LINE_BLOCK, HARD_BREAKS, CAPTION and CELL.
      * @param \MarkupCarve\Carve\Inline\AltImages|null $altImages What earlier scans of the content know; null in a first one.
+     * @param \MarkupCarve\Carve\Inline\ScanMemo|null $memo What earlier scans of the content searched.
      */
     public function __construct(
         public Content $c,
@@ -477,15 +476,15 @@ final class Scanner
         public int $depth,
         int $mode = 0,
         ?AltImages $altImages = null,
+        ?ScanMemo $memo = null,
     ) {
         $this->t = $c->t;
         $this->n = strlen($this->t);
         $this->altImages = $altImages ?? $ctx->altImages($this->t);
-        $this->memo = new ScanMemo();
+        $this->memo = $memo;
         // The four counts together never exceed the length, so a short content needs none of them.
         $this->capTracking = $depth + $this->n >= Tables::INLINE_DEPTH
-            && $depth + substr_count($this->t, '[') + substr_count($this->t, '{')
-            + substr_count($this->t, '*') + substr_count($this->t, '/') >= Tables::INLINE_DEPTH;
+            && $depth + ($memo === null ? $this->capMarks() : $memo->capMarks ??= $this->capMarks()) >= Tables::INLINE_DEPTH;
         $this->lineBlock = ($mode & self::LINE_BLOCK) !== 0;
         $this->hardBreaks = ($mode & self::HARD_BREAKS) !== 0;
         $this->caption = ($mode & self::CAPTION) !== 0;
@@ -509,16 +508,10 @@ final class Scanner
         return $this;
     }
 
-    /**
-     * A scanner that shares what earlier scans of the content searched.
-     *
-     * @return $this
-     */
-    public function withMemo(ScanMemo $memo)
+    private function capMarks(): int
     {
-        $this->memo = $memo;
-
-        return $this;
+        return substr_count($this->t, '[') + substr_count($this->t, '{')
+            + substr_count($this->t, '*') + substr_count($this->t, '/');
     }
 
     /**

@@ -34,7 +34,10 @@ final class ImageNotePasses
      */
     private const READS_AHEAD = 8;
 
-    private ScanMemo $memo;
+    /**
+     * Shared by the scans of a content that is read more than once.
+     */
+    private ?ScanMemo $memo = null;
 
     /**
      * The bytes the scans of the parts read.
@@ -48,7 +51,6 @@ final class ImageNotePasses
         private readonly int $mode,
         private readonly ?InlineCloser $closer = null,
     ) {
-        $this->memo = new ScanMemo();
     }
 
     /**
@@ -60,6 +62,9 @@ final class ImageNotePasses
     {
         $altImages = $this->ctx->altImages($this->content->t);
         $parts = $altImages !== null;
+        if ($parts) {
+            $this->memo = new ScanMemo();
+        }
         for (;;) {
             [$scanner, $tokens, $notesSettled] = $this->read($altImages);
             if ($altImages === null || !$altImages->isUnsettled()) {
@@ -165,7 +170,7 @@ final class ImageNotePasses
         $scanner = $this->planned($passes, $scanner, $altImages, $part);
         $tokens = new TokenList($scanner->scan());
         $last = max($open->end, $passes->end, $scanner->end);
-        $this->read += $open->end + max($passes->end, $part[0]) + $scanner->end - 3 * $part[0];
+        $this->read += $open->end + $passes->read + $scanner->end - 2 * $part[0];
 
         return [$scanner, $tokens, $passes->settled, $last === $end ? $end : -1];
     }
@@ -181,8 +186,7 @@ final class ImageNotePasses
      */
     private function scanner(?AltImages $altImages, array $part): Scanner
     {
-        return (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $altImages))
-            ->withMemo($this->memo)
+        return (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $altImages, $this->memo))
             ->withPart(...$part);
     }
 
