@@ -471,6 +471,9 @@ trait CompareRules5
     {
         $outer = $this->c->owner;
         $this->c->owner = $owner;
+        if ($this->c->rescueRound && !$this->c->inTitle && count($es) >= InlineList::LONG) {
+            $this->c->longLists[spl_object_id($owner)] ??= new InlineList($owner, $es, $this->c->flags, $as);
+        }
         $this->compareList($es, $as, $owner);
         $this->c->owner = $outer;
     }

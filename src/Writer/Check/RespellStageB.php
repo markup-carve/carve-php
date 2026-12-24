@@ -265,18 +265,23 @@ trait RespellStageB
      */
     private function escapeNestedOpeningBrace(Node $root): bool
     {
+        $texts = [];
+        $closers = [];
         $pending = [$root];
         while (($node = array_pop($pending)) !== null) {
             if ($this->keepsLabelBare($node)) {
                 continue;
             }
-            if (isset(Compare::CLOSING_MARKS[$node->type]) && $this->c->compare()->escapeOpeningBrace($node)) {
-                return true;
+            $closer = Compare::CLOSING_MARKS[$node->type] ?? null;
+            $text = $closer === null ? null : Compare::lastText($node);
+            if ($text !== null) {
+                $texts[] = $text;
+                $closers[] = $closer;
             }
             array_push($pending, ...array_reverse($node->children()));
         }
 
-        return false;
+        return $this->c->compare()->escapeStream(new BraceStream($root, $texts, $closers));
     }
 
     /**
