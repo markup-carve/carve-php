@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
@@ -60,6 +62,11 @@ final class TypedDiffRenderer
     private Document $oldTargets;
 
     private Document $nextTargets;
+
+    /**
+     * @var \MarkupCarve\Carve\Html\Typed\Diff\LinkNoteMarks|null Set while the text of a changed link renders.
+     */
+    private ?LinkNoteMarks $linkNotes = null;
 
     /**
      * @var array<int, \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer> The renderers without heading sections, old first.
@@ -224,8 +231,8 @@ final class TypedDiffRenderer
         $out = '';
         foreach ($this->nodes->align($this->nodeList($a), $this->nodeList($b)) as $step) {
             $out .= match ($step->kind) {
-                DiffStepKind::Old => $this->markup->mark(DiffStepKind::Old, $this->inlineFragment($step->old, true)),
-                DiffStepKind::New => $this->markup->mark(DiffStepKind::New, $this->inlineFragment($step->next)),
+                DiffStepKind::Old => $this->markedInline(DiffStepKind::Old, $step->old),
+                DiffStepKind::New => $this->markedInline(DiffStepKind::New, $step->next),
                 DiffStepKind::Pair => $this->pairedInline($this->node($step->old), $this->node($step->next)),
                 DiffStepKind::Same => $this->sameInline($step),
             };
@@ -292,14 +299,21 @@ final class TypedDiffRenderer
 
     private function sameInline(DiffStep $step): string
     {
-        $before = $this->inlineFragment($step->old, true);
-        $after = $this->inlineFragment($step->next);
-        $same = $this->markup->inert($after);
-        if ($this->markup->inert($before) === $same || ($this->oldOnlyOptions() && $this->liveSame($step->old, $same))) {
-            return $after;
+        $before = $this->inlineHtml($step->old, true);
+        $after = $this->inlineHtml($step->next);
+        $live = $before;
+        if ($this->oldOnlyOptions() && !($this->alike($before->html, $after->html) && $this->alike($before->notes, $after->notes))) {
+            $live = $this->inlineHtml($step->old, false, true);
+        }
+        if ($this->alike($live->notes, $after->notes)) {
+            $this->linkNotes?->add(DiffStepKind::Same, $after->notes);
+        } else {
+            $this->linkNotes?->add(DiffStepKind::Old, $before->notes);
+            $this->linkNotes?->add(DiffStepKind::New, $after->notes);
         }
 
-        return $this->markup->mark(DiffStepKind::Old, $before) . $this->markup->mark(DiffStepKind::New, $after);
+        return $this->alike($live->html, $after->html) ? $after->html
+            : $this->markup->mark(DiffStepKind::Old, $before->html) . $this->markup->mark(DiffStepKind::New, $after->html);
     }
 
     /**
@@ -312,25 +326,36 @@ final class TypedDiffRenderer
         return $o->rawHtml || $o->roundtrip || $o->sourceLines || $o->typedCodeBlockRenderer !== null;
     }
 
-    private function liveSame(Node|string|null $old, string $same): bool
+    private function alike(string $before, string $after): bool
     {
-        return $this->markup->inert($this->inlineFragment($old, false, true)) === $same;
+        return $this->markup->inert($before) === $this->markup->inert($after);
     }
 
-    private function inlineFragment(Node|string|null $item, bool $deleted = false, bool $oldLive = false): string
+    private function markedInline(DiffStepKind $kind, Node|string|null $item): string
+    {
+        $inline = $this->inlineHtml($item, $kind === DiffStepKind::Old);
+        $this->linkNotes?->add($kind, $inline->notes);
+
+        return $this->markup->mark($kind, $inline->html);
+    }
+
+    private function inlineHtml(Node|string|null $item, bool $deleted = false, bool $oldLive = false): InlineHtml
     {
         $node = $this->node($item);
         if ($node instanceof SoftBreak) {
-            return "\n";
+            return new InlineHtml("\n");
         }
         if ($node instanceof Text && $this->fullProfile()) {
-            return Escape::text($node->value);
+            return new InlineHtml(Escape::text($node->value));
         }
         if (!$node instanceof InlineContent) {
             throw new UnsupportedNode();
         }
 
-        return $this->markup->inside($this->fragment(new Paragraph([$node]), $deleted, $oldLive));
+        $inline = $this->linkNotes === null ? $node : new Link([$node], LinkNoteMarks::HREF);
+        $html = $this->markup->paragraphText($this->fragment(new Paragraph([$inline]), $deleted, $oldLive));
+
+        return $this->linkNotes?->split($html) ?? new InlineHtml($html);
     }
 
     private function fullProfile(): bool
@@ -378,14 +403,44 @@ final class TypedDiffRenderer
         if ($a instanceof Text && $b instanceof Text) {
             return $this->textDiff($a->value, $b->value);
         }
+        // Its body stands in the endnotes; its place writes a note mark alone.
+        if ($a instanceof InlineFootnote && $b instanceof InlineFootnote) {
+            return $this->sameInline(new DiffStep(DiffStepKind::Same, $a, $b));
+        }
         $left = $this->children($a);
         $right = $this->children($b);
-        if ($left !== null && $right !== null && $this->keys->sameBesideChildren($a, $b)) {
-            return $this->markup->withInside($this->inlineFragment($b), $this->inlineSteps($left, $right));
+        if ($left === null || $right === null || !$this->keys->sameBesideChildren($a, $b)) {
+            return $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
+        }
+        if ($a instanceof Link && $b instanceof Link) {
+            return $this->pairedLink($a, $b);
         }
 
-        return $this->markup->mark(DiffStepKind::Old, $this->inlineFragment($a, true))
-            . $this->markup->mark(DiffStepKind::New, $this->inlineFragment($b));
+        return $this->markup->withInside($this->inlineHtml($b)->html, $this->inlineSteps($left, $right));
+    }
+
+    /**
+     * C2-H-081, C2-H-088: link text holds no anchor, neither that of a link nor that of a note.
+     */
+    private function pairedLink(Link $a, Link $b): string
+    {
+        $outer = $this->linkNotes;
+        $this->linkNotes = null;
+        $html = $this->inlineHtml($b)->html;
+        $this->linkNotes = $outer;
+        $anchor = str_starts_with($html, '<a ');
+        if ($outer !== null) {
+            return $anchor ? $this->inlineSteps($a->children, $b->children)
+                : $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
+        }
+        if (!$anchor) {
+            return $this->markup->withInside($html, $this->inlineSteps($a->children, $b->children));
+        }
+        $notes = $this->linkNotes = new LinkNoteMarks($this->markup);
+        $text = $this->inlineSteps($a->children, $b->children);
+        $this->linkNotes = null;
+
+        return substr($html, 0, (int)strpos($html, '>') + 1) . $text . '</a>' . $notes->html();
     }
 
     /**

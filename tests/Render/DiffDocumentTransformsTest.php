@@ -101,7 +101,7 @@ final class DiffDocumentTransformsTest extends TestCase
     }
 
     /**
-     * DR-044: the full render moves the note reference out of the link, so its targets come in another order.
+     * DR-044, C2-H-088: the note mark stands behind the link, as in the full render.
      */
     #[TestWith(['', 'fn1'])]
     #[TestWith(["= fn1\n\n", 'fn1-2'])]
@@ -114,7 +114,7 @@ final class DiffDocumentTransformsTest extends TestCase
             'renderers' => ['carve.glossary' => 'standard', 'carve.term' => 'standard'],
         ]);
         self::assertStringContainsString(
-            'x<a id="fnref1" href="#' . $note . '" role="doc-noteref"><sup>1</sup></a> <a href="#gloss-API" class="term">API</a>',
+            'x <a href="#gloss-API" class="term">API</a></a><a id="fnref1" href="#' . $note . '" role="doc-noteref"><sup>1</sup></a>',
             Carve::renderDiff(
                 Carve::parse($heading . '[l x[^1] :term[API]' . $rest, $read),
                 Carve::parse($heading . '[l n x[^1] :term[API]' . $rest, $read),

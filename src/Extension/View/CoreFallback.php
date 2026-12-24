@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
-use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
@@ -28,7 +27,6 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Extension\SemanticSpan;
 use MarkupCarve\Carve\Extension\ViewTransform;
-use MarkupCarve\Carve\Html\AttrValuePolicy;
 use MarkupCarve\Carve\Html\Typed\TypedExtensionView;
 use function in_array;
 
@@ -53,9 +51,8 @@ final readonly class CoreFallback
 
     /**
      * @param list<string>|null $semanticKeys The span keys that the render writes as elements, null for all of `SemanticSpan`.
-     * @param bool $stripsStyle Whether the render drops an authored `style`.
      */
-    public function __construct(?array $semanticKeys = null, private bool $stripsStyle = false)
+    public function __construct(?array $semanticKeys = null)
     {
         $this->semanticKeys = $semanticKeys ?? array_column(SemanticSpan::KEYS, 0);
         $this->rewriter = new ChildListRewriter($this->lowered(...));
@@ -69,7 +66,7 @@ final readonly class CoreFallback
     public function inRender(ViewTransform $transform, EngineOptions $options): ViewTransform
     {
         return $transform instanceof BuildsFallbacks
-            ? $transform->withFallback(new self(array_column($options->semanticKeys, 0), $options->stripAuthoredStyle))
+            ? $transform->withFallback(new self(array_column($options->semanticKeys, 0)))
             : $transform;
     }
 
@@ -214,10 +211,7 @@ final readonly class CoreFallback
         }
         $content = $this->lowered($this->edit->nodes($node->fallback ?? $node->children));
 
-        // A span that carries only reserved keys stays: the renderer reports them there (C2-H-116).
-        $carries = $node->lang !== null || $node->dir !== null || $this->isWritten($attrs) || $this->reserved($attrs) !== [];
-
-        return $carries ? [$this->span($node, $content, $attrs)] : $content;
+        return $this->carries($node) ? [$this->span($node, $content, $attrs)] : $content;
     }
 
     /**
@@ -268,8 +262,8 @@ final readonly class CoreFallback
             ];
         }
         $content = $this->lowered($this->edit->nodes($node->fallback));
-        if ($node->lang === null && $node->dir === null && !$this->isWritten($node->attrs)) {
-            return $this->reporting($content, $node->attrs);
+        if (!$this->carries($node)) {
+            return $content;
         }
 
         return [new Div($this->edit->blocks($content), attrs: $node->attrs, pos: $node->pos, dir: $node->dir, lang: $node->lang)];
@@ -310,7 +304,7 @@ final readonly class CoreFallback
     private function leavesParagraph(BlockExtension $node): bool
     {
         do {
-            if ($node->lang !== null || $node->dir !== null || $this->isWritten($node->attrs)) {
+            if ($this->carries($node)) {
                 return false;
             }
             $node = $this->lead($node->fallback);
@@ -320,66 +314,13 @@ final readonly class CoreFallback
     }
 
     /**
-     * C2-H-116: the renderer reports a reserved key that it drops, so the first block without attributes takes such keys.
-     *
-     * @param list<\MarkupCarve\Carve\Ast\Node> $content
-     * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Node>
+     * C2-X-035: an attribute the renderer drops counts, as does an empty `lang`.
      */
-    private function reporting(array $content, ?Attributes $attrs): array
+    private function carries(InlineExtension|BlockExtension $node): bool
     {
-        $reserved = $this->reserved($attrs);
-        $out = [];
-        foreach ($content as $block) {
-            if ($reserved !== [] && $block instanceof Attributed && $block->attributes() === null) {
-                $block = $block->withAttrs(new Attributes(keyValues: $reserved));
-                $reserved = [];
-            }
-            $out[] = $block;
-        }
+        $attrs = $node->attrs;
 
-        return $out;
-    }
-
-    /**
-     * The pairs whose keys the renderer drops and reports (C2-H-116).
-     *
-     * @return list<array{0: string, 1: string}>
-     */
-    private function reserved(?Attributes $attrs): array
-    {
-        $policy = new AttrValuePolicy();
-        $reserved = [];
-        foreach ($attrs->keyValues ?? [] as $pair) {
-            $name = strtolower($pair[0]);
-            if ($policy->omitsName($name) && !$policy->blockedName($name)) {
-                $reserved[] = $pair;
-            }
-        }
-
-        return $reserved;
-    }
-
-    /**
-     * Whether the renderer writes one of the attributes. A div without any is not what the extension node renders to.
-     */
-    private function isWritten(?Attributes $attrs): bool
-    {
-        if ($attrs === null) {
-            return false;
-        }
-        if ($attrs->id !== null || ($attrs->classes ?? []) !== []) {
-            return true;
-        }
-        $policy = new AttrValuePolicy();
-        foreach ($attrs->keyValues ?? [] as [$key]) {
-            $name = strtolower($key);
-            if (!$policy->omitsName($name) && !($name === 'style' && $this->stripsStyle)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $node->lang !== null || $node->dir !== null
+            || ($attrs !== null && ($attrs->id !== null || ($attrs->classes ?? []) !== [] || ($attrs->keyValues ?? []) !== []));
     }
 }

@@ -33,7 +33,7 @@ final class TabLanguage8631Test extends TestCase
             'css' => [
                 [], sprintf($open, 'group')
                 . '<input type="radio" name="tabs-1" id="tabs-1-0" checked><label for="tabs-1-0" lang="fr">Titre</label>'
-                . '<div class="tab-panel" role="group" aria-label="Titre" lang="fr"><p>corps</p></div></div>',
+                . '<div class="tab-panel" lang="fr" role="group" aria-label="Titre"><p>corps</p></div></div>',
             ],
             'aria' => [
                 ['extensions' => [Tabs::bundle(TabsMode::Aria)], 'renderers' => []], sprintf($open, 'tablist')
@@ -70,6 +70,6 @@ final class TabLanguage8631Test extends TestCase
         $html = Carve::render(Carve::decodeTree($json), $options);
 
         self::assertStringContainsString('<label for="tabs-1-0" lang="fr" dir="rtl">', $html);
-        self::assertStringContainsString('aria-label="Titre" lang="fr" dir="rtl">', $html);
+        self::assertStringContainsString('<div class="tab-panel" lang="fr" dir="rtl" role="group" aria-label="Titre">', $html);
     }
 }

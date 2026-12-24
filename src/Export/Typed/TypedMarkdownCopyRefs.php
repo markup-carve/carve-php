@@ -90,7 +90,7 @@ final class TypedMarkdownCopyRefs
      */
     public function coreFallback(): CoreFallback
     {
-        return new CoreFallback(array_column($this->o->semanticKeys, 0), $this->o->stripAuthoredStyle);
+        return new CoreFallback(array_column($this->o->semanticKeys, 0));
     }
 
     /**

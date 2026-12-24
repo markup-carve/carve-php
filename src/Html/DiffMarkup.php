@@ -69,6 +69,16 @@ final readonly class DiffMarkup
         return (new DiffLayout())->indent($html, $level);
     }
 
+    /**
+     * The text of a rendered paragraph, without the blocks of a long description behind it (C2-H-080).
+     */
+    public function paragraphText(string $html): string
+    {
+        $end = strpos($html, "</p>\n");
+
+        return $this->inside($end === false ? $html : substr($html, 0, $end + strlen('</p>')));
+    }
+
     public function inside(string $html): string
     {
         $start = strpos($html, '>');
