@@ -89,28 +89,32 @@ final class NestRounds
             array_pop($next);
         }
 
-        $next = $this->sameBraces($next, $steps);
+        $next = $this->sameBraces($next, $steps, $this->order->period($steps) ?? 1);
 
         return $walks?->alike($steps, $next) ?? $next;
     }
 
     /**
-     * The rounds before the first one with a brace of a sort the trail does not hold (see `BraceWalk::next`).
+     * The rounds before the first one with a brace of a sort its own progression has not asked for (see
+     * `BraceWalk::next`). Each paragraph of a group can have its own.
      *
      * @param list<list<\MarkupCarve\Carve\Writer\Check\Escape>> $next
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $steps
+     * @param int $period The steps from one escape of a progression to its next.
      *
      * @return list<list<\MarkupCarve\Carve\Writer\Check\Escape>>
      */
-    private function sameBraces(array $next, array $steps): array
+    private function sameBraces(array $next, array $steps, int $period): array
     {
         $sorts = [];
-        foreach ($steps as $step) {
-            $sorts[$step->behind()] = true;
+        foreach ($steps as $step => $escape) {
+            $sorts[$step % $period][$escape->behind()] = true;
         }
+        $step = count($steps);
         foreach ($next as $at => $round) {
             foreach ($round as $escape) {
-                if (($escape->node->value ?? '')[$escape->at] === Marks::LBRACE && !isset($sorts[$escape->behind()])) {
+                $asked = isset($sorts[$step++ % $period][$escape->behind()]);
+                if (!$asked && ($escape->node->value ?? '')[$escape->at] === Marks::LBRACE) {
                     return array_slice($next, 0, $at);
                 }
             }
