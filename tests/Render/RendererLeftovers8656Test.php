@@ -78,6 +78,13 @@ final class RendererLeftovers8656Test extends TestCase
             ],
             'a raw div left open' => ["====== `x`{=tex}\n       `<div>`{=html}\n", "aria-level=\"7\">\n<div></div>\n  </ins>"],
             'a raw div closed in the line' => ["====== a `</div>`{=html} c\n       *b*\n", "\n<strong>b</strong></div>\n  </ins>"],
+            'a balanced raw div that ends a line' => [
+                "====== a `<div>y</div>`{=html}\n       *b*\n", "</div>\n<strong>b</strong></div>\n  </ins>",
+            ],
+            'a div that starts with raw HTML' => [
+                "{role=heading aria-level=7}\n:::\n``` =html\nabc\n```\n\n*b*\n:::\n",
+                "\nabc\n    <p><strong>b</strong></p>\n  </div>\n</ins>",
+            ],
             'a raw heading div' => ["====== `<div role=\"heading\">y</div>`{=html}\n", "y</div></div>\n  </ins>"],
             'a div with the same attributes' => [
                 "{role=heading aria-level=7}\n:::\n*b*\n:::\n",
@@ -98,6 +105,21 @@ final class RendererLeftovers8656Test extends TestCase
         $diff = Carve::renderDiff(Carve::parse("p\n"), Carve::parse($source), Opts::of(['headingShift' => 1, 'rawHtml' => true]));
 
         self::assertStringContainsString($html, $diff);
+    }
+
+    /**
+     * An index counts an attribute of a term as it is written, and none that is dropped.
+     */
+    public function testAnIndexCountsTheWrittenAttributes(): void
+    {
+        $names = ['carve.index', 'carve.indexTerm'];
+        $options = Opts::of(['extensions' => $names, 'renderers' => array_fill_keys($names, 'standard')]);
+        $indexes = str_repeat("\n::: index\n:::\n", 200);
+        $html = Carve::render(':index[[a]{data-v="' . str_repeat('&', 12000) . "\"}]\n{$indexes}", $options);
+        $dropped = Carve::render(':index[[a]{data-marker=' . str_repeat('v', 12000) . "}]\n{$indexes}", $options);
+
+        self::assertLessThan(1100000, strlen($html));
+        self::assertSame(200, substr_count($dropped, 'class="index-backref"'));
     }
 
     private static function rendered(string $line, bool $renderers): string
