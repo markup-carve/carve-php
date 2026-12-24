@@ -116,6 +116,24 @@ final class AltImages
      */
     private bool $closing = false;
 
+    /**
+     * The first `%%` the current scan kept that no image covers so far, or -1, and the last one kept in front of it, or -1.
+     */
+    private int $loose = -1;
+
+    private int $keptInFront = -1;
+
+    /**
+     * For a note that is read ahead of a scan: the `%%` that scan cut a label at, and whether it kept or cut any.
+     *
+     * @var array<int, true>
+     */
+    private array $cutBefore = [];
+
+    private bool $settledBehind = true;
+
+    private bool $isAhead = false;
+
     private ClosedLines $lines;
 
     /**
@@ -141,14 +159,75 @@ final class AltImages
         $this->inLabels = [];
     }
 
-    public function startScan(): void
+    /**
+     * @param \MarkupCarve\Carve\Inline\ScanMark|null $mark Where the scan goes on from.
+     */
+    public function startScan(?ScanMark $mark): void
     {
         $this->passedComment = false;
-        $this->open = 0;
+        $this->open = $mark->openImages ?? 0;
+        $this->keptInFront = $mark->lastKept ?? -1;
+        $this->loose = -1;
         $this->closing = false;
         $this->numbers = [];
         $this->cut = [];
         $this->lines = new ClosedLines();
+    }
+
+    /**
+     * What reads a note ahead of the scan: it takes each `%%` as the scan does, which learns nothing from it.
+     */
+    public function ahead(): self
+    {
+        $ahead = clone $this;
+        $ahead->settledBehind = $this->settlesNext();
+        $ahead->cutBefore = $this->cut;
+        $ahead->kept = [];
+        $ahead->inLabels = [];
+        $ahead->numbers = [];
+        $ahead->cut = [];
+        $ahead->keptInFront = $this->lastKept();
+        $ahead->lines = new ClosedLines();
+        $ahead->isAhead = true;
+
+        return $ahead;
+    }
+
+    /**
+     * The image openers that are open in the scan.
+     */
+    public function openImages(): int
+    {
+        return $this->open;
+    }
+
+    /**
+     * The last `%%` that the scan or one of a part in front kept, or -1.
+     */
+    public function lastKept(): int
+    {
+        return array_key_last($this->numbers) ?? $this->keptInFront;
+    }
+
+    /**
+     * Whether an open image may still cover a `%%` that no image covers so far.
+     */
+    public function isUndecided(): bool
+    {
+        return $this->open > 0 && $this->loose >= 0;
+    }
+
+    /**
+     * An image formed from its `!` to its closing bracket.
+     */
+    public function formImage(int $start, int $close): void
+    {
+        if ($this->loose < $start) {
+            return;
+        }
+        // One in the label behind the alt text is not covered.
+        $last = array_key_last($this->numbers) ?? -1;
+        $this->loose = $last > $close ? $last : -1;
     }
 
     /**
@@ -175,14 +254,6 @@ final class AltImages
             }
         }
         $this->startPart();
-    }
-
-    /**
-     * Whether an image opener is open in the scan.
-     */
-    public function isOpen(): bool
-    {
-        return $this->open > 0;
     }
 
     /**
@@ -238,7 +309,7 @@ final class AltImages
     public function closeImage(int $start): void
     {
         $this->open--;
-        $this->closing = (array_key_last($this->numbers) ?? -1) > $start;
+        $this->closing = $this->lastKept() > $start;
     }
 
     /**
@@ -308,6 +379,9 @@ final class AltImages
         $number = $this->lines->keep($brackets, $delimiters);
         $this->numbers[$at] ??= $number;
         $this->kept[$at] = true;
+        if ($this->loose < 0) {
+            $this->loose = $at;
+        }
     }
 
     private function mayKeep(int $at): bool
@@ -320,7 +394,7 @@ final class AltImages
 
             return false;
         }
-        if (isset($this->cut[$at])) {
+        if (isset($this->cut[$at]) || isset($this->cutBefore[$at])) {
             return false;
         }
         if ($at > $this->caretFrom) {
@@ -328,14 +402,24 @@ final class AltImages
         }
         // What stands in front is settled without a caret pair in an open note and without another `%%`. So this one is
         // a comment for good where no image is open, or none can close behind it.
-        if ($this->kept === [] && $this->cut === [] && ($this->open === 0 || $at > $this->lastImageClose())) {
-            $this->comments[$at] = true;
-            $this->passedComment = true;
+        if ($this->settlesNext() && ($this->open === 0 || $at > $this->lastImageClose())) {
+            if (!$this->isAhead) {
+                $this->comments[$at] = true;
+                $this->passedComment = true;
+            }
 
             return false;
         }
 
         return $this->open > 0;
+    }
+
+    /**
+     * Whether no `%%` in front may still change how the next one reads.
+     */
+    private function settlesNext(): bool
+    {
+        return $this->kept === [] && $this->cut === [] && $this->settledBehind;
     }
 
     /**
@@ -394,9 +478,8 @@ final class AltImages
      * it; returns whether the content needs another read.
      *
      * @param \MarkupCarve\Carve\Inline\Scanner $last The last scan of the read.
-     * @param bool $notesSettled Whether the notes settled in the read (C2-I-089).
      */
-    public function settle(Scanner $last, bool $notesSettled): bool
+    public function settle(Scanner $last): bool
     {
         $misread = $this->misread($last->formed);
         if ($misread === []) {
@@ -405,15 +488,13 @@ final class AltImages
         if ($this->texts !== null) {
             return $this->narrowTexts($misread[0]);
         }
-        $charge = $this->charge($last->from, $last->end);
         $exact = $this->hasty === 0 && !$this->isLastRead($last->from, $last->end);
         $this->reads++;
-        $this->spent += $charge;
-        // Where the notes of a long content did not settle, one `%%` at a time is no more exact and takes more reads.
-        if ($exact && ($notesSettled || intdiv(self::FREE_BYTES, max(1, $charge)) > self::EXACT_READS)) {
+        $this->spent += $this->charge($last->from, $last->end);
+        if ($exact) {
             $this->settleRun($misread, $last);
         } else {
-            $this->hasty += $exact ? 0 : 1;
+            $this->hasty++;
             $this->settleAll($misread, $last->refusedFrom);
         }
         if ($this->hasty > self::HASTY_READS) {

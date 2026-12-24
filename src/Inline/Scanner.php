@@ -26,6 +26,7 @@ final class Scanner
     use ScannerConstructs;
     use ScannerDelimiters;
     use ScannerFrames;
+    use ScannerNotes;
     use ScannerClosures;
 
     /**
@@ -195,11 +196,6 @@ final class Scanner
     private array $frames = [];
 
     /**
-     * @var array<array{0: string, 1: int}>
-     */
-    private array $openBraces = [];
-
-    /**
      * C2-I-118: provisional delimiter openers for the bracket cap decision.
      *
      * @var array<array{0: string, 1: int, 2: int, 3: int}>
@@ -238,10 +234,17 @@ final class Scanner
 
     private int $goal = PHP_INT_MAX;
 
+    private ?ScanMark $front = null;
+
     /**
      * Where the scan stopped.
      */
     public int $end = 0;
+
+    /**
+     * The state there, for a scan of a part.
+     */
+    public ?ScanMark $mark = null;
 
     private ?AttributeMemo $attributeMemo = null;
 
@@ -279,7 +282,7 @@ final class Scanner
     /**
      * C2-I-074: what the scans of this content know of the `%%` in alt text, or null where it holds no `%%`.
      */
-    public readonly ?AltImages $altImages;
+    public ?AltImages $altImages;
 
     /**
      * The closing bracket of every image this scan formed, by the offset of its `!`, in the order of the brackets.
@@ -287,21 +290,6 @@ final class Scanner
      * @var array<int, int>
      */
     public array $formed = [];
-
-    /**
-     * C2-I-089: the close of each bracket that follows a caret, by the offset of the bracket; filled for the
-     * notes this scan formed and, inside a note, for the ordinary brackets of its caret pairs.
-     *
-     * @var array<int, int>
-     */
-    public array $caretCloses = [];
-
-    /**
-     * C2-I-089: ordinary `[^` brackets that closed in this scan, by the offset of their `[`.
-     *
-     * @var array<int, int>
-     */
-    public array $caretRefCloses = [];
 
     /**
      * The closers of ordinary pairs and images; filled only where the cap may refuse an opener (`$capTracking`).
@@ -321,42 +309,14 @@ final class Scanner
     public bool $caretInNote = false;
 
     /**
-     * Notes retained across planning scans, or null outside a narrowing scan.
-     *
-     * @var array<int, int>|null
+     * The passes that settle the notes, or null in the first scan and in the one that opens every caret pair.
      */
-    private ?array $candidateNotes = null;
-
-    private int $candidateNotesOpen = 0;
+    private ?NotePasses $notes = null;
 
     /**
-     * Candidate passes: the own readings of the swallowed notes, while a candidate note is open (C2-I-118).
+     * What the open note reads, while one is open that may close.
      */
-    private ?OwnReads $passOwn = null;
-
-    /**
-     * Candidate passes: the open brackets that are the `[` of a swallowed candidate note.
-     */
-    private int $probesOpen = 0;
-
-    /**
-     * @var array<int, true> The open frames counted in `$probesOpen`, by the offset of their `[`.
-     */
-    private array $probeFrames = [];
-
-    /**
-     * C2-I-089: the candidate notes whose `^[` an open candidate note read as text in this scan, in source order.
-     *
-     * @var array<int>
-     */
-    private array $swallowed = [];
-
-    /**
-     * The notes of `$swallowed` whose `[` was still open at the end of the scan.
-     *
-     * @var array<int>
-     */
-    public array $swallowedOpen = [];
+    public ?BracketReading $reading = null;
 
     /**
      * Every note this scan opened, by caret offset, with -1 for one still open at the end.
@@ -364,25 +324,6 @@ final class Scanner
      * @var array<int, int>
      */
     public array $noteStates = [];
-
-    /**
-     * Notes that became text after a candidate scan left them unclosed.
-     *
-     * @var array<int, int>
-     */
-    private array $textNotes = [];
-
-    /**
-     * Sorted text-note starts and their furthest reaching closes.
-     *
-     * @var array<int>
-     */
-    private array $textNoteStarts = [];
-
-    /**
-     * @var array<int>
-     */
-    private array $textNoteReach = [];
 
     /**
      * C2-I-089: every caret pair opens, at any depth; the scan that finds where a note would close.
@@ -426,36 +367,6 @@ final class Scanner
      * @var array<array{0: int, 1: int}>
      */
     private array $textNoteFloors = [];
-
-    /**
-     * C2-I-089: per `^[` outside every note, by the offset of its bracket: the close with its caret pairs
-     * ordinary, and the close with every caret pair open. Null on the first scan.
-     *
-     * @var array{0: array<int, int>, 1: array<int, int>}|null
-     */
-    private ?array $notePlan = null;
-
-    /**
-     * @var array<int>|null The active caret-bracket starts, in source order; built only for a note with content.
-     */
-    private ?array $plannedCaretStarts = null;
-
-    /**
-     * @var array<int, int>
-     */
-    private array $plannedRefCloses = [];
-
-    /**
-     * C2-I-089: the notes the candidate passes settled, by caret offset, with their close (-1 while unsettled).
-     *
-     * @var array<int, int>
-     */
-    private array $closingNotes = [];
-
-    /**
-     * C2-I-089: up to this offset the caret pairs are ordinary brackets (the tie-break).
-     */
-    private int $ordinaryUntil = -1;
 
     /**
      * Closes plain code spans as they are read (`withCloser()`).
@@ -515,15 +426,16 @@ final class Scanner
     }
 
     /**
-     * C2-I-074: a scanner that reads a part of the content from an offset where no bracket is open, and stops at the
-     * first end of a part at the goal or behind it.
+     * C2-I-074: a scanner that goes on from the end of a part, and stops at the first end of a part at the goal or behind
+     * it.
      *
      * @return $this
      */
-    public function withPart(int $from, int $goal)
+    public function withPart(ScanMark $mark, int $goal)
     {
-        $this->from = $from;
+        $this->from = $mark->at;
         $this->goal = $goal;
+        $this->front = $mark;
 
         return $this;
     }
@@ -541,61 +453,15 @@ final class Scanner
     }
 
     /**
-     * C2-I-089: a scanner that reads each `^[` outside every note by the closes of the two earlier scans.
-     *
-     * @param array<int, int> $noteCloses
-     * @param array<int, int> $openCloses
-     * @param array<int, int> $refCloses
-     * @param array<int, int> $textNotes
-     * @param array<int, int> $closingNotes
+     * C2-I-089: a scanner that reads by the notes the passes so far kept.
      *
      * @return $this
      */
-    public function withNotePlan(
-        array $noteCloses,
-        array $openCloses,
-        array $refCloses,
-        array $textNotes = [],
-        array $closingNotes = [],
-    ) {
-        $this->notePlan = [$noteCloses, $openCloses];
-        $this->closingNotes = $closingNotes;
-        $this->plannedRefCloses = $refCloses;
-        $this->setTextNotes($textNotes);
+    public function withNotes(NotePasses $notes)
+    {
+        $this->notes = $notes;
 
         return $this;
-    }
-
-    /**
-     * Read a pass with the notes retained so far. Caret pairs in a retained note are ordinary brackets.
-     *
-     * @param array<int, int> $candidates
-     * @param array<int, int> $textNotes
-     *
-     * @return $this
-     */
-    public function withCandidates(array $candidates, array $textNotes)
-    {
-        $this->candidateNotes = $candidates;
-        $this->passOwn = new OwnReads();
-        $this->setTextNotes($textNotes);
-
-        return $this;
-    }
-
-    /**
-     * @param array<int, int> $textNotes
-     */
-    private function setTextNotes(array $textNotes): void
-    {
-        $this->textNotes = $textNotes;
-        $this->textNoteStarts = array_keys($textNotes);
-        sort($this->textNoteStarts, SORT_NUMERIC);
-        $reach = -1;
-        foreach ($this->textNoteStarts as $start) {
-            $reach = max($reach, $textNotes[$start]);
-            $this->textNoteReach[] = $reach;
-        }
     }
 
     /**
@@ -617,9 +483,12 @@ final class Scanner
     {
         $t = $this->t;
         $n = $this->n;
-        $this->altImages?->startScan();
+        $this->altImages?->startScan($this->front);
         $i = $this->from;
         $this->textStart = $i;
+        if ($this->front !== null) {
+            $this->resume($this->front);
+        }
         while ($i < $n) {
             if ($i >= $this->goal && $this->endsPart($i)) {
                 $n = $i;
@@ -630,17 +499,14 @@ final class Scanner
             if ($i >= $n) {
                 break;
             }
-            $next = $this->special($i);
-            if ($next < 0 && $t[$i] === ':') {
-                // C2-I-093, C2-I-094: a colon followed by a colon opens nothing, so only the last of a run is read.
-                $next = $i + max(1, strspn($t, ':', $i) - 1);
-            }
-            $i = $next < 0 ? $i + 1 : $next;
+            $i = $this->step($i);
         }
         $this->flush($n);
         $this->end = $n;
-        $this->noteUnclosed = $this->notePlan === null && !$this->caretsOpen && $this->notesOpen > 0 && $this->caretInNote;
-        $this->collectSwallowedOpen();
+        $this->noteUnclosed = $this->notes === null && !$this->caretsOpen && $this->notesOpen > 0 && $this->caretInNote;
+        if ($this->front !== null) {
+            $this->mark = $this->markAt($n);
+        }
         $this->frames = [];
         $this->notesOpen = 0;
         $tokens = $this->tok;
@@ -651,20 +517,68 @@ final class Scanner
     }
 
     /**
-     * Whether a part of the content ends here (C2-I-074): no bracket and no note is open, so nothing behind changes what
-     * stands in front, and the part holds something that took or may take another read.
+     * Reads the special character at an offset, and returns the offset to go on at.
+     */
+    private function step(int $i): int
+    {
+        $next = $this->special($i);
+        if ($next >= 0) {
+            return $next;
+        }
+
+        // C2-I-093, C2-I-094: a colon followed by a colon opens nothing, so only the last of a run is read.
+        return $i + ($this->t[$i] === ':' ? max(1, strspn($this->t, ':', $i) - 1) : 1);
+    }
+
+    /**
+     * Whether a part of the content ends here (C2-I-074): no note is open and no open image may cover a `%%` in front, so
+     * nothing behind changes what stands there, and the part holds something that took or may take another read.
      */
     private function endsPart(int $i): bool
     {
-        if ($this->frames !== [] || $this->notesOpen > 0 || $this->textNotes !== [] || $this->altImages === null) {
+        if ($this->notesOpen > 0 || $this->notes?->texts->isEmpty() === false || $this->altImages === null) {
             return false;
         }
-        // A part starts with no entry open that the cap counts (C2-I-118).
-        if ($this->capDelims !== [] || $this->depthTextNotes > 0 || $this->capText) {
+        if ($this->altImages->isUndecided()) {
             return false;
         }
 
         return $this->altImages->isUnsettled() || $this->altImages->settledBefore($i) || $this->caretInNote
-            || $this->candidateNotes !== null || $this->notePlan !== null;
+            || $this->caretsOpen || $this->notes !== null;
+    }
+
+    private function resume(ScanMark $mark): void
+    {
+        $this->capDelims = $mark->capDelims;
+        $this->capPoison = $mark->capPoison;
+        $this->bareSeen = $mark->bareSeen;
+        $this->commentStart = $mark->commentStart;
+        $this->textStart = $mark->textStart;
+        foreach ($mark->frames as $number => $frame) {
+            $frame[1] = $number;
+            $this->frames[] = $frame;
+            // Stands for the opener and all behind it up to the mark.
+            $this->tok[] = [self::TEXT, '', $frame[2], $frame[3], false];
+        }
+    }
+
+    private function markAt(int $at): ScanMark
+    {
+        $comments = [];
+        for ($end = $at; isset($this->commentStart[$end]); $end = $this->commentStart[$end]) {
+            $comments[$end] = $this->commentStart[$end];
+        }
+
+        return new ScanMark(
+            $at,
+            $this->frames,
+            $this->capDelims,
+            $this->capPoison,
+            $this->bareSeen,
+            $comments,
+            $this->textStart,
+            $this->altImages?->openImages() ?? 0,
+            $this->altImages?->lastKept() ?? -1,
+        );
     }
 }
