@@ -10,17 +10,22 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\ReadonlyTree;
+use MarkupCarve\Carve\Writer\Check\Compare;
 use MarkupCarve\Carve\Writer\Check\Escape;
 use MarkupCarve\Carve\Writer\Check\NestRounds;
 use MarkupCarve\Carve\Writer\Check\Node;
+use MarkupCarve\Carve\Writer\Check\ParseCache;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
+use MarkupCarve\Carve\Writer\CodeAcrossCloser;
 use MarkupCarve\Carve\Writer\CollapsedReads;
+use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\RepairTrace;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 use MarkupCarve\Carve\Writer\WriteSession;
 use PHPUnit\Framework\TestCase;
+use WeakMap;
 
 /**
  * C2-W-010, C2-W-133: collapsed references nested in one paragraph are spelled once per form, and surplus backslashes
@@ -106,6 +111,53 @@ final class NestedCollapsedReferencesTest extends TestCase
             self::assertSame('k', $reads->label($link, $lead . $long, $answer));
         }
         self::assertSame(6, $asked);
+    }
+
+    /**
+     * A nest asks at each level whether the levels inside it hold a tick.
+     */
+    public function testNestIsSearchedForTicksOnce(): void
+    {
+        $tree = Carve::parse("[[[a][]][]][] b\n", null, false);
+        $nest = $tree->children[0]->children;
+        $ticks = new WeakMap();
+        $closer = new CodeAcrossCloser(new NodeRead(), false, $ticks);
+
+        self::assertSame([], $closer->lost($nest));
+        // The two outer levels; the innermost holds only text.
+        self::assertCount(2, $ticks);
+        self::assertSame([], $closer->lost($nest));
+        self::assertCount(2, $ticks);
+    }
+
+    public function testLongTreesOfRecentRoundsAreBoundedByTheirSource(): void
+    {
+        $cache = new ParseCache();
+        $tree = Carve::parse("a\n", null, false);
+        $sources = array_map(static fn (int $at): string => str_repeat((string)$at, 33_000), range(0, 7));
+        foreach ($sources as $source) {
+            $cache->rememberRecent($source, $tree);
+        }
+        $kept = array_filter($sources, static fn (string $source): bool => $cache->recentTree($source) !== null);
+
+        self::assertSame([2, 3, 4, 5, 6, 7], array_keys($kept));
+    }
+
+    /**
+     * C2-W-133: a replayed pass is charged for its parse as the pass was; the tree is made when it is read.
+     */
+    public function testReplayedParseIsChargedWithoutItsTree(): void
+    {
+        $writer = new WriterState(new TreeSpell());
+        $writer->passMemoState()->chargeParse("a *b*\n", true, true);
+        $cache = $writer->shared->parseCache;
+        self::assertSame([1, 6], [$writer->shared->parses, $writer->shared->chars]);
+        self::assertSame([], $cache->trees);
+
+        $tree = Compare::parseChunk($writer, "a *b*\n");
+        self::assertSame($tree, Compare::parseChunk($writer, "a *b*\n"));
+        self::assertCount(2, $tree->children()[0]->children());
+        self::assertSame([1, 6], [$writer->shared->parses, $writer->shared->chars]);
     }
 
     public function testRoundsOfANestContinueLevelByLevel(): void

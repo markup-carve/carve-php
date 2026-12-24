@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutEncoding;
+use WeakMap;
 
 /**
  * Per-call text escape records and read-back caches.
@@ -91,6 +92,11 @@ final class TextWriteContext extends Text
     public readonly CollapsedReads $collapsedReads;
 
     /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, false> The memo of `CodeAcrossCloser`.
+     */
+    public readonly WeakMap $tickNodes;
+
+    /**
      * Position-free keys of the nodes the write memos read.
      */
     public readonly NodeKeys $nodeKeys;
@@ -172,6 +178,7 @@ final class TextWriteContext extends Text
         $this->blockListScans = new BlockListScans();
         $this->trimmedTrees = new TrimmedTrees();
         $this->collapsedReads = new CollapsedReads();
+        $this->tickNodes = new WeakMap();
     }
 
     private ?Inline $inline = null;

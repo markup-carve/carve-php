@@ -428,6 +428,8 @@ trait CommandOutput
         if (!is_array($tree) || ($tree['type'] ?? null) !== 'document') {
             throw new InputError('the input is not AST JSON', 'ast-json-invalid');
         }
+        // The arrays take several times the memory of the typed tree the write reads.
+        unset($tree);
 
         $typed = (new CliOptions($options, CliOptions::FORMAT))->options;
 

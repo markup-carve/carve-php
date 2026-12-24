@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
@@ -135,12 +136,9 @@ trait CompareRules2
         $plain = $w->plainParse();
         $cacheable = $plain && strlen($source) <= 8192;
         $cache = $w->shared->parseCache;
-        $known = $cacheable && array_key_exists($source, $cache->trees);
-        if ($known) {
-            $cached = $cache->trees[$source];
-            if ($cached !== null) {
-                return $cached;
-            }
+        $known = $cacheable && isset($cache->sources[$source]);
+        if ($known && $cache->sources[$source]) {
+            return $cache->trees[$source] ??= $w->parsedTree($source, true);
         }
         $charge = $w->passMemoState()->noteCharge($source, $cacheable);
         if (!$known) {
@@ -150,25 +148,20 @@ trait CompareRules2
         // A longer source that one of the last rounds wrote again is counted as a parse, but its tree is reused.
         $recent = $plain && !$cacheable && strlen($source) <= 65536 ? $cache->recentTree($source) : null;
         if ($recent !== null) {
-            return $recent;
+            return Node::view($recent, $w->compare->prints());
         }
         $parsed = $w->parsedTree($source, $cacheable);
         if ($cacheable) {
             $cache->remember($source, $parsed, $known);
         } elseif ($plain && strlen($source) <= 65536) {
-            $cache->rememberRecent($source, $parsed);
+            $tree = $parsed->readonly();
+            if ($tree instanceof Document) {
+                $cache->rememberRecent($source, $tree);
+            }
         }
         $w->passMemoState()->keepCharged($charge, $cacheable);
 
         return $parsed;
-    }
-
-    /**
-     * The tree `parseChunk` makes for a short source, uncounted, where a replayed pass stands in for that parse.
-     */
-    public static function sourceTree(WriterState $w, string $source): Node
-    {
-        return $w->parsedTree($source, true);
     }
 
     /**

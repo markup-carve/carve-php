@@ -151,8 +151,8 @@ final class PassMemoState
     {
         $w = $this->w;
         $cache = $w->shared->parseCache;
-        $known = $cacheable && array_key_exists($source, $cache->trees);
-        if ($known && $cache->trees[$source] !== null) {
+        $known = $cacheable && isset($cache->sources[$source]);
+        if ($known && $cache->sources[$source]) {
             return;
         }
         if (!$known) {
@@ -160,7 +160,7 @@ final class PassMemoState
             $w->shared->chars += strlen($source);
         }
         if ($cacheable && $parsed) {
-            $cache->remember($source, static fn (): Node => Compare::sourceTree($w, $source), $known);
+            $cache->remember($source, null, $known);
         }
     }
 
