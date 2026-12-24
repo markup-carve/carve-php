@@ -21,6 +21,24 @@ final class ManyHiddenNotesTest extends TestCase
         return [7 => [7], 8 => [8], 40 => [40], 198 => [198]];
     }
 
+    public function testManyNotesBehindOneCodeSpanStayLinear(): void
+    {
+        $render = static function (int $count): float {
+            $source = '^[[^`]]` ' . str_repeat('^[x] ', $count) . "`\n";
+            $best = INF;
+            for ($round = 0; $round < 3; $round++) {
+                $start = hrtime(true);
+                Carve::parse($source);
+                $best = min($best, hrtime(true) - $start);
+            }
+
+            return $best;
+        };
+
+        // Four times the notes: 4 when linear, 16 when each note copies the list of the ones in front.
+        $this->assertLessThan(8, $render(32000) / $render(8000));
+    }
+
     #[DataProvider('noteCounts')]
     public function testANoteBehindNotesThatACodeSpanLeavesOpen(int $count): void
     {

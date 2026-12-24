@@ -35,6 +35,19 @@ final class ManyOpenImagesTest extends TestCase
         }
     }
 
+    /**
+     * With more room than the scan that read the rest, the extension opens and its closer takes no link tail.
+     */
+    public function testAScanThatFoundNoRoomTellsNothingWhereThereIsMore(): void
+    {
+        $line = 'x ' . str_repeat('[', 195) . "![ %% [\n![x %% [\n[ :n[x](]]](u))\n";
+        $alone = trim(Carve::render($line));
+
+        $html = trim(Carve::render(str_repeat("x ![ %% ]\ny ]\n", 40) . $line));
+
+        $this->assertStringEndsWith(substr($alone, strlen('<p>')), $html);
+    }
+
     public function testEachImageKeepsItsAltTextBehindOpenBrackets(): void
     {
         $html = Carve::render(str_repeat("![^[ %% ]\n![[^x][[ %% ]](u)]\n", 150) . "![a %% b](v)\n");

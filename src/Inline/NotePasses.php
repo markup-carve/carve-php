@@ -105,6 +105,8 @@ final class NotePasses
         $ahead->isAhead = true;
         $ahead->texts = new TextNotes($this->texts);
         $close = $scanner->closeAhead($ahead, $start);
+        // The copy shares the lists below, which would be copied as a whole for each note.
+        unset($ahead);
         if ($close < 0) {
             $this->unclosed[$start] = true;
         } else {

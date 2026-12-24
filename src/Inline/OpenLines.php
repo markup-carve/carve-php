@@ -70,12 +70,17 @@ final class OpenLines
 
     /**
      * Whether what is open at a line start stays open behind it for a scan with room for that many more entries: as many
-     * as this scan had there, or enough for all it opened (C2-I-118).
+     * as this scan had there, or enough for all it opened where it found room for every opener (C2-I-118).
      */
     public function staysOpen(int $at, int $room): bool
     {
         $entries = $this->entries[$at] ?? null;
 
-        return $entries !== null && ($room === Tables::INLINE_DEPTH - $entries || $this->peak - $entries < $room);
+        if ($entries === null) {
+            return false;
+        }
+
+        return $room === Tables::INLINE_DEPTH - $entries
+            || ($this->peak < Tables::INLINE_DEPTH && $this->peak - $entries < $room);
     }
 }
