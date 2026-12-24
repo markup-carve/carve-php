@@ -47,6 +47,14 @@ final class OpenElements
     private const LOW_HEADING = '/ role="heading" aria-level="(?:[7-9]|[1-9]\d+)"/';
 
     /**
+     * Raw HTML of a block, which stands at column 0 in a container too.
+     *
+     * @var string
+     */
+    private const RAW_BLOCK = '~^</?(?:aside|blockquote|details|dl|div|figure|footer|form|h[1-6]|header|hr|main|nav|ol|p|pre'
+        . '|section|table|ul)\b~i';
+
+    /**
      * @var list<string>
      */
     private array $names = [];
@@ -60,6 +68,11 @@ final class OpenElements
      * @var array<int, int>|null
      */
     private ?array $closing = null;
+
+    /**
+     * @var array<int, int>|null For each line, the first one behind it that starts with a space.
+     */
+    private ?array $indented = null;
 
     /**
      * @param list<string> $lines
@@ -114,7 +127,8 @@ final class OpenElements
 
     /**
      * Whether the `div` that ends line `$at` is a heading whose first line writes nothing. The blocks of a container are
-     * indented, except raw HTML, and its closing tag stands alone at the indent of the opening one.
+     * indented, except raw HTML, and its closing tag stands alone at the indent of the opening one, as that of a heading
+     * at column 0 whose last line writes nothing does.
      */
     private function holdsText(int $at): bool
     {
@@ -125,7 +139,40 @@ final class OpenElements
         $end = $this->closing[$at] ?? null;
         $indent = str_repeat(' ', strspn($this->lines[$at], ' '));
 
-        return $end === null || $end === $at + 1 || $this->lines[$end] !== $indent . '</div>';
+        return $end === null || $end === $at + 1 || $this->lines[$end] !== $indent . '</div>'
+            || ($indent === '' && $this->holdsWriting($at, $end) && $this->nextIndented($at) >= $end);
+    }
+
+    /**
+     * Whether the first line that is written between `$at` and `$end` is text and not a raw block of a container.
+     */
+    private function holdsWriting(int $at, int $end): bool
+    {
+        $line = $at + 1;
+        while ($line < $end && $this->lines[$line] === '') {
+            $line++;
+        }
+
+        return $line < $end && preg_match(self::RAW_BLOCK, $this->lines[$line]) !== 1;
+    }
+
+    /**
+     * The first line behind `$at` that starts with a space, which no text line does.
+     */
+    private function nextIndented(int $at): int
+    {
+        if ($this->indented === null) {
+            $this->indented = [];
+            $next = count($this->lines);
+            for ($line = $next - 1; $line >= 0; $line--) {
+                $this->indented[$line] = $next;
+                if (str_starts_with($this->lines[$line], ' ')) {
+                    $next = $line;
+                }
+            }
+        }
+
+        return $this->indented[$at];
     }
 
     /**
