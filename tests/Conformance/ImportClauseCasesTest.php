@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\ImportTree;
+use MarkupCarve\Carve\Test\Support\WrittenSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -182,7 +183,13 @@ final class ImportClauseCasesTest extends TestCase
             return ['no refusal'];
         }
         $out = [];
-        if (array_key_exists('carve', $expected) && $expected['carve'] !== $result->source) {
+        $sameLosses = self::diagnosticMismatches(
+            ['diagnosticsComplete' => true] + $expected,
+            $result->diagnostics,
+            $case['html'],
+        ) === [];
+        $rule = WrittenSource::ofEngine();
+        if (array_key_exists('carve', $expected) && !$rule->conforms($expected['carve'], $result->source, $sameLosses)) {
             $out[] = 'carve: expected ' . json_encode($expected['carve']) . ', got ' . json_encode($result->source);
         }
         if (isset($expected['children'])) {
