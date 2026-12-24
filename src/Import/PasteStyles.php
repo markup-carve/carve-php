@@ -38,6 +38,11 @@ final class PasteStyles
 
     public function last(HtmlNode $node, string $name): ?string
     {
+        $style = $node->attr('style') ?? '';
+        // A comment can stand inside the name.
+        if (stripos($style, $name) === false && !str_contains($style, '/*')) {
+            return null;
+        }
         $value = null;
         foreach ($this->of($node) as $entry) {
             if ($entry->name === $name) {

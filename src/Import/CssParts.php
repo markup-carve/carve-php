@@ -40,14 +40,16 @@ final class CssParts
                 $bare .= $before;
                 $end = strpos($style, '*/', $at + 2);
                 $from = $end === false ? $length : $end + 2;
-                array_push($runs, $before, substr($style, $at, $from - $at));
+                $runs[] = $before;
+                $runs[] = substr($style, $at, $from - $at);
                 $at = $from;
 
                 continue;
             }
             if ($char === ';' && $depth === 0) {
                 $last = substr($style, $from, $at - $from);
-                $parts[] = new CssPart(substr($style, $start, $at - $start), $bare . $last, [...$runs, $last]);
+                $runs[] = $last;
+                $parts[] = new CssPart(substr($style, $start, $at - $start), $bare . $last, $runs);
                 $start = $from = $at + 1;
                 $bare = '';
                 $runs = [];
@@ -60,7 +62,8 @@ final class CssParts
             $at++;
         }
         $last = substr($style, $from);
-        $parts[] = new CssPart(substr($style, $start), $bare . $last, [...$runs, $last]);
+        $runs[] = $last;
+        $parts[] = new CssPart(substr($style, $start), $bare . $last, $runs);
 
         $this->all = $parts;
     }
