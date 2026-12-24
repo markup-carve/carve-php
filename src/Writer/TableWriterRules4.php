@@ -6,11 +6,8 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
-use MarkupCarve\Carve\Ast\Node\InlineExtension;
-use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
-use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\SourceFormat;
 
 /**
@@ -19,55 +16,6 @@ use MarkupCarve\Carve\Layout\SourceFormat;
 trait TableWriterRules4
 {
     use BareFenceRuns;
-
-    /**
-     * C2-W-067, C2-W-117: each node in the cell whose line feed has no spelling loses it: a text its value, a break itself.
-     *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
-     * @param string $path
-     */
-    private function loseLineFeeds(array $blocks, string $path): void
-    {
-        $read = $this->w->read;
-        $stack = [];
-        foreach ($blocks as $at => $block) {
-            $stack[] = [$block, $path . '/children/' . $at];
-        }
-        $kept = $read->endBreak($read->childList($blocks[0] ?? null), $path . '/children/0/children');
-        $found = false;
-        while (($entry = array_pop($stack)) !== null) {
-            [$node, $at] = $entry;
-            if ($node instanceof ReadonlyText) {
-                if (str_contains($node->value, "\n")) {
-                    $this->w->lose($at, 'text', 'value');
-                    $found = true;
-                }
-
-                continue;
-            }
-            if ($node instanceof SoftBreak || $node instanceof HardBreak) {
-                if ($at !== $kept) {
-                    $this->w->lose($at, Kinds::name($node), null);
-                }
-                $found = true;
-
-                continue;
-            }
-            $slot = 'children';
-            $children = $read->childList($node);
-            if ($node instanceof InlineExtension && str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR)) {
-                // Its source is written in place of its content, and its fallback where the source is lost.
-                $slot = 'fallback';
-                $children = $this->w->lostAt($at) ? $read->nodes($node, 'fallback') ?? [] : [];
-            }
-            for ($k = count($children) - 1; $k >= 0; $k--) {
-                $stack[] = [$children[$k], $at . '/' . $slot . '/' . $k];
-            }
-        }
-        if (!$found) {
-            $this->w->lose($path, 'table_cell', 'children');
-        }
-    }
 
     /**
      * C2-L-020: the wraps of a cell, as split points of its text nodes; returns the continuation line and the covered
@@ -103,8 +51,8 @@ trait TableWriterRules4
             }
             $target = $this->nodeAt($cell, $path, $wrap->path);
             if ($target !== null && !$target instanceof ReadonlyText) {
-                // C2-L-021: a wrap at the start of a node other than text, which stands first in the cell's content or
-                // behind text that ends in the joining space.
+                // C2-L-021: a wrap at the start of a node other than text, which stands first in the cell's content,
+                // behind text that ends in the joining space or behind a hard break.
                 if ($wrap->offset !== 0 || isset($starts[$wrap->path]) || !$this->startsFragment($cell, $path, $wrap->path)) {
                     return [];
                 }
@@ -169,7 +117,8 @@ trait TableWriterRules4
         }
         $before = $this->w->read->childList($this->w->read->childList($cell)[0] ?? null)[$index - 1] ?? null;
 
-        return $before instanceof ReadonlyText && str_ends_with($this->w->read->value($before), ' ');
+        return $before instanceof HardBreak
+            || ($before instanceof ReadonlyText && str_ends_with($this->w->read->value($before), ' '));
     }
 
     /**

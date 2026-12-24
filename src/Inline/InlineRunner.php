@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Inline;
 
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
@@ -468,15 +469,16 @@ final class InlineRunner
             if ($piece === []) {
                 continue;
             }
-            if ($out !== []) {
+            $last = $out === [] ? null : $out[count($out) - 1];
+            if ($last === null || $last instanceof HardBreak || ($last instanceof InlineBuilder && $last->kind === NodeType::HardBreak)) {
+                // C2-B-184, C2-L-048: no space joins the first content of the cell or the content behind a hard break.
+                $joins[intdiv($i, 2)] = [count($out), 0];
+            } else {
                 $space = new InlineBuilder(NodeType::Text, 'text');
                 $space->value = ' ';
                 self::appendText($out, $space);
                 $last = $out[count($out) - 1];
                 $joins[intdiv($i, 2)] = [count($out) - 1, $last instanceof InlineBuilder ? strlen((string)$last->value) : 0];
-            } else {
-                // C2-L-048: content that starts in a continuation row has no joining space.
-                $joins[intdiv($i, 2)] = [0, 0];
             }
             foreach ($piece as $node) {
                 if ($node instanceof InlineBuilder && $node->kind === NodeType::Text) {

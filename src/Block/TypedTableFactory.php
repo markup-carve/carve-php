@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Enum\TableVerticalAlign;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell as ClosedCell;
@@ -602,13 +603,13 @@ final class TypedTableFactory
             if ($nodes === []) {
                 continue;
             }
-            if ($children !== []) {
+            if ($children === [] || end($children) instanceof HardBreak) {
+                // C2-B-184, C2-L-048: no space joins the first content of the cell or the content behind a hard break.
+                $joins[intdiv($at, 2)] = [count($children), 0];
+            } else {
                 $this->appendJoined($children, new Text(' '));
                 $last = $children[count($children) - 1];
                 $joins[intdiv($at, 2)] = [count($children) - 1, $last instanceof Text ? strlen($last->value) : 0];
-            } else {
-                // C2-L-048: content that starts in a continuation row has no joining space.
-                $joins[intdiv($at, 2)] = [0, 0];
             }
             foreach ($nodes as $node) {
                 $this->appendJoined($children, $node);

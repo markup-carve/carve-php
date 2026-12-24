@@ -259,12 +259,6 @@ parameters:
 			path: ../../src/Import/ReferenceForms.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Import\\TableReader\:\:cellBreaks\(\) should return array\<array\<string, mixed\>\> but returns list\<mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Import/TableReader.php
-
-		-
 			message: '#^Parameter \#2 \$options of method MarkupCarve\\Carve\\Include\\Expander\:\:tableMode\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 3

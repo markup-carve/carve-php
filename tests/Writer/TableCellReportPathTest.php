@@ -72,8 +72,8 @@ final class TableCellReportPathTest extends TestCase
             'soft break' => [[$text('a'), ['type' => 'soft_break'], $text('b')], "|{#c} a b |\n", ["structure-unspellable $p/1"]],
             'hard break inside a span at the end' => [
                 [$text('a'), ['type' => 'emphasis', 'children' => [$text('c'), ['type' => 'hard_break']]]],
-                "|{#c} a{/c\\ /} |\n",
-                ["structure-unspellable $p/1/children/1"],
+                "|{#c} a{/c/}\\  |\n",
+                ["structure-unspellable $p/1"],
             ],
             'hard break at the end of the cell' => [[$text('a'), ['type' => 'hard_break']], "|{#c} a\\  |\n", []],
         ];

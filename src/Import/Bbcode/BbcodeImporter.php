@@ -117,6 +117,7 @@ final class BbcodeImporter
                 finish: $this->finish(...),
                 report: $this->report(...),
                 checksTree: $checksTree,
+                spacedCellBreaks: true,
             );
         } catch (ImportInputError $e) {
             throw $e->withFrom(ImportFormat::Bbcode);

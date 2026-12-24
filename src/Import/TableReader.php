@@ -511,21 +511,25 @@ final class TableReader
     }
 
     /**
-     * C2-M-038: a line break in a cell becomes one space (C2-H-195 row 6).
+     * C2-M-038: a `<br>` of a cell stays a hard break, but one at the start of the cell is dropped, as the edge of its
+     * content drops one at the end (C2-M-019). A soft break becomes one space (C2-H-195 row 6).
      *
      * @return array<array<string, mixed>>
      */
     private function inline(HtmlNode $node): array
     {
-        $changed = false;
         $inline = $this->blocks->inline->children($node);
-        $children = self::flatten($inline, $changed);
+        $spaced = $this->context->spacedCellBreaks;
+        $lead = 0;
+        while (!$spaced && ($inline[$lead]['type'] ?? null) === 'hard_break') {
+            $lead++;
+        }
+        $changed = $lead > 0;
+        $children = self::flatten($lead > 0 ? array_slice($inline, $lead) : $inline, $changed, $spaced);
         if ($changed) {
             $this->context->report($node, 'import-whitespace-normalized', 'HTML table cell line break read as a space');
-            if ($this->context->breakSources) {
-                foreach (self::cellBreaks($inline) as $break) {
-                    Breaks::reportDropped($break, $node, $this->context);
-                }
+            for ($at = 0; $at < $lead; $at++) {
+                Breaks::reportDropped($inline[$at], $node, $this->context);
             }
         }
 
@@ -533,44 +537,16 @@ final class TableReader
     }
 
     /**
-     * The hard breaks `flatten()` reads as spaces, each group's own before the groups below it, the last group first.
-     *
-     * @param array<array<string, mixed>> $nodes
-     *
-     * @return array<array<string, mixed>>
-     */
-    private static function cellBreaks(array $nodes): array
-    {
-        $breaks = [];
-        $pending = [$nodes];
-        while ($pending !== []) {
-            foreach (array_pop($pending) as $child) {
-                if ($child['type'] === 'hard_break') {
-                    $breaks[] = $child;
-                } elseif ($child['type'] === 'ruby') {
-                    foreach (J::nodes($child, 'pairs') as $pair) {
-                        $pending[] = J::nodes($pair, 'base');
-                        $pending[] = J::nodes($pair, 'annotation');
-                    }
-                } elseif (isset($child['children'])) {
-                    $pending[] = J::nodes($child);
-                }
-            }
-        }
-
-        return $breaks;
-    }
-
-    /**
      * @param array<array<string, mixed>> $nodes
      * @param bool $changed
+     * @param bool $spaced Whether a hard break reads as a space too.
      *
      * @return array<array<string, mixed>>
      */
-    private static function flatten(array $nodes, bool &$changed): array
+    private static function flatten(array $nodes, bool &$changed, bool $spaced): array
     {
         foreach ($nodes as $i => $child) {
-            if ($child['type'] === 'soft_break' || $child['type'] === 'hard_break') {
+            if ($child['type'] === 'soft_break' || ($spaced && $child['type'] === 'hard_break')) {
                 $nodes[$i] = ['type' => 'text', 'value' => ' '];
                 $changed = true;
             } elseif ($child['type'] === 'image') {
@@ -579,12 +555,12 @@ final class TableReader
             } elseif ($child['type'] === 'ruby') {
                 $pairs = J::nodes($child, 'pairs');
                 foreach ($pairs as $p => $pair) {
-                    $pairs[$p]['base'] = Whitespace::coalesce(self::flatten(J::nodes($pair, 'base'), $changed));
-                    $pairs[$p]['annotation'] = Whitespace::coalesce(self::flatten(J::nodes($pair, 'annotation'), $changed));
+                    $pairs[$p]['base'] = Whitespace::coalesce(self::flatten(J::nodes($pair, 'base'), $changed, $spaced));
+                    $pairs[$p]['annotation'] = Whitespace::coalesce(self::flatten(J::nodes($pair, 'annotation'), $changed, $spaced));
                 }
                 $nodes[$i]['pairs'] = $pairs;
             } elseif (isset($child['children'])) {
-                $nodes[$i]['children'] = Whitespace::coalesce(self::flatten(J::nodes($child), $changed));
+                $nodes[$i]['children'] = Whitespace::coalesce(self::flatten(J::nodes($child), $changed, $spaced));
             }
         }
 
