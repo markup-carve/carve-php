@@ -51,7 +51,13 @@ trait ScannerNotes
     private function settleNote(NotePasses $notes, int $i): void
     {
         $room = Tables::INLINE_DEPTH - $this->openEntries();
-        if ($room > 0 && $notes->canSettle($i) && $notes->closes($this, $i, $room) === false) {
+        if ($room <= 0) {
+            return;
+        }
+        if ($this->notesOpen === 0) {
+            $notes->findHidden($this, $i);
+        }
+        if ($notes->canSettle($i) && $notes->closes($this, $i, $room) === false) {
             $notes->toText($i);
         }
     }
@@ -109,6 +115,26 @@ trait ScannerNotes
         }
 
         return [null, $i, null];
+    }
+
+    /**
+     * Reads the note at a caret ahead of the scan by other notes. Returns its close, or -1.
+     */
+    public function closeAhead(NotePasses $notes, int $start): int
+    {
+        $ahead = clone $this;
+        $ahead->notes = $notes;
+        $ahead->forgetOutput($start);
+        $i = $ahead->pushFrameOrText(self::F_FOOTNOTE, $start, $start + 2, '');
+        while ($ahead->noteStates[$start] < 0) {
+            $i += strcspn($this->t, self::SPECIALS, $i);
+            if ($i >= $this->n) {
+                return -1;
+            }
+            $i = $ahead->step($i);
+        }
+
+        return $ahead->noteStates[$start];
     }
 
     /**
