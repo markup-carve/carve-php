@@ -81,11 +81,11 @@ final class GluedSigilBesideLossTest extends TestCase
     public static function imports(): array
     {
         return [
-            'same paragraph' => ["\\$`c` and `d`<b>\n", "\\$`c` and `d``<b>`{=html}\n"],
-            'other paragraph' => ["\\$`c`\n\n`d`<b>\n", "\\$`c`\n\n`d``<b>`{=html}\n"],
-            'glued to the loss' => ["\\$`c`<b>\n", "\\$`c``<b>`{=html}\n"],
-            'image sigil' => ["\\![l](/u) `c`<b>\n", "\\![l](/u) `c``<b>`{=html}\n"],
-            'caret' => ["a^[l](/u) `c`<b>\n", "a\\^[l](/u) `c``<b>`{=html}\n"],
+            'same paragraph' => ["\\$`c` and `d`<b>\n", "\\$`c` and `d`{%%}`<b>`{=html}\n"],
+            'other paragraph' => ["\\$`c`\n\n`d`<b>\n", "\\$`c`\n\n`d`{%%}`<b>`{=html}\n"],
+            'glued to the loss' => ["\\$`c`<b>\n", "\\$`c`{%%}`<b>`{=html}\n"],
+            'image sigil' => ["\\![l](/u) `c`<b>\n", "\\![l](/u) `c`{%%}`<b>`{=html}\n"],
+            'caret' => ["a^[l](/u) `c`<b>\n", "a\\^[l](/u) `c`{%%}`<b>`{=html}\n"],
         ];
     }
 
@@ -95,7 +95,8 @@ final class GluedSigilBesideLossTest extends TestCase
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
 
         $this->assertSame($expected, $result->source);
-        $this->assertContains('structure-unspellable', array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
+        // carve#8604: the import parts the code span from the tag, so nothing is lost.
+        $this->assertNotContains('structure-unspellable', array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
     }
 
     public function testMathImportWritesTheDollarsOfCarveJs(): void
@@ -104,6 +105,6 @@ final class GluedSigilBesideLossTest extends TestCase
 
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm', 'math' => true]));
 
-        $this->assertSame("\$\$`x``<b>`{=html}`<b>`{=html}\$5\\\$`x`\$1\\\$\$`x`\$y z\n", $result->source);
+        $this->assertSame("\$\$`x`{%%}`<b>`{=html}`<b>`{=html}\\\$5\\\$`x`\\\$1\\\$\$`x`\\\$y z\n", $result->source);
     }
 }
