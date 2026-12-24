@@ -68,16 +68,21 @@ final class OpenComment
      */
     public function takeComment(string $value): bool
     {
-        $this->at += strspn($this->text, self::BLANK, $this->at);
-        if (!$this->holds(Shape::LINE_COMMENT, $this->at)) {
-            return false;
-        }
-        $this->at += strlen(Shape::LINE_COMMENT);
-        $this->at += strspn($this->text, self::BLANK, $this->at);
-        $held = $this->holds($value, $this->at);
-        $this->at += $held ? strlen($value) : 0;
+        $from = $this->at + ($this->exact ? strspn($this->text, self::BLANK, $this->at) : 0);
+        $last = $this->exact ? $from : strlen($this->text);
+        while (($marker = strpos($this->text, Shape::LINE_COMMENT, $from)) !== false && $marker <= $last) {
+            $start = $marker + strlen(Shape::LINE_COMMENT);
+            $start += strspn($this->text, self::BLANK, $start);
+            if ($this->holds($value, $start)) {
+                $this->at = $start + strlen($value);
+                $this->exact = true;
 
-        return $held;
+                return true;
+            }
+            $from = $marker + 1;
+        }
+
+        return false;
     }
 
     private function holds(string $text, int $at): bool
