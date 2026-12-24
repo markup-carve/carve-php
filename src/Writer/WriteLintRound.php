@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Writer\Check\GroupPassMemo;
+use MarkupCarve\Carve\Writer\Check\GroupSource;
 use MarkupCarve\Carve\Writer\Check\Node as CheckNode;
 use MarkupCarve\Carve\Writer\Check\RoundGroupPasses;
 use MarkupCarve\Carve\Writer\Check\TextLintEscapes;
@@ -45,16 +46,16 @@ trait WriteLintRound
     }
 
     /**
-     * The memo of the group passes of one write; it keeps passes only where `plain` holds (no layout, no extensions and
-     * no authored source) and there is no verbatim layout.
+     * The memo of the group passes of one write. It keeps none for a write with extensions, and gives the lint
+     * round only those of a write without a layout and an authored source (`plain`).
      */
-    private function groupPassMemo(bool $plain, ReadbackScope $scope): GroupPassMemo
+    private function groupPassMemo(bool $extended, bool $plain, ReadbackScope $scope): GroupPassMemo
     {
-        $plain = $plain && $this->verbatimLayout === null;
-        $round = $plain && $this->coreSources === null && !$this->noteRetry && !$this->legacyRecovery
+        $round = !$extended && $plain && $this->verbatimLayout === null
+            && $this->coreSources === null && !$this->noteRetry && !$this->legacyRecovery
             ? $this->roundPasses?->in($scope) : null;
 
-        return new GroupPassMemo($plain, $this->coreSources !== null, $round);
+        return new GroupPassMemo(!$extended, $this->coreSources !== null, $round);
     }
 
     /**
@@ -65,6 +66,7 @@ trait WriteLintRound
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param \MarkupCarve\Carve\Writer\Check\GroupSource|null $source The layout and the authored source of the group.
      * @param array{int, string, bool} $at The index of the group's first block, its bare form and whether it
      *   is written first.
      * @param string|null $authored
@@ -78,6 +80,7 @@ trait WriteLintRound
         WriterState &$w,
         CheckNode $document,
         array $group,
+        ?GroupSource $source,
         array $at,
         ?string $authored,
         array $span,
@@ -86,16 +89,19 @@ trait WriteLintRound
         [$index, $bare, $lead] = $at;
         $chars = $w->shared->chars;
         $rewritten = $w->shared->rewritten;
-        $key = $memo->key($group, $lead, $index, strlen($bare));
+        // A recovered group reads its place in the source.
+        $print = $source === null ? '' : ($recoverGroups ? null : $source->print());
+        $key = $memo->key($group, $lead, $index, strlen($bare), $print);
         $roundKey = $recoverGroups ? null : $memo->round?->key($group, $lead, $index, $bare);
-        if ($memo->replay($key, $w, $group) || $memo->round?->replay($roundKey, $w)) {
-            return null;
+        $kept = $memo->replay($key, $w, $group);
+        if ($kept !== null || $memo->round?->replay($roundKey, $w)) {
+            return $kept?->authored;
         }
         $this->groupPassesRun++;
         $lines = $this->runGroup($w, $document, $group, [$index, $lead], $authored, $span, $recoverGroups);
         // `keepLocalGroup()` reads the place of a group with a loss, so that group is not kept.
         if (!$recoverGroups || $w->lost === []) {
-            $memo->record($key, $w, $group, $chars, $rewritten);
+            $memo->record($key, $w, $group, $chars, $rewritten, $lines);
             $memo->round?->record($roundKey, $w, $chars, $rewritten);
         }
 

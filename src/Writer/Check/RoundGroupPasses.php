@@ -102,6 +102,8 @@ final class RoundGroupPasses
             [],
             $w->shared->chars - $chars,
             $w->shared->rewritten - $rewritten,
+            true,
+            null,
         );
     }
 

@@ -17,6 +17,8 @@ final class GroupPassRecord
      * @param list<array{int, string|null}> $losses The place in the group and the field of each loss, in their order.
      * @param int $chars The parse work the pass charged.
      * @param int $rewritten The rewritten bytes the pass charged.
+     * @param bool $lintChecked Whether the pass checked its lines for the lint escapes.
+     * @param list<string>|null $authored The lines of the group in its authored source, where the pass gave them.
      */
     public function __construct(
         public readonly array $lines,
@@ -24,6 +26,8 @@ final class GroupPassRecord
         public readonly array $losses,
         public readonly int $chars,
         public readonly int $rewritten,
+        public readonly bool $lintChecked,
+        public readonly ?array $authored,
     ) {
     }
 }
