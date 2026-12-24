@@ -10,12 +10,13 @@ use MarkupCarve\Carve\Test\Support\Held;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\WriterGate;
 use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Test\Support\WrittenSource;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-W-001 to C2-W-135: every `write` entry of the corpus, byte for byte.
+ * C2-W-001 to C2-W-135: every `write` entry of the corpus, compared as C2-W-166 says.
  */
 final class WriteExamplesTest extends TestCase
 {
@@ -74,9 +75,13 @@ final class WriteExamplesTest extends TestCase
                 ? Writer::formatWithDiagnostics($input, $options)
                 : Writer::writeWithDiagnostics($tree, WriterTree::layout(self::LAYOUTS[$id] ?? null), $options);
 
-            $this->assertSame($expected, $result->source);
+            // No `write` example states a loss.
+            $sameLosses = WrittenSource::losses($result->diagnostics) === [];
+            if (!WrittenSource::ofEngine($options)->conforms($expected, $result->source, $sameLosses)) {
+                $this->assertSame($expected, $result->source);
+            }
             $layout = isset(self::LAYOUTS[$id]) ? (new LayoutDecoder())->layout(self::LAYOUTS[$id]) : null;
-            $this->assertSame($expected, Carve::format($expected, Opts::of($options), $layout));
+            $this->assertSame($result->source, Carve::format($result->source, Opts::of($options), $layout));
         });
     }
 }

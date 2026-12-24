@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WrittenSource;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -131,7 +132,13 @@ final class WriterClauseCasesTest extends TestCase
             return ['no refusal'];
         }
         $out = [];
-        if (array_key_exists('carve', $expected) && $expected['carve'] !== $result->source) {
+        $sameLosses = self::diagnosticMismatches(
+            ['diagnostics' => self::statedLosses($expected), 'diagnosticsComplete' => true],
+            WrittenSource::losses($result->diagnostics),
+            $case['input'] ?? '',
+        ) === [];
+        $rule = WrittenSource::ofEngine($options);
+        if (array_key_exists('carve', $expected) && !$rule->conforms($expected['carve'], $result->source, $sameLosses)) {
             $out[] = 'carve: expected ' . json_encode($expected['carve']) . ', got ' . json_encode($result->source);
         }
 
@@ -291,5 +298,18 @@ final class WriterClauseCasesTest extends TestCase
         return is_array($layout)
             ? (new LayoutReader())->fromJson((string)json_encode($layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))
             : null;
+    }
+
+    /**
+     * @param array<string, mixed> $expected
+     *
+     * @return array<string|array<string, mixed>>
+     */
+    private static function statedLosses(array $expected): array
+    {
+        return array_values(array_filter(
+            $expected['diagnostics'] ?? [],
+            static fn (string|array $entry): bool => WrittenSource::isLoss(is_string($entry) ? $entry : $entry['code']),
+        ));
     }
 }
