@@ -27,9 +27,7 @@ use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\HeadingShift;
-use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
-use MarkupCarve\Carve\Html\RenderLossRange;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -331,7 +329,7 @@ trait ParseOperations
         ?Closure $assess = null,
         bool $parseEntries = true,
     ): RenderResult {
-        return self::viewResult(self::transformedView($input, $transforms, $opts, $assess), $opts, $parseEntries);
+        return self::transformedView($input, $transforms, $opts, $assess)->result($opts, $parseEntries);
     }
 
     /**
@@ -371,37 +369,6 @@ trait ParseOperations
         return new TransformedView($doc, $source, $facts, $findings, $findingsRoot, $transformEntries, $shiftAbove, $shiftPath);
     }
 
-    private static function viewResult(TransformedView $view, EngineOptions $opts, bool $parseEntries): RenderResult
-    {
-        [$doc, $source] = [$view->doc, $view->source];
-        [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $view->facts, true, $view->shiftAbove, true);
-        $entries = $parseEntries ? $view->findings->finish($view->findingsRoot) : [];
-        array_push($entries, ...$view->failures);
-        foreach ((new RenderLossRange())->findings($log, $source, $doc)->finish($doc) as $i => $loss) {
-            $entry = $log->entries[$i];
-            $severity = $opts->strictLosses ? Severity::Error : Severity::from($entry['severity']);
-            $path = $entry['code'] === HeadingShift::CODE ? $view->shiftPath : $loss->path;
-            if ($path !== null && $entry['field'] !== null) {
-                $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $entry['field']);
-            }
-            $entries[] = new Diagnostic(
-                new RecordCode(
-                    $entry['code'],
-                ),
-                $severity,
-                Channel::from($entry['channel']),
-                $entry['message'],
-                $path,
-                $loss->range,
-                $loss->file,
-            );
-        }
-
-        [$entries, $suppressed] = Cap::apply($entries, $opts, true);
-
-        return new RenderResult($opts->strictLosses && $log->entries !== [] ? '' : $html, $entries, $suppressed);
-    }
-
     /**
      * The HTML of a render that runs the registered document transforms; under `strictLosses` a loss, a failed
      * transform included, throws.
@@ -416,53 +383,19 @@ trait ParseOperations
     {
         $host = new PhpRender($opts->xhtml, $opts->stripAuthoredStyle);
 
-        return self::withoutLosses(self::renderDetailed($input, [], $options, $host, replay: $opts->replay), $opts);
-    }
-
-    /**
-     * @throws \MarkupCarve\Carve\CarveRenderError Under `strictLosses`, a loss or a failed transform.
-     */
-    private static function withoutLosses(RenderResult $result, EngineOptions $opts): string
-    {
-        $lost = array_values(array_filter(
-            $result->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
-        ));
-        if ($lost !== [] && $opts->strictLosses) {
-            throw new CarveRenderError($lost);
-        }
-
-        return $result->html;
+        return (new StrictLosses($opts))->html(self::renderDetailed($input, [], $options, $host, replay: $opts->replay));
     }
 
     /**
      * C2-H-219: the view of a tree that `renderDiff` compares, after the registered document transforms. Under
      * `strictLosses` a failed transform of either tree refuses the diff.
-     *
-     * @param \MarkupCarve\Carve\Node $input
-     * @param array<string, mixed> $options
      */
-    public static function diffView(Node $input, array $options): TransformedView
+    public static function diffView(Node $input, EngineOptions $opts): TransformedView
     {
-        $opts = EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
-
         $view = self::transformedView($input, self::registeredTransforms($opts->extensions), $opts);
-        self::withoutLosses(new RenderResult('', $view->failures), $opts);
+        (new StrictLosses($opts))->html(new RenderResult('', $view->failures));
 
         return $view;
-    }
-
-    /**
-     * The HTML `render()` writes for the tree of a `diffView()`; no transform runs again.
-     *
-     * @param \MarkupCarve\Carve\TransformedView $view
-     * @param array<string, mixed> $options
-     */
-    public static function diffViewHtml(TransformedView $view, array $options): string
-    {
-        $opts = EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
-
-        return self::withoutLosses(self::viewResult($view, $opts, false), $opts);
     }
 
     /**

@@ -99,21 +99,22 @@ final class DiffRenderer
      * @param \MarkupCarve\Carve\Node $before
      * @param \MarkupCarve\Carve\Node $after
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\EngineOptions|null $opts The same options, as the engine reads them.
      */
-    public static function render(Node $before, Node $after, array $options): string
+    public static function render(Node $before, Node $after, array $options, ?EngineOptions $opts = null): string
     {
-        $oldView = Engine::diffView($before, $options)->doc;
-        $nextRender = Engine::diffView($after, $options);
+        $opts ??= EngineOptions::from($options, ['parse', 'resolve', 'render']);
+        $oldView = Engine::diffView($before, clone $opts)->doc;
+        $nextRender = Engine::diffView($after, clone $opts);
         $nextView = $nextRender->doc;
         $old = self::readView($oldView);
         $next = self::readView($nextView);
         if (($options['profile'] ?? RenderProfile::Full->value) !== RenderProfile::Full->value) {
-            $opts = EngineOptions::from($options, ['parse', 'resolve', 'render']);
             $old = (new DiffProfileView($opts))->of($oldView);
             $next = (new DiffProfileView($opts))->of($nextView);
         }
         if (self::equal($old, $next)) {
-            return Engine::diffViewHtml($nextRender, $options);
+            return $nextRender->html(clone $opts);
         }
         $diff = new self($old, $next, $options, $oldView, $nextView);
         $html = $diff->documentSteps($old['children'] ?? [], $next['children'] ?? []);
@@ -122,7 +123,7 @@ final class DiffRenderer
             $html .= ($html === '' ? '' : "\n") . $notes;
         }
 
-        return $diff->reconcile($html, Engine::diffViewHtml($nextRender, $options));
+        return $diff->reconcile($html, $nextRender->html(clone $opts));
     }
 
     /**
@@ -658,14 +659,14 @@ final class DiffRenderer
 
     private function reconcile(string $html, string $canonical): string
     {
-        $actual = self::identityValues($html);
+        $actual = $this->identityValues($html);
         $values = [];
-        foreach (self::identityValues($canonical) as $name => $expected) {
+        foreach ($this->identityValues($canonical) as $name => $expected) {
             $values[$name] = (new LiveValues($expected))->over($actual[$name]);
         }
         $seen = array_fill_keys(self::LIVE_NAMES, 0);
 
-        return self::mapLiveTags($html, static function (string $tag) use ($values, &$seen): string {
+        return $this->mapLiveTags($html, static function (string $tag) use ($values, &$seen): string {
             return preg_replace_callback(self::LIVE_ATTRIBUTE, static function (array $match) use ($values, &$seen): string {
                 $name = strtolower($match[2]);
                 $index = $seen[$name]++;
@@ -679,10 +680,10 @@ final class DiffRenderer
     /**
      * @return array<string, list<string>>
      */
-    private static function identityValues(string $html): array
+    private function identityValues(string $html): array
     {
         $values = array_fill_keys(self::LIVE_NAMES, []);
-        self::mapLiveTags($html, static function (string $tag) use (&$values): string {
+        $this->mapLiveTags($html, static function (string $tag) use (&$values): string {
             preg_match_all(self::LIVE_ATTRIBUTE, $tag, $matches, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
             foreach ($matches as $match) {
                 $values[strtolower($match[2])][] = $match[3] ?? $match[4] ?? $match[5] ?? '';
@@ -694,7 +695,7 @@ final class DiffRenderer
         return $values;
     }
 
-    private static function mapLiveTags(string $html, Closure $visit): string
+    private function mapLiveTags(string $html, Closure $visit): string
     {
         $hidden = [];
 

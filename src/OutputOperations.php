@@ -347,7 +347,9 @@ trait OutputOperations
      */
     public static function renderDiff(Node $before, Node $after, array $options = []): string
     {
-        return DiffRenderer::render($before, $after, $options);
+        $opts = EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
+
+        return DiffRenderer::render($before, $after, $options, $opts);
     }
 
     /**
