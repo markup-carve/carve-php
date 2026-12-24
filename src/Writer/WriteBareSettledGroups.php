@@ -472,4 +472,18 @@ trait WriteBareSettledGroups
 
         return $next === null || $next[0] >= $end ? $at : null;
     }
+
+    /**
+     * C2-W-088: the form of a group that ends in the last fallback of the procedure, its authored spelling, null where it
+     * has a loss.
+     *
+     * @param string $text The authored group.
+     * @param array<string, DecodedValue> $options
+     */
+    private function formattedAlone(string $text, array $options): ?string
+    {
+        $written = Writer::formatWithDiagnostics($text, $options);
+
+        return $written->diagnostics === [] ? rtrim($written->source, "\n") : null;
+    }
 }
