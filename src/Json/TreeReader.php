@@ -477,7 +477,7 @@ final class TreeReader
         [$root, $envelope] = self::checkedDocument($decoded);
         self::checkIdentityDeclarations($root, $envelope);
         $declared = self::declarations($root, $envelope, $options);
-        $standardTabs = self::hasStandardTabs($declared, $options);
+        $standardTabs = self::knowsTabs($options);
         $expanded ??= new TreeDepth();
         $requiredSlots = new RequiredSlots();
         $extensions = $options['extensions'] ?? null;
@@ -586,14 +586,12 @@ final class TreeReader
     }
 
     /**
-     * @param array<string, \stdClass> $declared
+     * C2-X-046: a reader knows `carve.tabs` only where the caller registers it.
+     *
      * @param array<string, mixed> $options
      */
-    private static function hasStandardTabs(array $declared, array $options): bool
+    private static function knowsTabs(array $options): bool
     {
-        if (isset($declared['carve.tabs'])) {
-            return true;
-        }
         $extensions = $options['extensions'] ?? [];
         foreach (is_array($extensions) ? $extensions : [] as $extension) {
             if ($extension === 'carve.tabs' || ($extension instanceof ExtensionDefinition && $extension->name === 'carve.tabs')) {
