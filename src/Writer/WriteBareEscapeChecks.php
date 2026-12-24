@@ -514,12 +514,8 @@ trait WriteBareEscapeChecks
      */
     private function bracketKindLeaves(string $source, array $options): array
     {
-        $bare = (string)preg_replace_callback(
-            '/\\\\(.)/s',
-            fn (array $m): string => Text::isPunct($m[1]) ? $m[1] : $m[0],
-            $source,
-        );
-        $bareLeaves = $this->leafBlocks($this->compare->read($bare, $options));
+        $openers = new BracketOpeners($this->nodeRead, $source);
+        $bareLeaves = $this->leafBlocks($this->compare->read($openers->bare(), $options));
         $leaves = $this->leafBlocks($this->compare->withForms($this->compare->read($source, $options)));
         $found = [];
         $prints = [];
@@ -528,7 +524,11 @@ trait WriteBareEscapeChecks
             $protected += $this->imageEscapes($leaf, $source);
             $range = $this->nodeRead->offsets($leaf) ?? [-1, -1];
             $other = $bareLeaves[$index] ?? null;
-            $reported = count($bareLeaves) !== count($leaves) || $other === null || $this->moreBracketNodes($other, $leaf, $bare);
+            $reported = true;
+            if (count($bareLeaves) === count($leaves) && $other !== null) {
+                [$escapes, $reported] = $openers->reported($leaf, $other);
+                $protected += $escapes;
+            }
             $found[] = [$range[0], $range[1], $reported];
             $prints[] = TreeEquality::fingerprint($this->compare->form($leaf));
         }
@@ -578,35 +578,6 @@ trait WriteBareEscapeChecks
         }
 
         return $leaves;
-    }
-
-    /**
-     * Whether `$bare` holds more nodes of a type that opens on a bracket of `$text` (`[`, `^[`, `![`) than `$tree`.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $bare
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param string $text
-     */
-    private function moreBracketNodes(Node $bare, Node $tree, string $text): bool
-    {
-        $counts = [];
-        foreach ($this->descendants($bare) as $node) {
-            $start = $this->nodeRead->offsets($node)[0] ?? -1;
-            $opens = $start >= 0 && (($text[$start] ?? '') === Atom::OPEN
-                || (($text[$start + 1] ?? '') === Atom::OPEN && in_array($text[$start] ?? '', ['!', Atom::CARET], true)));
-            if ($opens) {
-                $type = Kinds::name($node);
-                $counts[$type] = ($counts[$type] ?? 0) + 1;
-            }
-        }
-        foreach ($this->descendants($tree) as $node) {
-            $type = Kinds::name($node);
-            if (isset($counts[$type])) {
-                $counts[$type]--;
-            }
-        }
-
-        return array_filter($counts, fn (int $count): bool => $count > 0) !== [];
     }
 
     /**
