@@ -333,11 +333,13 @@ trait ContainerHtml
     }
 
     /**
+     * C2-H-043: text that a renderer places never leads a line of a line block, as the text of an element does not.
+     *
      * @param array<\MarkupCarve\Carve\Node> $nodes
      */
     private function hostInlines(array $nodes): string
     {
-        return $this->inline->inlines($nodes, 0);
+        return $this->inline->inlines($nodes, 0, insideElement: true);
     }
 
     /**

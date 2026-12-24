@@ -253,7 +253,7 @@ final class TypedExtensionRenderer implements HostServices
      */
     private function inlines(array $nodes): string
     {
-        return $this->inline->inlines(array_values(array_filter($nodes, static fn (object $n): bool => $n instanceof InlineContent)));
+        return $this->inline->placedInlines(array_values(array_filter($nodes, static fn (object $n): bool => $n instanceof InlineContent)));
     }
 
     /**

@@ -84,6 +84,11 @@ final readonly class DiffLayout
     private const TAG = '~<(/?)([A-Za-z][\w-]*)\b[^>]*?(/?)>~';
 
     /**
+     * @var string
+     */
+    private const LOW_HEADING = '/ role="heading" aria-level="(?:[7-9]|[1-9]\d+)"/';
+
+    /**
      * The block lines of `$html` moved by `$level` steps of two spaces; a negative level removes them.
      */
     public function indent(string $html, int $level): string
@@ -103,7 +108,7 @@ final readonly class DiffLayout
                 continue;
             }
             $block = $this->isBlockLine($line, $open === [] ? null : $open[count($open) - 1]);
-            $this->track($line, $open);
+            $this->track($lines, $i, $open);
             if ($block) {
                 $lines[$i] = $this->move($line, $level);
             }
@@ -134,33 +139,72 @@ final readonly class DiffLayout
     }
 
     /**
-     * Follows the open elements through `$line`; the generated `<ins>` and `<del>` markers belong to their parent.
+     * Follows the open elements through a line; the generated `<ins>` and `<del>` markers belong to their parent.
      *
-     * @param string $line
+     * @param list<string> $lines
+     * @param int $at The place of the line.
      * @param list<string> $open
      */
-    private function track(string $line, array &$open): void
+    private function track(array $lines, int $at, array &$open): void
     {
+        $line = $lines[$at];
         preg_match_all(self::TAG, $line, $tags, PREG_SET_ORDER);
         foreach ($tags as [$text, $closing, $tag, $selfClosing]) {
             $name = strtolower($tag);
             if ($name === 'ins' || $name === 'del' || isset(self::VOID_ELEMENTS[$name]) || $selfClosing === '/') {
                 continue;
             }
-            if ($closing === '') {
-                // A container with an authored role ends its line behind the tag; a heading does not.
-                $heading = $name === 'div' && str_contains($text, ' role="heading"') && !str_ends_with($line, $text);
-                $open[] = $heading ? self::HEADING : $name;
+            if ($closing !== '') {
+                $this->close($name, str_ends_with($line, $text), $open);
 
                 continue;
             }
-            for ($at = count($open) - 1; $at >= 0; $at--) {
-                if ($open[$at] === $name || ($name === 'div' && $open[$at] === self::HEADING)) {
-                    $open = array_slice($open, 0, $at);
-
-                    break;
-                }
-            }
+            $heading = $name === 'div' && !in_array(self::HEADING, $open, true) && $this->opensHeading($text, $lines, $at);
+            $open[] = $heading ? self::HEADING : $name;
         }
+    }
+
+    /**
+     * @param string $name
+     * @param bool $endsLine
+     * @param list<string> $open
+     */
+    private function close(string $name, bool $endsLine, array &$open): void
+    {
+        // A heading ends its line, and raw HTML in it can leave a div of its own open.
+        $heading = $name === 'div' && $endsLine ? array_search(self::HEADING, $open, true) : false;
+        $places = $heading !== false ? [$heading] : array_keys($open, $name, true);
+        if ($places !== []) {
+            $open = array_slice($open, 0, max($places));
+        }
+    }
+
+    /**
+     * Whether the `div` of `$tag` is a heading below level six. An authored `role` gives a block container the same name,
+     * but its content starts on the next line, indented, or behind a blank line when it is empty. The first line of a
+     * heading can write nothing.
+     *
+     * @param string $tag
+     * @param list<string> $lines
+     * @param int $at
+     */
+    private function opensHeading(string $tag, array $lines, int $at): bool
+    {
+        if (!str_contains($tag, ' role="heading"')) {
+            return false;
+        }
+        if (!str_ends_with($lines[$at], $tag)) {
+            return true;
+        }
+        if (preg_match(self::LOW_HEADING, $tag) !== 1) {
+            return false;
+        }
+        $next = $at + 1;
+        while (($lines[$next] ?? null) === '') {
+            $next++;
+        }
+        $line = $lines[$next] ?? null;
+
+        return $line !== null && preg_match('/^\s/', $line) !== 1 && ($next === $at + 1 || !str_starts_with($line, '</div>'));
     }
 }
