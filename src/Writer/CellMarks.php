@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -155,6 +156,9 @@ final class CellMarks
             $this->origins[$here] = $item->path;
             if ($item->children === null) {
                 $this->moved[$item->path] = $here;
+                foreach ($item->bases as $base => $content) {
+                    $this->place($content, $here . $base);
+                }
             } else {
                 $this->moved[$item->path] = null;
                 $this->place($item->children, $here . '/children');
@@ -178,7 +182,24 @@ final class CellMarks
     private function holdsMarkedBreak(array $nodes): bool
     {
         foreach ($nodes as $node) {
+            if ($node instanceof Ruby && $this->baseHoldsMarkedBreak($node)) {
+                return true;
+            }
             if (!$node instanceof Text && $this->isMark($node) && $this->holdsBreak($node)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * C2-A-175: a ruby base is written flat into the row, so a mark in it splits as one of the cell does.
+     */
+    private function baseHoldsMarkedBreak(Ruby $ruby): bool
+    {
+        foreach ($ruby->pairs as $pair) {
+            if ($this->holdsMarkedBreak($this->read->nodes($pair, 'base') ?? [])) {
                 return true;
             }
         }
@@ -205,15 +226,22 @@ final class CellMarks
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
+     * @param bool $rubies
      *
      * @return list<\MarkupCarve\Carve\Writer\CellMarkItem>
      */
-    private function items(array $nodes, string $path): array
+    private function items(array $nodes, string $path, bool $rubies = true): array
     {
         $items = [];
         foreach ($nodes as $at => $node) {
             $here = $path . '/' . $at;
-            $content = $this->isMark($node) ? $this->items($this->read->childList($node), $here . '/children') : [];
+            // A ruby inside a mark stays whole: the mark around it would cross the row.
+            if ($rubies && $node instanceof Ruby && $this->baseHoldsMarkedBreak($node)) {
+                $items[] = $this->ruby($node, $here);
+
+                continue;
+            }
+            $content = $this->isMark($node) ? $this->items($this->read->childList($node), $here . '/children', false) : [];
             if (!$this->holdsBreakItem($content)) {
                 $items[] = new CellMarkItem($node, $here);
 
@@ -227,6 +255,22 @@ final class CellMarks
         }
 
         return $items;
+    }
+
+    /**
+     * The ruby with the marks of its bases split.
+     */
+    private function ruby(Ruby $ruby, string $path): CellMarkItem
+    {
+        $pairs = [];
+        $bases = [];
+        foreach ($ruby->pairs as $at => $pair) {
+            $base = '/pairs/' . $at . '/base';
+            $bases[$base] = $this->items($this->read->nodes($pair, 'base') ?? [], $path . $base);
+            $pairs[] = $this->read->with($pair, ['base' => $this->nodes($bases[$base])]);
+        }
+
+        return new CellMarkItem($ruby->withPairs($pairs), $path, null, $bases);
     }
 
     /**
