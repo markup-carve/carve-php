@@ -53,12 +53,24 @@ final class NotePasses
     public array $lastTextNotes = [];
 
     /**
+     * The furthest that a pass read (C2-I-074: a pass may run past the part of the first scan).
+     */
+    public int $end = 0;
+
+    /**
+     * The bytes that the passes read.
+     */
+    public int $read = 0;
+
+    /**
      * @param \MarkupCarve\Carve\Inline\Content $content
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      * @param int $depth
      * @param int $mode
      * @param \MarkupCarve\Carve\Inline\Scanner $open The scan with every caret pair open, the first pass.
      * @param \MarkupCarve\Carve\Inline\AltImages|null $altImages Null where the content holds no `%%`.
+     * @param \MarkupCarve\Carve\Inline\ScanMemo|null $memo
+     * @param array{int, int} $part Where the passes start, and from where on they stop at the end of a part.
      */
     public function __construct(
         private readonly Content $content,
@@ -67,6 +79,8 @@ final class NotePasses
         private readonly int $mode,
         public readonly Scanner $open,
         private readonly ?AltImages $altImages,
+        private readonly ?ScanMemo $memo = null,
+        private readonly array $part = [0, PHP_INT_MAX],
     ) {
         $this->candidates = $open->noteStates;
     }
@@ -76,9 +90,12 @@ final class NotePasses
         for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
             $this->lastCandidates = $this->candidates;
             $this->lastTextNotes = $this->textNotes;
-            $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $this->altImages))
-                ->withCandidates($this->candidates, $this->textNotes);
+            $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $this->altImages, $this->memo))
+                ->withCandidates($this->candidates, $this->textNotes)
+                ->withPart(...$this->part);
             $probe->scan();
+            $this->end = max($this->end, $probe->end);
+            $this->read += $probe->end - $this->part[0];
             $changed = $this->narrow($probe->noteStates, $probe->swallowedOpen);
             if (!$changed || ($pass + 1 < self::MAX_PASSES && $this->nextPassIdle())) {
                 $this->settled = true;

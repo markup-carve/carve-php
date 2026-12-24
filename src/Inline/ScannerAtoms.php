@@ -121,13 +121,14 @@ trait ScannerAtoms
      */
     public function nextPos(string $needle, int $from): int
     {
-        $c = $this->nextCache[$needle] ?? null;
+        $memo = $this->memo ??= new ScanMemo();
+        $c = $memo->next[$needle] ?? null;
         if ($c !== null && $from >= $c[0] && ($c[1] < 0 || $from <= $c[1])) {
             return $c[1];
         }
         $p = $from > $this->n ? false : strpos($this->t, $needle, $from);
         $r = $p === false ? -1 : $p;
-        $this->nextCache[$needle] = [$from, $r];
+        $memo->next[$needle] = [$from, $r];
 
         return $r;
     }
@@ -324,6 +325,28 @@ trait ScannerAtoms
     }
 
     /**
+     * The index of the first run at or after an offset: a scan of a later part starts behind the runs in front.
+     *
+     * @param array<int> $list
+     * @param int $from
+     */
+    private function firstRun(array $list, int $from): int
+    {
+        $low = 0;
+        $high = count($list);
+        while ($low < $high) {
+            $middle = ($low + $high) >> 1;
+            if ($list[$middle] < $from) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        return $low;
+    }
+
+    /**
      * The next backtick run of exactly `$len` at or after `$from`, or -1.
      *
      * @param int $len
@@ -341,19 +364,20 @@ trait ScannerAtoms
         if (strspn($this->t, '`', $q) === $len) {
             return $q;
         }
-        if ($this->runs === null) {
-            $this->runs = [];
+        $memo = $this->memo ??= new ScanMemo();
+        if ($memo->runs === null) {
+            $memo->runs = [];
             $t = $this->t;
             $p = 0;
             while (($p = strpos($t, '`', $p)) !== false) {
                 $l = strspn($t, '`', $p);
-                $this->runs[$l][] = $p;
+                $memo->runs[$l][] = $p;
                 $p += $l;
             }
         }
-        $list = $this->runs[$len] ?? [];
-        $k = $this->runPtr[$len] ?? 0;
+        $list = $memo->runs[$len] ?? [];
         $count = count($list);
+        $k = $this->runPtr[$len] ?? $this->firstRun($list, $from);
         while ($k < $count && $list[$k] < $from) {
             $k++;
         }

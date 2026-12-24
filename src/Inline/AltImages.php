@@ -19,8 +19,8 @@ use function strlen;
 final class AltImages
 {
     /**
-     * A content may be read this often, or as often as this many bytes allow, one leftmost `%%` at a time. The cost
-     * stays linear in a document of many contents.
+     * A part of a content may be read this often, or as often as this many bytes allow, one leftmost `%%` at a time.
+     * The cost stays linear in a document of many contents.
      *
      * @var int
      */
@@ -53,9 +53,21 @@ final class AltImages
 
     private bool $textsNarrowed = false;
 
+    /**
+     * The reads of the part so far, the bytes they count, and those of them past the bound.
+     */
     private int $reads = 0;
 
-    private ?int $exactReads = null;
+    private int $spent = 0;
+
+    private int $hasty = 0;
+
+    /**
+     * The last comment settled in the part, or -1, and whether the scan read a settled comment of any part.
+     */
+    private int $settledTo = -1;
+
+    private bool $passedComment = false;
 
     /**
      * The first caret pair in an open note whose brackets pair in another way where the notes make its caret text: an
@@ -131,11 +143,63 @@ final class AltImages
 
     public function startScan(): void
     {
+        $this->passedComment = false;
         $this->open = 0;
         $this->closing = false;
         $this->numbers = [];
         $this->cut = [];
         $this->lines = new ClosedLines();
+    }
+
+    /**
+     * Starts a part of the content with a bound of its own.
+     */
+    public function startPart(): void
+    {
+        $this->reads = 0;
+        $this->spent = 0;
+        $this->hasty = 0;
+        $this->settledTo = -1;
+        $this->texts = null;
+        $this->textsNarrowed = false;
+    }
+
+    /**
+     * The part ends at an offset. A `%%` behind it that cut a label in front of it is a comment there too.
+     */
+    public function endPart(int $end): void
+    {
+        foreach ($this->cut as $at => $_) {
+            if ($at >= $end) {
+                $this->comments[$at] = true;
+            }
+        }
+        $this->startPart();
+    }
+
+    /**
+     * Whether an image opener is open in the scan.
+     */
+    public function isOpen(): bool
+    {
+        return $this->open > 0;
+    }
+
+    /**
+     * Whether a settled comment stands in the part in front of an offset.
+     */
+    public function settledBefore(int $at): bool
+    {
+        return $this->passedComment || ($this->settledTo >= 0 && $this->settledTo < $at);
+    }
+
+    /**
+     * Whether the part from one offset to another may not be read once more within its bound.
+     */
+    public function isLastRead(int $from, int $to): bool
+    {
+        return $this->reads + 1 >= self::EXACT_READS
+            && $this->spent + 2 * $this->charge($from, $to) > self::FREE_BYTES;
     }
 
     /**
@@ -251,7 +315,12 @@ final class AltImages
         if ($this->texts !== null) {
             return isset($this->texts[$at]);
         }
-        if (isset($this->comments[$at]) || isset($this->cut[$at])) {
+        if (isset($this->comments[$at])) {
+            $this->passedComment = true;
+
+            return false;
+        }
+        if (isset($this->cut[$at])) {
             return false;
         }
         if ($at > $this->caretFrom) {
@@ -261,6 +330,7 @@ final class AltImages
         // a comment for good where no image is open, or none can close behind it.
         if ($this->kept === [] && $this->cut === [] && ($this->open === 0 || $at > $this->lastImageClose())) {
             $this->comments[$at] = true;
+            $this->passedComment = true;
 
             return false;
         }
@@ -335,15 +405,18 @@ final class AltImages
         if ($this->texts !== null) {
             return $this->narrowTexts($misread[0]);
         }
-        $this->exactReads ??= $this->exactReads();
-        $past = ++$this->reads - $this->exactReads;
+        $charge = $this->charge($last->from, $last->end);
+        $exact = $this->hasty === 0 && !$this->isLastRead($last->from, $last->end);
+        $this->reads++;
+        $this->spent += $charge;
         // Where the notes of a long content did not settle, one `%%` at a time is no more exact and takes more reads.
-        if ($past < 0 && ($notesSettled || $this->exactReads > self::EXACT_READS)) {
+        if ($exact && ($notesSettled || intdiv(self::FREE_BYTES, max(1, $charge)) > self::EXACT_READS)) {
             $this->settleRun($misread, $last);
         } else {
+            $this->hasty += $exact ? 0 : 1;
             $this->settleAll($misread, $last->refusedFrom);
         }
-        if ($past >= self::HASTY_READS) {
+        if ($this->hasty > self::HASTY_READS) {
             $this->texts = array_diff_key($this->kept, array_flip($misread));
         }
 
@@ -370,11 +443,11 @@ final class AltImages
      * The space behind a `%%` is not counted: the writer adds one (C2-A-074), and what it wrote has to get as many
      * reads as the source had.
      */
-    private function exactReads(): int
+    private function charge(int $from, int $to): int
     {
-        $length = strlen($this->text) - substr_count($this->text, '%% ');
+        $length = $to - $from;
 
-        return max(self::EXACT_READS, intdiv(self::FREE_BYTES, $length));
+        return $length - substr_count($this->text, '%% ', $from, $length);
     }
 
     /**
@@ -414,7 +487,7 @@ final class AltImages
         $refuses = $room < 0;
         $lineEnd = -1;
         foreach ($misread as $at) {
-            $this->comments[$at] = true;
+            $this->settleAt($at);
             if ($at < $lineEnd) {
                 continue;
             }
@@ -474,7 +547,15 @@ final class AltImages
     {
         $settled = array_filter($misread, static fn (int $at): bool => $at < $refusedFrom) ?: $misread;
         $free = array_filter($settled, fn (int $at): bool => !isset($this->inLabels[$at])) ?: $settled;
-        $this->comments[$settled[0]] = true;
-        $this->comments += array_fill_keys($free, true);
+        $this->settleAt($settled[0]);
+        foreach ($free as $at) {
+            $this->settleAt($at);
+        }
+    }
+
+    private function settleAt(int $at): void
+    {
+        $this->comments[$at] = true;
+        $this->settledTo = max($this->settledTo, $at);
     }
 }
