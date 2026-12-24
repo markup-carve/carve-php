@@ -99,10 +99,22 @@ trait WriteStructuralRecovery
         $written = $this->parsedSource !== null && !isset($options['extensions'])
             ? $this->writeRecovered($tree, $layout, $options, $readsSupplied)
             : $this->writeHosted($tree, $layout, $options, $readsSupplied);
-        $bare = (new BareNoteCarets($this->compare, $this->nodeRead, $options))->in($written->source);
-        $bare = (new NoteAlts($this->compare, $this->nodeRead, $this->text, $options))->in($bare);
+        $bare = $this->inNoteForms($written->source, $options);
 
         return $bare === $written->source ? $written : new WriteResult($bare, $written->diagnostics);
+    }
+
+    /**
+     * The written source with the escapes and the alt texts beside a text `^[` in the form they have there.
+     *
+     * @param string $source
+     * @param array<string, DecodedValue> $options
+     */
+    private function inNoteForms(string $source, array $options): string
+    {
+        $bare = (new BareNoteCarets($this->compare, $this->nodeRead, $options))->in($source);
+
+        return (new NoteAlts($this->compare, $this->nodeRead, $this->text, $options))->in($bare);
     }
 
     /**

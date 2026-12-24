@@ -78,4 +78,14 @@ final class NoteAltBrackets8690Test extends TestCase
         $this->assertStringStartsWith(str_repeat("^[![[^ x][^y[x]]](u)\n\n", 20), $written);
         $this->assertSame($written, Carve::format($written));
     }
+
+    /**
+     * A large document of repeated groups writes each group once, on its own.
+     */
+    public function testTheFormDoesNotDependOnTheSizeOfTheDocument(): void
+    {
+        $source = implode("\n\n", array_fill(0, 300, '^[![[^ x\\][]]xx](u)')) . "\n";
+
+        $this->assertSame($source, Carve::format($source));
+    }
 }
