@@ -89,6 +89,31 @@ final class SchemaFailure
         return NodeType::tryFrom($type) === null ? TreeErrorReason::UnknownNodeType : TreeErrorReason::MisplacedNode;
     }
 
+    /**
+     * C2-X-046: the pointer of the extension node that lacks a slot the schema requires, or null for another failure.
+     * An empty `slots` stays a failure of that field (C2-A-058).
+     *
+     * @param string $pointer The RFC 6901 pointer of the failure.
+     * @param string $error The validator's error, `path: keyword`.
+     */
+    public function missingSlot(string $pointer, string $error): ?string
+    {
+        $keyword = explode(': ', $error, 2)[1] ?? '';
+        if (!str_starts_with($keyword, 'required ')) {
+            return null;
+        }
+        $owner = $pointer;
+        if ($keyword !== 'required slots') {
+            $slots = $this->node($pointer);
+            if (!str_ends_with($pointer, '/slots') || $slots === null || get_object_vars($slots) === []) {
+                return null;
+            }
+            $owner = substr($pointer, 0, -strlen('/slots'));
+        }
+
+        return ($this->node($owner)->type ?? null) === 'block_extension' ? $owner : null;
+    }
+
     private function isDocument(?stdClass $value): bool
     {
         return ($value->type ?? null) === 'document' && isset($value->children, $value->astVersion);

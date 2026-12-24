@@ -26,14 +26,21 @@ trait TreeReaderChecks
      * @param array<string, \stdClass> $declared
      * @param string $prefix
      * @param bool $standardTabs
+     * @param \MarkupCarve\Carve\Json\RequiredSlots $requiredSlots
      * @param \MarkupCarve\Carve\Json\TreeDepth $depth
      *
      * @throws \MarkupCarve\Carve\Json\CarveTreeError
      *
      * @return bool Whether a node carries an `id`.
      */
-    private static function checkTree(stdClass $root, array $declared, string $prefix, bool $standardTabs, TreeDepth $depth): bool
-    {
+    private static function checkTree(
+        stdClass $root,
+        array $declared,
+        string $prefix,
+        bool $standardTabs,
+        RequiredSlots $requiredSlots,
+        TreeDepth $depth,
+    ): bool {
         // The stack as parallel lists, with five counters per node: one small array per pending node held about
         // 300 bytes for each child of a long paragraph (carve-php#5722).
         $nodes = [$root];
@@ -60,6 +67,7 @@ trait TreeReaderChecks
                 self::checkStandardTabs($node, $path, $acceptedTabs);
             }
             if ($type === 'inline_extension' || $type === 'block_extension') {
+                $requiredSlots->check($node, $path);
                 if ($inFallback === 1) {
                     // C2-X-022: a fallback is core content.
                     throw new CarveTreeError($path, TreeErrorReason::InvalidExtension, 'fallback-holds-extension');

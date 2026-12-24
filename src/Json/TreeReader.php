@@ -479,7 +479,14 @@ final class TreeReader
         $declared = self::declarations($root, $envelope, $options);
         $standardTabs = self::hasStandardTabs($declared, $options);
         $expanded ??= new TreeDepth();
-        if (self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs, $expanded)) {
+        $requiredSlots = new RequiredSlots();
+        $extensions = $options['extensions'] ?? null;
+        foreach (is_array($extensions) ? $extensions : [] as $extension) {
+            if ($extension instanceof ExtensionDefinition) {
+                $requiredSlots->register($extension);
+            }
+        }
+        if (self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs, $requiredSlots, $expanded)) {
             self::checkNodeIds($root, $declared, $envelope ? '/document' : '');
         }
         if (!$expanded->retained()) {
@@ -534,6 +541,10 @@ final class TreeReader
             $failure = new SchemaFailure($decoded, $schema);
             $error = $failure->error($first);
             $pointer = self::schemaPointer($error);
+            $extension = $failure->missingSlot($pointer, $error);
+            if ($extension !== null) {
+                throw new CarveTreeError($extension, TreeErrorReason::InvalidExtension, $error);
+            }
 
             throw new CarveTreeError($pointer, $failure->reason($pointer, $error), $error);
         }

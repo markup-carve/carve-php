@@ -459,6 +459,7 @@ final class BlocksInlineTest extends TestCase
                         'version' => '1',
                         'children' => [],
                         'props' => ['value' => 'nope'],
+                        'slots' => ['value' => [['type' => 'text', 'value' => 'nope']]],
                         'fallback' => [['type' => 'text', 'value' => 'nope']],
                     ] + $fields,
                 ],
