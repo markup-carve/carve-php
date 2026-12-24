@@ -186,7 +186,7 @@ final class OmittedNodes
     /**
      * Whether the first node that is written as something is text. Small caps are written as their content (C2-A-175).
      *
-     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      */
     private function startsWithText(array $nodes): bool
     {
