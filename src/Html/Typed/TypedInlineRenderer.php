@@ -269,14 +269,9 @@ final class TypedInlineRenderer
      */
     public function other(InlineContent $node): string
     {
-        if (!$this->log->tracking) {
-            $html = $this->otherContent($node);
-        } else {
-            $previous = $this->log->currentTyped;
-            $this->log->currentTyped = $node instanceof TypedNode ? $node : null;
-            $html = $this->otherContent($node);
-            $this->log->currentTyped = $previous;
-        }
+        $html = $this->log->tracking
+            ? $this->log->within($node instanceof TypedNode ? $node : null, fn (): string => $this->otherContent($node))
+            : $this->otherContent($node);
 
         return $this->copyCarriers === null ? $html : $this->withCarriers($node, $html);
     }

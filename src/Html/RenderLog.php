@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Node;
@@ -21,6 +23,11 @@ use WeakMap;
  */
 final class RenderLog
 {
+    /**
+     * @var list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode> The losses that the attributes and the destination of a node give.
+     */
+    private const OF_ATTRIBUTES = [DiagnosticCode::CarrierAttributeDropped, DiagnosticCode::DestinationDenied];
+
     /**
      * @var array<array{code: string, severity: string, message: string, channel: string, file: string|null,
      *     node: \MarkupCarve\Carve\Node|null, slots: array<string, string|int>, field: string|null}>
@@ -114,6 +121,50 @@ final class RenderLog
             $field,
             $this->standIns === null ? $at ?? $this->currentTyped : $this->typedOf($at ?? $this->currentTyped),
         );
+    }
+
+    /**
+     * Runs `$write` with `$node` as the node its losses name. C2-H-205: an attribute of `$node` stands in front of the
+     * losses of its content, whichever of the two the renderer builds first.
+     *
+     * @template T
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
+     * @param \Closure(): T $write
+     *
+     * @return T
+     */
+    public function within(?TypedNode $node, Closure $write): mixed
+    {
+        if (!$this->tracking) {
+            return $write();
+        }
+        $previous = $this->currentTyped;
+        $from = count($this->losses);
+        $this->currentTyped = $node;
+        $written = $write();
+        $this->currentTyped = $previous;
+        if ($node !== null && count($this->losses) > $from + 1) {
+            $this->attributesFirst($from, $this->typedOf($node));
+        }
+
+        return $written;
+    }
+
+    private function attributesFirst(int $from, ?TypedNode $node): void
+    {
+        $own = [];
+        $others = [];
+        foreach (array_slice($this->losses, $from) as $loss) {
+            if ($loss->at === $node && in_array(DiagnosticCode::tryFrom($loss->code), self::OF_ATTRIBUTES, true)) {
+                $own[] = $loss;
+            } else {
+                $others[] = $loss;
+            }
+        }
+        if ($own !== [] && $others !== []) {
+            array_splice($this->losses, $from, null, [...$own, ...$others]);
+        }
     }
 
     private function typedOf(?TypedNode $node): ?TypedNode

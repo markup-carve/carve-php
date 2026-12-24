@@ -97,7 +97,10 @@ trait TypedHtmlRareBlocks
     public function paragraphAttrs(Paragraph $node, string $carriers = ''): string
     {
         $line = $this->line($node->pos);
-        $attrs = $this->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true], line: $line);
+        $attrs = $this->log->within(
+            $node,
+            fn (): string => $this->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true], line: $line),
+        );
         $tail = $line === null ? '' : ' data-source-line="' . $line . '"';
         if ($carriers === '' || $tail === '' || !str_ends_with($attrs, $tail)) {
             return $attrs . $carriers;

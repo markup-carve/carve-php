@@ -179,7 +179,7 @@ final class TypedDocumentWriter
         }
         $out[] = $this->r->pad(count($open)) . '<section' . $this->carriers->section($heading) . '>';
         $open[] = $level;
-        $out[] = $this->r->heading($heading, count($open), true);
+        $out[] = $this->log->within($heading, fn (): string => $this->r->heading($heading, count($open), true));
     }
 
     /**

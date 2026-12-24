@@ -169,7 +169,7 @@ final class TypedHtmlRenderer
         $this->inline->extensionRenderer = $this->o->extensions === [] && $this->o->rendered === []
             ? null : new TypedExtensionRenderer($this, $this->inline, $this->aw, $this->log, $this->figures);
         $this->unclaimed = null;
-        $this->tables = new TypedTableRenderer($this, $this->figures, $this->inline, $this->aw);
+        $this->tables = new TypedTableRenderer($this, $this->figures, $this->inline, $this->aw, $this->log);
         $this->tasks = new TypedTaskItems($this, $this->inline, $this->aw);
         $this->includes = new TypedIncludes($this);
         $this->containers = new TypedContainers($this, $this->inline, $this->aw);
@@ -419,12 +419,11 @@ final class TypedHtmlRenderer
         if (!$this->log->tracking) {
             return $this->blockContent($node, $depth, $quote);
         }
-        $previous = $this->log->currentTyped;
-        $this->log->currentTyped = $node instanceof TypedNode ? $node : null;
-        $html = $this->blockContent($node, $depth, $quote);
-        $this->log->currentTyped = $previous;
 
-        return $html;
+        return $this->log->within(
+            $node instanceof TypedNode ? $node : null,
+            fn (): ?string => $this->blockContent($node, $depth, $quote),
+        );
     }
 
     private function blockContent(BlockContent $node, int $depth, ?QuoteBody $quote): ?string
@@ -653,7 +652,7 @@ final class TypedHtmlRenderer
                 throw new UnsupportedNode();
             }
             $task = $task || $item->task !== null;
-            $items[] = $this->item($item, $depth + 1, $tight, $ordered);
+            $items[] = $this->log->within($item, fn (): string => $this->item($item, $depth + 1, $tight, $ordered));
         }
         $tag = $ordered ? 'ol' : 'ul';
         $structural = $marker instanceof ListNodeMarkerOrdered ? $this->carriers->ordered($marker) : [];
