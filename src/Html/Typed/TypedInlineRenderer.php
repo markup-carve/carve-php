@@ -231,24 +231,22 @@ final class TypedInlineRenderer
         if ($this->profile !== null) {
             return $this->profile->inlines($this, $nodes, $nested);
         }
-        // A retry after a comment would run extension callbacks twice and retain both sets of descriptions.
-        if ($this->extensionRenderer !== null && $this->hasComment($nodes)) {
-            return count($nodes) === 1 ? '' : $this->withoutCommentLines($nodes, $nested, retry: false);
-        }
         $out = '';
-        try {
-            foreach ($nodes as $node) {
-                if ($node instanceof Text) {
-                    $value = $node->value;
-                    $out .= strcspn($value, Escape::TEXT_SPECIAL) === strlen($value) ? $value : Escape::text($value);
-                } elseif ($node instanceof SoftBreak) {
-                    $out .= $this->softBreak;
-                } else {
-                    $out .= $this->other($node);
+        $checked = false;
+        foreach ($nodes as $node) {
+            if ($node instanceof Text) {
+                $value = $node->value;
+                $out .= strcspn($value, Escape::TEXT_SPECIAL) === strlen($value) ? $value : Escape::text($value);
+            } elseif ($node instanceof SoftBreak) {
+                $out .= $this->softBreak;
+            } else {
+                // Before the first node with content: writing nested content a second time doubles the cost at each depth.
+                if (!$checked && $this->hasComment($nodes)) {
+                    return count($nodes) === 1 ? '' : $this->withoutCommentLines($nodes, $nested);
                 }
+                $checked = true;
+                $out .= $this->other($node);
             }
-        } catch (CommentInList) {
-            return count($nodes) > 1 ? $this->withoutCommentLines($nodes, $nested) : '';
         }
 
         return $out;
