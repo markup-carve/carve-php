@@ -79,10 +79,13 @@ final class LayoutFacts
     {
         $facts = $this->unplaced[$paragraph] ?? [];
         if (is_array($facts['cellWraps'] ?? null)) {
-            $facts['cellWraps'] = array_values(array_filter(
-                $facts['cellWraps'],
-                static fn (array|int|string $wrap): bool => is_array($wrap) && isset($children[$wrap['child'] ?? -1]),
-            ));
+            $kept = [];
+            foreach ($facts['cellWraps'] as $wrap) {
+                if (is_array($wrap) && isset($children[$wrap['child'] ?? -1])) {
+                    $kept[] = $wrap;
+                }
+            }
+            $facts['cellWraps'] = $kept;
             $this->unplaced[$paragraph] = $facts;
         }
     }

@@ -51,9 +51,10 @@ final readonly class ClaimedFacts
         $lost = [];
         $walker = new NodeWalker($claimed);
         foreach ($copies as $copy) {
-            $votes = array_map(fn (array $part): ?Node => $this->most(
-                array_map(static fn (string $mark): ?Node => $marks[$mark] ?? null, $part),
-            ), $this->marks($copy, $walker));
+            $votes = [];
+            foreach ($this->marks($copy, $walker) as $part) {
+                $votes[] = $this->most(array_map(static fn (string $mark): ?Node => $marks[$mark] ?? null, $part));
+            }
             $original = $this->most($votes);
             if ($original !== null) {
                 $this->hand($original, $copy);
