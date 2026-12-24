@@ -316,7 +316,7 @@ final class ExtensionSource
      *
      * @return string
      */
-    private static function withDefinitions(string $text, array $keys, ?State $state): string
+    public static function withDefinitions(string $text, array $keys, ?State $state): string
     {
         if ($keys === [] || !str_contains($text, Atom::OPEN)) {
             return $text;

@@ -277,8 +277,9 @@ trait WriteStructuralRecovery
         if ($written->diagnostics === [] || $this->coreSources?->hasCores() !== true || $this->sourceRounds >= $rounds - 1) {
             return $written;
         }
-        $unread = (new UnreadSources($this->nodeRead))
-            ->in($tree, $written, $this->compare->unpositioned($written->source, $options));
+        $sources = new UnreadSources($this->nodeRead);
+        $unread = $sources->in($tree, $written, $this->compare->unpositioned($written->source, $options));
+        $unread += $this->unreadLines($tree, $sources, $sources->missing($unread), $options, $readsSupplied);
         $fallbacks = new SplicedFallbacks($this->nodeRead, $tree, $this->coreSources);
         $spliced = $fallbacks->withoutUnread($unread);
         if ($spliced === null) {
@@ -288,6 +289,33 @@ trait WriteStructuralRecovery
         $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
 
         return $fallbacks->restored($this->writeOmitting($spliced, $moved, $options, $readsSupplied, true));
+    }
+
+    /**
+     * The losses of the sources that do not read back in their own line either, where a leaf has several such lines.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Writer\UnreadSources $sources
+     * @param array<string, list<string>> $missing
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     *
+     * @return array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function unreadLines(Document $tree, UnreadSources $sources, array $missing, array $options, bool $readsSupplied): array
+    {
+        $lines = new UnreadLines($this->nodeRead, $tree, $missing);
+        $document = $lines->document();
+        if ($document === null) {
+            return [];
+        }
+        $rounds = $this->sourceRounds;
+        $this->sourceRounds = 0;
+        try {
+            return $lines->losses($this->writeReadSources($document, null, $options, $readsSupplied), $sources);
+        } finally {
+            $this->sourceRounds = $rounds;
+        }
     }
 
     /**

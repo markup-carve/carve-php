@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -266,7 +267,13 @@ trait InlineRules9
         if ($text !== null) {
             // C2-X-023, C2-X-049
             if (ExtensionSource::readsBack($node, $text, $this->w->extensions, $this->w, $path)) {
-                return $this->placedSource($text, $c);
+                $placed = $this->placedSource($text, $c);
+                if (
+                    $placed === $text || !$node instanceof InlineExtension
+                    || (new CellSource($this->w))->readsBack($node, $placed, $path)
+                ) {
+                    return $placed;
+                }
             }
         }
 
