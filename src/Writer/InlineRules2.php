@@ -219,7 +219,7 @@ trait InlineRules2
         $this->commentBefore = $this->isBracedComment($nodes[$at - 1] ?? null);
         $this->commentBehind = $this->isBracedComment($following);
         // The first character behind the node, which `listed()` reads too; past a braced comment it is searched.
-        $firstFollowing = $following instanceof AstNode ? $this->first($following, $c) : null;
+        $firstFollowing = $this->firstBehind($nodes, $at, $c, $next);
         $this->visibleNext = $this->characterBehind($nodes, $at, $c, $next, $firstFollowing);
         $this->textNext = $this->textFollows($nodes, $at);
         $c->lineTail = null;

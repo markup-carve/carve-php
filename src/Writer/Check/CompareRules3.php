@@ -124,9 +124,7 @@ trait CompareRules3
         for ($at = $start; $at < $nodesCount; $at++) {
             $node = $nodes[$at];
             if ($node->kind !== NodeType::Text) {
-                // C2-A-175: ruby pair text takes the escapes of a bracket, not those of a paired mark.
-                $content = $mark === Atom::OPEN || $mark === Atom::CLOSE ? $node->writtenInlines() : $node->children();
-                if ($this->escapeMark($content, 0, 0, $mark)) {
+                if ($this->escapeMark($node->writtenInlines(), 0, 0, $mark)) {
                     return true;
                 }
 

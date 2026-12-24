@@ -284,8 +284,8 @@ final class Unheld
                 isset(Compare::BRACKETED[$node->type]) => null,
                 default => $link,
             };
-            // C2-A-175: as in carve-js `mapWritten`, ruby pair text is no text of the map.
-            foreach ($node->kind === NodeType::Ruby ? [] : $node->slotLists() as $children) {
+            // C2-A-175: a lost ruby is written as its pairs.
+            foreach ($node->kind === NodeType::Ruby ? [$node->writtenInlines()] : $node->slotLists() as $children) {
                 $note = $node->kind === NodeType::InlineFootnote;
                 foreach ($this->mappedChildren($children, $ranges, $rebase, $spelling, $note) as $child) {
                     $pending[] = [$child, $node, $innerLink];

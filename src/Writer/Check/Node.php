@@ -404,15 +404,26 @@ final class Node
      */
     public function writtenInlines(): array
     {
+        return array_merge(...$this->writtenLists());
+    }
+
+    /**
+     * C2-A-175: the lists of `writtenInlines()`. Those of a ruby stand apart, since the parentheses around an annotation
+     * are written and no run of marks crosses them.
+     *
+     * @return list<list<\MarkupCarve\Carve\Writer\Check\Node>>
+     */
+    public function writtenLists(): array
+    {
         if ($this->kind !== NodeType::Ruby) {
-            return $this->children();
+            return [$this->children()];
         }
-        $nodes = [];
+        $lists = [];
         foreach ($this->slot('pairs') ?? [] as $pair) {
-            array_push($nodes, ...($pair->slot('base') ?? []), ...($pair->slot('annotation') ?? []));
+            array_push($lists, $pair->slot('base') ?? [], $pair->slot('annotation') ?? []);
         }
 
-        return $nodes;
+        return $lists;
     }
 
     /**

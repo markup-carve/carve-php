@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\Mention;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -199,6 +200,32 @@ trait InlineRules4
     }
 
     /**
+     * The first character of the node behind `$at`. The reader takes a CR at the line end, and a backslash before it
+     * would then stand before the line feed, so such a CR counts as punctuation.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     */
+    private function firstBehind(array $nodes, int $at, Context $c, int $next): ?int
+    {
+        $following = $nodes[$at + 1] ?? null;
+        if ($following === null) {
+            return null;
+        }
+        $first = $this->first($following, $c);
+        if ($first !== ord("\r") || !$following instanceof Text) {
+            return $first;
+        }
+        $behind = ltrim(substr($following->value, 1), " \t");
+        $beyond = $nodes[$at + 2] ?? null;
+        $endsLine = $behind === '' ? $beyond instanceof SoftBreak || ($beyond === null && $next < 0) : $behind[0] === "\n";
+
+        return $endsLine ? ord(Marks::LBRACE) : $first;
+    }
+
+    /**
      * A ruby has no opener in Carve. The text of its first base, or the first annotation parenthesis when that base
      * is empty, is the right neighbor of the node before it.
      *
@@ -229,7 +256,6 @@ trait InlineRules4
         foreach ($this->read->childList($node) as $child) {
             $first = $this->first($child, $c);
             if ($first >= 0) {
-                // The reader takes a CR at the line end, and the backslash would then stand before the line feed.
                 return $first === ord("\r") ? ord(Marks::LBRACE) : $first;
             }
         }

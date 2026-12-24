@@ -130,7 +130,7 @@ final class RubyOwnerReadback7176Test extends TestCase
             ],
             'a closer in a base and an opener behind it' => [
                 self::doc(self::span(self::ruby([[self::text('q]r')], [self::text('*a*')]]), self::text('p['))),
-                "[q\\]r(*a*)p\\[]{}\n",
+                "[q\\]r(\\*a*)p\\[]{}\n",
             ],
             'a link nested in a base and a closer behind it' => [
                 self::doc(self::span(self::ruby([[self::link(self::text('[y'))], [self::text('x]')]]), self::text('a\\]'))),
@@ -157,7 +157,7 @@ final class RubyOwnerReadback7176Test extends TestCase
     {
         $tree = self::doc(self::span(self::text('x]'), self::ruby([[self::text('*a*')], [self::text('[')]])));
 
-        $this->assertSame("[x\\]*a*(\\[)]{}\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
+        $this->assertSame("[x\\]\\*a*(\\[)]{}\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
         $this->assertSame(['/children/0/children/0/children/1'], self::paths($tree));
     }
 
@@ -218,8 +218,8 @@ final class RubyOwnerReadback7176Test extends TestCase
             self::text('x]'),
         );
 
-        // C2-W-069 Stage B: as text, the emphasis before `(])` takes its braced form; the ruby keeps it bare (carve-js).
-        $this->assertSame("[x/a[b/(])\\]](/u)x]\n", Carve::writeWithDiagnostics(Opts::doc($withRuby))->source);
+        // C2-W-069 Stage B: the emphasis before `(])` takes its braced form, in the ruby (carve#8612) as in text.
+        $this->assertSame("[x{/a[b/}(])\\]](/u)x]\n", Carve::writeWithDiagnostics(Opts::doc($withRuby))->source);
         $this->assertSame("[x{/a[b/}(])\\]](/u)x]\n", Carve::writeWithDiagnostics(Opts::doc($asText))->source);
     }
 
@@ -244,10 +244,10 @@ final class RubyOwnerReadback7176Test extends TestCase
         $this->assertSame(['text'], array_map(static fn ($n): string => $n->type()->value, $nested->children ?? []));
     }
 
-    public function testStillGivesPairTextNoPairedMarkEscape(): void
+    public function testGivesPairTextThePairedMarkEscapesOfOtherText(): void
     {
         $tree = self::doc(self::span(self::ruby([[self::text('`c`')], [self::text('x]')]])));
 
-        $this->assertSame("[`c`(x\\])]{}\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
+        $this->assertSame("[\\`c\\`(x\\])]{}\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
     }
 }

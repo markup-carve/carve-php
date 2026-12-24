@@ -69,7 +69,9 @@ trait PassesStageB
         }
         $lead = $first && !$w->blankFirst;
         $verified = $this->stageBCompare($document, $group, $lead);
-        if ($verified->readsBack) {
+        $onlyWrapperLost = !$verified->readsBack && count($w->lossLog) > $lossStart
+            && $this->onlyUnspelledLost($group, $lead, $lossStart, $w->parsed, $verified->compare());
+        if ($verified->readsBack || $onlyWrapperLost) {
             $this->finishStageBLint($group, $lead);
 
             return;
@@ -150,7 +152,9 @@ trait PassesStageB
             $this->w->verifiedStageBSource = $source;
         }
 
-        return $equal;
+        // C2-A-175: a lost ruby or small caps never reads back as itself, but as its content.
+        return $equal || ($this->w->shared->lostContent !== []
+            && $this->onlyUnspelledLost($group, $first, count($this->w->lossLog), $this->w->parsed));
     }
 
     /**

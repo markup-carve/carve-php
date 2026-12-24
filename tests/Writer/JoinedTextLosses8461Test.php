@@ -275,10 +275,9 @@ final class JoinedTextLosses8461Test extends TestCase
             'soft break in small caps' => [
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b "},{"t'
                 . 'ype":"small_caps","children":[{"type":"soft_break"},{"type":"text","value":"z"}]}]}]',
-                " a b \nz\n",
+                " a b\nz\n",
                 [
                     'field /children/0/children/0/value',
-                    'field /children/0/children/1/value',
                     'structure /children/0/children/2',
                 ],
             ],
@@ -292,20 +291,18 @@ final class JoinedTextLosses8461Test extends TestCase
             'soft break behind empty small caps' => [
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b "},{"t'
                 . 'ype":"small_caps","children":[]},{"type":"soft_break"},{"type":"text","value":"z"}]}]',
-                " a b \nz\n",
+                " a b\nz\n",
                 [
                     'field /children/0/children/0/value',
-                    'field /children/0/children/1/value',
                     'structure /children/0/children/2',
                 ],
             ],
             'line feed in small caps' => [
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b "},{"t'
                 . 'ype":"small_caps","children":[{"type":"text","value":" \\nz"}]}]}]',
-                " a b  \nz\n",
+                " a b\nz\n",
                 [
                     'field /children/0/children/0/value',
-                    'field /children/0/children/1/value',
                     'structure /children/0/children/2',
                     'field /children/0/children/2/children/0/value',
                 ],
@@ -330,10 +327,9 @@ final class JoinedTextLosses8461Test extends TestCase
             'line feed behind empty small caps' => [
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b "},{"t'
                 . 'ype":"small_caps","children":[]},{"type":"text","value":"\\nz"}]}]',
-                " a b \nz\n",
+                " a b\nz\n",
                 [
                     'field /children/0/children/0/value',
-                    'field /children/0/children/1/value',
                     'structure /children/0/children/2',
                     'field /children/0/children/3/value',
                 ],
@@ -341,10 +337,9 @@ final class JoinedTextLosses8461Test extends TestCase
             'empty small caps at the end' => [
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b "},{"t'
                 . 'ype":"small_caps","children":[]}]}]',
-                " a b \n",
+                " a b\n",
                 [
                     'field /children/0/children/0/value',
-                    'field /children/0/children/1/value',
                     'structure /children/0/children/2',
                 ],
             ],
@@ -352,10 +347,9 @@ final class JoinedTextLosses8461Test extends TestCase
                 '[{"type":"line_block","children":[{"type":"line","children":[{"type":"text","value":"a\\r\\nb"},{'
                 . '"type":"text","value":" c "},{"type":"small_caps","children":[{"type":"soft_break"}]},{"type":"'
                 . 'text","value":"z"}]}]}]',
-                "::: |\na\r\nb c \nz\n:::\n",
+                "::: |\na\r\nb c\nz\n:::\n",
                 [
                     'field /children/0/children/0/children/0/value',
-                    'field /children/0/children/0/children/1/value',
                     'structure /children/0/children/0/children/2',
                     'structure /children/0/children/0/children/2/children/0',
                 ],

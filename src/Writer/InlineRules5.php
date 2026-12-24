@@ -419,10 +419,9 @@ trait InlineRules5
     {
         $this->w->lose($path, 'ruby', null);
         $out = '';
-        [$inRuby, $inBracket] = [$c->inRuby, $c->inBracket];
+        $inBracket = $c->inBracket;
         // Each base and annotation is written as content of its own. The first base shares the paired-mark boundary
         // with a paired node immediately before the ruby; a bracket around the ruby still reaches its text (C2-W-125).
-        $c->inRuby = true;
         $beforeType = $this->read->kind($before instanceof Node ? $before : null);
         foreach ($this->read->nodes($node, 'pairs') ?? [] as $k => $pair) {
             $base = $this->read->nodes($pair, 'base') ?? [];
@@ -440,7 +439,7 @@ trait InlineRules5
             $c->last = 0;
             $out .= $this->content($annotation, $path . '/pairs/' . $k . '/annotation', $c, 0x29) . ')';
         }
-        [$c->inRuby, $c->inBracket] = [$inRuby, $inBracket];
+        $c->inBracket = $inBracket;
         $this->moved($c, $out);
 
         return $out;

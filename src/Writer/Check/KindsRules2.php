@@ -37,7 +37,7 @@ trait KindsRules2
         while (($entry = array_pop($pending)) !== null) {
             [$node, $inCell] = $entry;
             if ($node->kind !== NodeType::Text) {
-                $children = $node->children();
+                $children = $node->writtenInlines();
                 for ($at = count($children) - 1; $at >= 0; $at--) {
                     $pending[] = [$children[$at], $inCell || $node->kind === NodeType::TableCell];
                 }
