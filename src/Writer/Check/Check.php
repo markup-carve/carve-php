@@ -283,6 +283,11 @@ final class Check
     public array $braceStreams = [];
 
     /**
+     * @var array<int, \MarkupCarve\Carve\Writer\Check\InlineList> The long lists a rescue round compared, by the id of their owner.
+     */
+    public array $longLists = [];
+
+    /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape> Escapes C2-W-125 rows one and five place in the bare
      *   round (carve#7900): a construct reported there keeps its kind.
      */

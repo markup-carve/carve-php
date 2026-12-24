@@ -22,17 +22,17 @@ final class BraceStream
 
     /**
      * @param \MarkupCarve\Carve\Writer\Check\Node $owner The missing node.
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $texts The texts the row searches, the last one first.
-     * @param string|null $closer Where the row takes only braces that read as a braced opener, the closing mark behind
-     *   the last text; null where it takes every brace.
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $texts The texts the row searches, in its order.
+     * @param list<string>|null $closers Where the row takes only braces that read as a braced opener, the closing mark
+     *   behind each text; null where it takes every brace.
      */
-    public function __construct(public readonly Node $owner, private readonly array $texts, private readonly ?string $closer)
+    public function __construct(public readonly Node $owner, private readonly array $texts, private readonly ?array $closers)
     {
     }
 
     public function continues(self $earlier): bool
     {
-        return $this->owner === $earlier->owner && $this->closer === $earlier->closer;
+        return $this->owner === $earlier->owner && $this->closers === $earlier->closers;
     }
 
     /**
@@ -54,7 +54,8 @@ final class BraceStream
      */
     public function braces(Compare $compare): iterable
     {
-        foreach ($this->texts as $text) {
+        $seen = [];
+        foreach ($this->texts as $index => $text) {
             $value = $text->value ?? '';
             $length = strlen($value);
             for (
@@ -62,19 +63,23 @@ final class BraceStream
                 $at !== false;
                 $at = $at > 0 ? strrpos($value, Marks::LBRACE, $at - 1 - $length) : false
             ) {
-                if ($this->takes($value, $at) && $compare->takesEscape($text, $at)) {
+                // Nested nodes can end in the same text.
+                $key = spl_object_id($text) . '.' . $at;
+                if (!isset($seen[$key]) && $this->takes($value, $at, $this->closers[$index] ?? null) && $compare->takesEscape($text, $at)) {
+                    $seen[$key] = true;
+
                     yield new Escape($text, $at);
                 }
             }
         }
     }
 
-    private function takes(string $value, int $at): bool
+    private function takes(string $value, int $at, ?string $closer): bool
     {
-        if ($this->closer === null) {
+        if ($closer === null) {
             return true;
         }
-        $next = $value[$at + 1] ?? $this->closer;
+        $next = $value[$at + 1] ?? $closer;
 
         return $next !== '' && isset(WriterTables::BRACED_NODES[$next]);
     }
