@@ -67,10 +67,26 @@ trait WriteStructuralRecovery
         array $options = [],
         bool $readsSupplied = true,
     ): WriteResult {
-        // A parse gives no such field unless an extension made it.
-        if ($this->hosted || ($this->parsedSource !== null && !isset($options['extensions']))) {
+        if ($this->hosted) {
             return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
         }
+        // A parse gives no such field unless an extension made it.
+        $written = $this->parsedSource !== null && !isset($options['extensions'])
+            ? $this->writeRecovered($tree, $layout, $options, $readsSupplied)
+            : $this->writeHosted($tree, $layout, $options, $readsSupplied);
+        $bare = (new BareNoteCarets($this->compare, $this->nodeRead, $options))->in($written->source);
+
+        return $bare === $written->source ? $written : new WriteResult($bare, $written->diagnostics);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeHosted(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
+    {
         $this->hosted = true;
         try {
             $tree = (new WriterInput())->node($tree);
