@@ -64,22 +64,69 @@ final class UnreadSources
         }
         $this->node($readBack, '', '', false, false);
 
-        $first = [];
-        foreach ($this->absent() ?: $this->reported($written) as $path) {
-            $first[$this->sources[$path][1]] ??= $path;
-        }
         $losses = [];
-        foreach ($first as $path) {
-            $losses[$path] = new Diagnostic(
-                new RecordCode('structure-unspellable'),
-                Severity::Warning,
-                Channel::RenderLoss,
-                'Carve source cannot spell an inline_extension node here',
-                $path,
-            );
+        foreach ($this->firstOfEachLeaf($written) as $path) {
+            $losses[$path] = $this->loss($path);
         }
 
         return $losses;
+    }
+
+    public function loss(string $path): Diagnostic
+    {
+        return new Diagnostic(
+            new RecordCode('structure-unspellable'),
+            Severity::Warning,
+            Channel::RenderLoss,
+            'Carve source cannot spell an inline_extension node here',
+            $path,
+        );
+    }
+
+    /**
+     * Another source with the content of a reported one can hide it, and a loss behind it follows from it. So a leaf with an
+     * absent source gives the first of both.
+     *
+     * @return array<string, string>
+     */
+    private function firstOfEachLeaf(WriteResult $written): array
+    {
+        $absent = array_fill_keys($this->absent(), true);
+        $reported = array_fill_keys($this->reported($written), true);
+        $leaves = [];
+        foreach ($absent ?: $reported as $path => $_) {
+            $leaves[$this->sources[$path][1]] = true;
+        }
+        $first = [];
+        foreach ($this->sources as $path => [, $leaf]) {
+            if (isset($leaves[$leaf]) && (isset($absent[$path]) || isset($reported[$path]))) {
+                $first[$leaf] ??= $path;
+            }
+        }
+
+        return $first;
+    }
+
+    /**
+     * The sources of the leaves with an unread one whose content the text gives back too few times, by leaf path.
+     *
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> $unread The result of `in()`.
+     *
+     * @return array<string, list<string>>
+     */
+    public function missing(array $unread): array
+    {
+        $missing = [];
+        foreach ($unread as $path => $_) {
+            $missing[$this->sources[$path][1]] = [];
+        }
+        foreach ($this->sources as $path => [$content, $leaf]) {
+            if (isset($missing[$leaf]) && ($this->read[$content] ?? 0) < $this->wanted[$content]) {
+                $missing[$leaf][] = $path;
+            }
+        }
+
+        return $missing;
     }
 
     /**
@@ -119,7 +166,7 @@ final class UnreadSources
     private function node(Node $node, string $path, string $leaf, bool $inCell, bool $supplied): void
     {
         $inCell = $inCell || $node instanceof TableCell;
-        if ($node instanceof InlineExtension && (!$supplied || $this->nodes->isCoreSource($node))) {
+        if ($node instanceof InlineExtension) {
             $this->count($node, $path, $leaf, $inCell, $supplied);
         }
         $isExtension = $node instanceof InlineExtension || $node instanceof BlockExtension;
@@ -168,7 +215,9 @@ final class UnreadSources
         $content = ($inCell ? 'cell ' : '') . TreeEquality::fingerprint($this->input->subtree($bare));
         if ($supplied) {
             $this->wanted[$content] = ($this->wanted[$content] ?? 0) + 1;
-            $this->sources[$path] = [$content, $leaf];
+            if ($this->nodes->isCoreSource($node)) {
+                $this->sources[$path] = [$content, $leaf];
+            }
         } else {
             $this->read[$content] = ($this->read[$content] ?? 0) + 1;
         }

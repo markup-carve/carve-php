@@ -533,14 +533,12 @@ trait BlocksRules5
                     SmartReadBack::leafReadBack($this->w, $inlines, $text, $path . '/children/' . $at, 'line');
                 }
                 $this->w->smartRun = $outer;
-                if ($c->hasStanzaSpanBreak) {
-                    $this->w->emitLines($prefix, '', $text);
-                } else {
-                    $this->w->emit($prefix, $text);
-                }
+                $this->w->emitLines($prefix, '', $text);
                 if ($lazy !== []) {
+                    // A lazy line would join the line above an empty one.
+                    $spelled = $prefix !== '' && $text !== '';
                     foreach ($lazy as $lazyPath => $comment) {
-                        $this->lazyComment($comment, $lazyPath, $prefix);
+                        $this->lazyComment($comment, $lazyPath, $spelled);
                     }
                     // The spaces before the comment do not end the line in the tree.
                     foreach ($blanks as $blank) {
@@ -585,17 +583,18 @@ trait BlocksRules5
 
     /**
      * C2-B-024: a line comment at the end of a line of a stanza is a lazy comment-only line, which its containers do not
-     * own. At the top level every line is owned, so it has no spelling there.
+     * own. At the top level every line is owned, and in a line without other content it would join the line above
+     * (carve#8649), so it has no spelling there.
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
-     * @param string $prefix
+     * @param bool $spelled
      *
      * @return void
      */
-    private function lazyComment(Node $node, string $path, string $prefix): void
+    private function lazyComment(Node $node, string $path, bool $spelled): void
     {
-        if ($prefix === '') {
+        if (!$spelled) {
             $this->w->lose($path, 'comment', null);
 
             return;

@@ -30,6 +30,13 @@ final class RepeatedFormattedGroups7746Test extends TestCase
         self::assertLessThan(20, $reads);
     }
 
+    public function testSettlesAGroupThatEndsInItsAuthoredSpellingAlone(): void
+    {
+        [, $reads] = $this->work(240);
+
+        self::assertLessThan(8, $reads);
+    }
+
     /**
      * @return array<string, array{string, string}>
      */

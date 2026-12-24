@@ -53,9 +53,8 @@ final readonly class CoreFallback
     /**
      * @param list<string>|null $semanticKeys The span keys that the render writes as elements, null for all of `SemanticSpan`.
      * @param bool $stripsStyle Whether the render drops an authored `style`.
-     * @param bool $positions Whether a span takes the position of its extension.
      */
-    public function __construct(?array $semanticKeys = null, private bool $stripsStyle = false, private bool $positions = true)
+    public function __construct(?array $semanticKeys = null, private bool $stripsStyle = false)
     {
         $this->semanticKeys = $semanticKeys ?? array_column(SemanticSpan::KEYS, 0);
         $this->rewriter = new ChildListRewriter($this->lowered(...));
@@ -231,7 +230,7 @@ final readonly class CoreFallback
         return new Span(
             $this->edit->inlines($content),
             attrs: $attrs,
-            pos: $this->positions ? $node->pos : null,
+            pos: $node->pos,
             dir: $node->dir,
             lang: $node->lang,
         );
