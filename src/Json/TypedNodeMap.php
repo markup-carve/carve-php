@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Html\Typed\EditedCopies;
 use MarkupCarve\Carve\Node;
 use SplObjectStorage;
 use function count;
@@ -31,6 +32,13 @@ final class TypedNodeMap
     private const POS_KEYS = ['endColumn', 'endLine', 'endOffset', 'startColumn', 'startLine', 'startOffset'];
 
     /**
+     * The layout facts of an element or a note mark of a snippet copy.
+     *
+     * @var array<string, true>
+     */
+    private const CARRIED = ['snippetCarrier' => true, 'snippetMark' => true];
+
+    /**
      * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Node>
      */
     private SplObjectStorage $engine;
@@ -47,6 +55,17 @@ final class TypedNodeMap
     private SplObjectStorage $positions;
 
     /**
+     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Node> The engine node each edited node of a
+     *   snippet copy was made from.
+     */
+    private SplObjectStorage $edited;
+
+    /**
+     * Whether a paired node is part of a snippet copy that carries something.
+     */
+    private bool $carries = false;
+
+    /**
      * @param array<string, string> $sources File to text (`''` the main source), for the positions of the readonly
      *   nodes; empty for none.
      * @param bool $copies A result gets a copy of every engine node it keeps, as the fallback of a claim (C2-X-016).
@@ -61,6 +80,31 @@ final class TypedNodeMap
         $this->engine = new SplObjectStorage();
         $this->placed = new SplObjectStorage();
         $this->positions = new SplObjectStorage();
+        $this->edited = new SplObjectStorage();
+    }
+
+    /**
+     * C2-H-215: what a node of a snippet copy carries goes on with the node a transform made of it.
+     */
+    public function followCopies(TypedNode $view, TypedNode $changed): void
+    {
+        if (!$this->carries) {
+            return;
+        }
+        $carries = fn (TypedNode $node): bool => $this->carried($this->mapped($node)) !== [];
+        foreach ((new EditedCopies($view, $changed))->pairs($carries) as $from => $to) {
+            $this->edited[$to] = $this->engine[$from];
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function carried(?Node $node): array
+    {
+        $layout = $node->layout ?? [];
+
+        return $layout === [] ? [] : array_intersect_key($layout, self::CARRIED);
     }
 
     /**
@@ -254,6 +298,9 @@ final class TypedNodeMap
      */
     private function keepFacts(TypedNode $typed, Node $engine): void
     {
+        if ($this->edited->offsetExists($typed)) {
+            $engine->layout += $this->carried($this->edited[$typed]);
+        }
         $pos = property_exists($typed, 'pos') ? $typed->pos : null;
         $origin = $pos instanceof Position && $this->positions->offsetExists($pos) ? $this->positions[$pos] : null;
         if ($origin === null || $origin->type !== $engine->type) {
@@ -279,6 +326,7 @@ final class TypedNodeMap
     {
         $this->engine[$typed] = $node;
         $this->rememberPosition($typed, $node);
+        $this->carries = $this->carries || $this->carried($node) !== [];
         foreach (get_object_vars($typed) as $field => $value) {
             if ($field === 'children' && is_array($value)) {
                 $this->pairList($value, $node->children ?? []);

@@ -142,6 +142,10 @@ final class DiffNodeKeys
             if ($results !== null && $this->result($results[$name] ?? null, $keyed)) {
                 continue;
             }
+            // Only a field of a node: a slot of an extension may have such a name.
+            if ($this->contentOnly && isset(self::PRESENTATION[$name])) {
+                continue;
+            }
             if ($value === [] && isset(TreeEncoder::OMIT_EMPTY[$name])) {
                 continue;
             }
@@ -153,8 +157,7 @@ final class DiffNodeKeys
 
     private function skipped(string $name, bool $deep, bool $text): bool
     {
-        return isset(self::IGNORED[$name]) || ($this->contentOnly && isset(self::PRESENTATION[$name]))
-            || (!$deep && (isset(self::CHILD_SLOTS[$name]) || ($text && $name === 'value')));
+        return isset(self::IGNORED[$name]) || (!$deep && (isset(self::CHILD_SLOTS[$name]) || ($text && $name === 'value')));
     }
 
     /**

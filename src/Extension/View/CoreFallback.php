@@ -96,9 +96,11 @@ final readonly class CoreFallback
             return $this->ofExtension($copy);
         }
 
-        return $this->ofExtension(
-            new InlineExtension($children, $source->name, pos: $copy->pos, attrs: $copy->attrs, dir: $copy->dir, lang: $copy->lang),
-        );
+        $classes = ['ext-' . $source->name, ...$copy->attrs->classes ?? []];
+        // The span its source gives reads a semantic key such as `abbr`, so the pairs stay as they are.
+        $attrs = $copy->attrs?->withClasses($classes) ?? new Attributes(classes: $classes);
+
+        return [new Span($children, attrs: $attrs, pos: $copy->pos, dir: $copy->dir, lang: $copy->lang)];
     }
 
     /**

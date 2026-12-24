@@ -7,15 +7,19 @@ namespace MarkupCarve\Carve\Test\Snippet;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\DefaultAttributes;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\SemanticSpan;
 use MarkupCarve\Carve\Extension\Transforms;
+use MarkupCarve\Carve\Html\Typed\Diff\DiffNodeKeys;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -38,6 +42,7 @@ final class SnippetCopyFormTest extends TestCase
             'ticket' => [':term[API]', '<span class="ext-term">API</span>'],
             'classes' => [':term[API]{.c}', '<span class="ext-term c">API</span>'],
             'language' => [':term[API]{lang=de}', '<span class="ext-term" lang="de">API</span>'],
+            'semantic key' => [':term[API]{abbr=foo}', '<abbr title="foo" class="ext-term">API</abbr>'],
             'below a node' => ['*:term[API]*', '<strong><span class="ext-term">API</span></strong>'],
             'unclaimed extension' => [':b[API]', '<span class="ext-b">API</span>'],
         ];
@@ -94,6 +99,58 @@ final class SnippetCopyFormTest extends TestCase
             $result = Carve::renderWithDocumentTransforms($input, $defaults->transforms(), new Options(roundtrip: true));
             self::assertStringEndsWith('<p>' . $html . '</p>', $result->html);
         }
+    }
+
+    /**
+     * `SemanticSpan` takes the render to the engine path, which carries the same.
+     */
+    #[DataProvider('changed')]
+    public function testTheEnginePathKeepsTheCarrierToo(string $source, string $html): void
+    {
+        $defaults = Transforms::defaultAttributes(new DefaultAttributes(NodeType::Strong, new Attributes(classes: ['d'])));
+        $options = new Options(extensions: [SemanticSpan::bundle()], roundtrip: true);
+        $result = Carve::renderWithDocumentTransforms($source, $defaults->transforms(), $options);
+        self::assertStringEndsWith('<p>' . $html . '</p>', $result->html);
+    }
+
+    /**
+     * An import would drop the class of the authored node and put the use in its place.
+     */
+    public function testANodeMovedToThePlaceOfACopyTakesNoCarrier(): void
+    {
+        $swap = new DocumentTransform('swap', static fn (Document $view): Document => (
+            new ChildListRewriter(static function (array $nodes): array {
+                $strong = array_keys(array_filter($nodes, static fn (Node $node): bool => $node instanceof Strong));
+                if (count($strong) === 2) {
+                    [$first, $second] = $strong;
+                    self::assertInstanceOf(Strong::class, $nodes[$first]);
+                    [$nodes[$first], $nodes[$second]] = [$nodes[$second], $nodes[$first]->withLang('de')];
+                }
+
+                return $nodes;
+            })
+        )->document($view));
+        foreach ([[], [SemanticSpan::bundle()]] as $extensions) {
+            $html = Carve::renderWithDocumentTransforms(
+                '{$s}: *API*' . "\n\n" . 'See {{ $s }} and *API*{.manual}.',
+                [$swap],
+                new Options(extensions: $extensions, roundtrip: true),
+            )->html;
+            self::assertStringContainsString('<strong class="manual">API</strong>', $html);
+        }
+    }
+
+    /**
+     * A slot of an extension named like an attribute is content.
+     */
+    public function testTheSlotsOfAnExtensionAreContent(): void
+    {
+        $strong = static fn (string $text, ?string $lang): Strong => new Strong([
+            new InlineExtension([], 'm.x', version: '1', fallback: [new Text('f')], slots: new NodeSlots(['lang' => [new Text($text)]])),
+        ], lang: $lang);
+        $keys = new DiffNodeKeys(true);
+        self::assertTrue($keys->equal($strong('ABC', null), $strong('ABC', 'de')));
+        self::assertFalse($keys->equal($strong('ABC', null), $strong('XYZ', 'de')));
     }
 
     /**

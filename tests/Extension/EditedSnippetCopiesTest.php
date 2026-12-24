@@ -77,6 +77,14 @@ final class EditedSnippetCopiesTest extends TestCase
         self::assertSame($engine, self::shape($readonly));
     }
 
+    #[DataProvider('edits')]
+    public function testTheEngineGivesTheStoredRender(string $source, string $form, int $at, string $edit): void
+    {
+        $input = TypedSources::input($this->input($source, $form));
+        $result = Engine::renderWithDocumentTransforms($input, [self::edit($at, $edit)], self::options());
+        self::assertSame(EngineOracleFixture::load('EditedSnippetCopiesTest/renders')[$this->dataName()], self::shape($result));
+    }
+
     public function testEngineGivesTheCopyOfAParsedTreeItsPosition(): void
     {
         $doc = Carve::parse("{\$x}: Hello\n\n{{ \$x }}\n");

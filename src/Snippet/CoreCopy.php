@@ -87,7 +87,9 @@ final class CoreCopy
         if (!$qualified || $authored !== null) {
             array_unshift($attrs->classes, 'ext-' . ($authored ?? $name));
         }
-        $this->keepPlainPairs($attrs);
+        if ($authored === null) {
+            $this->keepPlainPairs($attrs);
+        }
         $node->type = NodeType::Span->value;
         $node->kind = NodeType::Span;
         $node->children = $content;
