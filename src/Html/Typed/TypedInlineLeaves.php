@@ -62,6 +62,23 @@ trait TypedInlineLeaves
     }
 
     /**
+     * C2-H-043: inline content that an extension renderer places. Its text never leads a line of a line block, as the
+     * text of an element does not.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    public function placedInlines(array $nodes): string
+    {
+        $lead = $this->verseLead;
+        $this->verseLead = false;
+        try {
+            return $this->inlines($nodes);
+        } finally {
+            $this->verseLead = $lead;
+        }
+    }
+
+    /**
      * InlineRenderer::inlines() in verse: text keeps its whitespace, the lead of the line until something is written.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
