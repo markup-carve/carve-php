@@ -82,6 +82,43 @@ final class CodeBeforeTag8604Test extends TestCase
         ];
     }
 
+    public function testADirectionAloneWritesNoBlockThatPartsTheRuns(): void
+    {
+        $result = Carve::importDocument("`a`{dir=rtl}`<br>`{=html}\n", ...Opts::import(['from' => 'djot']));
+
+        $this->assertSame("`a`{%%}`<br>`{=html}\n", $result->source);
+        $this->assertSame(['field-unspellable'], self::losses($result->diagnostics));
+    }
+
+    public function testAnAdmonitionTitle(): void
+    {
+        $source = self::cleanSource(
+            "::: note\n{.admonition-title}\n`a`<br>\n\nbody\n:::\n",
+            ['from' => 'gfm', 'fencedDivs' => true, 'attributes' => true],
+        );
+
+        $this->assertSame("::: note \"`a`{%%}`<br>`{=html}\"\nbody\n:::\n", $source);
+    }
+
+    public function testATableCaption(): void
+    {
+        $source = self::cleanSource("| a |\n|---|\n| b |\n^ `a`{}`<br>`{=html} x\n", ['from' => 'djot']);
+
+        $this->assertSame("|= a |\n| b |\n^ `a`{%%}`<br>`{=html} x\n", $source);
+    }
+
+    public function testAFragmentDiagnosticPointsAtTheLinkBehindTheComment(): void
+    {
+        $result = Carve::importDocument("# Title\n\n`x`<br>[go](#title)\n", ...Opts::import(['from' => 'gfm']));
+        $paths = [];
+        foreach ($result->diagnostics as $diagnostic) {
+            $paths[] = $diagnostic->path;
+        }
+
+        $this->assertSame("= Title\n\n`x`{%%}`<br>`{=html}[go](#Title)\n", $result->source);
+        $this->assertContains('/children/1/children/3', $paths);
+    }
+
     /**
      * @param string $input
      * @param array<string, string|bool> $options
@@ -89,9 +126,20 @@ final class CodeBeforeTag8604Test extends TestCase
     private static function cleanSource(string $input, array $options): string
     {
         $result = Carve::importDocument($input, ...Opts::import($options));
-        $losses = array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel->value === 'render-loss');
-        self::assertSame([], array_values(array_map(static fn (Diagnostic $d): string => (string)$d->code, $losses)));
+        self::assertSame([], self::losses($result->diagnostics));
 
         return $result->source;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     *
+     * @return array<string>
+     */
+    private static function losses(array $diagnostics): array
+    {
+        $losses = array_filter($diagnostics, static fn (Diagnostic $d): bool => $d->channel->value === 'render-loss');
+
+        return array_values(array_map(static fn (Diagnostic $d): string => $d->code->value, $losses));
     }
 }

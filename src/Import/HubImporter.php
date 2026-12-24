@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Import\Hub\GfmAssessmentFinish;
 use MarkupCarve\Carve\Import\Hub\GfmComments;
 use MarkupCarve\Carve\Import\Hub\GfmDefinitionCarriers;
 use MarkupCarve\Carve\Import\Hub\GfmReferences;
+use MarkupCarve\Carve\Import\Hub\JoinedRuns;
 use MarkupCarve\Carve\Import\Hub\MarkdownDialect;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
 use MarkupCarve\Carve\Import\Hub\NoteKeys;
@@ -311,13 +312,16 @@ final class HubImporter
                 // carve#7172: each note and reference takes its definition's label as written, not the lower-cased id.
                 NoteKeys::rename($children, $sink->noteLabels);
             }
-            $children = GfmReferences::restore($children, $sink);
-            $children = HeadingFragmentFixup::apply($children, $fixups);
-        } elseif ($format === ImportFormat::Markdown) {
+        }
+        if ($format === ImportFormat::Gfm || $format === ImportFormat::Markdown) {
             $children = GfmReferences::restore($children, $sink);
         }
         if (strpbrk($input, '`$') !== false) {
-            $children = self::separateRuns($children);
+            // Before the fixup, whose diagnostics hold paths into the finished tree.
+            (new JoinedRuns())->separate($children);
+        }
+        if ($format === ImportFormat::Gfm) {
+            $children = HeadingFragmentFixup::apply($children, $fixups);
         }
         if ($headingIds !== null) {
             $children = PublishedHeadingIds::apply($children, $headingIds, $format);

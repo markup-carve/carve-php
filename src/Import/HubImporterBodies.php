@@ -85,49 +85,6 @@ trait HubImporterBodies
     }
 
     /**
-     * carve-js#5935, carve#8604: code glued to math or raw HTML joins its run, so the import keeps 0.1's braced comment
-     * between them.
-     *
-     * @param array<mixed> $nodes
-     *
-     * @return array<mixed>
-     */
-    private static function separateRuns(array $nodes): array
-    {
-        $result = [];
-        $previous = null;
-        foreach ($nodes as $node) {
-            if (is_array($node) && is_array($node['children'] ?? null)) {
-                $node['children'] = self::separateRuns($node['children']);
-            }
-            if (is_array($node) && is_array($previous) && self::runsJoin($previous, $node)) {
-                $result[] = ['type' => 'comment', 'form' => 'braced', 'value' => ''];
-            }
-            $result[] = $node;
-            $previous = $node;
-        }
-
-        return $result;
-    }
-
-    /**
-     * Two code spans stay together, as C2-W-112 rules; a written attribute block already parts two runs.
-     *
-     * @param array<mixed> $before
-     * @param array<mixed> $node
-     */
-    private static function runsJoin(array $before, array $node): bool
-    {
-        $joins = match ($before['type'] ?? null) {
-            'math' => in_array($node['type'] ?? null, ['code', 'raw_inline'], true),
-            'code' => ($node['type'] ?? null) === 'raw_inline',
-            default => false,
-        };
-
-        return $joins && ($before['attrs'] ?? []) === [] && !isset($before['lang']) && !isset($before['dir']);
-    }
-
-    /**
      * @param array<mixed> $children
      * @param \MarkupCarve\Carve\Option\ImportFormat $format
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
