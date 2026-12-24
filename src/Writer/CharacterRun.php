@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 
@@ -120,11 +121,19 @@ final class CharacterRun
     public array $ends = [];
 
     /**
-     * The fields in a lost heading, paragraph or line, which stands for what the end of its line took (C2-W-124).
+     * The fields in a lost heading, paragraph, line or snippet definition, which stands for what the end of its line took
+     * (C2-W-124).
      *
      * @var array<int, true>
      */
     public array $covered = [];
+
+    /**
+     * The names of the snippet definitions.
+     *
+     * @var array<string, true>
+     */
+    public array $snippets = [];
 
     /**
      * The run has more than `MAX_LENGTH` codes and stops there.
@@ -139,9 +148,14 @@ final class CharacterRun
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param array<string, true> $lost The paths of the nodes with a structural loss.
      * @param array<string, true> $omitted The paths of the fields the writer left out.
+     * @param array<string, true> $readSnippets The names of the snippet definitions that read back.
      */
-    public function __construct(private readonly NodeRead $read, private readonly array $lost = [], private readonly array $omitted = [])
-    {
+    public function __construct(
+        private readonly NodeRead $read,
+        private readonly array $lost = [],
+        private readonly array $omitted = [],
+        private readonly array $readSnippets = [],
+    ) {
     }
 
     /**
@@ -305,12 +319,18 @@ final class CharacterRun
     private function slots(Node $node, string $path): void
     {
         $lost = isset($this->lost[$path]);
+        $outer = $this->inLostHolder;
         if (!$this->endsLine($node)) {
+            if ($node instanceof SnippetDefinition) {
+                $this->snippets[$node->name] = true;
+                // A definition with a break written as a space is reported too, but reads back (C2-W-159).
+                $this->inLostHolder = $lost && !isset($this->readSnippets[$node->name]);
+            }
             $this->wrapped($lost, fn (): self => $this->content($node, $path, false));
+            $this->inLostHolder = $outer;
 
             return;
         }
-        $outer = $this->inLostHolder;
         $this->inLostHolder = $lost;
         $this->content($node, $path, true);
         $this->inLostHolder = $outer;

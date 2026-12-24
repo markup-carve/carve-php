@@ -82,8 +82,8 @@ final class MovedTextLosses
      */
     private function moved(array $nodes, array $read): array
     {
-        $supplied = (new CharacterRun($this->read, $this->structural, $this->fields))->add($nodes, '/children');
         $other = (new CharacterRun($this->read))->add($read, '/children');
+        $supplied = (new CharacterRun($this->read, $this->structural, $this->fields, $other->snippets))->add($nodes, '/children');
         if ($supplied->fields === [] || $supplied->full || $other->full) {
             return [];
         }
