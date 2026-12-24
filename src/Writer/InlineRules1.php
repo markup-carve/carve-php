@@ -90,7 +90,7 @@ trait InlineRules1
             return $this->w->authoredSlots->content[$path];
         }
         // C2-W-088: with a sidecar source the repair stops for the authored-block fallback; without one the node is lost.
-        foreach ((new CodeAcrossCloser($this->read, $this->w->sourceMatchesTree))->lost($nodes) as $k) {
+        foreach ((new CodeAcrossCloser($this->read, $this->w->sourceMatchesTree, $this->w->text->tickNodes))->lost($nodes) as $k) {
             if ($this->w->authoredSource) {
                 $this->w->refuseRepair($path . '/' . $k);
             } else {

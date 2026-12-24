@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
+use WeakMap;
 
 /**
  * C2-W-088 (carve#7701, CC-3277): the bulk candidate escapes only the first backtick of each run, so a text run of two
@@ -32,7 +33,13 @@ final class CodeAcrossCloser
      */
     private array $runs = [];
 
-    public function __construct(private NodeRead $read, private bool $sourceBacked)
+    /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param bool $sourceBacked
+     * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, false> $ticks The nested nodes without a tick, for the writes of
+     *   one call: each level of a nest asks for the levels inside it again.
+     */
+    public function __construct(private NodeRead $read, private bool $sourceBacked, private WeakMap $ticks)
     {
     }
 
@@ -218,10 +225,18 @@ final class CodeAcrossCloser
         if ($node instanceof ReadonlyText) {
             return str_contains($this->read->string($node, 'value') ?? '', Atom::TICK);
         }
+        if (isset($this->ticks[$node])) {
+            return $this->ticks[$node];
+        }
+        $nested = false;
         foreach ($this->read->childList($node) as $child) {
+            $nested = $nested || !$child instanceof ReadonlyText;
             if ($this->holdsTick($child)) {
                 return true;
             }
+        }
+        if ($nested) {
+            $this->ticks[$node] = false;
         }
 
         return false;

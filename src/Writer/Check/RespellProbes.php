@@ -429,7 +429,7 @@ trait RespellProbes
         int $size,
     ): int|false|null {
         $first = $probe->spell->inlines($probe, $expected, $flags) . "\n";
-        foreach (array_keys($this->c->w->shared->parseCache->trees) as $source) {
+        foreach (array_keys($this->c->w->shared->parseCache->sources) as $source) {
             if (strlen($source) >= strlen($first) && strlen($source) <= strlen($first) + $size) {
                 return false;
             }
@@ -466,7 +466,7 @@ trait RespellProbes
         $charged = 0;
         for ($at = 0; $at <= $size; $at++) {
             $source = $probe->spell->inlines($probe, $expected, $flags) . "\n";
-            if (strlen($source) <= 8192 && array_key_exists($source, $this->c->w->shared->parseCache->trees)) {
+            if (strlen($source) <= 8192 && isset($this->c->w->shared->parseCache->sources[$source])) {
                 return null;
             }
             $charged += strlen($source);
