@@ -55,7 +55,7 @@ final readonly class TabsRenderer implements NodeRenderer
             $controls[] = new Element('label', [new Attribute('for', $id), ...$language], [$text]);
             $panels[] = new Element(
                 'div',
-                [new Attribute('class', 'tab-panel'), new Attribute('role', 'group'), new Attribute('aria-label', $label), ...$language],
+                [new Attribute('class', 'tab-panel'), ...$language, new Attribute('role', 'group'), new Attribute('aria-label', $label)],
                 [$host->blocks((new ContentKinds($this->slot($tab, 'body')))->blocks())],
             );
         }

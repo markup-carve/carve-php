@@ -65,7 +65,7 @@ final class TransformFallback7707Test extends TestCase
             'event handler of a claimed block' => [
                 "> ::: toc\n> {onclick=x}\n> ::: details\n> q\n> :::\n> :::\n\n= A\n",
                 [Details::bundle()->withoutRenderers(), $placement],
-                "<div class=\"toc\">\n    <p>q</p>",
+                "<div class=\"toc\">\n    <div>\n      <p>q</p>",
             ],
             'semantic key of the semantic span bundle' => [
                 "```\na <1>\n```\n<1> :foo[Z]{dfn=q}\n", [SemanticSpan::bundle(), CodeCallouts::bundle()->withoutRenderers()],
@@ -134,18 +134,18 @@ final class TransformFallback7707Test extends TestCase
     {
         $result = self::placed('data-marker=x', false);
 
-        self::assertStringContainsString("<div class=\"toc\">\n  <p>q</p>", $result->html);
+        self::assertStringContainsString("<div class=\"toc\">\n  <div>\n    <p>q</p>", $result->html);
         self::assertContains(
             'carrier-attribute-dropped',
             array_map(static fn (Diagnostic $entry): string => $entry->code->value, $result->diagnostics),
         );
     }
 
-    public function testAStyleThatTheRenderStripsLeavesNoDiv(): void
+    public function testAStyleThatTheRenderStripsKeepsTheDiv(): void
     {
         $source = 'style="color: red"';
 
-        self::assertStringContainsString("<div class=\"toc\">\n  <p>q</p>", self::placed($source, true)->html);
+        self::assertStringContainsString("<div class=\"toc\">\n  <div>\n    <p>q</p>", self::placed($source, true)->html);
         self::assertStringContainsString("  <div style=\"color: red\">\n    <p>q</p>", self::placed($source, false)->html);
     }
 

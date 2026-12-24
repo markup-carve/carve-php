@@ -6,10 +6,13 @@ namespace MarkupCarve\Carve\Html;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\NodeRenderer;
+use MarkupCarve\Carve\Html\Typed\Diff\DiffStepKind;
+use MarkupCarve\Carve\Html\Typed\Diff\LinkNoteMarks;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -28,6 +31,7 @@ use UnexpectedValueException;
 final class DiffRenderer
 {
     use DiffRendererBlocks;
+    use DiffRendererInlines;
 
     private DiffMarkup $markup;
 
@@ -65,6 +69,11 @@ final class DiffRenderer
     private DiffFragmentTargets $oldTargets;
 
     private DiffFragmentTargets $nextTargets;
+
+    /**
+     * @var \MarkupCarve\Carve\Html\Typed\Diff\LinkNoteMarks|null Set while the text of a changed link renders.
+     */
+    private ?LinkNoteMarks $linkNotes = null;
 
     /**
      * Hold both render views and the options for this diff call.
@@ -422,14 +431,7 @@ final class DiffRenderer
      */
     private function inlineFragment(array $node, bool $deleted = false, bool $oldLive = false): string
     {
-        if ($node['type'] === 'soft_break') {
-            return "\n";
-        }
-        if ($node['type'] === 'text' && ($this->options['profile'] ?? RenderProfile::Full->value) === RenderProfile::Full->value) {
-            return Escape::text($node['value'] ?? '');
-        }
-
-        return $this->markup->inside($this->fragment(['type' => 'paragraph', 'children' => [$node]], $deleted, $oldLive));
+        return $this->inlineHtml($node, $deleted, $oldLive)->html;
     }
 
     /**
@@ -497,13 +499,19 @@ final class DiffRenderer
         if ($a['type'] === 'text') {
             return $this->textDiff($a['value'] ?? '', $b['value'] ?? '');
         }
+        // Its body stands in the endnotes; its place writes a note mark alone.
+        if ($a['type'] === NodeType::InlineFootnote->value && $b['type'] === $a['type']) {
+            return $this->sameInline($a, $b);
+        }
         $slots = ['children' => true];
-        if (isset($a['children'], $b['children']) && self::equal(array_diff_key($a, $slots), array_diff_key($b, $slots))) {
-            return $this->markup->withInside($this->inlineFragment($b), $this->inlineSteps($a['children'], $b['children']));
+        if (!isset($a['children'], $b['children']) || !self::equal(array_diff_key($a, $slots), array_diff_key($b, $slots))) {
+            return $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
+        }
+        if ($b['type'] === NodeType::Link->value) {
+            return $this->pairedLink($a, $b);
         }
 
-        return $this->markup->mark('old', $this->inlineFragment($a, true))
-            . $this->markup->mark('new', $this->inlineFragment($b));
+        return $this->markup->withInside($this->inlineFragment($b), $this->inlineSteps($a['children'], $b['children']));
     }
 
     /**
@@ -518,16 +526,13 @@ final class DiffRenderer
         foreach (self::align($a, $b) as $step) {
             $kind = $step['kind'];
             if ($kind === 'old' && isset($step['old'])) {
-                $out .= $this->markup->mark('old', $this->inlineFragment($step['old'], true));
+                $out .= $this->markedInline(DiffStepKind::Old, $step['old']);
             } elseif ($kind === 'new' && isset($step['next'])) {
-                $out .= $this->markup->mark('new', $this->inlineFragment($step['next']));
+                $out .= $this->markedInline(DiffStepKind::New, $step['next']);
             } elseif ($kind === 'pair' && isset($step['old'], $step['next'])) {
                 $out .= $this->pairedInline($step['old'], $step['next']);
             } elseif (isset($step['old'], $step['next'])) {
-                $after = $this->inlineFragment($step['next']);
-                $live = $this->inlineFragment($step['old'], false, true);
-                $out .= $this->markup->inert($live) === $this->markup->inert($after) ? $after
-                    : $this->markup->mark('old', $this->inlineFragment($step['old'], true)) . $this->markup->mark('new', $after);
+                $out .= $this->sameInline($step['old'], $step['next']);
             }
         }
 

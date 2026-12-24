@@ -16,7 +16,7 @@ final class Next2TabsOwnershipCaseTest extends TestCase
         $spec = ClauseCaseFiles::read();
         $case = array_values(array_filter($spec, static fn (array $entry): bool => $entry['id'] === 'CC-468'))[0];
         try {
-            TreeReader::read(json_encode($case['tree'], JSON_THROW_ON_ERROR));
+            TreeReader::read(json_encode($case['tree'], JSON_THROW_ON_ERROR), ['extensions' => $case['options']['extensions']]);
             self::fail('CC-468 must be refused');
         } catch (CarveTreeError $error) {
             self::assertSame('/children/0', $error->path);
