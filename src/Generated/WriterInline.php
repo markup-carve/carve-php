@@ -147,6 +147,24 @@ final class WriterInline
         8220 => true,
     ];
 
+    /** @var array<int, true> */
+    public const QUOTE_READS_NEXT = [
+        58 => true,
+        61 => true,
+    ];
+
+    /** @var array<int, true> */
+    public const QUOTE_CLOSES_BEFORE = [
+        33 => true,
+        41 => true,
+        44 => true,
+        46 => true,
+        58 => true,
+        59 => true,
+        63 => true,
+        93 => true,
+    ];
+
     public const QUOTES = '\'"';
 
     /** @var array<string, true> */
