@@ -130,12 +130,36 @@ trait KindsRules1
                 // The source of a smart dash is hyphens that the written text joins (C2-W-099).
                 $dash = $node->kind === NodeType::SmartPunctuation && preg_match('/^-+$/', $node->string('source') ?? '') === 1;
                 $out[] = self::markup($markups, 'markup', $dash, null, false);
-                self::flatten($node->children(), $out, $bareBreaks, $markups);
+                foreach (self::writtenLists($node) as $at => $list) {
+                    if ($at > 0) {
+                        $out[] = self::markup($markups, 'markup', false, null, false);
+                    }
+                    self::flatten($list, $out, $bareBreaks, $markups);
+                }
                 // The closer of a paired node starts with its mark in either form.
                 $mark = isset(Compare::BRACKETED[$node->type]) ? null : (Compare::CLOSING_MARKS[$node->type] ?? null);
                 $out[] = self::markup($markups, 'markup', $dash, $mark, false);
             }
         }
+    }
+
+    /**
+     * C2-A-175: the lists of a ruby stand apart, since the parentheses around an annotation are written and no run of
+     * marks crosses them.
+     *
+     * @return list<list<\MarkupCarve\Carve\Writer\Check\Node>>
+     */
+    private static function writtenLists(Node $node): array
+    {
+        if ($node->kind !== NodeType::Ruby) {
+            return [$node->children()];
+        }
+        $lists = [];
+        foreach ($node->slot('pairs') ?? [] as $pair) {
+            array_push($lists, $pair->slot('base') ?? [], $pair->slot('annotation') ?? []);
+        }
+
+        return $lists;
     }
 
     /**

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
@@ -23,8 +24,8 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * C2-W-117, C2-X-023: the nodes that no source holds wherever they stand: an extension without a source form, whose
- * fallback is written, and a node that is written as nothing. They leave the tree before the write, since one of them
- * keeps the read-back from being compared with the tree.
+ * fallback is written, small caps, whose content is written (C2-A-175), and a node that is written as
+ * nothing. They leave the tree before the write, since one of them keeps the read-back from being compared with the tree.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -153,13 +154,15 @@ final class OmittedNodes
     {
         $joined = $canOmit ? $this->joinedTexts($nodes) : [];
         $last = array_key_last($nodes);
+        $splicesContent = $this->holdsContent($nodes);
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
             if (is_array($node)) {
                 $this->nodes($node, $below, false);
             } elseif ($node instanceof Node) {
                 $omits = $this->isNothing($node) ? $canOmit && (!$node instanceof Text || isset($joined[$at]))
-                    : $this->isWrittenAsFallback($node, $holdsLines && $at === $last);
+                    : ($node instanceof SmallCaps ? $splicesContent
+                        : $this->isWrittenAsFallback($node, $holdsLines && $at === $last));
                 if ($omits) {
                     $this->found[$below] = $node instanceof Text ? null : $this->loss($node, $below);
                     if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->slots !== null) {
@@ -233,6 +236,27 @@ final class OmittedNodes
         foreach ($nodes as $node) {
             $blank = $node instanceof Text && trim($node->value) === '';
             if ($node instanceof Node && !$blank && !$this->isNothing($node)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the list holds a node that is written as something, breaks and blanks aside, also within small caps.
+     *
+     * @param array<DecodedValue> $nodes
+     */
+    private function holdsContent(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            $holds = match (true) {
+                $node instanceof Text => trim($node->value) !== '',
+                $node instanceof SmallCaps => $this->holdsContent($this->read->childList($node)),
+                default => $node instanceof Node && !$node instanceof SoftBreak && !$node instanceof HardBreak,
+            };
+            if ($holds) {
                 return true;
             }
         }

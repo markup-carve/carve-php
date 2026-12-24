@@ -261,12 +261,8 @@ trait CompareRules1
     public function takesEscape(Node $node, int $at): bool
     {
         $value = $node->value ?? '';
-        if ($at < 0 || $at >= strlen($value) || !self::isAsciiPunctuation($value[$at]) || $this->isEscaped($node, $at)) {
-            return false;
-        }
 
-        // C2-A-175: text written for a lost node takes only the escapes of the bracket it stands in.
-        return !isset($this->c->w->shared->lostContent[spl_object_id($node)]) || $value[$at] === Atom::OPEN || $value[$at] === Atom::CLOSE;
+        return $at >= 0 && $at < strlen($value) && self::isAsciiPunctuation($value[$at]) && !$this->isEscaped($node, $at);
     }
 
     /**

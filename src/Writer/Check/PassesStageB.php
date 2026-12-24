@@ -69,7 +69,9 @@ trait PassesStageB
         }
         $lead = $first && !$w->blankFirst;
         $verified = $this->stageBCompare($document, $group, $lead);
-        if ($verified->readsBack) {
+        $onlyWrapperLost = !$verified->readsBack && count($w->lossLog) > $lossStart
+            && $this->onlyUnspelledLost($group, $lead, $lossStart, $w->parsed, $verified->compare());
+        if ($verified->readsBack || $onlyWrapperLost) {
             $this->finishStageBLint($group, $lead);
 
             return;
