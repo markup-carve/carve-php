@@ -24,12 +24,15 @@ final class NestRounds
 
     private ?ChainProgression $order = null;
 
+    private readonly BraceWalk $braces;
+
     /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
     public function __construct(private readonly WriterState $w, private readonly array $group)
     {
+        $this->braces = new BraceWalk();
     }
 
     /**
@@ -37,9 +40,11 @@ final class NestRounds
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
      * @param bool $pure
+     * @param array<int, \MarkupCarve\Carve\Writer\Check\BraceStream> $streams The brace streams of the escapes by object id.
      */
-    public function add(array $escapes, bool $pure): void
+    public function add(array $escapes, bool $pure, array $streams = []): void
     {
+        $this->braces->add($pure ? $escapes : [], $streams);
         if (!$pure || ($this->trail !== [] && count($this->trail[0]) !== count($escapes))) {
             $this->trail = [];
         }
@@ -56,6 +61,12 @@ final class NestRounds
      */
     public function next(): array
     {
+        $walk = $this->braces->next(new Compare(new Check($this->w)));
+        if ($walk !== []) {
+            $this->trail = [];
+
+            return $walk;
+        }
         $size = count($this->trail[0] ?? []);
         if ($size === 0 || count($this->trail) < self::READ_ROUNDS) {
             return [];
@@ -75,5 +86,13 @@ final class NestRounds
         }
 
         return $next;
+    }
+
+    /**
+     * A jump over the rounds of `next` stood.
+     */
+    public function held(): void
+    {
+        $this->braces->held();
     }
 }
