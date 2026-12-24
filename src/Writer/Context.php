@@ -214,6 +214,11 @@ final class Context
     public bool $bareBreaks = false;
 
     /**
+     * C2-A-068: a bare line ending reads as a hard break here, though the writer spells one as a backslash.
+     */
+    public bool $hardLines = false;
+
+    /**
      * The list is written alone, as carve-js `writeInlines` writes a probe, so its end is no end of a line and its
      * last text keeps its spaces (C2-W-022 trims them only at the end of the content).
      */

@@ -260,7 +260,7 @@ trait InlineRules9
                 return $this->placedSource($text, $c);
             }
             $c->last = Atom::OPEN_CODE;
-            $this->loseCommentBeforeCloser($node, $path, $c->bareBreaks);
+            $this->loseCommentBeforeCloser($node, $path, $c->bareBreaks || $c->hardLines);
 
             return Atom::COLON . $name . $this->bracketed(Atom::EXTENSION_TAIL, $node, $path, $c, false);
         }

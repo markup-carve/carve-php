@@ -584,6 +584,7 @@ trait BlocksRules2
     {
         $c = new Context();
         $c->bareBreaks = $this->bareBreaks;
+        $c->hardLines = $this->hardLines;
         $c->counts = Inline::counts($nodes);
         $c->lineStart = $lineStart;
         $c->blockDepth = $this->blockDepth - 1;

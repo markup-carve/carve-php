@@ -386,7 +386,10 @@ trait BlocksRules5
             ? null : $named;
         $this->attributeLine($node, $path, $prefix, $name === null ? [] : ['skipClasses' => [0]]);
         $opener = ($name === null ? '' : ' ' . $name) . $this->titleTail($node, $path);
+        $outer = $this->hardLines;
+        $this->hardLines = $outer || in_array('hardbreaks', $classes, true);
         $this->fenced($node, $path, $prefix, $opener, true, fn () => $this->blocks($children, $path . '/children', $prefix));
+        $this->hardLines = $outer;
     }
 
     /**
