@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
+use MarkupCarve\Carve\Writer\Check\Escape;
+use MarkupCarve\Carve\Writer\Check\NestRounds;
+use MarkupCarve\Carve\Writer\Check\Node;
+use MarkupCarve\Carve\Writer\Check\TreeSpell;
+use MarkupCarve\Carve\Writer\Check\WriterState;
+use MarkupCarve\Carve\Writer\CollapsedReads;
+use MarkupCarve\Carve\Writer\RepairTrace;
+use MarkupCarve\Carve\Writer\TextWriteContext;
+use MarkupCarve\Carve\Writer\WriteSession;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C2-W-010, C2-W-133: collapsed references nested in one paragraph are spelled once per form, and surplus backslashes
+ * are taken out of the settled lines only.
+ */
+final class NestedCollapsedReferencesTest extends TestCase
+{
+    /**
+     * @var string
+     */
+    private const LINE = '^[[^[^[]][]^[\][\^a](u)\^[a]' . "\n";
+
+    public function testRoundsReadTheParagraphABoundedNumberOfTimes(): void
+    {
+        $source = str_repeat(self::LINE, 40);
+        $tree = Carve::parse($source, null, false);
+        $session = new WriteSession(new TextWriteContext());
+        $written = $session->writeWithDiagnostics($tree, readsSupplied: false);
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame('619993f2deeaad3a438fc51da190edce', md5($written->source));
+        // One parse per surplus backslash of each round made these 225.
+        self::assertLessThanOrEqual(64, $session->compare->positionedReads);
+    }
+
+    public function testAnswersAreAskedOncePerForm(): void
+    {
+        $reads = new CollapsedReads();
+        $link = new Text('a');
+        $asked = 0;
+        $answer = static function () use (&$asked): ?string {
+            $asked++;
+
+            return null;
+        };
+        for ($round = 0; $round < 3; $round++) {
+            self::assertNull($reads->shape('a', '[a][]', $answer));
+            self::assertNull($reads->label($link, 'a', $answer));
+        }
+        self::assertSame(2, $asked);
+
+        $reads->shape('b', '[a][]', $answer);
+        $reads->label($link, 'b', $answer);
+        $reads->label(new Text('a'), 'a', $answer);
+        self::assertSame(5, $asked);
+    }
+
+    public function testFullStoreStartsAgain(): void
+    {
+        $reads = new CollapsedReads();
+        $link = new Text('a');
+        $long = str_repeat('x', 3_000_000);
+        $asked = 0;
+        $answer = static function () use (&$asked): string {
+            $asked++;
+
+            return 'k';
+        };
+        foreach (['a', 'b', 'a'] as $lead) {
+            self::assertSame('k', $reads->shape('', $lead . $long, $answer));
+            self::assertSame('k', $reads->label($link, $lead . $long, $answer));
+        }
+        self::assertSame(6, $asked);
+    }
+
+    public function testRoundsOfANestContinueLevelByLevel(): void
+    {
+        [$state, $texts] = self::nest(8);
+        $rounds = new NestRounds($state, $texts);
+        $round = static fn (int $level): array => [new Escape($texts[$level], 2), new Escape($texts[$level], 0)];
+
+        $rounds->add($round(0), true);
+        $rounds->add($round(1), true);
+        self::assertSame([], $rounds->next());
+        $rounds->add($round(2), true);
+        $places = array_map(
+            static fn (array $escapes): array => array_map(
+                static fn (Escape $escape): array => [array_search($escape->node, $texts, true), $escape->at],
+                $escapes,
+            ),
+            $rounds->next(),
+        );
+        self::assertSame([[[3, 0], [3, 2]], [[4, 0], [4, 2]], [[5, 0], [5, 2]], [[6, 0], [6, 2]], [[7, 0], [7, 2]]], $places);
+        self::assertSame([], $rounds->next());
+    }
+
+    public function testRoundWithAnotherChangeEndsTheTrail(): void
+    {
+        [$state, $texts] = self::nest(8);
+        $rounds = new NestRounds($state, $texts);
+        $rounds->add([new Escape($texts[0], 0)], true);
+        $rounds->add([new Escape($texts[1], 0)], true);
+        $rounds->add([new Escape($texts[2], 0)], false);
+        $rounds->add([new Escape($texts[3], 0)], true);
+        self::assertSame([], $rounds->next());
+    }
+
+    public function testMarkedSourceIsReadWithoutItsPositions(): void
+    {
+        $trace = new RepairTrace(marker: "\x01");
+        $marked = $trace->inlineNode($trace->bareText('^[a', '/children/0'), '/children/0', 'text');
+
+        self::assertSame($trace->decode($marked)['source'], $trace->source($marked));
+        self::assertSame('^[a', $trace->source($marked));
+        self::assertTrue($trace->startsWithCaret($marked));
+        self::assertFalse($trace->startsWithCaret($trace->bareText('a^', '/children/1')));
+        self::assertFalse($trace->startsWithCaret(''));
+    }
+
+    /**
+     * @return array{\MarkupCarve\Carve\Writer\Check\WriterState, list<\MarkupCarve\Carve\Writer\Check\Node>}
+     */
+    private static function nest(int $levels): array
+    {
+        $children = array_map(static fn (): Text => new Text('[a['), range(1, $levels));
+        $document = ReadonlyTree::written(new Document([new Paragraph($children)], '3.0'));
+        $texts = array_values(array_filter(
+            $document->children()[0]->children(),
+            static fn (Node $node): bool => $node->value === '[a[',
+        ));
+
+        return [new WriterState(new TreeSpell()), $texts];
+    }
+}
