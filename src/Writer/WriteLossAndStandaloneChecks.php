@@ -398,8 +398,10 @@ trait WriteLossAndStandaloneChecks
                     $form = $text === null ? null
                         : $this->aloneForm($sub, $subLayout, $options, $text, 0, true, [$texts[$at], $verbatim]);
                     $form ??= $this->formattedAlone($texts[$at], $options);
-                    $forms[$key] = $form === null ? null
-                        : rtrim($this->writeLossChecked($sub, $subLayout, $options, new WriteResult($form . "\n", []))->source, "\n");
+                    $forms[$key] = $form === null ? null : rtrim($this->inNoteForms(
+                        $this->writeLossChecked($sub, $subLayout, $options, new WriteResult($form . "\n", []))->source,
+                        $options,
+                    ), "\n");
                 }
                 if ($forms[$key] === null) {
                     return null;

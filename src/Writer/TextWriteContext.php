@@ -110,6 +110,8 @@ final class TextWriteContext extends Text
 
     private int $imageSpellingBytes = 0;
 
+    private bool $otherAltForm = false;
+
     /**
      * @var array<string, string>
      */
@@ -162,6 +164,19 @@ final class TextWriteContext extends Text
         $this->imageSpellingBytes += $bytes;
 
         return $spelled;
+    }
+
+    /**
+     * An alt text did not read back in the form of C2-W-097 and got another one.
+     */
+    public function noteOtherAltForm(): void
+    {
+        $this->otherAltForm = true;
+    }
+
+    public function wroteOtherAltForm(): bool
+    {
+        return $this->otherAltForm;
     }
 
     public function altReadback(): AltReadbackCache

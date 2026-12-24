@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * C2-X-023, C2-X-027, C2-X-049: whether the source form of an extension node's record reads back as the node. This is
@@ -157,11 +158,12 @@ final class ExtensionSource
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         $form = self::str($source, 'form');
         $keys = $state === null ? [] : $state->labels;
-        $probe = self::withDefinitions($text, $keys, $state) . ($state?->abbreviationLines($text) ?? '');
-        $state?->chargeRepair($path, 'extension-core', $probe);
-        $core = self::parse($probe, [], $state);
+        $definitions = self::withDefinitions($text, $keys, $state) . ($state?->abbreviationLines($text) ?? '');
+        $record = new RecordRead($form, (new NodeRead())->classes($typed), $definitions);
+        $probe = $record->source;
+        [$core, $forms] = $record->read($state, $path);
         $claimed = $form === 'inline' ? self::onlyInline($core) : self::only($core);
-        if ($claimed === null || !self::isClaimed($claimed, $source, $keys)) {
+        if ($claimed === null || !self::isClaimed($claimed, $source, $keys, $forms)) {
             return false;
         }
         $registered = array_filter($extensions, static fn ($extension): bool => is_object($extension) || is_string($extension));
@@ -183,10 +185,11 @@ final class ExtensionSource
      * @param array<mixed> $node
      * @param array<mixed> $source
      * @param array<string, true> $keys
+     * @param \MarkupCarve\Carve\Layout\Layout|null $forms
      *
      * @return bool
      */
-    private static function isClaimed(array $node, array $source, array $keys): bool
+    private static function isClaimed(array $node, array $source, array $keys, ?Layout $forms = null): bool
     {
         $name = self::str($source, 'name');
         $body = self::str($source, 'body');
@@ -195,7 +198,7 @@ final class ExtensionSource
         return match (self::str($source, 'form')) {
             'fence' => ($node['type'] ?? null) === NodeType::CodeBlock && ($node['syntax'] ?? '') === $name
                 && ($node['value'] ?? '') === $body,
-            'div' => self::divName($node) === $name && self::isCanonicalDiv($node, self::str($source, 'title'), $body, $keys),
+            'div' => self::divName($node) === $name && self::isCanonicalDiv($node, self::str($source, 'title'), $body, $keys, $forms),
             'inline' => ($node['type'] ?? null) === NodeType::InlineExtension && ($node['name'] ?? '') === $name
                 && self::inlineBody($name, $children, $keys) === $body,
             'leaf' => ($node['type'] ?? null) === NodeType::LeafExtension && ($node['name'] ?? '') === $name
@@ -211,10 +214,11 @@ final class ExtensionSource
      * @param string $title
      * @param string $body
      * @param array<string, true> $keys
+     * @param \MarkupCarve\Carve\Layout\Layout|null $forms
      *
      * @return bool
      */
-    private static function isCanonicalDiv(array $node, string $title, string $body, array $keys): bool
+    private static function isCanonicalDiv(array $node, string $title, string $body, array $keys, ?Layout $forms): bool
     {
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
         $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
@@ -224,11 +228,11 @@ final class ExtensionSource
         );
         $core = ['type' => NodeType::Div, 'children' => $children] + ($classes === [] ? [] : ['attrs' => ['classes' => $classes]]);
         if ($title === '' || self::isPlainTitle($title)) {
-            return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys]))[1] === $body;
+            return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys], $forms))[1] === $body;
         }
         $core += ['title' => $node['title'] ?? []];
 
-        return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys])) === [$title, $body];
+        return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys], $forms)) === [$title, $body];
     }
 
     /**

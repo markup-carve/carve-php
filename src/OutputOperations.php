@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Extension\UnclaimedOpeners;
 use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
@@ -106,10 +107,11 @@ trait OutputOperations
             self::expand($doc, new Findings(), $opts, $hasInclude, $tally);
             if ($opts->extensions !== []) {
                 $linkKeys = (new LinkKeysByFile())->of($doc);
+                $openers = new UnclaimedOpeners($opts->extensions);
                 Extensions::apply(
                     $doc,
                     $opts->extensions,
-                    static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? []),
+                    static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? [], $openers),
                     source: $source,
                     replay: $opts->replay?->takeClaims(),
                     quotes: $opts->textQuotes(),

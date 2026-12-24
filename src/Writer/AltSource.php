@@ -47,6 +47,8 @@ final class AltSource
         ];
         foreach ($forms as $form) {
             if ($form !== $spelled && self::readsBack($form, $alt, $tail, $context)) {
+                $context?->noteOtherAltForm();
+
                 return $form;
             }
         }

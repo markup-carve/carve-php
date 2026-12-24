@@ -18,13 +18,14 @@ final readonly class ClaimedDivSpelling
     private const HARD_BREAKS = 'hardbreaks';
 
     /**
-     * @var list<string> Another class keeps the name on the opener (C2-W-081), so the line ends take a backslash.
+     * @var list<string> A second class stands for the name, so the div has the class form and its line ends take a backslash.
      */
     private const CLASS_FORM = [self::HARD_BREAKS, 'k'];
 
     /**
-     * C2-W-081: the classes the div keeps. Without a title and a label a hard-break block has its own opener, and its line
-     * ends need no backslash. In both forms a line comment before a break ends its line (`Blocks::$hardLines`).
+     * C2-W-081: the classes the div keeps. A claimed div has a name, so it has the class form, except where the class
+     * itself is the name and no title or label needs that form. In both forms a line comment before a break ends its
+     * line (`Blocks::$hardLines`).
      *
      * @param array<string> $classes
      * @param bool $described Whether the div has a title or a label.
@@ -37,6 +38,6 @@ final readonly class ClaimedDivSpelling
             return [];
         }
 
-        return !$described && end($classes) === self::HARD_BREAKS ? [self::HARD_BREAKS] : self::CLASS_FORM;
+        return !$described && count($classes) === 1 ? [self::HARD_BREAKS] : self::CLASS_FORM;
     }
 }

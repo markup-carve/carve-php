@@ -52,6 +52,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Resolve\TypedPlainText;
 use MarkupCarve\Carve\Writer\ClaimedDivSpelling;
 use MarkupCarve\Carve\Writer\ExtensionSource;
+use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use WeakMap;
@@ -109,6 +110,8 @@ final class TypedClaims
     private ?FallbackLowering $lowering = null;
 
     private readonly ClaimLines $claimLines;
+
+    private readonly UnclaimedOpeners $openers;
 
     /**
      * The core nodes of refused claims, as found and as kept, which the rewriter does not enter again.
@@ -172,6 +175,7 @@ final class TypedClaims
         $this->kept = new WeakMap();
         $this->slotItems = new WeakMap();
         $this->claimLines = new ClaimLines();
+        $this->openers = new UnclaimedOpeners($definitions, $sourceNames);
         $types = ['div' => Div::class, 'fence' => CodeBlock::class, 'inline' => InlineExtension::class, 'leaf' => LeafExtension::class];
         foreach ($definitions as $definition) {
             $type = $types[$definition->matcher?->form->value ?? ''] ?? null;
@@ -693,7 +697,11 @@ final class TypedClaims
     {
         $children = (new ReadonlyInput(positions: false))->subtree($node)['children'] ?? [];
 
-        return Writer::writeBlocks(is_array($children) ? $children : [], ['linkKeys' => $this->linkKeys]);
+        return Writer::writeBlocks(
+            is_array($children) ? $children : [],
+            ['linkKeys' => $this->linkKeys],
+            $this->openers->layout((new NodeRead())->childList($node)),
+        );
     }
 
     /**
@@ -729,7 +737,11 @@ final class TypedClaims
         $tree = (new ReadonlyInput(positions: false))->tree(new Document(array_values($blocks), AstVersion::CURRENT));
         $children = $tree['children'] ?? [];
 
-        return Writer::writeBlocks(is_array($children) ? $children : [], ['linkKeys' => $this->linkKeys]);
+        return Writer::writeBlocks(
+            is_array($children) ? $children : [],
+            ['linkKeys' => $this->linkKeys],
+            $this->openers->layout($blocks),
+        );
     }
 
     /**

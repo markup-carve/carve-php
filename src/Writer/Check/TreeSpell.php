@@ -345,13 +345,15 @@ final class TreeSpell implements Spell
     {
         $attrs = $div->field('attrs');
         $classes = is_array($attrs) && is_array($attrs['classes'] ?? null) ? $attrs['classes'] : [];
+        $classes = array_values(array_filter($classes, is_string(...)));
         if ($classes === [] || end($classes) !== 'hardbreaks' || $div->field('title') !== null || $div->hasSlot('title')) {
             return false;
         }
 
         $fact = $w->groupWriter instanceof TreeGroupWriter ? $w->groupWriter->hardBreakOpener($div, $w->groupFirst) : null;
 
-        return $fact ?? ($div->field('groupLabel') === null && !self::softBreakBelow($div));
+        return $fact ?? ($div->field('groupLabel') === null && $w->divNames()->leaveOpener($classes)
+            && !self::softBreakBelow($div));
     }
 
     private static function softBreakBelow(Node $node): bool
