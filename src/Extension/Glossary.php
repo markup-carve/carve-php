@@ -59,7 +59,7 @@ final class Glossary
                     self::TERM,
                     '1',
                     slots: $slot === [] ? null : new NodeSlots(['text' => $slot]),
-                    fallback: (new CoreFallback(positions: false))->of($core->children, InlineContent::class),
+                    fallback: (new CoreFallback())->of($core->children, InlineContent::class),
                 );
             }),
             renderer: new ClosureRenderer(self::renderTerm(...)),
