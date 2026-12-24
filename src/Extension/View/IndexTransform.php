@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
@@ -104,6 +105,9 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
             if ($node instanceof Footnote || $node instanceof InlineFootnote) {
                 return false;
             }
+            if ($node instanceof LinkReferenceDefinition) {
+                $entries->cost->define($node);
+            }
             if (!$node instanceof InlineExtension || $node->name !== IndexTerms::MARKER) {
                 return null;
             }
@@ -133,7 +137,7 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
         $plain = $typography->plain();
         $items = [];
         foreach ($entries->sorted() as $entry) {
-            if (!$budget->spend(strlen($plain->of($entry->display)) + $entry->attributeBytes + 10)) {
+            if (!$budget->spend(strlen($plain->of($entry->display)) + $entry->bytes($entries->cost) + 10)) {
                 break;
             }
             $items[] = new ListItem([new Paragraph($this->line($entry, $budget, $typography->written()))]);

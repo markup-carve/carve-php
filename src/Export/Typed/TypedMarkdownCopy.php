@@ -50,6 +50,7 @@ use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Extension\View\CopiedClaim;
 use MarkupCarve\Carve\Extension\View\CoreFallback;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
@@ -110,6 +111,11 @@ final class TypedMarkdownCopy
         $this->bytes = 0;
     }
 
+    public function isInFallback(): bool
+    {
+        return $this->core;
+    }
+
     /**
      * C2-X-022: a fallback holds no extension node, so each one `$walk` copies becomes its core content.
      *
@@ -142,11 +148,12 @@ final class TypedMarkdownCopy
         $out = [];
         $lowered = null;
         foreach ($nodes as $node) {
+            $before = [$this->count, $this->bytes];
             $copy = $this->inline($node);
             if ($this->core && $copy instanceof InlineExtension) {
                 $lowered ??= $node;
                 $this->coreFallback ??= $this->refs->coreFallback();
-                array_push($out, ...$this->standingFor($this->coreFallback->ofCopy($copy), $node));
+                array_push($out, ...$this->standingFor($this->coreFallback->ofCopy($copy, $this->readClaim($copy, $before)), $node));
             } else {
                 $out[] = $copy;
             }
@@ -154,6 +161,29 @@ final class TypedMarkdownCopy
 
         return $lowered === null || $this->coreFallback === null
             ? $out : $this->standingFor($this->coreFallback->visible($out), $lowered);
+    }
+
+    /**
+     * The copied content of a claim that only its source record holds, or null for any other node (C2-N-092). The copy
+     * costs the span and this content, not the claimed node (C2-N-094).
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\InlineExtension $node
+     * @param array{int, int} $before The count and the bytes before the node was copied.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    private function readClaim(InlineExtension $node, array $before): ?array
+    {
+        $read = (new CopiedClaim())->read($node, $this->refs->scope());
+
+        if ($read === null) {
+            return null;
+        }
+        $this->count = $before[0] + 1;
+        $this->bytes = $before[1] + strlen(NodeType::Span->value) + strlen('ext-' . ($node->source->name ?? ''))
+            + $this->attrsBytes($node->attrs) + strlen($node->lang ?? '') + strlen($node->dir->value ?? '');
+
+        return $this->inlines($read);
     }
 
     /**

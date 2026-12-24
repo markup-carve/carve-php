@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Xref;
@@ -24,6 +25,7 @@ use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
+use MarkupCarve\Carve\Writer\ReadbackScope;
 
 /**
  * The resolve of a snippet copy (C2-N-092): the engine resolves the expanded tree again, so a reference, a
@@ -61,6 +63,13 @@ final class TypedMarkdownCopyRefs
     private ?TypedXrefs $xrefs = null;
 
     /**
+     * `scope()` of each file, by the object id of its include, 0 for the document.
+     *
+     * @var array<int, \MarkupCarve\Carve\Writer\ReadbackScope>
+     */
+    private array $scopes = [];
+
+    /**
      * The document the cross-reference targets are read from: the caller's without its snippets (TypedMarkdownSnippets::targets()).
      */
     public ?TypedMarkdownTargets $targets = null;
@@ -82,6 +91,38 @@ final class TypedMarkdownCopyRefs
     public function coreFallback(): CoreFallback
     {
         return new CoreFallback(array_column($this->o->semanticKeys, 0), $this->o->stripAuthoredStyle);
+    }
+
+    /**
+     * The keys and terms that the source of a claim in the copy is read with (C2-N-054, C2-N-055).
+     */
+    public function scope(): ReadbackScope
+    {
+        $scope = $this->scopes[0] ??= $this->within($this->doc, new ReadbackScope([], [], false));
+        foreach (array_reverse($this->includes) as $include) {
+            $scope = $this->scopes[spl_object_id($include)] ??= $this->within($include, $scope);
+        }
+
+        return $scope;
+    }
+
+    /**
+     * The definitions of `$file` over `$outer`, or `$outer` itself for a file without any.
+     */
+    private function within(Document|IncludeNode $file, ReadbackScope $outer): ReadbackScope
+    {
+        $linkKeys = [];
+        $abbreviations = [];
+        foreach ($file->children ?? [] as $child) {
+            if ($child instanceof LinkReferenceDefinition) {
+                $linkKeys[$child->key] = true;
+            } elseif ($child instanceof AbbreviationDef) {
+                $abbreviations[$child->key] ??= $child->expansion;
+            }
+        }
+
+        return $linkKeys === [] && $abbreviations === []
+            ? $outer : new ReadbackScope($linkKeys + $outer->linkKeys, $abbreviations + $outer->abbreviations, false);
     }
 
     /**

@@ -8,7 +8,8 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Extension\IndexTerms;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -16,6 +17,7 @@ use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Placement;
+use MarkupCarve\Carve\Writer\ReadbackScope;
 use function count;
 use function is_array;
 use function strlen;
@@ -36,34 +38,47 @@ final readonly class CopiedClaim
     private const LABELED = ['carve.wiki' => true, 'carve.cite' => true];
 
     /**
+     * The content that a node of the copy holds; `read()` gives that of one whose source record alone holds it.
+     *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
     public function typed(InlineExtension $copy): array
     {
-        if ($copy->name === IndexTerms::MARKER) {
-            return array_values(array_filter(
-                $copy->slots->items['term'] ?? [],
-                static fn (object $node): bool => $node instanceof InlineContent,
-            ));
-        }
-        if ($copy->source !== null && isset(self::LABELED[$copy->name])) {
-            $blocks = Carve::parse($this->spelled($copy->source->name, $copy->source->body), positions: false)->children;
-            $read = count($blocks) === 1 && $blocks[0] instanceof Paragraph ? $blocks[0]->children : [];
-            if (count($read) === 1 && $read[0] instanceof InlineExtension) {
-                return (new ViewApparatus())->withoutIds($read[0]->children, InlineContent::class);
-            }
+        if ($copy->name !== IndexTerms::MARKER) {
+            return $copy->fallback ?? [];
         }
 
-        return $copy->fallback ?? [];
+        return array_values(array_filter(
+            $copy->slots->items['term'] ?? [],
+            static fn (object $node): bool => $node instanceof InlineContent,
+        ));
+    }
+
+    /**
+     * The unresolved content of a node whose source record alone holds it, or null for any other node.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    public function read(InlineExtension $node, ReadbackScope $scope): ?array
+    {
+        if ($node->source === null || !isset(self::LABELED[$node->name])) {
+            return null;
+        }
+        $parse = new TypedParse(EngineOptions::from([], ['parse', 'resolve']));
+        $text = $this->spelled($node->source->name, $node->source->body);
+        $blocks = $parse->parse($text, false, scope: $scope, findings: false)->tree->children;
+        $read = count($blocks) === 1 && $blocks[0] instanceof Paragraph ? $blocks[0]->children : [];
+
+        return count($read) === 1 && $read[0] instanceof InlineExtension ? $read[0]->children : null;
     }
 
     /**
      * @param \MarkupCarve\Carve\Node $copy
-     * @param \MarkupCarve\Carve\Node $doc The document whose definitions the source is read with.
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope $scope The definitions the source is read with.
      *
      * @return array<\MarkupCarve\Carve\Node>
      */
-    public function engine(Node $copy, Node $doc): array
+    public function engine(Node $copy, ReadbackScope $scope): array
     {
         $name = PlainText::str($copy->f['name'] ?? '');
         if ($name === IndexTerms::MARKER) {
@@ -74,7 +89,7 @@ final readonly class CopiedClaim
         $source = $copy->f['source'] ?? null;
         if (is_array($source) && isset(self::LABELED[$name])) {
             $text = $this->spelled(PlainText::str($source['name'] ?? ''), PlainText::str($source['body'] ?? ''));
-            $read = InlineRunner::parse($text, $this->lineSpans($text), $this->context($doc));
+            $read = InlineRunner::parse($text, $this->lineSpans($text), $this->context($scope));
             if (count($read) === 1 && $read[0]->kind === NodeType::InlineExtension) {
                 return $this->standingFor((new Placement())->standIn($copy), $read[0]->children ?? []);
             }
@@ -83,20 +98,10 @@ final readonly class CopiedClaim
         return $copy->fallbackNodes();
     }
 
-    private function context(Node $doc): InlineContext
+    private function context(ReadbackScope $scope): InlineContext
     {
-        $linkKeys = [];
-        $abbreviations = [];
-        foreach ($doc->children ?? [] as $node) {
-            $key = PlainText::str($node->f['key'] ?? '');
-            if ($node->kind === NodeType::LinkReferenceDefinition) {
-                $linkKeys[$key] = true;
-            } elseif ($node->kind === NodeType::AbbreviationDef) {
-                $abbreviations[$key] ??= PlainText::str($node->f['expansion'] ?? '');
-            }
-        }
         $context = new InlineContext();
-        $context->scope($linkKeys, $abbreviations);
+        $context->scope($scope->linkKeys, $scope->abbreviations);
 
         return $context;
     }

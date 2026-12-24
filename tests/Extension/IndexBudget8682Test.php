@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -31,6 +32,59 @@ final class IndexBudget8682Test extends TestCase
 
         self::assertLessThan(100000, $bytes);
         self::assertSame(200, $links);
+    }
+
+    #[DataProvider('destinations')]
+    public function testADestinationAndATitleCount(string $term): void
+    {
+        $value = str_repeat('a', 12000);
+        $definitions = "\n\n[r]: /@\n\n[t]: /u \"@\"\n\n[d]: /u {title=@}\n\n[i]: /u {#@}\n\n[k]: /u {.@}\n\n[l]: /u {:en}";
+        [$bytes, $links] = $this->indexes(str_replace('@', $value, ':index[' . $term . ']' . $definitions));
+
+        self::assertGreaterThan(900000, $bytes);
+        self::assertLessThan(1100000, $bytes);
+        self::assertLessThan(200, $links);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function destinations(): iterable
+    {
+        yield 'a link' => ['[a](/@)'];
+        yield 'an image' => ['![a](/@)'];
+        yield 'a title' => ['[a](/u "@")'];
+        yield 'an image title' => ['![a](/u "@")'];
+        yield 'an autolink' => ['<https://e.x/@>'];
+        yield 'a destination of a definition' => ['[a][r]'];
+        yield 'a title of a definition' => ['[a][t]'];
+        yield 'an attribute of a definition' => ['[a][d]'];
+        yield 'an unresolved cross-reference' => ['</#@>'];
+        yield 'an unresolved reference' => ['[a][@]'];
+        yield 'an unresolved reference inside link text' => ['[a [b][@]](/u)'];
+        yield 'a denied value of an unresolved reference' => ['[a][missing]{title=javascript:@}'];
+        yield 'a language over that of a definition' => ['[a][l]{lang=@}'];
+        yield 'the id of a definition' => ['[a][i]'];
+        yield 'a class of a reference and its definition' => ['[a][k]{.@}'];
+        yield 'the label of a collapsed reference' => ['[@][]'];
+    }
+
+    #[DataProvider('unwritten')]
+    public function testADestinationThatIsNotWrittenDoesNotCount(string $term): void
+    {
+        [, $links] = $this->indexes(':index[' . str_replace('@', str_repeat('a', 12000), $term) . ']');
+
+        self::assertSame(200, $links);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function unwritten(): iterable
+    {
+        yield 'a pair that a title replaces' => ['[a](/u "t"){title=@}'];
+        yield 'a link inside link text' => ['[a [b](/@)](/u)'];
+        yield 'a denied destination' => ['[a](javascript:@)'];
     }
 
     /**

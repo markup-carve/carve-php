@@ -724,13 +724,15 @@ final class TypedMarkdownSnippets
      */
     private function admittedCopy(SnippetDefinition $definition, int $nodes, int $bytes): ?array
     {
-        if ($this->budget->refuses($definition->name, $nodes, $bytes)) {
+        // A claim costs less in a slot than as the core content of a fallback.
+        $key = ($this->copier->isInFallback() ? 'fallback ' : '') . $definition->name;
+        if ($this->budget->refuses($key, $nodes, $bytes)) {
             return null;
         }
         $this->copier->reset();
         $this->copier->scope($this->scopes[$definition->name] ?? []);
         $copy = $this->copier->inlines($definition->children);
-        $this->budget->costs[$definition->name] = [$this->copier->count, $this->copier->bytes];
+        $this->budget->costs[$key] = [$this->copier->count, $this->copier->bytes];
 
         return $this->budget->admits($this->copier->count + $nodes, $this->copier->bytes + $bytes) ? $copy : null;
     }

@@ -87,15 +87,18 @@ final readonly class CoreFallback
      * A copy of a snippet's extension node as core content (C2-N-091): a node claimed from an inline source is the span
      * that source gives when it stands in the fallback itself (`CopiedClaim`), any other is `ofExtension()`.
      *
+     * @param \MarkupCarve\Carve\Ast\Node\InlineExtension $copy
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent>|null $read What `CopiedClaim::read()` gives for the node, as the copy holds it.
+     *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    public function ofCopy(InlineExtension $copy): array
+    public function ofCopy(InlineExtension $copy, ?array $read): array
     {
         $source = $copy->source;
         if ($source === null || !str_contains($copy->name, '.')) {
             return $this->ofExtension($copy);
         }
-        $children = $this->of((new CopiedClaim())->typed($copy), InlineContent::class);
+        $children = $this->of($read ?? (new CopiedClaim())->typed($copy), InlineContent::class);
         // One that was written empty keeps its span. One whose content the claim dropped does not.
         if ($children === [] && $source->body !== '') {
             return $this->ofExtension($copy);

@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Extension\View\CopiedClaim;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Writer\ReadbackScope;
 use function in_array;
 use function is_array;
 use function is_string;
@@ -30,9 +31,9 @@ final class CoreCopy
 
     /**
      * @param array<array{0: string, 1: string|null}> $semanticKeys The span keys the render writes as elements, each with its element.
-     * @param \MarkupCarve\Carve\Node $doc
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope $scope The definitions of the file that holds the snippet definition.
      */
-    public function __construct(private array $semanticKeys, private Node $doc)
+    public function __construct(private array $semanticKeys, private ReadbackScope $scope)
     {
     }
 
@@ -80,7 +81,7 @@ final class CoreCopy
         $name = PlainText::str($node->f['name'] ?? '');
         $qualified = str_contains($name, '.');
         $authored = $qualified ? $this->authoredName($node) : null;
-        $written = $authored === null ? [] : (new CopiedClaim())->engine($node, $this->doc);
+        $written = $authored === null ? [] : (new CopiedClaim())->engine($node, $this->scope);
         // One that was written empty keeps its span. One whose content the claim dropped does not.
         if ($written === [] && !$this->isWrittenEmpty($node)) {
             $authored = null;
