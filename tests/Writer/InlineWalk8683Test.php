@@ -88,19 +88,19 @@ final class InlineWalk8683Test extends TestCase
      */
     public static function reaches(): iterable
     {
-        yield 'inside the window' => ['y., ,,.y.y.y.,.,.,.y yy,.y.,.,., ,.y., ,,.y y, yy, , y.y ,,.y ,y., ,.yy y.,.,yy , y', 5, 25];
+        yield 'inside the window' => ['y., ,,.y.y.y.,.,.,.y yy,.y.,.,., ,.y., ,,.y y, yy, , y.y ,,.y ,y., ,.yy y.,.,yy , y', 4, 25];
 
-        yield 'between two windows' => ['y.y.y.y.y.y.y.,.yy,,yyy.,y,,y,y.yy,,.y yy,', 10, 10];
+        yield 'between two windows' => ['y.y.y.y.y.y.y.,.yy,,yyy.,y,,y,y.yy,,.y yy,', 6, 10];
 
-        yield 'behind the window' => ['y., ,,.y.y.y.,.,.,.y yy,.y.,.,., ,.y., ,,  . y.,,.  y., yy .,y ,y ,y.,.', 3, 21];
+        yield 'behind the window' => ['y., ,,.y.y.y.,.,.,.y yy,.y.,.,., ,.y., ,,  . y.,,.  y., yy .,y ,y ,y.,.', 2, 21];
     }
 
     /**
-     * A round can ask at a child far ahead, which no later round asks for again: here a `,}` in a strong node. A jump
-     * over the rounds before that one would lose it.
+     * Only the `,}` that ends a strong node early takes a backslash. A comparison that asks for nothing behind the first
+     * node that ended early leaves the others to a later parse, which reads more of them amiss (carve#7899).
      */
     #[DataProvider('reaches')]
-    public function testAWalkEndsWhereARoundReachesAhead(string $items, int $escaped, int $closers): void
+    public function testOnlyTheClosersThatEndANodeAreEscaped(string $items, int $escaped, int $closers): void
     {
         $html = preg_replace(['/y/', '/,/', '/[.]/'], ['<b>\\0 *}</b>', '<b>\\0}</b>', '. '], $items);
         $source = self::source("<p>{$html}</p>");
@@ -110,16 +110,16 @@ final class InlineWalk8683Test extends TestCase
     }
 
     /**
-     * An early round asks for a closer far ahead, whose opener then stays bare. No window sees that round reach there.
+     * Braces and closers by turns, with other closers between them that have no brace.
      */
-    public function testAWalkOfSeveralKindsWithALooseCloserIsNotForeseen(): void
+    public function testAWalkOfSeveralKindsWithLooseClosers(): void
     {
         $html = str_replace(['a', 'b'], ['<i>y /}</i>', '{=x <i>/}</i>'], 'aa aa b aaba b baababa aaa bbbb ab bb ');
         $source = self::source("<p>{$html}</p>");
 
         self::assertSame(13, substr_count($source, '{=x'));
-        self::assertSame(12, substr_count($source, '\\{=x'));
-        self::assertStringContainsString('\\{=x {/\\/}/}{=x {/\\/}/} {/y', $source);
+        self::assertSame(13, substr_count($source, '\\{=x'));
+        self::assertStringContainsString('\\{=x {/\\/}/}\\{=x {/\\/}/} {/y', $source);
     }
 
     /**

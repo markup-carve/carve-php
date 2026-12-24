@@ -119,6 +119,11 @@ final class Check
     public bool $cut = false;
 
     /**
+     * Whether the blocks under comparison stand at a content column, where a list marker interrupts a paragraph.
+     */
+    public bool $atContentColumn = false;
+
+    /**
      * C2-W-040: the content under comparison is a container title, whose markup quotes take a backslash.
      */
     public bool $inTitle = false;
@@ -386,6 +391,14 @@ final class Check
     public function changes(): int
     {
         return count($this->escapes) + count($this->forms) + count($this->retracted);
+    }
+
+    /**
+     * Whether this comparison asked for the backslash itself, so the parse under comparison was read without it.
+     */
+    public function escapesNow(Node $node, int $at): bool
+    {
+        return $this->marks[spl_object_id($node)][$at] ?? false;
     }
 
     /**

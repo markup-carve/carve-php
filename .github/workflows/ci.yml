@@ -107,6 +107,11 @@ jobs:
         run: composer tables-check
       - name: Run tests
         run: bash scripts/ci-run-shards.sh tests
+      - name: Specification data equals the pinned commit
+        run: |
+          git init -q ../carve
+          git -C ../carve fetch -q --depth 1 https://github.com/markup-carve/carve.git "$(cut -d ' ' -f 2 spec/PINNED)"
+          vendor/bin/phpunit --no-coverage --fail-on-skipped tests/Generated/TablesDriftTest.php
 
   php85-auxiliary:
     name: PHP 8.5 auxiliary

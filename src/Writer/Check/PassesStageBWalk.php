@@ -11,7 +11,6 @@ namespace MarkupCarve\Carve\Writer\Check;
  * @phpstan-type Jump array{
  *     \MarkupCarve\Carve\Writer\Check\InlineTrack,
  *     \MarkupCarve\Carve\Writer\Check\InlineStop,
- *     list<\MarkupCarve\Carve\Writer\Check\Escape>,
  * }
  *
  * @internal
@@ -40,7 +39,7 @@ trait PassesStageBWalk
                 continue;
             }
             $foreseen = $windows->escapes($track->place);
-            $stops[] = [$track, $stop, array_merge(...$foreseen)];
+            $stops[] = [$track, $stop];
             foreach ($foreseen as $place => $there) {
                 array_push($escapes, ...($place < $stop->reach ? $there : []));
             }
@@ -65,8 +64,7 @@ trait PassesStageBWalk
     }
 
     /**
-     * Whether the failed parse asks first at the child of each stop, and there for exactly what the
-     * stop asks for, and the walk treats the rest of its list alike.
+     * Whether the failed parse asks first at the child of each stop, and there for exactly what the stop asks for.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param \MarkupCarve\Carve\Writer\Check\Check $failed
@@ -75,7 +73,7 @@ trait PassesStageBWalk
     private function asksAt(array $group, Check $failed, array $stops): bool
     {
         $asked = $this->requestedEscapes($group, $failed);
-        foreach ($stops as [$track, $stop, $foreseen]) {
+        foreach ($stops as [$track, $stop]) {
             $list = $track->list;
             $read = $failed->longLists[spl_object_id($list->owner)] ?? null;
             if ($list->firstPlace($asked) !== $stop->place || $read?->leavesNoneBefore($this->w, $stop->place) !== true) {
@@ -83,9 +81,6 @@ trait PassesStageBWalk
             }
             $here = array_filter($asked, static fn (Escape $escape): bool => $list->placeOf($escape) === $stop->place);
             if ($list->keys($here) !== $list->keys($stop->asked)) {
-                return false;
-            }
-            if (!$track->treatsAlike($this->w, $foreseen, [...$asked, ...$stop->ahead])) {
                 return false;
             }
         }

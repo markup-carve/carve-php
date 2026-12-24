@@ -582,7 +582,8 @@ trait RespellStageB
             }
 
             // Past another node, only a brace this round already escaped reads on into both: one overlapping stretch.
-            return $crossed ? $this->c->compare()->isEscaped($node, $brace) : $this->c->compare()->escapeAt($node, $brace);
+            // One with a backslash from an earlier round read on into nothing.
+            return $crossed ? $this->c->escapesNow($node, $brace) : $this->c->compare()->escapeAt($node, $brace);
         }
 
         return false;
