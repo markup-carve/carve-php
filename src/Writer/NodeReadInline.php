@@ -220,6 +220,22 @@ trait NodeReadInline
     }
 
     /**
+     * Whether a break stands in `$nodes`, at any depth.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    public function holdsBreak(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof SoftBreak || $node instanceof HardBreak || $this->holdsBreak($this->childList($node))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The path of the hard break at the end of `$nodes`, which reads back, also of the small caps there, which are written as their
      * content (C2-A-175).
      *

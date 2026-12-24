@@ -87,7 +87,10 @@ trait BlocksRules4
                 }
                 $title .= $part instanceof ReadonlyText ? $part->value : Carve::plainText($part);
             }
-            if (str_contains($title, Atom::TICK)) {
+            // C2-W-040: a title with a line break is left out.
+            if ($read->holdsBreak($parts)) {
+                $title = null;
+            } elseif (str_contains($title, Atom::TICK)) {
                 $this->w->lose($path, 'code_block', 'title');
                 $title = null;
             }
