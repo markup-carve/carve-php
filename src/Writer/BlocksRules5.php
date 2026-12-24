@@ -97,6 +97,9 @@ trait BlocksRules5
             // C2-W-117: a list that opens with a description reads back as a paragraph.
             $this->w->lose($path, 'definition_list', null);
         }
+        if ($first instanceof DefinitionTerm) {
+            $this->loseMergedAttrs($node, $first, $path);
+        }
         $this->attributeLine($node, $path, $this->attributePrefix($path, $prefix));
         $this->untrackedDepth++;
         try {
@@ -104,6 +107,25 @@ trait BlocksRules5
             $this->siblings($entries, $path . '/children', $prefix . str_repeat(' ', $this->leadColumns($prefix)), self::ENTRIES);
         } finally {
             $this->untrackedDepth--;
+        }
+    }
+
+    /**
+     * C2-W-117: the attribute line of a first term is read as one of its list. There an id, a key or a language replaces
+     * that of the list and a class is added to its classes.
+     */
+    private function loseMergedAttrs(Node $list, DefinitionTerm $term, string $path): void
+    {
+        $read = $this->w->read;
+        $id = $read->attrId($term);
+        $keys = array_udiff($read->attrKeyValues($term), $read->attrKeyValues($list), static fn (array $a, array $b): int => $a <=> $b);
+        $changes = $keys !== [] || $read->attrClasses($term) !== [] || ($id !== null && $id !== $read->attrId($list));
+        if ($changes && $read->has($list, 'attrs')) {
+            $this->w->lose($path, 'definition_list', 'attrs');
+        }
+        $lang = $read->lang($list);
+        if ($lang !== null && $lang !== ($read->lang($term) ?? $lang)) {
+            $this->w->lose($path, 'definition_list', 'lang');
         }
     }
 
