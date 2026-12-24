@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
-use Closure;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -37,7 +36,7 @@ final class RenderLog
     /**
      * @var list<\MarkupCarve\Carve\Html\RenderLoss>
      */
-    private array $losses = [];
+    public array $losses = [];
 
     public ?Node $currentNode = null;
 
@@ -124,37 +123,13 @@ final class RenderLog
     }
 
     /**
-     * Runs `$write` with `$node` as the node its losses name. C2-H-205: an attribute of `$node` stands in front of the
-     * losses of its content, whichever of the two the renderer builds first.
-     *
-     * @phpstan-return T
-     *
-     * @template T of string|null
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|null $node
-     * @param \Closure(): T $write
-     *
-     * @return string|null
+     * Ends the scope of `$node`, whose losses start at `$from`. C2-H-205: an attribute of the node stands in front of the
+     * losses of its content, whichever of the two the renderer builds first. The callers open and close a scope in
+     * place and call this only where two losses can be in the wrong order, because a call per node is measurable.
      */
-    public function within(?TypedNode $node, Closure $write): ?string
+    public function attributesFirst(TypedNode $node, int $from): void
     {
-        if (!$this->tracking) {
-            return $write();
-        }
-        $previous = $this->currentTyped;
-        $from = count($this->losses);
-        $this->currentTyped = $node;
-        $written = $write();
-        $this->currentTyped = $previous;
-        if ($node !== null && count($this->losses) > $from + 1) {
-            $this->attributesFirst($from, $this->typedOf($node));
-        }
-
-        return $written;
-    }
-
-    private function attributesFirst(int $from, ?TypedNode $node): void
-    {
+        $node = $this->typedOf($node);
         $before = [];
         $own = [];
         $others = [];

@@ -416,14 +416,19 @@ final class TypedHtmlRenderer
 
     public function block(BlockContent $node, int $depth, ?QuoteBody $quote = null): ?string
     {
-        if (!$this->log->tracking) {
+        if (!$this->log->tracking || !$node instanceof TypedNode) {
             return $this->blockContent($node, $depth, $quote);
         }
+        $previous = $this->log->currentTyped;
+        $from = count($this->log->losses);
+        $this->log->currentTyped = $node;
+        $html = $this->blockContent($node, $depth, $quote);
+        $this->log->currentTyped = $previous;
+        if (count($this->log->losses) > $from + 1) {
+            $this->log->attributesFirst($node, $from);
+        }
 
-        return $this->log->within(
-            $node instanceof TypedNode ? $node : null,
-            fn (): ?string => $this->blockContent($node, $depth, $quote),
-        );
+        return $html;
     }
 
     private function blockContent(BlockContent $node, int $depth, ?QuoteBody $quote): ?string
@@ -469,27 +474,6 @@ final class TypedHtmlRenderer
             $node instanceof SnippetDefinition, $node instanceof SnippetUse => $this->snippet($node, $depth),
             default => throw new UnsupportedNode(),
         };
-    }
-
-    /**
-     * A paragraph at its place among blocks, followed by the long descriptions of the images it wrote (C2-H-080).
-     */
-    public function paragraphBlock(Paragraph $node, int $depth, ?QuoteBody $quote = null): ?string
-    {
-        $from = count($this->inline->longImages);
-        $html = $this->paragraph($node, $depth, false);
-
-        if (count($this->inline->longImages) === $from) {
-            return $html;
-        }
-        $images = $this->inline->takeLongImages($from);
-        if ($quote !== null) {
-            $quote->describe($depth, fn (int $at): ?string => $this->figures->withLongDescriptions(null, $images, $at));
-
-            return $html;
-        }
-
-        return $this->figures->withLongDescriptions($html, $images, $depth);
     }
 
     /**
@@ -652,7 +636,14 @@ final class TypedHtmlRenderer
                 throw new UnsupportedNode();
             }
             $task = $task || $item->task !== null;
-            $items[] = $this->log->within($item, fn (): string => $this->item($item, $depth + 1, $tight, $ordered));
+            $previous = $this->log->currentTyped;
+            $from = count($this->log->losses);
+            $this->log->currentTyped = $item;
+            $items[] = $this->item($item, $depth + 1, $tight, $ordered);
+            $this->log->currentTyped = $previous;
+            if (count($this->log->losses) > $from + 1) {
+                $this->log->attributesFirst($item, $from);
+            }
         }
         $tag = $ordered ? 'ol' : 'ul';
         $structural = $marker instanceof ListNodeMarkerOrdered ? $this->carriers->ordered($marker) : [];

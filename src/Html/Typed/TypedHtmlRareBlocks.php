@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Html\QuoteBody;
 use MarkupCarve\Carve\Html\RenderLog;
 
 /**
@@ -92,11 +93,45 @@ trait TypedHtmlRareBlocks
     }
 
     /**
+     * A paragraph at its place among blocks, followed by the long descriptions of the images it wrote (C2-H-080).
+     */
+    public function paragraphBlock(Paragraph $node, int $depth, ?QuoteBody $quote = null): ?string
+    {
+        $from = count($this->inline->longImages);
+        $html = $this->log->currentTyped === $node
+            ? $this->paragraphOf($node, $depth, false) : $this->paragraph($node, $depth, false);
+
+        if (count($this->inline->longImages) === $from) {
+            return $html;
+        }
+        $images = $this->inline->takeLongImages($from);
+        if ($quote !== null) {
+            $quote->describe($depth, fn (int $at): ?string => $this->figures->withLongDescriptions(null, $images, $at));
+
+            return $html;
+        }
+
+        return $this->figures->withLongDescriptions($html, $images, $depth);
+    }
+
+    /**
      * C2-H-205: the losses of a paragraph name it on every path that writes it.
      */
     public function paragraph(Paragraph $node, int $depth, bool $bare): ?string
     {
-        return $this->log->within($node, fn (): ?string => $this->paragraphOf($node, $depth, $bare));
+        if (!$this->log->tracking) {
+            return $this->paragraphOf($node, $depth, $bare);
+        }
+        $previous = $this->log->currentTyped;
+        $from = count($this->log->losses);
+        $this->log->currentTyped = $node;
+        $html = $this->paragraphOf($node, $depth, $bare);
+        $this->log->currentTyped = $previous;
+        if (count($this->log->losses) > $from + 1) {
+            $this->log->attributesFirst($node, $from);
+        }
+
+        return $html;
     }
 
     /**
@@ -105,10 +140,10 @@ trait TypedHtmlRareBlocks
     public function paragraphAttrs(Paragraph $node, string $carriers = ''): string
     {
         $line = $this->line($node->pos);
-        $attrs = $this->log->within(
-            $node,
-            fn (): string => $this->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true], line: $line),
-        );
+        $previous = $this->log->currentTyped;
+        $this->log->currentTyped = $node;
+        $attrs = $this->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true], line: $line);
+        $this->log->currentTyped = $previous;
         $tail = $line === null ? '' : ' data-source-line="' . $line . '"';
         if ($carriers === '' || $tail === '' || !str_ends_with($attrs, $tail)) {
             return $attrs . $carriers;

@@ -122,12 +122,16 @@ final class TypedTableRenderer
         $out = [];
         foreach ($rows as $entry) {
             $row = $entry->row;
-            $out[] = $this->log->within(
-                $row,
-                fn (): string => $this->r->pad($depth) . '<tr'
-                    . $this->r->attrs($row->attrs, $row->lang, $row->dir, line: $this->r->line($row->pos)) . '>'
-                    . $this->cells($entry, $grid, $columns, $depth) . '</tr>',
-            );
+            $previous = $this->log->currentTyped;
+            $from = count($this->log->losses);
+            $this->log->currentTyped = $row;
+            $attrs = $this->r->attrs($row->attrs, $row->lang, $row->dir, line: $this->r->line($row->pos));
+            $out[] = $this->r->pad($depth) . '<tr' . $attrs . '>'
+                . $this->cells($entry, $grid, $columns, $depth) . '</tr>';
+            $this->log->currentTyped = $previous;
+            if (count($this->log->losses) > $from + 1) {
+                $this->log->attributesFirst($row, $from);
+            }
         }
 
         return $out;
@@ -146,7 +150,14 @@ final class TypedTableRenderer
         $out = '';
         foreach ($entry->row->children as $cell) {
             if ($cell instanceof TableCell && $cell->span === null) {
-                $out .= $this->log->within($cell, fn (): string => $this->cell($cell, $entry->group, $grid, $columns, $depth));
+                $previous = $this->log->currentTyped;
+                $from = count($this->log->losses);
+                $this->log->currentTyped = $cell;
+                $out .= $this->cell($cell, $entry->group, $grid, $columns, $depth);
+                $this->log->currentTyped = $previous;
+                if (count($this->log->losses) > $from + 1) {
+                    $this->log->attributesFirst($cell, $from);
+                }
             }
         }
 
