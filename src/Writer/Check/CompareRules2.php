@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use Closure;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
@@ -74,8 +75,8 @@ trait CompareRules2
     }
 
     /**
-     * C2-W-026, C2-W-092: a line inside the content of `e` that has the shape of a block opener may have opened a
-     * block and so ended `e`. The first such line takes the escape of its opener.
+     * C2-W-026, C2-W-092: each line inside the content of `e` that would end `e` takes the escape of its opener. The
+     * parse shows only the first: its block hides the openers behind it (C2-W-088).
      */
     public function escapeContentLine(Node $e): bool
     {
@@ -83,23 +84,32 @@ trait CompareRules2
             return false;
         }
         $nodes = $e->children();
+        $asked = false;
         foreach ($nodes as $at => $node) {
-            if ($node->hasChildren() && $this->escapeContentLine($node)) {
-                return true;
-            }
-            $next = $nodes[$at + 1] ?? null;
-            if (
-                !$node->isBreak() || $next?->kind !== NodeType::Text || !self::hasOpenerShape($nodes, $at + 1)
-                || !$this->interruptsInContainer($nodes, $at + 1)
-            ) {
-                continue;
-            }
-            if ($this->escapeLeadingOpener(self::leadingTexts($nodes, $at + 1))) {
-                return true;
+            $asked = ($node->hasChildren() && $this->escapeContentLine($node)) || $asked;
+            if ($node->isBreak() && $this->endsContent($nodes, $at + 1)) {
+                $asked = $this->escapeLeadingOpener(self::leadingTexts($nodes, $at + 1)) || $asked;
             }
         }
 
-        return false;
+        return $asked;
+    }
+
+    /**
+     * Whether the line at `nodes[from]` ends the node that holds it: it interrupts a paragraph, or a line comment takes
+     * the closer of the node.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param int $from
+     */
+    private function endsContent(array $nodes, int $from): bool
+    {
+        $first = $nodes[$from] ?? null;
+        if ($first?->kind !== NodeType::Text || !self::hasOpenerShape($nodes, $from)) {
+            return false;
+        }
+
+        return str_starts_with($first->value ?? '', Shape::LINE_COMMENT) || $this->interruptsInContainer($nodes, $from);
     }
 
     /**
