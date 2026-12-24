@@ -230,6 +230,13 @@ final class State
      */
     public array $extensions = [];
 
+    private ?DivNames $divNames = null;
+
+    public function divNames(): DivNames
+    {
+        return $this->divNames ??= new DivNames($this->extensions);
+    }
+
     /**
      * Read-back results are valid only within this document: registrations and link keys
      * are fixed for the lifetime of the state. Keep at most a small set of short records.

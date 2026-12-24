@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
@@ -14,9 +13,6 @@ use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Extension\ExtensionDefinition;
-use MarkupCarve\Carve\Extension\Standard;
-use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
@@ -309,29 +305,12 @@ trait BlocksRules5
      */
     private function divName(Node $node): ?string
     {
-        $first = $this->w->read->classes($node)[0] ?? null;
-        if ($first === null || !BraceBlock::isName($first)) {
-            return null;
-        }
-
-        if (isset(Tables::DIV_NAME_KINDS[$first])) {
-            return null;
-        }
-        foreach ($this->w->extensions as $extension) {
-            $definitions = is_string($extension) ? Standard::definitions($extension) ?? [] : [$extension];
-            foreach ($definitions as $definition) {
-                $matcher = $definition instanceof ExtensionDefinition ? $definition->matcher : null;
-                if ($matcher?->form === BlockExtensionForm::Div && $matcher->name === $first) {
-                    return null;
-                }
-            }
-        }
-
-        return $first;
+        return $this->w->divNames()->of($this->w->read->classes($node));
     }
 
     /**
-     * C2-W-081: the opener of a hard-break block stands for the class, which it adds last (C2-A-068).
+     * C2-W-081: the opener of a hard-break block stands for the class, which it adds last (C2-A-068). With no fact it
+     * is used only for a div without a name.
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
@@ -345,7 +324,9 @@ trait BlocksRules5
             return false;
         }
 
-        return $this->w->entry($path)?->hardBreakOpener !== false && !$this->softBreakBelow($node);
+        $opener = $this->w->entry($path)->hardBreakOpener ?? $this->w->divNames()->leaveOpener($classes);
+
+        return $opener && !$this->softBreakBelow($node);
     }
 
     /**

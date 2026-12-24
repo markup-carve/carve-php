@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use LogicException;
 use MarkupCarve\Carve\Writer\CellPairFragments;
 use MarkupCarve\Carve\Writer\CompareSession;
+use MarkupCarve\Carve\Writer\DivNames;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 
@@ -64,6 +65,13 @@ final class WriterState
      * @var array<string, mixed> The parse options (extensions).
      */
     public array $options = [];
+
+    private ?DivNames $divNames = null;
+
+    public function divNames(): DivNames
+    {
+        return $this->divNames ??= new DivNames(is_array($this->options['extensions'] ?? null) ? $this->options['extensions'] : []);
+    }
 
     /**
      * @var array<int, list<int>> The escapes placed so far, ascending offsets by text node id.

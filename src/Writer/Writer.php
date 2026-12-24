@@ -76,14 +76,15 @@ final class Writer
      *
      * @param array<DecodedValue> $blocks
      * @param array<string, DecodedValue> $options
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout Facts of the blocks, by their path in a document of them.
      *
      * @return string
      */
-    public static function writeBlocks(array $blocks, array $options = []): string
+    public static function writeBlocks(array $blocks, array $options = [], ?Layout $layout = null): string
     {
         $session = new WriteSession();
 
-        return $session->writeBlocks($blocks, $options);
+        return $session->writeBlocks($blocks, $options, $layout);
     }
 
     /**
