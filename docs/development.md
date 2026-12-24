@@ -27,7 +27,8 @@ The conformance data in `spec/` is a copy of the specification at the commit nam
 `php scripts/check-type-ratchet.php` counts type debt in `src/` and fails unless the counts equal
 `tests/PublicApi/type-ratchet-baseline.json`. After removing debt, lower the baseline with `--write-baseline`; it refuses
 to write a count that rose. In CI neither that file nor `tests/PublicApi/phpstan-max-baseline.neon` may rise against the
-base branch.
+base branch. A pull request does not fail for a difference its base already has, and the scheduled runs of `main` only
+warn, so two merges that change the same count do not block the others.
 
 | Counter                | Counts                                                                                     |
 | ---------------------- | ------------------------------------------------------------------------------------------ |

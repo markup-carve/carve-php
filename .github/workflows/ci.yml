@@ -77,7 +77,9 @@ jobs:
         run: composer internal-types
       - name: Public reflection and type ratchet are current
         env:
-          TYPE_RATCHET_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+          # A pull request is checked out as a merge commit, so its first parent is its base.
+          TYPE_RATCHET_BASE_REF: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+          TYPE_RATCHET_WARN: ${{ github.event_name != 'pull_request' && '1' || '' }}
         run: |
           php scripts/api-reference.php --check
           php scripts/check-type-ratchet.php
