@@ -321,11 +321,15 @@ trait OutputOperations
      */
     private static function treeHtml(Node|array $input, TypedOptions|array $options, EngineOptions $opts): string
     {
-        if (self::registeredTransforms($opts->extensions) !== []) {
+        // A diff fragment is part of a view that was transformed and shifted as a whole.
+        $fragment = $opts->fragmentTargets !== null;
+        if (!$fragment && self::registeredTransforms($opts->extensions) !== []) {
             return self::transformedHtml($input, $options, $opts);
         }
         [$doc, $source, $facts] = self::resolvedTree($input, $opts);
-        HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
+        if (!$fragment) {
+            HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
+        }
         [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true);
         if ($opts->strictLosses && $log->entries !== []) {
             throw new CarveRenderError();

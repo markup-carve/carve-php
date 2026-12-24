@@ -13,7 +13,6 @@ use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
-use MarkupCarve\Carve\Snippet\Expander;
 use UnexpectedValueException;
 
 /**
@@ -103,15 +102,18 @@ final class DiffRenderer
      */
     public static function render(Node $before, Node $after, array $options): string
     {
-        $old = self::readView($before, $options, $oldView);
-        $next = self::readView($after, $options, $nextView);
+        $oldView = Engine::diffView($before, $options)->doc;
+        $nextRender = Engine::diffView($after, $options);
+        $nextView = $nextRender->doc;
+        $old = self::readView($oldView);
+        $next = self::readView($nextView);
         if (($options['profile'] ?? RenderProfile::Full->value) !== RenderProfile::Full->value) {
             $opts = EngineOptions::from($options, ['parse', 'resolve', 'render']);
             $old = (new DiffProfileView($opts))->of($oldView);
             $next = (new DiffProfileView($opts))->of($nextView);
         }
         if (self::equal($old, $next)) {
-            return Engine::render($after, $options);
+            return Engine::diffViewHtml($nextRender, $options);
         }
         $diff = new self($old, $next, $options, $oldView, $nextView);
         $html = $diff->documentSteps($old['children'] ?? [], $next['children'] ?? []);
@@ -120,38 +122,18 @@ final class DiffRenderer
             $html .= ($html === '' ? '' : "\n") . $notes;
         }
 
-        return $diff->reconcile($html, Engine::render($after, $options));
+        return $diff->reconcile($html, Engine::diffViewHtml($nextRender, $options));
     }
 
     /**
      * Read the resolved view and validate the recursive slots consumed by the diff.
      *
-     * @param-out \MarkupCarve\Carve\Node $view
-     *
      * @phpstan-return DiffNode
-     *
-     * @param \MarkupCarve\Carve\Node $source
-     * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Node|null $view Set to the view itself, without its origins.
      *
      * @return array<mixed>
      */
-    private static function readView(Node $source, array $options, ?Node &$view = null): array
+    private static function readView(Node $view): array
     {
-        $view = Engine::renderView($source, $options);
-        // The render view's `origin` is not an interchange field, and HTML never reads it.
-        $pending = [$view];
-        while ($pending !== []) {
-            $node = array_pop($pending);
-            unset($node->f['origin']);
-            Expander::eachList($node, static function (iterable $nodes) use (&$pending): void {
-                foreach ($nodes as $child) {
-                    if ($child instanceof Node) {
-                        $pending[] = $child;
-                    }
-                }
-            });
-        }
         $value = json_decode(Engine::encodeTree($view), true, 512, JSON_THROW_ON_ERROR);
         self::validateNode($value);
 
@@ -639,25 +621,25 @@ final class DiffRenderer
 
     private function diffNotes(): string
     {
-        $before = $this->noteSection($this->old);
-        $after = $this->noteSection($this->next);
+        $before = $this->noteSection(true);
+        $after = $this->noteSection(false);
 
-        return $before === $after ? $after : $this->markup->replaced($this->markup->inert($this->noteSection($this->old, true)), $after);
+        return $before === $after ? $after : $this->markup->replaced($this->markup->inert($this->noteSection(true, true)), $after);
     }
 
     /**
      * noteSection diff rendering step.
-     *
-     * @phpstan-param DiffNode $doc
-     *
-     * @param array<mixed> $doc
-     * @param bool $deleted
      */
-    private function noteSection(array $doc, bool $deleted = false): string
+    private function noteSection(bool $old, bool $deleted = false): string
     {
+        $doc = $old ? $this->old : $this->next;
         $wire = ($this->options['profile'] ?? RenderProfile::Full->value) === RenderProfile::Full->value
             ? $doc : DiffTaskLabels::strip($doc);
-        $html = Engine::render($wire, $deleted ? $this->oldOptions() : $this->options);
+        $html = Engine::render(
+            $wire,
+            $deleted ? $this->oldOptions() : $this->options,
+            fragment: $old ? $this->oldTargets : $this->nextTargets,
+        );
         $start = strrpos($html, '<section role="doc-endnotes"');
         if ($start === false) {
             return '';

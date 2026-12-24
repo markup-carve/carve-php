@@ -10,6 +10,7 @@ use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup;
+use MarkupCarve\Carve\Html\Typed\Diff\DiffNodeKeys;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffProfileBlocks;
 use MarkupCarve\Carve\Html\Typed\Diff\TypedDiffRenderer;
 use MarkupCarve\Carve\Options as TypedOptions;
@@ -32,7 +33,11 @@ final class ReadonlyDiff
         $views = new ReadonlyRenderView();
         $next = new TypedHtmlRenderer($opts);
         if (!$next->supports()) {
-            return null;
+            // Equal trees write what `render()` writes, which keeps the roundtrip carriers of the copies a transform rebuilt.
+            $transforms = new RegisteredTransforms();
+
+            return $transforms->apply($options) && (new DiffNodeKeys())->equal($before, $after)
+                ? $transforms->html($after, $options, null) : null;
         }
         $before = $views->diffView($before, $opts);
         $after = $before === null ? null : $views->diffView($after, $opts);
