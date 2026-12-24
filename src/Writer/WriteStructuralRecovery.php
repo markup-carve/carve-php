@@ -100,6 +100,7 @@ trait WriteStructuralRecovery
             ? $this->writeRecovered($tree, $layout, $options, $readsSupplied)
             : $this->writeHosted($tree, $layout, $options, $readsSupplied);
         $bare = (new BareNoteCarets($this->compare, $this->nodeRead, $options))->in($written->source);
+        $bare = (new NoteAlts($this->compare, $this->nodeRead, $this->text, $options))->in($bare);
 
         return $bare === $written->source ? $written : new WriteResult($bare, $written->diagnostics);
     }

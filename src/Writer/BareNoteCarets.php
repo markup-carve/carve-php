@@ -169,8 +169,9 @@ final class BareNoteCarets
     }
 
     /**
-     * @return list<array{int, int}> The ranges without an escape to decide: nodes that are not text, references, which keep
-     *   their raw text (C2-W-075), and what stands behind the text of a link or a span.
+     * @return list<array{int, int}> The ranges without an escape to decide: nodes that are not text, such as an image,
+     *   whose alt text C2-W-097 spells, references, which keep their raw text (C2-W-075), and what stands behind the
+     *   text of a link or a span.
      */
     private function skipped(Node $node): array
     {
@@ -181,7 +182,7 @@ final class BareNoteCarets
                 continue;
             }
             $children = $this->read->childList($child);
-            if ($child instanceof InlineFootnote || ($children === [] && !$child instanceof Image) || $this->read->has($child, 'refForm')) {
+            if ($child instanceof InlineFootnote || $children === [] || $this->read->has($child, 'refForm')) {
                 $ranges[] = $range;
 
                 continue;
