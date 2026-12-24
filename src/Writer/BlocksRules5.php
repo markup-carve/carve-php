@@ -373,9 +373,10 @@ trait BlocksRules5
         if ($this->usesHardBreakOpener($node, $path)) {
             $this->attributeLine($node, $path, $prefix, ['skipClasses' => [count($classes) - 1]]);
             $this->fenced($node, $path, $prefix, ' \\', true, function () use ($children, $path, $prefix): void {
+                $outer = $this->bareBreaks;
                 $this->bareBreaks = true;
                 $this->blocks($children, $path . '/children', $prefix);
-                $this->bareBreaks = false;
+                $this->bareBreaks = $outer;
             });
 
             return;
@@ -496,6 +497,7 @@ trait BlocksRules5
         $read = $this->w->read;
         $lines = $read->childList($node);
         $this->fenced($node, $path, $prefix, ' |', false, function () use ($read, $lines, $path, $prefix): void {
+            $outerBreaks = $this->bareBreaks;
             $this->bareBreaks = true;
             foreach ($lines as $at => $line) {
                 if ($line instanceof Comment) {
@@ -546,7 +548,7 @@ trait BlocksRules5
                     }
                 }
             }
-            $this->bareBreaks = false;
+            $this->bareBreaks = $outerBreaks;
         });
     }
 

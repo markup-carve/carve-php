@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Placement;
+use MarkupCarve\Carve\Writer\ClaimedDivSpelling;
 use MarkupCarve\Carve\Writer\ExtensionSource;
 use function array_slice;
 use function count;
@@ -551,6 +552,11 @@ final class Extensions
         $core = new Node(NodeType::Div->value, $div->children ?? []);
         if (is_array($title)) {
             $core->f['title'] = $title;
+        }
+        $classes = (new ClaimedDivSpelling())->classes($div->attrs()->classes ?? [], is_array($title) || isset($div->f['groupLabel']));
+        if ($classes !== []) {
+            $core->f['attrs'] = new Attrs();
+            $core->f['attrs']->classes = $classes;
         }
         $holder = new Node('div', [$core]);
         $holder->file = $div->file;

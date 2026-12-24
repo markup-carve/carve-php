@@ -215,7 +215,12 @@ final class ExtensionSource
     {
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
         if ($title === '' || self::isPlainTitle($title)) {
-            $core = ['type' => NodeType::Div, 'children' => $children];
+            $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
+            $classes = (new ClaimedDivSpelling())->classes(
+                is_array($attrs['classes'] ?? null) ? array_filter($attrs['classes'], is_string(...)) : [],
+                $title !== '' || isset($node['groupLabel']),
+            );
+            $core = ['type' => NodeType::Div, 'children' => $children] + ($classes === [] ? [] : ['attrs' => ['classes' => $classes]]);
 
             return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys]))[1] === $body;
         }
