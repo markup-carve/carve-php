@@ -389,6 +389,14 @@ final class Check
     }
 
     /**
+     * Whether this comparison asked for the backslash itself, so the parse under comparison was read without it.
+     */
+    public function escapesNow(Node $node, int $at): bool
+    {
+        return $this->marks[spl_object_id($node)][$at] ?? false;
+    }
+
+    /**
      * The last escape asked for.
      */
     public function last(): Escape
