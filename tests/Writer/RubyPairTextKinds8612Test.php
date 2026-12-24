@@ -52,6 +52,32 @@ final class RubyPairTextKinds8612Test extends TestCase
     }
 
     /**
+     * The bracket of the pair text and the parenthesis of the annotation must not close the link around them.
+     */
+    public function testLinkAroundExtensionTextKeepsItsDestination(): void
+    {
+        $written = Carve::writeWithDiagnostics($this->paragraph([
+            'type' => 'link',
+            'href' => '/u',
+            'children' => [
+                [
+                    'type' => 'ruby',
+                    'pairs' => [
+                        [
+                            'type' => 'ruby_pair',
+                            'base' => [['type' => 'text', 'value' => ':wiki[x]']],
+                            'annotation' => [['type' => 'text', 'value' => 'y']],
+                        ],
+                    ],
+                ],
+            ],
+        ]));
+
+        self::assertSame("[\\:wiki\\[x\\](y)](/u)\n", $written->source);
+        self::assertCount(1, $written->diagnostics);
+    }
+
+    /**
      * @param array<string, mixed> $inline
      */
     private function paragraph(array $inline): Document

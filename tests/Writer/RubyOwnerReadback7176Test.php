@@ -218,8 +218,8 @@ final class RubyOwnerReadback7176Test extends TestCase
             self::text('x]'),
         );
 
-        // C2-W-069 Stage B: as text, the emphasis before `(])` takes its braced form; the ruby keeps it bare (carve-js).
-        $this->assertSame("[x/a[b/(])\\]](/u)x]\n", Carve::writeWithDiagnostics(Opts::doc($withRuby))->source);
+        // C2-W-069 Stage B: the emphasis before `(])` takes its braced form, in the ruby (carve#8612) as in text.
+        $this->assertSame("[x{/a[b/}(])\\]](/u)x]\n", Carve::writeWithDiagnostics(Opts::doc($withRuby))->source);
         $this->assertSame("[x{/a[b/}(])\\]](/u)x]\n", Carve::writeWithDiagnostics(Opts::doc($asText))->source);
     }
 

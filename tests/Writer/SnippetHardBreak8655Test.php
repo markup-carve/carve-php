@@ -48,6 +48,10 @@ final class SnippetHardBreak8655Test extends TestCase
         return [
             'content behind it' => [[$text('a'), ['type' => 'hard_break'], $text('b')], "a b\n"],
             'soft break' => [[$text('a'), ['type' => 'soft_break']], "a\n"],
+            'behind a line comment' => [
+                [$text('a'), ['type' => 'comment', 'form' => 'line', 'value' => 'x'], ['type' => 'hard_break']],
+                "a %% x\n",
+            ],
         ];
     }
 

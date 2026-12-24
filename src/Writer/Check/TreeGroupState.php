@@ -260,7 +260,7 @@ final class TreeGroupState
     }
 
     /**
-     * C2-A-175: records the pair text of the lost `node`, which takes only bracket escapes (`Compare::escapeAt`).
+     * C2-A-175: records the pair text of the lost `node`, whose own losses the lost node covers.
      */
     private function markLostContent(Node $node): void
     {

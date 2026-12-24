@@ -498,31 +498,13 @@ trait PassesStageBLosses
         if (!$this->withinBudget($group)) {
             return false;
         }
-        if ($this->w->lines !== $saved->lines && $this->lintedReadsBack($group, $first, $direct)) {
+        if ($this->w->lines !== $saved->lines && $this->stageBReadsBack($group, $first, $direct)) {
             return true;
         }
         $this->restore($saved);
         $this->withinBudget($group);
 
         return false;
-    }
-
-    /**
-     * C2-A-175: whether the group reads back, a lost ruby or small caps in it as its content.
-     *
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param bool $first
-     * @param \MarkupCarve\Carve\Writer\Check\LintTextRanges|null $direct
-     */
-    private function lintedReadsBack(array $group, bool $first, ?LintTextRanges $direct): bool
-    {
-        if ($this->stageBReadsBack($group, $first, $direct)) {
-            return true;
-        }
-        $parsed = $this->w->parsed;
-
-        return $parsed !== null && $this->w->shared->lostContent !== [] && !$direct?->changedStructure($parsed)
-            && $this->onlyUnspelledLost($group, $first, count($this->w->lossLog), $parsed);
     }
 
     /**

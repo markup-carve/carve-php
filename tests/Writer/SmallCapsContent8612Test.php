@@ -90,6 +90,17 @@ final class SmallCapsContent8612Test extends TestCase
                 [$lost . '1', $lost . '1/children/0', $lost . '1/children/0/children/0'],
             ],
             'only a blank' => [[$caps($text(' '))], '', [$lost . '0', $value . '0/children/0/value']],
+            'only a blank beside an empty strong' => [
+                [['type' => 'strong', 'children' => []], $caps($text(' '))],
+                '',
+                [$lost . '0', $lost . '1', $value . '1/children/0/value'],
+            ],
+            'CR inside a line' => [[$text('a\\'), $text("\r"), $text('b')], "a\\\rb", []],
+            'CR at a line end' => [
+                [$text('a\\'), $text("\r"), $break, $text('b')],
+                "a\\\\\r\nb",
+                [$value . '1/value'],
+            ],
             'only a break' => [[$caps($break)], '', [$lost . '0']],
         ];
     }

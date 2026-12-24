@@ -152,7 +152,9 @@ trait PassesStageB
             $this->w->verifiedStageBSource = $source;
         }
 
-        return $equal;
+        // C2-A-175: a lost ruby or small caps never reads back as itself, but as its content.
+        return $equal || ($this->w->shared->lostContent !== []
+            && $this->onlyUnspelledLost($group, $first, count($this->w->lossLog), $this->w->parsed));
     }
 
     /**

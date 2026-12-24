@@ -254,7 +254,7 @@ final class OmittedNodes
             $holds = match (true) {
                 $node instanceof Text => trim($node->value) !== '',
                 $node instanceof SmallCaps => $this->holdsContent($this->read->childList($node)),
-                default => $node instanceof Node && !$node instanceof SoftBreak && !$node instanceof HardBreak,
+                default => $node instanceof Node && !$node instanceof SoftBreak && !$node instanceof HardBreak && !$this->isNothing($node),
             };
             if ($holds) {
                 return true;
