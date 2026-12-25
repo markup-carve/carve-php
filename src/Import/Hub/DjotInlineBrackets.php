@@ -52,6 +52,9 @@ trait DjotInlineBrackets
     private function dropOpeners(int $start, int $end): void
     {
         foreach ($this->openers as $kind => $openers) {
+            if ($openers === []) {
+                continue;
+            }
             $changed = false;
             for ($at = count($openers) - 1; $at >= 0; $at--) {
                 $opener = $openers[$at];

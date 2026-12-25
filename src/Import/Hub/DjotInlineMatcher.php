@@ -112,7 +112,7 @@ final class DjotInlineMatcher
 
         return match ($char) {
             "\n" => $this->event(DjotInlineEvent::SoftBreak, $at, $at),
-            '.' => $this->pattern('/\G\.{3}/', DjotInlineEvent::Ellipsis, $at, $end),
+            '.' => $this->ellipsis($at, $end),
             '<' => $this->autolink($at, $end),
             '[' => $this->openBracket($at, $end),
             '\\' => $this->escape($at, $end),
@@ -124,6 +124,12 @@ final class DjotInlineMatcher
             ':' => $this->pattern('/\G:[\w+-]+:/', DjotInlineEvent::Symbol, $at, $end),
             default => $this->delimiter(DjotDelimiter::from($char), $at, $end),
         };
+    }
+
+    private function ellipsis(int $at, int $end): int
+    {
+        return $end >= $at + 2 && substr($this->text, $at, 3) === '...'
+            ? $this->event(DjotInlineEvent::Ellipsis, $at, $at + 2) : $this->plain($at);
     }
 
     private function plain(int $at, int $width = 1): int

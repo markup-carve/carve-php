@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Import\Hub;
 use Djot\Node\Block\Heading;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
+use Djot\Node\Inline\SoftBreak;
+use Djot\Node\Inline\Text;
 use Djot\Node\Node;
 use Djot\Parser\InlineParser;
 use WeakMap;
@@ -19,6 +21,11 @@ use WeakMap;
  */
 final class DjotInlineParser extends InlineParser
 {
+    /**
+     * @var string A text whose characters open no inline event.
+     */
+    private const PLAIN = '/\A(?:[^"\'*<[\\\\^_`{~.:-]++|\.(?!\.\.)|:(?![\w+-]+:)|-(?!-))*+\z/';
+
     /**
      * @var int How many lines take no attributes: djot.js reads the lines of a refused block attribute run without them.
      */
@@ -64,6 +71,11 @@ final class DjotInlineParser extends InlineParser
         $text = DjotAttributeLines::untagText($text) . ($endsLine ? "\n" : '');
         $attributeFreeEnd = $this->attributeFreeLines > 0 ? $this->refusedRunEnd($text) : 0;
         $this->attributeFreeLines = 0;
+        if ($attributeFreeEnd === 0 && preg_match(self::PLAIN, $text) === 1) {
+            self::appendLines($parent, $text);
+
+            return;
+        }
         $tree = new DjotInlineTree($parent, $text, $this->referenceText, $this->djotBlocks, $this);
         $tree->build((new DjotInlineMatcher($text, $attributeFreeEnd))->matches());
         if ($parent instanceof Heading) {
@@ -72,6 +84,24 @@ final class DjotInlineParser extends InlineParser
         foreach ($tree->references as $reference) {
             $this->referenceSources[$reference->node] = substr($text, $reference->labelEnd, $reference->end - $reference->labelEnd);
             $this->resolve($reference, $sourceLine);
+        }
+    }
+
+    /**
+     * The nodes of a text without inline markup.
+     */
+    private static function appendLines(Node $parent, string $text): void
+    {
+        if (str_ends_with($text, "\n")) {
+            $text = rtrim(substr($text, 0, -1), ' ');
+        }
+        foreach (explode("\n", $text) as $index => $line) {
+            if ($index > 0) {
+                $parent->appendChild(new SoftBreak());
+            }
+            if ($line !== '') {
+                $parent->appendChild(new Text($line));
+            }
         }
     }
 
