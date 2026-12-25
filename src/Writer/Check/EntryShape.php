@@ -152,6 +152,6 @@ final class EntryShape
         }
 
         // The content stands in the line below its attributes.
-        return $block === '' ? ['', $content] : [' ' . $block, [Node::of(NodeType::SoftBreak, []), ...$content]];
+        return $block === '' ? ['', $content] : [' ' . $block, [Node::softBreak(), ...$content]];
     }
 }

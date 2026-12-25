@@ -207,4 +207,24 @@ final class LostBreakText8742Test extends TestCase
     {
         return new LineBlock([new Line(array_values($children))]);
     }
+
+    /**
+     * A break that joins the marker of a lost entry to the line above is written by the probes of the comparison too.
+     */
+    public function testWritesTheBreaksOfALostEntry(): void
+    {
+        $tree = Carve::decodeTree(
+            '{"type":"document","astVersion":"3.0","children":[{"type":"definition_list","children":['
+            . '{"type":"definition_term","children":[{"type":"text","value":"x"}]},{"type":"definition_term","children":[]},'
+            . '{"type":"definition_description","children":[{"type":"definition_list","children":['
+            . '{"type":"definition_description","children":[]},'
+            . '{"type":"definition_term","children":[{"type":"text","value":"a\\t\\r"},{"type":"soft_break"}]},'
+            . '{"type":"definition_description","children":[{"type":"paragraph","children":['
+            . '{"type":"emphasis","children":[{"type":"text","value":"^[a]^[[a]`"}]}]}]}]},'
+            . '{"type":"definition_list","children":[{"type":"definition_term","children":['
+            . '{"type":"span","attrs":{"keyValues":[["k","v"]]},"children":[{"type":"text","value":"^{t=\\"^[\\"}^[a]"}]}]}]}]}]}]}',
+        );
+
+        self::assertStringContainsString(':: x', Carve::writeWithDiagnostics($tree)->source);
+    }
 }

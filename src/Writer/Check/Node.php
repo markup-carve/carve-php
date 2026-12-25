@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Section;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -286,6 +287,14 @@ final class Node
     public static function text(string $value): self
     {
         return self::view(new Text($value), null);
+    }
+
+    /**
+     * A soft break made by the comparison. It can be written, so it has a readonly node.
+     */
+    public static function softBreak(): self
+    {
+        return self::view(new SoftBreak(), null);
     }
 
     /**
