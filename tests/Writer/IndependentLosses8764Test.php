@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -81,6 +83,19 @@ final class IndependentLosses8764Test extends TestCase
         self::assertContains('structure-unspellable /children/0/children/0/children/0', $found);
         self::assertContains('structure-unspellable /children/0/children/1', $found);
         self::assertContains('structure-unspellable /children/0/children/2', $found);
+    }
+
+    public function testBlockIsNotTakenForOneWithAnotherTarget(): void
+    {
+        $link = new Paragraph([new Link([new Text('l')], 'b')]);
+        $found = $this->losses(new Document([$this->code("a\n\n[l](a)\n\n```\n\nb"), $link]));
+        self::assertContains('structure-unspellable /children/1', $found);
+    }
+
+    public function testNodeThatOnlyTheWriteWithoutTheSpanLosesIsNoLoss(): void
+    {
+        $math = [new Math(false, 'q`'), new Code("a`b``c\n\nb"), new Math(false, 'goo`d')];
+        self::assertNotContains('structure-unspellable /children/0/children/2', $this->losses(new Document([new Paragraph($math)])));
     }
 
     /**

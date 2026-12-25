@@ -9,14 +9,11 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\LiteralInline;
 use MarkupCarve\Carve\Ast\Node\Math;
-use MarkupCarve\Carve\Ast\Node\Paragraph;
-use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -83,7 +80,8 @@ final class IndependentLosses
                 $blocks += $this->blocks($node, $path);
             }
         }
-        $gone = $this->gone($spelled, array_diff_key($blocks, $above), $parse($written->source));
+        $surviving = new SurvivingNodes($this->read, static fn (): Node => $parse($written->source));
+        $gone = $surviving->missing($spelled, array_diff_key($blocks, $above), true);
         $kept = array_filter($written->diagnostics, static function (Diagnostic $entry) use ($follows, $above, $blocks, $gone): bool {
             $path = (string)$entry->path;
 
@@ -95,7 +93,7 @@ final class IndependentLosses
         // Without a structural loss each span has its own report already.
         $spans = $found === [] ? [] : $this->spans;
         $kept = $this->uncovered($kept, array_map($this->lostNode(...), array_keys($spans), $spans));
-        $kept = $this->uncovered($kept, $alone);
+        $kept = $this->uncovered($kept, $this->unheld($tree, $alone, $surviving));
         $kept = $this->uncovered($kept, array_map($this->lostText(...), array_keys($this->texts)));
 
         return new WriteResult($written->source, EntryOrder::sort($tree, $kept));
@@ -178,7 +176,7 @@ final class IndependentLosses
      */
     private function blocks(Node $node, string $path): array
     {
-        if ($this->isCompared($node)) {
+        if (SurvivingNodes::isBlock($node)) {
             return [$path => $node];
         }
         $blocks = [];
@@ -189,70 +187,32 @@ final class IndependentLosses
         return $blocks;
     }
 
-    private function isCompared(Node $node): bool
-    {
-        return $node instanceof Table || $node instanceof Paragraph || $node instanceof Heading;
-    }
-
     /**
-     * Those of `$blocks` that the source gives less often than the tree holds them.
+     * The entries of `$alone` whose node the source does not hold. Other content in the place of a span can change
+     * what its neighbors need.
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
-     * @param array<string, \MarkupCarve\Carve\Ast\Node> $blocks
-     * @param \MarkupCarve\Carve\Ast\Node $readback
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $alone
+     * @param \MarkupCarve\Carve\Writer\SurvivingNodes $surviving
      *
-     * @return array<string, \MarkupCarve\Carve\Ast\Node>
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private function gone(Document $tree, array $blocks, Node $readback): array
+    private function unheld(Document $tree, array $alone, SurvivingNodes $surviving): array
     {
-        if ($blocks === []) {
-            return [];
-        }
-        $keys = array_map($this->key(...), $blocks);
-        $missing = array_fill_keys($keys, 0);
-        $this->count($tree, 1, $missing);
-        $this->count($readback, -1, $missing);
-
-        return array_filter($blocks, static fn (string $path): bool => $missing[$keys[$path]] > 0, ARRAY_FILTER_USE_KEY);
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node $root
-     * @param int $by
-     * @param array<string, int> $missing
-     */
-    private function count(Node $root, int $by, array &$missing): void
-    {
-        $pending = [$root];
-        while ($pending !== []) {
-            $node = array_pop($pending);
-            if ($this->isCompared($node)) {
-                $key = $this->key($node);
-                if (isset($missing[$key])) {
-                    $missing[$key] += $by;
-                }
+        $nodes = [];
+        foreach ($alone as $entry) {
+            $path = (string)$entry->path;
+            $node = null;
+            for ($at = $path; $node === null && $at !== ''; $at = substr($at, 0, (int)strrpos($at, '/'))) {
+                $node = $this->nodeAt($tree, $at);
             }
-            foreach ($this->read->fieldValues($node) as $value) {
-                array_push($pending, ...array_filter(
-                    $value instanceof Node ? [$value] : $value,
-                    static fn (mixed $each): bool => $each instanceof Node,
-                ));
+            if ($node !== null && SurvivingNodes::compares($node)) {
+                $nodes[$path] = $node;
             }
         }
-    }
+        $held = array_diff_key($nodes, $surviving->missing($tree, $nodes, false));
 
-    /**
-     * What the block reads back as: its kind and the values below it, a CR LF as a line feed.
-     */
-    private function key(Node $node): string
-    {
-        $value = str_replace("\r\n", "\n", $this->read->string($node, 'value') ?? '');
-        $key = Kinds::name($node) . strlen($value) . ':' . $value;
-        foreach ($this->read->childList($node) as $child) {
-            $key .= '(' . $this->key($child) . ')';
-        }
-
-        return $key;
+        return array_filter($alone, static fn (Diagnostic $entry): bool => !isset($held[(string)$entry->path]));
     }
 
     /**
