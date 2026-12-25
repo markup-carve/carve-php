@@ -267,16 +267,19 @@ trait PassesStageBFallback
      */
     private function failedTexts(array $group, bool $lead): FailedTexts
     {
-        return new FailedTexts($this->w, function (Node $block) use ($group, $lead): ?Node {
+        $writer = $this->w->groupWriter;
+        $readAlone = function (Node $block, ?array $lines) use ($group, $lead): ?Node {
             // A sole block was read with its group.
             if (count($group) === 1 && $block === $group[0] && $this->w->parsed !== null) {
                 return $this->w->parsed;
             }
-            $this->rewrite([$block]);
+            $this->rewrite([$block], $lines);
 
             return $this->w->exhausted() ? null
                 : Compare::parseChunk($this->w, $this->stageBSource($lead && $block === $group[0]));
-        });
+        };
+
+        return new FailedTexts($this->w, $readAlone, $writer instanceof TreeGroupWriter && !$writer->hasLayout());
     }
 
     /**

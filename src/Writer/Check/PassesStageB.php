@@ -83,11 +83,16 @@ trait PassesStageB
      * Writes the group again with the escapes and forms of the state and charges the written bytes (C2-W-133).
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param list<string>|null $lines The lines of the group where they are known.
      */
-    private function rewrite(array $group): void
+    private function rewrite(array $group, ?array $lines = null): void
     {
         $this->resetLines();
-        $this->w->writeGroup($group);
+        if ($lines === null) {
+            $this->w->writeGroup($group);
+        } else {
+            $this->w->lines = $lines;
+        }
         foreach ($this->w->lines as $line) {
             $this->w->shared->rewritten += strlen($line) + 1;
         }
