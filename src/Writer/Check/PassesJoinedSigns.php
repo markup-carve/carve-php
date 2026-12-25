@@ -27,7 +27,7 @@ trait PassesJoinedSigns
      *
      * @var int
      */
-    private const JOINED_SIGN_ROOM = 32;
+    private const RETRY_ROOM = 32;
 
     /**
      * The form with those signs escaped replaces the current one where it reports fewer losses. It is optional, so a
@@ -40,7 +40,7 @@ trait PassesJoinedSigns
     public function spellJoinedSigns(Node $document, array $group, bool $first): void
     {
         $w = $this->w;
-        if ($w->refused() || !$this->losesSign() || !$this->roomForJoinedSigns()) {
+        if ($w->refused() || !$this->losesSign() || !$this->roomForRetry()) {
             return;
         }
         // An escape that the last round asked for is not written yet.
@@ -117,14 +117,14 @@ trait PassesJoinedSigns
     }
 
     /**
-     * Whether the limit of the repair (C2-W-133) leaves room for every round, so this repair does not spend it.
+     * Whether the limit of the repair (C2-W-133) leaves room for every round of an optional repair, so that one does not spend it.
      */
-    private function roomForJoinedSigns(): bool
+    private function roomForRetry(): bool
     {
         $shared = $this->w->shared;
         $size = strlen($this->stageBSource(false));
 
-        return max($shared->chars, $shared->rewritten) + self::JOINED_SIGN_ROOM * $size <= $shared->limit;
+        return max($shared->chars, $shared->rewritten) + self::RETRY_ROOM * $size <= $shared->limit;
     }
 
     /**

@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\Check\AttributeQuotes;
 use MarkupCarve\Carve\Writer\Check\GroupPassMemo;
 use MarkupCarve\Carve\Writer\Check\GroupSource;
 use MarkupCarve\Carve\Writer\Check\LintRoundRequests;
@@ -28,9 +29,9 @@ use MarkupCarve\Carve\Writer\Check\WriterState;
 trait WriteLintRound
 {
     /**
-     * @var string
+     * @var string The start of a quoted value, without which no block needs the test for one.
      */
-    private const QUOTED_VALUE = '/\{[^}\n]*=\\\\?["\']/';
+    private const QUOTED_VALUE = '/=\\\\?["\']/';
 
     // The group passes of a supplied tree, for the lint round over its read-back.
     private ?RoundGroupPasses $roundPasses = null;
@@ -59,12 +60,12 @@ trait WriteLintRound
     {
         // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
         $lint = new TextLintEscapes(($options['alignTables'] ?? false) === true);
-        $quotes = $this->losesInQuotedValue($written);
-        if (!$quotes && !$lint->possible($written->source)) {
+        $quotes = $this->lossyQuoteBlocks($tree, $written);
+        if ($quotes === [] && !$lint->possible($written->source)) {
             return $written;
         }
         $round = $this->lintRequests($tree, $options, $written, $parsed, $lint->pairContext($written->source));
-        if ($round->asking === [] && !$round->pairs && !$quotes) {
+        if ($round->asking === [] && !$round->pairs && $quotes === []) {
             return $written;
         }
         if ($this->roundPasses !== null) {
@@ -81,24 +82,86 @@ trait WriteLintRound
             }
         }
         $findings = $lint->findings($written->source, $read, $round->asking);
-        if ($findings === [] && !$round->pairs && !$quotes) {
+        $quotesOnly = $findings === [] && !$round->pairs;
+        if ($quotesOnly && $quotes === []) {
             return $written;
         }
         if ($written->diagnostics !== [] && ($this->localRanges[0] ?? null) === $written->source) {
             $lint->survivingBlocks($this->localRanges[1] ?? []);
         }
         $asked = array_map(static fn (Diagnostic $finding): int => $finding->range->startOffset ?? 0, $findings);
-        $form = $this->roundForm($read, $options, $written, $asked);
+        $form = $quotesOnly ? $this->quoteForm($read, $written, $quotes) : $this->roundForm($read, $options, $written, $asked);
+        $lint->plain = $quotes !== [];
 
         return $this->allSettled($form) ? $written : $this->lintPass($tree, $read, $layout, $options, $written, $lint, $round, $form);
     }
 
     /**
-     * A lossy write of a quoted attribute shape keeps its local form, and its read-back takes the repair of the shape.
+     * The top-level blocks that report a loss and hold a quoted attribute shape. Such a block keeps its local form, and
+     * its read-back takes the repair of the shape.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     *
+     * @return array<int, true>
      */
-    private function losesInQuotedValue(WriteResult $written): bool
+    private function lossyQuoteBlocks(Node $tree, WriteResult $written): array
     {
-        return $written->diagnostics !== [] && preg_match(self::QUOTED_VALUE, $written->source) === 1;
+        if ($written->diagnostics === [] || preg_match(self::QUOTED_VALUE, $written->source) !== 1) {
+            return [];
+        }
+        $lossy = [];
+        foreach ($written->diagnostics as $loss) {
+            if (preg_match('%\A/children/(\d+)%', $loss->path ?? '', $block) === 1) {
+                $lossy[(int)$block[1]] = true;
+            }
+        }
+        $quotes = new AttributeQuotes();
+
+        return array_map(
+            static fn (): bool => true,
+            array_filter(
+                array_intersect_key($this->nodeRead->childList($tree), $lossy),
+                fn (Node $block): bool => $quotes->texts([$this->passesMirror($block)]) !== [],
+            ),
+        );
+    }
+
+    /**
+     * The written source with its groups, of which the round passes only those with a block of `$quotes`; null where the
+     * groups do not match the read-back.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $read
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param array<int, true> $quotes
+     *
+     * @return array{string, array<int, GroupRange>, array<int, true>}|null
+     */
+    private function quoteForm(Document $read, WriteResult $written, array $quotes): ?array
+    {
+        [$source, $groups] = $this->localRanges ?? [null, null];
+        if ($source !== $written->source || $groups === null) {
+            return null;
+        }
+        $blocks = $this->nodeRead->childList($read);
+        $ranges = [];
+        $settled = [];
+        $next = 0;
+        foreach ($groups as [$first, $last, $start, $end, $undecided]) {
+            // A block without a spelling is not in the read-back.
+            $stop = $next + $last - $first;
+            $from = $this->nodeRead->offsets($blocks[$next] ?? null)[0] ?? -1;
+            if ($from < $start || ($this->nodeRead->offsets($blocks[$stop] ?? null)[1] ?? $end + 1) > $end) {
+                return null;
+            }
+            $ranges[] = [$next, $stop, $start, $end, $undecided];
+            if (array_intersect_key(array_fill($first, $last - $first + 1, true), $quotes) === []) {
+                $settled[$next] = true;
+            }
+            $next = $stop + 1;
+        }
+
+        return $next === count($blocks) ? [$written->source, $ranges, $settled] : null;
     }
 
     /**
@@ -180,8 +243,9 @@ trait WriteLintRound
         } finally {
             $this->readTree = null;
         }
+        $quoted = $lint->plain;
         $lint->plain = $this->plainKept;
-        if ($this->losesInQuotedValue($written)) {
+        if ($quoted) {
             $lint->plain = true;
         }
         // A group that only its authored text spells keeps it, so the escapes of the other groups survive.

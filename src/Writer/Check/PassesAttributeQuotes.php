@@ -14,7 +14,7 @@ trait PassesAttributeQuotes
     /**
      * Escapes the quotes in the texts of each such shape and keeps that form where the group reads back. It comes before
      * the authored source and the plain fallback, so a tree and its written source are repaired alike. The step is
-     * optional, so a spent budget (C2-W-133) refuses nothing.
+     * optional, so it starts only where the budget (C2-W-133) leaves room for the fallback behind it.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $lead
@@ -55,7 +55,7 @@ trait PassesAttributeQuotes
     {
         $this->w->quotesTried = true;
         $texts = (new AttributeQuotes())->texts($group);
-        if ($texts === []) {
+        if ($texts === [] || !$this->roomForRetry()) {
             return false;
         }
         $saved = $this->save();

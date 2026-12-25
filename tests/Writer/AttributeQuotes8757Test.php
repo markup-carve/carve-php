@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Writer\Check\Compare;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
+use MarkupCarve\Carve\Writer\WriteSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -225,23 +226,95 @@ final class AttributeQuotes8757Test extends TestCase
      */
     public function testABudgetSpentInTheLintKeepsTheRestoredQuote(): void
     {
-        $document = ReadonlyTree::written(
-            self::encoded(Carve::parse("| \\<name> | {k=\\\"{\"}^[%%[^][] |\n", null, false)),
-        );
-        $seen = [];
-        for ($limit = 0; $limit < 1000; $limit += 4) {
+        $shape = "{k=\\\"{\"}^[%%[^][]\n";
+        // Each round of the lint frees one more pair, so these cost more than the room kept for the retry.
+        $source = str_repeat('\\_a \\=a ', 40) . 'b_ b= ' . $shape;
+        $document = ReadonlyTree::written(self::encoded(Carve::parse($source, null, false)));
+        $checked = [];
+        foreach ([34, 36, 50] as $sizes) {
             $w = self::state();
-            $w->shared->limit = $limit;
+            $w->shared->limit = $sizes * strlen($source);
             $w->passes()->writeGroup($document, $document->children(), true);
-            if (!$w->refused() && $w->lost === []) {
-                $seen[implode("\n", $w->lines)] = $w->lintChecked;
-            }
+
+            self::assertFalse($w->refused());
+            self::assertSame([], $w->lost);
+            self::assertStringEndsWith($shape, implode("\n", $w->lines) . "\n");
+            $checked[$sizes] = $w->lintChecked;
         }
 
-        self::assertSame(
-            ['| <name> | {k=\\"{"}^[%%[^][] |' => false, '| \\<name> | {k=\\"{"}^[%%[^][] |' => true],
-            $seen,
-        );
+        self::assertSame([34 => false, 36 => false, 50 => true], $checked);
+    }
+
+    /**
+     * C2-W-133: the plain fallback spells this table within the limit, so a retry in front of it may not spend that.
+     */
+    public function testAFailedRetryLeavesTheBudgetOfThePlainFallback(): void
+    {
+        $document = ReadonlyTree::written(self::encoded(Carve::parse("| {k=\\\"{\"} | <\\---- |\n", null, false)));
+        $w = self::state();
+        $w->shared->limit = 112;
+        $w->passes()->writeGroup($document, $document->children(), true);
+
+        self::assertFalse($w->refused());
+        self::assertSame([], $w->lost);
+        self::assertSame(['| \\{k\\=\\"\\{"\\} | \\<\\---- |'], $w->lines);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function valuesWithoutARepair(): iterable
+    {
+        yield 'an attribute' => ['[x]{k="a b"}'];
+        yield 'a code span' => ['`{k="a"}`'];
+        yield 'a shape in a block without a loss' => ['a {k=\\"{"}^[%%[^][] b'];
+    }
+
+    /**
+     * A quoted value that no repair concerns asks for no pass of the groups, whatever else is lost.
+     */
+    #[DataProvider('valuesWithoutARepair')]
+    public function testAReportedLossPassesNoGroupForAnotherQuotedValue(string $block): void
+    {
+        $tree = self::encoded(Carve::parse("\"a\" b\n\n{$block}\n\n" . self::codeParagraphs(20)));
+        $tree['children'][0]['children'][0] = self::quote('right_double_quote', "\u{201D}");
+        $session = new WriteSession();
+        $written = $session->writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
+
+        self::assertSame(['/children/0/children/0/kind'], array_column($written->diagnostics, 'path'));
+        self::assertSame(0, $session->groupPassesRun);
+    }
+
+    /**
+     * The lint of a lossy shape passes its own group, so further paragraphs add only the passes of the write itself.
+     */
+    public function testTheLintOfALossyShapePassesOnlyItsGroup(): void
+    {
+        $passes = [];
+        foreach ([10, 20] as $count) {
+            $tree = self::encoded(Carve::parse("=== \\[]{.c k=\\'{.k}{'}^[%%[^][]\"\n\n" . self::codeParagraphs($count)));
+            $tree['children'][0]['children'][4] = self::quote('left_double_quote', "\u{201C}");
+            $session = new WriteSession();
+            $written = $session->writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
+
+            self::assertStringStartsWith("=== \\[]{.c k=\\'{.k}{'}^[%%[^][]\"\n", $written->source);
+            $passes[] = $session->groupPassesRun;
+        }
+
+        self::assertSame(20, $passes[1] - $passes[0]);
+    }
+
+    private static function codeParagraphs(int $count): string
+    {
+        return implode('', array_map(static fn (int $at): string => "a{$at} `{x}` b\n\n", range(1, $count)));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function quote(string $kind, string $glyph): array
+    {
+        return ['type' => 'smart_punctuation', 'kind' => $kind, 'source' => '"', 'glyph' => $glyph];
     }
 
     private static function state(): WriterState
