@@ -283,6 +283,20 @@ final class Node
     }
 
     /**
+     * A copy with the children `$children`; its fields stay those of this node.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
+     */
+    public function withChildren(array $children): self
+    {
+        $node = clone $this;
+        $node->slots = self::packedSlots(['children' => $children] + $this->slotLists());
+        $node->print = null;
+
+        return $node;
+    }
+
+    /**
      * @param array<mixed> $field
      */
     private static function isNodeList(array $field): bool

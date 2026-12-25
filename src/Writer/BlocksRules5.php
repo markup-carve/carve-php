@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
+use MarkupCarve\Carve\Writer\Check\ReadForms;
 
 /**
  * @internal
@@ -88,15 +89,11 @@ trait BlocksRules5
         }
         $first = null;
         foreach ($entries as $entry) {
-            if (!$entry instanceof Comment) {
+            if (!$entry instanceof Comment && !$this->isLeftOut($entry)) {
                 $first = $entry;
 
                 break;
             }
-        }
-        if ((!$first instanceof Node) || !$first instanceof DefinitionTerm) {
-            // C2-W-117: a list that opens with a description reads back as a paragraph.
-            $this->w->lose($path, 'definition_list', null);
         }
         if ($first instanceof DefinitionTerm) {
             $this->loseMergedAttrs($node, $first, $path);
@@ -109,6 +106,9 @@ trait BlocksRules5
             $this->siblings($entries, $path . '/children', $prefix . str_repeat(' ', $this->leadColumns($prefix)), self::ENTRIES);
         } finally {
             $this->untrackedDepth--;
+        }
+        foreach ((new ReadForms())->losses($node, $path) as [$lost, $type]) {
+            $this->w->lose($lost, $type, null);
         }
     }
 
@@ -125,12 +125,19 @@ trait BlocksRules5
             if ($entry instanceof DefinitionDescription) {
                 return null;
             }
-            if ($entry instanceof DefinitionTerm && !$this->onlyBlankText($this->w->read->leafChildren($entry))) {
+            if ($entry instanceof DefinitionTerm && !$this->isLeftOut($entry)) {
                 return $path . '/children/' . $at;
             }
         }
 
         return null;
+    }
+
+    private function isLeftOut(Node $entry): bool
+    {
+        $children = $entry instanceof DefinitionTerm ? $this->w->read->leafChildren($entry) : [];
+
+        return $entry instanceof DefinitionTerm && ($this->onlyBlankText($children) || $this->holdNoContent($entry, $children));
     }
 
     /**

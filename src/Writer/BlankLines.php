@@ -26,6 +26,8 @@ use MarkupCarve\Carve\Ast\Node\Text;
  */
 final class BlankLines
 {
+    use LeavesOutEmptyMarkers;
+
     private bool $blank = true;
 
     private ?string $pending = null;
@@ -71,38 +73,19 @@ final class BlankLines
     {
         $depth = count($this->steps);
         foreach ($nodes as $i => $node) {
-            if ($node instanceof Node) {
+            if ($node instanceof Node && !$this->isUnwritten($node, $this->w->read->childList($node))) {
                 $this->steps[$depth] = (string)$i;
-                $this->inDescription = $first && $i === 0;
+                $this->inDescription = $first;
+                $first = false;
                 $this->node($node);
             }
         }
         unset($this->steps[$depth]);
     }
 
-    /**
-     * C2-W-117: whether the marker of `$node` stands before `$children` that write no content, so it reads back as text.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
-     */
-    public static function holdNoContent(Node $node, array $children): bool
-    {
-        if (!$node instanceof Heading && !$node instanceof DefinitionTerm) {
-            return false;
-        }
-        foreach ($children as $child) {
-            if (!$child instanceof SoftBreak && !($child instanceof Text && $child->value === '')) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     private function node(Node $node): void
     {
-        if (self::holdNoContent($node, $this->w->read->childList($node))) {
+        if ($this->holdNoContent($node, $this->w->read->childList($node))) {
             return;
         }
         $holder = $node instanceof Paragraph || $node instanceof Heading || $node instanceof Line || $node instanceof DefinitionTerm;

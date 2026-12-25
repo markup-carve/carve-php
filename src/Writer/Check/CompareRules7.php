@@ -336,6 +336,7 @@ trait CompareRules7
      */
     public function compareBlocks(array $es, array $as, Node $owner, bool $absorbed = false): void
     {
+        $es = (new ReadForms())->read($this->c->w, $es);
         $before = $this->c->changes();
         $skipped = 0;
         if (!$this->compareInOrder($es, $as, $absorbed, $skipped)) {
@@ -453,6 +454,7 @@ trait CompareRules7
         $check->compare()->compareBlocks($group, $parsed->children(), $document);
         $check->compare()->escapeOpeners($parsed, $first ? 1 : 2);
         (new StageBLines())->placeOpenedLineEscapes($check);
+        (new ReadForms())->dropStandIns($check);
         if (
             getenv('CARVE_COUNTER_CHECK') === '1' && $first && count($group) === 1
             && $group[0]->kind === NodeType::Paragraph && count($parsed->children()) === 1

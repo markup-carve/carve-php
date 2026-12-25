@@ -50,10 +50,12 @@ final class LineBlockLosses
     private string $line = '';
 
     /**
-     * Whether a hard break that reads back has ended the source line of the current line, so the next node moves to
-     * a line of its own.
+     * The hard break of the current line that keeps its backslash. Its source line ends there, so where more of the line
+     * follows, the line is lost at the break.
+     *
+     * @var array{string, string}|null Its path and kind.
      */
-    private bool $splits = false;
+    private ?array $split = null;
 
     public function __construct(private readonly NodeRead $read, private readonly WriteResult $written)
     {
@@ -69,8 +71,7 @@ final class LineBlockLosses
         foreach ($this->blocks($tree, '') as [$block, $path]) {
             foreach ($block->children as $at => $line) {
                 if ($line instanceof Line) {
-                    [$this->afterBlank, $this->splits] = [true, false];
-                    $this->line = $path . '/children/' . $at . '/children';
+                    $this->startLine($path . '/children/' . $at . '/children');
                     $this->inlines($this->read->childList($line), $this->line, false);
                 }
             }
@@ -90,6 +91,37 @@ final class LineBlockLosses
         }
 
         return $found === $this->written->diagnostics ? $this->written : new WriteResult($this->written->source, $found);
+    }
+
+    /**
+     * The write without the losses of the hard breaks that read back inside a node of `$tree` that is lost itself. The
+     * write saw the content of that node in its place, where such a break splits the line.
+     */
+    public function withoutKept(Node $tree): WriteResult
+    {
+        if ($this->lost === []) {
+            return $this->written;
+        }
+        foreach ($this->blocks($tree, '') as [$block, $path]) {
+            foreach ($block->children as $at => $line) {
+                if ($line instanceof Line) {
+                    $this->startLine($path . '/children/' . $at . '/children');
+                    $this->inlines($this->read->childList($line), $this->line, false);
+                }
+            }
+        }
+        $found = array_values(array_filter(
+            $this->written->diagnostics,
+            fn (Diagnostic $entry): bool => !isset($this->kept[(string)$entry->path]),
+        ));
+
+        return new WriteResult($this->written->source, $found);
+    }
+
+    private function startLine(string $path): void
+    {
+        [$this->afterBlank, $this->split] = [true, null];
+        $this->line = $path;
     }
 
     /**
@@ -114,6 +146,14 @@ final class LineBlockLosses
     }
 
     /**
+     * Whether nothing of `$node` is written where the line block line ends behind it.
+     */
+    private function endsUnwritten(Node $node): bool
+    {
+        return $node instanceof SoftBreak || ($node instanceof Text && $node->value === '');
+    }
+
+    /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param bool $marked Whether a mark stands around `$nodes`.
@@ -129,19 +169,19 @@ final class LineBlockLosses
                 // It stands on a line of its own.
                 continue;
             }
-            $moved = $this->splits && $path === $this->line && !($node instanceof Text && $node->value === '');
-            if ($moved) {
-                $this->crossed[$below] = Kinds::name($node);
-                $this->splits = false;
+            if ($this->split !== null && $path === $this->line && !$this->endsUnwritten($node)) {
+                [$break, $kind] = $this->split;
+                $this->crossed[$break] = $kind;
+                unset($this->kept[$break]);
+                $this->split = null;
             }
             if ($node instanceof SoftBreak || $node instanceof HardBreak) {
                 $breaks = true;
                 // C2-W-080: only a hard break at a line start or behind a blank keeps its backslash.
                 if ($node instanceof HardBreak && $this->afterBlank) {
-                    $this->splits = !$marked;
-                    if (!$moved) {
-                        $this->kept[$below] = true;
-                    }
+                    // A node around the break is reported itself.
+                    $this->split = $path === $this->line ? [$below, Kinds::name($node)] : $this->split;
+                    $this->kept[$below] = true;
                 } elseif ($marked) {
                     $this->crossed[$below] = Kinds::name($node);
                 }

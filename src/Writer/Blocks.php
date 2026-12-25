@@ -20,6 +20,7 @@ final class Blocks
     use BlocksRules4;
     use BlocksRules5;
     use BlocksRules6;
+    use LeavesOutEmptyMarkers;
 
     /**
      * @var int
