@@ -38,8 +38,8 @@ final class IndexEntry
     /**
      * What the entry writes beside its text, read once for all indexes of a file.
      */
-    public function bytes(TypedViewScope $file, EngineOptions $options): int
+    public function bytes(TypedViewScope $file, IndexHeadings $headings, EngineOptions $options): int
     {
-        return $this->bytes[$file] ??= (new IndexEntryCost($file, $options))->of($this->display);
+        return $this->bytes[$file] ??= (new IndexEntryCost($file, $headings, $options))->of($this->display);
     }
 }
