@@ -27,6 +27,7 @@ final class Scanner
     use ScannerDelimiters;
     use ScannerFrames;
     use ScannerNotes;
+    use ScannerParts;
     use ScannerClosures;
 
     /**
@@ -431,8 +432,9 @@ final class Scanner
      *
      * @return $this
      */
-    public function withPart(ScanMark $mark, int $goal)
+    public function withPart(ScanMark $mark, int $goal, NoteRecord $record)
     {
+        $this->noteRecord = $record;
         $this->from = $mark->at;
         $this->goal = $goal;
         $this->front = $mark;
@@ -486,6 +488,9 @@ final class Scanner
         $this->altImages?->startScan($this->front);
         $i = $this->from;
         $this->textStart = $i;
+        if ($this->caretsOpen && $this->altImages?->inParts) {
+            $this->reading = new BracketReading();
+        }
         if ($this->front !== null) {
             $this->resume($this->front);
         }
@@ -504,9 +509,6 @@ final class Scanner
         $this->flush($n);
         $this->end = $n;
         $this->noteUnclosed = $this->notes === null && !$this->caretsOpen && $this->notesOpen > 0 && $this->caretInNote;
-        if ($n === $this->n && $this->notes === null && !$this->caretsOpen && !$this->noteUnclosed) {
-            $this->altImages?->finishScan($this->depthPeak);
-        }
         if ($this->front !== null) {
             $this->mark = $this->markAt($n);
         }
@@ -533,32 +535,6 @@ final class Scanner
         return $i + ($this->t[$i] === ':' ? max(1, strspn($this->t, ':', $i) - 1) : 1);
     }
 
-    /**
-     * Whether a part of the content ends here (C2-I-074): no note is open and no open image may cover a `%%` in front, so
-     * nothing behind changes what stands there, and the part holds something that took or may take another read.
-     */
-    private function endsPart(int $i): bool
-    {
-        if ($this->notesOpen > 0 || $this->notes?->texts->isEmpty() === false || $this->altImages === null) {
-            return false;
-        }
-        if ($this->altImages->isUndecided() && !$this->imagesStayOpen($this->altImages, $i)) {
-            return false;
-        }
-
-        return $this->altImages->isUnsettled() || $this->altImages->settledBefore($i) || $this->caretInNote
-            || $this->caretsOpen || $this->notes !== null;
-    }
-
-    /**
-     * Whether an earlier scan tells that no open image closes behind an offset.
-     */
-    private function imagesStayOpen(AltImages $altImages, int $i): bool
-    {
-        return $altImages->knows($i) && $this->capDelims === []
-            && $altImages->staysOpen($i, Tables::INLINE_DEPTH - $this->openEntries());
-    }
-
     private function resume(ScanMark $mark): void
     {
         $this->capDelims = $mark->capDelims;
@@ -566,6 +542,8 @@ final class Scanner
         $this->bareSeen = $mark->bareSeen;
         $this->commentStart = $mark->commentStart;
         $this->textStart = $mark->textStart;
+        $this->textNoteFloors = $mark->textNoteFloors;
+        $this->depthTextNotes = $mark->textNotes;
         foreach ($mark->frames as $number => $frame) {
             $frame[1] = $number;
             $this->frames[] = $frame;
@@ -591,6 +569,8 @@ final class Scanner
             $this->textStart,
             $this->altImages?->openImages() ?? 0,
             $this->altImages?->lastKept() ?? -1,
+            $this->textNoteFloors,
+            $this->depthTextNotes,
         );
     }
 }

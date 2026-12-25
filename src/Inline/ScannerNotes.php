@@ -71,7 +71,7 @@ trait ScannerNotes
     {
         $this->notesOpen++;
         $this->noteStates[$start] = -1;
-        if ($this->notes?->mayClose($start)) {
+        if ($this->notes?->mayClose($start) || ($this->readsNotesFirst() && $this->notesOpen === 1)) {
             $this->reading = new BracketReading($start + 1);
         }
     }
@@ -84,9 +84,17 @@ trait ScannerNotes
         if ($this->notesOpen === 0 && $this->notes === null && !$this->caretsOpen) {
             $this->altImages?->leaveNotes();
         }
-        if ($this->notes?->mayClose($start)) {
+        if ($this->notes?->mayClose($start) || ($this->readsNotesFirst() && $this->notesOpen === 0)) {
             $this->reading = null;
         }
+    }
+
+    /**
+     * Whether this is the first scan of a part: inside its notes each caret pair is an ordinary bracket.
+     */
+    private function readsNotesFirst(): bool
+    {
+        return $this->noteRecord !== null && $this->notes === null && !$this->caretsOpen;
     }
 
     /**
@@ -104,15 +112,15 @@ trait ScannerNotes
         $open = count($ahead->frames);
         while ($ahead->reading !== null) {
             $i += strcspn($this->t, self::SPECIALS, $i);
-            if ($i >= $this->n) {
-                return [$ahead->reading, $this->n, null];
-            }
-            $rest = $whole ? null : $record->meeting($ahead->reading, $i, count($ahead->frames) - $open);
-            if ($rest !== null) {
-                return [$ahead->reading, $i, $rest];
+            $rest = $whole || $i >= $this->n ? null : $record->meeting($ahead->reading, $i, count($ahead->frames) - $open);
+            if ($i >= $this->n || $rest !== null) {
+                $this->learnFrom($ahead);
+
+                return [$ahead->reading, min($i, $this->n), $rest];
             }
             $i = $ahead->step($i);
         }
+        $this->learnFrom($ahead);
 
         return [null, $i, null];
     }
@@ -129,12 +137,23 @@ trait ScannerNotes
         while ($ahead->noteStates[$start] < 0) {
             $i += strcspn($this->t, self::SPECIALS, $i);
             if ($i >= $this->n) {
-                return -1;
+                break;
             }
             $i = $ahead->step($i);
         }
+        $this->learnFrom($ahead);
 
         return $ahead->noteStates[$start];
+    }
+
+    /**
+     * What a copy that read ahead was not sure of, this scan is not sure of either.
+     */
+    private function learnFrom(self $ahead): void
+    {
+        if ($this->altImages !== null && $ahead->altImages !== null) {
+            $this->altImages->unsureTo = max($this->altImages->unsureTo, $ahead->altImages->unsureTo);
+        }
     }
 
     /**

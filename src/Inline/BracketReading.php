@@ -72,9 +72,45 @@ final class BracketReading
      */
     private array $fall = [];
 
-    public function __construct(int $noteBracket)
+    /**
+     * @var array<int, int> The number of the next bracket at each line start.
+     */
+    private array $lines = [];
+
+    /**
+     * The reading holds from this offset on. What stands in front may read in another way now.
+     */
+    private int $from = 0;
+
+    /**
+     * @param int|null $noteBracket The `[` of the note, or null for a reading of all brackets.
+     */
+    public function __construct(?int $noteBracket = null)
     {
-        $this->write($noteBracket, self::OPENS, 0);
+        if ($noteBracket !== null) {
+            $this->write($noteBracket, self::OPENS, 0);
+        }
+    }
+
+    public function startLine(int $at): void
+    {
+        $this->lines[$at] = count($this->steps);
+    }
+
+    public function holdBehind(int $at): void
+    {
+        $this->from = max($this->from, $at + 1);
+    }
+
+    /**
+     * Whether each bracket that is open at a line start stays open behind it, with room for that many more entries.
+     */
+    public function staysOpen(int $at, int $room): bool
+    {
+        $number = $this->lines[$at] ?? null;
+
+        return $number !== null && $at >= $this->from && !$this->refusedExtension && $this->below[$number] === 0
+            && $this->fall[$number] + $this->delimiters + $this->refused < $room;
     }
 
     private function write(int $at, int $step, int $open): void
@@ -170,7 +206,7 @@ final class BracketReading
 
     public function holds(int $at): bool
     {
-        return isset($this->numbers[$at]);
+        return $at >= $this->from && isset($this->numbers[$at]);
     }
 
     /**
@@ -180,7 +216,7 @@ final class BracketReading
      */
     public function goesOnFrom(int $at, int $open): bool
     {
-        return isset($this->numbers[$at]) && $this->above[$this->numbers[$at]] >= $open;
+        return $this->holds($at) && $this->above[$this->numbers[$at]] >= $open;
     }
 
     /**

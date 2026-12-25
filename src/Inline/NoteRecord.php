@@ -32,6 +32,48 @@ final class NoteRecord
      */
     private ?BracketReading $joined = null;
 
+    /**
+     * The last reading up to the end of the content in which every caret pair opened.
+     */
+    private ?BracketReading $opened = null;
+
+    /**
+     * The text behind an offset reads as it did, so what the earlier scans read holds there.
+     */
+    public function holdBehind(int $at): void
+    {
+        foreach ([...$this->whole, $this->joined, $this->opened] as $reading) {
+            $reading?->holdBehind($at);
+        }
+    }
+
+    /**
+     * A scan that opened every caret pair came to the end of the content.
+     */
+    public function finishOpened(BracketReading $reading): void
+    {
+        $reading->finish();
+        $this->opened = $reading;
+    }
+
+    /**
+     * Whether the notes that are open at a line start stay open, with room for that many more entries: where every caret
+     * pair opens, or where each one is an ordinary bracket.
+     */
+    public function staysOpen(int $at, int $room, bool $caretsOpen): bool
+    {
+        if ($caretsOpen) {
+            return $this->opened?->staysOpen($at, $room) === true;
+        }
+        foreach ($this->whole as $reading) {
+            if ($reading->staysOpen($at, $room)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function isEmpty(): bool
     {
         return $this->whole === [];
