@@ -138,20 +138,25 @@ final class TypedMarkdownSlugs
     }
 
     /**
-     * The anchor of each heading by its object id.
+     * The anchor of each heading by its object id. A repeat counts up until the anchor is free, as in 0.1.
      *
      * @return array<int, string>
      */
     private function anchors(): array
     {
         $anchors = [];
+        $taken = [];
         $counts = [];
         foreach ($this->written as $headings) {
             foreach ($headings as $heading) {
                 $base = $this->slug($heading->children);
-                $seen = $counts[$base] ?? 0;
-                $counts[$base] = $seen + 1;
-                $anchors[spl_object_id($heading)] ??= $seen === 0 ? $base : $base . '-' . $seen;
+                $anchor = $base;
+                while (isset($taken[$anchor])) {
+                    $counts[$base] = ($counts[$base] ?? 0) + 1;
+                    $anchor = $base . '-' . $counts[$base];
+                }
+                $taken[$anchor] = true;
+                $anchors[spl_object_id($heading)] ??= $anchor;
             }
         }
 
