@@ -16,6 +16,36 @@ use Djot\Parser\Utility\IndentationHelper;
 trait DjotListTightness
 {
     /**
+     * @var array<int, true> The source lines of the blanks that belong to a note.
+     */
+    private array $noteBlanks = [];
+
+    /**
+     * djot.js gives the blank lines in and after a note to the note, so they space no list around it.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     * @param int $consumed
+     * @param array<int>|null $lineMap
+     */
+    private function holdNoteBlanks(array $lines, int $start, int $consumed, ?array $lineMap): void
+    {
+        $source = static fn (int $at): int => $lineMap === null ? $at : ($lineMap[$at] ?? -1);
+        for ($at = $start + 1, $count = count($lines); $at < $count; $at++) {
+            if (IndentationHelper::isBlankLine($lines[$at])) {
+                $this->noteBlanks[$source($at)] = true;
+            } elseif ($at >= $start + $consumed) {
+                return;
+            }
+        }
+        // The body of an item ends before the blank lines that follow it.
+        $at = $source($count - 1) + 1;
+        while ($at > 0 && isset($this->sourceLines[$at]) && trim($this->sourceLines[$at], " \t>") === '') {
+            $this->noteBlanks[$at++] = true;
+        }
+    }
+
+    /**
      * @param \Djot\Node\Node|false $list
      * @param array<string> $lines
      * @param int $start

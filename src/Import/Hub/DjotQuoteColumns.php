@@ -19,8 +19,9 @@ final class DjotQuoteColumns
     /**
      * @param array<string> $sourceLines The document lines.
      * @param \Closure(string): bool $opensBlock Whether a line opens a block, which no quote takes as a lazy line.
+     * @param \MarkupCarve\Carve\Import\Hub\DjotOpenRun $run
      */
-    public function __construct(private array $sourceLines, private Closure $opensBlock)
+    public function __construct(private array $sourceLines, private Closure $opensBlock, private DjotOpenRun $run)
     {
     }
 
@@ -45,9 +46,11 @@ final class DjotQuoteColumns
             if (preg_match('/\G>[ \t]/', $lines[$end], $marker, 0, $lead) === 1) {
                 $sourced[$end] = $this->markerColumn($lines, $end, $lineMap);
                 $leads[$end] = $end === $start ? 0 : $lead;
+                $this->run->read(substr($lines[$end], $lead + 2));
+            } elseif (str_starts_with(ltrim($lines[$end], " \t"), '>')) {
+                $this->run->read('');
             } elseif (
-                !str_starts_with(ltrim($lines[$end], " \t"), '>')
-                && (($this->opensBlock)($lines[$end]) || ($this->opensCompletedAttribute($lines, $end)))
+                $this->run->endsInGroup() || ($this->opensBlock)($lines[$end]) || $this->opensCompletedAttribute($lines, $end)
             ) {
                 break;
             }

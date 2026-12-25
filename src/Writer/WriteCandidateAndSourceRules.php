@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use LogicException;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Delete;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Emphasis;
@@ -397,6 +398,10 @@ trait WriteCandidateAndSourceRules
                 if ($paired >= 2) {
                     break;
                 }
+            }
+            // An import keeps the space after a comment in the source as an empty text, which reads back as none.
+            if ($previous instanceof Comment && $child instanceof ReadonlyText && $child->value === '') {
+                return true;
             }
             $previous = $child;
         }

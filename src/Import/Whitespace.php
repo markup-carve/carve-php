@@ -342,7 +342,8 @@ final class Whitespace
         $children = array_reverse($children);
         $dropped = [];
         $firstBreak = null;
-        $trimmedEnd = self::trimEnd($children, $edge, $dropped, $firstBreak, preserveTerminalBreak: $context->djotTerminalBreak);
+        $keepBreak = $context->djotTerminalBreak && $node->name !== 'dt' && $node->name !== 'caption' && $node->name !== 'figcaption';
+        $trimmedEnd = self::trimEnd($children, $edge, $dropped, $firstBreak, preserveTerminalBreak: $keepBreak);
         $children = array_reverse($children);
         if ($trimmedStart || $trimmedEnd) {
             $nodes = $sourceNodes ?? $node->children;

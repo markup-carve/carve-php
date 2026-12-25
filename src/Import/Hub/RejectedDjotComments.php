@@ -45,7 +45,6 @@ final class RejectedDjotComments
 
                 continue;
             }
-            self::listQuoteContinuation($lines, $i);
             if (
                 $listBlank && $listOpen && $line !== '' && $line[0] !== ' ' && $line[0] !== "\t"
                 && !str_starts_with($line, '{%')
@@ -59,7 +58,10 @@ final class RejectedDjotComments
             $blockPosition = $opening !== null
                 && (self::blockPosition($opening, $listOpen, $paragraphOpen || $closesQuote, $closesQuote) || $quotedParagraph);
             $refusal = $blockPosition ? self::refusal($lines, $i, $opening) : null;
-            if ($refusal !== null && self::quoteBoundary($lines, $refusal, $opening)) {
+            if (
+                $refusal !== null
+                && (self::endsQuote($lines, $i, $opening[1]) || self::quoteBoundary($lines, $refusal, $opening))
+            ) {
                 $blockPosition = false;
                 $refusal = null;
             }
@@ -178,20 +180,17 @@ final class RejectedDjotComments
     }
 
     /**
+     * Whether the line after `$at` is outside the quote, which no lazy line continues while the comment is open.
+     *
      * @param array<string> $lines
      * @param int $at
+     * @param string $quote
      */
-    private static function listQuoteContinuation(array &$lines, int $at): void
+    private static function endsQuote(array $lines, int $at, string $quote): bool
     {
-        if (
-            !isset($lines[$at + 1])
-            // A comment closed on its own line leaves the quote markers below it alone.
-            || preg_match('/\A[ \t]*(?:[-*+]|[0-9]+[.)])[ \t]+>[ \t]+\{%[^}]*\z/', $lines[$at]) !== 1
-            || preg_match('/\A([ \t]+>[ \t]?)(.*)\z/', $lines[$at + 1], $match) !== 1
-        ) {
-            return;
-        }
-        $lines[$at + 1] = $match[1] . '\\> ' . $match[2];
+        $next = $lines[$at + 1] ?? '';
+
+        return trim($next) !== '' && substr_count(self::quoteParts($next)[0], '>') < substr_count($quote, '>');
     }
 
     /**

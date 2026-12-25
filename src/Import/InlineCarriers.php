@@ -196,19 +196,15 @@ final class InlineCarriers
         $href = $node->attr('href') ?? '';
         $note = $this->context->notes[str_starts_with($href, '#') ? substr($href, 1) : $href] ?? null;
         $label = $node->attr('data-carve-footnote-label');
-        $roleCarrier = $this->context->djotNoteRoleCarrier;
         $omit = ['href', 'role', 'data-footnote-ref'];
-        if ($roleCarrier !== null) {
-            $omit[] = $roleCarrier;
-        }
         if (self::isGeneratedRefId($node->attr('id'), $href, $node->plain())) {
             $omit[] = 'id';
         }
         $mapped = Attrs::of($node, $this->context, $omit);
-        $authoredRole = $roleCarrier === null ? null : $node->attr($roleCarrier);
-        if ($authoredRole !== null) {
-            $attrs = J::attrs($mapped);
-            $attrs['keyValues'] = [...J::pairs($attrs), ['role', Attrs::oneLine($node, $roleCarrier, $authoredRole, $this->context)]];
+        $attrs = J::attrs($mapped);
+        $pairs = J::pairs($attrs);
+        if ($this->context->djotNoteCarrier !== null && $pairs !== []) {
+            $attrs['keyValues'] = $this->withoutNotePrefix($pairs, $this->context->djotNoteCarrier);
             $mapped['attrs'] = $attrs;
         }
         if ($note !== null && $note->inline && $label === null) {
@@ -216,6 +212,23 @@ final class InlineCarriers
         }
 
         return [['type' => 'footnote_ref', 'key' => $this->noteKey($node, $label, $note, $href), 'namespace' => 'footnote'] + $mapped];
+    }
+
+    /**
+     * The attributes of a Djot note call that its render writes too, under their authored names.
+     *
+     * @param array<array{string, string}> $pairs
+     * @param string $prefix
+     *
+     * @return array<array{string, string}>
+     */
+    private function withoutNotePrefix(array $pairs, string $prefix): array
+    {
+        return array_map(
+            static fn (array $pair): array => str_starts_with($pair[0], $prefix . '-')
+                ? [substr($pair[0], strlen($prefix) + 1), $pair[1]] : $pair,
+            $pairs,
+        );
     }
 
     /**

@@ -106,7 +106,7 @@ final class HtmlImporter
      * @param bool $sourceForms Internal: the hub's reference forms are authored in its source format.
      * @param string|null $sourceText Internal: the hub's source text, whose length gives the copy budget (C2-M-119).
      * @param bool $referenceTooltips Internal: the Markdown and GFM hub resolves a reference use's title as its tooltip.
-     * @param string|null $djotNoteRoleCarrier Internal: a free carrier name for an authored Djot note-call role.
+     * @param string|null $djotNoteCarrier Internal: a free prefix for the attributes of a Djot note call that its render writes too.
      * @param bool $spacedCellBreaks Internal: the BBCode import reads a line break in a cell as a space.
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError C2-M-006, or without `ext-dom`.
@@ -132,7 +132,7 @@ final class HtmlImporter
         bool $sourceForms = false,
         ?string $sourceText = null,
         bool $referenceTooltips = false,
-        ?string $djotNoteRoleCarrier = null,
+        ?string $djotNoteCarrier = null,
         bool $spacedCellBreaks = false,
     ): ImportResult {
         if (!HtmlParser::available()) {
@@ -194,7 +194,7 @@ final class HtmlImporter
         $context->referenceTooltips = $referenceTooltips;
         $context->commentEmptyTerms = $commentEmptyTerms;
         $context->djotImageAlt = $djotImageAlt;
-        $context->djotNoteRoleCarrier = $djotNoteRoleCarrier;
+        $context->djotNoteCarrier = $djotNoteCarrier;
         $context->nodeBudget = $nodeBudget;
         self::fragmentWrapperAttributes($html, $context);
         Notes::collect($root->children, $context);
