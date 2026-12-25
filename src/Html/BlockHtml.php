@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Snippet\Placement;
 
 /**
  * HTML rendering methods for the mutable tree.
@@ -370,6 +371,7 @@ trait BlockHtml
                 $inner->f['attrs'] = $line;
                 $figure = clone $node;
                 $figure->f['attrs'] = $outer;
+                $figure->layout[Placement::STANDS_FOR] ??= $node;
             }
         }
         $children = $this->blocks([$inner], $depth + 1);

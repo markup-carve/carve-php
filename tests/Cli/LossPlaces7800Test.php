@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Cli;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Cli\CliOptions;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -65,6 +66,22 @@ final class LossPlaces7800Test extends TestCase
                     '/children/2/children/0/children/0/children/1/children/0/children/0 86 99',
                 ],
             ],
+            'panels of a figure group' => [
+                "::: figure\n{data-marker=x}\n![a](u)\n^ [c]{data-marker=x}\n\n{data-marker=x}\n| t |\n:::\n^ group\n",
+                [
+                    '/children/0/children/0 12 25',
+                    '/children/0/children/0/caption/children/0/children/0 41 54',
+                    '/children/0/children/1 58 71',
+                ],
+            ],
+            'captioned code with line options' => [
+                "{.line-numbers data-marker=x}\n```php\nx\n```\n^ c [a]{data-marker=x}\n",
+                ['/children/0 15 28', '/children/0/caption/children/0/children/1 51 64'],
+            ],
+            'copy of a snippet authored before the paragraph' => [
+                "{\$v}: [b](javascript:b)\n\n{data-marker=x}\nA {{ \$v }}\n",
+                ['/children/0/children/0/href 10 22', '/children/1 26 39'],
+            ],
             'beside a parse entry' => ["{{ none.crv }}\n\n{data-marker=x}\n= H\n", ['/children/0 0 14', '/children/1 17 30']],
         ];
     }
@@ -93,6 +110,19 @@ final class LossPlaces7800Test extends TestCase
             . ' echo (int)class_exists("MarkupCarve\Carve\Html\Typed\ReadonlyHtml", false);';
         $autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
         self::assertSame('0', shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script) . ' ' . escapeshellarg($autoload)));
+    }
+
+    public function testAnExtensionPanelIsNamedOnBothPaths(): void
+    {
+        $source = "::: figure\n```img\n```\n^ c\n:::\n";
+        $options = ['extensions' => ['carve.imgFence.img']];
+        $results = [
+            Carve::renderWithDiagnostics($source, (new CliOptions($options, CliOptions::RENDER))->options),
+            Engine::renderWithDiagnostics($source, $options),
+        ];
+        foreach ($results as $result) {
+            self::assertSame(['/children/0/children/0 11 25'], array_map(self::place(...), $this->losses($result->diagnostics)));
+        }
     }
 
     public function testAnIncludeResolverIsAskedOnce(): void
@@ -126,11 +156,11 @@ final class LossPlaces7800Test extends TestCase
     {
         $source = str_repeat("{{ a.crv }}\n\n", 101);
         $options = ['includes' => ['resolver' => static fn (array $request): array => ['error' => 'not-found']]];
-        $before = Engine::renderWithDiagnostics($source, $options, parseEntries: false);
-        $after = Engine::renderWithDiagnostics($source, $options, parseEntries: false);
-        self::assertSame($before->suppressedDiagnostics, $after->suppressedDiagnostics);
-        self::assertSame($this->losses($before->diagnostics), $this->losses($after->diagnostics));
-        self::assertCount(count($before->diagnostics), $after->diagnostics);
+        $result = Engine::renderWithDiagnostics($source, $options, parseEntries: false);
+        self::assertSame(1, $result->suppressedDiagnostics);
+        self::assertCount(100, $result->diagnostics);
+        self::assertSame(['include-unresolved'], array_values(array_unique(array_column($this->losses($result->diagnostics), 'code'))));
+        self::assertCount(100, $this->losses($result->diagnostics));
     }
 
     /**
