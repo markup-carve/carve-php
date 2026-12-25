@@ -104,6 +104,14 @@ final class ExportNoteLabels8808Test extends TestCase
                 "a\n\n[^1]: note A\n\n    {{ b }}\n\n[^z]: last\n\n{{ b }}\n",
                 "a\n\nb[^1]\n\n[^1-2]: note A\n\n    b[^1-3]\n[^1-3]: note B\n[^z]: last\n[^1]: note B\n",
             ],
+            'a snippet of an include in a duplicate' => [
+                "a[^1] {{ \$s }}\n\n[^1]: note A\n\n[^1]: lost\n\n    {{ define }}\n",
+                "a[^1] x[^1-2]\n\n[^1]: note A\n[^1-2]: note B\n",
+            ],
+            'an include in a duplicate' => [
+                "a[^1]\n\n{\$s}: s\n\n[^1]: note A\n\n[^1]: lost\n\n    {{ b }}\n\n{{ \$s }}\n",
+                "a[^1]\n\ns\n\n[^1]: note A\n",
+            ],
             'an unused note beside a snippet of the parent' => [
                 "{\$s}: x[^n]\n\n{{ child }}\n\n[^n]: of the document\n",
                 "x[^n]\n\n[^n-2]: own\n[^n]: of the document\n",

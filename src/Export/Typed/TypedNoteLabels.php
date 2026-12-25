@@ -38,6 +38,14 @@ final class TypedNoteLabels
     public array $definitions = [];
 
     /**
+     * The object ids of the definitions that the walk or a reference reached; an include in a duplicate definition holds
+     * others.
+     *
+     * @var array<int, true>
+     */
+    private array $written = [];
+
+    /**
      * The object ids of the definitions that a reference reaches.
      *
      * @var array<int, true>
@@ -227,7 +235,7 @@ final class TypedNoteLabels
             if (!$node instanceof Node || $node instanceof InlineContent) {
                 continue;
             }
-            if ($node instanceof Footnote && isset($this->files[spl_object_id($node)])) {
+            if ($node instanceof Footnote && isset($this->written[spl_object_id($node)])) {
                 $found[] = $node;
             }
             $below = $node instanceof IncludeNode && $node->children !== null ? $node->children : $this->written($node);
@@ -255,6 +263,7 @@ final class TypedNoteLabels
             if ($node instanceof Footnote) {
                 if (isset($this->files[spl_object_id($node)])) {
                     $this->definitions[] = $node;
+                    $this->written[spl_object_id($node)] = true;
                 }
             } elseif ($node instanceof FootnoteRef) {
                 $this->reach($node, $file);
@@ -323,6 +332,7 @@ final class TypedNoteLabels
             return;
         }
         $this->targets[spl_object_id($node)] = $definition;
+        $this->written[spl_object_id($definition)] = true;
         $this->queue($definition, $this->files[spl_object_id($definition)]);
     }
 
