@@ -4,12 +4,25 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use Closure;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\IndexTerms;
+use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -97,6 +110,10 @@ final class IndexBudget8753Test extends TestCase
             "x[^n]\n\n" . self::note('n', '@') . ":index[[a][Some]]\n",
         ];
 
+        yield 'a heading in a note that only an entry of a snippet definition names' => [
+            '{$s}: :index[[a][Some][^n]]' . "\n\n" . self::note('n', '@') . 'I',
+        ];
+
         yield 'raw content that the profile writes as text' => [":index[a`@`{=latex}]\n\nI", '', ['profile' => 'article']];
         yield 'raw HTML that the profile writes as text' => [
             ':index[a`' . str_repeat('&', 6000) . "`{=html}]\n\nI",
@@ -177,6 +194,123 @@ final class IndexBudget8753Test extends TestCase
         self::assertSame('<p>a<span data-carve-raw="html">xy</span></p>', $html);
     }
 
+    /**
+     * C2-N-092: a copy names the note of the file that defined the snippet, also where the definition is gone.
+     */
+    #[DataProvider('edits')]
+    public function testANoteThatASnippetCopyNamesCountsAfterATransform(Closure $edit): void
+    {
+        $files = static function (array $children) use ($edit, &$files): array {
+            return array_map(
+                static fn (Node $node): Node => $node instanceof IncludeNode && $node->children !== null
+                    ? $node->withChildren($files($node->children)) : $node,
+                $edit($children),
+            );
+        };
+        $transform = new DocumentTransform('edit', static fn (Document $view): Document => $view->withChildren($files($view->children)));
+        $index = IndexTerms::bundle();
+        $entry = ":index[[a][Some]]\n\nI";
+        $long = self::note('n', '@');
+        $source = '{$s}: x[^n]' . "\n\n" . '{{ c }}' . "\n\n{$long}{$entry}";
+        $child = '{{ $s }}' . "\n\n[^n]: own\n";
+        $html = Carve::renderWithDocumentTransforms(
+            self::filled($source),
+            [$transform, ...$index->transforms()],
+            new Options(
+                extensions: [$index],
+                includes: new Includes(static fn (): IncludeResponse => new IncludeResponse(self::filled($child), 'c')),
+            ),
+        )->html;
+
+        self::assertGreaterThan(900000, strlen($html));
+        self::assertLessThan(1150000, strlen($html));
+    }
+
+    /**
+     * @return iterable<string, array{\Closure}>
+     */
+    public static function edits(): iterable
+    {
+        $kept = static fn (Node $node): bool => !$node instanceof SnippetDefinition;
+
+        yield 'removed definitions' => [static fn (array $all): array => array_values(array_filter($all, $kept))];
+        yield 'moved definitions' => [
+            static fn (array $all): array => [
+                ...array_filter($all, $kept),
+                ...array_filter($all, static fn (Node $node): bool => !$kept($node)),
+            ],
+        ];
+
+        yield 'positions for the marks' => [
+            static fn (array $all): array => array_map(
+                static fn (Node $node): Node => $node instanceof Paragraph ? $node->withChildren(array_map(
+                    static fn (Node $inside): Node => $inside instanceof FootnoteRef
+                        ? $inside->withPos(new Position(1, 1, 1, 1, 0, 1)) : $inside,
+                    $node->children,
+                )) : $node,
+                $all,
+            ),
+        ];
+
+        yield 'copied includes' => [
+            static fn (array $all): array => array_merge(...array_map(
+                static fn (Node $node): array => $node instanceof IncludeNode ? [$node, $node] : [$node],
+                $all,
+            )),
+        ];
+    }
+
+    /**
+     * The two resolvers of the engine disagree on whether that heading comes before the body, so either may win.
+     */
+    public function testAHeadingBehindANoteOfAnIncludedFileCounts(): void
+    {
+        $source = '{{ c }}' . "\n\n{#@}\n= Some\n\n:index[[a][Some]]\n\n" . '{$s}: w' . "\n\n" . '{{ $s }}' . "\n\nI";
+        [$bytes] = $this->indexes($source, self::note('n', 'short'), []);
+
+        self::assertGreaterThan(900000, $bytes);
+        self::assertLessThan(1150000, $bytes);
+    }
+
+    public function testAHeadingInARepeatedNoteOfAnIncludedFileDoesNotCountAfterAnother(): void
+    {
+        $child = self::note('n', 'short') . "[^n]: again\n\n  {#@}\n  = Some\n\n";
+        [, $links] = $this->indexes('x[^n]' . "\n\n{{ c }}\n\n:index[[a][Some]]\n\nI", $child, []);
+
+        self::assertSame(self::INDEXES, $links);
+    }
+
+    #[DataProvider('unusedSnippets')]
+    public function testANoteThatOnlyAnUnusedSnippetNamesDoesNotCount(string $snippet, int $uses): void
+    {
+        $source = ":index[[a][Some]]\n\n{$snippet}\n\n[^n]: note\n\n  {#@}\n  = Some\n\nI";
+        [, $links] = $this->indexes($source, '', []);
+
+        self::assertSame($uses * self::INDEXES, $links);
+    }
+
+    /**
+     * @return iterable<string, array{string, int}>
+     */
+    public static function unusedSnippets(): iterable
+    {
+        yield 'another extension' => ['{$s}: :other[x[^n]]', 1];
+        yield 'a later use of the entry' => ['{$s}: :index[[a][Some][^n]]', 2];
+    }
+
+    public function testALaterHeadingOfANoteOfAnIncludedFileDoesNotCount(): void
+    {
+        $child = "[^n]: note\n\n  {#short}\n  = Some\n\n  {#@}\n  = Some\n\n";
+        [, $links] = $this->indexes('x[^n]' . "\n\n{{ c }}\n\n:index[[a][Some]]\n\nI", $child, []);
+
+        self::assertSame(self::INDEXES, $links);
+    }
+
+    private static function filled(string $text): string
+    {
+        return strtr($text, ['@' => str_repeat('a', 30000), 'I' => str_repeat("::: index\n:::\n\n", self::INDEXES)]);
+    }
+
     private static function note(string $key, string $id): string
     {
         return "[^{$key}]: note\n\n  {id=\"{$id}\"}\n  = Some\n\n";
@@ -191,17 +325,13 @@ final class IndexBudget8753Test extends TestCase
      */
     private function indexes(string $source, string $child, array $options): array
     {
-        $filled = static fn (string $text): string => strtr(
-            $text,
-            ['@' => str_repeat('a', 30000), 'I' => str_repeat("::: index\n:::\n\n", self::INDEXES)],
-        );
         $names = ['carve.index', 'carve.indexTerm'];
-        $html = Carve::render($filled($source), Opts::of($options + [
+        $html = Carve::render(self::filled($source), Opts::of($options + [
             'extensions' => $names,
             'renderers' => array_fill_keys($names, 'standard'),
             'includes' => [
                 'resolver' => static fn (array $request): array => $request['path'] === 'c'
-                    ? ['text' => $filled($child), 'id' => 'c'] : ['error' => 'not-found'],
+                    ? ['text' => self::filled($child), 'id' => 'c'] : ['error' => 'not-found'],
             ],
         ]));
 
