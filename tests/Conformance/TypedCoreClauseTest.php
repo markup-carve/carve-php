@@ -249,6 +249,7 @@ final class TypedCoreClauseTest extends TestCase
                 $path = $expected['refusal']['path'] ?? null;
                 $same = $path === '' ? $error->path === '' : str_starts_with($error->path, $path ?? '');
                 self::assertTrue($same, 'refused at ' . $error->path);
+                self::assertSame($expected['refusal']['reason'] ?? $error->reason->value, $error->reason->value);
 
                 return;
             }

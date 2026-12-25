@@ -39,8 +39,32 @@ use WeakMap;
  */
 final class TypedRenderLosses
 {
-    public function __construct(private readonly Options $o)
+    /**
+     * The extension nodes whose fallback the render wrote, and their positions, which a copy in an expanded view shares.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\Value\Position, true>
+     */
+    private WeakMap $fallbacks;
+
+    /**
+     * @param \MarkupCarve\Carve\EngineOptions $o
+     * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses Every loss of the render, those `allowLosses` names included.
+     */
+    public function __construct(private readonly Options $o, array $losses)
     {
+        $this->fallbacks = new WeakMap();
+        foreach ($losses as $loss) {
+            $node = $loss->at;
+            if (
+                ($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->fallback !== null
+                && in_array($loss->code, ['extension-fallback-rendered', 'extension-renderer-failed'], true)
+            ) {
+                $this->fallbacks[$node] = true;
+                if ($node->pos !== null) {
+                    $this->fallbacks[$node->pos] = true;
+                }
+            }
+        }
     }
 
     /**
@@ -80,7 +104,7 @@ final class TypedRenderLosses
         }
         // A node the expansion kept is located in the authored tree, as the engine locates it; only the nodes it
         // rebuilt are located in the view.
-        $paths = $this->writtenPaths($authored ?? $doc, $losses, $targets);
+        $paths = $this->writtenPaths($authored ?? $doc, $targets);
         if ($authored !== null) {
             $missing = array_values(array_filter($targets, static fn (Node $node): bool => !isset($paths[$node])));
             foreach ((new TypedNodePaths($skips))->collect($doc, $missing) as $node => $path) {
@@ -119,28 +143,16 @@ final class TypedRenderLosses
      * in it is located there (C2-H-205, C2-X-036).
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $doc
-     * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses
      * @param list<\MarkupCarve\Carve\Ast\Node> $targets
      *
      * @return \WeakMap<\MarkupCarve\Carve\Ast\Node, string>
      */
-    private function writtenPaths(Document $doc, array $losses, array $targets): WeakMap
+    private function writtenPaths(Document $doc, array $targets): WeakMap
     {
-        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true> $fallbacks */
-        $fallbacks = new WeakMap();
-        foreach ($losses as $loss) {
-            $node = $loss->at;
-            if (
-                ($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->fallback !== null
-                && in_array($loss->code, ['extension-fallback-rendered', 'extension-renderer-failed'], true)
-            ) {
-                $fallbacks[$node] = true;
-            }
-        }
-        if (count($fallbacks) === 0) {
+        if (count($this->fallbacks) === 0) {
             return (new TypedNodePaths())->collect($doc, $targets);
         }
-        $unwritten = static fn (Node $node, string $slot): bool => ($slot === 'children' || $slot === 'slots') && isset($fallbacks[$node]);
+        $unwritten = fn (Node $node, string $slot): bool => ($slot === 'children' || $slot === 'slots') && $this->wroteFallback($node);
         $paths = (new TypedNodePaths($unwritten))->collect($doc, $targets);
         $missing = array_values(array_filter($targets, static fn (Node $node): bool => !isset($paths[$node])));
         if ($missing !== []) {
@@ -150,6 +162,12 @@ final class TypedRenderLosses
         }
 
         return $paths;
+    }
+
+    private function wroteFallback(Node $node): bool
+    {
+        return ($node instanceof BlockExtension || $node instanceof InlineExtension)
+            && (isset($this->fallbacks[$node]) || $node->pos !== null && isset($this->fallbacks[$node->pos]));
     }
 
     /**

@@ -407,7 +407,7 @@ final class ReadonlyTransforms
         ?string $source,
         ?Document $shifted = null,
     ): RenderResult {
-        $losses = new TypedRenderLosses($this->opts);
+        $losses = new TypedRenderLosses($this->opts, $out->losses);
         $counted = $losses->counted($out->losses);
         $located = $this->copies === null
             ? $losses->diagnostics($doc, $counted, $source)

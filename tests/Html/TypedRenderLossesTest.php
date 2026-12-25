@@ -135,6 +135,10 @@ final class TypedRenderLossesTest extends TestCase
                 ":spoiler[$raw] $raw\n",
                 ['/children/0/children/0', '/children/0/children/0/fallback/0', '/children/0/children/2'],
             ],
+            'a node that a snippet expansion rebuilds' => [
+                "{\$v}: X[^1]\n\n:spoiler[{{ \$v }} $raw]\n\n[^1]: note\n",
+                ['/children/1/children/0', '/children/1/children/0/fallback/2'],
+            ],
             'a loss without a fallback' => ["$raw\n", ['/children/0/children/0']],
         ];
     }
@@ -150,6 +154,20 @@ final class TypedRenderLossesTest extends TestCase
         $diagnostics = Carve::renderWithDiagnostics($source, $options)->diagnostics;
 
         self::assertSame($paths, array_map(static fn (Diagnostic $entry): ?string => $entry->path, $diagnostics));
+    }
+
+    /**
+     * `allowLosses` drops the entry of the extension, not the place of the losses below it.
+     */
+    public function testAnAllowedFallbackKeepsThePathOfItsLosses(): void
+    {
+        $options = Opts::of(['extensions' => ['carve.spoiler'], 'profile' => 'article', 'allowLosses' => ['extension-fallback-rendered']]);
+        $diagnostics = Carve::renderWithDiagnostics(":spoiler[a `<b>`{=html}]\n", $options)->diagnostics;
+
+        self::assertSame(
+            ['/children/0/children/0/fallback/1'],
+            array_map(static fn (Diagnostic $entry): ?string => $entry->path, $diagnostics),
+        );
     }
 
     /**
