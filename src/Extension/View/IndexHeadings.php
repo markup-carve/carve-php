@@ -10,9 +10,12 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
+use MarkupCarve\Carve\Html\Typed\TypedViewScope;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -39,11 +42,23 @@ final class IndexHeadings
      */
     private array $found = [];
 
+    private readonly TypedViewScope $top;
+
+    /**
+     * The keys of marks whose own file has a note for them.
+     *
+     * @var array<array-key, true>
+     */
+    private array $hidden = [];
+
+    private bool $snippets = false;
+
     public function __construct(
         private readonly Document $view,
         private readonly TypedPlainText $plain,
         private readonly EngineOptions $options,
     ) {
+        $this->top = new TypedViewScope($view->children);
     }
 
     public function target(string $key): ?IndexTarget
@@ -75,40 +90,52 @@ final class IndexHeadings
         $notes = [];
         $blocks = [];
         foreach ($this->view->children as $block) {
-            if ($block instanceof Footnote) {
-                $notes[$block->key][] = $block;
-            } else {
+            if (!$block instanceof Footnote) {
                 $blocks[] = $block;
+            } else {
+                $notes[$block->key] ??= $block;
             }
         }
-        $body = $this->collected($blocks);
-        $marks = $body->marks;
+        $body = new IndexHeadingText();
+        $this->collect($blocks, $body, $this->top);
+        // C2-N-092: a snippet copy reads the file of its definition, so with snippets no note is surely hidden.
+        $marks = $body->marks + ($this->snippets ? $this->hidden : []);
         $pending = $notes === [] ? [] : array_keys($marks);
         while ($pending !== []) {
             $key = array_pop($pending);
-            foreach ($notes[$key] ?? [] as $note) {
-                $own = $this->collected($note->children);
-                $body->addNote($own);
-                array_push($pending, ...array_keys(array_diff_key($own->marks, $marks)));
-                $marks += $own->marks;
+            if (!isset($notes[$key])) {
+                continue;
             }
+            $own = new IndexHeadingText();
+            $this->collect($notes[$key]->children, $own, $this->top);
+            unset($notes[$key]);
+            $body->addNote($own);
+            array_push($pending, ...array_keys($own->marks));
         }
 
         return $body->targets();
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $blocks
+     * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $blocks The blocks of one file, or of a note in it.
+     * @param \MarkupCarve\Carve\Extension\View\IndexHeadingText $found
+     * @param \MarkupCarve\Carve\Html\Typed\TypedViewScope $file
      */
-    private function collected(array $blocks): IndexHeadingText
+    private function collect(array $blocks, IndexHeadingText $found, TypedViewScope $file): void
     {
-        $found = new IndexHeadingText();
-        ViewRewrite::document(new Document($blocks), function (Node $node) use ($found): ?false {
+        ViewRewrite::document(new Document($blocks), function (Node $node) use ($found, $file): ?false {
             if ($node instanceof SnippetDefinition) {
+                $this->snippets = true;
+
                 return false;
             }
-            if ($node instanceof BlockExtension) {
-                // It writes its slots or its fallback.
+            if ($node instanceof IncludeNode && $node->children !== null) {
+                $this->collect($node->children, $found, new TypedViewScope($node->children, $file));
+
+                return false;
+            }
+            if ($node instanceof BlockExtension || $node instanceof InlineExtension) {
+                // It writes its slots or its fallback, and an index entry is copied into the file of the index.
                 ViewRewrite::below($node, function (Node $inside) use ($found): null {
                     $this->add($inside, $found, false);
 
@@ -117,12 +144,15 @@ final class IndexHeadings
 
                 return false;
             }
-            $this->add($node, $found, true);
+            // C2-N-055: a note of an included file hides the document's note of the same key.
+            if (!$node instanceof FootnoteRef || $file->footnote($node->key) === $this->top->footnote($node->key)) {
+                $this->add($node, $found, true);
+            } else {
+                $this->hidden[$node->key] = true;
+            }
 
             return null;
         }, true);
-
-        return $found;
     }
 
     private function add(Node $node, IndexHeadingText $found, bool $certain): void

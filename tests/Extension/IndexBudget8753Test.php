@@ -79,6 +79,15 @@ final class IndexBudget8753Test extends TestCase
             self::CHILD,
         ];
 
+        yield 'a heading in a note that only an entry of an included file names' => [
+            self::note('n', '@') . "{{ c }}\n\nI",
+            ":index[[a][Some][^n]]\n\n[^n]: own\n",
+        ];
+
+        yield 'a heading in a note that only another heading names' => [
+            "= x[^n]\n\n" . self::note('n', '@') . ":index[[a][Some]]\n\nI",
+        ];
+
         yield 'a heading in a note that only an entry names' => [
             self::note('n', '@') . ":index[[a][Some][^n]]\n\nI",
         ];
@@ -116,6 +125,16 @@ final class IndexBudget8753Test extends TestCase
         yield 'a heading in an unused note' => [self::note('n', '@') . ":index[[a][Some]]\n\nI", ''];
         yield 'a heading in a note that only an unused snippet names' => [
             '{$s}: x[^n]' . "\n\n" . self::note('n', '@') . ":index[[a][Some]]\n\nI",
+            '',
+        ];
+
+        yield 'a heading in a note whose key an included file defines again' => [
+            "{{ c }}\n\n" . self::note('n', '@') . 'I',
+            "x[^n]\n\n[^n]: own\n\n:index[[a][Some]]\n",
+        ];
+
+        yield 'a heading in a second note of the same key' => [
+            "x[^n]\n\n[^n]: own\n\n" . self::note('n', '@') . ":index[[a][Some]]\n\nI",
             '',
         ];
 
