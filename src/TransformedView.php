@@ -54,7 +54,8 @@ final readonly class TransformedView
         [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $this->facts, true, $this->shiftAbove, true);
         $entries = $parseEntries ? $this->findings->finish($this->findingsRoot) : [];
         array_push($entries, ...$this->failures);
-        foreach ((new RenderLossRange())->findings($log, $source, $doc)->finish($doc) as $i => $loss) {
+        $losses = $log->entries === [] ? [] : (new RenderLossRange())->findings($log, $source, $doc)->finish($doc);
+        foreach ($losses as $i => $loss) {
             $entry = $log->entries[$i];
             $severity = $opts->strictLosses ? Severity::Error : Severity::from($entry['severity']);
             $path = $entry['code'] === HeadingShift::CODE ? $this->shiftPath : $loss->path;
