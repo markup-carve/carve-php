@@ -202,7 +202,8 @@ trait TypedMarkdownBlocks
         $token = preg_split('/[ \t\n]/', MarkdownSyntax::clean($node->syntax ?? ''))[0] ?? '';
         $title = $this->run->nodes->attrs($node->attrs)?->exact('title');
         if ($title === null && $node->title !== null) {
-            $title = (new TypedMarkdownSlugs($this->leaves, $this->run->nodes, $this->listTables))->plain($node->title, false);
+            $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes, $this->listTables, $this->exporters, $this->profile);
+            $title = $slugs->plain($node->title, false);
         }
         $info = $token;
         if ($title !== null) {
@@ -464,7 +465,7 @@ trait TypedMarkdownBlocks
             return '';
         }
 
-        return $scan->ordered($doc, $definitions);
+        return $scan->ordered($doc, $definitions, $this->listTables);
     }
 
     private function frontmatter(Document $doc): string

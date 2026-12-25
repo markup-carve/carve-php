@@ -91,9 +91,8 @@ final class TypedMarkdownListTable
         if ($node->name !== self::NAME || $node->version !== '1') {
             return null;
         }
-        $slots = $node->slots->items ?? [];
 
-        return $this->gridTable($slots[self::ROWS][0] ?? null, $node->attrs, $slots[self::CAPTION] ?? []);
+        return $this->gridTable($node->slots->items[self::ROWS][0] ?? null, $node->attrs, $this->caption($node));
     }
 
     /**
@@ -109,22 +108,48 @@ final class TypedMarkdownListTable
     }
 
     /**
-     * Whether divTable() gives a table, without making it.
+     * The list that extensionTable() or divTable() makes a table of, without making it.
      */
-    public function isDivTable(Div $node): bool
+    public function rows(BlockExtension|Div $node): ?ListNode
     {
-        $outer = count($node->children) === 1 ? $node->children[0] : null;
-        if (($node->attrs->classes[0] ?? null) !== 'list-table' || !$outer instanceof ListNode || $outer->children === []) {
-            return false;
+        if ($node instanceof Div) {
+            $named = ($node->attrs->classes[0] ?? null) === 'list-table' && count($node->children) === 1;
+            $outer = $node->children[0] ?? null;
+        } else {
+            $named = $node->name === self::NAME && $node->version === '1';
+            $outer = $node->slots->items[self::ROWS][0] ?? null;
+        }
+        if (!$named || !$outer instanceof ListNode || $outer->children === []) {
+            return null;
         }
 
         foreach ($outer->children as $row) {
             if (!$row instanceof ListItem || $this->rowEntries($row) === null) {
-                return false;
+                return null;
             }
         }
 
-        return true;
+        return $outer;
+    }
+
+    /**
+     * The nodes that extensionTable() reads: the rows, then the caption.
+     *
+     * @return array<object>
+     */
+    public function slots(BlockExtension $node): array
+    {
+        return [...$node->slots->items[self::ROWS] ?? [], ...$this->caption($node)];
+    }
+
+    /**
+     * The caption of a list-table extension, which its fallback does not hold.
+     *
+     * @return array<object>
+     */
+    public function caption(BlockExtension $node): array
+    {
+        return $node->name === self::NAME && $node->version === '1' ? $node->slots->items[self::CAPTION] ?? [] : [];
     }
 
     /**
