@@ -220,7 +220,8 @@ trait InlineRules2
         $this->commentBehind = $this->isBracedComment($following);
         // The first character behind the node, which `listed()` reads too; past a braced comment it is searched.
         $firstFollowing = $this->firstBehind($nodes, $at, $c, $next);
-        $this->visibleNext = $this->characterBehind($nodes, $at, $c, $next, $firstFollowing);
+        $this->visibleNext = $firstFollowing !== null && !$this->commentBehind && !$node instanceof Comment
+            ? $firstFollowing : $this->characterBehind($nodes, $at, $c, $next);
         $this->textNext = $this->textFollows($nodes, $at);
         $this->quoteNext = $type === NodeType::SmartPunctuation ? $this->quoteNeighbor($nodes, $at) : -1;
         $c->lineTail = null;
@@ -245,16 +246,11 @@ trait InlineRules2
      * @param int $at
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
-     * @param int|null $first The first character of the node behind `$at`, null at the end of the list.
      */
-    private function characterBehind(array $nodes, int $at, Context $c, int $next, ?int $first): int
+    private function characterBehind(array $nodes, int $at, Context $c, int $next): int
     {
-        if ($nodes[$at] instanceof Comment) {
-            return $this->nextWritten($nodes, $at, $c, $next);
-        }
-
-        return $first !== null && !$this->isBracedComment($nodes[$at + 1] ?? null)
-            ? $first : $this->visibleNext($nodes, $at, $c, $next);
+        return $nodes[$at] instanceof Comment
+            ? $this->nextWritten($nodes, $at, $c, $next) : $this->visibleNext($nodes, $at, $c, $next);
     }
 
     /**

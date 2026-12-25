@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
@@ -45,7 +46,7 @@ final class IndexHeadings
     private readonly TypedViewScope $top;
 
     /**
-     * The keys of marks whose own file has a note for them.
+     * The keys of parsed marks whose own file has a note for them.
      *
      * @var array<array-key, true>
      */
@@ -53,8 +54,15 @@ final class IndexHeadings
 
     private bool $snippets = false;
 
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document $view
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $shown What the entries of the index show.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedPlainText $plain
+     * @param \MarkupCarve\Carve\EngineOptions $options
+     */
     public function __construct(
         private readonly Document $view,
+        private readonly array $shown,
         private readonly TypedPlainText $plain,
         private readonly EngineOptions $options,
     ) {
@@ -86,7 +94,6 @@ final class IndexHeadings
      */
     private function read(): array
     {
-        // The resolver reads the headings in a note of an included file with those of that file.
         $notes = [];
         $blocks = [];
         foreach ($this->view->children as $block) {
@@ -98,7 +105,9 @@ final class IndexHeadings
         }
         $body = new IndexHeadingText();
         $this->collect($blocks, $body, $this->top);
-        // C2-N-092: a snippet copy reads the file of its definition, so with snippets no note is surely hidden.
+        // An entry may come from a snippet definition, whose other marks are written only by its copies.
+        $this->held(new Paragraph($this->shown), $body);
+        // C2-N-092: a transform may give a snippet copy a position, so with a definition no note is surely hidden.
         $marks = $body->marks + ($this->snippets ? $this->hidden : []);
         $pending = $notes === [] ? [] : array_keys($marks);
         while ($pending !== []) {
@@ -134,20 +143,26 @@ final class IndexHeadings
 
                 return false;
             }
-            if ($node instanceof BlockExtension || $node instanceof InlineExtension) {
-                // It writes its slots or its fallback, and an index entry is copied into the file of the index.
-                ViewRewrite::below($node, function (Node $inside) use ($found): null {
-                    $this->add($inside, $found, false);
-
-                    return null;
-                }, true);
+            if ($node instanceof Footnote && $file !== $this->top) {
+                // The readonly resolver reads its headings with those of the file, the engine after those of the body.
+                $own = new IndexHeadingText();
+                $this->collect($node->children, $own, $file);
+                $isFirst = $file->footnote($node->key) === $node;
+                $found->addNote($own, $isFirst ? IndexHeadingPlace::Note : IndexHeadingPlace::RepeatedNote);
+                $found->marks += $own->marks;
 
                 return false;
             }
-            // C2-N-055: a note of an included file hides the document's note of the same key.
-            if (!$node instanceof FootnoteRef || $file->footnote($node->key) === $this->top->footnote($node->key)) {
-                $this->add($node, $found, true);
-            } else {
+            if ($node instanceof BlockExtension || $node instanceof InlineExtension) {
+                return $this->held($node, $found);
+            }
+            // C2-N-055: a note of an included file hides the document's note of the same key, but not from a snippet copy
+            // (C2-N-092). Only a parsed mark has a position; the definition of the copy may be gone from the view.
+            $isHidden = $node instanceof FootnoteRef && $node->pos !== null
+                && $file->footnote($node->key) !== $this->top->footnote($node->key);
+            if (!$isHidden) {
+                $this->add($node, $found, IndexHeadingPlace::Body);
+            } elseif ($node instanceof FootnoteRef) {
                 $this->hidden[$node->key] = true;
             }
 
@@ -155,14 +170,28 @@ final class IndexHeadings
         }, true);
     }
 
-    private function add(Node $node, IndexHeadingText $found, bool $certain): void
+    /**
+     * An extension writes its slots or its fallback, and an index entry is copied into the file of the index.
+     */
+    private function held(Node $holder, IndexHeadingText $found): false
+    {
+        ViewRewrite::below($holder, function (Node $inside) use ($found): null {
+            $this->add($inside, $found, IndexHeadingPlace::Extension);
+
+            return null;
+        }, true);
+
+        return false;
+    }
+
+    private function add(Node $node, IndexHeadingText $found, IndexHeadingPlace $place): void
     {
         if ($node instanceof FootnoteRef) {
             $found->marks[$node->key] = true;
         }
         $id = $node instanceof Heading ? $node->attrs->id ?? $node->generatedId : null;
         if ($node instanceof Heading && $id !== null) {
-            $found->add(Resolver::nfc(Chars::fold($this->plain->of($node->children))), $id, $certain);
+            $found->add(Resolver::nfc(Chars::fold($this->plain->of($node->children))), $id, $place);
         }
     }
 }

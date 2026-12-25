@@ -55,6 +55,21 @@ final class IndexEntries
         return array_map(fn (string $slug): IndexEntry => $this->entries[$slug], $slugs);
     }
 
+    /**
+     * What the entries show, one after the other.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function shown(): array
+    {
+        $shown = [];
+        foreach ($this->entries as $entry) {
+            array_push($shown, ...$entry->display);
+        }
+
+        return $shown;
+    }
+
     private function byCodePoint(string $a, string $b): int
     {
         $left = mb_str_split($a, 1, 'UTF-8');
