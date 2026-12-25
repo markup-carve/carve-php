@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use Closure;
+
 /**
  * C2-W-088: the repair of a group that loses a smart quote to a quoted attribute shape (`AttributeQuotes`).
  *
@@ -55,11 +57,26 @@ trait PassesAttributeQuotes
     {
         $this->w->quotesTried = true;
         $texts = (new AttributeQuotes())->texts($group);
-        if ($texts === [] || !$this->roomForRetry()) {
+
+        return $texts !== [] && $this->keepsForm($group, $lead, function () use ($texts): void {
+            $this->escapeQuotes($texts);
+        });
+    }
+
+    /**
+     * Makes `$change` and keeps the form where the group reads back.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $lead
+     * @param \Closure(): void $change
+     */
+    private function keepsForm(array $group, bool $lead, Closure $change): bool
+    {
+        if (!$this->roomForRetry()) {
             return false;
         }
         $saved = $this->save();
-        $this->escapeQuotes($texts);
+        $change();
         $this->rewrite($group);
         if ($this->w->exhausted() || !$this->stageBReadsBack($group, $lead)) {
             $this->restore($saved);

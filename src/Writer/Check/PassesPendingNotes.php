@@ -35,8 +35,7 @@ trait PassesPendingNotes
 
     /**
      * For a group whose every other form lost a node: every bracket of the text around the `^[` is escaped too, but no
-     * note opener; then the closers behind it only, as a bare bracket keeps the note open past a link; then no bracket or
-     * caret (C2-W-088).
+     * note opener; then the closers behind it only, as a bare bracket keeps the note open past a link.
      *
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
@@ -50,11 +49,29 @@ trait PassesPendingNotes
                 $this->escapeAroundNotes($group, $leaves, $brackets);
             });
         }
-        // The pairs keep their own caret bare here too.
-        $this->spellNotes($document, $group, $first, $leaves, function () use ($group, $leaves): void {
+    }
+
+    /**
+     * C2-W-088: the group without an escape before its brackets and carets, also at the start of a pair. Kept where it
+     * reads back. It comes before the plain fallback, which would escape every mark of these texts.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $lead
+     */
+    private function keepBareCarets(array $group, bool $lead): bool
+    {
+        $leaves = $this->pendingNoteTexts($group, true);
+        if ($leaves === []) {
+            return false;
+        }
+        $carets = $this->w->caseEightLinks;
+        $kept = $this->keepsForm($group, $lead, function () use ($group, $leaves): void {
             $this->w->caseEightLinks = $this->caretPairs($group);
             $this->escapeAroundNotes($group, $leaves, '');
         });
+        $this->w->caseEightLinks = $carets;
+
+        return $kept;
     }
 
     /**
