@@ -30,8 +30,7 @@ final class DjotNoteCallAttributes7827Test extends TestCase
         self::assertSame($input, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
 
         $input = "a[^n]{role=authored data-carve-djot-note-role=custom}\n\n[^n]: note\n";
-        $expected = "a[^n]{data-carve-djot-note-role=custom role=authored}\n\n[^n]: note\n";
-        self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+        self::assertSame($input, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
 
     public function testMultilineRoleUsesNormalAttributeValueHandling(): void

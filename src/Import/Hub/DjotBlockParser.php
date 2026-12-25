@@ -731,11 +731,6 @@ final class DjotBlockParser extends BlockParser
     private array $groupFrames = [];
 
     /**
-     * @var array<int, true> The source lines of the blanks that belong to a note.
-     */
-    private array $noteBlanks = [];
-
-    /**
      * @var array<string, array{int, int}> The line and column of each dropped group that set an attribute, by position.
      */
     private array $droppedGroups = [];

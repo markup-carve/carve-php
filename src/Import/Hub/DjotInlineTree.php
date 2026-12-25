@@ -302,7 +302,9 @@ final class DjotInlineTree
     {
         $attributes = $match->group->attributes ?? [];
         if ($attributes === []) {
-            $top->wordFloor = strlen($top->text);
+            if ($match->end === $match->start + 1) {
+                $top->wordFloor = strlen($top->text);
+            }
 
             return;
         }
