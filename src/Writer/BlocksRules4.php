@@ -6,13 +6,10 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
-use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
-use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
-use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Tables;
@@ -415,8 +412,8 @@ trait BlocksRules4
     }
 
     /**
-     * C2-W-159: `{$`, the name, the attributes as the parts of one block, `}: ` and the value on one line. A line break
-     * of a supplied value is written as one space and reported.
+     * C2-W-159: `{$`, the name, the attributes as the parts of one block, `}: ` and the value on one line, whose line
+     * breaks `SnippetLines` replaced.
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
@@ -429,51 +426,19 @@ trait BlocksRules4
         $read = $this->w->read;
         $block = BraceBlock::of($node);
         $marker = Position::SNIPPET_OPEN . ($read->name($node) ?? '') . ($block === '' ? '' : ' ' . substr($block, 1, -1)) . '}: ';
-        $children = $read->childList($node);
-        $broken = false;
-        // C2-W-159: a hard break at the end is a backslash at the end of the line, so it needs no space. A line comment
-        // would take the backslash as its content.
-        $commented = array_filter(
-            $children,
-            static fn (AstNode $child): bool => $child instanceof Comment && $read->form($child) === 'line',
-        );
-        $last = $commented === [] && end($children) instanceof HardBreak ? array_slice($children, -1) : [];
-        $spaced = $this->spacedBreaks(array_slice($children, 0, count($children) - count($last)), $broken);
-        $node = $read->withChildren($node, [...$spaced, ...$last]);
-        if ($broken) {
-            $this->w->lose($path, 'snippet_definition', null);
-        }
         $node = $read->without($node, 'attrs', 'lang', 'dir');
-        $this->textLeaf($node, $path, $prefix, $marker, '');
-    }
+        if ($this->onlyBlankText($read->leafChildren($node))) {
+            $this->w->lose($path, 'snippet_definition', null);
+            $this->w->emit($prefix, rtrim($marker));
 
-    /**
-     * The inline nodes with every line break, in any slot, as one space.
-     *
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
-     * @param bool $broken Set when a break was replaced.
-     *
-     * @return array<\MarkupCarve\Carve\Ast\Node>
-     */
-    private function spacedBreaks(array $nodes, bool &$broken): array
-    {
-        $read = $this->w->read;
-        foreach ($nodes as $at => $node) {
-            if (($node instanceof SoftBreak || $node instanceof HardBreak)) {
-                $nodes[$at] = $read->text(' ');
-                $broken = true;
-
-                continue;
-            }
-            foreach ($read->nodeLists($node) as $key => $value) {
-                if ($value !== []) {
-                    $node = $read->with($node, [$key => $this->spacedBreaks($value, $broken)]);
-                }
-            }
-            $nodes[$at] = $node;
+            return;
         }
-
-        return $nodes;
+        $value = $this->textLeaf($node, $path, $prefix, $marker, '');
+        if ($value !== null && trim($value, " \t") === '') {
+            // C2-B-236: a marker with no value is text.
+            $this->w->lose($path, 'snippet_definition', null);
+            $this->w->lines[] = rtrim((string)array_pop($this->w->lines), " \t");
+        }
     }
 
     /**
