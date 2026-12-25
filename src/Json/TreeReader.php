@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Json;
 use JsonException;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
-use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Writer\HeapPages;
 use ReflectionFunction;
@@ -56,12 +55,11 @@ final class TreeReader
     private const TABLE_CELL_TYPE = ['table_cell' => true];
 
     /**
-     * C2-A-171: three JSON levels per tree level at most (object, slot list, a wrapper such as `caption`), for the document and
-     * every file of the longest include chain.
+     * C2-A-171: the JSON levels a reader takes.
      *
      * @var int
      */
-    public const JSON_DEPTH = 3 * (Tables::BLOCK_DEPTH + Tables::INLINE_DEPTH + 8) * (Tables::INCLUDE_DEPTH + 1);
+    public const JSON_DEPTH = DeepJson::TREE_DEPTH;
 
     /**
      * C2-B-190: the containers that count one level each.
@@ -127,10 +125,11 @@ final class TreeReader
     /**
      * @param string $json
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Json\TreeDepth|null $expanded
      */
-    public static function read(string $json, array $options = []): Node
+    public static function read(string $json, array $options = [], ?TreeDepth $expanded = null): Node
     {
-        $root = self::check($json, $options);
+        $root = self::check($json, $options, $expanded);
         $node = TreeDecoder::consume($root);
         $node->layout['jsonByteLength'] = strlen($json);
 
@@ -365,7 +364,7 @@ final class TreeReader
      */
     private function documentViaJson(array &$tree, array $options): Document
     {
-        $json = json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $json = json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR, DeepJson::DEPTH);
         $tree = [];
 
         return self::document($json, $options);
@@ -422,7 +421,7 @@ final class TreeReader
     public static function check(string $json, array $options = [], ?TreeDepth $expanded = null): stdClass
     {
         try {
-            $value = json_decode($json, false, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
+            $value = DeepJson::decode($json, depth: self::JSON_DEPTH);
         } catch (JsonException $e) {
             throw new CarveTreeError(
                 '',
@@ -456,7 +455,7 @@ final class TreeReader
                 $plain = false;
             }
         });
-        $json = $plain ? json_encode($encoded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : false;
+        $json = $plain ? json_encode($encoded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, DeepJson::DEPTH) : false;
         unset($encoded);
         self::check($json === false ? TreeEncoder::json($tree, null) : $json, $options, $before === null ? null : new TreeDepth($before));
     }

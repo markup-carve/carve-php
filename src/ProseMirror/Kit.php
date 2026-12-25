@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Json\DeepJson;
 use stdClass;
 
 /**
@@ -203,7 +204,9 @@ final class Kit
             if ($value !== null) {
                 $keyValues[] = [
                     $name,
-                    is_string($value) ? $value : json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                    is_string($value)
+                        ? $value
+                        : json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR, DeepJson::DEPTH),
                 ];
             }
         }
@@ -486,7 +489,7 @@ final class Kit
      */
     public static function decode(string $json): mixed
     {
-        return self::arrays(json_decode($json, false, 512, JSON_THROW_ON_ERROR));
+        return self::arrays(DeepJson::decode($json));
     }
 
     /**
@@ -497,7 +500,7 @@ final class Kit
      */
     public static function encode(array $value, int $flags = 0): string
     {
-        return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR | $flags);
+        return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR | $flags, DeepJson::DEPTH);
     }
 
     private static function arrays(mixed $value): mixed

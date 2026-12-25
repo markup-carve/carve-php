@@ -173,7 +173,7 @@ final class Expander
             $resolver = $this->options->includeResolver;
             $answer = $resolver === null
                 ? ['error' => 'unreadable']
-                : ($this->replay?->answer(serialize($request)) ?? $resolver($request));
+                : ($this->replay?->answer($request) ?? $resolver($request));
         } catch (Throwable) {
             return ['error' => 'include-unreadable'];
         }

@@ -115,7 +115,11 @@ final class TreeDepth
      */
     private array $ancestry = [0];
 
-    public function __construct(private readonly Document|Node|null $view = null)
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document|\MarkupCarve\Carve\Node|null $view The view the tree was made from.
+     * @param bool $ownView The tree is a view of the engine or a part of one, so snippet copies nest as deep as they do.
+     */
+    public function __construct(private readonly Document|Node|null $view = null, private readonly bool $ownView = false)
     {
     }
 
@@ -124,6 +128,9 @@ final class TreeDepth
      */
     public function admits(int $level, stdClass $node): bool
     {
+        if ($this->ownView) {
+            return true;
+        }
         if ($this->view === null) {
             return $level <= Tables::INLINE_DEPTH;
         }
@@ -144,7 +151,7 @@ final class TreeDepth
     public function admitsExtension(int $qualified, int $unqualified, stdClass $node): bool
     {
         $level = $unqualified ?: $qualified;
-        if ($level <= self::EXTENSIONS) {
+        if ($level <= self::EXTENSIONS || $this->ownView) {
             return true;
         }
         if ($this->view === null) {
@@ -191,7 +198,7 @@ final class TreeDepth
         $json = $view instanceof Document
             ? TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($view))
             : TreeEncoder::json($view, null);
-        $root = json_decode($json, false, TreeReader::JSON_DEPTH, JSON_THROW_ON_ERROR);
+        $root = DeepJson::decode($json);
         assert($root instanceof stdClass);
 
         return $root;

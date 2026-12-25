@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ReversiblePatch;
 
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Merge\Absent;
 use MarkupCarve\Carve\Merge\JsonValue;
 use stdClass;
@@ -42,7 +43,7 @@ final class SummaryValues
      */
     public function signature(stdClass|array|string|float|int|bool|null $value): string
     {
-        return (string)json_encode($value, self::FLAGS);
+        return (string)json_encode($value, self::FLAGS, DeepJson::DEPTH);
     }
 
     public function pointer(string $key): string

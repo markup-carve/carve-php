@@ -28,6 +28,7 @@ use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\HeadingShift;
+use MarkupCarve\Carve\Html\LossPlaces;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Inline\InlineContext;
@@ -163,7 +164,8 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
      * @param bool $parseEntries Whether the caller reads the parse channel.
-     * @param \MarkupCarve\Carve\EngineReplay|null $replay
+     * @param \MarkupCarve\Carve\EngineReplay|null $replay The readonly render of `Carve` refused this input.
+     * @param bool $located Whether the caller reads where a loss is, not only that there is one.
      *
      * @return \MarkupCarve\Carve\RenderResult
      */
@@ -173,8 +175,30 @@ trait ParseOperations
         ?PhpRender $host = null,
         bool $parseEntries = true,
         ?EngineReplay $replay = null,
+        bool $located = true,
     ): RenderResult {
-        return self::renderDetailed($input, [], $options, $host, parseEntries: $parseEntries, replay: $replay);
+        if (!is_string($input) || $replay !== null || !$located) {
+            return self::renderDetailed($input, [], $options, $host, parseEntries: $parseEntries, replay: $replay);
+        }
+        $opts = self::renderOptions($options, $host);
+        $places = new LossPlaces($opts);
+        $result = self::renderDetailedWith($input, self::registeredTransforms($opts->extensions), $opts, parseEntries: $parseEntries);
+
+        return $places->of($result, $input, $parseEntries, static fn (): EngineOptions => self::renderOptions($options, $host));
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host
+     */
+    private static function renderOptions(TypedOptions|array $options, ?PhpRender $host): EngineOptions
+    {
+        $opts = $options instanceof TypedOptions
+            ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
+            : EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
+        $host?->apply($opts);
+
+        return $opts;
     }
 
     /**
@@ -186,22 +210,7 @@ trait ParseOperations
      */
     public static function renderView(Node|array|string $input, TypedOptions|array $options = [], ?PhpRender $host = null): Node
     {
-        $opts = $options instanceof TypedOptions
-            ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
-            : EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
-        $host?->apply($opts);
-
-        return self::renderViewWith($input, $opts);
-    }
-
-    /**
-     * Builds the transient render view inside the render typography context.
-     *
-     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
-     * @param \MarkupCarve\Carve\EngineOptions $opts
-     */
-    private static function renderViewWith(Node|array|string $input, EngineOptions $opts): Node
-    {
+        $opts = self::renderOptions($options, $host);
         if (is_string($input)) {
             self::checkRenderInput($input, $opts);
             [$doc] = self::parsed($input, $opts, true, true);
@@ -282,10 +291,7 @@ trait ParseOperations
         bool $parseEntries = true,
         ?EngineReplay $replay = null,
     ): RenderResult {
-        $opts = $options instanceof TypedOptions
-            ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
-            : EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
-        $host?->apply($opts);
+        $opts = self::renderOptions($options, $host);
         $opts->replay = $replay;
         if ($withRegistered) {
             $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];
