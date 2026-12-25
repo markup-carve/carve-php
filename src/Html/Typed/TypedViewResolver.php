@@ -260,6 +260,7 @@ final class TypedViewResolver
             $this->headings[$block] = $found;
         }
         $this->numberNotes($view);
+        $this->resolution->notes = $this->notes;
         $ranges = $this->ranges($view);
         $this->headingIds($ranges);
         $this->captions($ranges);
@@ -781,7 +782,7 @@ final class TypedViewResolver
     {
         $definition = $this->scopeOf($node)->link($key);
         if ($definition !== null) {
-            $this->results[$node] = new TypedReference($definition->href, $definition->tooltip);
+            $this->results[$node] = new TypedReference($definition->href, $definition->tooltip, $definition);
 
             return;
         }

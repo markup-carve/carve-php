@@ -199,7 +199,8 @@ final class TypedHtmlRenderer
      * @param bool $lossless Losses are reported, so each one must name its node.
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a source render.
      * @param bool $snippets False when the parse saw no snippet definition or use.
-     * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The results of a changed view.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The results or the definitions of a view
+     *   resolved again.
      * @param \MarkupCarve\Carve\Ast\Node\Document|null $targets The tree `$doc` is a fragment of.
      * @param \MarkupCarve\Carve\Html\Typed\TypedCopyCarriers|null $copyCarriers The roundtrip carriers of the copies an
      *   expanded view holds.
@@ -217,9 +218,8 @@ final class TypedHtmlRenderer
         if (!$this->supports()) {
             return null;
         }
-        $resolution ??= new TypedResolution();
-        if ($this->used || $resolution->changed()) {
-            $this->resolution = $resolution;
+        if ($this->used || $resolution !== null) {
+            $this->resolution = $resolution ?? new TypedResolution();
             $this->start();
         }
         $this->inline->extensionRenderer?->view->declare($doc);
