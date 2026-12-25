@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
-use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
@@ -30,8 +28,6 @@ use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
  * C2-W-059, C2-B-135: in a line of a line block `%%` is text, so a line comment has no spelling there and leaves the tree
  * before the write. Only the comments that end a line with other content in a container stay, which `BlocksRules5` keeps as
  * lazy lines (C2-B-024).
- *
- * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -58,11 +54,6 @@ final class LineBlockComments
         return $this->found;
     }
 
-    public static function isLineComment(mixed $node): bool
-    {
-        return $node instanceof Comment && $node->form === CommentForm::Line;
-    }
-
     private function blocks(Node $node, string $path, bool $inContainer): void
     {
         // A line without the prefix of such a container is not its line.
@@ -76,15 +67,13 @@ final class LineBlockComments
                 continue;
             }
             foreach ($nodes as $at => $child) {
-                if ($child instanceof Node) {
-                    $this->blocks($child, $path . '/' . $field . '/' . $at, $inContainer);
-                }
+                $this->blocks($child, $path . '/' . $field . '/' . $at, $inContainer);
             }
         }
     }
 
     /**
-     * @param array<DecodedValue> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param bool $lazy Whether the comments at the end of the list stay as lazy lines.
      *
@@ -96,14 +85,14 @@ final class LineBlockComments
         $stays = false;
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
-            if (self::isLineComment($node)) {
+            if ($this->read->isLineComment($node)) {
                 $stays = $stays || $at >= $end;
                 if ($at < $end) {
                     $this->found[$below] = $this->loss($below);
                 }
             } elseif ($stays && $this->isBlank($node)) {
                 $this->found[$below] = null;
-            } elseif ($node instanceof Node) {
+            } else {
                 $isLast = $lazy && $at >= $end - 1 && $this->isUnmarked($node);
                 foreach ($this->writtenLists($node) as $field => $inner) {
                     $stays = $this->inlines($inner, $below . '/' . $field, $isLast) || $stays;
@@ -126,16 +115,13 @@ final class LineBlockComments
      * Whether nothing is left to write of `$node` without its comments: a mark without content (C2-W-116), or an unmarked
      * node of such.
      */
-    private function isNothing(mixed $node): bool
+    private function isNothing(Node $node): bool
     {
-        if (self::isLineComment($node) || $node instanceof Text) {
+        if ($this->read->isLineComment($node) || $node instanceof Text) {
             return !$node instanceof Text || ($node->value === '' && $this->isBlank($node));
         }
-        if (!$node instanceof Node) {
-            return false;
-        }
         $isUnmarked = $this->isUnmarked($node);
-        $isLeft = fn (mixed $child): bool => $isUnmarked ? !$this->isNothing($child) : !self::isLineComment($child);
+        $isLeft = fn (Node $child): bool => $isUnmarked ? !$this->isNothing($child) : !$this->read->isLineComment($child);
         foreach ($this->writtenLists($node) as $nodes) {
             if (array_filter($nodes, $isLeft) !== []) {
                 return false;
@@ -155,13 +141,13 @@ final class LineBlockComments
     /**
      * Empty texts are no loss of their own where the line holds nothing else but comments.
      *
-     * @param array<DecodedValue> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      */
     private function emptyTexts(array $nodes, string $path): void
     {
-        $texts = array_filter($nodes, fn (mixed $node): bool => $this->isBlank($node) && $node instanceof Text && $node->value === '');
-        $comments = array_filter($nodes, self::isLineComment(...));
+        $texts = array_filter($nodes, fn (Node $node): bool => $this->isBlank($node) && $node instanceof Text && $node->value === '');
+        $comments = array_filter($nodes, $this->read->isLineComment(...));
         if ($comments !== [] && count($texts) + count($comments) === count($nodes)) {
             foreach (array_keys($texts) as $at) {
                 $this->found[$path . '/' . $at] = null;
@@ -172,7 +158,7 @@ final class LineBlockComments
     /**
      * The lists of `$node` that are written where it stands, by field.
      *
-     * @return array<string, array<DecodedValue>>
+     * @return array<string, array<\MarkupCarve\Carve\Ast\Node>>
      */
     private function writtenLists(Node $node): array
     {
@@ -182,7 +168,12 @@ final class LineBlockComments
         if ($node instanceof Table || $node instanceof CitationGroup || ($extends && $node->source !== null)) {
             return [];
         }
-        $lists = array_filter($this->read->fieldValues($node), is_array(...));
+        $lists = [];
+        foreach ($this->read->fieldValues($node) as $field => $value) {
+            if (is_array($value)) {
+                $lists[$field] = array_filter($value, static fn ($child): bool => $child instanceof Node);
+            }
+        }
         unset($lists['extensions'], $lists['metadata'], $lists['longDescription'], $lists['short'], $lists['slots']);
         // An extension without a source is written as its fallback.
         if ($node instanceof IncludeNode || isset($lists['fallback'])) {
@@ -195,7 +186,7 @@ final class LineBlockComments
     /**
      * Where the comments, the blanks and the nodes without a source that end `$nodes` start.
      *
-     * @param array<DecodedValue> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      */
     private function contentEnd(array $nodes): int
     {
@@ -210,7 +201,7 @@ final class LineBlockComments
     /**
      * Whether `$node` is a text of blanks alone, which the end of a line drops (C2-W-151).
      */
-    private function isBlank(mixed $node): bool
+    private function isBlank(Node $node): bool
     {
         return $node instanceof Text && trim($node->value, " \t") === ''
             && !$this->read->hasAny($node, [...UnhostedFields::TEXT_FIELDS, 'data', 'metadata']);

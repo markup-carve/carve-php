@@ -125,7 +125,7 @@ final class LineBlockLosses
         $breaks = false;
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
-            if (LineBlockComments::isLineComment($node)) {
+            if ($this->read->isLineComment($node)) {
                 // It stands on a line of its own.
                 continue;
             }

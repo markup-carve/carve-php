@@ -74,7 +74,7 @@ final class SuppliedScan
 
             return;
         }
-        $this->mayOmit = $this->mayOmit || ($this->inLine && LineBlockComments::isLineComment($node))
+        $this->mayOmit = $this->mayOmit || ($this->inLine && $this->read->isLineComment($node))
             || ($node instanceof InlineExtension || $node instanceof BlockExtension
             ? $node->source === null : $node instanceof SmallCaps || isset($node->children) && $node->children === []);
         $this->hasUnhosted = $this->hasUnhosted || isset($node->data) || isset($node->metadata)
