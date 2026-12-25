@@ -158,7 +158,8 @@ final readonly class RowBackticks
             $inCell = [];
             foreach (array_reverse($runs, true) as $index => $run) {
                 if ($run->text !== null) {
-                    [$before, $all] = $opened[$at][$index];
+                    // A single backtick closes in either spelling, so only what it opens counts.
+                    [$before, $all] = count($run->offsets) === 1 ? [[], []] : $opened[$at][$index];
                     $id = spl_object_id($run->text);
                     $escapes[$id] ??= array_fill_keys($this->w->escapesOf($run->text), true);
                     $held = array_values(array_filter($run->offsets, static fn (int $offset): bool => isset($escapes[$id][$offset])));

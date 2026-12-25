@@ -244,6 +244,21 @@ final class PlainFallbackBlocks8757Test extends TestCase
             '| hi! | [a](u`) | \\`` <\\---- |',
             '| hi! | [a](u`) | \\`` \\<\\---- |',
         ];
+
+        yield 'a single backtick closes in either spelling' => [
+            implode("\n", [
+                '| hi! [\\`][a] \\`\\` <\\---- | ``x`y`` [\\`][a] | [a](u`) |',
+                '| hi! a \\_a | \\``` [a](u`) <-\\- hi! | [a][] \\` *a hi! |',
+                '',
+                '[a]: /u',
+            ]),
+            implode("\n", [
+                '| hi\\! [\\`][a] \\`\\` \\<\\---- | ``x`y`` [\\`][a] | [a](u`) |',
+                '| hi! a _a | ``` [a](u`) \\<-\\- hi! \\| [a][] ` *a hi! |',
+                '',
+                '[a]: /u',
+            ]),
+        ];
     }
 
     #[DataProvider('provideFixedBackticks')]
