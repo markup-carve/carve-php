@@ -96,6 +96,14 @@ final class ExportNoteLabels8808Test extends TestCase
                 "a[^1] {{ \$s }}\n\n{{ define }}\n\n[^1]: note A\n",
                 "a[^1] x[^1-2]\n\n[^1-2]: note B\n[^1]: note A\n",
             ],
+            'an include in a used note' => [
+                "a[^1]\n\n[^1]: note A\n\n    {{ b }}\n",
+                "a[^1]\n\n[^1]: note A\n\n    b[^1-2]\n[^1-2]: note B\n",
+            ],
+            'an include in an unused note' => [
+                "a\n\n[^1]: note A\n\n    {{ b }}\n\n[^z]: last\n\n{{ b }}\n",
+                "a\n\nb[^1]\n\n[^1-2]: note A\n\n    b[^1-3]\n[^1-3]: note B\n[^z]: last\n[^1]: note B\n",
+            ],
             'an unused note beside a snippet of the parent' => [
                 "{\$s}: x[^n]\n\n{{ child }}\n\n[^n]: of the document\n",
                 "x[^n]\n\n[^n-2]: own\n[^n]: of the document\n",
@@ -124,13 +132,16 @@ final class ExportNoteLabels8808Test extends TestCase
 
         self::assertSame("a[1]\n\nb[1-2]\n\n[^1]: note A\n[^1-2]: note B\n", Carve::writeTo('plain', $tree));
         self::assertStringContainsString('[^1-2]', Carve::writeTo('ansi', $tree));
+        $tree = self::tree("a[^1]\n\n[^1]: note A\n\n    {{ b }}\n");
+        self::assertSame("a[1]\n\n[^1]: note A\n\nb[1-2]\n[^1-2]: note B\n", Carve::writeTo('plain', $tree));
         self::assertSame("p[^1]\n\nb[1]\n\n[^1]: note B\n", Carve::writeTo('plain', self::tree("p[^1]\n\n{{ b }}\n")));
     }
 
     private static function tree(string $source): Document
     {
-        $resolver = static fn (IncludeRequest $request): IncludeResponse
-            => new IncludeResponse(text: self::FILES[$request->path], id: $request->path);
+        $resolver = static function (IncludeRequest $request): IncludeResponse {
+            return new IncludeResponse(text: self::FILES[$request->path], id: $request->path);
+        };
 
         return Carve::parse($source, new Options(includes: new Includes($resolver), extensions: [ListTable::bundle()]));
     }

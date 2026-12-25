@@ -118,13 +118,16 @@ final class TypedNoteLabels
             $order[spl_object_id($definition)] = $definition;
         }
         $this->referenced = array_fill_keys(array_keys($order), true);
-        // The reference in a note that nothing uses reaches its note too, but uses none.
-        foreach ($this->definitions as $definition) {
-            $id = spl_object_id($definition);
-            $order[$id] ??= $definition;
-            $this->queue($definition, $this->files[$id]);
+        // The references in a note that nothing uses reach their notes too, but use none. An include in it adds definitions.
+        for ($at = 0; isset($this->definitions[$at]); $at++) {
+            $definition = $this->definitions[$at];
+            $this->queue($definition, $this->files[spl_object_id($definition)]);
+            $this->walkQueue();
         }
-        $this->walkQueue();
+        $this->definitions = $this->inDocumentOrder();
+        foreach ($this->definitions as $definition) {
+            $order[spl_object_id($definition)] ??= $definition;
+        }
         $this->label($order);
     }
 
@@ -208,6 +211,30 @@ final class TypedNoteLabels
             [$note, $file] = $this->queue[$this->queueAt++];
             $this->walk($this->written($note), $file);
         }
+    }
+
+    /**
+     * The definitions as they stand in the document; the walk meets those inside a note after the body.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node\Footnote>
+     */
+    private function inDocumentOrder(): array
+    {
+        $found = [];
+        $pending = array_reverse($this->doc->children);
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            if (!$node instanceof Node || $node instanceof InlineContent) {
+                continue;
+            }
+            if ($node instanceof Footnote && isset($this->files[spl_object_id($node)])) {
+                $found[] = $node;
+            }
+            $below = $node instanceof IncludeNode && $node->children !== null ? $node->children : $this->written($node);
+            array_push($pending, ...array_reverse($below));
+        }
+
+        return $found;
     }
 
     /**
