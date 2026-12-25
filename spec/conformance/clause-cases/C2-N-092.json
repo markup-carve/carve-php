@@ -1,0 +1,105 @@
+{
+ "$schema": "../schema.json",
+ "kind": "clause-cases",
+ "cases": [
+  {
+  "id": "CC-2371",
+  "clauses": [
+   "C2-N-092",
+   "C2-H-088"
+  ],
+  "why": "C2-N-092: A footnote reference in a copy is an ordinary reference to its note, so each rendered copy gives its own reference mark and backlink (C2-H-089).",
+  "summary": "each copy of a footnote reference gets its own mark and backlink",
+  "kind": "render",
+  "input": "{$s}: [^n]\n\n{{ $s }} and {{ $s }}.\n\n[^n]: Note\n",
+  "options": {},
+  "expected": {
+   "html": "<p><a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a> and <a id=\"fnref1-2\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a>.</p>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>Note<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference 1\">↩<sup>1</sup></a> <a href=\"#fnref1-2\" role=\"doc-backlink\" aria-label=\"Back to reference 2\">↩<sup>2</sup></a></p>\n    </li>\n  </ol>\n</section>"
+  },
+  "from": []
+ },
+  {
+  "id": "CC-2374",
+  "clauses": [
+   "C2-N-092",
+   "C2-N-054"
+  ],
+  "why": "C2-N-092: A link, an image and a footnote reference in a copy resolve against the definitions of the file that holds the snippet definition",
+  "summary": "a link in a snippet from an included file resolves against that file",
+  "kind": "render",
+  "input": "{{ part.crv }}\n\n{{ $v }}\n\n[r]: /parent\n",
+  "options": {},
+  "files": {
+   "part.crv": {
+    "text": "{$v}: [x][r]\n\n[r]: /child\n"
+   }
+  },
+  "expected": {
+   "html": "<p><a href=\"/child\">x</a></p>"
+  },
+  "from": []
+ },
+  {
+  "id": "CC-8971",
+  "clauses": [
+   "C2-N-092",
+   "C2-N-054",
+   "C2-X-082"
+  ],
+  "why": "C2-N-092: A link, an image and a footnote reference in a copy resolve against the definitions of the file that holds the snippet definition",
+  "summary": "a wiki link copied into the caption of a claimed fence reads no definition of an unrelated included file (carve-rs#6255)",
+  "kind": "render",
+  "input": "{$s}: :wiki[P|HTML]\n\n{{ b.crv }}\n\n```mermaid\ngraph\n```\n^ Cap {{ $s }}\n\n```mermaid\ngraph\n```\n^ Cap :wiki[P|HTML]\n",
+  "options": {
+   "extensions": [
+    "carve.fencedRender.mermaid",
+    "carve.wiki"
+   ],
+   "renderers": {
+    "carve.fencedRender.mermaid": "standard",
+    "carve.wiki": "standard"
+   }
+  },
+  "files": {
+   "b.crv": {
+    "text": "*[HTML]: Other\n"
+   }
+  },
+  "expected": {
+   "html": "<figure>\n  <pre class=\"mermaid\" role=\"img\" aria-label=\"mermaid\">graph</pre>\n  <figcaption>Cap <span class=\"ext-wiki\">P|HTML</span></figcaption>\n</figure>\n<figure>\n  <pre class=\"mermaid\" role=\"img\" aria-label=\"mermaid\">graph</pre>\n  <figcaption>Cap <span class=\"ext-wiki\">P|HTML</span></figcaption>\n</figure>"
+  },
+  "from": []
+ },
+  {
+  "id": "CC-9044",
+  "clauses": [
+   "C2-N-092",
+   "C2-N-055",
+   "C2-X-022"
+  ],
+  "why": "C2-N-092: A link, an image and a footnote reference in a copy resolve against the definitions of the file that holds the snippet definition, as C2-N-053 and C2-N-054 say for included content; that origin is never written to a tree. C2-N-055: A footnote reference and an abbreviation look up their definition the same way: their own file first, then outward to the top-level document.",
+  "summary": "a wiki link copied from an included snippet into the caption of a claimed code block reads with the definitions of the included file (carve#8721)",
+  "kind": "render",
+  "input": "{{ child.crv }}\n\n```mermaid\ng\n```\n^ Cap {{ $s }}\n",
+  "files": {
+   "child.crv": {
+    "text": "{$s}: :wiki[P|[x][r] ABC]\n\n[r]: /child\n\n*[ABC]: Child\n\n```mermaid\ng\n```\n^ Cap :wiki[P|[x][r] ABC]\n"
+   }
+  },
+  "options": {
+   "extensions": [
+    "carve.fencedRender.mermaid",
+    "carve.wiki"
+   ],
+   "renderers": {
+    "carve.fencedRender.mermaid": "standard",
+    "carve.wiki": "standard"
+   }
+  },
+  "expected": {
+   "html": "<figure>\n  <pre class=\"mermaid\" role=\"img\" aria-label=\"mermaid\">g</pre>\n  <figcaption>Cap <span class=\"ext-wiki\">P|<a href=\"/child\">x</a> <abbr title=\"Child\">ABC</abbr></span></figcaption>\n</figure>\n<figure>\n  <pre class=\"mermaid\" role=\"img\" aria-label=\"mermaid\">g</pre>\n  <figcaption>Cap <span class=\"ext-wiki\">P|<a href=\"/child\">x</a> <abbr title=\"Child\">ABC</abbr></span></figcaption>\n</figure>"
+  },
+  "from": []
+ }
+ ]
+}

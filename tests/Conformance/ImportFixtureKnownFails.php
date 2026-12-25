@@ -189,7 +189,6 @@ final class ImportFixtureKnownFails
             'test-gfm-e83c50a799' => true,
             'test-gfm-e97103bfa0' => true,
             'test-gfm-ebb381e9fc' => true,
-            'test-gfm-edfd8d8f05' => true,
             'test-gfm-f84b587fc5' => true,
             'test-gfm-f9f1ad40ca' => true,
             'test-gfm-fa3fb96a29' => true,

@@ -63,19 +63,7 @@ final class ImportFixturesTest extends TestCase
      *
      * @var array<string, string>
      */
-    public const SUPERSEDED = [
-        'test-gfm-0233ab4105' => 'carve#8604: expects the joined backticks of a code span before a tag',
-        'test-gfm-3d9afcef27' => 'carve#8604: expects the joined backticks of a code span before a tag',
-        'test-gfm-5caf2d879f' => 'carve#8604: expects the joined backticks of a code span before a tag',
-        'test-gfm-662ab9bfd1' => 'carve#8604: expects the joined backticks of a code span before a tag',
-        'test-gfm-f004f76fa3' => 'carve#8604: expects the joined backticks of a code span before a tag',
-        'test-gfm-f42725d1b9' => 'carve#8604: expects the joined backticks of a code span before a tag',
-        'example-17' => 'carve#8724: expects a <br> of a table cell as a space',
-        'test-html-8484e8b355' => 'carve#8724: expects a <br> of a table cell as a space',
-        'test-html-a0453a2faf' => 'carve#8724: expects a <br> of a table cell as a space',
-        'test-html-e530b3a080' => 'carve#8724: expects a <br> of a table cell as a space',
-        'test-html-e84c849526-joined' => 'carve#8724: expects a <br> of a table cell as a space',
-    ];
+    public const SUPERSEDED = [];
 
     /**
      * Rows whose expected tree pins carve-js's document-level import provenance, which the import README leaves out of
@@ -90,26 +78,7 @@ final class ImportFixturesTest extends TestCase
      *
      * @var array<string, array<string, mixed>>
      */
-    public const CORRECTED = [
-        'test-commonmark-b60e13ef95' => [
-            'tree' => [
-                'astVersion' => '3.0',
-                'type' => 'document',
-                'children' => [
-                    [
-                        'type' => 'paragraph',
-                        'children' => [
-                            ['type' => 'text', 'value' => 'x '],
-                            ['type' => 'raw_inline', 'format' => 'html', 'value' => '<!--carve-hub-raw-0-->'],
-                        ],
-                    ],
-                    ['type' => 'raw_block', 'format' => 'html', 'value' => "<div>y</div>\n"],
-                ],
-            ],
-            'carve' => "x `<!--carve-hub-raw-0-->`{=html}\n\n```=html\n<div>y</div>\n```\n",
-            'losses' => [],
-        ],
-    ];
+    public const CORRECTED = [];
 
     /**
      * @return array<string, array{0: array<string, JsonValue>, 1: string}>
@@ -190,9 +159,6 @@ final class ImportFixturesTest extends TestCase
     private function mismatches(array $case, string $from): array
     {
         $expected = self::CORRECTED[$case['id']] ?? $case['expected'];
-        if (isset($expected['carve'])) {
-            $expected['carve'] = (new WriterLintSpellings())->corrected($case['id'], $expected['carve']);
-        }
         if (isset(self::PROVENANCE[$case['id']])) {
             unset($expected['tree']['extensions'], $expected['tree']['data']);
         }

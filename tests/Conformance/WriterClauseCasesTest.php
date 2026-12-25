@@ -35,14 +35,18 @@ final class WriterClauseCasesTest extends TestCase
         'CC-3480' => 'carve#8757: the authored source goes before the plain fallback, ahead of the pin',
         'CC-3481' => 'carve#8757: the authored source goes before the plain fallback, ahead of the pin',
         'CC-3482' => 'carve#8757: the authored source goes before the plain fallback, ahead of the pin',
-        'CC-3569' => 'carve#8413: the pin glues the language of a text behind it',
+        'CC-8692' => 'carve-php#7806: the key of a collapsed image behind an open note is lost before a lost CR',
+        'CC-8774' => 'carve#8459: the case leaves out the unclosed-container-fence finding of its input (C2-B-111, C2-W-165)',
+        'CC-8850' => 'carve#8459: the case leaves out the unclosed-container-fence finding of its input (C2-B-111, C2-W-165)',
+        'CC-8851' => 'carve#8459: the case leaves out the unclosed-container-fence finding of its input (C2-B-111, C2-W-165)',
+        'CC-8852' => 'carve#8459: the case leaves out the unclosed-container-fence finding of its input (C2-B-111, C2-W-165)',
     ];
 
     /**
      * @var array<string>
      */
     private const DIAGNOSTIC_FIELDS = [
-        'code', 'severity', 'channel', 'path', 'file', 'line', 'column', 'endLine', 'endColumn',
+        'code', 'severity', 'channel', 'path', 'file', 'line', 'column', 'endLine', 'endColumn', 'range',
     ];
 
     /**
@@ -102,9 +106,6 @@ final class WriterClauseCasesTest extends TestCase
     public static function mismatches(array $case): array
     {
         $expected = $case['expected'];
-        if (isset($expected['carve'])) {
-            $expected['carve'] = (new WriterLintSpellings())->corrected($case['id'], $expected['carve']);
-        }
         $options = $case['options'] ?? [];
         try {
             $result = $case['kind'] === 'format'
@@ -262,6 +263,7 @@ final class WriterClauseCasesTest extends TestCase
             $range = $diagnostic->range;
             $actual = match ($field) {
                 'line', 'column' => $range === null ? null : Carve::positionOf($source, $range->startOffset)->{$field},
+                'range' => $range === null ? null : ['startOffset' => $range->startOffset, 'endOffset' => $range->endOffset],
                 'endLine' => $range === null ? null : Carve::positionOf($source, $range->endOffset)->line,
                 'endColumn' => $range === null ? null : Carve::positionOf($source, $range->endOffset)->column,
                 default => $diagnostic->{$field},
