@@ -365,6 +365,13 @@ final class InlineRenderer
      */
     public function node(Node $node, int $depth = 0): string
     {
+        if ($this->profile !== null && $this->log->entersUse($node)) {
+            try {
+                return $this->node($node, $depth);
+            } finally {
+                $this->log->use = null;
+            }
+        }
         $previous = $this->log->currentNode;
         $this->log->currentNode = $node;
         try {
