@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\ImportTables;
 use SplObjectStorage;
+use WeakMap;
 
 /**
  * The state of one import: the option, the diagnostics record (C2-M-080) and what the first passes collect.
@@ -167,9 +168,9 @@ final class ImportContext
     /**
      * Earliest source token for each HTML root reported by this import.
      *
-     * @var array<int, int>
+     * @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, int>
      */
-    private array $htmlOwnerStarts = [];
+    private WeakMap $htmlOwnerStarts;
 
     /**
      * Whether a node holds a key `Breaks::strip()` removes again (`Breaks::SOURCE`, `Breaks::FALLBACK`).
@@ -189,6 +190,7 @@ final class ImportContext
     public function __construct(public readonly bool $rawHtml, public readonly array $labels, public CopyBudget $copyBudget)
     {
         $this->templates = new SplObjectStorage();
+        $this->htmlOwnerStarts = new WeakMap();
         $this->referenceAttrs = new ReferenceAttrs($this);
     }
 
@@ -293,9 +295,8 @@ final class ImportContext
         $start = $range['start'] ?? $node->sourceStart;
         $end = $range['end'] ?? $node->sourceEnd;
         if ($node->isElement('html') && $start >= 0) {
-            $id = spl_object_id($node);
-            $this->htmlOwnerStarts[$id] ??= min($start, $this->firstSourceStart($node, $node) ?? $start);
-            $start = $this->htmlOwnerStarts[$id];
+            $this->htmlOwnerStarts[$node] ??= min($start, $this->firstSourceStart($node, $node) ?? $start);
+            $start = $this->htmlOwnerStarts[$node];
         }
         if ($start < 0 && $node->isElement()) {
             $candidate = $this->firstSourceStart($node, $node);
