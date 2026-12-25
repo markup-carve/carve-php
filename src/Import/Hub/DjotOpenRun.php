@@ -23,6 +23,13 @@ final class DjotOpenRun
      */
     private bool $fresh = true;
 
+    /**
+     * @var array<int, int|null> The open containers: the column of a list item's marker, null for a quote.
+     */
+    private array $containers = [];
+
+    private int $column = 0;
+
     public function __construct(private readonly DjotListParser $lists)
     {
     }
@@ -41,33 +48,98 @@ final class DjotOpenRun
     public function read(string $line): void
     {
         $this->complete = false;
-        $text = ltrim($line, " \t");
-        $indent = strlen($line) - strlen($text);
-        if (trim($text) === '') {
+        $this->column = 0;
+        $matched = 0;
+        $open = count($this->containers);
+        $text = $this->indented($line);
+        while ($matched < $open && $this->continues($this->containers[$matched], $text)) {
+            $matched++;
+        }
+        $inside = $matched === $open;
+        if ($text === '') {
+            array_splice($this->containers, $matched);
             $this->state = null;
             $this->fresh = true;
 
             return;
         }
-        if ($this->state !== null && $indent > $this->indent) {
+        if ($inside && $this->state !== null && $this->column > $this->indent) {
             $this->feed($this->state, $text, 0);
 
             return;
         }
-        $fresh = $this->state === null && $this->fresh;
+        $lazy = $this->state === null && !$this->fresh;
         $this->state = null;
-        while (preg_match('/^>[ \t]+/', $text, $match) === 1 || $this->lists->parseListItemMarker($text) !== null) {
-            $rest = isset($match[0]) ? substr($text, strlen($match[0])) : ($this->lists->parseListItemMarker($text)['content'] ?? '');
-            $indent += strlen($text) - strlen($rest);
-            $text = $rest;
-            $fresh = $fresh || !isset($match[0]);
-            $match = [];
-        }
         $this->fresh = false;
-        if ($fresh && str_starts_with($text, '{')) {
-            $this->indent = $indent;
+        if ($inside && $lazy) {
+            return;
+        }
+        $opened = $this->opened($text);
+        if ($lazy && $opened === [] && !str_starts_with($text, '{')) {
+            return;
+        }
+        $this->containers = [...array_slice($this->containers, 0, $matched), ...$opened];
+        $this->fresh = $text === '';
+        if (str_starts_with($text, '{')) {
+            $this->indent = $this->column;
             $this->feed('scan', $text, 1);
         }
+    }
+
+    /**
+     * The text after the leading whitespace, whose width goes to the column.
+     */
+    private function indented(string $line): string
+    {
+        $text = ltrim($line, " \t");
+        $this->column += strlen($line) - strlen($text);
+
+        return trim($text) === '' ? '' : $text;
+    }
+
+    /**
+     * Whether the line continues a container; the marker of a quote is taken off the text.
+     */
+    private function continues(?int $item, string &$text): bool
+    {
+        if ($item !== null) {
+            return $text === '' || $this->column > $item;
+        }
+        if (preg_match('/^>(?=[ \t]|$)/', $text) !== 1) {
+            return false;
+        }
+        $this->column++;
+        $text = $this->indented(substr($text, 1));
+
+        return true;
+    }
+
+    /**
+     * The containers that open at the start of the text; their markers are taken off.
+     *
+     * @return array<int, int|null>
+     */
+    private function opened(string &$text): array
+    {
+        $opened = [];
+        while ($text !== '') {
+            $column = $this->column;
+            if ($this->continues(null, $text)) {
+                $opened[] = null;
+
+                continue;
+            }
+            $item = $this->lists->parseListItemMarker($text);
+            if ($item === null) {
+                break;
+            }
+            $content = $item['content'];
+            $this->column += strlen($text) - strlen($content);
+            $text = $this->indented($content);
+            $opened[] = $column;
+        }
+
+        return $opened;
     }
 
     private function feed(string $state, string $text, int $at): void

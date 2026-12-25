@@ -16,6 +16,7 @@ use Djot\Node\Inline\FootnoteRef;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
 use Djot\Node\Inline\RawInline;
+use Djot\Node\Inline\Span;
 use Djot\Node\Inline\Superscript;
 use Djot\Node\Node;
 use Djot\Renderer\HtmlRenderer;
@@ -529,13 +530,36 @@ final class DjotHtmlRenderer extends HtmlRenderer
     private function noteCallAttributes(FootnoteRef $node): string
     {
         $prefix = $this->sink?->djotNoteCarrier;
+        $authored = $node->getAttributes();
+        $written = $prefix === null ? [] : array_intersect_key($authored, ['href' => true, 'role' => true, 'data-footnote-ref' => true]);
+        $own = $this->renderableNoteAttributes($written);
+        $other = $this->renderableNoteAttributes(array_diff_key($authored, $written));
         $attributes = [];
-        foreach ($this->getRenderableAttributes($node, ['id']) as $name => $value) {
-            $written = in_array(strtolower($name), ['href', 'role', 'data-footnote-ref'], true);
-            $attributes[$written && $prefix !== null ? $prefix . '-' . strtolower($name) : $name] = $value;
+        foreach (array_keys($authored) as $name) {
+            if (isset($own[$name])) {
+                $attributes[$prefix . '-' . $name] = $own[$name];
+            } elseif (isset($other[$name])) {
+                $attributes[$name] = $other[$name];
+            }
         }
 
         return $this->renderAttributeArray($attributes);
+    }
+
+    /**
+     * @param array<string, string> $attributes
+     *
+     * @return array<string, string>
+     */
+    private function renderableNoteAttributes(array $attributes): array
+    {
+        if ($attributes === []) {
+            return [];
+        }
+        $holder = new Span();
+        $holder->setAttributes($attributes);
+
+        return $this->getRenderableAttributes($holder, ['id']);
     }
 
     /**

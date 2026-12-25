@@ -14,7 +14,7 @@ trait DjotInlineBrackets
     /**
      * @var array<string, array<int, \MarkupCarve\Carve\Import\Hub\DjotInlineOpener>> The openers no closer has reached, by kind.
      */
-    private array $openers = ['[' => [], '(' => []];
+    private array $openers = [];
 
     private bool $inDestination = false;
 
@@ -51,24 +51,21 @@ trait DjotInlineBrackets
      */
     private function dropOpeners(int $start, int $end): void
     {
-        foreach ($this->openers as $kind => $openers) {
-            if ($openers === []) {
-                continue;
-            }
-            $changed = false;
-            for ($at = count($openers) - 1; $at >= 0; $at--) {
-                $opener = $openers[$at];
+        foreach (array_keys($this->openers) as $kind) {
+            $last = count($this->openers[$kind]) - 1;
+            for ($at = $last; $at >= 0; $at--) {
+                $opener = $this->openers[$kind][$at];
                 if ($opener->start >= $start && $opener->end <= $end) {
-                    unset($openers[$at]);
-                    $changed = true;
+                    // A splice copies the whole stack.
+                    $at === $last-- ? array_pop($this->openers[$kind]) : array_splice($this->openers[$kind], $at, 1);
                 } elseif ($opener->labelEnd > $start && $opener->labelEnd <= $end) {
                     $opener->forget();
                 } else {
                     break;
                 }
             }
-            if ($changed) {
-                $this->openers[$kind] = array_values($openers);
+            if ($last < 0) {
+                unset($this->openers[$kind]);
             }
         }
     }
@@ -117,7 +114,7 @@ trait DjotInlineBrackets
             return $this->plain($at);
         }
         if ($next === '(') {
-            $this->openers['('] = [];
+            unset($this->openers['(']);
             $this->inDestination = true;
         }
         $this->event(DjotInlineEvent::Text, $at, $at);
@@ -141,7 +138,7 @@ trait DjotInlineBrackets
 
     private function closeParenthesis(int $at): int
     {
-        if ($this->openers['('] !== []) {
+        if ($this->lastOpener('(') !== null) {
             array_pop($this->openers['(']);
 
             return $this->plain($at);

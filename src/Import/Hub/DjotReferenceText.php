@@ -27,6 +27,11 @@ final class DjotReferenceText
     private WeakMap $texts;
 
     /**
+     * @var \WeakMap<\Djot\Node\Node, string> The alternative text of each image whose outer image is still open.
+     */
+    private WeakMap $innerAlts;
+
+    /**
      * @var \WeakMap<\Djot\Node\Block\Heading, string>
      */
     private WeakMap $headings;
@@ -34,12 +39,35 @@ final class DjotReferenceText
     public function __construct()
     {
         $this->texts = new WeakMap();
+        $this->innerAlts = new WeakMap();
         $this->headings = new WeakMap();
     }
 
     public function set(Node $node, string $text): void
     {
         $this->texts[$node] = $text;
+    }
+
+    /**
+     * The texts of an image inside an image, which only the outer one reads.
+     */
+    public function setInner(Image $image, string $text, string $alt): void
+    {
+        $this->texts[$image] = $text;
+        $this->innerAlts[$image] = $alt;
+    }
+
+    /**
+     * Drops the texts of the images in a closed label: nested labels would hold the same text once a level.
+     */
+    public function releaseImages(Node $label): void
+    {
+        foreach ($label->getChildren() as $child) {
+            if ($child instanceof Image) {
+                unset($this->texts[$child], $this->innerAlts[$child]);
+            }
+            $this->releaseImages($child);
+        }
     }
 
     public function keep(Heading $heading): void
@@ -61,7 +89,7 @@ final class DjotReferenceText
         $text = '';
         foreach ($node->getChildren() as $child) {
             $text .= match (true) {
-                $imageAlt && $child instanceof Image => $child->getAlt(),
+                $imageAlt && $child instanceof Image => $this->innerAlts[$child] ?? $child->getAlt(),
                 isset($this->texts[$child]) => $this->texts[$child],
                 $child instanceof ContentNodeInterface => $child->getContent(),
                 $child instanceof FootnoteRef => $imageAlt ? self::noteAlt($child->getLabel()) : $child->getLabel(),

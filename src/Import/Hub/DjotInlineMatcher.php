@@ -364,7 +364,7 @@ final class DjotInlineMatcher
         $em = $count % 3 === 0;
         $en = $count % 2 === 0;
         while ($count > 1) {
-            $width = $em || (!$en && $count >= 3) ? 3 : 2;
+            $width = $em || (!$en && $count >= 3 && $count !== 4) ? 3 : 2;
             $at = $this->event($width === 3 ? DjotInlineEvent::EmDash : DjotInlineEvent::EnDash, $at, $at + $width - 1);
             $count -= $width;
         }

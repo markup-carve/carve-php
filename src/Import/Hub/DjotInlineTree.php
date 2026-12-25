@@ -20,8 +20,12 @@ use Djot\Node\Inline\Symbol;
 use Djot\Node\Inline\Text;
 use Djot\Node\Node;
 use LogicException;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Import\ImportInputError;
+use MarkupCarve\Carve\Import\ImportInputReason;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\Scanner;
+use MarkupCarve\Carve\Option\ImportFormat;
 
 /**
  * Builds the library's nodes from the inline events of `DjotInlineMatcher`, as the djot.js handlers do.
@@ -221,6 +225,14 @@ final class DjotInlineTree
 
             return;
         }
+        // The label of an image ends as flat text.
+        if (!$top->inImage && count($this->frames) > Tables::INLINE_DEPTH) {
+            throw new ImportInputError(
+                ImportFormat::Djot,
+                ImportInputReason::TooDeep,
+                'The input exceeds the nesting limits of a tree (C2-A-171)',
+            );
+        }
         $this->flush($top);
         $this->frames[] = new DjotInlineFrame(
             $node,
@@ -233,7 +245,7 @@ final class DjotInlineTree
 
     private function close(DjotInlineMatch $match): void
     {
-        if ($match->event === DjotInlineEvent::PairClose && $match->delimiter?->container() === null) {
+        if ($match->delimiter === DjotDelimiter::SingleQuote || $match->delimiter === DjotDelimiter::DoubleQuote) {
             $this->addGlyph($match->delimiter === DjotDelimiter::SingleQuote ? "\u{2019}" : "\u{201D}", '');
 
             return;
@@ -265,20 +277,21 @@ final class DjotInlineTree
         $source = substr($this->text, $target->end + 1, $close->start - $target->end - 1);
         $label = substr($this->text, $frame->start, $target->start - 1 - $frame->start);
         $node = $link;
+        $isDestination = $target->event === DjotInlineEvent::DestinationOpen;
+        $text = $frame->isImage || ($source === '' && !$isDestination) ? $this->referenceText->of($link) : '';
         if ($frame->isImage) {
-            $node = new Image('', $this->referenceText->of($link, true));
-            $this->referenceText->set($node, $this->referenceText->of($link));
+            $node = $this->image($link, $text);
             $this->blockParser->holdImageChildren($node, $link->getChildren());
             $this->parser->moveAttributeIds($link, $this->top()->node);
         }
-        if ($target->event === DjotInlineEvent::DestinationOpen) {
+        if ($isDestination) {
             $destination = str_replace(["\r", "\n"], '', self::unescape($source));
             $node instanceof Image ? $node->setSource($destination) : $node->setDestination($destination);
             $this->add($node);
 
             return;
         }
-        $key = $source === '' ? $this->referenceText->of($link) : self::unescape($source);
+        $key = $source === '' ? $text : self::unescape($source);
         $key = DjotInlineParser::normalizeLabel($key);
         $node->setReferenceLabel($source === '' ? '' : $key);
         if ($source === '' && $node instanceof Link) {
@@ -287,6 +300,25 @@ final class DjotInlineTree
         $reference = new DjotInlineReference($node, $key, $frame->start - 1, $target->start - 1, $close->end + 1);
         $this->references[] = $reference;
         $this->add($node, reference: $reference);
+    }
+
+    /**
+     * The image of a closed label.
+     */
+    private function image(Link $label, string $text): Image
+    {
+        $alt = $this->referenceText->of($label, true);
+        $text = $text === $alt ? $alt : $text;
+        $this->referenceText->releaseImages($label);
+        if ($this->top()->inImage) {
+            $image = new Image();
+            $this->referenceText->setInner($image, $text, $alt);
+        } else {
+            $image = new Image('', $alt);
+            $this->referenceText->set($image, $text);
+        }
+
+        return $image;
     }
 
     /**

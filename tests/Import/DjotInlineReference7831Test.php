@@ -6,8 +6,9 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Import\Hub\DjotHtml;
+use MarkupCarve\Carve\Import\Hub\Sink;
 use MarkupCarve\Carve\Import\ImportInputError;
-use MarkupCarve\Carve\Import\ImportInputReason;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -45,6 +46,17 @@ final class DjotInlineReference7831Test extends TestCase
                 [],
             ],
             'hard break at the end of a term' => [": x\\\n\n  d\n", ":: x\n: d\n", []],
+            'attribute names of a note call by case' => [
+                "a[^1]{ROLE=q role=r}\n\n[^1]: n\n",
+                "a[^1]{role=r}\n\n[^1]: n\n",
+                [],
+            ],
+            'run of seven hyphens' => ["a-------b\n", "a—––b\n", []],
+            'marker below text in a quote' => [
+                "> x\n> - {.x}\ntext\n",
+                "> x\n> -\n> text\n",
+                ['import-whitespace-normalized'],
+            ],
             'space between comments' => ["# {% c %} {% d %}\n", "= {%%}\n", ['structure-unspellable']],
             'attributes of a note call that the render writes' => [
                 "a[^1]{.x role=q href=u}\n\n[^1]: n\n",
@@ -68,14 +80,39 @@ final class DjotInlineReference7831Test extends TestCase
         $this->assertSame($codes, array_map(static fn (Diagnostic $entry): string => $entry->code->value, $result->diagnostics));
     }
 
-    public function testNestingPastTheTreeLimitIsRefused(): void
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function deepSources(): array
+    {
+        return [
+            'quotes' => [str_repeat('> ', 300) . "x\n"],
+            'links' => [str_repeat('[x', 201) . 'y' . str_repeat('](u)', 201)],
+            'long labels' => [str_repeat('[x', 1800) . str_repeat('y', 42000) . str_repeat('][]', 1800)],
+        ];
+    }
+
+    #[DataProvider('deepSources')]
+    public function testNestingPastTheTreeLimitIsRefused(string $djot): void
     {
         try {
-            Carve::importDocument(str_repeat('> ', 300) . "x\n", ...Opts::import(['from' => 'djot']));
+            Carve::importDocument($djot, ...Opts::import(['from' => 'djot']));
             $this->fail('A deeper nesting must be refused.');
         } catch (ImportInputError $e) {
-            $this->assertSame(ImportInputReason::TooDeep, $e->reason);
+            $this->assertStringContainsString('nesting limits', $e->getMessage());
         }
+    }
+
+    public function testNestedImagesHoldTheirTextOnce(): void
+    {
+        $djot = str_repeat('![x', 900) . str_repeat('y', 30000) . str_repeat('](u)', 900);
+        $alt = str_repeat('x', 900) . str_repeat('y', 30000);
+        $this->assertStringStartsWith('<p><img alt="' . $alt . '"', DjotHtml::html($djot, new Sink()));
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        DjotHtml::html($djot, new Sink());
+
+        $this->assertLessThan(10_000_000, memory_get_peak_usage() - $before);
     }
 
     public function testACarrierNoElementReadsIsReported(): void
