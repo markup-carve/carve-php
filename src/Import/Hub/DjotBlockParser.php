@@ -229,6 +229,7 @@ final class DjotBlockParser extends BlockParser
         $this->blockLine = -1;
         $this->nestedNotes = [];
         $this->noteStack = [];
+        $this->noteBlanks = [];
         $this->movedDefinitionLists = [];
         $this->document = null;
         $this->headingLabels = [];
@@ -728,6 +729,11 @@ final class DjotBlockParser extends BlockParser
      * @var array<array<array{int, int, bool}>>
      */
     private array $groupFrames = [];
+
+    /**
+     * @var array<int, true> The source lines of the blanks that belong to a note.
+     */
+    private array $noteBlanks = [];
 
     /**
      * @var array<string, array{int, int}> The line and column of each dropped group that set an attribute, by position.

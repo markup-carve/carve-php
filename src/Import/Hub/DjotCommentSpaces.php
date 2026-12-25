@@ -60,26 +60,12 @@ final class DjotCommentSpaces
             foreach ($children as $at => $child) {
                 $pending[] = $child;
                 $breaks = $at > 0 && ($children[$at - 1] instanceof SoftBreak || $children[$at - 1] instanceof HardBreak);
-                if (($at === 0 ? !$inline : $breaks) && self::leadingSpace($child, $children[$at + 1] ?? null)) {
+                if (($at === 0 ? !$inline : $breaks) 
+                    && $child instanceof Text && preg_match('/\A[ \t]/', $child->getContent()) === 1) {
                     $child->setContent($marker . $child->getContent());
                 }
             }
         }
-    }
-
-    /**
-     * A blank run that ends its line is trailing space, not a comment follower.
-     *
-     * @phpstan-assert-if-true \Djot\Node\Inline\Text $node
-     */
-    private static function leadingSpace(Node $node, ?Node $next): bool
-    {
-        if (!$node instanceof Text || preg_match('/\A[ \t]/', $node->getContent()) !== 1) {
-            return false;
-        }
-
-        return trim($node->getContent(), " \t") !== ''
-            || ($next !== null && !$next instanceof SoftBreak && !$next instanceof HardBreak);
     }
 
     /**

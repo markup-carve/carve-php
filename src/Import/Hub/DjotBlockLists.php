@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\Node\Block\Comment;
+use Djot\Node\Block\Footnote;
 use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\Table;
 use Djot\Node\Document;
@@ -227,7 +228,7 @@ trait DjotBlockLists
                 continue;
             }
             if (IndentationHelper::isBlankLine($lines[$i])) {
-                $blank = true;
+                $blank = $blank || !isset($this->noteBlanks[$this->sourceIndex($i)]);
                 $paragraph = false;
 
                 continue;
@@ -682,6 +683,9 @@ trait DjotBlockLists
         if (count($this->lineMaps) >= Tables::BLOCK_DEPTH && trim(implode('', $lines)) !== '') {
             throw new ImportInputError(ImportFormat::Djot, ImportInputReason::TooDeep, 'The input exceeds the nesting limits of a tree (C2-A-171)');
         }
+        if ($parent instanceof Footnote && str_starts_with($lines[0] ?? '', ' ')) {
+            $lines[0] = self::noteListColumn($lines[0], $parent->getLabel());
+        }
         $this->lineMaps[] = $lineMap;
         $this->groupFrames[] = [];
         try {
@@ -690,6 +694,16 @@ trait DjotBlockLists
             array_pop($this->lineMaps);
             $this->dropGroups(array_pop($this->groupFrames));
         }
+    }
+
+    /**
+     * djot.js counts the columns before a list on the marker line of a note in UTF-16 units, the library in bytes.
+     */
+    private static function noteListColumn(string $line, string $label): string
+    {
+        $excess = strlen($label) - intdiv(strlen(mb_convert_encoding($label, 'UTF-16LE', 'UTF-8')), 2);
+
+        return substr($line, min($excess, strspn($line, ' ')));
     }
 
     /**
