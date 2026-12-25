@@ -268,12 +268,12 @@ trait PassesStageBFallback
     private function failedTexts(array $group, bool $lead): FailedTexts
     {
         $writer = $this->w->groupWriter;
-        $readAlone = function (Node $block, ?array $lines) use ($group, $lead): ?Node {
+        $readAlone = function (Node $block, ?string $known) use ($group, $lead): ?Node {
             // A sole block was read with its group.
             if (count($group) === 1 && $block === $group[0] && $this->w->parsed !== null) {
                 return $this->w->parsed;
             }
-            $this->rewrite([$block], $lines);
+            $this->rewrite([$block], $known === null ? null : explode("\n", $known));
 
             return $this->w->exhausted() ? null
                 : Compare::parseChunk($this->w, $this->stageBSource($lead && $block === $group[0]));

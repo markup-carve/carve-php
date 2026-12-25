@@ -31,14 +31,14 @@ final class FailedTexts
     private array $texts = [];
 
     /**
-     * @var array<string, list<string>> The lines of each block of plain words that read back, by `LoneBlock::wordsKey()`.
+     * @var array<string, string> The source of each block of plain words that read back, by `LoneBlock::wordsKey()`.
      */
     private array $words = [];
 
     /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node, (list<string>|null)): (\MarkupCarve\Carve\Writer\Check\Node|null) $readAlone
-     *   The parse of a block written alone, or as the lines given, null where the repair budget is spent.
+     * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node, (string|null)): (\MarkupCarve\Carve\Writer\Check\Node|null) $readAlone
+     *   The parse of a block written alone, or as the source given, null where the repair budget is spent.
      * @param bool $keepsWords Whether the write depends on the block alone, so that equal plain words are compared once.
      */
     public function __construct(
@@ -87,7 +87,7 @@ final class FailedTexts
             if ($found === null || !$this->reads([$node], [$found])) {
                 $this->addFailingSlots($node, $found);
             } elseif ($key !== null) {
-                $this->words[$key] = $this->w->lines;
+                $this->words[$key] = implode("\n", $this->w->lines);
             }
         }
 
