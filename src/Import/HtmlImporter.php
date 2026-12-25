@@ -265,6 +265,8 @@ final class HtmlImporter
         $source = $write->source;
         $typed = $write->tree;
         $tree = $checksTree ? $typed : $json;
+        // The hubs and BBCode, which refuse `listTable`, pass a finish hook.
+        $write->nameListTableOption($opts, $finish === null);
         $diagnostics = array_merge($diagnostics, $write->losses);
         unset($write);
         self::assess($assess, $typed, $json, $diagnostics);

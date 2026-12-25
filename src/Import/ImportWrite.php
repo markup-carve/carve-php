@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Import;
 use JsonException;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\DecodedExpansions;
 use MarkupCarve\Carve\Json\TreeDepth;
@@ -114,6 +115,16 @@ final class ImportWrite
         $losses->append($captionLosses);
         $losses->append($autolinkLosses);
         $this->losses = $losses->all();
+    }
+
+    /**
+     * C2-M-112: the losses of a format that reads `listTable` name the option while it is off.
+     */
+    public function nameListTableOption(EngineOptions $options, bool $readsListTable): void
+    {
+        if ($readsListTable && !$options->listTable) {
+            $this->losses = (new ListTableHint($this->tree))->apply($this->losses);
+        }
     }
 
     /**
