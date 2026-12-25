@@ -412,7 +412,7 @@ trait InlineRules6
     private function braced(Node $node, string $mark, string $path, Context $c): string
     {
         $children = $this->read->childList($node);
-        if ($children === []) {
+        if ($this->read->holdNothing($children)) {
             $this->w->lose($path, Kinds::name($node), null);
 
             return '';

@@ -203,6 +203,7 @@ final class TextLintEscapes
             }
         }
         $owners = $this->writtenPaths($tree, $unspellable);
+        $keys = new LostKeys($tree, $written->diagnostics);
         $out = '';
         $at = 0;
         foreach ($read->children as $index => $block) {
@@ -220,6 +221,7 @@ final class TextLintEscapes
             if ($original === $proposed || !$this->sameSpelling($original, $proposed)) {
                 continue;
             }
+            $proposed = $keys->bare($path, $original, $proposed);
             $out .= substr($source, $at, $before->startOffset - $at) . $proposed;
             $at = $before->endOffset;
         }

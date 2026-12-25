@@ -209,7 +209,9 @@ trait CompareRules1
         }
         foreach ($a->fieldMap() as $name => $value) {
             $name = (string)$name;
-            if ($value !== null && !isset($e->fieldMap()[$name]) && $this->isCompared($a, $name)) {
+            // The content of a title that reads back empty is compared as a slot.
+            $isSlot = $name === 'title' && $e->hasSlot($name);
+            if ($value !== null && !$isSlot && !isset($e->fieldMap()[$name]) && $this->isCompared($a, $name)) {
                 return $name;
             }
         }

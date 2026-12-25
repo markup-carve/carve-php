@@ -24,17 +24,17 @@ final class EmptyTextContentTest extends TestCase
         $at = ['structure-unspellable /children/0/children/1'];
 
         return [
-            'emphasis' => [$span('emphasis', $empty), "a{//}b\n", $at],
-            'strong' => [$span('strong', $empty), "a{**}b\n", $at],
-            'two empty texts' => [$span('emphasis', $empty, $empty), "a{//}b\n", $at],
-            'delete' => [$span('delete', $empty), "a{--}b\n", $at],
-            'superscript' => [$span('superscript', $empty), "a{^^}b\n", $at],
+            'emphasis' => [$span('emphasis', $empty), "ab\n", $at],
+            'strong' => [$span('strong', $empty), "ab\n", $at],
+            'two empty texts' => [$span('emphasis', $empty, $empty), "ab\n", $at],
+            'delete' => [$span('delete', $empty), "ab\n", $at],
+            'superscript' => [$span('superscript', $empty), "ab\n", $at],
             'link' => [['type' => 'link', 'href' => '/u', 'children' => [$empty]], "a[](/u)b\n", $at],
             'span' => [['type' => 'span', 'attrs' => ['classes' => ['c']], 'children' => [$empty]], "a[]{.c}b\n", $at],
             'emphasis of an empty strong' => [
                 $span('emphasis', $span('strong')),
-                "a{//}b\n",
-                ['structure-unspellable /children/0/children/1', 'structure-unspellable /children/0/children/1/children/0'],
+                "ab\n",
+                ['structure-unspellable /children/0/children/1'],
             ],
             'emphasis of an empty link keeps it' => [
                 $span('emphasis', ['type' => 'link', 'href' => '/u', 'children' => []]),
