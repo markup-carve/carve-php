@@ -26,6 +26,9 @@ trait PassesPendingNotes
      */
     public function spellPendingNotes(Node $document, array $group, bool $first): void
     {
+        if ($this->w->lost === []) {
+            return;
+        }
         $this->spellNotes($document, $group, $first, $this->pendingNoteTexts($group, false), static function (): void {
         });
     }

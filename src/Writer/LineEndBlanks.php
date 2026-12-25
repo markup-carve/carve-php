@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -38,7 +39,10 @@ final class LineEndBlanks
      */
     private bool $isInCell = false;
 
-    private function __construct()
+    /**
+     * @param array<string> $keeping
+     */
+    private function __construct(private readonly array $keeping = self::KEEPING_FIELDS)
     {
         $this->read = new NodeRead();
     }
@@ -62,17 +66,19 @@ final class LineEndBlanks
     }
 
     /**
-     * `trimmed()` for a node below the root, whose dropped texts are added to `$removed`.
+     * `trimmed()` for a node below the root, whose dropped texts are added to `$removed`. A text that keeps its place for
+     * a field outside of `$keeping` stays, without the blanks.
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, array<int>> $removed
+     * @param array<string> $keeping
      *
      * @return \MarkupCarve\Carve\Ast\Node
      */
-    public static function below(Node $node, string $path, array &$removed): Node
+    public static function below(Node $node, string $path, array &$removed, array $keeping = self::KEEPING_FIELDS): Node
     {
-        return (new self())->node($node, $path, [], $removed) ?? $node;
+        return (new self($keeping))->node($node, $path, [], $removed) ?? $node;
     }
 
     /**
@@ -206,6 +212,12 @@ final class LineEndBlanks
             $changed = $type === NodeType::Table && $key === 'children'
                 ? $this->cells($node, $list, $slot, $path, $formats, $removed)
                 : $this->list($list, $slot, $holder && $key === 'children', $formats, $removed);
+            if ($changed === [] && $node instanceof SnippetDefinition) {
+                // The node takes no empty value, and the writer reports it as it stands (C2-B-236).
+                unset($removed[$slot]);
+
+                return null;
+            }
             if ($changed !== null) {
                 $node = $this->read->with($node, [$key => $changed]);
                 $any = true;
@@ -245,7 +257,7 @@ final class LineEndBlanks
     {
         return match ($type) {
             NodeType::Paragraph, NodeType::Heading, NodeType::DefinitionTerm, NodeType::CellParagraph, NodeType::Line,
-            NodeType::CitationDefinition => true,
+            NodeType::CitationDefinition, NodeType::SnippetDefinition => true,
             default => false,
         };
     }
@@ -301,7 +313,7 @@ final class LineEndBlanks
             $kept = (string)preg_replace('/(?<![ \t])[ \t]++(?=\r?\n)/', '', $kept);
         }
 
-        return $kept === $value || $this->read->hasAny($text, self::KEEPING_FIELDS) ? null : $kept;
+        return $kept === $value || $this->read->hasAny($text, $this->keeping) ? null : $kept;
     }
 
     private function startsWithLineFeed(Node $node): bool
@@ -355,6 +367,12 @@ final class LineEndBlanks
                 continue;
             }
             $next = $after;
+            if ($this->read->hasAny($child, self::KEEPING_FIELDS)) {
+                $nodes[$i] = $this->read->withValue($child, '');
+                $any = true;
+
+                continue;
+            }
             unset($nodes[$i]);
             $dropped[] = $i;
         }

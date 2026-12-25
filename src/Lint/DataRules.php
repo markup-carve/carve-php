@@ -853,11 +853,9 @@ final class DataRules
     {
         if (isset($needInline['*'])) {
             $wildcardNeeded = false;
+            $wildcard = DataRuleSet::shared()->wildcardInlineLookups();
             foreach (array_merge($byKind['line'], $byKind['block'], $byKind['inline']) as $rule) {
-                $blocks = [];
-                $inline = [];
-                DataRulePlan::lookupTypes($rule, $blocks, $inline);
-                if (!isset($inline['*'])) {
+                if (!isset($wildcard[$rule['id']])) {
                     continue;
                 }
                 $leafs = $rule['over'] === 'line' ? DataRulePlan::requiredValues($rule['when'], 'leaf') : null;

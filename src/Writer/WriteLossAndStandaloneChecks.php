@@ -8,7 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\RoundGroupPasses;
-use MarkupCarve\Carve\Writer\Check\TextLintEscapes;
+use MarkupCarve\Carve\Writer\Check\RoundGroups;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -94,38 +94,20 @@ trait WriteLossAndStandaloneChecks
         $this->lintCheckedSource = null;
         $outerPasses = $this->roundPasses;
         $this->roundPasses = $parsed === null ? new RoundGroupPasses($this->nodeRead) : null;
+        $outerGroups = $this->roundGroups;
+        $this->roundGroups = $parsed === null ? null : new RoundGroups($this->nodeRead);
         $outer = $this->firstUndecided;
         $this->firstUndecided = null;
         try {
             $written ??= $this->writeChecked($tree, $layout, $options);
-            // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
-            $lint = new TextLintEscapes(($options['alignTables'] ?? false) === true);
-            $extended = isset($options['extensions']);
-            if ($this->needsLintCheck($written->source, $parsed) && $this->entersLintRound($lint, $tree, $written, $parsed, $extended)) {
-                $read = $this->compare->read($written->source, $options);
-                if ($lint->needsRound($written->source, $read)) {
-                    if ($written->diagnostics !== [] && ($this->localRanges[0] ?? null) === $written->source) {
-                        $lint->survivingBlocks($this->localRanges[1] ?? []);
-                    }
-                    // The verified spelling already includes C2-W-151 trimming and extension fallbacks.
-                    $this->plainKept = false;
-                    [$candidate, $lost, , $authored] = $this->passesRepair($read, $layout, $options);
-                    $lint->plain = $this->plainKept;
-                    // A group that only its authored text spells keeps it, so the escapes of the other groups survive.
-                    $candidate = $authored ?? $candidate;
-                    if ($lost || $written->diagnostics !== [] || !$lint->sameSpelling($written->source, $candidate)) {
-                        $retry = $this->compare->read($candidate, $options);
-                        $candidate = $lint->merge($written, $read, $candidate, $retry, $tree);
-                    }
-                    if ($candidate !== $written->source && $this->readsBack($candidate, $this->compare->print($read), $options)) {
-                        $written = new WriteResult($candidate, $written->diagnostics);
-                    }
-                }
+            if ($this->needsLintCheck($written->source, $parsed)) {
+                $written = $this->lintRound($tree, $layout, $options, $written, $parsed);
             }
             $undecided = $this->firstUndecided();
         } finally {
             $this->lintCheckedSource = $outerLint;
             $this->roundPasses = $outerPasses;
+            $this->roundGroups = $outerGroups;
             $this->firstUndecided = $outer;
         }
         if ($written->diagnostics === [] || !$undecided || $this->lossTarget !== null) {
@@ -233,6 +215,7 @@ trait WriteLossAndStandaloneChecks
             $this->lossyRanges = $records[0];
             $this->localRanges = $records[0];
         }
+        $this->roundGroups?->written($this->localRanges[1] ?? null);
         $this->firstUndecided ??= $local[2];
 
         return [...$local, $records[0][1] ?? null];

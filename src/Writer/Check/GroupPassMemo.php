@@ -23,11 +23,19 @@ final class GroupPassMemo
     private const MAX_GROUP_BYTES = 1024;
 
     /**
-     * The kept passes by the outline their losses hold for: equal prints can have their text split in other places.
+     * The kept passes by the key of their place and the outline their losses hold for: equal prints can have their text
+     * split in other places.
      *
      * @var array<string, array<string, \MarkupCarve\Carve\Writer\Check\GroupPassRecord>>
      */
     private array $records = [];
+
+    /**
+     * The kept pass of each bare form that one group has so far, null once another group had it. Only then a key is made.
+     *
+     * @var array<string, array{\MarkupCarve\Carve\Writer\Check\GroupPlace, string, \MarkupCarve\Carve\Writer\Check\GroupPassRecord}|null>
+     */
+    private array $single = [];
 
     /**
      * @param bool $enabled
@@ -42,44 +50,6 @@ final class GroupPassMemo
     }
 
     /**
-     * The key of a group's pass, or null where it is not kept.
-     *
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param bool $first Whether the group is written first.
-     * @param int $index The index of the group's first block.
-     * @param int $bytes The length of the group's bare form.
-     * @param string|null $source The `GroupSource::print()` of the group, null where it has none to compare.
-     */
-    public function key(array $group, bool $first, int $index, int $bytes, ?string $source): ?string
-    {
-        if ($source === null || !$this->takes($bytes)) {
-            return null;
-        }
-        $key = ($first ? 'f' : 'n') . ($index === 0 ? '0' : '1') . $source;
-        foreach ($group as $node) {
-            $key .= "\0" . $node->print() . ($this->readsSources ? $this->suppliedKinds($node) : '');
-        }
-
-        return $key;
-    }
-
-    /**
-     * The supplied kinds of the core readings in `$node`, which its print leaves out and the form of a pair depends on.
-     */
-    private function suppliedKinds(Node $node): string
-    {
-        // Each node adds its separator, so that the place of a reading counts.
-        $out = "\0" . implode(' ', $node->suppliedKinds() ?? []);
-        foreach ($node->slotLists() as $list) {
-            foreach ($list as $child) {
-                $out .= $this->suppliedKinds($child);
-            }
-        }
-
-        return $out;
-    }
-
-    /**
      * Whether the pass of a group whose bare form has `$bytes` bytes may be kept.
      */
     public function takes(int $bytes): bool
@@ -88,16 +58,31 @@ final class GroupPassMemo
     }
 
     /**
-     * Gives `w` the result of the kept pass of `key` and returns it; null where none is kept or its charges would leave
+     * The place a group's pass is kept at, or null where it is not kept.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first Whether the group is written first.
+     * @param int $index The index of the group's first block.
+     * @param string $bare The bare form of the group.
+     * @param \MarkupCarve\Carve\Writer\Check\GroupSource|null $source The layout and authored source of the group.
+     */
+    public function place(array $group, bool $first, int $index, string $bare, ?GroupSource $source): ?GroupPlace
+    {
+        return $this->takes(strlen($bare))
+            ? new GroupPlace($group, ($first ? 'f' : 'n') . ($index === 0 ? '0' : '1'), $bare, $source, $this->readsSources) : null;
+    }
+
+    /**
+     * Gives `w` the result of the kept pass of `place` and returns it; null where none is kept or its charges would leave
      * too little.
      *
-     * @param string|null $key
+     * @param \MarkupCarve\Carve\Writer\Check\GroupPlace|null $place
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    public function replay(?string $key, WriterState $w, array $group): ?GroupPassRecord
+    public function replay(?GroupPlace $place, WriterState $w, array $group): ?GroupPassRecord
     {
-        $records = $this->records[$key ?? ''] ?? [];
+        $records = $place === null ? [] : $this->kept($place);
         $shape = $records === [] || isset($records['']) ? null : new GroupShape($group);
         $record = $records[$shape->outline ?? ''] ?? null;
         if ($record === null || !$w->shared->roomy($record->chars, $record->rewritten)) {
@@ -119,20 +104,47 @@ final class GroupPassMemo
     }
 
     /**
+     * The kept passes of the place, by outline.
+     *
+     * @return array<string, \MarkupCarve\Carve\Writer\Check\GroupPassRecord>
+     */
+    private function kept(GroupPlace $place): array
+    {
+        if (!array_key_exists($place->bare, $this->single)) {
+            return [];
+        }
+        if ($this->single[$place->bare] !== null) {
+            [$other, $outline, $record] = $this->single[$place->bare];
+            $this->single[$place->bare] = null;
+            $this->keep($other, $outline, $record);
+        }
+
+        return $this->records[$place->key() ?? ''] ?? [];
+    }
+
+    private function keep(GroupPlace $place, string $outline, GroupPassRecord $record): void
+    {
+        $key = $place->key();
+        if ($key !== null) {
+            $this->records[$key][$outline] = $record;
+        }
+    }
+
+    /**
      * Keeps the pass `w` just ran from the charges `chars` and `rewritten`, where it refused nothing and every loss is a
      * node of the group.
      *
-     * @param string|null $key
+     * @param \MarkupCarve\Carve\Writer\Check\GroupPlace|null $place
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param int $chars
      * @param int $rewritten
      * @param list<string>|null $authored
      */
-    public function record(?string $key, WriterState $w, array $group, int $chars, int $rewritten, ?array $authored): void
+    public function record(?GroupPlace $place, WriterState $w, array $group, int $chars, int $rewritten, ?array $authored): void
     {
         if (
-            $key === null || count($w->lost) !== count($w->lossLog) || $w->refused() || $w->exhausted()
+            $place === null || count($w->lost) !== count($w->lossLog) || $w->refused() || $w->exhausted()
             || !$w->shared->roomy()
         ) {
             return;
@@ -142,7 +154,8 @@ final class GroupPassMemo
         if ($losses === null) {
             return;
         }
-        $this->records[$key][$shape->outline ?? ''] = new GroupPassRecord(
+        $outline = $shape->outline ?? '';
+        $record = new GroupPassRecord(
             $w->lines,
             $w->blankFirst,
             $losses,
@@ -152,5 +165,10 @@ final class GroupPassMemo
             $w->plainKept,
             $authored,
         );
+        if (array_key_exists($place->bare, $this->single)) {
+            $this->keep($place, $outline, $record);
+        } else {
+            $this->single[$place->bare] = [$place, $outline, $record];
+        }
     }
 }
