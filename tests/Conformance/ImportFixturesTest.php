@@ -79,7 +79,44 @@ final class ImportFixturesTest extends TestCase
      *
      * @var array<string, array<string, mixed>>
      */
-    public const CORRECTED = [];
+    public const CORRECTED = [
+        // A definition follows the case of its heading like an inline link (markup-carve/carve#3323).
+        'test-gfm-a8f0db2a02' => [
+            'tree' => [
+                'type' => 'document',
+                'astVersion' => '3.0',
+                'children' => [
+                    [
+                        'type' => 'heading',
+                        'level' => 1,
+                        'generatedId' => 'Install-Steps',
+                        'children' => [['type' => 'text', 'value' => 'Install Steps']],
+                    ],
+                    [
+                        'type' => 'paragraph',
+                        'children' => [
+                            [
+                                'type' => 'link',
+                                'href' => '#Install-Steps',
+                                'key' => 'go',
+                                'namespace' => 'link',
+                                'refForm' => 'full',
+                                'children' => [['type' => 'text', 'value' => 'steps']],
+                            ],
+                        ],
+                    ],
+                    [
+                        'type' => 'link_reference_definition',
+                        'href' => '#Install-Steps',
+                        'key' => 'go',
+                        'namespace' => 'link',
+                    ],
+                ],
+            ],
+            'carve' => "= Install Steps\n\n[steps][go]\n\n[go]: #Install-Steps\n",
+            'losses' => [],
+        ],
+    ];
 
     /**
      * @return array<string, array{0: array<string, JsonValue>, 1: string}>

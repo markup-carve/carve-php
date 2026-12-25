@@ -193,12 +193,6 @@ parameters:
 			path: ../../src/Import/Hub/GfmDefinitionCarriers.php
 
 		-
-			message: '#^Cannot call method parent\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: ../../src/Import/Hub/GfmReferences.php
-
-		-
 			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Import\\Hub\\MarkdownDialect\:\:restoreCarrier\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 1

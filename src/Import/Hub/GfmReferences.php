@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use League\CommonMark\Event\DocumentParsedEvent;
+use League\CommonMark\Event\DocumentPreParsedEvent;
 use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
 use League\CommonMark\Extension\CommonMark\Node\Block\IndentedCode;
@@ -15,7 +16,6 @@ use League\CommonMark\Node\Block\AbstractBlock;
 use League\CommonMark\Node\Block\Document;
 use League\CommonMark\Node\NodeIterator;
 use League\CommonMark\Normalizer\TextNormalizer;
-use League\CommonMark\Parser\InlineParserContext;
 use League\CommonMark\Reference\Reference;
 use League\CommonMark\Reference\ReferenceInterface;
 use League\CommonMark\Reference\ReferenceMapInterface;
@@ -81,6 +81,8 @@ final class GfmReferences
 
     private bool $authored = false;
 
+    private ?Document $document = null;
+
     /**
      * The references whose definition has an explicit `""` title (carve#7071), which the library reads as no title.
      *
@@ -104,18 +106,19 @@ final class GfmReferences
     /**
      * Before the first link or nested content reads the map: give each reference its authored destination.
      */
-    public function author(InlineParserContext $context): void
+    public function author(): void
     {
-        if ($this->authored) {
-            return;
+        if (!$this->authored && $this->document !== null) {
+            $this->authorDocument($this->document);
         }
-        $block = $context->getContainer();
-        while ($block->parent() !== null) {
-            $block = $block->parent();
-        }
-        if ($block instanceof Document) {
-            $this->authorDocument($block);
-        }
+    }
+
+    /**
+     * A table cell is no part of the document yet when its content is parsed, so the document is kept from the start.
+     */
+    public function onDocumentPreParsed(DocumentPreParsedEvent $event): void
+    {
+        $this->document = $event->getDocument();
     }
 
     private function authorDocument(Document $document): void

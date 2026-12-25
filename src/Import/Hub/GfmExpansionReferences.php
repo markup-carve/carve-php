@@ -36,7 +36,7 @@ final class GfmExpansionReferences
 
     public function register(Environment $environment): void
     {
-        $environment->addInlineParser(new InlineLinkParser(false, true, null, null), 100);
+        $environment->addInlineParser(new InlineLinkParser(false, true, null, null, null), 100);
         $environment->addEventListener(DocumentPreParsedEvent::class, function (DocumentPreParsedEvent $event): void {
             foreach ($this->document as $reference) {
                 $event->getDocument()->getReferenceMap()->add($reference);
@@ -58,7 +58,7 @@ final class GfmExpansionReferences
             return false;
         }
         foreach ($labels[1] as $label) {
-            $reference = $document->get($label);
+            $reference = (new DotlessLabels())->find($document, $label);
             if ($reference !== null) {
                 $this->document->add($reference);
             }

@@ -46,13 +46,12 @@ final class LossOrder
 
     /**
      * Sorts the losses of `$node` and its content at the end of `$log`: those of earlier siblings it
-     * released and of an extension node itself, those of its attributes, the others. Only a paragraph without a
-     * caption keeps the losses of a copy authored before it in front.
+     * released and of an extension node itself, those of its attributes, the others. A snippet copy is content,
+     * wherever its definition stands.
      */
     private function attributesFirst(RenderLog $log, Node $node): void
     {
         $from = count($log->entries);
-        $paragraph = $node->kind === NodeType::Paragraph && !isset($node->f['caption']);
         $before = [];
         $own = [];
         $others = [];
@@ -65,9 +64,7 @@ final class LossOrder
             $from--;
             if ($entry['node'] === $node && $this->ofAttributes($entry['code'])) {
                 $own[] = $entry;
-            } elseif ($entry['node'] === $node && $log->ofExtension($entry['code'])) {
-                $before[] = $entry;
-            } elseif ($sibling || $paragraph && $entry['node'] !== null && $this->authoredBefore($entry['node'], $node)) {
+            } elseif ($sibling || ($entry['node'] === $node && $log->ofExtension($entry['code']))) {
                 $before[] = $entry;
             } else {
                 $others[] = $entry;

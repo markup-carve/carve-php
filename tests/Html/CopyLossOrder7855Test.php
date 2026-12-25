@@ -69,13 +69,17 @@ final class CopyLossOrder7855Test extends TestCase
                 ['/children/1/children/0', '/children/1/children/1', $copy],
                 ['profile' => 'comment'],
             ],
+            'paragraph with a lost link in front of the use' => [
+                self::DEFINITION . "{data-marker=y}\n" . '[a](javascript:a) {{ $v }}' . "\n",
+                ['/children/1', '/children/1/children/0/href', $copy],
+            ],
             'paragraph of a use alone, with the attributes of the definition' => [
                 "{data-marker=y}\n" . self::DEFINITION . '{{ $v }}' . "\n",
-                [$copy, '/children/1'],
+                ['/children/1', $copy],
             ],
             'use alone in a container, with the attributes of the definition' => [
                 "{data-marker=e}\n" . self::DEFINITION . "{data-marker=y}\n::: note\n" . '{{ $v }}' . "\n:::\n",
-                ['/children/1', $copy, '/children/1/children/0'],
+                ['/children/1', '/children/1/children/0', $copy],
             ],
             'comments around a use whose definition stands at the end' => [
                 "> %% c\n>\n> " . '{{ $v }}' . "\n>\n> [k](javascript:k)\n>\n> %% d\n\n" . self::DEFINITION,

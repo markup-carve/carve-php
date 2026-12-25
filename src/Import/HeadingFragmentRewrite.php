@@ -21,6 +21,13 @@ use MarkupCarve\Carve\Resolve\Resolver;
 final class HeadingFragmentRewrite
 {
     /**
+     * The field that holds the destination, by node type.
+     *
+     * @var array<string, string>
+     */
+    private const DESTINATIONS = ['link' => 'href', 'image' => 'src', 'link_reference_definition' => 'href'];
+
+    /**
      * The resolved `generatedId` of each heading, in the pre-order the walk visits them.
      *
      * @var array<string|null>
@@ -30,12 +37,14 @@ final class HeadingFragmentRewrite
     private int $heading = 0;
 
     /**
+     * @param array<string, string> $definitions The local destination of each link definition by its key.
      * @param array<string, true> $ids
      * @param array<string, string|null> $aliases
      * @param string|null $tree The imported document as tree JSON, when the check resolves it.
      * @param list<string>|null $generated Heading ids already known from a plain tree.
      */
     public function __construct(
+        private readonly array $definitions,
         private readonly array $ids,
         private readonly array $aliases,
         ?string $tree = null,
@@ -75,14 +84,20 @@ final class HeadingFragmentRewrite
             }
             $nodePath = $path . '/' . $index;
             $type = $node['type'] ?? null;
-            $id = $type === 'heading' ? $this->generated[$this->heading++] ?? null : null;
+            $id = $type === 'heading' ? $this->nextId() : null;
             if ($id !== null) {
                 $node['generatedId'] = $id;
             }
-            $href = $node['href'] ?? null;
-            $replacement = $type === 'link' && !isset($node['key']) && is_string($href) ? $this->replacement($href) : null;
+            $field = is_string($type) ? self::DESTINATIONS[$type] ?? '' : '';
+            $href = $node[$field] ?? null;
+            $key = $node['key'] ?? null;
+            $own = $type === 'link_reference_definition' || ($key === null && $field === 'href');
+            $replacement = is_string($href) && ($own || is_string($key) && $this->follows($key, $href)) ? $this->replacement($href) : null;
             if ($replacement !== null) {
-                $node['href'] = '#' . $replacement;
+                $node[$field] = '#' . $replacement;
+            }
+            // A reference use follows its definition, which reports the destination.
+            if ($replacement !== null && $own) {
                 $diagnostics[] = new Diagnostic(
                     new RecordCode(
                         'link-fragment-case-rewritten',
@@ -99,6 +114,19 @@ final class HeadingFragmentRewrite
             }
         }
         unset($node);
+    }
+
+    private function nextId(): ?string
+    {
+        return $this->generated[$this->heading++] ?? null;
+    }
+
+    /**
+     * Whether a reference use still has the destination of its definition.
+     */
+    private function follows(string $key, string $href): bool
+    {
+        return isset($this->definitions[$key]) && $this->definitions[$key] === $href;
     }
 
     private function replacement(string $href): ?string

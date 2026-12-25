@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\Node as TypedNode;
-use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -155,7 +154,6 @@ final class RenderLog
             // The scope of the paragraph or the span written for it has ordered them.
             return;
         }
-        $paragraph = $node instanceof Paragraph && $node->caption === null;
         $node = $this->typedOf($node);
         $before = [];
         $own = [];
@@ -166,7 +164,6 @@ final class RenderLog
             } elseif (
                 ($loss->at === $node && $this->ofExtension($loss->code))
                 || ($loss->released && $this->standsBefore($loss->at, $this->typedUse ?? $node))
-                || ($paragraph && $this->standsBefore($loss->at, $node))
             ) {
                 $before[] = $loss;
             } else {
@@ -188,8 +185,7 @@ final class RenderLog
     }
 
     /**
-     * Whether `$other` is authored before `$node`. That orders an earlier sibling whose held loss `$node` released. A copy
-     * is authored elsewhere: only a paragraph without a caption keeps a copy authored before it in front.
+     * Whether `$other` is authored before `$node`, which orders an earlier sibling whose held loss `$node` released.
      */
     private function standsBefore(?TypedNode $other, ?TypedNode $node): bool
     {
