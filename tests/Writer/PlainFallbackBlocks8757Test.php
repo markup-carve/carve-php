@@ -204,6 +204,19 @@ final class PlainFallbackBlocks8757Test extends TestCase
         self::assertMatchesRegularExpression('/^\| \\\\?\*}\*} \|/', $source);
     }
 
+    /**
+     * C2-W-069: a mark that starts a text behind a code span can open, so the strong node around it takes braces.
+     */
+    public function testBracesASpanWhoseTextStartsWithItsMarkBehindACodeSpan(): void
+    {
+        $code = ['type' => 'code', 'value' => 'x'];
+        $strong = ['type' => 'strong', 'children' => [$code, self::text('*} `w')]];
+        $link = ['type' => 'link', 'href' => 'u', 'children' => [$strong]];
+
+        self::assertSame("{*`x`\\*} `w*}\n", self::written(['type' => 'paragraph', 'children' => [$strong]]));
+        self::assertSame("[{*`x`\\*} \\`w*}](u)`x`\n", self::written(['type' => 'paragraph', 'children' => [$link, $code]]));
+    }
+
     public function testRepairsARowWithVeryManyBackticks(): void
     {
         $tree = Carve::parse('| ' . str_repeat('x\\`', 20_000) . " | \\`` | <-\\-`` |\n");
