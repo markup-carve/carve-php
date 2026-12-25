@@ -206,11 +206,6 @@ final class Inline
     private array $kindPaths = [];
 
     /**
-     * @var array<string, array{array<mixed>, bool}> The `onlyEmptyAt()` answer of each content, with the content.
-     */
-    private array $emptyContent = [];
-
-    /**
      * Whether a kind or pair round writes the leaf again; its first write reported the losses of the content.
      */
     private bool $rewrite = false;

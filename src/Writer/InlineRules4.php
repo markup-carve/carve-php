@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\CaptionNumber;
@@ -463,139 +462,36 @@ trait InlineRules4
     }
 
     /**
-     * C2-W-117: no parse gives an empty text, so content of only empty texts, or ending in a lone one, loses it.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     * @param string $path
-     * @param string $type
-     *
-     * @return void
+     * C2-W-117: no parse gives an empty text, so content that ends in a lone one, or holds one beside nothing but pairs
+     * without content, loses it. Such a pair is its own loss (C2-W-124).
      */
     private function loseEmptyContent(Node $node, string $path, string $type): void
     {
         $children = array_values($this->read->childList($node));
-        if ($children === []) {
-            return;
-        }
-        $lead = $children[0];
-        $leadType = $this->read->kind($lead);
-        // A first child that writes something of its own leaves the content nonempty (`emptyNested()`).
+        $holdsText = array_filter($children, static fn (Node $child): bool => $child instanceof Text) !== [];
         if (
-            ($leadType === NodeType::Text ? $this->read->value($lead) !== ''
-                : !isset(self::PAIRED[$leadType->value ?? '']) && !isset(self::BRACED[$leadType->value ?? '']))
+            $holdsText
+            && (self::emptyTextRun($children, count($children) - 1) !== null || self::onlyEmptyText($children))
         ) {
-            $this->forgetEmptyAt($children, strlen($path));
-            $only = false;
-        } else {
-            $slash = strrpos($path, '/');
-            $only = $this->onlyEmptyAt($children, strlen($path), strlen($path) . '/' . substr($path, $slash === false ? 0 : $slash + 1));
-        }
-        if ($only || self::emptyTextRun($children, count($children) - 1) !== null) {
             $this->w->lose($path, $type, null);
         }
-    }
-
-    /**
-     * `onlyEmptyText()` with the answer kept by node: the content of a deep nest is written inside out, so each level
-     * reads the answer of the level below instead of walking the nest again. A node is keyed by the length of its
-     * path and its index, not by the path, which grows with the depth.
-     *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
-     * @param int $length The length of the node's path.
-     * @param string $key
-     *
-     * @return bool
-     */
-    private function onlyEmptyAt(array $children, int $length, string $key): bool
-    {
-        $kept = $this->emptyContent[$key] ?? null;
-        // The answer depends on the content alone, and a kept one is read only for an equal content.
-        if ($kept !== null && $kept[0] === $children) {
-            return $kept[1];
-        }
-        $nested = $this->emptyNested($children);
-        $only = $nested !== null;
-        if ($only) {
-            foreach ($nested as $k => $inner) {
-                // The path of a child is the node's path, `/children/` and its index.
-                $childLength = $length + 10 + strlen((string)$k);
-                if ($inner === null || !$this->onlyEmptyAt($inner, $childLength, $childLength . '/' . $k)) {
-                    $only = false;
-
-                    break;
-                }
-            }
-        }
-        $this->emptyContent[$key] = [$children, $only];
-        $this->forgetEmptyAt($children, $length);
-
-        return $only;
-    }
-
-    /**
-     * Each answer of `onlyEmptyAt()` is read once, by the level above; a kept one would hold its replaced content alive.
-     *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
-     * @param int $length The length of the node's path.
-     */
-    private function forgetEmptyAt(array $children, int $length): void
-    {
-        if ($this->emptyContent === []) {
-            return;
-        }
-        foreach ($children as $k => $child) {
-            $childLength = $length + 10 + strlen((string)$k);
-            unset($this->emptyContent[$childLength . '/' . $k]);
-        }
-    }
-
-    /**
-     * The flat test of `onlyEmptyText()`: null where a child writes something of its own, else the content of each
-     * child that holds some, by key.
-     *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
-     *
-     * @return array<array-key, array<int, \MarkupCarve\Carve\Ast\Node>|null>|null A child without children holds null.
-     */
-    private function emptyNested(array $children): ?array
-    {
-        if ($children === []) {
-            return null;
-        }
-        $nested = [];
-        foreach ($children as $k => $child) {
-            $type = $this->read->kind($child);
-            if (
-                $type === NodeType::Text ? $this->read->value($child) !== '' : !isset(self::PAIRED[$type->value ?? ''])
-                && !isset(self::BRACED[$type->value ?? ''])
-            ) {
-                return null;
-            }
-            $grand = $this->read->children($child);
-            if ($grand !== []) {
-                $nested[$k] = $grand;
-            }
-        }
-
-        return $nested;
     }
 
     /**
      * Content that writes nothing: empty texts, and nodes whose own content is empty.
      *
      * @param mixed $children
-     * @param \Closure(mixed, int|string): bool|null $inside The test of the content of a child, by its key.
      *
      * @return bool
      */
-    private static function onlyEmptyText(mixed $children, ?Closure $inside = null): bool
+    private static function onlyEmptyText(mixed $children): bool
     {
         if (!is_array($children) || $children === []) {
             return false;
         }
         // The flat test first, so a deep nest is not walked again at every level.
         $nested = [];
-        foreach ($children as $k => $child) {
+        foreach ($children as $child) {
             if ($child instanceof Text) {
                 if ($child->value !== '') {
                     return false;
@@ -613,24 +509,12 @@ trait InlineRules4
             }
             $grand = is_array($child->children ?? null) ? $child->children : null;
             if ($grand !== []) {
-                $nested[$k] = $grand;
+                $nested[] = $grand;
             }
         }
 
-        return self::allEmpty($nested, $inside);
-    }
-
-    /**
-     * @param array<mixed> $nested The content of each child that holds some, by the child's key.
-     * @param \Closure(mixed, int|string): bool|null $inside
-     *
-     * @return bool
-     */
-    private static function allEmpty(array $nested, ?Closure $inside): bool
-    {
-        $inside ??= static fn (mixed $inner): bool => self::onlyEmptyText($inner);
-        foreach ($nested as $k => $inner) {
-            if (!$inside($inner, $k)) {
+        foreach ($nested as $inner) {
+            if (!self::onlyEmptyText($inner)) {
                 return false;
             }
         }

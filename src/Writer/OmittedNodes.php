@@ -14,9 +14,11 @@ use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -145,7 +147,7 @@ final class OmittedNodes
                 $this->nodes(
                     $value,
                     $below,
-                    $inContent && $this->keepsContent($value),
+                    $inContent && ($this->keepsContent($value) || $this->spellsEmpty($node, $value)),
                     $inContent && LineEndBlanks::holdsLines($node->type()),
                 );
             }
@@ -223,7 +225,8 @@ final class OmittedNodes
                     if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->slots !== null) {
                         $this->slotFields->scanSlots($node, $below);
                     }
-                } else {
+                } elseif (!$this->read->isOmittedPair($node)) {
+                    // The loss of a pair without content covers what it holds.
                     $this->node($node, $below);
                 }
             }
@@ -296,6 +299,19 @@ final class OmittedNodes
         }
 
         return false;
+    }
+
+    /**
+     * Whether `$node` writes its brackets around no content, so that the write without the pairs in it tells whether it
+     * reads back. An empty text is its loss (C2-W-117), so one that holds a text keeps its content.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<DecodedValue> $nodes
+     */
+    private function spellsEmpty(Node $node, array $nodes): bool
+    {
+        return ($node instanceof Link || $node instanceof Span || $node instanceof InlineFootnote)
+            && array_filter($nodes, static fn (mixed $child): bool => $child instanceof Text) === [];
     }
 
     /**

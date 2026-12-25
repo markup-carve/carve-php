@@ -313,24 +313,11 @@ final class FlatSlots
         if ($type === NodeType::Text || $type === NodeType::SoftBreak) {
             return !$this->nodeRead->has($node, 'attrs') && trim($this->nodeRead->str($node, 'value'), " \t\r\n") === '';
         }
-        $children = $this->nodeRead->childList($node);
         if ($type === NodeType::SmallCaps) {
-            return $this->areBlank($children);
+            return $this->areBlank($this->nodeRead->childList($node));
         }
 
-        return self::needsContent($type) && $children === [] && BraceBlock::of($node, [], $this->nodeRead) === '';
-    }
-
-    /**
-     * C2-W-116: the formatting that is written only around content.
-     */
-    private static function needsContent(?NodeType $type): bool
-    {
-        return match ($type) {
-            NodeType::Emphasis, NodeType::Strong, NodeType::Underline, NodeType::Strike, NodeType::Highlight,
-            NodeType::Superscript, NodeType::Subscript, NodeType::Insert, NodeType::Delete => true,
-            default => false,
-        };
+        return $this->nodeRead->isOmittedPair($node);
     }
 
     /**
@@ -403,12 +390,27 @@ final class FlatSlots
             }
         }
         foreach ($content as $item) {
-            if ($item->path !== null && $item->type !== NodeType::Text && $item->type !== NodeType::SoftBreak) {
-                $this->lose($item->node, $item->path);
+            if ($item->path !== null) {
+                $this->loseBlank($item->node, $item->path);
             }
         }
 
         return [];
+    }
+
+    /**
+     * The loss of a node that writes nothing but blanks. That of small caps does not cover what they hold (C2-A-175).
+     */
+    private function loseBlank(Node $node, string $path): void
+    {
+        $type = $this->nodeRead->kind($node);
+        if ($type === NodeType::Text || $type === NodeType::SoftBreak) {
+            return;
+        }
+        $this->lose($node, $path);
+        foreach ($type === NodeType::SmallCaps ? $this->nodeRead->childList($node) : [] as $at => $child) {
+            $this->loseBlank($child, $path . '/children/' . $at);
+        }
     }
 
     /**
