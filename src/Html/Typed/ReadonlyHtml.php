@@ -351,15 +351,19 @@ final class ReadonlyHtml
     /**
      * ofSource() for a lossy render that the engine has written, whose losses take their places from here.
      *
+     * @param string $source
+     * @param \MarkupCarve\Carve\EngineOptions $opts
+     * @param bool $parseEntries Whether the caller reads the parse channel.
+     *
      * @return \MarkupCarve\Carve\RenderResult|null Null where this render does not take the source, or would call host
      *   code a second time.
      */
-    public function located(string $source, Options $opts): ?RenderResult
+    public function located(string $source, Options $opts, bool $parseEntries): ?RenderResult
     {
-        return $this->callsHostBesideIncludes($opts) ? null : $this->sourceResult($source, $opts, true);
+        return $this->callsHostBesideIncludes($opts) ? null : $this->sourceResult($source, $opts, true, $parseEntries);
     }
 
-    private function sourceResult(string $source, Options $opts, bool $lossless): ?RenderResult
+    private function sourceResult(string $source, Options $opts, bool $lossless, bool $parseEntries = true): ?RenderResult
     {
         $renderer = new TypedHtmlRenderer($opts);
         $claims = new ClaimLog();
@@ -393,8 +397,8 @@ final class ReadonlyHtml
             $opts,
             $source,
             $lossless,
-            $parsed->diagnostics,
-            $parsed->suppressedDiagnostics,
+            $parseEntries ? $parsed->diagnostics : [],
+            $parseEntries ? $parsed->suppressedDiagnostics : 0,
         );
     }
 

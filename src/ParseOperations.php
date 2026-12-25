@@ -184,7 +184,7 @@ trait ParseOperations
         $places = new LossPlaces($opts);
         $result = self::renderDetailedWith($input, self::registeredTransforms($opts->extensions), $opts, parseEntries: $parseEntries);
 
-        return $places->of($result, $input, static fn (): EngineOptions => self::renderOptions($options, $host));
+        return $places->of($result, $input, $parseEntries, static fn (): EngineOptions => self::renderOptions($options, $host));
     }
 
     /**

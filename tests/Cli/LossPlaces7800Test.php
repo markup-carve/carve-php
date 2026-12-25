@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Include\IncludeReplay;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -75,6 +76,56 @@ final class LossPlaces7800Test extends TestCase
         $result = Engine::renderWithDiagnostics("{{ a.crv }}\n\n[a]{data-marker=x}\n", ['includes' => ['resolver' => $resolver]]);
         self::assertSame(1, $calls);
         self::assertSame(['a.crv', null], array_map(static fn (Diagnostic $d): ?string => $d->file, $result->diagnostics));
+    }
+
+    public function testTheOptionsOfAnIncludeRequestMatchInAnyOrder(): void
+    {
+        $calls = 0;
+        $resolver = static function (array $request) use (&$calls): array {
+            $calls++;
+
+            return ['error' => 'not-found'];
+        };
+        $source = "{{ a.js @code:js @lines:1-1 }}\n\n{data-marker=x}\n= H\n";
+        $result = Engine::renderWithDiagnostics($source, ['includes' => ['resolver' => $resolver]]);
+        self::assertSame(1, $calls);
+        self::assertSame(['/children/0 0 30', '/children/1 33 46'], array_map(self::place(...), $this->losses($result->diagnostics)));
+    }
+
+    public function testTheParseEntriesAreLeftOutOnRequest(): void
+    {
+        $source = str_repeat("{{ a.crv }}\n\n", 101);
+        $options = ['includes' => ['resolver' => static fn (array $request): array => ['error' => 'not-found']]];
+        $before = Engine::renderWithDiagnostics($source, $options, parseEntries: false, located: false);
+        $after = Engine::renderWithDiagnostics($source, $options, parseEntries: false);
+        self::assertSame($before->suppressedDiagnostics, $after->suppressedDiagnostics);
+        self::assertSame($this->losses($before->diagnostics), $this->losses($after->diagnostics));
+        self::assertCount(count($before->diagnostics), $after->diagnostics);
+    }
+
+    /**
+     * @return array<string, array{string, array<string, string>}>
+     */
+    public static function oversized(): array
+    {
+        return [
+            'text' => ['abcdef', ['error' => 'size-exceeded', 'id' => 'a']],
+            'not text' => ["abcde\0", ['error' => 'non-text']],
+            'within the budget' => ['abc', ['text' => 'abc', 'id' => 'a']],
+        ];
+    }
+
+    /**
+     * @param string $text
+     * @param array<string, string> $expected
+     */
+    #[DataProvider('oversized')]
+    public function testAnAnswerOverTheBudgetIsKeptAsItsFailure(string $text, array $expected): void
+    {
+        $replay = new IncludeReplay(static fn (array $request): array => ['text' => $text, 'id' => 'a']);
+        $request = ['path' => 'a', 'options' => [], 'budget' => 5];
+        self::assertSame($expected, $replay->resolve($request));
+        self::assertSame($expected, $replay->answer($request));
     }
 
     public function testAUseInTheCaptionOfADegradedIncludeIsReported(): void

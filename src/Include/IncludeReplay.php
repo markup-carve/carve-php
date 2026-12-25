@@ -7,7 +7,9 @@ namespace MarkupCarve\Carve\Include;
 use Closure;
 use Throwable;
 use function is_array;
+use function is_int;
 use function is_string;
+use function strlen;
 
 /**
  * The include resolver answers of a typed parse that fell back, for the engine expansion that takes over, so a host
@@ -47,7 +49,7 @@ final class IncludeReplay
         try {
             $answer = ($this->resolver)($request);
         } catch (Throwable $thrown) {
-            $this->answers[] = [serialize($request), $unreadable];
+            $this->answers[] = [$this->key($request), $unreadable];
 
             throw $thrown;
         }
@@ -60,18 +62,22 @@ final class IncludeReplay
             }
             $recorded[$key] = $value;
         }
-        $this->answers[] = [serialize($request), $recorded];
+        $recorded = $this->compact($recorded, $request['budget'] ?? null);
+        $this->answers[] = [$this->key($request), $recorded];
 
         return $recorded;
     }
 
     /**
-     * The recorded answer to a request, given serialized, or null for a call to make.
+     * The recorded answer to a request, or null for a call to make.
+     *
+     * @param array<string, mixed> $request
      *
      * @return array<string, string>|null
      */
-    public function answer(string $request): ?array
+    public function answer(array $request): ?array
     {
+        $request = $this->key($request);
         foreach ($this->answers as $at => [$recorded, $answer]) {
             if ($recorded === $request) {
                 unset($this->answers[$at]);
@@ -81,5 +87,40 @@ final class IncludeReplay
         }
 
         return null;
+    }
+
+    /**
+     * Both expanders write the options of a request, each in its own order.
+     *
+     * @param array<string, mixed> $request
+     */
+    private function key(array $request): string
+    {
+        $options = $request['options'] ?? null;
+        if (is_array($options)) {
+            ksort($options);
+            $request['options'] = $options;
+        }
+
+        return serialize($request);
+    }
+
+    /**
+     * An answer over the budget as the failure that both expanders read from it, so its text is not kept.
+     *
+     * @param array<string, string> $answer
+     * @param array<string, string|int|bool|array<string>>|string|int|null $budget
+     *
+     * @return array<string, string>
+     */
+    private function compact(array $answer, array|string|int|null $budget): array
+    {
+        if (isset($answer['error']) || !isset($answer['text'], $answer['id']) || !is_int($budget) || strlen($answer['text']) <= $budget) {
+            return $answer;
+        }
+
+        return mb_check_encoding($answer['text'], 'UTF-8') && !str_contains($answer['text'], "\0")
+            ? ['error' => IncludeFailure::SizeExceeded->value, 'id' => $answer['id']]
+            : ['error' => IncludeFailure::NonText->value];
     }
 }

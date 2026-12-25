@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
+use MarkupCarve\Carve\Include\IncludeFailure;
 use MarkupCarve\Carve\Include\IncludeReplay;
 use MarkupCarve\Carve\RenderResult;
 
@@ -35,20 +36,28 @@ final class LossPlaces
     /**
      * @param \MarkupCarve\Carve\RenderResult $result The engine render of `$source`.
      * @param string $source
+     * @param bool $parseEntries Whether the caller reads the parse channel.
      * @param \Closure(): \MarkupCarve\Carve\EngineOptions $options Reads the options again, as a render changes its own.
      */
-    public function of(RenderResult $result, string $source, Closure $options): RenderResult
+    public function of(RenderResult $result, string $source, bool $parseEntries, Closure $options): RenderResult
     {
         if (!$this->lossy($result)) {
             return $result;
         }
         $opts = $options();
-        $resolver = $opts->includeResolver;
-        if ($resolver !== null) {
-            $opts->includeResolver = fn (array $request): mixed => $this->includes?->answer(serialize($request)) ?? $resolver($request);
-        }
+        $missed = false;
+        if ($this->includes !== null) {
+            $opts->includeResolver = function (array $request) use (&$missed): array {
+                $answer = $this->includes?->answer($request);
+                $missed = $missed || $answer === null;
 
-        return (new ReadonlyHtml())->located($source, $opts) ?? $result;
+                return $answer ?? ['error' => IncludeFailure::Unreadable->value];
+            };
+        }
+        $located = (new ReadonlyHtml())->located($source, $opts, $parseEntries);
+
+        // The host is not asked a second time: without its answer the engine render stands.
+        return $missed || $located === null ? $result : $located;
     }
 
     private function lossy(RenderResult $result): bool
