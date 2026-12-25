@@ -29,12 +29,22 @@ final class NoteForm
     private array $open = [];
 
     /**
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children The inlines of the leaf.
-     * @param array<int, array<int, true>> $bare The brackets that stay bare, by text and offset.
-     * @param int $kept How many those are.
+     * @var array<int, array<int, true>> The brackets that stay bare, by text and offset.
      */
-    public function __construct(private readonly array $children, private readonly array $bare, public readonly int $kept)
+    private array $bare = [];
+
+    public readonly int $kept;
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children The inlines of the leaf.
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $bare The brackets that stay bare.
+     */
+    public function __construct(private readonly array $children, array $bare)
     {
+        $this->kept = count($bare);
+        foreach ($bare as $note) {
+            $this->bare[spl_object_id($note->node)][$note->at] = true;
+        }
         $this->read();
     }
 

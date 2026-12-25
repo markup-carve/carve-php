@@ -39,29 +39,28 @@ final class NoteForms
                 return null;
             }
         }
-        [$bare, $kept, $late] = $this->keptNotes($children, array_filter($pairs), $nearest);
+        [$bare, $late] = $this->keptNotes($children, array_filter($pairs), $nearest);
         // Where every opener stays bare, the bare parse reports none, and the rounds place the escapes of the others.
-        if ($kept === 0 || !$late) {
+        if ($bare === [] || !$late) {
             return null;
         }
 
-        return new NoteForm($children, $bare, $kept);
+        return new NoteForm($children, $bare);
     }
 
     /**
-     * The bracket of each text `^[` that stays bare for one of `$pairs`, their number, and whether another `^[` stands
-     * behind the last pair.
+     * The bracket of each text `^[` that stays bare for one of `$pairs`, and whether another `^[` stands behind the last
+     * pair.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
      * @param array<int, true> $pairs
      * @param bool $nearest
      *
-     * @return array{array<int, array<int, true>>, int, bool}
+     * @return array{list<\MarkupCarve\Carve\Writer\Check\Escape>, bool}
      */
     private function keptNotes(array $children, array $pairs, bool $nearest): array
     {
         $bare = [];
-        $kept = 0;
         $pending = [];
         foreach ($children as $index => $child) {
             if ($child->kind === NodeType::Text) {
@@ -70,15 +69,12 @@ final class NoteForms
                     $pending[] = new Escape($child, $at + 1);
                 }
             } elseif (isset($pairs[$index])) {
-                foreach ($nearest ? array_slice($pending, -1) : $pending as $note) {
-                    $bare[spl_object_id($note->node)][$note->at] = true;
-                    $kept++;
-                }
+                array_push($bare, ...($nearest ? array_slice($pending, -1) : $pending));
                 $pending = [];
             }
         }
 
-        return [$bare, $kept, $pending !== []];
+        return [$bare, $pending !== []];
     }
 
     private function isMark(string $char): bool
