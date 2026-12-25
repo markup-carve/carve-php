@@ -22,7 +22,7 @@
     "testSourceRendersFromReadonlyNodes claimed fence panels without a renderer 0": {
         "html": "<figure class=\"carve-figure-group\">\n  <figure id=\"p\" class=\"carve-figure-panel\">\n    <pre><code class=\"language-mermaid\">x\n</code></pre>\n    <figcaption>one</figcaption>\n  </figure>\n  <figure class=\"carve-figure-panel\">\n    <pre><code class=\"language-py\">y\n</code></pre>\n    <figcaption>two</figcaption>\n  </figure>\n  <figcaption>Figure 1: all</figcaption>\n</figure>\n<p><a href=\"#p\">Figure 1a</a></p>",
         "diagnostics": [
-            "{\"code\":\"extension-fallback-rendered\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Rendered the fallback of the extension \\\"carve.fencedRender.mermaid\\\", which has no matching renderer\",\"path\":\"\\/children\\/0\",\"range\":{\"startOffset\":0,\"endOffset\":77}}"
+            "{\"code\":\"extension-fallback-rendered\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Rendered the fallback of the extension \\\"carve.fencedRender.mermaid\\\", which has no matching renderer\",\"path\":\"\\/children\\/0\\/children\\/0\",\"range\":{\"startOffset\":11,\"endOffset\":38}}"
         ]
     },
     "testSourceRendersFromReadonlyNodes note mark in a claimed div 0": {
