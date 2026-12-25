@@ -107,6 +107,37 @@ final class UnhostedFields
             static fn (string $path): bool => !ctype_digit(substr((string)strrchr($path, '/'), 1)),
             ARRAY_FILTER_USE_KEY,
         );
+
+        return new WriteResult(
+            $written->source,
+            EntryOrder::sort($tree, [...$this->losses($structures, $lostFields), ...$written->diagnostics]),
+        );
+    }
+
+    /**
+     * The losses of the fields in `$node`, where the write gave the extensions at the paths `$structures` as their fallback.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|true> $structures
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    public function lossesBelow(Node $node, string $path, array $structures): array
+    {
+        $this->strip($node, $path, [], null);
+
+        return $this->losses($structures, []);
+    }
+
+    /**
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|true> $structures The paths of the lost nodes.
+     * @param array<string, true> $lostFields The paths of the lost fields.
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function losses(array $structures, array $lostFields): array
+    {
         $losses = [];
         foreach ($this->stripped as [$path, $type, $fields, $needed]) {
             if (array_diff_key($needed, $structures) !== [] || $this->isBelow($path, $lostFields)) {
@@ -127,7 +158,7 @@ final class UnhostedFields
             }
         }
 
-        return new WriteResult($written->source, EntryOrder::sort($tree, [...$losses, ...$written->diagnostics]));
+        return $losses;
     }
 
     /**

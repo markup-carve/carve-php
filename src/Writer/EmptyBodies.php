@@ -1,0 +1,376 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use Closure;
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CitationGroup;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Node\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
+use MarkupCarve\Carve\Diagnostics\Severity;
+
+/**
+ * C2-W-057: an item, a description or a term without content is written as its marker and an empty line comment. The
+ * comment stands in for the content before the write, so the read-back compares the list around it as it is written.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ * @internal
+ */
+final class EmptyBodies
+{
+    /**
+     * @var array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> The loss of each empty body and of what it held, by path.
+     */
+    private array $lost = [];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Diagnostics\Diagnostic> The losses of the fields in what the empty bodies held.
+     */
+    private array $lostFields = [];
+
+    /**
+     * @var array<string, true> The paths of the comments, which the supplied tree does not have.
+     */
+    private array $comments = [];
+
+    public function __construct(private readonly NodeRead $read)
+    {
+    }
+
+    /**
+     * Whether `$node` is an item, a description or a term that is left with no content.
+     */
+    public function isEmpty(Node $node): bool
+    {
+        return match (true) {
+            $node instanceof DefinitionTerm => $this->areBlank($node->children),
+            $node instanceof ListItem, $node instanceof DefinitionDescription => $this->areBare($node->children),
+            default => false,
+        };
+    }
+
+    /**
+     * Whether each of the blocks writes nothing.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $blocks
+     */
+    private function areBare(array $blocks): bool
+    {
+        foreach ($blocks as $block) {
+            $isBare = match (true) {
+                $block instanceof Paragraph => $block->caption === null && $this->areBlank($block->children),
+                $block instanceof Heading => $this->areBlank($block->children),
+                $block instanceof ListNode, $block instanceof DefinitionList => $block->children === [],
+                $block instanceof BlockExtension => $block->source === null && $this->areBare($block->fallback),
+                default => false,
+            };
+            if (!$isBare) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether each of the inline nodes leaves its line empty.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    private function areBlank(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            $isBlank = match (true) {
+                $node instanceof Text => trim($node->value, " \t\n") === '',
+                $node instanceof SoftBreak => true,
+                $node instanceof SmallCaps => $this->areBlank($node->children),
+                $node instanceof InlineExtension => !$this->read->spellsExtension($node)
+                    && $this->areBlank($node->fallback ?? $node->children),
+                default => $node instanceof Node && $this->read->isOmittedPair($node),
+            };
+            if (!$isBlank) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The tree with an empty line comment in each empty body, null where it has none.
+     */
+    public function filled(Document $tree): ?Document
+    {
+        $this->lost = [];
+        $this->lostFields = [];
+        $this->comments = [];
+        $copy = $this->changed($tree, '', $this->fill(...));
+
+        return $copy instanceof Document ? $copy : null;
+    }
+
+    /**
+     * The path in the filled tree, null for a node that left it.
+     */
+    public function filledPath(string $path): ?string
+    {
+        for ($above = $path; $above !== ''; $above = substr($above, 0, (int)strrpos($above, '/'))) {
+            if (isset($this->comments[$above . '/children/0'])) {
+                return $above === $path ? $path : null;
+            }
+        }
+
+        return $path;
+    }
+
+    /**
+     * The losses of the filled tree, with those of the empty bodies in place of any entry at them or at their comments.
+     */
+    public function withLosses(Document $tree, WriteResult $written): WriteResult
+    {
+        $isKept = function (Diagnostic $entry): bool {
+            $path = (string)$entry->path;
+            $isLost = $entry->code->value === 'structure-unspellable' && isset($this->lost[$path]);
+
+            return !$isLost && !isset($this->comments[(string)preg_replace('~/value$~D', '', $path)]);
+        };
+        $kept = array_filter($written->diagnostics, $isKept);
+
+        return new WriteResult($written->source, EntryOrder::sort($tree, [...array_values($this->lost), ...$this->lostFields, ...$kept]));
+    }
+
+    /**
+     * C2-X-023: the tree without the sources of the extensions that `$written` reports, null where that neither leaves a
+     * body empty nor brings in an empty one.
+     */
+    public function withoutRefusedSources(Document $tree, WriteResult $written): ?Document
+    {
+        $refused = [];
+        foreach ($written->diagnostics as $entry) {
+            if ($entry->code->value === 'structure-unspellable') {
+                $refused[(string)$entry->path] = true;
+            }
+        }
+        if ($refused === []) {
+            return null;
+        }
+        $drop = function (Node $node, string $path) use ($refused, &$drop): ?Node {
+            $isExtension = $node instanceof BlockExtension || $node instanceof InlineExtension;
+            if (!$isExtension || $node->source === null || !isset($refused[$path])) {
+                return null;
+            }
+            $bare = $this->read->with($node, ['source' => null]);
+
+            return $this->changed($bare, $path, $drop, false) ?? $bare;
+        };
+        $copy = $this->changed($tree, '', $drop, false);
+
+        return $copy instanceof Document && $this->touchesEmptyBody($tree, $copy) ? $copy : null;
+    }
+
+    /**
+     * Whether an empty body of `$copy` is not one of `$tree`.
+     */
+    private function touchesEmptyBody(Document $tree, Document $copy): bool
+    {
+        $before = new self($this->read);
+        $before->filled($tree);
+        $after = new self($this->read);
+        $after->filled($copy);
+
+        return array_diff_key($after->comments, $before->comments) !== [];
+    }
+
+    private function fill(Node $node, string $path): ?Node
+    {
+        if (!$this->isEmpty($node)) {
+            return null;
+        }
+        $this->lost[$path] = $this->loss($node, $path);
+        $this->comments[$path . '/children/0'] = true;
+        if (!$node instanceof DefinitionTerm) {
+            $this->loseBlocks($this->read->childList($node), $path . '/children');
+        }
+        array_push($this->lostFields, ...$this->fieldLosses($node, $path));
+
+        return $this->read->withChildren($node, [new Comment(CommentForm::Line, '')]);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node> $blocks Blocks that write nothing.
+     * @param string $path
+     */
+    private function loseBlocks(array $blocks, string $path): void
+    {
+        foreach ($blocks as $at => $block) {
+            $below = $path . '/' . $at;
+            $isNamedByContent = $block instanceof Paragraph && $this->losesContent($block);
+            if (!$isNamedByContent) {
+                $this->lost[$below] = $this->loss($block, $below);
+            }
+            if ($block instanceof Paragraph || $block instanceof Heading) {
+                $this->loseInline($this->read->childList($block), $below . '/children', $isNamedByContent);
+            } elseif ($block instanceof BlockExtension) {
+                $this->loseBlocks($this->nodesOf($block->fallback), $below . '/fallback');
+            }
+        }
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes Inline nodes that write nothing.
+     * @param string $path
+     * @param bool $isAll Whether each node but a text is lost, not only the extensions and what they hold.
+     * @param bool $isCaps Whether the nodes are those of small caps, whose loss names the breaks in them.
+     */
+    private function loseInline(array $nodes, string $path, bool $isAll, bool $isCaps = false): void
+    {
+        foreach ($nodes as $at => $node) {
+            $below = $path . '/' . $at;
+            $isExtension = $node instanceof InlineExtension;
+            $isNamed = $node instanceof Text || ($isCaps && $node instanceof SoftBreak);
+            if ($isExtension || ($isAll && !$isNamed)) {
+                $this->lost[$below] = $this->loss($node, $below);
+            }
+            if ($isExtension) {
+                $step = $node->fallback === null ? 'children' : 'fallback';
+                $this->loseInline($this->nodesOf($node->fallback ?? $node->children), $below . '/' . $step, true);
+            } elseif ($node instanceof SmallCaps) {
+                $this->loseInline($this->read->childList($node), $below . '/children', $isAll, true);
+            }
+        }
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $values
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function nodesOf(array $values): array
+    {
+        return array_filter($values, static fn (BlockContent|InlineContent $value): bool => $value instanceof Node);
+    }
+
+    /**
+     * The losses of the fields in the body `$node`, which the write never meets.
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function fieldLosses(Node $node, string $path): array
+    {
+        $fallbacks = $this->lost;
+        if ($node instanceof DefinitionTerm) {
+            // The loss of a term covers the nodes in it.
+            $held = new self($this->read);
+            $held->loseInline($this->read->childList($node), $path . '/children', true);
+            $fallbacks += $held->lost;
+        }
+
+        return (new UnhostedFields($this->read, false))->lossesBelow($node, $path, $fallbacks);
+    }
+
+    /**
+     * C2-W-124: whether the loss of `$node` is that of its breaks and pairs, and not its own.
+     */
+    private function losesContent(Paragraph $node): bool
+    {
+        if ($this->read->hasAny($node, ['caption', 'attrs', 'data', 'segments', 'metadata', 'dir', 'lang', 'role'])) {
+            return false;
+        }
+        $texts = array_filter($node->children, static fn (InlineContent $child): bool => $child instanceof Text);
+        foreach ($texts as $text) {
+            if (trim($text->value, " \t") !== '') {
+                return false;
+            }
+        }
+
+        return count($texts) < count($node->children);
+    }
+
+    /**
+     * A copy of `$node` in which `$change` replaced nodes below it, null where it replaced none.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, string): (\MarkupCarve\Carve\Ast\Node|null) $change
+     * @param bool $spelledOnly Whether to leave out the fields that are not written where the node stands.
+     */
+    private function changed(Node $node, string $path, Closure $change, bool $spelledOnly = true): ?Node
+    {
+        $copy = $change($node, $path);
+        if ($copy !== null) {
+            return $copy;
+        }
+        $changes = [];
+        foreach ($spelledOnly ? $this->writtenFields($node) : $this->read->fieldValues($node) as $field => $value) {
+            $isList = !$value instanceof Node;
+            foreach ($isList ? $value : [$value] as $at => $child) {
+                $below = $child instanceof Node
+                    ? $this->changed($child, $path . '/' . $field . ($isList ? '/' . $at : ''), $change, $spelledOnly) : null;
+                if ($below === null) {
+                    continue;
+                }
+                if ($isList) {
+                    $value[$at] = $below;
+                }
+                $changes[$field] = $isList ? $value : $below;
+            }
+        }
+
+        return $changes === [] ? null : $this->read->with($node, $changes);
+    }
+
+    /**
+     * The fields of `$node` that are written in its place. A cell holds text, and a source stands for its fallback.
+     *
+     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>
+     */
+    private function writtenFields(Node $node): array
+    {
+        if ($node instanceof Table || $node instanceof CitationGroup) {
+            return [];
+        }
+        $fields = $this->read->fieldValues($node);
+        if ($node instanceof BlockExtension || ($node instanceof InlineExtension && !$this->read->spellsExtension($node))) {
+            return $node->source !== null ? [] : array_intersect_key($fields, ['fallback' => true]);
+        }
+        if ($node instanceof IncludeNode) {
+            return [];
+        }
+        unset($fields['extensions'], $fields['metadata'], $fields['longDescription'], $fields['short'], $fields['caption']);
+
+        return $fields;
+    }
+
+    private function loss(Node $node, string $path): Diagnostic
+    {
+        return new Diagnostic(
+            new RecordCode('structure-unspellable'),
+            Severity::Warning,
+            Channel::RenderLoss,
+            'Carve source cannot spell a ' . $node->type()->value . ' node here',
+            $path,
+        );
+    }
+}
