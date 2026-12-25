@@ -124,8 +124,8 @@ final class TypedMarkdownExport
                 Message::fill(HeadingShift::CODE, ['shift' => $this->o->headingShift]),
             );
         }
-        $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes, $this->listTables, $this->exporters);
-        $slugs->collect($doc, $scan->headingInNote);
+        $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes, $this->listTables, $this->exporters, $this->profile);
+        $slugs->collect($doc, $scan);
         $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
         $body = rtrim((string)preg_replace('/^\n+/', '', $written));
         $head = $this->frontmatter($doc);

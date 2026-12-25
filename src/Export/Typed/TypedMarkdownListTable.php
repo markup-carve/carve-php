@@ -91,9 +91,8 @@ final class TypedMarkdownListTable
         if ($node->name !== self::NAME || $node->version !== '1') {
             return null;
         }
-        $slots = $node->slots->items ?? [];
 
-        return $this->gridTable($slots[self::ROWS][0] ?? null, $node->attrs, $slots[self::CAPTION] ?? []);
+        return $this->gridTable($node->slots->items[self::ROWS][0] ?? null, $node->attrs, $this->caption($node));
     }
 
     /**
@@ -140,9 +139,17 @@ final class TypedMarkdownListTable
      */
     public function slots(BlockExtension $node): array
     {
-        $slots = $node->slots->items ?? [];
+        return [...$node->slots->items[self::ROWS] ?? [], ...$this->caption($node)];
+    }
 
-        return [...$slots[self::ROWS] ?? [], ...$slots[self::CAPTION] ?? []];
+    /**
+     * The caption of a list-table extension, which its fallback does not hold.
+     *
+     * @return array<object>
+     */
+    public function caption(BlockExtension $node): array
+    {
+        return $node->name === self::NAME && $node->version === '1' ? $node->slots->items[self::CAPTION] ?? [] : [];
     }
 
     /**
