@@ -50,8 +50,9 @@ final class TypedMarkdownFlattened
         $this->run->losses->record($host, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
 
         // CARVE-P11-025: the flattened caption starts a line, so it is protected like a paragraph line.
-        return MarkdownSyntax::trimEndSpace($written) . $separator
-            . MarkdownSyntax::protectLine($this->captionText($caption), true) . "\n\n";
+        $text = MarkdownSyntax::protectLine($this->captionText($caption), true);
+
+        return MarkdownSyntax::trimEndSpace($written) . ($text === '' ? '' : $separator . $text) . "\n\n";
     }
 
     /**
