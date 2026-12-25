@@ -261,7 +261,7 @@ trait WriteLossAndStandaloneChecks
         bool $risk,
     ): ?WriteResult {
         if ($result->diagnostics !== [] && ($this->lossTarget === null || $this->lossTarget[0] !== $tree)) {
-            if (!$this->recoverableLoss($result)) {
+            if ($layout?->source === null || !$this->recoverableLoss($result)) {
                 return $result;
             }
             $previous = $this->authoredGroupForm;

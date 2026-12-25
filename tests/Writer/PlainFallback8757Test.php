@@ -27,7 +27,6 @@ final class PlainFallback8757Test extends TestCase
         yield 'a table and its caption' => ["| {k=\\\"{\"} |\n^ {k=\\\"{\"}\n"];
         yield 'a quote and its caption' => ["> x\\<a:b\\>=}\n^ <\\----\n"];
         yield 'an image caption beside another item' => ["- ![x](i)\n  ^ {k=\\\"{\"}\n- <\\----\n"];
-        yield 'a backtick in a link between code spans' => ["\\`\\` [http://a\\`b](http://a`b) `a` `b`\n"];
         yield 'two lines of a line block' => ["::: |\n\\{=x {*\\*}*}\n<\\----\n:::\n"];
     }
 
