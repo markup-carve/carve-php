@@ -734,6 +734,9 @@ trait WriteUnspelledGroupChecks
         if ($restored) {
             $w->plainFallback = null;
         }
+        if (!$restored) {
+            $w->passes()->restoreLostQuotes($group, $lead);
+        }
         $lines = $this->recoverOrEscape($w, $group, $lead, $authored, $span);
         if ($this->noteRetry && $lines === null && $w->lost !== [] && !$w->refused() && !$w->exhausted()) {
             $spent = max($w->shared->chars - $chars, $w->shared->rewritten - $rewritten);

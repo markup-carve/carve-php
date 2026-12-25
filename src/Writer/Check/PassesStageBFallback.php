@@ -70,6 +70,9 @@ trait PassesStageBFallback
 
             return;
         }
+        if ($this->restoreAttributeQuotes($group, $lead, $fallback)) {
+            return;
+        }
         $plain = new PlainFallback($group[0], $this->save(), $fallback->forms, $verified->forms);
         if ($w->authored !== null) {
             $w->plainFallback = $plain;

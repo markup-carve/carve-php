@@ -95,6 +95,11 @@ final class WriterState
     public bool $plainKept = false;
 
     /**
+     * Whether the escapes of `AttributeQuotes` were tried for the group.
+     */
+    public bool $quotesTried = false;
+
+    /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Node> The text nodes of `escapes`, by id.
      */
     public array $escaped = [];
