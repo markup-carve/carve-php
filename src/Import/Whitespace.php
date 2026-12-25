@@ -154,16 +154,11 @@ final class Whitespace
         $out = [];
         $changed = false;
         foreach ($children as $child) {
-            $changed = match ($child['type']) {
-                'soft_break' => self::appendSoft($out, $child),
-                'hard_break' => self::appendHard($out, $child),
-                'text' => self::appendText($out, $child),
-                default => self::append($out, $child),
-            } || $changed;
+            $changed = self::appendNormalized($out, $child) || $changed;
         }
         if ($changed) {
             $sources = $sourceNodes ?? $node->children;
-            $source = WhitespaceSources::firstLossSource($sources, $droppedNodes ?? []);
+            $source = WhitespaceReplay::changedSource($sources, $droppedNodes ?? [], $context->rawHtml);
             $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
         }
 
@@ -191,12 +186,7 @@ final class Whitespace
         $changedSource = null;
         foreach ($children as $child) {
             $before = $out[count($out) - 1] ?? null;
-            $removed = match ($child['type']) {
-                'soft_break' => self::appendSoft($out, $child),
-                'hard_break' => self::appendHard($out, $child),
-                'text' => self::appendText($out, $child),
-                default => self::append($out, $child),
-            };
+            $removed = self::appendNormalized($out, $child);
             if ($removed && !$changed) {
                 $changedSource = WhitespaceSources::changedSource($child, $before, $sourceNodes ?? $node->children, $droppedNodes ?? []);
             }
@@ -204,7 +194,7 @@ final class Whitespace
         }
         if ($changed) {
             $sources = $sourceNodes ?? $node->children;
-            $source = $changedSource ?? WhitespaceSources::firstLossSource($sources, $droppedNodes ?? []);
+            $source = $changedSource ?? WhitespaceReplay::changedSource($sources, $droppedNodes ?? [], $context->rawHtml);
             $context->report($source ?? $node, 'import-whitespace-normalized', 'HTML whitespace around a line ending removed');
         }
 
@@ -248,11 +238,21 @@ final class Whitespace
     }
 
     /**
+     * C2-M-017: appends an inline node, and says whether that removed whitespace around a line ending.
+     *
      * @param array<array<string, mixed>> $out
      * @param array<string, mixed> $child
      */
-    private static function append(array &$out, array $child): bool
+    public static function appendNormalized(array &$out, array $child): bool
     {
+        switch ($child['type']) {
+            case 'soft_break':
+                return self::appendSoft($out, $child);
+            case 'hard_break':
+                return self::appendHard($out, $child);
+            case 'text':
+                return self::appendText($out, $child);
+        }
         $out[] = $child;
 
         return false;
@@ -348,7 +348,7 @@ final class Whitespace
             $nodes = $sourceNodes ?? $node->children;
             $source = ($edgeChild['type'] ?? null) === 'span'
                 ? WhitespaceSources::spanEdgeSource($nodes, $trimmedStart, $firstBreak)
-                : WhitespaceSources::edgeSource($nodes, !$trimmedStart, $context->rawHtml);
+                : WhitespaceReplay::edgeSource($nodes, !$trimmedStart, $context->rawHtml);
             // Fostered table text can merge with preceding text. In an explicit block, the table owns an edge trim
             // of that tail; a trim at the text's leading edge still belongs to the text.
             if (

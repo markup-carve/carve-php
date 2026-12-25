@@ -23,7 +23,7 @@ final class SourceTokenScan
      * @var string
      */
     private const TERMINAL_TOKEN = '\s+|<!--.*?-->|<!--(?:(?!-->).)*\z|<![^>]*>|<\?[^>]*>|<\/\s*>'
-        . '|<\/(?!body(?=[\s>]))[A-Za-z][A-Za-z0-9:-]*(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
+        . '|<\/[^A-Za-z>][^>]*(?:>|\z)|<\/(?!body(?=[\s>]))[A-Za-z][A-Za-z0-9:-]*(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 
     /**
      * @var array<string, array<int, int>>
@@ -181,6 +181,9 @@ final class SourceTokenScan
             }
             $this->closeEndTag($endTag, $offset, $end);
 
+            return null;
+        }
+        if ($source === '</>') {
             return null;
         }
         if (stripos($source, '<!doctype') === 0) {

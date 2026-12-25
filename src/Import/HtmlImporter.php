@@ -55,21 +55,6 @@ final class HtmlImporter
     private static ?WeakMap $losses = null;
 
     /**
-     * The input bytes up to which the writer reads a titled import back. A larger import keeps the local write: a parse
-     * of one 32,000-span paragraph does not fit beside it (carve-php#5664, #5722).
-     *
-     * @var int
-     */
-    private const READ_BACK_BYTES = 64 * 1024;
-
-    /**
-     * C2-W-040: the containers whose quoted title rereads escapes, which the local write cannot check.
-     *
-     * @var array<string, true>
-     */
-    private const QUOTED_TITLES = ['div' => true, 'admonition' => true, 'directive' => true];
-
-    /**
      * Plain opening tags that always add one imported block level in a flow.
      *
      * @var array<string, true>
@@ -253,7 +238,7 @@ final class HtmlImporter
         }
         $diagnostics = $context->diagnostics;
         // C2-M-074: the writer's loss entries follow the importer's.
-        $readsSupplied = self::readsBack($html, $document, $context);
+        $readsSupplied = (new ReadBack())->needed($html, $document, $context);
         // The loss scans read node kinds as cases; converted in place, the long tree is not copied.
         unset($children);
         (new Kinds())->convert($document);
@@ -598,14 +583,14 @@ final class HtmlImporter
      */
     private static function fragmentWrapperAttributes(string $html, ImportContext $context): void
     {
-        if (HtmlParser::isDocument($html) || preg_match('/<body[\s>]/i', $html, $match, PREG_OFFSET_CAPTURE) !== 1) {
+        $range = HtmlParser::isDocument($html) ? null : (new BodyRange())->of($html);
+        if ($range === null) {
             return;
         }
         $values = HtmlParser::bodyAttributes($html) ?? self::bodyOpenerAttributes($html);
         $body = new HtmlNode(HtmlNode::ELEMENT, 'body');
-        $body->sourceStart = $match[0][1];
-        $body->sourceEnd = $body->sourceStart + strlen($match[0][0]);
-        $body->contentStart = $body->sourceEnd;
+        [$body->sourceStart, $body->sourceEnd] = $range;
+        $body->contentStart = $body->sourceStart;
         foreach ($values as $name => $value) {
             if ($name !== 'lang' && $name !== 'dir' && Attrs::dropped($name, $value) === null) {
                 $context->report($body, 'import-attribute-dropped', 'Attribute ' . $name . ' of body dropped');
@@ -661,53 +646,6 @@ final class HtmlImporter
         foreach ($node->children as $child) {
             self::audit($child, $context);
         }
-    }
-
-    /**
-     * Whether the writer reads the import back, as carve-js does for every write: only where a quoted container title
-     * can spell a quote or a backslash, or a line of an alt text opens a list item, since the other importer trees read
-     * back as written and a read-back costs a parse.
-     *
-     * @param string $html
-     * @param array<string, mixed> $document
-     * @param \MarkupCarve\Carve\Import\ImportContext $context
-     */
-    private static function readsBack(string $html, array $document, ImportContext $context): bool
-    {
-        if ($context->altMarker) {
-            return true;
-        }
-        if (strlen($html) > self::READ_BACK_BYTES) {
-            return false;
-        }
-        /** @var array<array<string, mixed>> $pending */
-        $pending = [$document];
-        while (($node = array_pop($pending)) !== null) {
-            $type = $node['type'] ?? null;
-            if (is_string($type) && isset(self::QUOTED_TITLES[$type]) && self::quotesInTitle($node['title'] ?? null)) {
-                return true;
-            }
-            $children = $node['children'] ?? null;
-            foreach (is_array($children) ? $children : [] as $child) {
-                if (is_array($child) && isset($child['children'])) {
-                    $pending[] = $child;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * C2-W-040: a title spells a quote or a backslash only from a string holding one, a tooltip or an attribute value.
-     */
-    private static function quotesInTitle(mixed $title): bool
-    {
-        if (!is_array($title) || $title === []) {
-            return false;
-        }
-
-        return preg_match('/\\\\["\\\\]|"(?:tooltip|keyValues)":/', (string)json_encode($title)) === 1;
     }
 
     /**

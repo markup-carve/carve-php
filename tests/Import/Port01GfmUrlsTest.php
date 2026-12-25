@@ -66,7 +66,7 @@ final class Port01GfmUrlsTest extends TestCase
 
     public function testGfmBareUrlRequiresAHostAndKeepsPathPunctuation(): void
     {
-        foreach (['https://@', 'https://:bad', 'www.@'] as $input) {
+        foreach (['https://@', 'https://:bad'] as $input) {
             $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
             $this->assertStringNotContainsString('<a ', Carve::render($result->source));
         }

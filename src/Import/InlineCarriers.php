@@ -89,11 +89,14 @@ final class InlineCarriers
      */
     private bool $indexing = false;
 
+    private SnippetWalk $snippets;
+
     public function __construct(private InlineReader $reader)
     {
         $this->context = $reader->context;
         $this->links = new LinkCarriers($this->context);
         $this->commentEnds = new SplObjectStorage();
+        $this->snippets = new SnippetWalk();
     }
 
     /**
@@ -559,6 +562,8 @@ final class InlineCarriers
         [$context->diagnostics, $context->joinedValues] = [[], []];
         $copyBudget = $context->copyBudget;
         $context->copyBudget = clone $copyBudget;
+        $ordinals = $context->snippetOrdinals;
+        $context->snippetOrdinals = $this->snippets->ordinals;
         $this->reader->skip = $empty;
         $kept = $this->reader->inline($read) !== [];
         $this->reader->skip = null;
@@ -566,15 +571,16 @@ final class InlineCarriers
         $context->referenceAttrs = $referenceAttrs;
         $context->joinedValues = $joinedValues;
         $context->copyBudget = $copyBudget;
+        $context->snippetOrdinals = $ordinals;
 
         return $kept;
     }
 
     /**
-     * An element whose content gives no inline of its own: it is dropped, kept whole as raw, a comment's text, or
-     * a code or math leaf whose content is its value.
+     * An element whose content gives no inline of its own: a snippet use, dropped, kept whole as raw, a comment's text,
+     * or a code or math leaf whose content is its value.
      */
-    private static function isOpaque(HtmlNode $node): bool
+    private function isOpaque(HtmlNode $node): bool
     {
         if (!$node->isElement()) {
             return false;
@@ -582,7 +588,7 @@ final class InlineCarriers
         $kind = Elements::treatment($node);
 
         return $kind === 'drop' || $kind === 'raw' || $node->name === 'input' || $node->name === 'code' || $node->name === 'math'
-            || self::isRangeStart($node);
+            || self::isRangeStart($node) || $this->snippets->isUse($node);
     }
 
     private static function isRangeStart(HtmlNode $node): bool
@@ -596,8 +602,9 @@ final class InlineCarriers
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
      * @param int $place
      * @param array<string, true> $pending The ids of the starts that no end has claimed yet.
+     * @param bool $inline Whether the node is offered to the inline reader.
      */
-    private function enter(HtmlNode $node, int $place, array &$pending): ?bool
+    private function enter(HtmlNode $node, int $place, array &$pending, bool $inline): ?bool
     {
         $id = $node->attr('data-comment-id') ?? "\0";
         if ($node->isElement('span') && ($node->classes()[0] ?? '') === 'comment-end') {
@@ -611,8 +618,11 @@ final class InlineCarriers
         } elseif (self::isRangeStart($node)) {
             $pending[$id] = true;
         }
+        if ($node->isTaskBox()) {
+            return false;
+        }
 
-        return $this->holds($node);
+        return $this->snippets->claims($node, $inline) ? true : $this->holds($node);
     }
 
     /**
@@ -661,9 +671,10 @@ final class InlineCarriers
         $pending = [];
         $count = 0;
         $this->indexing = true;
-        $stack = [[$root, false, 0]];
+        $this->snippets = new SnippetWalk();
+        $stack = [[$root, false, 0, false]];
         while ($stack !== []) {
-            [$at, $closing, $before] = array_pop($stack);
+            [$at, $closing, $before, $inline] = array_pop($stack);
             if ($closing) {
                 $first = $this->order[$at]->first;
                 $this->order[$at] = new InlineRange($first, $count - 1);
@@ -674,17 +685,17 @@ final class InlineCarriers
                 continue;
             }
             $this->order[$at] = new InlineRange($count, $count);
-            $own[$count] = $this->enter($at, $count, $pending);
+            $own[$count] = $this->enter($at, $count, $pending, $inline);
             if ($own[$count] === true) {
                 $held++;
             }
             $count++;
-            $stack[] = [$at, true, $held];
-            if (self::isOpaque($at)) {
+            $stack[] = [$at, true, $held, $inline];
+            if ($this->isOpaque($at)) {
                 continue;
             }
             for ($i = count($at->children) - 1; $i >= 0; $i--) {
-                $stack[] = [$at->children[$i], false, 0];
+                $stack[] = [$at->children[$i], false, 0, $this->snippets->readsInline($at, $inline, $at->children[$i])];
             }
         }
         $this->indexing = false;

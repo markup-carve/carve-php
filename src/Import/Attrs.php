@@ -15,15 +15,6 @@ use MarkupCarve\Carve\Generated\Tables;
 final class Attrs
 {
     /**
-     * @var array<string, string>
-     */
-    private const ALIGN_STYLES = [
-        'text-align: left;' => 'left',
-        'text-align: right;' => 'right',
-        'text-align: center;' => 'center',
-    ];
-
-    /**
      * Starts the whitespace report on an attribute value, which a source format authors as a title.
      *
      * @var string
@@ -208,7 +199,7 @@ final class Attrs
         if (self::dropped($name, $value) !== null) {
             return null;
         }
-        $align = $name === 'style' && $alignStyle ? (self::ALIGN_STYLES[$value] ?? null) : null;
+        $align = $name === 'style' && $alignStyle ? self::alignOf($value) : null;
 
         if ($align !== null) {
             return ['align', $align];
@@ -234,9 +225,17 @@ final class Attrs
         return str_replace(["\r\n", "\r", "\n"], ' ', $value);
     }
 
+    /**
+     * C2-M-075: the value of `text-align: VALUE;` as C2-H-015 reads it, trimmed and folded.
+     */
     public static function alignOf(?string $style): ?string
     {
-        return $style === null ? null : (self::ALIGN_STYLES[$style] ?? null);
+        if ($style === null || !str_starts_with($style, 'text-align: ') || !str_ends_with($style, ';')) {
+            return null;
+        }
+        $value = strtolower(trim(substr($style, 12, -1), " \t\n\f\r"));
+
+        return in_array($value, ['left', 'right', 'center'], true) ? $value : null;
     }
 
     /**
