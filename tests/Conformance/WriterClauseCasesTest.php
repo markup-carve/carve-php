@@ -35,8 +35,6 @@ final class WriterClauseCasesTest extends TestCase
         'CC-8692' => 'carve-php#7806: the key of a collapsed image behind an open note is lost before a lost CR',
         'CC-8948' => 'carve#8802: carve 6d46acbb replaced the expected source, ahead of the pin',
         'CC-9017' => 'carve#8802: carve 6d46acbb replaced the expected source, ahead of the pin',
-        'CC-9080' => 'carve#8736: comment lines above a lazy line move right on every run',
-        'CC-9081' => 'carve#8736: comment lines above a lazy line move right on every run',
         'CC-9130' => 'carve#8802: carve 6d46acbb replaced the expected source, ahead of the pin',
     ];
 
