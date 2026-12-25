@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\CaptionNumber;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
@@ -38,6 +39,10 @@ use MarkupCarve\Carve\Ast\Node\Section;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Symbol;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
@@ -77,6 +82,7 @@ final class TypedMarkdownSlugs
         private TypedMarkdownLeaves $leaves,
         private TypedMarkdownNodes $nodes,
         private TypedMarkdownListTable $listTables,
+        private TypedExporters $exporters,
     ) {
     }
 
@@ -110,7 +116,7 @@ final class TypedMarkdownSlugs
 
     /**
      * @param array<object> $children
-     * @param string|null $place Null in the cells of a list table, whose headings get no anchor: a cell is one line.
+     * @param string|null $place Null in a cell and a caption, whose headings get no anchor: each is one line.
      */
     private function headings(array $children, ?string $place): void
     {
@@ -124,17 +130,44 @@ final class TypedMarkdownSlugs
                 if (isset($this->used[spl_object_id($child)])) {
                     $this->headings($child->children, 'notes');
                 }
-            } elseif (
-                $child instanceof BlockQuote || $child instanceof Div || $child instanceof Admonition || $child instanceof Directive
-                || $child instanceof ListNode || $child instanceof ListItem || $child instanceof Section || $child instanceof FigureGroup
-                || $child instanceof DefinitionList || $child instanceof DefinitionDescription
-            ) {
-                $isTable = $child instanceof Div && $this->listTables->isDivTable($child);
-                $this->headings($child->children, $isTable ? null : $place);
-            } elseif ($child instanceof IncludeNode) {
-                $this->headings($child->children ?? [], $place);
+            } else {
+                $this->contents($child, $place);
+                $this->headings(TypedExportProfile::captionOf($child)->children ?? [], null);
             }
         }
+    }
+
+    private function contents(object $node, ?string $place): void
+    {
+        if ($node instanceof Table || ($node instanceof Div && $this->listTables->rows($node) !== null)) {
+            $this->headings($node->children, null);
+        } elseif (
+            $node instanceof BlockQuote || $node instanceof Div || $node instanceof Admonition || $node instanceof Directive
+            || $node instanceof ListNode || $node instanceof ListItem || $node instanceof Section || $node instanceof FigureGroup
+            || $node instanceof DefinitionList || $node instanceof DefinitionDescription
+            || $node instanceof TableBody || $node instanceof TableRow || $node instanceof TableCell
+        ) {
+            $this->headings($node->children, $place);
+        } elseif ($node instanceof IncludeNode) {
+            $this->headings($node->children ?? [], $place);
+        } elseif ($node instanceof BlockExtension) {
+            $this->extension($node, $place);
+        }
+    }
+
+    /**
+     * The part of a block extension that the export writes. What a registered exporter writes is unknown, so the headings
+     * keep their ids and get no anchor.
+     */
+    private function extension(BlockExtension $node, ?string $place): void
+    {
+        $rows = $this->listTables->rows($node);
+        if ($rows !== null) {
+            $this->headings([$rows], null);
+
+            return;
+        }
+        $this->headings($node->fallback !== [] ? $node->fallback : $node->children, $this->exporters->has($node) ? null : $place);
     }
 
     /**

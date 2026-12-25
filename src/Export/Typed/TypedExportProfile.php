@@ -416,7 +416,7 @@ final class TypedExportProfile
             $node instanceof TableCell => $this->blockList($node->children),
             default => [[$this->plainOf($node)]],
         };
-        $caption = $this->captionOf($node);
+        $caption = self::captionOf($node);
         if ($caption === null) {
             return $out;
         }
@@ -529,7 +529,7 @@ final class TypedExportProfile
                 continue;
             }
             $parts[] = $this->plainOf($block);
-            foreach ($this->captionOf($block)->children ?? [] as $para) {
+            foreach (self::captionOf($block)->children ?? [] as $para) {
                 $parts[] = $this->written->of($this->captionInlines($para));
             }
         }
@@ -587,7 +587,7 @@ final class TypedExportProfile
         return $out;
     }
 
-    private function captionOf(object $node): ?Caption
+    public static function captionOf(object $node): ?Caption
     {
         return $node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote
             || $node instanceof Table || $node instanceof FigureGroup || $node instanceof IncludeNode ? $node->caption : null;

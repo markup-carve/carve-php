@@ -194,8 +194,9 @@ final class TypedMarkdownScan
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param array<int, string> $definitions
+     * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownListTable $listTables
      */
-    public function ordered(Document $doc, array $definitions): string
+    public function ordered(Document $doc, array $definitions, TypedMarkdownListTable $listTables): string
     {
         $out = '';
         $walker = new NodeWalker($doc);
@@ -204,7 +205,9 @@ final class TypedMarkdownScan
             $node = array_pop($pending);
             $id = spl_object_id($node);
             $out .= $definitions[$id] ?? $this->run->inlineNotes[$id]['definition'] ?? '';
-            foreach (array_reverse($this->kids($node, $walker)) as $child) {
+            // The notes of a list table are those of its slots: the nodes of its fallback are other objects.
+            $isTable = $node instanceof BlockExtension && $listTables->rows($node) !== null;
+            foreach (array_reverse($isTable ? $listTables->slots($node) : $this->kids($node, $walker)) as $child) {
                 $pending[] = $child;
             }
         }
