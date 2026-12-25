@@ -40,6 +40,8 @@ final class TypedExportLosses
      */
     private array $losses = [];
 
+    private bool $isBudgetReported = false;
+
     /**
      * The nodes a writer copied without their caption, by the node of the tree they stand for.
      *
@@ -52,8 +54,17 @@ final class TypedExportLosses
         $this->copies = new SplObjectStorage();
     }
 
+    /**
+     * The derived-text budget is reported once, by the snippet expansion or by the writer (C2-H-201).
+     */
     public function record(?Node $node, string $code, string $message, string $severity = 'warning'): void
     {
+        if ($code === 'derived-text-budget') {
+            if ($this->isBudgetReported) {
+                return;
+            }
+            $this->isBudgetReported = true;
+        }
         $this->losses[] = [$code, $severity, $message, $node === null ? null : $this->copies[$node] ?? $node];
     }
 
@@ -67,13 +78,18 @@ final class TypedExportLosses
 
     /**
      * Placement::standIn() for the nodes a snippet expansion placed: a loss on one is reported on the authored node it
-     * stands for.
+     * stands for. The uses the expansion refused are the first losses of the export (C2-N-093, C2-N-094).
      *
      * @param \MarkupCarve\Carve\Export\Typed\TypedStandIns $standIns
      */
     public function standIns(TypedStandIns $standIns): void
     {
         $this->copies->addAll($standIns->all());
+        foreach ($standIns->refusals as $refusal) {
+            if ($refusal->message !== null) {
+                $this->record($refusal->authored ?? $refusal->use, $refusal->code, $refusal->message);
+            }
+        }
     }
 
     /**

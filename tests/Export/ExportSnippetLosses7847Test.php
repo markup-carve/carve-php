@@ -39,6 +39,7 @@ final class ExportSnippetLosses7847Test extends TestCase
     }
 
     /**
+     * @param string $source
      * @param array<string> $codes
      */
     #[DataProvider('refusedUses')]
@@ -54,6 +55,17 @@ final class ExportSnippetLosses7847Test extends TestCase
                     self::assertStringContainsString('"code":"' . $code . '"', $losses);
                 }
             }
+        }
+    }
+
+    public function testTheTextBudgetIsReportedOnce(): void
+    {
+        $text = str_repeat('x', 2400);
+        $source = '{$v}: ' . $text . "\n\n{#h}\n= " . $text . "\n\n" . str_repeat("{{ \$v }}\n\n", 460) . str_repeat("</#h>\n\n", 460);
+        $tree = Carve::parse($source);
+        foreach ([new MarkdownExporter(), new PlainTextExporter(), new AnsiExporter()] as $exporter) {
+            $losses = json_encode($exporter->export($tree)->diagnostics, JSON_THROW_ON_ERROR);
+            self::assertSame(1, substr_count($losses, '"derived-text-budget"'), $exporter::class);
         }
     }
 
