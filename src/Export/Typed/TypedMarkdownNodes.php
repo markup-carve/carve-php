@@ -5,18 +5,24 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Delete;
 use MarkupCarve\Carve\Ast\Node\Emphasis;
+use MarkupCarve\Carve\Ast\Node\FigureGroup;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Highlight;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Insert;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\LiteralInline;
 use MarkupCarve\Carve\Ast\Node\Mention;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Span;
@@ -25,6 +31,7 @@ use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Subscript;
 use MarkupCarve\Carve\Ast\Node\Superscript;
 use MarkupCarve\Carve\Ast\Node\Symbol;
+use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Underline;
@@ -186,5 +193,11 @@ final class TypedMarkdownNodes
         $theirs = $previous === null ? null : $this->delimiter($previous);
 
         return $mine !== null && $theirs !== null && $mine[0] === $theirs[0];
+    }
+
+    public function captionOf(object $node): ?Caption
+    {
+        return $node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote
+            || $node instanceof Table || $node instanceof FigureGroup || $node instanceof IncludeNode ? $node->caption : null;
     }
 }
