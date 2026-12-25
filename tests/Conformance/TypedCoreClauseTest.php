@@ -55,6 +55,9 @@ final class TypedCoreClauseTest extends TestCase
         'CC-3357' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
         'CC-3571' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
         'CC-3572' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-9087' => 'carve#8723, carve#8743: images behind notes and delimiters that stay open',
+        'CC-9088' => 'carve#8723, carve#8743: images behind notes and delimiters that stay open',
+        'CC-9089' => 'carve#8723, carve#8743: images behind notes and delimiters that stay open',
     ];
 
     /**
