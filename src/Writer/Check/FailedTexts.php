@@ -21,7 +21,9 @@ final class FailedTexts
     private readonly bool $crEnds;
 
     /**
-     * @var list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node|null}> The blocks to read, and the container of each.
+     * The blocks to read, and the container of each.
+     *
+     * @var list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node|null}>
      */
     private array $blocks = [];
 
@@ -49,15 +51,18 @@ final class FailedTexts
     public function of(array $group): ?array
     {
         $this->texts = [];
-        $this->blocks = array_map(static fn (Node $node): array => [$node, null], $group);
+        $this->blocks = [];
+        foreach ($group as $node) {
+            $this->blocks[] = [$node, null];
+        }
         while (($block = array_pop($this->blocks)) !== null) {
             [$node, $container] = $block;
-            if (self::isPlainContainer($node)) {
+            if ($this->isPlainContainer($node)) {
                 $this->addBlocks($node);
 
                 continue;
             }
-            $alone = $container === null ? $node : self::inContainer($node, $container);
+            $alone = $container === null ? $node : $this->inContainer($node, $container);
             $read = ($this->readAlone)($alone)?->children();
             if ($read === null) {
                 return null;
@@ -100,21 +105,21 @@ final class FailedTexts
      * The container in which a block of a container is read alone: a definition is one only outside (C2-B-081), and a line can
      * start a list only in an item.
      */
-    private static function inContainer(Node $block, Node $container): Node
+    private function inContainer(Node $block, Node $container): Node
     {
-        return $container->kind === NodeType::ListItem ? Node::listed($block) : Node::quoted($block);
+        return $container->kind === NodeType::ListItem ? $block->listed() : $block->quoted();
     }
 
     /**
      * A container without a title or caption: only its blocks can fail.
      */
-    private static function isPlainContainer(Node $node): bool
+    private function isPlainContainer(Node $node): bool
     {
         return array_diff_key($node->slotLists(), ['children' => true]) === []
-            && ($node->kind === NodeType::ListNode || self::isBlockParent($node));
+            && ($node->kind === NodeType::ListNode || $this->isBlockParent($node));
     }
 
-    private static function isBlockParent(Node $node): bool
+    private function isBlockParent(Node $node): bool
     {
         return $node->kind === NodeType::Caption || isset(SourceFacts::BLOCK_PARENTS[$node->type]);
     }
@@ -138,7 +143,7 @@ final class FailedTexts
             foreach ($this->slots($node) as $name => $children) {
                 $found = $slots[$name] ?? null;
                 // The container made around the block has no path.
-                if ($name === 'children' && self::isBlockParent($node) && $node->path !== '') {
+                if ($name === 'children' && $this->isBlockParent($node) && $node->path !== '') {
                     $this->addBlocks($node);
                 } elseif ($name === 'children' && !Compare::isInlineParent($node) && $found !== null) {
                     foreach ($children as $at => $child) {

@@ -291,17 +291,17 @@ final class Node
     }
 
     /**
-     * A block quote around the written block `$block`, without a path, to read the block alone inside a container.
+     * A block quote around this written block, without a path, to read the block alone inside a container.
      *
      * @throws \LogicException
      */
-    public static function quoted(self $block): self
+    public function quoted(): self
     {
-        if (!$block->read instanceof BlockContent) {
-            throw new LogicException('A block has no readonly node: ' . $block->path);
+        if (!$this->read instanceof BlockContent) {
+            throw new LogicException('A block has no readonly node: ' . $this->path);
         }
-        $quote = self::view(new BlockQuote([$block->read]), $block->prints);
-        $quote->slots = $block;
+        $quote = self::view(new BlockQuote([$this->read]), $this->prints);
+        $quote->slots = $this;
 
         return $quote;
     }
@@ -311,15 +311,15 @@ final class Node
      *
      * @throws \LogicException
      */
-    public static function listed(self $block): self
+    public function listed(): self
     {
-        if (!$block->read instanceof BlockContent) {
-            throw new LogicException('A block has no readonly node: ' . $block->path);
+        if (!$this->read instanceof BlockContent) {
+            throw new LogicException('A block has no readonly node: ' . $this->path);
         }
-        $item = new ListItem([$block->read]);
-        $list = self::view(new ListNode([$item], new ListNodeMarkerBullet(BulletChar::Hyphen), ListSpacing::Tight), $block->prints);
-        $list->slots = self::view($item, $block->prints);
-        $list->slots->slots = $block;
+        $item = new ListItem([$this->read]);
+        $list = self::view(new ListNode([$item], new ListNodeMarkerBullet(BulletChar::Hyphen), ListSpacing::Tight), $this->prints);
+        $list->slots = self::view($item, $this->prints);
+        $list->slots->slots = $this;
 
         return $list;
     }

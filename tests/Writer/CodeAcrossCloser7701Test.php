@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
  * carve#7701, CC-3277 (C2-W-088, C2-W-091): a text run of two keeps a bare backtick under the bulk candidate. Where a
- * single backtick closes it across a bracketed node, no candidate reads back, so `fmt` keeps the authored block and a
- * tree write reports the node lost, as carve-js does.
+ * single backtick closes it across a bracketed node, that candidate does not read back, so `fmt` keeps the authored block
+ * and a tree write takes the plain fallback, as in carve-js.
  */
 final class CodeAcrossCloser7701Test extends TestCase
 {
@@ -45,25 +44,25 @@ final class CodeAcrossCloser7701Test extends TestCase
     /**
      * @return array<string, array{string, string}>
      */
-    public static function provideLostInTree(): array
+    public static function provideTree(): array
     {
         return [
-            'link' => ['``a[\\`a]()a`', '/children/0/children/1'],
-            'span' => ['``a[\\`a]{.c}a`', '/children/0/children/1'],
-            'inline note' => ['``a^[\\`a]a`', '/children/0/children/1'],
-            'code span behind' => ['``a[\\`a]() `b`', '/children/0/children/1'],
+            'link' => ['``a[\\`a]()a`', '\\`\\`a[\\`a]()a\\`' . "\n"],
+            'span' => ['``a[\\`a]{.c}a`', '\\`\\`a[\\`a]{.c}a\\`' . "\n"],
+            'inline note' => ['``a^[\\`a]a`', '\\`\\`a^[\\`a]a\\`' . "\n"],
+            'code span behind' => ['``a[\\`a]() `b`', '\\`\\`a[\\`a]() `b`' . "\n"],
         ];
     }
 
-    #[DataProvider('provideLostInTree')]
-    public function testTreeWriteReportsTheNodeLost(string $source, string $path): void
+    #[DataProvider('provideTree')]
+    public function testTreeWriteKeepsTheNode(string $source, string $expected): void
     {
-        $result = Carve::writeWithDiagnostics(Carve::decodeTree(Carve::encodeTree(Carve::parse($source))));
+        $tree = Carve::decodeTree(Carve::encodeTree(Carve::parse($source)));
+        $result = Carve::writeWithDiagnostics($tree);
 
-        $this->assertSame(
-            ['structure-unspellable@' . $path],
-            array_map(static fn (Diagnostic $d): string => $d->code->value . '@' . $d->path, $result->diagnostics),
-        );
+        $this->assertSame([], $result->diagnostics);
+        $this->assertSame($expected, $result->source);
+        $this->assertSame(Carve::render($tree), Carve::render($result->source));
     }
 
     /**

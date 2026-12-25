@@ -96,7 +96,7 @@ final class TreeGroupWriter implements GroupWriter
         }
         $layout = $this->layoutFor($map, $group);
         $options = $this->groupOptions($w, $group, $forms);
-        $places = $layout === null ? null : [$map, self::roots($group)];
+        $places = $layout === null ? null : [$map, $this->roots($group)];
         $key = PlanSession::key([$tree, $escapes, $options, $places, $this->scope], $this->writer->text->nodeKeys);
         $this->writer->text->group->start();
         try {
@@ -241,7 +241,7 @@ final class TreeGroupWriter implements GroupWriter
      *
      * @return array<string, string>
      */
-    private static function roots(array $group): array
+    private function roots(array $group): array
     {
         $roots = [];
         foreach ($group as $at => $node) {
@@ -265,7 +265,7 @@ final class TreeGroupWriter implements GroupWriter
     private function layoutFor(array $map, array $group): ?Layout
     {
         if ($this->layout !== null && $group[0]->path === '') {
-            return $this->writer->rebasedLayout($this->layout, self::roots($group));
+            return $this->writer->rebasedLayout($this->layout, $this->roots($group));
         }
         if ($this->layout === null || $this->layoutIsGroup) {
             return $this->layout;
@@ -438,7 +438,7 @@ final class TreeGroupWriter implements GroupWriter
      */
     private function document(WriterState $w, array $group, bool $collectForms = true): array
     {
-        $roots = self::roots($group);
+        $roots = $this->roots($group);
         $children = [];
         $forms = [];
         foreach ($group as $at => $node) {
@@ -526,7 +526,7 @@ final class TreeGroupWriter implements GroupWriter
         if ($w->caseEightLinks === []) {
             return $options;
         }
-        $roots = self::roots($group);
+        $roots = $this->roots($group);
         $links = [];
         foreach ($w->caseEightLinks as $link) {
             $path = self::rebased($link->path, $roots);
