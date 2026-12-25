@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Extension\IndexTerms;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -74,7 +75,9 @@ final class SnippetCopyDefinitionFile7835Test extends TestCase
      */
     public static function documents(): iterable
     {
-        $mark = static fn (string $id, int $note): string => '<a id="' . $id . '" href="#fn' . $note . '" role="doc-noteref"><sup>' . $note . '</sup></a>';
+        $mark = static function (string $id, int $note): string {
+            return '<a id="' . $id . '" href="#fn' . $note . '" role="doc-noteref"><sup>' . $note . '</sup></a>';
+        };
 
         yield 'a snippet of the document in an included file' => [
             '{$s}: x[^n]' . "\n\n{{ a }}\n\n[^n]: of the document\n",
@@ -124,6 +127,30 @@ final class SnippetCopyDefinitionFile7835Test extends TestCase
             '<p>x' . $mark('fnref1', 1) . '</p>',
             ['of the document'],
         ];
+    }
+
+    public function testADiffPlacesTheHeadingsOfAnIncludeAsTheRenderDoes(): void
+    {
+        $options = new Options(includes: new Includes(
+            static fn (): IncludeResponse => new IncludeResponse("= Two\n\nin two\n", 'a'),
+        ));
+        $source = "= One\n\n{{ a }}\n\nlast\n";
+
+        self::assertSame(
+            "<section id=\"One\">\n  <h1>One</h1>\n</section>\n<section id=\"Two\">\n  <h1>Two</h1>\n  <p>in two</p>\n"
+                . "  <p>last</p>\n  <ins class=\"carve-diff\">\n    <p>END</p>\n  </ins>\n</section>",
+            Carve::renderDiff(Carve::parse($source, $options), Carve::parse($source . "\nEND\n", $options)),
+        );
+    }
+
+    public function testADiffWritesANoteInTheFormOfTheProfile(): void
+    {
+        $tree = Carve::decodeTree(Carve::encodeTree(Carve::parse("a[^n]\n\n[^n]: note\n\n  ```=latex\n  RAW\n  ```\n")));
+        $options = new Options(profile: RenderProfile::Article);
+        $html = Carve::render($tree, $options);
+
+        self::assertStringContainsString('RAW', $html);
+        self::assertSame($html, Carve::renderDiff($tree, $tree, $options));
     }
 
     /**

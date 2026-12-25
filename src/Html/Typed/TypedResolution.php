@@ -156,6 +156,17 @@ final class TypedResolution
     }
 
     /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node\Footnote> $rebuilt The definitions written in place of notes, by
+     *   the object id of the note.
+     */
+    public function replaceNotes(array $rebuilt): void
+    {
+        foreach ($rebuilt === [] ? [] : $this->notes as $at => $note) {
+            $this->notes[$at] = $rebuilt[spl_object_id($note)] ?? $note;
+        }
+    }
+
+    /**
      * Whether `definition()` knows what the reference resolved to, a definition or none; else the render looks it up.
      */
     public function resolvesDefinition(Link|Image $node): bool

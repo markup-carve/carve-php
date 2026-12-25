@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\ListNode;
@@ -256,6 +257,8 @@ final class TypedDiffRenderer
     }
 
     /**
+     * The nodes to align, the blocks of an expanded include in its place as the render writes them.
+     *
      * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $items
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
@@ -266,6 +269,11 @@ final class TypedDiffRenderer
     {
         $out = [];
         foreach ($items as $item) {
+            if ($item instanceof IncludeNode && $item->children !== null) {
+                array_push($out, ...$this->nodeList($item->children));
+
+                continue;
+            }
             $out[] = $item instanceof Node ? $item : throw new UnsupportedNode();
         }
 

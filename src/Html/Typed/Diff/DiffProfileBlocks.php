@@ -31,6 +31,13 @@ final class DiffProfileBlocks
 {
     private TypedDegrade $degrade;
 
+    /**
+     * The rebuilt note definitions, by the object id of the authored one.
+     *
+     * @var array<int, \MarkupCarve\Carve\Ast\Node\Footnote>
+     */
+    private array $notes = [];
+
     public function __construct(private readonly TypedHtmlRenderer $renderer)
     {
     }
@@ -59,6 +66,7 @@ final class DiffProfileBlocks
         }
         $this->degrade = $degrade;
         $children = $this->blocks($doc->children);
+        $view->resolution->replaceNotes($this->notes);
 
         return $children === null ? $doc : $doc->withChildren($children);
     }
@@ -91,6 +99,16 @@ final class DiffProfileBlocks
     }
 
     private function container(BlockContent $node): BlockContent
+    {
+        $kept = $this->rebuilt($node);
+        if ($node instanceof Footnote && $kept instanceof Footnote) {
+            $this->notes[spl_object_id($node)] = $kept;
+        }
+
+        return $kept;
+    }
+
+    private function rebuilt(BlockContent $node): BlockContent
     {
         if ($node instanceof ListNode || $node instanceof DefinitionList) {
             $items = [];
