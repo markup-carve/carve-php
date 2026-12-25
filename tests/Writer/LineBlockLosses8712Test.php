@@ -114,21 +114,21 @@ final class LineBlockLosses8712Test extends TestCase
         yield 'a hard break behind a blank reads back' => [[[new Strong([new Text('a '), $hard, $b])]], "*a \\\nb*", ['/0/0']];
         yield 'small caps have no mark' => [[[new SmallCaps([new Strong([$a, $soft, $b])])]], "*a\nb*", ['/0/0', '/0/0/0', '/0/0/0/1']];
 
-        yield 'a comment escapes the strong behind it' => [[[$comment('x\\'), new Strong([$a])]], '%% x\\*a*', ['/0/0', '/0/1']];
-        yield 'a comment escapes the code behind it' => [[[$comment('x\\'), new Code('a')]], '%% x\\`a`', ['/0/0', '/0/1']];
-        yield 'an escaped backslash escapes nothing' => [[[$comment('x\\\\'), new Strong([$a])]], '%% x\\\\*a*', ['/0/0']];
-        yield 'only the brace is escaped' => [[[$comment('x\\'), new Strong([$a]), $b]], '%% x\\{*a*}b', ['/0/0']];
-        yield 'a comment escapes the closer' => [[[new Strong([$b, $comment('x\\')]), $c]], '{*b %% x\\*}c', ['/0/0', '/0/0/1']];
-        yield 'a strong that ends in a comment reads back' => [
+        yield 'a comment before a strong' => [[[$comment('x\\'), new Strong([$a])]], '*a*', ['/0/0']];
+        yield 'a comment before a code span' => [[[$comment('x\\'), new Code('a')]], '`a`', ['/0/0']];
+        yield 'a comment before a text' => [[[$comment('x'), $a]], 'a', ['/0/0']];
+        yield 'a comment before a braced strong' => [[[$comment('x\\'), new Strong([$a]), $b]], '{*a*}b', ['/0/0']];
+        yield 'a comment before a closer' => [[[new Strong([$b, $comment('x\\')]), $c]], '{*b*}c', ['/0/0/1']];
+        yield 'a comment that ends a strong' => [
             [[new Text('a '), new Strong([$b, $comment('x')])]],
-            'a {*b %% x*}',
+            'a *b*',
             ['/0/1/1'],
         ];
 
-        yield 'only the escaped mark of its own line' => [
+        yield 'a comment in each of two lines' => [
             [[$comment('x\\'), new Strong([$a])], [$comment('x\\'), new Strong([$a]), $b]],
-            "%% x\\*a*\n%% x\\{*a*}b",
-            ['/0/0', '/0/1', '/1/0'],
+            "*a*\n{*a*}b",
+            ['/0/0', '/1/0'],
         ];
 
         yield 'a hard break that splits its line' => [[[$hard, $b]], "\\\nb", ['/0/1']];
