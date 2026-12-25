@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Ast;
 use JsonSerializable;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutEncoding;
 use stdClass;
@@ -65,7 +66,7 @@ final readonly class EditorSnapshot implements JsonSerializable
      */
     public function jsonSerialize(): array
     {
-        $tree = json_decode(Carve::encodeTree($this->tree), false, 4096, JSON_THROW_ON_ERROR);
+        $tree = DeepJson::decode(Carve::encodeTree($this->tree));
         $out = [
             'parsedSourceBytes' => $this->parsedSourceBytes,
             'reusedPreviousTree' => $this->reusedPreviousTree,

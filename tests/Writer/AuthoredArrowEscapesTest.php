@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use MarkupCarve\Carve\Writer\WriteResult;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -44,7 +45,7 @@ final class AuthoredArrowEscapesTest extends TestCase
     {
         $result = Carve::writeWithDiagnostics(Carve::parse($source));
 
-        $this->assertSame($expected . "\n", $result->source);
+        WrittenAs::assert($expected . "\n", $result->source);
         $this->assertSame([], $result->diagnostics);
     }
 

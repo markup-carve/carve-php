@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\Check\AttributeQuotes;
 use MarkupCarve\Carve\Writer\Check\GroupPassMemo;
 use MarkupCarve\Carve\Writer\Check\GroupSource;
 use MarkupCarve\Carve\Writer\Check\LintRoundRequests;
@@ -27,6 +28,11 @@ use MarkupCarve\Carve\Writer\Check\WriterState;
  */
 trait WriteLintRound
 {
+    /**
+     * @var string The start of a quoted value, without which no block needs the test for one.
+     */
+    private const QUOTED_VALUE = '/=\\\\?["\']/';
+
     // The group passes of a supplied tree, for the lint round over its read-back.
     private ?RoundGroupPasses $roundPasses = null;
 
@@ -54,11 +60,12 @@ trait WriteLintRound
     {
         // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
         $lint = new TextLintEscapes(($options['alignTables'] ?? false) === true);
-        if (!$lint->possible($written->source)) {
+        $quotes = $this->quoteBlocks($tree, $written);
+        if ($quotes === [] && !$lint->possible($written->source)) {
             return $written;
         }
         $round = $this->lintRequests($tree, $options, $written, $parsed, $lint->pairContext($written->source));
-        if ($round->asking === [] && !$round->pairs) {
+        if ($round->asking === [] && !$round->pairs && $quotes === []) {
             return $written;
         }
         if ($this->roundPasses !== null) {
@@ -75,16 +82,104 @@ trait WriteLintRound
             }
         }
         $findings = $lint->findings($written->source, $read, $round->asking);
-        if ($findings === [] && !$round->pairs) {
+        $quotesOnly = $findings === [] && !$round->pairs;
+        if ($quotesOnly && $quotes === []) {
             return $written;
         }
         if ($written->diagnostics !== [] && ($this->localRanges[0] ?? null) === $written->source) {
             $lint->survivingBlocks($this->localRanges[1] ?? []);
         }
         $asked = array_map(static fn (Diagnostic $finding): int => $finding->range->startOffset ?? 0, $findings);
-        $form = $this->roundForm($read, $options, $written, $asked);
+        $form = $quotesOnly ? $this->quoteForm($read, $written, $quotes) : $this->roundForm($read, $options, $written, $asked);
+        $lint->plain = $quotes !== [];
 
         return $this->allSettled($form) ? $written : $this->lintPass($tree, $read, $layout, $options, $written, $lint, $round, $form);
+    }
+
+    /**
+     * The top-level blocks of a lossy write whose text opens a quoted value. The write can keep the local form of such a
+     * block, and the read-back takes the repair of the value.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     *
+     * @return array<int, true>
+     */
+    private function quoteBlocks(Node $tree, WriteResult $written): array
+    {
+        if ($written->diagnostics === [] || preg_match(self::QUOTED_VALUE, $written->source) !== 1) {
+            return [];
+        }
+        $quotes = new AttributeQuotes();
+        $opening = [];
+        foreach ($this->maybeQuoted($this->nodeRead->childList($tree), $written->source) as $index => $block) {
+            if ($quotes->opensIn([$this->passesMirror($block)])) {
+                $opening[$index] = true;
+            }
+        }
+
+        return $opening;
+    }
+
+    /**
+     * The blocks of the groups whose source shows a quoted value; all where the groups of the source are not known.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
+     * @param string $source
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>
+     */
+    private function maybeQuoted(array $blocks, string $source): array
+    {
+        [$local, $groups] = $this->localRanges ?? [null, null];
+        if ($local !== $source || $groups === null) {
+            return $blocks;
+        }
+        $shown = [];
+        foreach ($groups as [$first, $last, $start, $end]) {
+            if (preg_match(self::QUOTED_VALUE, substr($source, $start, $end - $start)) === 1) {
+                $shown += array_fill($first, $last - $first + 1, true);
+            }
+        }
+
+        return array_intersect_key($blocks, $shown);
+    }
+
+    /**
+     * The written source with its groups, of which the round passes only those with a block of `$quotes`; null where the
+     * groups do not match the read-back.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $read
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param array<int, true> $quotes
+     *
+     * @return array{string, array<int, GroupRange>, array<int, true>}|null
+     */
+    private function quoteForm(Document $read, WriteResult $written, array $quotes): ?array
+    {
+        [$source, $groups] = $this->localRanges ?? [null, null];
+        if ($source !== $written->source || $groups === null) {
+            return null;
+        }
+        $blocks = $this->nodeRead->childList($read);
+        $ranges = [];
+        $settled = [];
+        $next = 0;
+        foreach ($groups as [$first, $last, $start, $end, $undecided]) {
+            // A block without a spelling is not in the read-back.
+            $stop = $next + $last - $first;
+            $from = $this->nodeRead->offsets($blocks[$next] ?? null)[0] ?? -1;
+            if ($from < $start || ($this->nodeRead->offsets($blocks[$stop] ?? null)[1] ?? $end + 1) > $end) {
+                return null;
+            }
+            $ranges[] = [$next, $stop, $start, $end, $undecided];
+            if (array_intersect_key(array_fill($first, $last - $first + 1, true), $quotes) === []) {
+                $settled[$next] = true;
+            }
+            $next = $stop + 1;
+        }
+
+        return $next === count($blocks) ? [$written->source, $ranges, $settled] : null;
     }
 
     /**
@@ -160,10 +255,16 @@ trait WriteLintRound
         // The verified spelling already includes C2-W-151 trimming and extension fallbacks.
         $losses = [];
         $this->readTree = $round->core && $tree instanceof Document ? $tree : null;
+        $this->plainKept = false;
         try {
             [$candidate, $lost, , $authored] = $this->passesRepair($read, $layout, $options, $losses, form: $form);
         } finally {
             $this->readTree = null;
+        }
+        $quoted = $lint->plain;
+        $lint->plain = $this->plainKept;
+        if ($quoted) {
+            $lint->plain = true;
         }
         // A group that only its authored text spells keeps it, so the escapes of the other groups survive.
         $candidate = $authored ?? $candidate;
@@ -268,7 +369,7 @@ trait WriteLintRound
 
     /**
      * Runs the Stage B pass of a group into `w`, or replays the pass `memo` kept for the same group, and returns the
-     * lines `deferredKindRescue()` gives.
+     * lines `recoverOrEscape()` gives.
      *
      * @param \MarkupCarve\Carve\Writer\Check\GroupPassMemo $memo
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w

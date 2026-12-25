@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
@@ -23,6 +24,7 @@ use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
 use MarkupCarve\Carve\Layout\LayoutWrap;
 use MarkupCarve\Carve\Writer\Check\GroupSource;
+use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 
 /**
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
@@ -52,8 +54,8 @@ trait WriteGroupReadback
         $keep = [];
         $risky = [];
         foreach ($groups as $g => [$first, $last, $start, $end, $undecided]) {
-            // An angle escape can be a local guess. Only the group's lint pass can confirm it.
-            $risk = $undecided || str_contains(substr($source, $start, $end - $start), '\\<');
+            // An escape can be a local guess. Only the group's own pass can confirm it.
+            $risk = $undecided || str_contains(substr($source, $start, $end - $start), '\\');
             $plain = true;
             for ($i = $first; $i <= $last; $i++) {
                 $groupOf[$i] = $g;
@@ -251,6 +253,22 @@ trait WriteGroupReadback
     }
 
     /**
+     * The layout of a document that holds only the nodes below `$roots`, at the paths these name.
+     *
+     * @param \MarkupCarve\Carve\Layout\Layout $layout
+     * @param list<\MarkupCarve\Carve\Layout\LayoutNode> $entries The entries of `$layout` to keep.
+     * @param array<string, string|null> $roots
+     */
+    public function rebasedLayout(Layout $layout, array $entries, array $roots): Layout
+    {
+        $map = static fn (string $path): ?string => str_starts_with($path, '/children/')
+            ? TreeGroupWriter::rebased($path, $roots) : $path;
+        $nodes = array_map(fn (LayoutNode $entry): ?LayoutNode => $this->remappedEntry($entry, $map), $entries);
+
+        return $layout->withNodes(array_values(array_filter($nodes)));
+    }
+
+    /**
      * The layout of a document of the top-level children of `$map`, renumbered to their new index.
      *
      * @param \MarkupCarve\Carve\Layout\Layout $layout
@@ -298,7 +316,7 @@ trait WriteGroupReadback
     {
         $children = $this->nodeRead->childList($tree);
         $map = [$child => 0];
-        if (str_contains(json_encode($children[$child] ?? null) ?: '', '"key"')) {
+        if (str_contains(json_encode($children[$child] ?? null, 0, DeepJson::DEPTH) ?: '', '"key"')) {
             foreach ($children as $i => $node) {
                 if ($this->nodeRead->is($node, NodeType::LinkReferenceDefinition) && $i !== $child) {
                     $map[$i] = count($map);

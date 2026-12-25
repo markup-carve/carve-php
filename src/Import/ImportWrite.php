@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\DecodedExpansions;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
@@ -134,7 +135,7 @@ final class ImportWrite
      */
     public function encode(array $document): string
     {
-        $json = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE, 100000);
+        $json = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE, DeepJson::DEPTH);
         if ($json === false) {
             throw new ImportInputError(ImportFormat::Html, ImportInputReason::TooDeep, self::TOO_DEEP);
         }

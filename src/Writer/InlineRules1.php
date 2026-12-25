@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\Scanner;
+use MarkupCarve\Carve\Json\DeepJson;
 
 /**
  * @internal
@@ -88,14 +89,6 @@ trait InlineRules1
     {
         if (isset($this->w->authoredSlots->content[$path])) {
             return $this->w->authoredSlots->content[$path];
-        }
-        // C2-W-088: with a sidecar source the repair stops for the authored-block fallback; without one the node is lost.
-        foreach ((new CodeAcrossCloser($this->read, $this->w->sourceMatchesTree, $this->w->text->tickNodes))->lost($nodes) as $k) {
-            if ($this->w->authoredSource) {
-                $this->w->refuseRepair($path . '/' . $k);
-            } else {
-                $this->w->lose($path . '/' . $k, Kinds::name($nodes[$k]), null);
-            }
         }
         if ($this->w->planMode && $c->flat === null) {
             $outer = $this->w->planLeafDepth === 0;
@@ -417,7 +410,7 @@ trait InlineRules1
             }
             ksort($fields);
             $children = $this->read->childList($node);
-            $out .= '(' . (Kinds::name($node)) . (string)json_encode($fields, JSON_PARTIAL_OUTPUT_ON_ERROR)
+            $out .= '(' . (Kinds::name($node)) . (string)json_encode($fields, JSON_PARTIAL_OUTPUT_ON_ERROR, DeepJson::DEPTH)
                 . $this->treeShape($children, $numbered) . ')';
         }
 
@@ -449,7 +442,7 @@ trait InlineRules1
         foreach ($nodes as $node) {
             $fields = $node->f;
             ksort($fields);
-            $out .= '(' . $node->type . (string)json_encode($fields, JSON_PARTIAL_OUTPUT_ON_ERROR)
+            $out .= '(' . $node->type . (string)json_encode($fields, JSON_PARTIAL_OUTPUT_ON_ERROR, DeepJson::DEPTH)
                 . self::shape($node->children ?? []) . ')';
         }
 

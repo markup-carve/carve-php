@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use JsonException;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
 use stdClass;
@@ -73,14 +74,15 @@ final class TreeDecoder
     }
 
     /**
-     * @param string $json
-     * @param int $depth
-     *
      * @return \MarkupCarve\Carve\Node|null Null when the text is no JSON object with a type.
      */
-    public static function json(string $json, int $depth = 4096): ?Node
+    public static function json(string $json): ?Node
     {
-        $value = json_decode($json, false, max(1, $depth));
+        try {
+            $value = DeepJson::decode($json);
+        } catch (JsonException) {
+            return null;
+        }
         if (!$value instanceof stdClass || !isset($value->type)) {
             return null;
         }
@@ -121,7 +123,7 @@ final class TreeDecoder
      */
     public static function fromArray(array $tree): ?Node
     {
-        $json = json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $json = json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, DeepJson::DEPTH);
 
         return $json === false ? null : self::json($json);
     }

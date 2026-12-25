@@ -28,6 +28,12 @@ final class RenderLog
     private const OF_ATTRIBUTES = [DiagnosticCode::CarrierAttributeDropped, DiagnosticCode::DestinationDenied];
 
     /**
+     * @var list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode> The losses of an extension node itself, which stand in front
+     *     of those of its attributes (C2-H-205).
+     */
+    private const OF_EXTENSION = [DiagnosticCode::ExtensionFallbackRendered, DiagnosticCode::ExtensionRendererFailed];
+
+    /**
      * @var array<array{code: string, severity: string, message: string, channel: string, file: string|null,
      *     node: \MarkupCarve\Carve\Node|null, slots: array<string, string|int>, field: string|null}>
      */
@@ -136,7 +142,7 @@ final class RenderLog
         foreach (array_slice($this->losses, $from) as $loss) {
             if ($loss->at === $node && in_array(DiagnosticCode::tryFrom($loss->code), self::OF_ATTRIBUTES, true)) {
                 $own[] = $loss;
-            } elseif ($this->standsBefore($loss->at, $node)) {
+            } elseif (($loss->at === $node && $this->ofExtension($loss->code)) || $this->standsBefore($loss->at, $node)) {
                 $before[] = $loss;
             } else {
                 $others[] = $loss;
@@ -149,6 +155,11 @@ final class RenderLog
             }
             array_push($this->losses, ...$before, ...$own, ...$others);
         }
+    }
+
+    public function ofExtension(string $code): bool
+    {
+        return in_array(DiagnosticCode::tryFrom($code), self::OF_EXTENSION, true);
     }
 
     /**

@@ -180,11 +180,11 @@ trait CompareRules4
      * C2-W-002, C2-A-193: the readback equality of the writer, which disregards the standard data namespaces
      * (carve-js `writerEqual`; inline extensions are compared through `TreeEquality` as the PHP readback does).
      */
-    public static function writerEqual(WriterState $w, Node $expected, Node $actual): bool
+    public static function writerEqual(WriterState $w, Node $expected, Node $actual, ?bool $crEnds = null): bool
     {
         if (
             self::treesEqual($expected, $actual) || self::sourceCoreEquivalent($expected, $actual)
-            || (new BlankCrLines())->readBack($w, $expected, $actual)
+            || (new BlankCrLines())->readBack($w, $expected, $actual, $crEnds)
         ) {
             return true;
         }
@@ -463,10 +463,6 @@ trait CompareRules4
         }
         $tail = self::textAt($es, $i);
         if ($this->c->stageB) {
-            if ($tail?->value === Atom::HYPHEN && $this->isDashNode($es[$i + 1] ?? null)) {
-                $this->c->dashRepairs[] = new Escape($tail, 0);
-            }
-
             return;
         }
         if ($tail !== null && strspn($tail->value ?? '', Atom::HYPHEN) === 1) {

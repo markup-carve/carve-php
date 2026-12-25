@@ -29,6 +29,7 @@ use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\ExportText;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Html\HeadingShift;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\ParseOrigin;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -123,11 +124,7 @@ final class TypedMarkdownExport
                 Message::fill(HeadingShift::CODE, ['shift' => $this->o->headingShift]),
             );
         }
-        $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes);
-        $slugs->collect($doc->children);
-        if ($scan->headingInNote) {
-            $slugs->notes($doc);
-        }
+        (new TypedMarkdownSlugs($this->leaves, $this->run->nodes, $this->listTables))->collect($doc, $scan->headingInNote);
         $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
         $body = rtrim((string)preg_replace('/^\n+/', '', $written));
         $head = $this->frontmatter($doc);
@@ -343,7 +340,7 @@ final class TypedMarkdownExport
     {
         $table = $this->listTables->extensionTable($node);
         if ($table !== null) {
-            $props = $node->props === null ? null : json_decode($node->props->json, true);
+            $props = $node->props === null ? null : DeepJson::decode($node->props->json, true);
             $label = is_array($props) && is_string($props['label'] ?? null)
                 ? MarkdownSyntax::strongLine(MarkdownSyntax::escapeText($props['label'])) : '';
             $this->writeText($run, $label . $this->tables->table($table));

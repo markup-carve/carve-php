@@ -67,7 +67,7 @@ trait PassesPendingNotes
     private function spellNotes(Node $document, array $group, bool $first, array $leaves, Closure $change): void
     {
         $w = $this->w;
-        if ($leaves === [] || $w->lost === [] || $w->refused() || !$this->roomForJoinedSigns()) {
+        if ($leaves === [] || $w->lost === [] || $w->refused() || !$this->roomForRetry()) {
             return;
         }
         $carets = $w->caseEightLinks;

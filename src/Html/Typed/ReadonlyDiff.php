@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffProfileBlocks;
 use MarkupCarve\Carve\Html\Typed\Diff\TypedDiffRenderer;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Options as TypedOptions;
 
 /**
@@ -62,9 +63,9 @@ final class ReadonlyDiff
         if ($before === $after) {
             return true;
         }
-        $json = json_encode($before, depth: 4096);
+        $json = json_encode($before, depth: DeepJson::DEPTH);
 
-        return $json !== false && $json === json_encode($after, depth: 4096);
+        return $json !== false && $json === json_encode($after, depth: DeepJson::DEPTH);
     }
 
     /**

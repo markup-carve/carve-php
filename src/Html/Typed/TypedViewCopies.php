@@ -77,8 +77,8 @@ final class TypedViewCopies
         }
         $this->map($expansion, $expanded, $view);
         $losses = [];
-        foreach ($expansion->refusals as $refusal) {
-            if ($refusal->code === 'snippet-budget') {
+        foreach ($expansion->standIns()->refusals as $refusal) {
+            if ($refusal->code === 'snippet-node-budget' || $refusal->code === 'derived-text-budget') {
                 return null;
             }
             $losses[] = $this->loss($refusal);

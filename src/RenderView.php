@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Json\DeepJson;
+use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeReader;
 use stdClass;
 use function is_array;
@@ -17,13 +19,6 @@ use function is_string;
  */
 final class RenderView
 {
-    /**
-     * The nesting the view is decoded with to drop its transient fields.
-     *
-     * @var int
-     */
-    private const JSON_DEPTH = 100000;
-
     private ?Document $tree = null;
 
     /**
@@ -55,14 +50,14 @@ final class RenderView
         }
         $json = $this->json;
         if (str_contains($json, '"origin"')) {
-            $view = json_decode($json, false, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
+            $view = DeepJson::decode($json);
             if ($view instanceof stdClass) {
                 $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
-                $json = (string)json_encode($this->withoutOrigins($view), $flags, self::JSON_DEPTH);
+                $json = (string)json_encode($this->withoutOrigins($view), $flags, DeepJson::DEPTH);
             }
         }
 
-        return $this->tree = TreeReader::document($json);
+        return $this->tree = TreeReader::document($json, expanded: new TreeDepth(ownView: true));
     }
 
     /**

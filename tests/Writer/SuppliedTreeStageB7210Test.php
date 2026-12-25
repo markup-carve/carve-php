@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -48,7 +49,7 @@ final class SuppliedTreeStageB7210Test extends TestCase
         // carve#7872: the third `</#x>` text does not pair the slashes left bare.
         $result = Carve::importDocument('<p>&lt;/#a&gt; &lt;/#b&gt; &lt;/#c&gt;</p>');
 
-        self::assertSame("\\<\\/\\#a> \\<\\/\\#b> \\<\\/\\#c>\n", $result->source);
+        WrittenAs::assert("\\<\\/\\#a> \\<\\/\\#b> \\<\\/\\#c>\n", $result->source);
         self::assertSame([], $result->diagnostics);
     }
 

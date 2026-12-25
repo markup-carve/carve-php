@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Merge;
 
+use MarkupCarve\Carve\Json\DeepJson;
 use stdClass;
 
 /**
@@ -80,9 +81,7 @@ final class JsonValue
      */
     public function decode(string $json): stdClass|array|string|float|int|bool|null
     {
-        $value = json_decode($json, false, 100000, JSON_THROW_ON_ERROR);
-
-        return $this->isJson($value) ? $value : null;
+        return DeepJson::decode($json);
     }
 
     /**
@@ -144,7 +143,9 @@ final class JsonValue
      */
     public function signature(stdClass|array|string|float|int|bool|null $value): string
     {
-        return (string)json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION;
+
+        return (string)json_encode($value, $flags, DeepJson::DEPTH);
     }
 
     public function pointer(string $path, string|int $key): string

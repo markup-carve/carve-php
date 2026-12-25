@@ -416,7 +416,6 @@ trait CompareRules7
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
-     * @param bool $rescueRound
      * @param \MarkupCarve\Carve\Writer\Check\Node|null $parsed
      * @param bool $stageB
      * @param string $source
@@ -431,11 +430,9 @@ trait CompareRules7
         bool $first,
         bool $stageB = false,
         ?Node $parsed = null,
-        bool $rescueRound = false,
     ): Check {
         $check = new Check($w);
         $check->stageB = $stageB;
-        $check->rescueRound = $rescueRound;
         $check->source = $source;
         if ($parsed === null) {
             // The previous parse is not needed past this point, and a long group holds two full trees otherwise.

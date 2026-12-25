@@ -32,11 +32,12 @@ final readonly class PatchValue
     {
         // Only an exponent or a 309-digit run can decode to infinity, which no JSON text can hold again.
         $finite = preg_match('/\d[eE]|\d{309}/', $json) !== 1;
-        if ($finite && PHP_VERSION_ID >= 80300) {
-            return json_validate($json, self::DEPTH);
+        // `json_validate()` also refuses what only `DeepJson` reads.
+        if ($finite && PHP_VERSION_ID >= 80300 && json_validate($json, self::DEPTH)) {
+            return true;
         }
         try {
-            $value = json_decode($json, false, self::DEPTH, JSON_THROW_ON_ERROR);
+            $value = DeepJson::decode($json);
             if (!$finite) {
                 json_encode($value, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION, self::DEPTH);
             }

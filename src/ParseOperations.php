@@ -163,7 +163,7 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
      * @param bool $parseEntries Whether the caller reads the parse channel.
-     * @param \MarkupCarve\Carve\EngineReplay|null $replay
+     * @param \MarkupCarve\Carve\EngineReplay|null $replay The readonly render of `Carve` refused this input.
      *
      * @return \MarkupCarve\Carve\RenderResult
      */
@@ -178,6 +178,20 @@ trait ParseOperations
     }
 
     /**
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host
+     */
+    private static function renderOptions(TypedOptions|array $options, ?PhpRender $host): EngineOptions
+    {
+        $opts = $options instanceof TypedOptions
+            ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
+            : EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
+        $host?->apply($opts);
+
+        return $opts;
+    }
+
+    /**
      * C2-T-054: the resolved render tree before document transforms or HTML.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
@@ -186,22 +200,7 @@ trait ParseOperations
      */
     public static function renderView(Node|array|string $input, TypedOptions|array $options = [], ?PhpRender $host = null): Node
     {
-        $opts = $options instanceof TypedOptions
-            ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
-            : EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
-        $host?->apply($opts);
-
-        return self::renderViewWith($input, $opts);
-    }
-
-    /**
-     * Builds the transient render view inside the render typography context.
-     *
-     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
-     * @param \MarkupCarve\Carve\EngineOptions $opts
-     */
-    private static function renderViewWith(Node|array|string $input, EngineOptions $opts): Node
-    {
+        $opts = self::renderOptions($options, $host);
         if (is_string($input)) {
             self::checkRenderInput($input, $opts);
             [$doc] = self::parsed($input, $opts, true, true);
@@ -282,10 +281,7 @@ trait ParseOperations
         bool $parseEntries = true,
         ?EngineReplay $replay = null,
     ): RenderResult {
-        $opts = $options instanceof TypedOptions
-            ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
-            : EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
-        $host?->apply($opts);
+        $opts = self::renderOptions($options, $host);
         $opts->replay = $replay;
         if ($withRegistered) {
             $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];

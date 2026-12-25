@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffStepKind;
 use MarkupCarve\Carve\Html\Typed\Diff\LinkNoteMarks;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -144,7 +145,7 @@ final class DiffRenderer
      */
     private static function readView(Node $view): array
     {
-        $value = json_decode(Engine::encodeTree($view), true, 512, JSON_THROW_ON_ERROR);
+        $value = DeepJson::decode(Engine::encodeTree($view), true);
         self::validateNode($value);
 
         return $value;
@@ -251,12 +252,16 @@ final class DiffRenderer
             foreach ($items as $item) {
                 $value = TreeEquality::normalize(self::normalized($item, metadata: false));
                 if (is_array($value)) {
-                    // `===` holds for -0.0 and 0.0, serialize() tells them apart.
+                    // `===` holds for -0.0 and 0.0, their JSON differs.
                     array_walk_recursive($value, static function (string|int|float|bool|null &$leaf): void {
                         $leaf = $leaf === 0.0 ? 0.0 : $leaf;
                     });
                 }
-                $key = is_string($value) ? 's' . $value : 'v' . serialize($value);
+                $key = json_encode(
+                    $value,
+                    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR,
+                    DeepJson::DEPTH,
+                );
                 $ids[$side][] = $table[$key] ??= count($table);
             }
         }

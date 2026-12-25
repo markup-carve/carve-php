@@ -262,28 +262,28 @@ final readonly class JsonValue implements DataValue
 {
     public function __construct(public string $json)
     {
-        json_decode($json, false, 512, JSON_THROW_ON_ERROR);
+        \MarkupCarve\Carve\Json\DeepJson::decode($json);
     }
 
     public function isObject(): bool
     {
-        return json_decode($this->json, false, 512, JSON_THROW_ON_ERROR) instanceof \stdClass;
+        return \MarkupCarve\Carve\Json\DeepJson::decode($this->json) instanceof \stdClass;
     }
 
     public function isNull(): bool
     {
-        return json_decode($this->json, false, 512, JSON_THROW_ON_ERROR) === null;
+        return \MarkupCarve\Carve\Json\DeepJson::decode($this->json) === null;
     }
 
     public function isNonEmptyObject(): bool
     {
-        $decoded = json_decode($this->json, false, 512, JSON_THROW_ON_ERROR);
+        $decoded = \MarkupCarve\Carve\Json\DeepJson::decode($this->json);
         return $decoded instanceof \stdClass && get_object_vars($decoded) !== [];
     }
 
     public function isEmptyObject(): bool
     {
-        $decoded = json_decode($this->json, false, 512, JSON_THROW_ON_ERROR);
+        $decoded = \MarkupCarve\Carve\Json\DeepJson::decode($this->json);
         return $decoded instanceof \stdClass && get_object_vars($decoded) === [];
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use JsonException;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveEngine;
@@ -16,6 +17,7 @@ use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Html\SourceRoute;
 use MarkupCarve\Carve\Include\ArrayFileResolver;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\RenderResult;
@@ -424,7 +426,11 @@ trait CommandOutput
      */
     private static function writtenTree(string $json, array $options): string
     {
-        $tree = json_decode($json, true, 100000);
+        try {
+            $tree = DeepJson::decode($json, true);
+        } catch (JsonException) {
+            $tree = null;
+        }
         if (!is_array($tree) || ($tree['type'] ?? null) !== 'document') {
             throw new InputError('the input is not AST JSON', 'ast-json-invalid');
         }

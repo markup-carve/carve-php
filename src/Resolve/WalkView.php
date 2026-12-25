@@ -52,10 +52,10 @@ final class WalkView
     public function slotChildren(Node $node): array
     {
         $slots = $node->slots();
-        $name = $node->f['name'] ?? null;
-        $order = is_string($name) ? $this->declaredSlots[$name] ?? array_keys($slots) : array_keys($slots);
+        $name = PlainText::str($node->f['name'] ?? '');
+        $order = new NumberedSlots($name, PlainText::str($node->f['version'] ?? ''));
         $out = [];
-        foreach ($order as $slot) {
+        foreach ($order->order($this->declaredSlots[$name] ?? array_keys($slots)) as $slot) {
             $list = $slots[$slot] ?? [];
             foreach ($list as $kid) {
                 $kid->slotView = true;

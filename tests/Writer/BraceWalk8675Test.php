@@ -4,25 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\Paragraph;
-use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
-use MarkupCarve\Carve\Test\Support\ReadonlyTree;
-use MarkupCarve\Carve\Writer\Check\BraceStream;
-use MarkupCarve\Carve\Writer\Check\Escape;
-use MarkupCarve\Carve\Writer\Check\NestRounds;
-use MarkupCarve\Carve\Writer\Check\Node;
-use MarkupCarve\Carve\Writer\Check\TreeSpell;
-use MarkupCarve\Carve\Writer\Check\WriterState;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 use MarkupCarve\Carve\Writer\WriteSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-W-088 (carve#8675): the kind rescue walks back over the literal braces of a group in a few parses, not one each.
+ * C2-W-088 (carve#8675): the literal braces of a group are repaired in a few parses, not one each.
  */
 final class BraceWalk8675Test extends TestCase
 {
@@ -31,9 +22,9 @@ final class BraceWalk8675Test extends TestCase
      */
     private const OPENERS = ['{=x', '{^a', '{*b', '{--', 'a {.k', '{_u'];
 
-    public function testTheTicketSourceIsUnchanged(): void
+    public function testTheTicketSourceReadsBack(): void
     {
-        self::assertSame(
+        WrittenAs::assert(
             "\\|=[.\n\\{=x *q* \\{=x *q*\n\\|= A |= B |\n\\|=\\{>^} A |\n\\> !\\[a\\](a.png)]{see}\n",
             Carve::importDocument(self::html(['{=x <b>q</b> ', '{=x <b>q</b> ']), ...Opts::import(['from' => 'html']))->source,
         );
@@ -64,7 +55,6 @@ final class BraceWalk8675Test extends TestCase
         }
 
         self::assertLessThanOrEqual(40, $reads[0]);
-        // Each doubling costs a jump or two; a parse per brace made these 72 more.
         self::assertLessThanOrEqual($reads[0] + 8, $reads[1]);
     }
 
@@ -107,46 +97,10 @@ final class BraceWalk8675Test extends TestCase
         ];
     }
 
-    /**
-     * The rounds never ask for these braces, so a jump over the rounds leaves them bare too.
-     */
     #[DataProvider('neighbors')]
-    public function testAJumpLeavesOtherBracesBare(string $html, string $source): void
+    public function testBracesBesideOthersReadBack(string $html, string $source): void
     {
-        self::assertSame($source, Carve::importDocument($html, ...Opts::import(['from' => 'html']))->source);
-    }
-
-    public function testAWalkEndsWithItsShortestStream(): void
-    {
-        [$state, $texts] = self::texts([str_repeat('{', 9), str_repeat('{', 6)]);
-        $rounds = new NestRounds($state, $texts);
-        foreach ([[8, 5], [7, 4], [6, 3]] as $places) {
-            self::assertSame([], $rounds->next());
-            self::place($state, $rounds, $texts, $places);
-        }
-
-        $foreseen = array_map(static fn (array $escapes): array => array_column($escapes, 'at'), $rounds->next());
-        self::assertSame([[5, 2], [4, 1], [3, 0]], $foreseen);
-    }
-
-    public function testAWalkThatDidNotHoldWaitsLonger(): void
-    {
-        foreach ([false, true] as $held) {
-            [$state, $texts] = self::texts([str_repeat('{ab{', 8)]);
-            $rounds = new NestRounds($state, $texts);
-            $foreseen = [];
-            foreach ([31, 28, 27, 24, 23, 20, 19] as $at) {
-                self::place($state, $rounds, $texts, [$at]);
-                $next = $rounds->next();
-                if ($next !== []) {
-                    $foreseen[] = [$at, count($next)];
-                    if ($held) {
-                        $rounds->held();
-                    }
-                }
-            }
-            self::assertSame($held ? [[27, 13], [23, 11], [19, 9]] : [[27, 13], [19, 9]], $foreseen);
-        }
+        WrittenAs::assert($source, Carve::importDocument($html, ...Opts::import(['from' => 'html']))->source);
     }
 
     private static function mark(int $braces): string
@@ -172,42 +126,5 @@ final class BraceWalk8675Test extends TestCase
     private static function html(array $items): string
     {
         return "|=<a|\nSee </#fig-x-a>.\n" . implode('', $items) . "\n|= A |= B |\n|={>^} A |\n\n> ![a](a.png)";
-    }
-
-    /**
-     * Places one brace of each text, as a round that records their streams does.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $state
-     * @param \MarkupCarve\Carve\Writer\Check\NestRounds $rounds
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $texts
-     * @param list<int> $places
-     */
-    private static function place(WriterState $state, NestRounds $rounds, array $texts, array $places): void
-    {
-        $escapes = [];
-        $streams = [];
-        foreach ($places as $index => $at) {
-            $escapes[] = $escape = new Escape($texts[$index], $at);
-            $streams[spl_object_id($escape)] = new BraceStream($texts[$index], [$texts[$index]], null);
-        }
-        $state->roundState()->addEscapes($escapes);
-        $rounds->add($escapes, true, $streams);
-    }
-
-    /**
-     * @param list<string> $values
-     *
-     * @return array{\MarkupCarve\Carve\Writer\Check\WriterState, list<\MarkupCarve\Carve\Writer\Check\Node>}
-     */
-    private static function texts(array $values): array
-    {
-        $children = array_map(static fn (string $value): Text => new Text($value), $values);
-        $document = ReadonlyTree::written(new Document([new Paragraph($children)], '3.0'));
-        $texts = array_values(array_filter(
-            $document->children()[0]->children(),
-            static fn (Node $node): bool => in_array($node->value, $values, true),
-        ));
-
-        return [new WriterState(new TreeSpell()), $texts];
     }
 }

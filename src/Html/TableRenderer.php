@@ -177,6 +177,7 @@ final class TableRenderer
     private function cells(Node $row, Node $group, TableGrid $grid, array $columns, int $depth): string
     {
         $out = '';
+        $table = $this->r->log->currentNode;
         foreach ($row->children ?? [] as $cell) {
             if ($cell->type !== 'table_cell' || isset($cell->f['span'])) {
                 continue;
@@ -188,6 +189,7 @@ final class TableRenderer
             $column = $columns[$index] ?? null;
             $authored = $cell->attrs();
             if ($authored instanceof Attrs) {
+                $this->r->log->currentNode = $cell;
                 $authored = clone $authored;
                 $authored->pairs = array_values(array_filter(
                     $authored->pairs,
@@ -203,6 +205,9 @@ final class TableRenderer
                 style: self::cellStyle($cell, $column),
                 dir: AttrWriter::dirOf($cell),
             );
+            if ($authored instanceof Attrs) {
+                $this->r->log->currentNode = $table;
+            }
             $out .= '<' . $tag . $attrs . '>' . $this->content($cell, $depth) . '</' . $tag . '>';
         }
 

@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Include\Selection;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\LintResult;
@@ -76,7 +77,7 @@ final class Includes
         if ($used !== []) {
             $visit->references->useFootnotes(SnippetFootnotes::used($parsed->tree));
         }
-        $tree = self::encoded(json_decode($visit->json($parsed->tree), true, 4096, JSON_THROW_ON_ERROR));
+        $tree = self::encoded(DeepJson::decode($visit->json($parsed->tree), true));
         $visit->walkReferences($tree, '', '', '', [self::scope(self::kids($tree), '')]);
         $visit->walk($tree, '');
         // C2-N-086: an entry of the expanded parse counts only inside the part of its file that was linted.
@@ -460,11 +461,9 @@ final class Includes
      */
     private function sectionPaths(array $node, string $text): array
     {
-        $tree = self::encoded(json_decode(
+        $tree = self::encoded(DeepJson::decode(
             $this->json((new TypedParse(Options::from([], ['parse', 'resolve'])))->parse($text, true)->tree),
             true,
-            4096,
-            JSON_THROW_ON_ERROR,
         ));
         $places = [];
         self::places($tree, '', $places);

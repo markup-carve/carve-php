@@ -109,6 +109,25 @@ final class TypedMarkdownListTable
     }
 
     /**
+     * Whether divTable() gives a table, without making it.
+     */
+    public function isDivTable(Div $node): bool
+    {
+        $outer = count($node->children) === 1 ? $node->children[0] : null;
+        if (($node->attrs->classes[0] ?? null) !== 'list-table' || !$outer instanceof ListNode || $outer->children === []) {
+            return false;
+        }
+
+        foreach ($outer->children as $row) {
+            if (!$row instanceof ListItem || $this->rowEntries($row) === null) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * @param object|null $outer
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param array<object> $title
