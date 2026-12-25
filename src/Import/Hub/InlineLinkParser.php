@@ -54,12 +54,14 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
      * @param \MarkupCarve\Carve\Import\Hub\GfmAssessments|null $assessments Told which links are bracketed and which
      *   line endings a link tail consumed.
      * @param \MarkupCarve\Carve\Import\Hub\GfmReferences|null $references
+     * @param bool $dotless Whether the input can hold a dotless i.
      */
     public function __construct(
         private bool $recovers,
         private bool $controls,
         private ?GfmAssessments $assessments,
         private ?GfmReferences $references,
+        private bool $dotless,
     ) {
         $this->inner = new CloseBracketParser();
     }
@@ -80,7 +82,7 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
 
     public function parse(InlineParserContext $context): bool
     {
-        $this->references?->author($context);
+        $this->prepareReferences($context);
         $cursor = $context->getCursor();
         $start = $cursor->getBytePosition();
         $block = $context->getContainer();
@@ -133,6 +135,14 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
         }
 
         return true;
+    }
+
+    private function prepareReferences(InlineParserContext $context): void
+    {
+        $this->references?->author();
+        if ($this->dotless) {
+            GfmReferences::aliasDotlessI($context);
+        }
     }
 
     /**

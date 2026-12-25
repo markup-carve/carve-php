@@ -36,7 +36,7 @@ final class GfmExpansionReferences
 
     public function register(Environment $environment): void
     {
-        $environment->addInlineParser(new InlineLinkParser(false, true, null, null), 100);
+        $environment->addInlineParser(new InlineLinkParser(false, true, null, null, true), 100);
         $environment->addEventListener(DocumentPreParsedEvent::class, function (DocumentPreParsedEvent $event): void {
             foreach ($this->document as $reference) {
                 $event->getDocument()->getReferenceMap()->add($reference);
