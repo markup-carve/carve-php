@@ -180,7 +180,10 @@ trait WriteLintRound
         } finally {
             $this->readTree = null;
         }
-        $lint->plain = $this->plainKept || $this->losesInQuotedValue($written);
+        $lint->plain = $this->plainKept;
+        if ($this->losesInQuotedValue($written)) {
+            $lint->plain = true;
+        }
         // A group that only its authored text spells keeps it, so the escapes of the other groups survive.
         $candidate = $authored ?? $candidate;
         if ($lost || $written->diagnostics !== [] || !$lint->sameSpelling($written->source, $candidate)) {
