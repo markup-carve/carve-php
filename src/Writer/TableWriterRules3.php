@@ -278,7 +278,7 @@ trait TableWriterRules3
             $written->lose($block, $path . '/children/0');
         }
 
-        return [$prefix, $this->escapedLead($written->fragments($content, $lines, $block))];
+        return [$prefix, $this->escapedLead($written->fragments($content, $lines, $block, $path . '/children/0'))];
     }
 
     /**
