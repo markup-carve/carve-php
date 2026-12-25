@@ -597,7 +597,7 @@ trait BlocksRules5
 
     /**
      * Takes the run of line comments that ends a line of a line block off its inlines, by path in source order: each is
-     * a lazy line below the line (carve#6472). CC-327, C2-B-135: any other line comment of the line reads back as text.
+     * a lazy line below the line (carve#6472). `LineBlockComments` left out any other line comment of the line.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $inlines
      * @param string $path
@@ -616,11 +616,6 @@ trait BlocksRules5
             }
             $lazy[$path . (count($inlines) - 1)] = $last;
             array_pop($inlines);
-        }
-        foreach ($inlines as $at => $inline) {
-            if ($isLine($inline)) {
-                $this->w->lose($path . $at, 'comment', null);
-            }
         }
 
         return array_reverse($lazy, true);
