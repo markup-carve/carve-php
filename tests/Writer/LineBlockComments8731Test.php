@@ -237,5 +237,12 @@ final class LineBlockComments8731Test extends TestCase
             "> ::: |\n> \\\n%% x\n> :::\n",
             ['s 1'],
         ];
+
+        yield 'joined code spans before a hard break and a comment' => [
+            'quote',
+            [new Code('c'), new Code(' c'), $text(' '), new HardBreak(), $comment('y')],
+            "> ::: |\n> `c c` \\\n%% y\n> :::\n",
+            ['s 1'],
+        ];
     }
 }

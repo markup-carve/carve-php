@@ -125,6 +125,10 @@ final class LineBlockLosses
         $breaks = false;
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
+            if (LineBlockComments::isLineComment($node)) {
+                // It stands on a line of its own.
+                continue;
+            }
             $moved = $this->splits && $path === $this->line && !($node instanceof Text && $node->value === '');
             if ($moved) {
                 $this->crossed[$below] = Kinds::name($node);
