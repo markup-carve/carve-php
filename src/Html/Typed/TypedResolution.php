@@ -9,12 +9,14 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CaptionNumber;
+use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use WeakMap;
@@ -29,19 +31,65 @@ use WeakMap;
 final class TypedResolution
 {
     /**
+     * The notes of a view resolved again, note 1 at index 0.
+     *
+     * @var array<int, \MarkupCarve\Carve\Ast\Node\Footnote|\MarkupCarve\Carve\Ast\Node\InlineFootnote>
+     */
+    public array $notes = [];
+
+    /**
      * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, int|string|\MarkupCarve\Carve\Html\Typed\TypedReference>|null $results
      *   The results of a changed view; null reads those the parse wrote into the nodes.
      * @param bool $parseIds The `parseIds` option keeps the parse's heading ids.
      * @param \WeakMap<object, true>|null $visited The nodes the resolver walked; null for all.
      * @param \MarkupCarve\Carve\Html\Typed\TypedExtensionView|null $extensionView The view the resolver walked an
      *   extension node through; null walks every extension node through its fallback.
+     * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Html\Typed\TypedReference>|null $references
+     *   What the references of a written() view resolved to.
      */
     public function __construct(
         private readonly ?WeakMap $results = null,
         private readonly bool $parseIds = false,
         private readonly ?WeakMap $visited = null,
         private readonly ?TypedExtensionView $extensionView = null,
+        private readonly ?WeakMap $references = null,
     ) {
+    }
+
+    /**
+     * The resolution of the view TypedResultWriter wrote: its nodes hold their results, but not the definitions these
+     * came from.
+     *
+     * @param iterable<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node> $replaced Each node of this view that the
+     *   written one holds as another object, with that object.
+     */
+    public function written(iterable $replaced): self
+    {
+        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Html\Typed\TypedReference> $references */
+        $references = new WeakMap();
+        foreach ($this->results ?? [] as $node => $result) {
+            if ($result instanceof TypedReference) {
+                $references[$node] = $result;
+            }
+        }
+        $numbers = [];
+        foreach ($this->notes as $at => $note) {
+            $numbers[spl_object_id($note)] = $at;
+        }
+        $notes = $this->notes;
+        foreach ($replaced as $from => $to) {
+            if (isset($references[$from])) {
+                $references[$to] = $references[$from];
+            }
+            $at = $numbers[spl_object_id($from)] ?? null;
+            if ($at !== null && ($to instanceof Footnote || $to instanceof InlineFootnote)) {
+                $notes[$at] = $to;
+            }
+        }
+        $written = new self(references: $references);
+        $written->notes = $notes;
+
+        return $written;
     }
 
     /**
@@ -81,6 +129,9 @@ final class TypedResolution
         if ($this->results !== null && isset($this->results[$original])) {
             $this->results[$copy] = $this->results[$original];
         }
+        if ($this->references !== null && isset($this->references[$original])) {
+            $this->references[$copy] = $this->references[$original];
+        }
         if ($this->visited !== null && isset($this->visited[$original])) {
             $this->visited[$copy] = true;
         }
@@ -89,6 +140,46 @@ final class TypedResolution
     public function noteNumber(FootnoteRef|InlineFootnote $mark): ?int
     {
         return $this->held($mark) ? $mark->number : $this->int($mark);
+    }
+
+    /**
+     * The definition a mark resolved to, in the file the resolver looked it up in (C2-N-092); null where the render
+     * looks it up itself.
+     */
+    public function footnote(FootnoteRef $mark): ?Footnote
+    {
+        // On a changed view the number a node holds counts in the tree it came from.
+        $number = $this->results !== null && $this->held($mark) ? null : $this->noteNumber($mark);
+        $note = $number === null ? null : $this->notes[$number - 1] ?? null;
+
+        return $note instanceof Footnote ? $note : null;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node\Footnote> $rebuilt The definitions written in place of notes, by
+     *   the object id of the note.
+     */
+    public function replaceNotes(array $rebuilt): void
+    {
+        foreach ($rebuilt === [] ? [] : $this->notes as $at => $note) {
+            $this->notes[$at] = $rebuilt[spl_object_id($note)] ?? $note;
+        }
+    }
+
+    /**
+     * Whether `definition()` knows what the reference resolved to, a definition or none; else the render looks it up.
+     */
+    public function resolvesDefinition(Link|Image $node): bool
+    {
+        return $this->results === null
+            ? isset($this->references[$node]) : !$this->held($node) && $this->isReferenceUse($node);
+    }
+
+    public function definition(Link|Image $node): ?LinkReferenceDefinition
+    {
+        $reference = $this->results === null ? $this->references[$node] ?? null : $this->reference($node);
+
+        return $reference?->definition;
     }
 
     public function headingId(Heading $heading): ?string
