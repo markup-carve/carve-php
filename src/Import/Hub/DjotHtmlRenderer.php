@@ -256,7 +256,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
     protected function renderLink(Link $node): string
     {
-        return $this->nestedLinks === null
+        return $this->nestedLinks === null || $node->isAutolink()
             ? $this->renderOwnLink($node)
             : $this->nestedLinks->render($node, fn (): string => $this->renderOwnLink($node));
     }
@@ -273,7 +273,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
         $reference = $this->parser?->unresolvedReference($node);
         if ($reference !== null) {
             [$key, $collapsed] = $reference;
-            if ($this->shadowed?->shadows($key) === true) {
+            if ($this->shadowed?->shadows($collapsed ? (string)$this->parser->referenceKey($node) : $key) === true) {
                 return '[' . $this->renderChildren($node) . $this->escape($this->parser->referenceSource($node));
             }
             if ($collapsed ? ReferenceKeys::holdsComment($key) : ReferenceKeys::unspellable($key)) {
@@ -499,7 +499,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
             0,
         );
         // An authored id replaces the generated one, which would otherwise win as the first of two.
-        $id = array_change_key_case($node->getAttributes())['id'] ?? null;
+        $id = array_change_key_case($this->foldAttributeNames($node->getAttributes()))['id'] ?? null;
 
         return $id === null ? $html
             : (string)preg_replace_callback('/ id="[^"]*"/', fn (): string => ' id="' . $this->escapeAttribute($id) . '"', $html, 1);

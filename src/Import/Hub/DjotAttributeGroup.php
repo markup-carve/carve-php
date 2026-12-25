@@ -119,8 +119,17 @@ final readonly class DjotAttributeGroup
             return ctype_space($char) ? $at + 1 : -1 - $at;
         }
 
-        return preg_match(self::SPACE, substr($text, $at, 3), $space, PREG_OFFSET_CAPTURE) === 1 && $space[0][1] === 0
-            ? $at + strlen($space[0][0]) : -1 - $at;
+        $width = self::spaceWidth($text, $at);
+
+        return $width > 0 ? $at + $width : -1 - $at;
+    }
+
+    /**
+     * The width of the white space character at `$at`, 0 for any other character.
+     */
+    public static function spaceWidth(string $text, int $at): int
+    {
+        return preg_match('/\A[' . DjotHtmlRenderer::JS_SPACE . ']/u', mb_strcut($text, $at, 3, 'UTF-8'), $space) === 1 ? strlen($space[0]) : 0;
     }
 
     /**

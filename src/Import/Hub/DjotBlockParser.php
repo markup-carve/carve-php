@@ -705,60 +705,9 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * A pipe in a quoted attribute value does not delimit a Djot table cell.
-     *
-     * @param \Djot\Node\Node $parent
-     * @param array<string> $lines
-     * @param int $start
+     * @var array{int, int}|null The start line and line count of a refused attribute run.
      */
-    protected function tryParseTable(Node $parent, array $lines, int $start): ?int
-    {
-        if (self::quotedAttributeHidesOnlyCellSeparator($lines[$start])) {
-            return null;
-        }
-
-        return parent::tryParseTable($parent, $lines, $start);
-    }
-
-    private static function quotedAttributeHidesOnlyCellSeparator(string $line): bool
-    {
-        if (!str_contains($line, '`') || !str_contains($line, '"')) {
-            return false;
-        }
-        $count = 0;
-        $quotedPipe = false;
-        $quoted = false;
-        $code = false;
-        $attribute = false;
-        $escaped = false;
-        foreach (str_split($line) as $char) {
-            if ($escaped) {
-                $escaped = false;
-            } elseif ($char === '\\') {
-                $escaped = true;
-            } elseif ($attribute && $char === '"') {
-                $quoted = !$quoted;
-                $code = false;
-            } elseif ($quoted && $char === '`') {
-                $code = !$code;
-            } elseif (!$quoted && $char === '{') {
-                $attribute = true;
-            } elseif (!$quoted && $char === '}') {
-                $attribute = false;
-            } elseif ($quoted && $code && $char === '|') {
-                $quotedPipe = true;
-            } elseif ($char === '|') {
-                $count++;
-            }
-        }
-
-        return $quotedPipe && $count < 3;
-    }
-
-    /**
-     * @var array{0: int, 1: int, 2?: int}|null The start line, line count and optional byte end of the refused run.
-     */
-    private ?array $refusedRun = null;
+    private ?array $refusedLines = null;
 
     /**
      * carve#7402: a block attribute group applies only to the next block in its own container. Per open body, the

@@ -7,19 +7,28 @@ namespace MarkupCarve\Carve\Import\Hub;
 use Djot\Parser\Block\TableParser;
 
 /**
- * The library table parser with string attribute keys, and without the library's `+` continuation rows: djot.js ends a
- * table at a line that does not start with `|`, so `+ | b |` opens a list item.
+ * The table rows of djot.js. It has no attributes behind a row or before a cell, no spans and no `+` continuation
+ * rows, and a row in which a cell does not end is text.
  *
  * @internal
  */
 final class DjotTableParser extends TableParser
 {
+    private string $row = '';
+
     /**
-     * @param string $line
+     * @var array<string>|null The cells of the row read last, null when it is no row.
      */
-    public function isContinuationRow(string $line): bool
+    private ?array $cells = null;
+
+    public function isTableRow(string $line): bool
     {
-        return false;
+        return $this->cells($line) !== null;
+    }
+
+    public function stripRowAttributes(string $line): string
+    {
+        return $line;
     }
 
     /**
@@ -29,7 +38,22 @@ final class DjotTableParser extends TableParser
      */
     public function extractRowAttributes(string $line): array
     {
-        return self::named(parent::extractRowAttributes($line));
+        return [];
+    }
+
+    public function isSeparatorRow(string $line): bool
+    {
+        return preg_match('/\A\|(?::?-++:?[ \t]*+\|[ \t]*+)++\z/', $line) === 1;
+    }
+
+    /**
+     * @param string $line
+     *
+     * @return array<string>
+     */
+    public function parseTableCells(string $line): array
+    {
+        return $this->cells($line) ?? [];
     }
 
     /**
@@ -39,28 +63,132 @@ final class DjotTableParser extends TableParser
      */
     public function parseTableCellsWithAttributes(string $line): array
     {
-        $cells = parent::parseTableCellsWithAttributes($line);
-        foreach ($cells as $index => $cell) {
-            if ($cell['attributes'] !== []) {
-                $cells[$index]['attributes'] = self::named($cell['attributes']);
+        return array_map(
+            static fn (string $cell): array => ['content' => $cell, 'attributes' => []],
+            $this->parseTableCells($line),
+        );
+    }
+
+    public function isPotentialTableRowWithUnclosedCodeSpan(string $line): bool
+    {
+        return false;
+    }
+
+    public function isRowspanMarker(string $cellContent): bool
+    {
+        return false;
+    }
+
+    public function isColspanMarker(string $cellContent): bool
+    {
+        return false;
+    }
+
+    public function isContinuationRow(string $line): bool
+    {
+        return false;
+    }
+
+    /**
+     * @return array<string>|null
+     */
+    private function cells(string $line): ?array
+    {
+        if ($line !== $this->row) {
+            $this->row = $line;
+            $this->cells = self::split(rtrim($line, " \t\r"));
+        }
+
+        return $this->cells;
+    }
+
+    /**
+     * @return array<string>|null
+     */
+    private static function split(string $row): ?array
+    {
+        $length = strlen($row);
+        if ($length < 2 || $row[0] !== '|' || $row[$length - 1] !== '|') {
+            return null;
+        }
+        $cells = [];
+        for ($from = 1; $from < $length; $from = $end + 1) {
+            $end = self::cellEnd($row, $from);
+            if ($end === null) {
+                return null;
             }
+            $cells[] = substr($row, $from, $end - $from);
         }
 
         return $cells;
     }
 
     /**
-     * @param array<string> $attributes
-     *
-     * @return array<string, string>
+     * The `|` that ends the cell: the first one outside a code span and not behind a backslash. An attribute group
+     * hides backticks only.
      */
-    private static function named(array $attributes): array
+    private static function cellEnd(string $row, int $at): ?int
     {
-        $named = [];
-        foreach ($attributes as $key => $value) {
-            $named[DjotInlineParser::attributeKey($key)] = $value;
+        $length = strlen($row);
+        $textEnd = 0;
+        while (($at += strcspn($row, '|`{\\', $at)) < $length) {
+            $char = $row[$at];
+            if ($char === '|') {
+                return $at;
+            }
+            if ($char === '`') {
+                $at = self::codeEnd($row, $at);
+            } elseif ($char === '\\') {
+                $at += self::escapeWidth($row, $at);
+            } elseif ($at < $textEnd || DjotDelimiter::tryFrom($row[$at + 1] ?? '') !== null) {
+                $at++;
+            } else {
+                $group = DjotAttributeGroup::read($row, $at);
+                $pipe = self::groupPipe($row, $at, $group->position);
+                if ($pipe !== null) {
+                    return $pipe;
+                }
+                $textEnd = $group->closed ? $textEnd : $group->position;
+                $at = $group->closed ? $group->position + 1 : $at + 1;
+            }
         }
 
-        return $named;
+        return null;
+    }
+
+    /**
+     * A `|` behind any backslash stays in the cell, one that is itself escaped included.
+     */
+    private static function escapeWidth(string $row, int $at): int
+    {
+        return ctype_punct($row[$at + 1] ?? '') ? 2 + (substr($row, $at, 3) === '\\\\|' ? 1 : 0) : 1;
+    }
+
+    private static function codeEnd(string $row, int $at): int
+    {
+        $fence = strspn($row, '`', $at);
+        $at += $fence;
+        while (($at += strcspn($row, '`', $at)) < strlen($row)) {
+            $width = strspn($row, '`', $at);
+            $at += $width;
+            if ($width === $fence) {
+                return $at;
+            }
+        }
+
+        return $at;
+    }
+
+    private static function groupPipe(string $row, int $at, int $end): ?int
+    {
+        $pipe = strpos($row, '|', $at);
+        while ($pipe !== false && $pipe <= $end) {
+            if ($row[$pipe - 1] !== '\\') {
+                return $pipe;
+            }
+            $pipe = strpos($row, '|', $pipe + 1);
+        }
+
+        return null;
     }
 }

@@ -230,7 +230,7 @@ final class DjotInlineMatcher
         }
         $content = substr($this->text, $this->contentStart, $at - $this->contentStart);
         $raw = $this->verbatim === DjotInlineEvent::Verbatim && ($this->text[$next] ?? '') === '{'
-            && preg_match('/\G\{=([^{}`' . DjotHtmlRenderer::JS_SPACE . ']+)\}/u', $this->text, $match, 0, $next) === 1
+            && preg_match('/\G\{=([^{}`_' . DjotHtmlRenderer::JS_SPACE . ']+)\}/u', $this->text, $match, 0, $next) === 1
             && $next + strlen($match[0]) - 1 <= $end ? $match[1] : null;
         $this->fence = 0;
         if ($raw !== null) {

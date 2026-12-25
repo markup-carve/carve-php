@@ -12,7 +12,6 @@ use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\ListItem;
 use Djot\Node\Block\Paragraph;
 use Djot\Node\Node;
-use Djot\Parser\Utility\AttributeParser;
 use Djot\Parser\Utility\IndentationHelper;
 use Djot\Util\StringUtil;
 
@@ -740,40 +739,22 @@ trait DjotBlockDefinitions
      */
     private function readBlockAttributes(array $lines, int $start): ?int
     {
-        $this->refusedRun = null;
+        $this->refusedLines = null;
         $line = $lines[$start];
-        $refusedEnd = (new DjotAttributeOpener())->percentIdRunEnd($line);
-        if ($refusedEnd !== null) {
-            $this->refusedRun = [$start, 1, $refusedEnd];
+        if (!str_starts_with($line, '{') || (str_starts_with($line, '{%') && DjotNoteAttributes::setsNothing(rtrim($line)))) {
+            return parent::tryParseBlockAttributes($lines, $start);
+        }
+        $run = DjotAttributeRun::at($lines, $start);
+        if (!$run->taken) {
+            $this->refusedLines = $run->lines > 0 ? [$start, $run->lines] : null;
 
             return null;
         }
-        if (
-            !str_starts_with($line, '{') || preg_match('/^\{\s*\}\s*$/', $line) === 1
-            || AttributeParser::findEnd($line) !== null || DjotAttributeOpener::quotedIdEnd($line, 0) !== null
-        ) {
-            return $this->readOddKeys([$line]) ?? parent::tryParseBlockAttributes($lines, $start);
-        }
-        $count = count($lines);
-        for ($i = $start + 1; $i < $count; $i++) {
-            if (preg_match('/^[ \t]/', $lines[$i]) !== 1 || IndentationHelper::isBlankLine($lines[$i])) {
-                break;
-            }
-            if (preg_match('/\}\s*$/', $lines[$i]) === 1) {
-                $run = [$line, ...array_map(ltrim(...), array_slice($lines, $start + 1, $i - $start))];
-                $consumed = DjotAttributeOpener::closes($run)
-                    ? $this->readOddKeys($run) ?? parent::tryParseBlockAttributes($lines, $start)
-                    : null;
-                if ($consumed === null) {
-                    $this->refusedRun = [$start, $i - $start + 1];
-                }
+        $this->groupSets = $this->groupSets || $run->attributes() !== [];
+        $this->pendingAttributes = $run->attributes($this->pendingAttributes);
+        array_push($this->pendingAttributeSourceLines, ...array_slice($lines, $start, $run->lines));
 
-                return $consumed;
-            }
-        }
-        $this->refusedRun = [$start, $i - $start];
-
-        return null;
+        return $run->lines;
     }
 
     /**
@@ -785,10 +766,10 @@ trait DjotBlockDefinitions
      */
     protected function tryParseParagraph(Node $parent, array $lines, int $start, ?array $lineMap = null, ?string $firstLine = null): int
     {
-        if ($this->refusedRun !== null && $this->refusedRun[0] === $start && $this->inlineParser instanceof DjotInlineParser) {
-            $this->inlineParser->withoutAttributesInLines($this->refusedRun[1], $this->refusedRun[2] ?? null);
+        if ($this->refusedLines !== null && $this->refusedLines[0] === $start) {
+            $this->djotInline->withoutAttributesInLines($this->refusedLines[1]);
         }
-        $this->refusedRun = null;
+        $this->refusedLines = null;
 
         $this->readingParagraph = true;
         try {

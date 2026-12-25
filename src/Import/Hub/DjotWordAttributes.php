@@ -13,11 +13,6 @@ namespace MarkupCarve\Carve\Import\Hub;
 final class DjotWordAttributes
 {
     /**
-     * @var string Where djot.js starts a new piece of text.
-     */
-    private const PIECE_STARTS = "\r\n\"'()*+.:<=[\\]^_`\${}~-";
-
-    /**
      * @var array<int, int>|null The `{` each unescaped `}` closes.
      */
     private ?array $openers = null;
@@ -66,15 +61,16 @@ final class DjotWordAttributes
         return $from;
     }
 
+    /**
+     * djot.js starts a new piece of text at an escape only.
+     */
     private function pieceStart(int $last): int
     {
-        for ($at = $last; $at >= 0; $at--) {
-            if (isset($this->escapes[$at]) || str_contains(self::PIECE_STARTS, $this->text[$at])) {
-                return $at === $last ? $at : $at + 1;
-            }
+        while ($last > 0 && !isset($this->escapes[$last])) {
+            $last--;
         }
 
-        return 0;
+        return $last;
     }
 
     /**

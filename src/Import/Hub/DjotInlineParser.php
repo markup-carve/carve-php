@@ -20,11 +20,9 @@ use WeakMap;
 final class DjotInlineParser extends InlineParser
 {
     /**
-     * @var int Where attributes may start again: djot.js reparses the lines of a refused block attribute run without them.
+     * @var int How many lines take no attributes: djot.js reads the lines of a refused block attribute run without them.
      */
     private int $attributeFreeLines = 0;
-
-    private ?int $attributeFreeOffset = null;
 
     /**
      * @var \WeakMap<\Djot\Node\Node, array<string>> The id of each inline attribute set read in a container, applied
@@ -50,10 +48,9 @@ final class DjotInlineParser extends InlineParser
     /**
      * The next paragraph begins with the given number of lines of a refused block attribute run.
      */
-    public function withoutAttributesInLines(int $lines, ?int $firstLineEnd = null): void
+    public function withoutAttributesInLines(int $lines): void
     {
         $this->attributeFreeLines = $lines;
-        $this->attributeFreeOffset = $firstLineEnd;
     }
 
     public function parse(
@@ -67,7 +64,6 @@ final class DjotInlineParser extends InlineParser
         $text = DjotAttributeLines::untagText($text) . ($endsLine ? "\n" : '');
         $attributeFreeEnd = $this->attributeFreeLines > 0 ? $this->refusedRunEnd($text) : 0;
         $this->attributeFreeLines = 0;
-        $this->attributeFreeOffset = null;
         $tree = new DjotInlineTree($parent, $text, $this->referenceText, $this->djotBlocks, $this);
         $tree->build((new DjotInlineMatcher($text, $attributeFreeEnd))->matches());
         if ($parent instanceof Heading) {
@@ -117,9 +113,6 @@ final class DjotInlineParser extends InlineParser
 
     private function refusedRunEnd(string $text): int
     {
-        if ($this->attributeFreeOffset !== null) {
-            return min($this->attributeFreeOffset, strlen($text));
-        }
         $end = 0;
         for ($line = 0; $line < $this->attributeFreeLines && $end < strlen($text); $line++) {
             $end += strcspn($text, "\n", $end) + 1;

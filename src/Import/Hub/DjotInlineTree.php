@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\Node\Block\Footnote;
 use Djot\Node\Inline\Code;
+use Djot\Node\Inline\EscapedText;
 use Djot\Node\Inline\FootnoteRef;
 use Djot\Node\Inline\HardBreak;
 use Djot\Node\Inline\Image;
@@ -132,8 +133,9 @@ final class DjotInlineTree
         $source = substr($this->text, $match->start, $match->end - $match->start + 1);
         switch ($match->event) {
             case DjotInlineEvent::NonBreakingSpace:
-                // The library writes this character as `&nbsp;`.
-                $this->addGlyph("\u{E000}", '');
+                $space = new EscapedText("\u{A0}");
+                $this->referenceText->set($space, '');
+                $this->add($space, DjotInlineTip::Inert);
 
                 break;
             case DjotInlineEvent::Symbol:

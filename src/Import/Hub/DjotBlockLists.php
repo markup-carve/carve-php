@@ -381,7 +381,8 @@ trait DjotBlockLists
             return true;
         }
 
-        return parent::isBlockElementStart($line);
+        // An item that starts with an attribute group is read as blocks, which tell a refused group.
+        return str_starts_with($line, '{') || parent::isBlockElementStart($line);
     }
 
     /**
@@ -534,33 +535,6 @@ trait DjotBlockLists
     }
 
     /**
-     * The library reads a block group only when its first key starts with a letter and its ids are ASCII. Behind an
-     * empty comment it reads any key.
-     *
-     * @param array<string> $run
-     */
-    private function readOddKeys(array $run): ?int
-    {
-        $group = implode(' ', $run);
-        // djot.js consumes a class with no name; the library emits it as text.
-        if (preg_match('/^\{\.\}[ \t]*$/', $group) === 1) {
-            return count($run);
-        }
-        $spelled = DjotAttributeOpener::spellIds($group);
-        $odd = $spelled !== $group || preg_match('/^\{\s*[0-9_:-]/', implode("\n", array_slice($run, 0, 2))) === 1;
-        if (!$odd || !DjotAttributeOpener::closes($run)) {
-            return null;
-        }
-        if (parent::tryParseBlockAttributes(['{%%' . substr($spelled, 1)], 0) === null) {
-            return null;
-        }
-        array_pop($this->pendingAttributeSourceLines);
-        array_push($this->pendingAttributeSourceLines, ...$run);
-
-        return count($run);
-    }
-
-    /**
      * The list parser puts a line of its own between an item's lines and an attribute line, which djot.js reads as
      * text of a paragraph the line before opened.
      */
@@ -583,24 +557,6 @@ trait DjotBlockLists
         usort($out, static fn (array $a, array $b): int => $a <=> $b);
 
         return $out;
-    }
-
-    protected function parseAttributeString(string $attrStr): void
-    {
-        $parsed = AttributeParser::parseOrdered($attrStr);
-        $this->groupSets = $this->groupSets || $parsed !== [];
-        if (array_filter(array_keys($parsed), is_int(...)) === []) {
-            parent::parseAttributeString($attrStr);
-
-            return;
-        }
-        foreach ($parsed as $key => $value) {
-            if ($key === 'class' && isset($this->pendingAttributes['class'])) {
-                $this->pendingAttributes['class'] .= ' ' . $value;
-            } else {
-                $this->pendingAttributes[DjotInlineParser::attributeKey($key)] = $value;
-            }
-        }
     }
 
     /**
