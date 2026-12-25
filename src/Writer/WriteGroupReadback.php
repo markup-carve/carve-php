@@ -52,8 +52,8 @@ trait WriteGroupReadback
         $keep = [];
         $risky = [];
         foreach ($groups as $g => [$first, $last, $start, $end, $undecided]) {
-            // An angle escape can be a local guess. Only the group's lint pass can confirm it.
-            $risk = $undecided || str_contains(substr($source, $start, $end - $start), '\\<');
+            // An escape can be a local guess. Only the group's own pass can confirm it.
+            $risk = $undecided || str_contains(substr($source, $start, $end - $start), '\\');
             $plain = true;
             for ($i = $first; $i <= $last; $i++) {
                 $groupOf[$i] = $g;

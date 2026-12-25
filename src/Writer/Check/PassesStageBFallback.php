@@ -174,18 +174,8 @@ trait PassesStageBFallback
         $saved = $this->save();
         $this->restoreKeepingLosses($plain->candidate);
         $lead = $first && !$this->w->blankFirst;
-        $failed = new FailedTexts($this->w);
-        $texts = $failed->of($group, $plain->candidate->parsed?->children() ?? []);
-        // A reference that broke takes other leaves with it, so its texts come first.
-        $references = $failed->insideReferences($group, $texts);
-        $result = 'failed';
-        if ($references !== [] && count($references) < count($texts)) {
-            $result = $this->verifyPlain($group, $lead, $references, $plain->forms);
-            $texts = $result === 'failed' ? (new FailedTexts($this->w))->of($group, $this->w->parsed?->children() ?? []) : [];
-        }
-        if ($result === 'failed') {
-            $result = $this->verifyPlain($group, $lead, $texts, $plain->forms);
-        }
+        $texts = (new FailedTexts($this->w))->of($group, $plain->candidate->parsed?->children() ?? []);
+        $result = $this->verifyPlain($group, $lead, $texts, $plain->forms);
         // The bulk candidate asked for its forms beside marks that are escaped now, so they come last.
         if ($result === 'failed' && array_diff_key($this->byId($plain->earlier), $this->byId($plain->forms)) !== []) {
             $result = $this->verifyPlain($group, $lead, [], $plain->earlier);

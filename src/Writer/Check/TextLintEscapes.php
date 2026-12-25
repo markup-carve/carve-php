@@ -103,7 +103,8 @@ final class TextLintEscapes
     }
 
     /**
-     * A shortcut may already have settled a different structural repair. Only accept changes to lint escapes.
+     * A shortcut may already have settled a different structural repair. Only accept changes to escapes: those of the lint
+     * round and of the plain fallback (C2-W-088).
      */
     public function sameSpelling(string $before, string $after): bool
     {
@@ -113,7 +114,7 @@ final class TextLintEscapes
             $after = preg_replace('% ++(?=\\|)%', '', $after) ?? $after;
         }
         // Each pair spells one literal backslash. Only an odd final backslash can be a lint escape.
-        $marks = '%\\\\\\\\(*SKIP)(*F)|\\\\(?=[*/_~={|<:^])%';
+        $marks = '%\\\\\\\\(*SKIP)(*F)|\\\\(?=[!-/:-@[-\x60{-~])%';
 
         return preg_replace($marks, '', rtrim($before, "\n")) === preg_replace($marks, '', rtrim($after, "\n"));
     }

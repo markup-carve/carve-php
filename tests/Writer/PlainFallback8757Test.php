@@ -105,6 +105,28 @@ final class PlainFallback8757Test extends TestCase
     }
 
     /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function besideOtherGroups(): iterable
+    {
+        $word = "\\</\\#a> \\</\\#b> {_u \\_} v_}\n";
+        yield 'between two equal groups' => ["{$word}\n{k=\\\"{\"}\n\n{$word}", "{$word}\n\\{k\\=\\\"\\{\"\\}\n\n{$word}"];
+        yield 'behind a group with a pair' => [
+            "\\{=x {*\\*}*} [x \\{][a]\n\n[<\\----][a] hi!\n\n[a]: /u\n",
+            "{=x {*\\*}*} [x {][a]\n\n[\\<\\----][a] hi!\n\n[a]: /u\n",
+        ];
+    }
+
+    /**
+     * A group takes the plain fallback beside other groups as it does alone.
+     */
+    #[DataProvider('besideOtherGroups')]
+    public function testTheOtherGroupsDoNotChangeTheRepair(string $source, string $written): void
+    {
+        self::assertSame($written, Carve::write(Carve::parse($source)));
+    }
+
+    /**
      * The offsets of a long text are collected without a record for each of them.
      */
     public function testALongTextStaysSmall(): void
