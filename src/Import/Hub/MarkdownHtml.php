@@ -214,8 +214,10 @@ final class MarkdownHtml
             $sink->dialect,
         );
         $controls = preg_match(ParenRuns::CONTROL, $input) === 1;
-        $environment->addInlineParser(new InlineLinkParser($gfm, $controls, $assessments, $gfmReferences), self::PRIORITY);
+        $dotless = (new DotlessLabels())->register($environment, $input);
+        $environment->addInlineParser(new InlineLinkParser($gfm, $controls, $assessments, $gfmReferences, $dotless), self::PRIORITY);
         if ($gfmReferences !== null) {
+            $environment->addEventListener(DocumentPreParsedEvent::class, [$gfmReferences, 'onDocumentPreParsed']);
             // Before the footnote numbering, which adds its own references to the map.
             $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsedEarly'], 21);
             $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsed'], -10);

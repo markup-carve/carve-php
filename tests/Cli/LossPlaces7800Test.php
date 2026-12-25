@@ -80,7 +80,7 @@ final class LossPlaces7800Test extends TestCase
             ],
             'copy of a snippet authored before the paragraph' => [
                 "{\$v}: [b](javascript:b)\n\n{data-marker=x}\nA {{ \$v }}\n",
-                ['/children/0/children/0/href 10 22', '/children/1 26 39'],
+                ['/children/1 26 39', '/children/0/children/0/href 10 22'],
             ],
             'beside a parse entry' => ["{{ none.crv }}\n\n{data-marker=x}\n= H\n", ['/children/0 0 14', '/children/1 17 30']],
         ];
