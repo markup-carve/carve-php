@@ -174,8 +174,23 @@ trait PassesStageBFallback
         $saved = $this->save();
         $this->restoreKeepingLosses($plain->candidate);
         $lead = $first && !$this->w->blankFirst;
-        $texts = (new FailedTexts($this->w))->of($group, $plain->candidate->parsed?->children() ?? []);
-        $result = $this->verifyPlain($group, $lead, $texts, $plain->forms);
+        $texts = $this->failingTexts($group, $lead);
+        if ($texts === null) {
+            return 'refused';
+        }
+        // A second format takes a broken reference verbatim and the text around it bare, so its texts come first.
+        $references = $this->failedTexts($group, $lead)->insideReferences($group, $texts);
+        $result = 'failed';
+        if ($references !== [] && count($references) < count($texts)) {
+            $result = $this->verifyPlain($group, $lead, $references, $plain->forms);
+            $texts = $result === 'failed' ? $this->failingTexts($group, $lead) : [];
+        }
+        if ($texts === null) {
+            return 'refused';
+        }
+        if ($result === 'failed') {
+            $result = $this->verifyPlain($group, $lead, $texts, $plain->forms);
+        }
         // The bulk candidate asked for its forms beside marks that are escaped now, so they come last.
         if ($result === 'failed' && array_diff_key($this->byId($plain->earlier), $this->byId($plain->forms)) !== []) {
             $result = $this->verifyPlain($group, $lead, [], $plain->earlier);
@@ -185,6 +200,46 @@ trait PassesStageBFallback
         }
 
         return $result;
+    }
+
+    /**
+     * The texts of `$group` that do not read back; null where the repair budget is spent, which refuses the group.
+     *
+     * @phpstan-impure
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $lead
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>|null
+     */
+    private function failingTexts(array $group, bool $lead): ?array
+    {
+        $saved = $this->save();
+        $texts = $this->failedTexts($group, $lead)->of($group);
+        $this->restore($saved);
+        if ($texts === null) {
+            $this->w->refuse($group[0]);
+        }
+
+        return $texts;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $lead
+     */
+    private function failedTexts(array $group, bool $lead): FailedTexts
+    {
+        return new FailedTexts($this->w, function (Node $block) use ($group, $lead): ?Node {
+            // A sole block was read with its group.
+            if (count($group) === 1 && $block === $group[0] && $this->w->parsed !== null) {
+                return $this->w->parsed;
+            }
+            $this->rewrite([$block]);
+
+            return $this->w->exhausted() ? null
+                : Compare::parseChunk($this->w, $this->stageBSource($lead && $block === $group[0]));
+        });
     }
 
     /**
@@ -212,6 +267,7 @@ trait PassesStageBFallback
         if (!$this->stageBReadsBack($group, $lead) && !$this->losesOnlyLineEnds($group)) {
             return 'failed';
         }
+        $this->w->plainKept = true;
         $this->finishStageBLint($group, $lead);
 
         return 'kept';

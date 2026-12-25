@@ -102,9 +102,12 @@ final class TextLintEscapes
         ) !== 0;
     }
 
+    // The plain fallback escapes every punctuation character (C2-W-088).
+    public bool $plain = false;
+
     /**
-     * A shortcut may already have settled a different structural repair. Only accept changes to escapes: those of the lint
-     * round and of the plain fallback (C2-W-088).
+     * A shortcut may already have settled a different structural repair. Only accept changes to lint escapes, and to those
+     * of the plain fallback where it ran.
      */
     public function sameSpelling(string $before, string $after): bool
     {
@@ -114,7 +117,7 @@ final class TextLintEscapes
             $after = preg_replace('% ++(?=\\|)%', '', $after) ?? $after;
         }
         // Each pair spells one literal backslash. Only an odd final backslash can be a lint escape.
-        $marks = '%\\\\\\\\(*SKIP)(*F)|\\\\(?=[!-/:-@[-\x60{-~])%';
+        $marks = '%\\\\\\\\(*SKIP)(*F)|\\\\(?=[' . ($this->plain ? '!-/:-@[-\x60{-~' : '*/_~={|<:^') . '])%';
 
         return preg_replace($marks, '', rtrim($before, "\n")) === preg_replace($marks, '', rtrim($after, "\n"));
     }

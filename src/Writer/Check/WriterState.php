@@ -90,6 +90,11 @@ final class WriterState
     public bool $lintChecked = false;
 
     /**
+     * Whether the lines are those of the plain fallback (C2-W-088).
+     */
+    public bool $plainKept = false;
+
+    /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Node> The text nodes of `escapes`, by id.
      */
     public array $escaped = [];

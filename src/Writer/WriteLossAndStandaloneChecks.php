@@ -108,7 +108,9 @@ trait WriteLossAndStandaloneChecks
                         $lint->survivingBlocks($this->localRanges[1] ?? []);
                     }
                     // The verified spelling already includes C2-W-151 trimming and extension fallbacks.
+                    $this->plainKept = false;
                     [$candidate, $lost, , $authored] = $this->passesRepair($read, $layout, $options);
+                    $lint->plain = $this->plainKept;
                     // A group that only its authored text spells keeps it, so the escapes of the other groups survive.
                     $candidate = $authored ?? $candidate;
                     if ($lost || $written->diagnostics !== [] || !$lint->sameSpelling($written->source, $candidate)) {
@@ -259,7 +261,7 @@ trait WriteLossAndStandaloneChecks
         bool $risk,
     ): ?WriteResult {
         if ($result->diagnostics !== [] && ($this->lossTarget === null || $this->lossTarget[0] !== $tree)) {
-            if ($layout?->source === null || !$this->recoverableLoss($result)) {
+            if (!$this->recoverableLoss($result)) {
                 return $result;
             }
             $previous = $this->authoredGroupForm;

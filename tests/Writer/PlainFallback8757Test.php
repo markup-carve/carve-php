@@ -27,6 +27,7 @@ final class PlainFallback8757Test extends TestCase
         yield 'a table and its caption' => ["| {k=\\\"{\"} |\n^ {k=\\\"{\"}\n"];
         yield 'a quote and its caption' => ["> x\\<a:b\\>=}\n^ <\\----\n"];
         yield 'an image caption beside another item' => ["- ![x](i)\n  ^ {k=\\\"{\"}\n- <\\----\n"];
+        yield 'a backtick in a link between code spans' => ["\\`\\` [http://a\\`b](http://a`b) `a` `b`\n"];
         yield 'two lines of a line block' => ["::: |\n\\{=x {*\\*}*}\n<\\----\n:::\n"];
     }
 
@@ -125,6 +126,110 @@ final class PlainFallback8757Test extends TestCase
     public function testTheOtherGroupsDoNotChangeTheRepair(string $source, string $written): void
     {
         self::assertSame($written, Carve::write(Carve::parse($source)));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function besideFailing(): iterable
+    {
+        $bad = '> x\<a:b\>=}' . "\n";
+        $split = "> [a\n> \\| x |\n> b]{.k}\n";
+        $escaped = "> [a\n> \\| x \\|\n> b]{.k}\n";
+
+        yield 'a quote whose other paragraph splits' => ["> hi!\n>\n{$bad}>\n{$split}", "> hi!\n>\n{$bad}>\n{$escaped}"];
+        yield 'two equal paragraphs before one that splits' => [
+            "> hi!\n>\n> hi!\n>\n{$bad}>\n{$split}",
+            "> hi!\n>\n> hi!\n>\n{$bad}>\n{$escaped}",
+        ];
+
+        yield 'a reference beside another paragraph that fails' => [
+            "> [<\\----][a] hi!\n>\n> <\\----\n",
+            "> [\\<\\----][a] hi!\n>\n> \\<\\----\n",
+        ];
+
+        yield 'a reference that fails alone' => ["[<\\----][a] hi!\n", "[\\<\\----][a] hi!\n"];
+        yield 'a reference with its definition' => [
+            "q? [<\\----][a] hi!\n\n[a]: /u\n",
+            "q? [\\<\\----][a] hi!\n\n[a]: /u\n",
+        ];
+    }
+
+    /**
+     * C2-W-166: only what does not read back is escaped, so a second format finds nothing to take back.
+     */
+    #[DataProvider('besideFailing')]
+    public function testKeepsTheTextBeside(string $source, string $written): void
+    {
+        self::assertSame($written, Carve::write(Carve::parse($source)));
+        self::assertSame($written, Carve::format($written));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function keptContent(): iterable
+    {
+        $quote = "> x\\<a:b\\>=}\n>\n> [a\n> \\| `x |\n> x\\<a:b\\>=}`]{.k}\n>\n> | z |\n>\n> x\\<a:b\\>=}`]{.k}\n";
+
+        yield 'a piece of a split block that equals a later one' => [$quote];
+        yield 'such a quote with a caption' => ["{$quote}^ cap!\n"];
+        yield 'an equal paragraph behind the one that fails' => [
+            "> {k=\\\"{\"}\n>\n> <\\----\n>\n> \\%%%\n>\n> <\\----\n>\n> [a\n> \\| x |\n> b]{.k}\n",
+        ];
+
+        yield 'an item that would be a definition outside' => ["- [a]: /u!\n- <\\----\n"];
+    }
+
+    #[DataProvider('keptContent')]
+    public function testLosesNothing(string $source): void
+    {
+        $this->testWritesWithoutALossAndASecondFormatKeepsIt($source);
+    }
+
+    /**
+     * @return iterable<string, array{int, string}>
+     */
+    public static function splitLines(): iterable
+    {
+        yield 'in a quote' => [0, 'block_quote'];
+        yield 'in a quote behind another paragraph' => [1, 'block_quote'];
+        yield 'in a list item' => [0, 'list'];
+    }
+
+    /**
+     * A paragraph that takes several forms as it splits, beside blocks that do not.
+     */
+    #[DataProvider('splitLines')]
+    public function testKeepsTheParagraphsBesideOneThatSplits(int $before, string $container): void
+    {
+        $lines = [];
+        foreach (['intro', '```', '%%%', $container === 'list' ? '- x' : '***'] as $value) {
+            array_push($lines, ['type' => 'soft_break'], ['type' => 'text', 'value' => $value]);
+        }
+        $paragraph = static fn (string $value): array => ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => $value]]];
+        $split = ['type' => 'paragraph', 'children' => array_slice($lines, 1)];
+        $children = [...array_fill(0, $before, $paragraph('hi!')), $split, $paragraph('hi!'), $paragraph('hi!')];
+        $host = $container === 'list'
+            ? [
+
+                'type' => 'list',
+                'marker' => ['kind' => 'bullet', 'char' => '-'],
+                'spacing' => 'tight', 'children' => [
+                    ['type' => 'list_item', 'children' => [$split]],
+                    ['type' => 'list_item', 'children' => [$paragraph('<----')]],
+                ],
+            ]
+            : ['type' => 'block_quote', 'children' => $children];
+        $tree = Carve::decodeTree(json_encode(
+            ['type' => 'document', 'astVersion' => '3.0', 'srcByteLength' => 0, 'children' => [$host]],
+            JSON_THROW_ON_ERROR,
+        ));
+        $written = Carve::writeWithDiagnostics($tree);
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame(Carve::render($tree), Carve::render($written->source));
+        self::assertSame($written->source, Carve::format($written->source));
     }
 
     /**

@@ -4,9 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use LogicException;
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\BulletChar;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\Node as ReadonlyNode;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -280,6 +288,40 @@ final class Node
         $node->slots = self::packedSlots(['children' => $children]);
 
         return $node;
+    }
+
+    /**
+     * A block quote around the written block `$block`, without a path, to read the block alone inside a container.
+     *
+     * @throws \LogicException
+     */
+    public static function quoted(self $block): self
+    {
+        if (!$block->read instanceof BlockContent) {
+            throw new LogicException('A block has no readonly node: ' . $block->path);
+        }
+        $quote = self::view(new BlockQuote([$block->read]), $block->prints);
+        $quote->slots = $block;
+
+        return $quote;
+    }
+
+    /**
+     * As `quoted()`, inside the item of a list.
+     *
+     * @throws \LogicException
+     */
+    public static function listed(self $block): self
+    {
+        if (!$block->read instanceof BlockContent) {
+            throw new LogicException('A block has no readonly node: ' . $block->path);
+        }
+        $item = new ListItem([$block->read]);
+        $list = self::view(new ListNode([$item], new ListNodeMarkerBullet(BulletChar::Hyphen), ListSpacing::Tight), $block->prints);
+        $list->slots = self::view($item, $block->prints);
+        $list->slots->slots = $block;
+
+        return $list;
     }
 
     /**

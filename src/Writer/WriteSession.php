@@ -191,6 +191,11 @@ final class WriteSession
     private bool $slotsRecovered = true;
 
     /**
+     * Whether a group of the last passes took the plain fallback.
+     */
+    private bool $plainKept = false;
+
+    /**
      * Whether the write already reports a loss before its local write, so its read-back is skipped as carve-js skips
      * the check of a group with a loss.
      */

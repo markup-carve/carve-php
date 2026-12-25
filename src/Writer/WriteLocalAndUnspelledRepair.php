@@ -441,6 +441,7 @@ trait WriteLocalAndUnspelledRepair
             );
             $verifiedSource = $w->verifiedStageBSource;
             $checked = $checked && $w->lintChecked;
+            $this->plainKept = $this->plainKept || $w->plainKept;
             $charged = $w->shared->chars;
             $rewritten = $w->shared->rewritten;
             $lost = $lost || $w->lost !== [];

@@ -94,9 +94,10 @@ final class TreeGroupWriter implements GroupWriter
         foreach ($group as $at => $node) {
             $map[(int)substr($node->path, strlen('/children/'))] = $at;
         }
-        $layout = $this->layoutFor($map);
+        $layout = $this->layoutFor($map, $group);
         $options = $this->groupOptions($w, $group, $forms);
-        $key = PlanSession::key([$tree, $escapes, $options, $layout === null ? null : $map, $this->scope], $this->writer->text->nodeKeys);
+        $places = $layout === null ? null : [$map, self::roots($group)];
+        $key = PlanSession::key([$tree, $escapes, $options, $places, $this->scope], $this->writer->text->nodeKeys);
         $this->writer->text->group->start();
         try {
             $candidate = $plain ? null : $this->writer->rangeCandidate($tree, $layout, $options, $escapes, scope: $this->scope);
@@ -210,7 +211,7 @@ final class TreeGroupWriter implements GroupWriter
             && $bare[2] === $escapes && $bare[3] === $map
             && $bare[4] === $this->writer->text->writeState() ? [$bare[5], $bare[6]] : null;
 
-        return $this->writer->rangeCandidate($tree, $this->layoutFor($map), $options, $escapes, $known, $this->scope);
+        return $this->writer->rangeCandidate($tree, $this->layoutFor($map, $group), $options, $escapes, $known, $this->scope);
     }
 
     /**
@@ -233,12 +234,39 @@ final class TreeGroupWriter implements GroupWriter
     }
 
     /**
+     * The path in the group's document of each root whose nodes keep their path: the blocks of the group, or the block
+     * inside a container made around it (`Node::quoted()`).
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     *
+     * @return array<string, string>
+     */
+    private static function roots(array $group): array
+    {
+        $roots = [];
+        foreach ($group as $at => $node) {
+            $path = "/children/{$at}";
+            while ($node->path === '' && isset($node->children()[0])) {
+                $node = $node->children()[0];
+                $path .= '/children/0';
+            }
+            $roots[$node->path] = $path;
+        }
+
+        return $roots;
+    }
+
+    /**
      * @param array<int, int> $map
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      *
      * @return \MarkupCarve\Carve\Layout\Layout|null
      */
-    private function layoutFor(array $map): ?Layout
+    private function layoutFor(array $map, array $group): ?Layout
     {
+        if ($this->layout !== null && $group[0]->path === '') {
+            return $this->writer->rebasedLayout($this->layout, self::roots($group));
+        }
         if ($this->layout === null || $this->layoutIsGroup) {
             return $this->layout;
         }
@@ -372,7 +400,7 @@ final class TreeGroupWriter implements GroupWriter
             self::noteTexts($node, "/children/{$at}", $texts, $lint);
             $map[$w->groupFirst + $at] = $at;
         }
-        $layout = $this->layoutFor($map);
+        $layout = $this->layoutFor($map, $group);
         $options = $this->groupOptions($w, $group, $forms);
         $trace = $this->writer->markedCandidate($tree, $layout, $options, $escapes, $source, $this->scope);
         if ($visible !== null) {
@@ -410,12 +438,9 @@ final class TreeGroupWriter implements GroupWriter
      */
     private function document(WriterState $w, array $group, bool $collectForms = true): array
     {
-        $roots = [];
+        $roots = self::roots($group);
         $children = [];
         $forms = [];
-        foreach ($group as $at => $node) {
-            $roots[$node->path] = "/children/{$at}";
-        }
         foreach ($group as $at => $node) {
             $child = $node->readonly();
             if (!$child instanceof BlockContent) {
@@ -501,10 +526,7 @@ final class TreeGroupWriter implements GroupWriter
         if ($w->caseEightLinks === []) {
             return $options;
         }
-        $roots = [];
-        foreach ($group as $at => $node) {
-            $roots[$node->path] = "/children/{$at}";
-        }
+        $roots = self::roots($group);
         $links = [];
         foreach ($w->caseEightLinks as $link) {
             $path = self::rebased($link->path, $roots);
@@ -520,7 +542,7 @@ final class TreeGroupWriter implements GroupWriter
      * @param string|null $path
      * @param array<string, string> $roots
      */
-    private static function rebased(?string $path, array $roots): ?string
+    public static function rebased(?string $path, array $roots): ?string
     {
         if ($path === null) {
             return null;

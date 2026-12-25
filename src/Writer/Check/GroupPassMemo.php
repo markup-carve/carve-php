@@ -113,6 +113,7 @@ final class GroupPassMemo
         $w->shared->chars += $record->chars;
         $w->shared->rewritten += $record->rewritten;
         $w->lintChecked = $record->lintChecked;
+        $w->plainKept = $record->plainKept;
 
         return $record;
     }
@@ -148,6 +149,7 @@ final class GroupPassMemo
             $w->shared->chars - $chars,
             $w->shared->rewritten - $rewritten,
             $w->lintChecked,
+            $w->plainKept,
             $authored,
         );
     }

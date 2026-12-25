@@ -23,6 +23,7 @@ use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
 use MarkupCarve\Carve\Layout\LayoutWrap;
 use MarkupCarve\Carve\Writer\Check\GroupSource;
+use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 
 /**
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
@@ -248,6 +249,21 @@ trait WriteGroupReadback
     public function groupLayout(Layout $layout, array $map): Layout
     {
         return $this->remapRoot($layout, $map);
+    }
+
+    /**
+     * The layout of a document that holds only the nodes below `$roots`, at the paths these name.
+     *
+     * @param \MarkupCarve\Carve\Layout\Layout $layout
+     * @param array<string, string> $roots
+     */
+    public function rebasedLayout(Layout $layout, array $roots): Layout
+    {
+        $map = static fn (string $path): ?string => str_starts_with($path, '/children/')
+            ? TreeGroupWriter::rebased($path, $roots) : $path;
+        $nodes = array_map(fn (LayoutNode $entry): ?LayoutNode => $this->remappedEntry($entry, $map), $layout->nodes);
+
+        return $layout->withNodes(array_values(array_filter($nodes)));
     }
 
     /**

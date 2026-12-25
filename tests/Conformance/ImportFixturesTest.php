@@ -79,7 +79,20 @@ final class ImportFixturesTest extends TestCase
      *
      * @var array<string, array<string, mixed>>
      */
-    public const CORRECTED = [];
+    public const CORRECTED = [
+        // C2-W-088 with the plain fallback (markup-carve/carve#8761).
+        'ticket-carve-rs-5414' => [
+            'tree' => [
+                'type' => 'document',
+                'astVersion' => '3.0',
+                'children' => [
+                    ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => '[text][[l](u) m] z']]],
+                ],
+            ],
+            'carve' => "\\[text\\]\\[\\[l\\]\\(u\\) m\\] z\n",
+            'losses' => [],
+        ],
+    ];
 
     /**
      * @return array<string, array{0: array<string, JsonValue>, 1: string}>

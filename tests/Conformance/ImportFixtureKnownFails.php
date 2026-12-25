@@ -204,7 +204,6 @@ final class ImportFixtureKnownFails
             'test-commonmark-ac85070e57' => true,
             'test-commonmark-e7d97c43d8' => true,
             'test-commonmark-f8e27dca6b' => true,
-            'ticket-carve-rs-5381' => true,
         ],
     ];
 
