@@ -4,10 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Strong;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Writer\BareNoteCarets;
+use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 use MarkupCarve\Carve\Writer\WriteSession;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -67,5 +74,44 @@ final class LintChecksOfSettledGroupsTest extends TestCase
 
         self::assertSame($source, $session->format($source));
         self::assertSame($reads, $session->compare->positionedReads);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function sourcesWithACaretPair(): iterable
+    {
+        yield 'an escaped caret before a colon' => ["^[a [\\^]: <\\----\n", "^[a [^]: <\\----\n"];
+        yield 'the pair in a later block' => ["```\n^[a] [^b]\n```\n\n^[a [\\^]: <\\----\n", "```\n^[a] [^b]\n```\n\n^[a [^]: <\\----\n"];
+    }
+
+    #[DataProvider('sourcesWithACaretPair')]
+    public function testANoteCaretWithAPairInItsBlockIsStillDecided(string $source, string $expected): void
+    {
+        self::assertSame($expected, Carve::format($source));
+    }
+
+    public function testALargeCodeExampleWithoutAnEscapeIsNotCopied(): void
+    {
+        $source = "```\n^[a] [^b]\n" . str_repeat("word word word\n", 200_000) . "```\n";
+        $session = new WriteSession(new TextWriteContext());
+        $carets = new BareNoteCarets($session->compare, new NodeRead(), []);
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        self::assertSame($source, $carets->in($source));
+        self::assertLessThan(100_000, memory_get_peak_usage() - $before);
+    }
+
+    #[RunInSeparateProcess]
+    public function testATitleBeyondTheMatchLimitKeepsItsPairEscape(): void
+    {
+        ini_set('pcre.jit', '0');
+        ini_set('pcre.backtrack_limit', '10000');
+        $words = str_repeat('a', 10_100);
+        $title = [new Strong([new Text($words)]), new Text(' _x_')];
+        $written = Carve::writeWithDiagnostics(new Document([new CodeBlock("x\n", syntax: 'r', title: $title)]));
+
+        self::assertSame("```r \"a \\_x_\"\nx\n```\n", str_replace($words, 'a', $written->source));
     }
 }

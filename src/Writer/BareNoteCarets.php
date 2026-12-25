@@ -39,11 +39,16 @@ final class BareNoteCarets
     private const PAIR = '/\[\\\\?\^/';
 
     /**
-     * A pair outside a definition marker such as `[^1]:`, which holds no link or span.
+     * A pair other than the definition marker at the start of a block, such as `[^1]:`, which holds no link or span.
      *
      * @var string
      */
-    private const BLOCK_PAIR = '/\[\\\\?\^(?![\w-]*+\]:)/';
+    private const BLOCK_PAIR = '/(?:\A|(?<=\n\n))\[\^[\w-]++\]:(*SKIP)(*FAIL)|\[\\\\?\^/';
+
+    /**
+     * @var string
+     */
+    private const ESCAPE = '/\\\\[\^\[\]]/';
 
     /**
      * @var array<int, \MarkupCarve\Carve\Writer\NoteCaretLeaf>
@@ -97,29 +102,41 @@ final class BareNoteCarets
      */
     private function mayHold(string $source): bool
     {
-        if (
-            preg_match(self::OPENER, $source, $note, PREG_OFFSET_CAPTURE) !== 1
-            || preg_match(self::PAIR, $source, $pair, 0, $note[0][1] + 1) !== 1
-        ) {
+        $note = $this->next(self::OPENER, $source, 0);
+        $size = strlen($source);
+        if ($this->next(self::PAIR, $source, min($size, $note + 1)) === $size) {
             return false;
         }
-        for ($from = 0; preg_match(self::OPENER, $source, $note, PREG_OFFSET_CAPTURE, $from) === 1; $from = $end) {
-            $at = $note[0][1];
-            $end = strpos($source, "\n\n", $at);
-            $end = $end === false ? strlen($source) : $end;
-            $before = substr($source, $from, $at - $from);
-            $break = strrpos($before, "\n\n");
-            $block = ($break === false ? $before : substr($before, $break)) . substr($source, $at, $end - $at);
-            // The alternative text of an image can join its caret pair from formatted content.
-            if (
-                preg_match('/\\\\[\^\[\]]/', substr($source, $at, $end - $at)) === 1
-                && (preg_match(self::BLOCK_PAIR, $block) === 1 || str_contains($block, '!['))
-            ) {
-                return true;
+        $pair = $image = 0;
+        $escape = $this->next(self::ESCAPE, $source, $note);
+        // No position is looked for twice, and no block is copied.
+        while ($note < $size && $escape < $size) {
+            $end = strpos($source, "\n\n", $note);
+            $end = $end === false ? $size : $end;
+            if ($escape < $end) {
+                $start = (int)strrpos($source, "\n\n", $note - $size);
+                $pair = $pair < $start || $pair === 0 ? $this->next(self::BLOCK_PAIR, $source, $start) : $pair;
+                // The alternative text of an image can join its caret pair from formatted content.
+                $image = $image < $start || $image === 0 ? $this->next('/!\[/', $source, $start) : $image;
+                if (min($pair, $image) < $end) {
+                    return true;
+                }
             }
+            $note = $this->next(self::OPENER, $source, $end);
+            $escape = $escape < $note ? $this->next(self::ESCAPE, $source, $note) : $escape;
         }
 
         return false;
+    }
+
+    /**
+     * @return int The next place of the pattern, the end of the source without one, and the start if the search fails.
+     */
+    private function next(string $pattern, string $source, int $from): int
+    {
+        return preg_match($pattern, $source, $match, PREG_OFFSET_CAPTURE, $from) === 0
+            ? strlen($source)
+            : $match[0][1] ?? $from;
     }
 
     private function isOpen(): bool
