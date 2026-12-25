@@ -183,7 +183,7 @@ final class TypedMarkdownSlugs
                 $this->contents($child, $place, $resolves);
                 // An expanded include writes the caption of its content.
                 $expanded = $child instanceof IncludeNode && $child->children !== null;
-                $this->captionHeadings($expanded ? null : TypedExportProfile::captionOf($child), $resolves);
+                $this->captionHeadings($expanded ? null : $this->nodes->captionOf($child), $resolves);
             }
         }
     }
