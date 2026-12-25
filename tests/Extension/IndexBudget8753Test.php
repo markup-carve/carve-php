@@ -110,8 +110,8 @@ final class IndexBudget8753Test extends TestCase
             "x[^n]\n\n" . self::note('n', '@') . ":index[[a][Some]]\n",
         ];
 
-        yield 'a heading in a note that only an entry of a snippet definition names' => [
-            '{$s}: :index[[a][Some][^n]]' . "\n\n" . self::note('n', '@') . 'I',
+        yield 'a heading in a note that only an entry of a used snippet names' => [
+            '{$s}: :index[[a][Some][^n]]' . "\n\n" . '{{ $s }}' . "\n\n" . self::note('n', '@') . 'I',
         ];
 
         yield 'raw content that the profile writes as text' => [":index[a`@`{=latex}]\n\nI", '', ['profile' => 'article']];
@@ -281,21 +281,21 @@ final class IndexBudget8753Test extends TestCase
     }
 
     #[DataProvider('unusedSnippets')]
-    public function testANoteThatOnlyAnUnusedSnippetNamesDoesNotCount(string $snippet, int $uses): void
+    public function testANoteThatOnlyAnUnusedSnippetNamesDoesNotCount(string $snippet): void
     {
         $source = ":index[[a][Some]]\n\n{$snippet}\n\n[^n]: note\n\n  {#@}\n  = Some\n\nI";
         [, $links] = $this->indexes($source, '', []);
 
-        self::assertSame($uses * self::INDEXES, $links);
+        self::assertSame(self::INDEXES, $links);
     }
 
     /**
-     * @return iterable<string, array{string, int}>
+     * @return iterable<string, array{string}>
      */
     public static function unusedSnippets(): iterable
     {
-        yield 'another extension' => ['{$s}: :other[x[^n]]', 1];
-        yield 'a later use of the entry' => ['{$s}: :index[[a][Some][^n]]', 2];
+        yield 'another extension' => ['{$s}: :other[x[^n]]'];
+        yield 'a later use of the entry' => ['{$s}: :index[[a][Some][^n]]'];
     }
 
     public function testALaterHeadingOfANoteOfAnIncludedFileDoesNotCount(): void
