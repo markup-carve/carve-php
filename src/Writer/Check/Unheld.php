@@ -45,16 +45,10 @@ final class Unheld
         ) {
             return;
         }
-        $candidate = $writer->marked($this->c->w, $this->c->w->group);
-        $spelling = $candidate['source'] ?? null;
-        if (!is_string($spelling)) {
-            return;
+        $trace = $this->c->markedTrace($writer->marked($this->c->w, $this->c->w->group), $source);
+        if ($trace->shift !== null) {
+            $this->reportMarked($block, $parsed, $stop, $source, $trace, $trace->shift);
         }
-        $shift = $source === $spelling ? 0 : (substr($source, 1) === $spelling ? 1 : -1);
-        if ($shift < 0) {
-            return;
-        }
-        $this->reportMarked($block, $parsed, $stop, $source, $spelling, $candidate, $shift);
     }
 
     /**
@@ -82,8 +76,7 @@ final class Unheld
      * @param \MarkupCarve\Carve\Writer\Check\Node $parsed
      * @param \MarkupCarve\Carve\Writer\Check\Node|null $stop
      * @param string $source
-     * @param string $spelling The marked spelling of the candidate.
-     * @param array<string, mixed> $candidate
+     * @param \MarkupCarve\Carve\Writer\Check\MarkedTrace $trace
      * @param int $shift
      */
     private function reportMarked(
@@ -91,14 +84,11 @@ final class Unheld
         Node $parsed,
         ?Node $stop,
         string $source,
-        string $spelling,
-        array $candidate,
+        MarkedTrace $trace,
         int $shift,
     ): void {
-        [$ranges, $types] = $this->traced($candidate);
-        if ($ranges === null) {
-            return;
-        }
+        $ranges = $trace->ranges;
+        $held = $trace->held;
         $rebase = $this->groupRebase();
         $stageB = $this->c->stageB;
         $span = $stop === null ? null : ($ranges[$rebase($stop->path)] ?? null);
@@ -108,8 +98,7 @@ final class Unheld
         // C2-W-088 Stage B: every construct of the block is reported, also before and behind the stop.
         $behind = $stageB ? 0 : $span[1] + $shift;
         // As carve-js maps the written content of the block alone: no other block's text lies in its span.
-        $texts = $this->writtenTexts([$block], $ranges, $rebase, $shift, $spelling);
-        $held = is_string($candidate['compactNodes'] ?? null) ? $candidate['compactNodes'] : '';
+        $texts = $this->writtenTexts([$block], $ranges, $rebase, $shift, $trace->spelling);
         $pending = array_reverse($parsed->children());
         $offsets = [];
         // The trace gives a range to each text only.
@@ -119,40 +108,10 @@ final class Unheld
             return isset($ranges[$rebase(substr($link->path, 0, $cut) . ((int)substr($link->path, $cut) - 1))]);
         };
         while (($node = array_pop($pending)) !== null) {
-            if (!$this->reportNode($node, $texts, $held, $types, $shift, $source, $behind, $offsets, $behindText) || $stageB) {
+            if (!$this->reportNode($node, $texts, $held, $trace->types, $shift, $source, $behind, $offsets, $behindText) || $stageB) {
                 array_push($pending, ...array_reverse($node->children()));
             }
         }
-    }
-
-    /**
-     * The byte range of each written node of the trace by path, null where the trace records none, and the id of each
-     * node type of the trace.
-     *
-     * @param array<string, mixed> $candidate
-     *
-     * @return array{array<string, array{int, int}>|null, array<string, int>}
-     */
-    private function traced(array $candidate): array
-    {
-        $types = [];
-        foreach (is_array($candidate['nodeTypes'] ?? null) ? $candidate['nodeTypes'] : [] as $id => $type) {
-            if (is_string($type) && is_int($id)) {
-                $types[$type] = $id;
-            }
-        }
-        $raw = $candidate['ranges'] ?? null;
-        if (!is_array($raw)) {
-            return [null, $types];
-        }
-        $ranges = [];
-        foreach ($raw as $path => $range) {
-            if (is_string($path) && is_array($range) && is_int($range[0] ?? null) && is_int($range[1] ?? null)) {
-                $ranges[$path] = [$range[0], $range[1]];
-            }
-        }
-
-        return [$ranges, $types];
     }
 
     /**
