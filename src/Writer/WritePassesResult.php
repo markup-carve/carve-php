@@ -100,9 +100,10 @@ trait WritePassesResult
         if (!$lost) {
             return $repaired;
         }
-        // C2-W-088: the authored source of the leaves that failed comes before that of any other block.
+        // C2-W-088: the authored source of the leaves that failed comes before that of any other block, but behind the
+        // verbatim reference texts (C2-W-075).
         if (
-            $authored !== null && $this->slotsRecovered && !$refused
+            $authored !== null && $this->slotsRecovered && $this->verbatimLayout === null && !$refused
             && $this->readsBack($authored, $this->trimmedPrint($tree, $layout, $options), $options)
         ) {
             return $authored;
