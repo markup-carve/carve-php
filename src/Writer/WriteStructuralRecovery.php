@@ -131,16 +131,8 @@ trait WriteStructuralRecovery
             if (!$tree instanceof Document) {
                 return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
             }
-            $tree = $this->withCoreSources($tree, $options);
-            $scan = new SuppliedScan($this->nodeRead, $tree);
-            $this->mayOmit = $scan->mayOmit();
-            $this->splitTexts = $scan->hasSplitTexts();
 
-            $this->unhosted = $scan->hasUnhosted();
-
-            return $this->unhosted
-                ? $this->writeWithoutUnhosted($tree, $layout, $options, $readsSupplied)
-                : $this->writeOmitting($tree, $layout, $options, $readsSupplied);
+            return $this->writeSnippetLines($tree, $layout, $options, $readsSupplied);
         } finally {
             $this->hosted = false;
             $this->unhosted = false;
@@ -149,6 +141,55 @@ trait WriteStructuralRecovery
             $this->coreSources = null;
             $this->sourceRounds = 0;
         }
+    }
+
+    /**
+     * The write of `$tree` with each snippet value on one line. The fallback of an extension changes only where its source
+     * is lost, because the source is compared with the node (C2-X-049).
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeSnippetLines(Document $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
+    {
+        $failed = [];
+        do {
+            $this->sourceRounds = 0;
+            $snippets = new SnippetLines($this->nodeRead, $failed);
+            $children = $snippets->children($tree);
+            if ($children === null) {
+                $written = $this->writeScanned($tree, $layout, $options, $readsSupplied);
+            } else {
+                $lines = $this->nodeRead->withChildren($tree, $children);
+                $written = $this->writeScanned($lines, $snippets->layout($layout), $options, $readsSupplied);
+                $written = new WriteResult($written->source, $snippets->losses($written->diagnostics));
+            }
+            $refused = $snippets->refused($written->diagnostics);
+            $failed += $refused;
+        } while ($refused !== []);
+
+        return $children === null ? $written : new WriteResult($written->source, EntryOrder::sort($tree, $written->diagnostics));
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeScanned(Document $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
+    {
+        $tree = $this->withCoreSources($tree, $options);
+        $scan = new SuppliedScan($this->nodeRead, $tree);
+        $this->mayOmit = $scan->mayOmit();
+        $this->splitTexts = $scan->hasSplitTexts();
+        $this->unhosted = $scan->hasUnhosted();
+
+        return $this->unhosted
+            ? $this->writeWithoutUnhosted($tree, $layout, $options, $readsSupplied)
+            : $this->writeOmitting($tree, $layout, $options, $readsSupplied);
     }
 
     /**
