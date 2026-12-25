@@ -291,12 +291,14 @@ trait WriteStructuralRecovery
             $fallbacks = new SplicedFallbacks($this->nodeRead, $tree);
             // The comments go first: what stands beside them decides whether another node is written as nothing.
             $omitted = new OmittedNodes($this->nodeRead);
-            $kept = $fallbacks->omitting((new LineBlockComments($this->nodeRead))->in($tree) ?: $omitted->in($tree));
+            $comments = (new LineBlockComments($this->nodeRead))->in($tree);
+            $kept = $fallbacks->omitting($comments ?: $omitted->in($tree));
             if ($kept !== null) {
                 $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
                 $written = $fallbacks->restored($this->writeOmitting($kept, $moved, $options, $readsSupplied, $spliced));
+                $written = $omitted->withSlotLosses($tree, $written);
 
-                return $omitted->withSlotLosses($tree, $written);
+                return $this->withLazyComments($tree, $comments, $written, $layout, $options, $readsSupplied);
             }
         }
 
@@ -310,6 +312,42 @@ trait WriteStructuralRecovery
         $this->mayOmit = true;
 
         return $this->writeOmitting($sourceless, $layout, $options, $readsSupplied, $spliced);
+    }
+
+    /**
+     * C2-B-024: a comment before an extension whose source is refused ends its line where the fallback writes nothing. The
+     * tree is then written once more with the fallbacks in place.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|null> $comments What `LineBlockComments` left out, by path.
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function withLazyComments(
+        Document $tree,
+        array $comments,
+        WriteResult $written,
+        ?Layout $layout,
+        array $options,
+        bool $readsSupplied,
+    ): WriteResult {
+        $fallbacks = new SplicedFallbacks($this->nodeRead, $tree, $this->coreSources);
+        $spliced = $comments === [] || $this->coreSources === null ? null : $fallbacks->without($written->diagnostics);
+        if ($spliced === null) {
+            return $written;
+        }
+        $left = (new LineBlockComments($this->nodeRead))->in($spliced);
+        foreach (array_keys(array_filter($comments)) as $path) {
+            if (!array_key_exists((string)$fallbacks->splicedPath($path), $left)) {
+                $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
+
+                return $fallbacks->restored($this->writeOmitting($spliced, $moved, $options, $readsSupplied, true));
+            }
+        }
+
+        return $written;
     }
 
     /**

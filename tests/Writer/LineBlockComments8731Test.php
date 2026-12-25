@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\Enum\BulletChar;
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Comment;
@@ -25,6 +27,8 @@ use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
+use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -274,6 +278,41 @@ final class LineBlockComments8731Test extends TestCase
             "> ::: |\n> :kbd[a]\n> :::\n",
             ['s 0/children/1'],
         ];
+
+        yield 'a comment in the unused fallback of an extension with brackets' => [
+            'document',
+            [new InlineExtension([$text('a')], 'kbd', fallback: [$comment('x')])],
+            "::: |\n:kbd[a]\n:::\n",
+            [],
+        ];
+
+        yield 'a comment in an extension with brackets and an empty fallback' => [
+            'document',
+            [new InlineExtension([$text('a'), $comment('x')], 'kbd', fallback: [])],
+            "::: |\n:kbd[a]\n:::\n",
+            ['s 0/children/1'],
+        ];
+
+        yield 'a comment before an empty collapsed reference' => [
+            'quote',
+            [$text('a'), $comment('x'), new Link([], key: 'k', namespace: 'link', refForm: RefForm::Collapsed)],
+            "> ::: |\n> a\n%% x\n> :::\n",
+            ['s 2'],
+        ];
+
+        yield 'a comment before small caps that hold a blank' => [
+            'quote',
+            [$text('a'), $comment('x'), new SmallCaps([$text(' ')])],
+            "> ::: |\n> a\n%% x\n> :::\n",
+            ['s 2'],
+        ];
+
+        yield 'a blank in small caps between two comments' => [
+            'quote',
+            [$text('a'), $comment('x'), new SmallCaps([$text(' ')]), $comment('y')],
+            "> ::: |\n> a\n%% x\n%% y\n> :::\n",
+            ['s 2'],
+        ];
     }
 
     public function testLeavesTheCommentOutOfTheFallbackOfARefusedSource(): void
@@ -306,6 +345,25 @@ final class LineBlockComments8731Test extends TestCase
         self::assertSame("::: |\npq\n:::\n", $written->source);
         self::assertSame(
             ['/children/0', '/children/0/fallback/0/children/0/children/1'],
+            array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $written->diagnostics),
+        );
+    }
+
+    public function testKeepsTheCommentBeforeARefusedInlineSourceWithAnEmptyFallback(): void
+    {
+        $source = new InlineExtensionSource(InlineExtensionForm::Inline, 'empty', 'z');
+        $line = new Line([
+            new Text('a'),
+            new Comment(CommentForm::Line, 'x'),
+            new InlineExtension([], 'ex.empty', '1', fallback: [], source: $source),
+        ]);
+        $written = Carve::writeWithDiagnostics(
+            new Document([new BlockQuote([new LineBlock([$line])])], extensions: [new DocumentExtensionsItem('ex.empty', false, '1', [])]),
+        );
+
+        self::assertSame("> ::: |\n> a\n%% x\n> :::\n", $written->source);
+        self::assertSame(
+            ['/children/0/children/0/children/0/children/2'],
             array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $written->diagnostics),
         );
     }

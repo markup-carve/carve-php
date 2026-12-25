@@ -22,7 +22,6 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * C2-W-059, C2-B-135: in a line of a line block `%%` is text, so a line comment has no spelling there and leaves the tree
@@ -76,13 +75,13 @@ final class LineBlockComments
      * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param bool $lazy Whether the comments at the end of the list stay as lazy lines.
+     * @param bool $stays Whether such a comment stands before the list.
      *
      * @return bool Whether such a comment stays.
      */
-    private function inlines(array $nodes, string $path, bool $lazy): bool
+    private function inlines(array $nodes, string $path, bool $lazy, bool $stays = false): bool
     {
         $end = $lazy ? $this->contentEnd($nodes) : count($nodes);
-        $stays = false;
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
             if ($this->read->isLineComment($node)) {
@@ -95,7 +94,7 @@ final class LineBlockComments
             } else {
                 $isLast = $lazy && $at >= $end - 1 && $this->isUnmarked($node);
                 foreach ($this->writtenLists($node) as $field => $inner) {
-                    $stays = $this->inlines($inner, $below . '/' . $field, $isLast) || $stays;
+                    $stays = $this->inlines($inner, $below . '/' . $field, $isLast, $isLast && $stays) || $stays;
                 }
             }
         }
@@ -112,8 +111,8 @@ final class LineBlockComments
     }
 
     /**
-     * Whether nothing is left to write of `$node` without its comments: a mark without content (C2-W-116), or an unmarked
-     * node of such.
+     * Whether nothing is left to write of `$node` without its comments: a mark or a reference without content (C2-W-116),
+     * or an unmarked node of such and of blanks, which end the line.
      */
     private function isNothing(Node $node): bool
     {
@@ -121,21 +120,16 @@ final class LineBlockComments
             return !$node instanceof Text || ($node->value === '' && $this->isBlank($node));
         }
         $isUnmarked = $this->isUnmarked($node);
-        $isLeft = fn (Node $child): bool => $isUnmarked ? !$this->isNothing($child) : !$this->read->isLineComment($child);
+        $isLeft = fn (Node $child): bool => $isUnmarked
+            ? !$this->isNothing($child) && !$this->isBlank($child) : !$this->read->isLineComment($child);
         foreach ($this->writtenLists($node) as $nodes) {
             if (array_filter($nodes, $isLeft) !== []) {
                 return false;
             }
         }
 
-        return $isUnmarked || $this->isBareMark($node);
-    }
-
-    private function isBareMark(Node $node): bool
-    {
-        $kind = $node->type()->value;
-
-        return (isset(Marks::BARE[$kind]) || isset(Marks::BRACED_ONLY[$kind])) && BraceBlock::of($node) === '';
+        return $isUnmarked
+            || $this->read->writesNothing($this->read->childList($node) === [] ? $node : $this->read->withChildren($node, []));
     }
 
     /**
@@ -175,8 +169,10 @@ final class LineBlockComments
             }
         }
         unset($lists['extensions'], $lists['metadata'], $lists['longDescription'], $lists['short'], $lists['slots']);
-        // An extension without a source is written as its fallback.
-        if ($node instanceof IncludeNode || isset($lists['fallback'])) {
+        // An extension without a source is written as its fallback, one with brackets as its children.
+        if ($node instanceof InlineExtension && $this->read->spellsExtension($node)) {
+            unset($lists['fallback']);
+        } elseif ($node instanceof IncludeNode || isset($lists['fallback'])) {
             unset($lists['children']);
         }
 
