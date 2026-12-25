@@ -6,15 +6,22 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\BlockContent;
-use MarkupCarve\Carve\Ast\Enum\BulletChar;
-use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\Node as ReadonlyNode;
+use MarkupCarve\Carve\Ast\Node\Admonition;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Node\Directive;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\FigureGroup;
+use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\ListItem;
-use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Section;
+use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -94,6 +101,11 @@ final class Node
     public ?int $line = null;
 
     public ?int $column = null;
+
+    /**
+     * Whether a paragraph without a path stands for the blocks of this container (`withoutBlocks()`).
+     */
+    public bool $emptied = false;
 
     /**
      * The kind of `type`; null for a type the AST does not name.
@@ -291,37 +303,78 @@ final class Node
     }
 
     /**
-     * A block quote around this written block, without a path, to read the block alone inside a container.
+     * The view of the made-up written container `$node` around the views `$children`. It has no path, so its nodes keep
+     * the paths and identities the writer state knows them by.
      *
-     * @throws \LogicException
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
      */
-    public function quoted(): self
+    public static function around(ReadonlyNode $node, array $children): self
     {
-        if (!$this->read instanceof BlockContent) {
-            throw new LogicException('A block has no readonly node: ' . $this->path);
+        $view = self::view($node, null);
+        foreach ($children as $child) {
+            $view->prints ??= $child->prints;
         }
-        $quote = self::view(new BlockQuote([$this->read]), $this->prints);
-        $quote->slots = $this;
+        $view->slots = self::packedSlots(['children' => $children]);
 
-        return $quote;
+        return $view;
     }
 
     /**
-     * As `quoted()`, inside the item of a list.
+     * A plain paragraph, which can neither fail nor change what stands beside it.
+     */
+    public static function filler(): self
+    {
+        $text = new Text('x');
+
+        return self::around(new Paragraph([$text]), [self::view($text, null)]);
+    }
+
+    /**
+     * This written container with a plain paragraph in place of its blocks, or this table without rows. Its title and
+     * caption stay.
      *
      * @throws \LogicException
      */
-    public function listed(): self
+    public function withoutBlocks(): self
     {
-        if (!$this->read instanceof BlockContent) {
-            throw new LogicException('A block has no readonly node: ' . $this->path);
-        }
-        $item = new ListItem([$this->read]);
-        $list = self::view(new ListNode([$item], new ListNodeMarkerBullet(BulletChar::Hyphen), ListSpacing::Tight), $this->prints);
-        $list->slots = self::view($item, $this->prints);
-        $list->slots->slots = $this;
+        $filler = self::filler();
+        $paragraph = $filler->block();
+        $node = $this->read;
+        $children = $node instanceof Table ? [] : [$filler];
+        $slots = ['children' => $children] + $this->slotLists();
+        $view = self::view(match (true) {
+            $node instanceof Table => $node->withChildren([]),
+            $node instanceof BlockQuote, $node instanceof ListItem, $node instanceof DefinitionDescription,
+            $node instanceof Footnote, $node instanceof Div, $node instanceof Admonition, $node instanceof Directive,
+            $node instanceof FigureGroup, $node instanceof Section, $node instanceof BlockExtension,
+            $node instanceof Caption => $node->withChildren([$paragraph]),
+            default => throw new LogicException('A container has no readonly node: ' . $this->path),
+        }, $this->prints, $this->path);
+        $view->slots = self::packedSlots($slots);
+        $view->emptied = true;
 
-        return $list;
+        return $view;
+    }
+
+    /**
+     * `source()` of a block.
+     *
+     * @throws \LogicException
+     */
+    public function block(): BlockContent
+    {
+        return $this->read instanceof BlockContent ? $this->read : throw new LogicException('Not a block: ' . $this->path);
+    }
+
+    /**
+     * The readonly node of a view.
+     *
+     * @throws \LogicException
+     */
+    public function source(): ReadonlyNode
+    {
+        return $this->read ?? throw new LogicException('A block has no readonly node: ' . $this->path);
     }
 
     /**

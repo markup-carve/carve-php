@@ -21,9 +21,7 @@ final class FailedTexts
     private readonly bool $crEnds;
 
     /**
-     * The blocks to read, and the container of each.
-     *
-     * @var list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node|null}>
+     * @var list<\MarkupCarve\Carve\Writer\Check\LoneBlock>
      */
     private array $blocks = [];
 
@@ -45,30 +43,34 @@ final class FailedTexts
 
     /**
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $cells Whether each table cell is read alone; its table is read whole otherwise.
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>|null Null where the repair budget is spent.
      */
-    public function of(array $group): ?array
+    public function of(array $group, bool $cells): ?array
     {
         $this->texts = [];
-        $this->blocks = [];
-        foreach ($group as $node) {
-            $this->blocks[] = [$node, null];
-        }
+        $this->blocks = array_map(static fn (Node $node): LoneBlock => new LoneBlock($node), $group);
         while (($block = array_pop($this->blocks)) !== null) {
-            [$node, $container] = $block;
-            if ($this->isPlainContainer($node)) {
-                $this->addBlocks($node);
-
-                continue;
+            $node = $block->node;
+            $alone = $this->isContainer($node) || ($cells && $node->kind === NodeType::Table);
+            if ($alone) {
+                $this->addBlocks($block);
+                if (!$this->hasOwnText($node)) {
+                    continue;
+                }
             }
-            $alone = $container === null ? $node : $this->inContainer($node, $container);
-            $read = ($this->readAlone)($alone)?->children();
+            if (($alone && $node->kind === NodeType::Table) || ($this->isBlockParent($node) && $node->children() !== [])) {
+                $node = $node->withoutBlocks();
+            }
+            $tree = $block->contained($node);
+            $read = ($this->readAlone)($tree)?->children();
             if ($read === null) {
                 return null;
             }
-            if (!$this->reads([$alone], $read)) {
-                $this->addFailingSlots($alone, $read[0] ?? null);
+            $found = $this->readLone($node, $tree, $read);
+            if ($found === null || !$this->reads([$node], [$found])) {
+                $this->addFailingSlots($node, $found);
             }
         }
 
@@ -76,20 +78,18 @@ final class FailedTexts
     }
 
     /**
-     * Those of `$texts` that stand inside a reference link or image of `$group`.
+     * The texts inside the references of `$group`, by id; the next write reads them from the sidecar (C2-W-075).
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $texts
      *
-     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     * @return array<int, true>
      */
-    public function insideReferences(array $group, array $texts): array
+    public function insideReferences(array $group): array
     {
         $inside = [];
         while (($node = array_pop($group)) !== null) {
             if (($node->kind === NodeType::Link || $node->kind === NodeType::Image) && $node->field('key') !== null) {
-                $below = $this->textsBelow([$node]);
-                $inside += array_fill_keys(array_map(spl_object_id(...), $below), true);
+                $inside += array_fill_keys(array_map(spl_object_id(...), $this->textsBelow([$node])), true);
 
                 continue;
             }
@@ -98,25 +98,36 @@ final class FailedTexts
             }
         }
 
-        return array_values(array_filter($texts, static fn (Node $text): bool => isset($inside[spl_object_id($text)])));
+        return $inside;
     }
 
     /**
-     * The container in which a block of a container is read alone: a definition is one only outside (C2-B-081), and a line can
-     * start a list only in an item.
+     * What `$read`, the parse of `$tree`, holds for `$node` inside it, or for its first part where it splits.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $node
+     * @param \MarkupCarve\Carve\Writer\Check\Node $tree
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $read
      */
-    private function inContainer(Node $block, Node $container): Node
+    private function readLone(Node $node, Node $tree, array $read): ?Node
     {
-        return $container->kind === NodeType::ListItem ? $block->listed() : $block->quoted();
+        $expected = [$tree];
+        while (($at = array_search($node, $expected, true)) === false) {
+            $outer = $expected[count($expected) - 1] ?? null;
+            $held = $read[count($read) - 1] ?? null;
+            if ($outer === null || $held?->type !== $outer->type || count($read) !== count($expected)) {
+                return null;
+            }
+            $expected = $outer->children();
+            $read = $held->children();
+        }
+
+        return $read[$at] ?? null;
     }
 
-    /**
-     * A container without a title or caption: only its blocks can fail.
-     */
-    private function isPlainContainer(Node $node): bool
+    private function isContainer(Node $node): bool
     {
-        return array_diff_key($node->slotLists(), ['children' => true]) === []
-            && ($node->kind === NodeType::ListNode || $this->isBlockParent($node));
+        return $this->isBlockParent($node) || $node->kind === NodeType::ListNode
+            || $node->kind === NodeType::DefinitionList || $node->kind === NodeType::LineBlock;
     }
 
     private function isBlockParent(Node $node): bool
@@ -124,27 +135,56 @@ final class FailedTexts
         return $node->kind === NodeType::Caption || isset(SourceFacts::BLOCK_PARENTS[$node->type]);
     }
 
-    private function addBlocks(Node $container): void
+    /**
+     * Whether a container has a title or caption, which can fail beside its blocks.
+     */
+    private function hasOwnText(Node $node): bool
     {
-        foreach ($container->children() as $child) {
-            $this->blocks[] = [$child, $container];
+        return array_diff_key($node->slotLists(), ['children' => true, 'columns' => true]) !== [];
+    }
+
+    private function addBlocks(LoneBlock $container): void
+    {
+        $nodes = $container->node->kind === NodeType::Table ? $this->filledCells($container->node) : $container->node->children();
+        foreach ($nodes as $at => $node) {
+            $this->blocks[] = new LoneBlock($node, $container, $at);
         }
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    private function filledCells(Node $table): array
+    {
+        $cells = [];
+        foreach ($table->children() as $rows) {
+            foreach ($rows->children() as $row) {
+                foreach ($row->children() as $cell) {
+                    if ($cell->children() !== []) {
+                        $cells[] = $cell;
+                    }
+                }
+            }
+        }
+
+        return $cells;
     }
 
     /**
      * Adds the texts of the changed slots of a block read alone; the blocks inside it are read alone themselves.
      */
-    private function addFailingSlots(Node $alone, ?Node $read): void
+    private function addFailingSlots(Node $node, ?Node $read): void
     {
-        $pending = [[$alone, $read]];
+        $pending = [[$node, $read]];
         while (($pair = array_pop($pending)) !== null) {
             [$node, $parsed] = $pair;
             $slots = $parsed?->type === $node->type ? $this->slots($parsed) : [];
             foreach ($this->slots($node) as $name => $children) {
                 $found = $slots[$name] ?? null;
-                // The container made around the block has no path.
-                if ($name === 'children' && $this->isBlockParent($node) && $node->path !== '') {
-                    $this->addBlocks($node);
+                if ($name === 'children' && $this->isBlockParent($node)) {
+                    if (!$node->emptied) {
+                        $this->addBlocks(new LoneBlock($node));
+                    }
                 } elseif ($name === 'children' && !Compare::isInlineParent($node) && $found !== null) {
                     foreach ($children as $at => $child) {
                         $pending[] = [$child, $found[$at] ?? null];
@@ -205,7 +245,7 @@ final class FailedTexts
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>
      */
-    private function textsBelow(array $nodes): array
+    public function textsBelow(array $nodes): array
     {
         $texts = [];
         while (($node = array_pop($nodes)) !== null) {

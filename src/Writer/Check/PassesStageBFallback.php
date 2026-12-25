@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use Generator;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -160,8 +161,8 @@ trait PassesStageBFallback
     }
 
     /**
-     * C2-W-088, plain fallback: escapes every ASCII punctuation character of each leaf block, title and caption that did
-     * not read back.
+     * C2-W-088, plain fallback: escapes every ASCII punctuation character of the texts that do not read back, step by step
+     * until the group does.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
@@ -174,52 +175,82 @@ trait PassesStageBFallback
         $saved = $this->save();
         $this->restoreKeepingLosses($plain->candidate);
         $lead = $first && !$this->w->blankFirst;
-        $texts = $this->failingTexts($group, $lead);
-        if ($texts === null) {
-            return 'refused';
-        }
-        // A second format takes a broken reference verbatim and the text around it bare, so its texts come first.
-        $references = $this->failedTexts($group, $lead)->insideReferences($group, $texts);
-        $result = 'failed';
-        if ($references !== [] && count($references) < count($texts)) {
-            $result = $this->verifyPlain($group, $lead, $references, $plain->forms);
-            $texts = $result === 'failed' ? $this->failingTexts($group, $lead) : [];
-        }
-        if ($texts === null) {
-            return 'refused';
-        }
-        if ($result === 'failed') {
-            $result = $this->verifyPlain($group, $lead, $texts, $plain->forms);
-        }
-        // The bulk candidate asked for its forms beside marks that are escaped now, so they come last.
-        if ($result === 'failed' && array_diff_key($this->byId($plain->earlier), $this->byId($plain->forms)) !== []) {
-            $result = $this->verifyPlain($group, $lead, [], $plain->earlier);
-        }
-        if ($result === 'failed') {
-            $this->restore($saved);
-        }
+        foreach ($this->plainSteps($group, $lead, $plain) as $changed) {
+            if ($changed === null) {
+                $this->w->refuse($group[0]);
 
-        return $result;
+                return 'refused';
+            }
+            $result = $changed ? $this->verifyPlain($group, $lead) : 'failed';
+            if ($result !== 'failed') {
+                return $result;
+            }
+        }
+        $this->restore($saved);
+
+        return 'failed';
     }
 
     /**
-     * The texts of `$group` that do not read back; null where the repair budget is spent, which refuses the group.
-     *
-     * @phpstan-impure
+     * The steps of the plain fallback; each adds escapes or forms to the one before. A step yields whether it changed the
+     * group, null where the repair budget is spent.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $lead
+     * @param \MarkupCarve\Carve\Writer\Check\PlainFallback $plain
+     *
+     * @return \Generator<int, bool|null>
+     */
+    private function plainSteps(array $group, bool $lead, PlainFallback $plain): Generator
+    {
+        $failed = $this->failedTexts($group, $lead);
+        $texts = $this->failingTexts($failed, $group, true);
+        $this->setForms($plain->forms);
+        // Where references are the cause, a second format takes them verbatim and would write the text around them bare.
+        $inside = $failed->insideReferences($group);
+        $references = array_filter($texts ?? [], static fn (Node $text): bool => isset($inside[spl_object_id($text)]));
+        if ($references !== [] && count($references) < count($texts ?? [])) {
+            yield $this->escapePunctuation($references);
+
+            $texts = $this->failingTexts($failed, $group, true);
+        }
+
+        yield $texts === null ? null : $this->escapePunctuation($texts) || $plain->forms !== [];
+
+        // What still fails does so through a cell beside it.
+        $texts = $this->failingTexts($failed, $group, false);
+        if ($texts !== null) {
+            yield $this->escapeMissing((new RowBackticks($this->w))->paired($group, $texts));
+
+            $texts = $this->failingTexts($failed, $group, false);
+        }
+
+        yield $texts === null ? null : $this->escapePunctuation($texts);
+
+        // The bulk candidate asked for its forms beside marks that are escaped now, so they come late.
+        $this->setForms($plain->earlier);
+
+        $asked = array_map(spl_object_id(...), $plain->forms);
+        yield array_diff(array_map(spl_object_id(...), $plain->earlier), $asked) !== [];
+        yield $this->escapePunctuation($failed->textsBelow($group));
+    }
+
+    /**
+     * The texts of `$group` that do not read back; null where the repair budget is spent.
+     *
+     * @phpstan-impure
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\FailedTexts $failed
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $cells
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>|null
      */
-    private function failingTexts(array $group, bool $lead): ?array
+    private function failingTexts(FailedTexts $failed, array $group, bool $cells): ?array
     {
         $saved = $this->save();
-        $texts = $this->failedTexts($group, $lead)->of($group);
+        $texts = $failed->of($group, $cells);
         $this->restore($saved);
-        if ($texts === null) {
-            $this->w->refuse($group[0]);
-        }
 
         return $texts;
     }
@@ -243,23 +274,15 @@ trait PassesStageBFallback
     }
 
     /**
-     * Adds the escapes of `$texts` and the braced `$forms`, and verifies the group.
+     * Whether the group reads back with the choices made so far.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $lead
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $texts
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $forms
      *
      * @return 'kept'|'refused'|'failed'
      */
-    private function verifyPlain(array $group, bool $lead, array $texts, array $forms): string
+    private function verifyPlain(array $group, bool $lead): string
     {
-        foreach ($texts as $text) {
-            $this->escapePunctuation($text);
-        }
-        foreach ($forms as $node) {
-            $this->w->roundState()->setForm($node);
-        }
         $this->rewrite($group);
         if (!$this->withinBudget($group)) {
             return 'refused';
@@ -275,26 +298,63 @@ trait PassesStageBFallback
 
     /**
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
-     *
-     * @return array<int, true>
      */
-    private function byId(array $nodes): array
+    private function setForms(array $nodes): void
     {
-        return array_fill_keys(array_map(spl_object_id(...), $nodes), true);
+        foreach ($nodes as $node) {
+            $this->w->roundState()->setForm($node);
+        }
     }
 
-    private function escapePunctuation(Node $text): void
+    /**
+     * Escapes every ASCII punctuation character of `$texts`; false where each stands escaped already.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\Check\Node> $texts
+     */
+    private function escapePunctuation(array $texts): bool
     {
-        $id = spl_object_id($text);
-        $value = $text->value ?? '';
-        $offsets = [];
-        $length = strlen($value);
-        for ($at = strcspn($value, self::ASCII_PUNCTUATION); $at < $length; $at += strcspn($value, self::ASCII_PUNCTUATION, $at)) {
-            $offsets[] = $at++;
+        $changed = false;
+        foreach ($texts as $text) {
+            $value = $text->value ?? '';
+            $held = $this->w->escapesOf($text);
+            $offsets = array_fill_keys($held, true);
+            $length = strlen($value);
+            for ($at = strcspn($value, self::ASCII_PUNCTUATION); $at < $length; $at += strcspn($value, self::ASCII_PUNCTUATION, $at)) {
+                $offsets[$at++] = true;
+            }
+            if (count($offsets) === count($held)) {
+                continue;
+            }
+            ksort($offsets);
+            $id = spl_object_id($text);
+            $this->w->escapes[$id] = array_keys($offsets);
+            $this->w->escaped[$id] = $text;
+            $changed = true;
         }
-        // Every escape of the candidate stands before such a character too.
-        $this->w->escapes[$id] = $offsets;
-        $this->w->escaped[$id] = $text;
+
+        return $changed;
+    }
+
+    /**
+     * Adds those of `$escapes` the group lacks; false where it lacks none.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
+     */
+    private function escapeMissing(array $escapes): bool
+    {
+        $held = [];
+        $missing = [];
+        foreach ($escapes as $escape) {
+            $id = spl_object_id($escape->node);
+            $held[$id] ??= array_fill_keys($this->w->escapesOf($escape->node), true);
+            if (!isset($held[$id][$escape->at])) {
+                $held[$id][$escape->at] = true;
+                $missing[] = $escape;
+            }
+        }
+        $this->w->roundState()->addEscapes($missing);
+
+        return $missing !== [];
     }
 
     /**

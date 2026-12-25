@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutNode;
+use MarkupCarve\Carve\Layout\LayoutWrap;
 use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\PlanSession;
 use MarkupCarve\Carve\Writer\ReadbackScope;
@@ -35,6 +37,13 @@ final class TreeGroupWriter implements GroupWriter
     private WriteSession $writer;
 
     private bool $injectedWriter;
+
+    /**
+     * The entries of the layout by path, made on first use.
+     *
+     * @var array<string, \MarkupCarve\Carve\Layout\LayoutNode>|null
+     */
+    private ?array $entries = null;
 
     /**
      * @var int
@@ -94,7 +103,7 @@ final class TreeGroupWriter implements GroupWriter
         foreach ($group as $at => $node) {
             $map[(int)substr($node->path, strlen('/children/'))] = $at;
         }
-        $layout = $this->layoutFor($map, $group);
+        $layout = $this->layoutFor($w, $map, $group);
         $options = $this->groupOptions($w, $group, $forms);
         $places = $layout === null ? null : [$map, $this->roots($group)];
         $key = PlanSession::key([$tree, $escapes, $options, $places, $this->scope], $this->writer->text->nodeKeys);
@@ -211,7 +220,7 @@ final class TreeGroupWriter implements GroupWriter
             && $bare[2] === $escapes && $bare[3] === $map
             && $bare[4] === $this->writer->text->writeState() ? [$bare[5], $bare[6]] : null;
 
-        return $this->writer->rangeCandidate($tree, $this->layoutFor($map, $group), $options, $escapes, $known, $this->scope);
+        return $this->writer->rangeCandidate($tree, $this->layoutFor($w, $map, $group), $options, $escapes, $known, $this->scope);
     }
 
     /**
@@ -234,44 +243,165 @@ final class TreeGroupWriter implements GroupWriter
     }
 
     /**
-     * The path in the group's document of each root whose nodes keep their path: the blocks of the group, or the block
-     * inside a container made around it (`Node::quoted()`).
+     * The path in the group's document of each node that keeps its path: the blocks of the group, or the block inside
+     * containers made around it (`LoneBlock`). Null for the blocks that a container of its own path stands without.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      *
-     * @return array<string, string>
+     * @return array<string, string|null>
      */
     private function roots(array $group): array
     {
         $roots = [];
         foreach ($group as $at => $node) {
-            $path = "/children/{$at}";
-            while ($node->path === '' && isset($node->children()[0])) {
-                $node = $node->children()[0];
-                $path .= '/children/0';
+            $pending = [[$node, "/children/{$at}"]];
+            while (($item = array_pop($pending)) !== null) {
+                [$node, $path] = $item;
+                if ($node->path !== '') {
+                    if ($node->emptied) {
+                        $roots[$node->path . '/children'] = null;
+                    }
+                    $roots[$node->path] = $path;
+
+                    continue;
+                }
+                foreach ($node->children() as $index => $child) {
+                    $pending[] = [$child, "{$path}/children/{$index}"];
+                }
             }
-            $roots[$node->path] = $path;
         }
 
         return $roots;
     }
 
     /**
+     * Whether a block to read alone is written, in containers made around it or without its blocks.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     */
+    private static function isLone(array $group): bool
+    {
+        return count($group) === 1 && ($group[0]->path === '' || $group[0]->emptied);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param array<int, int> $map
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      *
      * @return \MarkupCarve\Carve\Layout\Layout|null
      */
-    private function layoutFor(array $map, array $group): ?Layout
+    private function layoutFor(WriterState $w, array $map, array $group): ?Layout
     {
-        if ($this->layout !== null && $group[0]->path === '') {
-            return $this->writer->rebasedLayout($this->layout, $this->roots($group));
+        if ($this->layout === null || (!$this->layoutIsGroup && !self::isLone($group))) {
+            return $this->layout === null ? null : $this->writer->groupLayout($this->layout, $map);
         }
-        if ($this->layout === null || $this->layoutIsGroup) {
+        if (!self::isLone($group) && ($map[$w->groupFirst] ?? null) === 0) {
             return $this->layout;
         }
+        $roots = [];
+        foreach ($this->roots($group) as $from => $to) {
+            $roots[$this->layoutPath($from, $w->groupFirst)] = $to;
+        }
 
-        return $this->writer->groupLayout($this->layout, $map);
+        return $this->writer->rebasedLayout($this->layout, $this->entriesOf($group, $w->groupFirst), $roots);
+    }
+
+    /**
+     * The path the layout has for the node at `$path` of the document.
+     */
+    private function layoutPath(string $path, int $first): string
+    {
+        if (!$this->layoutIsGroup || preg_match('#^/children/(\d+)(.*)$#', $path, $m) !== 1) {
+            return $path;
+        }
+
+        return '/children/' . ((int)$m[1] - $first) . $m[2];
+    }
+
+    /**
+     * The layout entry at `$path` of the document.
+     */
+    private function entryAt(string $path, int $first): ?LayoutNode
+    {
+        if ($this->entries === null) {
+            $this->entries = [];
+            foreach ($this->layout->nodes ?? [] as $entry) {
+                $this->entries[$entry->path] = $entry;
+            }
+        }
+
+        return $this->entries[$this->layoutPath($path, $first)] ?? null;
+    }
+
+    /**
+     * The layout entries of the nodes of `$group`, so that a block read alone does not walk those of the whole group.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param int $first
+     *
+     * @return list<\MarkupCarve\Carve\Layout\LayoutNode>
+     */
+    private function entriesOf(array $group, int $first): array
+    {
+        $root = $this->entryAt('', $first);
+        $entries = $root === null ? [] : [$root];
+        foreach (self::ownNodes($group) as $node) {
+            $entry = $this->entryAt($node->path, $first);
+            if ($entry !== null) {
+                $entries[] = $entry;
+            }
+        }
+
+        return $entries;
+    }
+
+    /**
+     * The nodes of `$group` that have a path in the document, in document order.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     *
+     * @return iterable<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    private static function ownNodes(array $group): iterable
+    {
+        $pending = array_reverse($group);
+        while (($node = array_pop($pending)) !== null) {
+            if ($node->path !== '') {
+                yield $node;
+            }
+            foreach (array_reverse($node->slotLists()) as $children) {
+                array_push($pending, ...array_reverse($children));
+            }
+        }
+    }
+
+    /**
+     * The recorded places at which the cell breaks into continuation rows. A record that contradicts the row gives none
+     * (C2-L-006), and without the count of the rows the wraps alone place them.
+     */
+    public function cellWraps(Node $row, Node $cell, int $first): CellWraps
+    {
+        $wraps = $this->entryAt($cell->path, $first)->wraps ?? [];
+        usort($wraps, static fn (LayoutWrap $a, LayoutWrap $b): int => [$a->col ?? 0, $a->line] <=> [$b->col ?? 0, $b->line]);
+        $below = $this->entryAt($row->path, $first)->continuationLines ?? PHP_INT_MAX;
+        $covers = $cell->field('colspan') ?? 1;
+        $base = $this->layoutPath($cell->path, $first);
+        $points = [];
+        $lines = [];
+        $last = [0, 0];
+        foreach ($wraps as $wrap) {
+            $place = [$wrap->col ?? 0, $wrap->line];
+            if (($wrap->row ?? 0) !== 0 || $place[0] >= $covers || $wrap->line < 1 || $wrap->line > $below || $place <= $last) {
+                return new CellWraps();
+            }
+            $path = $cell->path . substr($wrap->path, strlen($base));
+            $points[$path][] = $wrap->offset;
+            $lines[] = $wrap->line;
+            $last = $place;
+        }
+
+        return new CellWraps($points, $lines);
     }
 
     /**
@@ -400,7 +530,7 @@ final class TreeGroupWriter implements GroupWriter
             self::noteTexts($node, "/children/{$at}", $texts, $lint);
             $map[$w->groupFirst + $at] = $at;
         }
-        $layout = $this->layoutFor($map, $group);
+        $layout = $this->layoutFor($w, $map, $group);
         $options = $this->groupOptions($w, $group, $forms);
         $trace = $this->writer->markedCandidate($tree, $layout, $options, $escapes, $source, $this->scope);
         if ($visible !== null) {
@@ -452,12 +582,10 @@ final class TreeGroupWriter implements GroupWriter
             }
         }
         $escapes = [];
-        foreach ($w->escapes as $id => $offsets) {
-            $path = self::rebased($w->escaped[$id]->path ?? null, $roots);
-            if ($path === null) {
-                continue;
-            }
-            foreach ($offsets as $offset) {
+        foreach (self::isLone($group) ? self::ownNodes($group) : $w->escaped as $node) {
+            $offsets = $w->escapesOf($node);
+            $path = $offsets === [] ? null : self::rebased($node->path, $roots);
+            foreach ($path === null ? [] : $offsets as $offset) {
                 $escapes[$path][$offset] = true;
             }
         }
@@ -540,7 +668,7 @@ final class TreeGroupWriter implements GroupWriter
 
     /**
      * @param string|null $path
-     * @param array<string, string> $roots
+     * @param array<string, string|null> $roots
      */
     public static function rebased(?string $path, array $roots): ?string
     {
@@ -549,7 +677,7 @@ final class TreeGroupWriter implements GroupWriter
         }
         foreach ($roots as $from => $to) {
             if ($path === $from || str_starts_with($path, $from . '/')) {
-                return $to . substr($path, strlen($from));
+                return $to === null ? null : $to . substr($path, strlen($from));
             }
         }
 

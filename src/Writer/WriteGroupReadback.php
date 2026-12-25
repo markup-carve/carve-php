@@ -255,13 +255,14 @@ trait WriteGroupReadback
      * The layout of a document that holds only the nodes below `$roots`, at the paths these name.
      *
      * @param \MarkupCarve\Carve\Layout\Layout $layout
-     * @param array<string, string> $roots
+     * @param list<\MarkupCarve\Carve\Layout\LayoutNode> $entries The entries of `$layout` to keep.
+     * @param array<string, string|null> $roots
      */
-    public function rebasedLayout(Layout $layout, array $roots): Layout
+    public function rebasedLayout(Layout $layout, array $entries, array $roots): Layout
     {
         $map = static fn (string $path): ?string => str_starts_with($path, '/children/')
             ? TreeGroupWriter::rebased($path, $roots) : $path;
-        $nodes = array_map(fn (LayoutNode $entry): ?LayoutNode => $this->remappedEntry($entry, $map), $layout->nodes);
+        $nodes = array_map(fn (LayoutNode $entry): ?LayoutNode => $this->remappedEntry($entry, $map), $entries);
 
         return $layout->withNodes(array_values(array_filter($nodes)));
     }

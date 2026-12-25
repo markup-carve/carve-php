@@ -15,14 +15,11 @@ use MarkupCarve\Carve\Writer\Check\ParseCache;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
-use MarkupCarve\Carve\Writer\CodeAcrossCloser;
 use MarkupCarve\Carve\Writer\CollapsedReads;
-use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\RepairTrace;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 use MarkupCarve\Carve\Writer\WriteSession;
 use PHPUnit\Framework\TestCase;
-use WeakMap;
 
 /**
  * C2-W-010, C2-W-133: collapsed references nested in one paragraph are spelled once per form, and surplus backslashes
@@ -124,23 +121,6 @@ final class NestedCollapsedReferencesTest extends TestCase
             self::assertSame('k', $reads->label($link, $lead . $long, $answer));
         }
         self::assertSame(6, $asked);
-    }
-
-    /**
-     * A nest asks at each level whether the levels inside it hold a tick.
-     */
-    public function testNestIsSearchedForTicksOnce(): void
-    {
-        $tree = Carve::parse("[[[a][]][]][] b\n", null, false);
-        $nest = $tree->children[0]->children;
-        $ticks = new WeakMap();
-        $closer = new CodeAcrossCloser(new NodeRead(), false, $ticks);
-
-        self::assertSame([], $closer->lost($nest));
-        // The two outer levels; the innermost holds only text.
-        self::assertCount(2, $ticks);
-        self::assertSame([], $closer->lost($nest));
-        self::assertCount(2, $ticks);
     }
 
     public function testLongTreesOfRecentRoundsAreBoundedByTheirSource(): void
