@@ -33,9 +33,22 @@ final class WriterClauseCasesTest extends TestCase
      */
     private const KNOWN_FAIL = [
         'CC-8692' => 'carve-php#7806: the key of a collapsed image behind an open note is lost before a lost CR',
-        'CC-8948' => 'carve#8802: carve 6d46acbb replaced the expected source, ahead of the pin',
-        'CC-9017' => 'carve#8802: carve 6d46acbb replaced the expected source, ahead of the pin',
-        'CC-9130' => 'carve#8802: carve 6d46acbb replaced the expected source, ahead of the pin',
+        'CC-9034' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9082' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9115' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9116' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9117' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9149' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9150' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9151' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9152' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9217' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9218' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9219' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9220' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9221' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9222' => 'carve#8806: a blank line in a code span is written as spaces',
+        'CC-9240' => 'carve#8806: a blank line in a code span is written as spaces',
     ];
 
     /**
