@@ -377,6 +377,9 @@ trait WriteCandidateAndSourceRules
      */
     private function readonlyRoundRisk(Node $node, bool $pairedBefore, bool $bracketedBefore): bool
     {
+        if ($node instanceof ReadonlyText) {
+            return $pairedBefore && !$bracketedBefore && strpbrk($node->value, Position::CROSSING_OPENERS) !== false;
+        }
         /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
         $children = $node->children ?? [];
         $paired = 0;
@@ -399,9 +402,6 @@ trait WriteCandidateAndSourceRules
         }
         $pairedHere = $pairedBefore || $paired >= 2;
         $bracketed = $bracketedBefore || in_array($node->type(), Position::BRACKETED_KINDS, true);
-        if ($pairedHere && !$bracketed && $node instanceof ReadonlyText && strpbrk($node->value, Position::CROSSING_OPENERS) !== false) {
-            return true;
-        }
         foreach ($children as $child) {
             if ($this->readonlyRoundRisk($child, $pairedHere, $bracketed)) {
                 return true;

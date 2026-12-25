@@ -400,8 +400,10 @@ trait TextFormatRules2
                         continue;
                     }
                     [$first, $last] = $read->pairBoundary($child);
-                    self::askRunPairs($run, $asked, $before, $child === null ? $edge : $first, $fragments);
-                    $run = [];
+                    if ($run !== []) {
+                        self::askRunPairs($run, $asked, $before, $child === null ? $edge : $first, $fragments);
+                        $run = [];
+                    }
                     $before = $last;
                     if ($child !== null) {
                         $pending[] = [$childPath, $child];

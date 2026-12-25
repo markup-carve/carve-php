@@ -5,16 +5,24 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\GroupPassMemo;
 use MarkupCarve\Carve\Writer\Check\GroupSource;
+use MarkupCarve\Carve\Writer\Check\LintRoundRequests;
 use MarkupCarve\Carve\Writer\Check\Node as CheckNode;
 use MarkupCarve\Carve\Writer\Check\RoundGroupPasses;
+use MarkupCarve\Carve\Writer\Check\RoundGroups;
 use MarkupCarve\Carve\Writer\Check\TextLintEscapes;
+use MarkupCarve\Carve\Writer\Check\TextRequests;
 use MarkupCarve\Carve\Writer\Check\WriterState;
 
 /**
- * What the lint round (C2-W-146) of a supplied tree takes from the first write.
+ * The lint round (C2-W-146) after the first write, and what it takes from that write.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WriteLintRound
@@ -22,27 +30,227 @@ trait WriteLintRound
     // The group passes of a supplied tree, for the lint round over its read-back.
     private ?RoundGroupPasses $roundPasses = null;
 
+    // The groups of a parsed tree the lint round can leave as they are.
+    private ?RoundGroups $roundGroups = null;
+
+    // The tree whose read-back the lint round passes.
+    private ?Document $readTree = null;
+
     // The group passes no kept one stood in for; tests hold their number.
     public int $groupPassesRun = 0;
 
     /**
-     * Whether the read-back of the written source can hold a request of C2-W-146, so that the round starts. Where the
-     * source is known to read back as the tree, the texts of the tree decide it without that read-back.
+     * The lint round (C2-W-146) over the read-back of `written`: the first write, or its spelling with the escapes the
+     * round found. Where the source is known to read back as the tree, the texts of the tree show without that read-back
+     * that no text asks for an escape.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param string|null $parsed
      */
-    private function entersLintRound(TextLintEscapes $lint, Node $tree, WriteResult $written, ?string $parsed, bool $extended): bool
+    private function lintRound(Node $tree, ?Layout $layout, array $options, WriteResult $written, ?string $parsed): WriteResult
     {
+        // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
+        $lint = new TextLintEscapes(($options['alignTables'] ?? false) === true);
         if (!$lint->possible($written->source)) {
-            return false;
+            return $written;
         }
-        $known = !$extended && ($parsed === null ? $this->provenReadback($tree, $written) : $parsed === $written->source);
-        if ($known && !$lint->textMayAsk($written->source, $tree, $this->nodeRead)) {
-            return false;
+        $round = $this->lintRequests($tree, $options, $written, $parsed, $lint->pairContext($written->source));
+        if ($round->asking === [] && !$round->pairs) {
+            return $written;
         }
         if ($this->roundPasses !== null) {
             $this->roundPasses->inRound = true;
         }
+        if ($this->settledUnread($tree, $options, $written, $round)) {
+            return $written;
+        }
+        $read = $this->compare->read($written->source, $options);
+        if ($round->core && !$round->same && $round->asking !== []) {
+            $round->asking = (new TextRequests($this->nodeRead))->blocks($read, $written->source, $round->asking);
+            if ($this->allSettled($this->roundForm($read, $options, $written, $this->blockStarts($read, $round->asking)))) {
+                return $written;
+            }
+        }
+        $findings = $lint->findings($written->source, $read, $round->asking);
+        if ($findings === [] && !$round->pairs) {
+            return $written;
+        }
+        if ($written->diagnostics !== [] && ($this->localRanges[0] ?? null) === $written->source) {
+            $lint->survivingBlocks($this->localRanges[1] ?? []);
+        }
+        $asked = array_map(static fn (Diagnostic $finding): int => $finding->range->startOffset ?? 0, $findings);
+        $form = $this->roundForm($read, $options, $written, $asked);
 
-        return true;
+        return $this->allSettled($form) ? $written : $this->lintPass($tree, $read, $layout, $options, $written, $lint, $round, $form);
+    }
+
+    /**
+     * What is known about the round before any read-back.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param array<string, DecodedValue> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param string|null $parsed
+     * @param bool $pairs
+     */
+    private function lintRequests(Node $tree, array $options, WriteResult $written, ?string $parsed, bool $pairs): LintRoundRequests
+    {
+        if (isset($options['extensions']) || !$tree instanceof Document) {
+            return new LintRoundRequests(false, false, false, $pairs);
+        }
+        $requests = new TextRequests($this->nodeRead);
+        if ($parsed === $written->source) {
+            return new LintRoundRequests(true, true, true, $pairs, $requests->blocks($tree, $written->source));
+        }
+        if (!$this->provenReadback($tree, $written)) {
+            return new LintRoundRequests(true, false, false, $pairs);
+        }
+        [$local, $groups] = $this->localRanges ?? [null, null];
+        $groups = $local === $written->source ? $groups : null;
+        $among = $groups === null ? null : $requests->among($written->source, $groups);
+
+        return new LintRoundRequests(true, false, true, $pairs, $requests->blocks($tree, null, $among), $groups);
+    }
+
+    /**
+     * Whether the round changes nothing, as far as the tree shows it without a read-back.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param array<string, DecodedValue> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param \MarkupCarve\Carve\Writer\Check\LintRoundRequests $round
+     */
+    private function settledUnread(Node $tree, array $options, WriteResult $written, LintRoundRequests $round): bool
+    {
+        if (!$tree instanceof Document || $round->asking === null) {
+            return false;
+        }
+        if ($round->same) {
+            return $this->allSettled($this->roundForm($tree, $options, $written, $this->blockStarts($tree, $round->asking)));
+        }
+
+        return $round->groups !== null && $this->settledAsWritten($tree, $written, $round->groups, $round->asking);
+    }
+
+    /**
+     * Passes the read-back of `written` with its lint requests, and returns the spelling that reads back the same.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $read
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param \MarkupCarve\Carve\Writer\Check\TextLintEscapes $lint
+     * @param \MarkupCarve\Carve\Writer\Check\LintRoundRequests $round
+     * @param array{string, array<int, GroupRange>, array<int, true>}|null $form
+     */
+    private function lintPass(
+        Node $tree,
+        Document $read,
+        ?Layout $layout,
+        array $options,
+        WriteResult $written,
+        TextLintEscapes $lint,
+        LintRoundRequests $round,
+        ?array $form,
+    ): WriteResult {
+        // The verified spelling already includes C2-W-151 trimming and extension fallbacks.
+        $losses = [];
+        $this->readTree = $round->core && $tree instanceof Document ? $tree : null;
+        try {
+            [$candidate, $lost, , $authored] = $this->passesRepair($read, $layout, $options, $losses, form: $form);
+        } finally {
+            $this->readTree = null;
+        }
+        // A group that only its authored text spells keeps it, so the escapes of the other groups survive.
+        $candidate = $authored ?? $candidate;
+        if ($lost || $written->diagnostics !== [] || !$lint->sameSpelling($written->source, $candidate)) {
+            $retry = $this->compare->read($candidate, $options);
+            $candidate = $lint->merge($written, $read, $candidate, $retry, $tree);
+        }
+        if ($candidate === $written->source) {
+            return $written;
+        }
+        $print = $this->compare->print($round->known && $tree instanceof Document ? $tree : $read);
+
+        return $this->readsBack($candidate, $print, $options) ? new WriteResult($candidate, $written->diagnostics) : $written;
+    }
+
+    /**
+     * @param array{string, array<int, GroupRange>, array<int, true>}|null $form
+     */
+    private function allSettled(?array $form): bool
+    {
+        return $form !== null && count($form[1]) === count($form[2]);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document $read
+     * @param array<int, true> $blocks
+     *
+     * @return list<int>
+     */
+    private function blockStarts(Document $read, array $blocks): array
+    {
+        $starts = [];
+        foreach (array_keys($blocks) as $block) {
+            $starts[] = $read->children[$block]->pos->startOffset ?? 0;
+        }
+
+        return $starts;
+    }
+
+    /**
+     * Whether the round leaves each group of the first write as it is, for a source that is that write and reads back as
+     * the tree, so that no read-back is needed to see it.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param array<int, GroupRange> $groups
+     * @param array<int, true> $asking
+     */
+    private function settledAsWritten(Document $tree, WriteResult $written, array $groups, array $asking): bool
+    {
+        if ($this->roundGroups === null || $written->diagnostics !== [] || $groups === []) {
+            return false;
+        }
+        $asked = [];
+        foreach ($groups as [$first, $last, $start]) {
+            for ($block = $first; $block <= $last; $block++) {
+                if (isset($asking[$block])) {
+                    $asked[] = $start;
+                }
+            }
+        }
+
+        return count($this->roundGroups->settled($groups, $tree, $written->source, $asked)) === count($groups);
+    }
+
+    /**
+     * The written source as the form the round starts from, with its groups and those the round leaves as they are.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $read The read-back of the written source.
+     * @param array<string, DecodedValue> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param list<int> $asked The offsets of the requests.
+     *
+     * @return array{string, array<int, GroupRange>, array<int, true>}|null
+     */
+    private function roundForm(Document $read, array $options, WriteResult $written, array $asked): ?array
+    {
+        if ($this->roundGroups === null || $written->diagnostics !== [] || isset($options['extensions'])) {
+            return null;
+        }
+        $ranges = $this->roundGroups->ranges($read, $written->source);
+
+        return $ranges === null ? null : [
+            $written->source,
+            $ranges,
+            $this->roundGroups->settled($ranges, $read, $written->source, $asked),
+        ];
     }
 
     /**
@@ -90,18 +298,20 @@ trait WriteLintRound
         $chars = $w->shared->chars;
         $rewritten = $w->shared->rewritten;
         // A recovered group reads its place in the source.
-        $print = $source === null ? '' : ($recoverGroups || !$memo->takes(strlen($bare)) ? null : $source->print());
-        $key = $memo->key($group, $lead, $index, strlen($bare), $print);
+        $place = $source !== null && $recoverGroups ? null : $memo->place($group, $lead, $index, $bare, $source);
         $roundKey = $recoverGroups ? null : $memo->round?->key($group, $lead, $index, $bare);
-        $kept = $memo->replay($key, $w, $group);
+        $kept = $memo->replay($place, $w, $group);
         if ($kept !== null || $memo->round?->replay($roundKey, $w)) {
             return $kept?->authored;
         }
         $this->groupPassesRun++;
         $lines = $this->runGroup($w, $document, $group, [$index, $lead], $authored, $span, $recoverGroups);
+        if ($lines === null && !$recoverGroups) {
+            $this->roundGroups?->passed($w, $lead);
+        }
         // `keepLocalGroup()` reads the place of a group with a loss, so that group is not kept.
         if (!$recoverGroups || $w->lost === []) {
-            $memo->record($key, $w, $group, $chars, $rewritten, $lines);
+            $memo->record($place, $w, $group, $chars, $rewritten, $lines);
             $memo->round?->record($roundKey, $w, $chars, $rewritten);
         }
 

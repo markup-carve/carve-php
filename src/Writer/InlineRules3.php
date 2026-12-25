@@ -141,7 +141,7 @@ trait InlineRules3
         $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
             $c->lineTail = $this->followingLineTail($following) ?? $this->splitCaretTail($nodes, $at, $c);
-            $after = $this->behindText($nodes, $at, $c, $after, $next);
+            $after = $following === null ? $after : $this->behindText($nodes, $at, $c, $after, $next);
         }
         if (
             isset(self::PAIRED[$type->value ?? '']) && $followingType === $type && ($following instanceof Node)
@@ -149,7 +149,10 @@ trait InlineRules3
         ) {
             $after = Marks::LBRACE_CODE;
         }
-        $after = $this->lineEdge($nodes, $at, $c, $after, $next);
+        // Only a no-break space and the end of the list can change the character here.
+        if ($next === -1 || $after === -1 || $node instanceof NonBreakingSpace) {
+            $after = $this->lineEdge($nodes, $at, $c, $after, $next);
+        }
         $retry = $type === NodeType::Text && isset(self::PAIRED[$followingType->value ?? ''])
             && str_ends_with($this->read->value($node), Marks::LBRACE);
         $snapshot = null;
