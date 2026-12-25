@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use Closure;
 use MarkupCarve\Carve\Ast\Node;
 
 /**
@@ -17,13 +16,7 @@ final class SurvivingNodes
 {
     private readonly ReadbackPrint $prints;
 
-    private ?Node $readback = null;
-
-    /**
-     * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param \Closure(): \MarkupCarve\Carve\Ast\Node $parse Reads the source, only where there is a node to look for.
-     */
-    public function __construct(private readonly NodeRead $read, private readonly Closure $parse)
+    public function __construct(private readonly NodeRead $read, private readonly Node $source)
     {
         $this->prints = new ReadbackPrint(new ReadonlyInput(kinds: true, readBack: true, nodeIds: false));
     }
@@ -33,11 +26,10 @@ final class SurvivingNodes
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, \MarkupCarve\Carve\Ast\Node> $nodes
-     * @param bool $asRead Whether a CR LF and U+0000 in the tree count as what they read back as (C2-B-010, C2-B-218).
      *
      * @return array<string, \MarkupCarve\Carve\Ast\Node>
      */
-    public function missing(Node $tree, array $nodes, bool $asRead): array
+    public function missing(Node $tree, array $nodes): array
     {
         if ($nodes === []) {
             return [];
@@ -45,12 +37,12 @@ final class SurvivingNodes
         $keys = [];
         $types = [];
         foreach ($nodes as $path => $node) {
-            $keys[$path] = $this->key($node, $asRead);
+            $keys[$path] = $this->key($node);
             $types[$node::class] = true;
         }
         $missing = array_fill_keys($keys, 0);
-        $this->count($tree, 1, $types, $asRead, $missing);
-        $this->count($this->readback ??= ($this->parse)(), -1, $types, false, $missing);
+        $this->count($tree, 1, $types, $missing);
+        $this->count($this->source, -1, $types, $missing);
 
         return array_filter($nodes, static fn (string $path): bool => $missing[$keys[$path]] > 0, ARRAY_FILTER_USE_KEY);
     }
@@ -59,16 +51,15 @@ final class SurvivingNodes
      * @param \MarkupCarve\Carve\Ast\Node $root
      * @param int $by
      * @param array<class-string, true> $types
-     * @param bool $asRead
      * @param array<string, int> $missing
      */
-    private function count(Node $root, int $by, array $types, bool $asRead, array &$missing): void
+    private function count(Node $root, int $by, array $types, array &$missing): void
     {
         $pending = [$root];
         while ($pending !== []) {
             $node = array_pop($pending);
             if (isset($types[$node::class])) {
-                $key = $this->key($node, $asRead);
+                $key = $this->key($node);
                 if (isset($missing[$key])) {
                     $missing[$key] += $by;
                 }
@@ -83,22 +74,8 @@ final class SurvivingNodes
         }
     }
 
-    private function key(Node $node, bool $asRead): string
+    private function key(Node $node): string
     {
-        return 'k' . $this->prints->printNode($asRead ? $this->asRead($node) : $node);
-    }
-
-    private function asRead(Node $node): Node
-    {
-        $value = $this->read->string($node, 'value');
-        if ($value !== null) {
-            $read = str_replace(["\r\n", "\0"], ["\n", "\u{FFFD}"], $value);
-
-            return $read === $value ? $node : $this->read->withValue($node, $read);
-        }
-        $children = $this->read->childList($node);
-        $changed = array_map($this->asRead(...), $children);
-
-        return $changed === $children ? $node : $this->read->with($node, ['children' => $changed]);
+        return 'k' . $this->prints->printNode($node);
     }
 }

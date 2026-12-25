@@ -7,16 +7,17 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
-use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\LiteralInline;
 use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -35,6 +36,13 @@ use MarkupCarve\Carve\Diagnostics\Severity;
  */
 final class IndependentLosses
 {
+    /**
+     * The slots with no place in the source.
+     *
+     * @var array<string, true>
+     */
+    private const UNWRITTEN = ['longDescription' => true, 'metadata' => true, 'short' => true];
+
     /**
      * The verbatim spans over a blank line by path.
      *
@@ -57,7 +65,7 @@ final class IndependentLosses
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written The write of `$tree`.
      * @param \Closure(\MarkupCarve\Carve\Ast\Node\Document): \MarkupCarve\Carve\Writer\WriteResult $write
-     * @param \Closure(string): \MarkupCarve\Carve\Ast\Node $parse
+     * @param \Closure(string): \MarkupCarve\Carve\Ast\Node\Document $parse Reads a source with positions.
      */
     public function with(Document $tree, WriteResult $written, Closure $write, Closure $parse): WriteResult
     {
@@ -72,36 +80,163 @@ final class IndependentLosses
         if (isset($found['']) && count($written->diagnostics) === 1) {
             return $written;
         }
-        $alone = $found === [] ? [] : $write($spelled)->diagnostics;
-        $lostAlone = $this->structural($alone);
-        $above = $this->above([...array_keys($this->spans)]);
-        $follows = [];
-        $blocks = [];
-        foreach (array_diff_key($found, $lostAlone) as $path => $_) {
-            $node = $this->nodeAt($spelled, $path);
-            // A mark around such a span is lost with it, since the blank line ends its paragraph.
-            if ($node !== null && !in_array($node->type(), NodeType::INLINE, true)) {
-                $follows[$path] = true;
-                $blocks += $this->blocks($node, $path);
-            }
+        $kept = $written->diagnostics;
+        $control = $found === [] ? null : $write($spelled);
+        $source = null;
+        if ($control !== null) {
+            $source = $parse($written->source);
+            $kept = $this->withTakenBlocks($tree, $kept, $control, $this->compared($tree, $written, $source, $control, $parse));
         }
-        $surviving = new SurvivingNodes($this->read, static fn (): Node => $parse($written->source));
-        $gone = $surviving->missing($tree, array_diff_key($blocks, $above), true);
-        $kept = array_filter($written->diagnostics, static function (Diagnostic $entry) use ($follows, $above, $blocks, $gone): bool {
-            $path = (string)$entry->path;
-
-            return $entry->code->value !== 'structure-unspellable' || !isset($follows[$path])
-                || !isset($above[$path]) && (!isset($blocks[$path]) || isset($gone[$path]));
-        });
-        // A span can take the blocks behind it in. Such a block is lost beside each changed value in it.
-        $kept = $this->uncovered($kept, array_map($this->lostNode(...), array_keys($gone), $gone), true);
         // Without a structural loss each span has its own report already.
         $spans = $found === [] ? [] : $this->spans;
         $kept = $this->uncovered($kept, array_map($this->lostNode(...), array_keys($spans), $spans));
-        $kept = $this->uncovered($kept, $this->unheld($tree, $alone, $surviving));
+        $kept = $this->uncovered($kept, $this->unheld($tree, $control === null ? [] : $control->diagnostics, $source));
         $kept = $this->uncovered($kept, array_map($this->lostText(...), array_keys($this->texts)));
 
         return new WriteResult($written->source, EntryOrder::sort($tree, $kept));
+    }
+
+    /**
+     * The blocks that `$source`, the read-back of `$written`, holds. A write with other lines tells nothing.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param \MarkupCarve\Carve\Ast\Node\Document $source
+     * @param \MarkupCarve\Carve\Writer\WriteResult $control The write without the values that no source holds.
+     * @param \Closure(string): \MarkupCarve\Carve\Ast\Node\Document $parse
+     */
+    private function compared(Document $tree, WriteResult $written, Document $source, WriteResult $control, Closure $parse): TakenBlocks
+    {
+        $added = [];
+        foreach ($this->spans as $path => $span) {
+            $added[$path] = $this->isOnOneLine($tree, $path) ? 0 : substr_count($this->read->value($span), "\n");
+        }
+        $joined = $added;
+        foreach ($written->diagnostics as $entry) {
+            // A span whose value is lost can be written on one line.
+            $path = (string)preg_replace('~/value$~D', '', (string)$entry->path);
+            if (isset($joined[$path]) && $path !== $entry->path) {
+                $joined[$path] = 0;
+            }
+        }
+        $all = substr_count($written->source, "\n") - substr_count($control->source, "\n");
+        $lines = $this->addedLines($added);
+        if ($lines[''] !== $all) {
+            $lines = $this->addedLines($joined);
+        }
+        $blocks = new TakenBlocks($this->read, $lines, $this->structural($control->diagnostics));
+        if ($lines[''] === $all) {
+            $blocks->compare($tree, $source, $parse($control->source));
+        }
+
+        return $blocks;
+    }
+
+    /**
+     * The lines that `$spans` add to each node above one of them, by path.
+     *
+     * @param array<string, int> $spans The lines that each adds, by path.
+     *
+     * @return array<string, int>
+     */
+    private function addedLines(array $spans): array
+    {
+        $lines = ['' => 0];
+        foreach ($spans as $path => $added) {
+            while ($path !== '') {
+                $path = substr($path, 0, (int)strrpos($path, '/'));
+                $lines[$path] = ($lines[$path] ?? 0) + $added;
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * `$entries` with the highest nodes that a span takes in. Below such a node the texts with a line feed and the fields
+     * that `$control` loses are named too. A block that reads back has the losses it has in `$control`, and a node above
+     * a span is not lost for the span.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     * @param \MarkupCarve\Carve\Writer\WriteResult $control
+     * @param \MarkupCarve\Carve\Writer\TakenBlocks $blocks
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function withTakenBlocks(Document $tree, array $entries, WriteResult $control, TakenBlocks $blocks): array
+    {
+        $alone = [];
+        foreach ($control->diagnostics as $entry) {
+            $alone[(string)$entry->path] = true;
+        }
+        $spans = $this->above(array_keys($this->spans));
+        $kept = array_filter($entries, static function (Diagnostic $entry) use ($alone, $spans, $blocks): bool {
+            $path = (string)$entry->path;
+            $structural = $entry->code->value === 'structure-unspellable';
+            if (!$structural && $entry->code->value !== 'field-unspellable') {
+                return true;
+            }
+
+            return !$blocks->isTaken($path)
+                && (isset($alone[$path]) || !($structural && isset($spans[$path])) && !$blocks->isHeld($path));
+        });
+        $added = [];
+        foreach ($blocks->taken() as $path => $node) {
+            $added[] = [$this->lostNode($path, $node), ...$this->lineFeedLosses($node, $path)];
+        }
+        // A field that a lost node cannot spell is lost for a reason of its own, but a text goes with its block.
+        $added[] = array_filter($control->diagnostics, fn (Diagnostic $entry): bool => $entry->code->value === 'field-unspellable'
+            && $blocks->isTaken((string)$entry->path) && !$this->isTextValue($tree, (string)$entry->path));
+
+        return $this->uncovered($kept, array_merge(...$added), true);
+    }
+
+    private function isTextValue(Document $tree, string $path): bool
+    {
+        return str_ends_with($path, '/value') && $this->nodeAt($tree, substr($path, 0, -strlen('/value'))) instanceof Text;
+    }
+
+    /**
+     * Whether the source of the node at `$path` has no line of its own: in a title, a table cell or an unwritten caption.
+     */
+    private function isOnOneLine(Document $tree, string $path): bool
+    {
+        if (str_contains($path, '/title/') || str_contains($path, '/short/')) {
+            return true;
+        }
+        for ($at = $path; $at !== ''; $at = substr($at, 0, (int)strrpos($at, '/'))) {
+            if ($this->nodeAt($tree, $at) instanceof TableCell) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The losses of the values in `$node`, which is lost, that hold a line feed.
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function lineFeedLosses(Node $node, string $path): array
+    {
+        if ($node instanceof Text) {
+            return str_contains($node->value, "\n") ? [$this->lostText($path)] : [];
+        }
+        $losses = [];
+        foreach (array_diff_key($this->read->fieldValues($node), self::UNWRITTEN) as $field => $value) {
+            if ($node instanceof CitationGroup || ($node instanceof IncludeNode && $field !== 'caption')) {
+                continue;
+            }
+            foreach ($value instanceof Node ? ['' => $value] : $value as $at => $child) {
+                if ($child instanceof Node) {
+                    $losses[] = $this->lineFeedLosses($child, $path . '/' . $field . ($at === '' ? '' : '/' . $at));
+                }
+            }
+        }
+
+        return array_merge(...$losses);
     }
 
     /**
@@ -125,8 +260,8 @@ final class IndependentLosses
 
             return $this->read->withValue($node, 'x');
         }
-        // These write their source, and a line of a line block has rules of its own (C2-A-069).
-        if ($node instanceof BlockExtension || $node instanceof InlineExtension || $node instanceof IncludeNode || $node instanceof Line) {
+        // These write their source.
+        if ($node instanceof BlockExtension || $node instanceof InlineExtension || $node instanceof IncludeNode) {
             return null;
         }
         $changes = [];
@@ -175,25 +310,6 @@ final class IndependentLosses
     }
 
     /**
-     * The blocks from `$node` down that hold no other block.
-     *
-     * @return array<string, \MarkupCarve\Carve\Ast\Node> By path.
-     */
-    private function blocks(Node $node, string $path): array
-    {
-        $children = $this->read->childList($node);
-        if ($children === [] || $this->isTextBlock($node)) {
-            return [$path => $node];
-        }
-        $blocks = [];
-        foreach ($children as $at => $child) {
-            $blocks += $this->blocks($child, $path . '/children/' . $at);
-        }
-
-        return $blocks;
-    }
-
-    /**
      * A block of blocks is not compared, since each level would hash the ones below it.
      */
     private function isCompared(Node $node): bool
@@ -212,12 +328,15 @@ final class IndependentLosses
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $alone
-     * @param \MarkupCarve\Carve\Writer\SurvivingNodes $surviving
+     * @param \MarkupCarve\Carve\Ast\Node|null $source The read-back of the source.
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private function unheld(Document $tree, array $alone, SurvivingNodes $surviving): array
+    private function unheld(Document $tree, array $alone, ?Node $source): array
     {
+        if ($source === null) {
+            return [];
+        }
         $nodes = [];
         foreach ($alone as $entry) {
             $path = (string)$entry->path;
@@ -229,7 +348,7 @@ final class IndependentLosses
                 $nodes[$path] = $node;
             }
         }
-        $held = array_diff_key($nodes, $surviving->missing($tree, $nodes, false));
+        $held = array_diff_key($nodes, (new SurvivingNodes($this->read, $source))->missing($tree, $nodes));
 
         return array_filter($alone, static fn (Diagnostic $entry): bool => !isset($held[(string)$entry->path]));
     }
