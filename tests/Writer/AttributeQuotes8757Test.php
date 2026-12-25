@@ -187,6 +187,40 @@ final class AttributeQuotes8757Test extends TestCase
     }
 
     /**
+     * C2-W-146: a quote with no spelling is reported, and the plain fallback of the other block does not drop the lint
+     * escape of the note.
+     */
+    public function testAReportedLossKeepsTheLintEscapeOfAnotherBlock(): void
+    {
+        $tree = self::encoded(Carve::parse("- {.c k=\\\"{.k}{\"} \\^[%%[^][]\n\n[\"\"]{#i}^[\\<b>\\][]\\\"x y]\n"));
+        $quote = &$tree['children'][1]['children'][0]['children'][0];
+        self::assertSame('smart_punctuation', $quote['type']);
+        $quote = ['type' => 'smart_punctuation', 'kind' => 'right_double_quote', 'source' => '"', 'glyph' => "\u{201D}"];
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
+
+        self::assertSame('/children/1/children/0/children/0/kind', $written->diagnostics[0]->path);
+        self::assertStringContainsString('^[\\<b>', $written->source);
+        self::assertSame($written->source, Carve::format($written->source));
+    }
+
+    /**
+     * The lossy write takes the repair its read-back gets, so the next format changes nothing.
+     */
+    public function testAReportedLossInTheSameBlockTakesTheRepairOfItsReadBack(): void
+    {
+        $source = "=== \\[]{.c k=\\'{.k}{'}^[%%[^][]\"\n";
+        $tree = self::encoded(Carve::parse($source));
+        $quote = &$tree['children'][0]['children'][4];
+        self::assertSame('right_double_quote', $quote['kind']);
+        $quote = ['type' => 'smart_punctuation', 'kind' => 'left_double_quote', 'source' => '"', 'glyph' => "\u{201C}"];
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
+
+        self::assertSame(['/children/0/children/4/kind'], array_column($written->diagnostics, 'path'));
+        self::assertSame($source, $written->source);
+        self::assertSame($source, Carve::format($source));
+    }
+
+    /**
      * C2-W-133: where the budget ends in the lint, the spelling that read back stays and nothing is refused.
      */
     public function testABudgetSpentInTheLintKeepsTheRestoredQuote(): void

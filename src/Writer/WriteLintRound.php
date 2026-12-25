@@ -27,6 +27,11 @@ use MarkupCarve\Carve\Writer\Check\WriterState;
  */
 trait WriteLintRound
 {
+    /**
+     * @var string
+     */
+    private const QUOTED_VALUE = '/\{[^}\n]*=\\\\?["\']/';
+
     // The group passes of a supplied tree, for the lint round over its read-back.
     private ?RoundGroupPasses $roundPasses = null;
 
@@ -54,11 +59,12 @@ trait WriteLintRound
     {
         // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
         $lint = new TextLintEscapes(($options['alignTables'] ?? false) === true);
-        if (!$lint->possible($written->source)) {
+        $quotes = $this->losesInQuotedValue($written);
+        if (!$quotes && !$lint->possible($written->source)) {
             return $written;
         }
         $round = $this->lintRequests($tree, $options, $written, $parsed, $lint->pairContext($written->source));
-        if ($round->asking === [] && !$round->pairs) {
+        if ($round->asking === [] && !$round->pairs && !$quotes) {
             return $written;
         }
         if ($this->roundPasses !== null) {
@@ -75,7 +81,7 @@ trait WriteLintRound
             }
         }
         $findings = $lint->findings($written->source, $read, $round->asking);
-        if ($findings === [] && !$round->pairs) {
+        if ($findings === [] && !$round->pairs && !$quotes) {
             return $written;
         }
         if ($written->diagnostics !== [] && ($this->localRanges[0] ?? null) === $written->source) {
@@ -85,6 +91,14 @@ trait WriteLintRound
         $form = $this->roundForm($read, $options, $written, $asked);
 
         return $this->allSettled($form) ? $written : $this->lintPass($tree, $read, $layout, $options, $written, $lint, $round, $form);
+    }
+
+    /**
+     * A lossy write of a quoted attribute shape keeps its local form, and its read-back takes the repair of the shape.
+     */
+    private function losesInQuotedValue(WriteResult $written): bool
+    {
+        return $written->diagnostics !== [] && preg_match(self::QUOTED_VALUE, $written->source) === 1;
     }
 
     /**
@@ -166,7 +180,7 @@ trait WriteLintRound
         } finally {
             $this->readTree = null;
         }
-        $lint->plain = $this->plainKept;
+        $lint->plain = $this->plainKept || $this->losesInQuotedValue($written);
         // A group that only its authored text spells keeps it, so the escapes of the other groups survive.
         $candidate = $authored ?? $candidate;
         if ($lost || $written->diagnostics !== [] || !$lint->sameSpelling($written->source, $candidate)) {

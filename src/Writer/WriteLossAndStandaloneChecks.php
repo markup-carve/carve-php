@@ -170,7 +170,8 @@ trait WriteLossAndStandaloneChecks
             return $checked;
         }
 
-        return new WriteResult($checked->source, $lossy->diagnostics);
+        // C2-W-146: this write replaces the one the lint round has checked.
+        return $this->lintRound($tree, $layout, $options, new WriteResult($checked->source, $lossy->diagnostics), $parsed);
     }
 
     /**

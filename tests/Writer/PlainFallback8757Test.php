@@ -111,7 +111,7 @@ final class PlainFallback8757Test extends TestCase
     {
         $word = "\\</\\#a> \\</\\#b> {_u \\_} v_}\n";
 
-        yield 'between two equal groups' => ["{$word}\n{k=\\\"{\"}\n\n{$word}", "{$word}\n\\{k\\=\\\"\\{\"\\}\n\n{$word}"];
+        yield 'between two equal groups' => ["{$word}\n{k=\\\"{\"}\n\n{$word}", "{$word}\n\\{k=\\\"{\"}\n\n{$word}"];
         yield 'behind a group with a pair' => [
             "\\{=x {*\\*}*} [x \\{][a]\n\n[<\\----][a] hi\n\n[a]: /u\n",
             "{=x {*\\*}*} [x {][a]\n\n[\\<\\----][a] hi\n\n[a]: /u\n",
