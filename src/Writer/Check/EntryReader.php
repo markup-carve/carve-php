@@ -88,17 +88,9 @@ final class EntryReader
     {
         if ($entry->kind === NodeType::Comment || !$this->shape->isUnformed($entry)) {
             $parts = $entry->kind === NodeType::DefinitionTerm ? $this->shape->blankLineParts($entry->children()) : [];
-            $rest = array_slice($parts, 1);
-            if (array_filter($rest) === []) {
-                $this->entries[] = $entry;
-
-                return true;
-            }
-            $this->entries[] = $this->with($entry, $parts[0]);
-            $this->endList();
-            foreach ($rest as $part) {
-                $this->paragraph($part);
-            }
+            $rest = array_values(array_filter(array_slice($parts, 1)));
+            $this->entries[] = $rest === [] ? $entry : $this->with($entry, $parts[0]);
+            $this->behindTerm($rest);
 
             return true;
         }
@@ -112,6 +104,30 @@ final class EntryReader
         $this->endList();
 
         return $this->readAsLine($entry);
+    }
+
+    /**
+     * C2-B-067: a line comment behind a blank line of a term is an entry of the list, which only text ends.
+     *
+     * @param list<list<\MarkupCarve\Carve\Writer\Check\Node>> $parts
+     */
+    private function behindTerm(array $parts): void
+    {
+        foreach ($parts as $at => $part) {
+            [$comments, $lines] = $this->shape->leadingComments($part);
+            $this->entries = [...$this->entries ?? [], ...$comments];
+            array_push($this->lost, ...$comments);
+            if ($lines === []) {
+                continue;
+            }
+            $this->endList();
+            $this->paragraph($lines);
+            foreach (array_slice($parts, $at + 1) as $below) {
+                $this->paragraph($below);
+            }
+
+            return;
+        }
     }
 
     /**
