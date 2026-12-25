@@ -196,8 +196,8 @@ trait WriteLintRound
     private function blockStarts(Document $read, array $blocks): array
     {
         $starts = [];
-        foreach (array_keys($blocks) as $block) {
-            $starts[] = $read->children[$block]->pos->startOffset ?? 0;
+        foreach (array_intersect_key($this->nodeRead->childList($read), $blocks) as $block) {
+            $starts[] = $this->nodeRead->offsets($block)[0] ?? 0;
         }
 
         return $starts;

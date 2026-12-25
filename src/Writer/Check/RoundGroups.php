@@ -76,21 +76,22 @@ final class RoundGroups
     public function ranges(Document $read, string $source): ?array
     {
         $ranges = [];
+        $blocks = $this->reader->childList($read);
         $next = 0;
         $end = 0;
         foreach ($this->groups ?? [] as [$first, $last, , , $undecided]) {
-            $pos = $read->children[$last]->pos ?? null;
+            $stop = $this->reader->offsets($blocks[$last] ?? null)[1] ?? 0;
             $start = $end + strspn($source, "\n", $end);
             // Line feeds end the group before; a line one guard belongs to no group.
-            if ($first !== $next || $pos === null || ($start === $end) !== ($first === 0) || $pos->endOffset <= $start) {
+            if ($first !== $next || ($start === $end) !== ($first === 0) || $stop <= $start) {
                 return null;
             }
-            $end = $pos->endOffset;
+            $end = $stop;
             $ranges[] = [$first, $last, $start, $end, $undecided];
             $next = $last + 1;
         }
 
-        return $next === count($read->children) && substr($source, $end) === "\n" ? $ranges : null;
+        return $next === count($blocks) && substr($source, $end) === "\n" ? $ranges : null;
     }
 
     /**
