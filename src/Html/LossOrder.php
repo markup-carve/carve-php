@@ -44,8 +44,8 @@ final class LossOrder
     }
 
     /**
-     * Sorts the losses of `$node` and its content at the end of `$log`: those of a copy authored in front of the node,
-     * those of its attributes, the others.
+     * Sorts the losses of `$node` and its content at the end of `$log`: those of a copy authored in front of the node
+     * and of an extension node itself, those of its attributes, the others.
      */
     private function attributesFirst(RenderLog $log, Node $node): void
     {
@@ -57,6 +57,8 @@ final class LossOrder
             $entry = $log->entries[--$from];
             if ($entry['node'] === $node && $this->ofAttributes($entry['code'])) {
                 $own[] = $entry;
+            } elseif ($entry['node'] === $node && RenderLog::ofExtension($entry['code'])) {
+                $before[] = $entry;
             } elseif ($entry['node'] !== null && $this->authoredBefore($entry['node'], $node)) {
                 $before[] = $entry;
             } else {

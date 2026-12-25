@@ -122,7 +122,7 @@ final class LossPlaces7800Test extends TestCase
         ];
         foreach ($results as $result) {
             $places = array_map(self::place(...), $this->losses($result->diagnostics));
-            self::assertSame(['/children/0 0 45', '/children/0/children/0 12 25'], $places);
+            self::assertSame(['/children/0/children/0 11 41', '/children/0/children/0 12 25'], $places);
         }
     }
 

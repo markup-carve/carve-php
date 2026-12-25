@@ -85,6 +85,27 @@ final class PanelLossPlace7849Test extends TestCase
     }
 
     /**
+     * C2-H-205: the render reaches the extension node before it writes its attributes.
+     */
+    public function testTheExtensionStandsBeforeItsDroppedAttribute(): void
+    {
+        $sources = [
+            '/children/0/children/0' => "::: figure\n{data-marker=x}\n```img\n```\n^ c\n:::\n",
+            '/children/0' => "{data-marker=x}\n```img\n```\n",
+        ];
+        foreach ($sources as $path => $source) {
+            $options = Opts::render(['extensions' => [self::NAME]])[0];
+            $results = [Carve::renderWithDiagnostics($source, $options), Engine::renderWithDiagnostics($source, $options ?? [])];
+            foreach ($results as $result) {
+                $this->assertSame(
+                    ['extension-fallback-rendered ' . $path, 'carrier-attribute-dropped ' . $path],
+                    array_map(static fn ($entry): string => $entry->code->value . ' ' . $entry->path, $result->diagnostics),
+                );
+            }
+        }
+    }
+
+    /**
      * @param string $code
      * @param string $source
      * @param list<string> $places
