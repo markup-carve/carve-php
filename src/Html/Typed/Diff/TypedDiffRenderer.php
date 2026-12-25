@@ -432,18 +432,31 @@ final class TypedDiffRenderer
         $html = $this->inlineHtml($b)->html;
         $this->linkNotes = $outer;
         $anchor = str_starts_with($html, '<a ');
-        if ($outer !== null) {
-            return $anchor ? $this->inlineSteps($a->children, $b->children)
-                : $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
-        }
         if (!$anchor) {
-            return $this->markup->withInside($html, $this->inlineSteps($a->children, $b->children));
+            return $this->plainLink($a, $b, $outer === null ? $html : $this->inlineHtml($b)->html);
+        }
+        if ($outer !== null) {
+            return $this->inlineSteps($a->children, $b->children);
         }
         $notes = $this->linkNotes = new LinkNoteMarks($this->markup);
         $text = $this->inlineSteps($a->children, $b->children);
         $this->linkNotes = null;
 
         return substr($html, 0, (int)strpos($html, '>') + 1) . $text . '</a>' . $notes->html();
+    }
+
+    /**
+     * A link that writes no anchor: a refused one writes its text alone, an unresolved reference its source.
+     */
+    private function plainLink(Link $a, Link $b, string $html): string
+    {
+        $text = '';
+        foreach ($this->nodeList($b->children) as $child) {
+            $text .= $this->inlineHtml($child)->html;
+        }
+
+        return $html === $text ? $this->inlineSteps($a->children, $b->children)
+            : $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
     }
 
     /**
