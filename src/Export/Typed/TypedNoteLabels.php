@@ -140,25 +140,6 @@ final class TypedNoteLabels
     }
 
     /**
-     * Whether the named slots of an extension, such as the rows of a list table, hold an expanded include.
-     */
-    public static function inSlots(BlockExtension $node, NodeWalker $walker): bool
-    {
-        $pending = array_merge(...array_values($node->slots->items ?? []));
-        while ($pending !== []) {
-            $child = array_pop($pending);
-            if ($child instanceof IncludeNode && $child->children !== null) {
-                return true;
-            }
-            if (!$child instanceof Text) {
-                array_push($pending, ...$walker->children($child));
-            }
-        }
-
-        return false;
-    }
-
-    /**
      * The label of a definition or of a reference, null for a reference that finds no note.
      */
     public function of(Footnote|FootnoteRef $node): ?string
@@ -340,7 +321,7 @@ final class TypedNoteLabels
      * The first note keeps its label; a later one takes the first of `-2`, `-3`, ... that no note has, written or
      * generated.
      *
-     * @param array<\MarkupCarve\Carve\Ast\Node\Footnote> $order
+     * @param array<int, \MarkupCarve\Carve\Ast\Node\Footnote> $order The definitions by their object ids.
      */
     private function label(array $order): void
     {

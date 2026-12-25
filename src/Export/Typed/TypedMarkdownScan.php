@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Export\MarkdownAutolinks;
 use MarkupCarve\Carve\Html\Typed\TypedChildren;
@@ -157,7 +158,7 @@ final class TypedMarkdownScan
         $this->run->nodes->extensions = true;
         if ($node instanceof BlockExtension && $node->slots !== null) {
             $this->slotted[] = $node;
-            $this->includes = $this->includes || TypedNoteLabels::inSlots($node, $walker);
+            $this->includes = $this->includes || $this->holdsInclude($node, $walker);
         }
         // Markdown::mayAutolink(): an inline extension's fallback is no child of the walk.
         $this->run->autolinkCandidates = $this->run->autolinkCandidates || $node instanceof InlineExtension;
@@ -248,5 +249,24 @@ final class TypedMarkdownScan
     {
         return $node instanceof BlockExtension && $listTables->rows($node) !== null
             ? $listTables->slots($node) : $this->kids($node, $walker);
+    }
+
+    /**
+     * Whether the named slots of an extension, such as the rows of a list table, hold an expanded include.
+     */
+    private function holdsInclude(BlockExtension $node, NodeWalker $walker): bool
+    {
+        $pending = array_merge(...array_values($node->slots->items ?? []));
+        while ($pending !== []) {
+            $child = array_pop($pending);
+            if ($child instanceof IncludeNode && $child->children !== null) {
+                return true;
+            }
+            if (!$child instanceof Text) {
+                array_push($pending, ...$walker->children($child));
+            }
+        }
+
+        return false;
     }
 }
