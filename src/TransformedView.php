@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Html\LossOrder;
 use MarkupCarve\Carve\Html\RenderLossRange;
 use MarkupCarve\Carve\Resolve\Facts;
 
@@ -54,6 +55,9 @@ final readonly class TransformedView
         [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $this->facts, true, $this->shiftAbove, true);
         $entries = $parseEntries ? $this->findings->finish($this->findingsRoot) : [];
         array_push($entries, ...$this->failures);
+        if (count($log->entries) > 1) {
+            (new LossOrder($doc))->apply($log);
+        }
         $losses = $log->entries === [] ? [] : (new RenderLossRange())->findings($log, $source, $doc)->finish($doc);
         foreach ($losses as $i => $loss) {
             $entry = $log->entries[$i];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -61,6 +62,10 @@ final class RenderLossRange
         $start = $node->start;
         $end = $node->end;
         if ($entry['code'] === 'carrier-attribute-dropped') {
+            $definition = $this->attributeDefinition($node, (string)($entry['slots']['key'] ?? ''), $ranges);
+            if ($definition !== null) {
+                return $this->droppedRange($source, $entry['slots'], $definition->startOffset, $definition->endOffset, [], false);
+            }
             $literal = in_array($node->kind, [NodeType::CodeBlock, NodeType::RawBlock, NodeType::BlockExtension], true);
 
             return $this->droppedRange($source, $entry['slots'], $start, $end, $this->childPlaces($node), $literal);
@@ -79,6 +84,24 @@ final class RenderLossRange
         }
 
         return [$start, $end];
+    }
+
+    /**
+     * C2-H-010: a reference takes the attributes it does not have itself from its definition.
+     */
+    private function attributeDefinition(Node $node, string $name, DeniedRanges $ranges): ?ByteRange
+    {
+        $key = $node->f['key'] ?? null;
+        if (!is_string($key) || !in_array($node->kind, [NodeType::Link, NodeType::Image], true)) {
+            return null;
+        }
+        foreach ($node->attrs()->pairs ?? [] as [$own]) {
+            if (strcasecmp($own, $name) === 0) {
+                return null;
+            }
+        }
+
+        return $ranges->definition($key);
     }
 
     /**
