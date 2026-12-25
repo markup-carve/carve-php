@@ -45,8 +45,9 @@ final class LossOrder
     }
 
     /**
-     * Sorts the losses of `$node` and its content at the end of `$log`: those of an extension node itself, those of its
-     * attributes, the others. Only a paragraph without a caption keeps the losses of a copy authored before it in front.
+     * Sorts the losses of `$node` and its content at the end of `$log`: those of earlier siblings it
+     * released and of an extension node itself, those of its attributes, the others. Only a paragraph without a
+     * caption keeps the losses of a copy authored before it in front.
      */
     private function attributesFirst(RenderLog $log, Node $node): void
     {
@@ -55,13 +56,18 @@ final class LossOrder
         $before = [];
         $own = [];
         $others = [];
-        while ($from > 0 && $this->holds($node, $log->entries[$from - 1]['node'])) {
-            $entry = $log->entries[--$from];
+        while ($from > 0) {
+            $entry = $log->entries[$from - 1];
+            $sibling = $entry['released'] && $entry['node'] !== null && $this->authoredBefore($entry['node'], $node);
+            if (!$sibling && !$this->holds($node, $entry['node'])) {
+                break;
+            }
+            $from--;
             if ($entry['node'] === $node && $this->ofAttributes($entry['code'])) {
                 $own[] = $entry;
             } elseif ($entry['node'] === $node && $log->ofExtension($entry['code'])) {
                 $before[] = $entry;
-            } elseif ($paragraph && $entry['node'] !== null && $this->authoredBefore($entry['node'], $node)) {
+            } elseif ($sibling || $paragraph && $entry['node'] !== null && $this->authoredBefore($entry['node'], $node)) {
                 $before[] = $entry;
             } else {
                 $others[] = $entry;

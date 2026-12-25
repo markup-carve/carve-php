@@ -125,6 +125,13 @@ trait ImageParagraphHtml
      */
     public function paragraph(Node $node, int $depth, bool $bare, string $append = ''): ?string
     {
+        if ($this->log->entersUse($node)) {
+            try {
+                return $this->paragraph($node, $depth, $bare, $append);
+            } finally {
+                $this->log->use = null;
+            }
+        }
         if ($node->type === 'include') {
             return $this->unexpandedInclude($node, $depth, $bare);
         }
@@ -146,6 +153,15 @@ trait ImageParagraphHtml
 
             return $bare ? $this->state->pad($depth) . $content : $this->state->pad($depth) . '<p>' . $content . '</p>';
         }
+
+        return $this->paragraphWithAttributes($node, $depth, $bare, $append, $carrier);
+    }
+
+    /**
+     * A paragraph that may have attributes, a source line, a role, a carrier or backlinks.
+     */
+    private function paragraphWithAttributes(Node $node, int $depth, bool $bare, string $append, string $carrier): ?string
+    {
         if (!self::visible($node)) {
             return $append === '' ? null : $this->state->pad($depth) . '<p>' . $append . '</p>';
         }

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
@@ -13,6 +14,7 @@ use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Snippet\Placement;
 use Throwable;
 use WeakMap;
 
@@ -36,7 +38,7 @@ final class RenderLog
 
     /**
      * @var array<array{code: string, severity: string, message: string, channel: string, file: string|null,
-     *     node: \MarkupCarve\Carve\Node|null, slots: array<string, string|int>, field: string|null}>
+     *     node: \MarkupCarve\Carve\Node|null, slots: array<string, string|int>, field: string|null, released: bool}>
      */
     public array $entries = [];
 
@@ -74,6 +76,17 @@ final class RenderLog
     private array $held = [];
 
     private int $heldCount = 0;
+
+    /**
+     * The use whose copy is being written, the outermost one: a held entry is released by its place, not by the
+     * place of the definition.
+     */
+    public ?Node $use = null;
+
+    /**
+     * The same in a render of readonly nodes.
+     */
+    public ?SnippetUse $typedUse = null;
 
     /**
      * Set while the entries about to be held are logged, so they release nothing.
@@ -115,7 +128,9 @@ final class RenderLog
         $code = $code instanceof RecordCode ? $code->value : $code;
         if ($this->held !== [] && !$this->holding) {
             $typed = $node === null && $this->currentNode === null ? $at ?? $this->currentTyped : null;
-            $typed === null ? $this->releaseBefore($node ?? $this->currentNode) : $this->releaseBeforeTyped($typed);
+            $typed === null
+                ? $this->releaseBefore($this->use ?? $node ?? $this->currentNode)
+                : $this->releaseBeforeTyped($this->typedUse ?? $typed);
         }
         $this->losses[] = new RenderLoss(
             $code,
@@ -136,6 +151,11 @@ final class RenderLog
      */
     public function attributesFirst(TypedNode $node, int $from): void
     {
+        if ($node instanceof SnippetUse) {
+            // The scope of the paragraph or the span written for it has ordered them.
+            return;
+        }
+        $paragraph = $node instanceof Paragraph && $node->caption === null;
         $node = $this->typedOf($node);
         $before = [];
         $own = [];
@@ -143,7 +163,11 @@ final class RenderLog
         foreach (array_slice($this->losses, $from) as $loss) {
             if ($loss->at === $node && in_array(DiagnosticCode::tryFrom($loss->code), self::OF_ATTRIBUTES, true)) {
                 $own[] = $loss;
-            } elseif (($loss->at === $node && $this->ofExtension($loss->code)) || $this->standsBefore($loss, $node)) {
+            } elseif (
+                ($loss->at === $node && $this->ofExtension($loss->code))
+                || ($loss->released && $this->standsBefore($loss->at, $this->typedUse ?? $node))
+                || ($paragraph && $this->standsBefore($loss->at, $node))
+            ) {
                 $before[] = $loss;
             } else {
                 $others[] = $loss;
@@ -164,16 +188,13 @@ final class RenderLog
     }
 
     /**
-     * Whether `$loss` is of an earlier sibling, released by a loss of `$node`. A copy is authored elsewhere, so its
-     * place says nothing about the order; only a paragraph without a caption keeps a copy authored before it in front.
+     * Whether `$other` is authored before `$node`. That orders an earlier sibling whose held loss `$node` released. A copy
+     * is authored elsewhere: only a paragraph without a caption keeps a copy authored before it in front.
      */
-    private function standsBefore(RenderLoss $loss, ?TypedNode $node): bool
+    private function standsBefore(?TypedNode $other, ?TypedNode $node): bool
     {
-        if (!$loss->released && (!$node instanceof Paragraph || $node->caption !== null)) {
-            return false;
-        }
         $pos = $this->posOf($node);
-        $place = $this->posOf($loss->at);
+        $place = $this->posOf($other);
 
         return $pos !== null && $place !== null && $place->file === $pos->file && $place->startOffset < $pos->startOffset;
     }
@@ -234,6 +255,7 @@ final class RenderLog
                 'node' => $loss->node,
                 'slots' => $loss->slots,
                 'field' => $loss->field,
+                'released' => $loss->released,
             ];
         }
         $this->losses = [];
@@ -281,6 +303,19 @@ final class RenderLog
         }
     }
 
+    /**
+     * Whether `$node` starts the copy of a use outside every other copy; the caller resets `use` behind it.
+     */
+    public function entersUse(Node $node): bool
+    {
+        if ($this->use !== null) {
+            return false;
+        }
+        $this->use = (new Placement())->useOf($node);
+
+        return $this->use !== null;
+    }
+
     private function release(RenderLoss $loss): void
     {
         $loss->released = true;
@@ -304,6 +339,7 @@ final class RenderLog
         if ($node === null) {
             return;
         }
+        $node = (new Placement())->useOf($node) ?? $node;
         $heap = $this->held[$node->file ?? ''] ?? null;
         while ($heap !== null && !$heap->isEmpty() && $heap->top()[0] < $node->start) {
             $this->release($heap->extract()[2]);

@@ -64,6 +64,29 @@ final class CopyLossOrder7855Test extends TestCase
                 ['/children/1/children/0', '/children/1/children/1/children/0', $copy],
                 ['profile' => 'comment'],
             ],
+            'comment held back, attributes written after the content' => [
+                self::DEFINITION . "> %% c\n>\n> {data-marker=y}\n" . '> - {{ $v }}' . "\n",
+                ['/children/1/children/0', '/children/1/children/1', $copy],
+                ['profile' => 'comment'],
+            ],
+            'paragraph of a use alone, with the attributes of the definition' => [
+                "{data-marker=y}\n" . self::DEFINITION . '{{ $v }}' . "\n",
+                [$copy, '/children/1'],
+            ],
+            'use alone in a container, with the attributes of the definition' => [
+                "{data-marker=e}\n" . self::DEFINITION . "{data-marker=y}\n::: note\n" . '{{ $v }}' . "\n:::\n",
+                ['/children/1', $copy, '/children/1/children/0'],
+            ],
+            'comments around a use whose definition stands at the end' => [
+                "> %% c\n>\n> " . '{{ $v }}' . "\n>\n> [k](javascript:k)\n>\n> %% d\n\n" . self::DEFINITION,
+                [
+                    '/children/0/children/0',
+                    '/children/1/children/0/href',
+                    '/children/0/children/2/children/0/href',
+                    '/children/0/children/3',
+                ],
+                ['profile' => 'comment'],
+            ],
             'notes placed in front of the reference' => [
                 "::: footnotes\n:::\n\n{data-marker=y}\n= y^[[b](javascript:b)]\n",
                 ['/children/1/children/1/children/0/href', '/children/1'],

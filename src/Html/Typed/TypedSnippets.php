@@ -538,6 +538,8 @@ final class TypedSnippets
         $carriers = $this->r->o->roundtrip ? $this->carriers ?? throw new UnsupportedNode() : null;
         $n = $carriers?->enter($use);
         $this->enter($def);
+        $outer = $this->inline->log->typedUse;
+        $this->inline->log->typedUse ??= $use;
         $this->inline->copies++;
         try {
             $single = $this->single($def);
@@ -553,6 +555,7 @@ final class TypedSnippets
             return $carriers->onElement($html, $carriers->attributes($use, $n, true), $single instanceof Link);
         } finally {
             $this->inline->copies--;
+            $this->inline->log->typedUse = $outer;
             unset($this->stack[spl_object_id($def)]);
             $carriers?->leave();
         }
@@ -680,11 +683,14 @@ final class TypedSnippets
         $carriers = $this->r->o->roundtrip && $use !== null ? $this->carriers ?? throw new UnsupportedNode() : null;
         $carriers?->enter($use ?? throw new UnsupportedNode());
         $this->enter($def);
+        $outer = $this->inline->log->typedUse;
+        $this->inline->log->typedUse ??= $use;
         $this->inline->copies++;
         try {
             return $read();
         } finally {
             $this->inline->copies--;
+            $this->inline->log->typedUse = $outer;
             unset($this->stack[spl_object_id($def)]);
             $carriers?->leave();
         }
