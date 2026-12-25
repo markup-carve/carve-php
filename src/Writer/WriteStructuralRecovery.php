@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutNode;
 
 /**
  * C2-W-088: where Stage B leaves only a structural loss, the write is tried once more with the ordinary group repair,
@@ -190,8 +191,56 @@ trait WriteStructuralRecovery
      */
     private function writeScanned(Document $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
-        $tree = $this->withCoreSources($tree, $options);
+        return $this->writeFilled($this->withCoreSources($tree, $options), $layout, $options, $readsSupplied);
+    }
+
+    /**
+     * The write of `$tree` with a comment in each body without content (C2-W-057). A fallback may bring in more of them.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeFilled(Document $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
+    {
         $scan = new SuppliedScan($this->nodeRead, $tree);
+        if (!$scan->mayHoldEmptyBody()) {
+            return $this->writeAsScanned($scan, $tree, $layout, $options, $readsSupplied);
+        }
+        $bodies = new EmptyBodies($this->nodeRead);
+        $filled = $bodies->filled($tree);
+        if ($filled === null) {
+            $written = $this->writeAsScanned($scan, $tree, $layout, $options, $readsSupplied);
+        } else {
+            $moved = $layout?->withNodes(array_values(array_filter(array_map(
+                fn (LayoutNode $entry): ?LayoutNode => $this->remappedEntry($entry, $bodies->filledPath(...)),
+                $layout->nodes,
+            ))));
+            $written = $this->writeAsScanned(new SuppliedScan($this->nodeRead, $filled), $filled, $moved, $options, $readsSupplied);
+        }
+        $sourceless = $bodies->withoutRefusedSources($tree, $written);
+        if ($sourceless !== null) {
+            return $this->writeFilled($sourceless, $layout, $options, $readsSupplied);
+        }
+
+        return $filled === null ? $written : $bodies->withLosses($tree, $written);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\SuppliedScan $scan
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeAsScanned(
+        SuppliedScan $scan,
+        Document $tree,
+        ?Layout $layout,
+        array $options,
+        bool $readsSupplied,
+    ): WriteResult {
         $this->mayOmit = $scan->mayOmit();
         $this->splitTexts = $scan->hasSplitTexts();
         $this->unhosted = $scan->hasUnhosted();

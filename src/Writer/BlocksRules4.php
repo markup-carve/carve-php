@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
@@ -482,9 +483,9 @@ trait BlocksRules4
         if ($this->w->lead === null) {
             return;
         }
-        // C2-W-057: an empty body has no spelling.
+        // C2-W-057: an empty body is its marker and a comment, also where an extension gave way to a fallback without content.
         $this->w->lose($path, Kinds::name($node), null);
-        $this->w->emit($prefix, '');
+        $this->w->emit($prefix, $node instanceof Footnote ? '' : Shape::LINE_COMMENT);
     }
 
     /**

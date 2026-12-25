@@ -31,6 +31,8 @@ final class SuppliedScan
 
     private bool $hasSplitTexts = false;
 
+    private bool $mayHoldEmptyBody = false;
+
     /**
      * Whether the walk stands in a line of a line block.
      */
@@ -65,6 +67,14 @@ final class SuppliedScan
         return $this->hasSplitTexts;
     }
 
+    /**
+     * Whether a node may be one that `EmptyBodies` fills, also once the source of an extension gives way.
+     */
+    public function mayHoldEmptyBody(): bool
+    {
+        return $this->mayHoldEmptyBody;
+    }
+
     private function node(Node $node): void
     {
         if ($node instanceof Text) {
@@ -78,6 +88,8 @@ final class SuppliedScan
             || ($node instanceof InlineExtension || $node instanceof BlockExtension
             ? $node->source === null : $node instanceof SmallCaps || isset($node->children) && $node->children === []
                 && $this->read->writesNothing($node));
+        $this->mayHoldEmptyBody = $this->mayHoldEmptyBody || EmptyBodies::isEmpty($this->read, $node)
+            || (($node instanceof InlineExtension || $node instanceof BlockExtension) && $node->source !== null);
         $this->hasUnhosted = $this->hasUnhosted || isset($node->data) || isset($node->metadata)
             || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null));
         $outer = $this->inLine;
