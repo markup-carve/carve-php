@@ -392,7 +392,7 @@ final class MarkdownDialect
             }
             $block = $node->isElement('div');
             $line = (int)($node->attr('data-carve-import-line') ?? 0);
-            $adjacent = !$block || ($line > 0 && isset($lines[$line]) && self::hasAdjacentContent($lines[$line]));
+            $adjacent = !$block || ($line > 0 && isset($lines[$line]) && self::hasAdjacentContent($lines, $line));
             $target = $adjacent
                 ? ($block ? $this->blockTarget($nodes, $at, $parent, $lines, $listed) : self::inlineTarget($out))
                 : null;
@@ -410,11 +410,15 @@ final class MarkdownDialect
     }
 
     /**
-     * A quote marker alone leaves the next content line blank, even though its source line is not empty.
+     * A quote marker alone leaves the next content line blank, even though its source line is not empty. A list that ends
+     * the input stands above what the rendering puts there: the section of the notes.
+     *
+     * @param array<string> $lines
+     * @param int $line
      */
-    private static function hasAdjacentContent(string $line): bool
+    private static function hasAdjacentContent(array $lines, int $line): bool
     {
-        return preg_match('/\A[ \t]*(?:>[ \t]*)*\z/', $line) !== 1;
+        return ($lines[$line] === '' && !isset($lines[$line + 1])) || preg_match('/\A[ \t]*(?:>[ \t]*)*\z/', $lines[$line]) !== 1;
     }
 
     /**

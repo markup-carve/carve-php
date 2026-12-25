@@ -23,12 +23,19 @@ final class SourceLocations
      * @var string
      */
     public const MARKUP_TOKEN = '<\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>'
-        . '|<!--(?:-?>|.*?(?:--!?>|\z))|<!doctype[^>]*>|<![^>]*>|<\?[^>]*>|<\/\s*>';
+        . '|<!--(?:-?>|.*?(?:--!?>|\z))|<!doctype[^>]*>|<![^>]*(?:>|\z)|<\?[^>]*(?:>|\z)|<\/>|<\/[^A-Za-z>][^>]*(?:>|\z)';
 
     /**
      * @var string
      */
     public const RAW_CLOSER_TAIL = '(?=[\s/>])(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
+
+    /**
+     * A character reference that stands for ASCII whitespace.
+     *
+     * @var string
+     */
+    private const SPACE_REFERENCE = '/&(?:#(?:0*(?:9|10|12|13|32)(?![0-9])|x0*(?:9|a|c|d|20)(?![0-9a-f]));?|Tab;|NewLine;)/Ai';
 
     public static function assign(string $html, HtmlNode $root): SourceAnchorMatches
     {
@@ -108,16 +115,20 @@ final class SourceLocations
 
     private static function textStart(string $html, int $cursor, int $end, string $value): int
     {
-        $original = $cursor;
-        while ($cursor < $end && preg_match('~' . self::MARKUP_TOKEN . '~Ais', $html, $match, 0, $cursor) === 1) {
-            $candidate = $cursor + strlen($match[0]);
-            if (self::sourceTextValue(substr($html, $candidate, $end - $candidate)) === $value) {
-                return $candidate;
+        $starts = [];
+        $at = $cursor;
+        while ($at < $end && preg_match('~' . self::MARKUP_TOKEN . '~Ais', $html, $match, 0, $at) === 1) {
+            $at += strlen($match[0]);
+            $starts[] = $at;
+        }
+        // The last one mostly fits, and each try decodes the rest.
+        for ($i = count($starts) - 1; $i >= 0; $i--) {
+            if (self::sourceTextValue(substr($html, $starts[$i], $end - $starts[$i])) === $value) {
+                return $starts[$i];
             }
-            $cursor = $candidate;
         }
 
-        return $original;
+        return $cursor;
     }
 
     private static function headWhitespaceEnd(string $html, int $start, int $limit, string $value): int
@@ -128,6 +139,13 @@ final class SourceLocations
         $seen = 0;
         while ($at < $limit && $seen < $length) {
             $char = $html[$at++];
+            if ($char === '&' && preg_match(self::SPACE_REFERENCE, $html, $match, 0, $at - 1) === 1) {
+                $at += strlen($match[0]) - 1;
+                $decoded .= HtmlParser::parse($match[0])->plain();
+                $seen++;
+
+                continue;
+            }
             if ($char === "\r") {
                 if ($at < $limit && $html[$at] === "\n") {
                     $at++;

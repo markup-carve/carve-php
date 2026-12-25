@@ -1,9 +1,9 @@
 {
     "source": {
-        "mixed": 2217,
+        "mixed": 2198,
         "undocumented_array": 497,
-        "static_methods": 2586,
-        "static_properties": 42,
+        "static_methods": 2576,
+        "static_properties": 41,
         "kind_compares": 813,
         "files_over_800_lines": 8
     },

@@ -12,14 +12,6 @@ namespace MarkupCarve\Carve\Import\Hub;
 final class GfmAbbreviationCodeFold
 {
     /**
-     * A line that starts a block interrupting the definition's paragraph, so no code span continues onto it.
-     *
-     * @var string
-     */
-    private const INTERRUPT = '/\A {0,3}(?:#{1,6}(?:[ \t]|\z)|>|[-+*][ \t]+\S|1[.)][ \t]+\S|`{3,}|~{3,}'
-        . '|(?:\*[ \t]*){3,}\z|(?:-[ \t]*){3,}\z|(?:_[ \t]*){3,}\z)/';
-
-    /**
      * @param string $input
      * @param array<int>|null $origins Receives, per line of the result, its 1-based line in `$input`; null when no line moved.
      */
@@ -40,13 +32,10 @@ final class GfmAbbreviationCodeFold
             if (self::inFence($body, $fence)) {
                 continue;
             }
-            if (preg_match('/\A((?: {0,3}> ?)*)( {0,3})([-+*] |[0-9]{1,9}[.)] )?(\*\[[^\]\r\n]+\]:[ \t]+.*)\z/s', $body, $match) !== 1) {
-                continue;
+            $definition = GfmDefinitionLine::read($body);
+            if ($definition !== null) {
+                $lines[$i] = self::foldLine($lines, $i, $definition);
             }
-            $prefix = $match[1] . $match[2] . $match[3];
-            $content = $match[4];
-            $indent = strlen($match[2]) + strlen($match[3]);
-            $lines[$i] = self::foldLine($lines, $i, $prefix, $content, $match[1], $indent);
         }
 
         $kept = array_keys(array_filter($lines, static fn (string $line): bool => $line !== ''));
@@ -79,20 +68,17 @@ final class GfmAbbreviationCodeFold
 
     /**
      * @param array<string> $lines
-     * @param int $indent
-     * @param string $quote
-     * @param string $content
-     * @param string $prefix
      * @param int $at
+     * @param \MarkupCarve\Carve\Import\Hub\GfmDefinitionLine $definition
      */
-    private static function foldLine(array &$lines, int $at, string $prefix, string $content, string $quote, int $indent): string
+    private static function foldLine(array &$lines, int $at, GfmDefinitionLine $definition): string
     {
-        $line = $prefix . $content;
+        $content = $definition->content;
         $ending = substr($lines[$at], strlen(rtrim($lines[$at], "\r\n")));
         while (preg_match_all('/`+/', $content, $runs, PREG_OFFSET_CAPTURE) > 0) {
             $joined = false;
             foreach (self::unclosedRuns($runs[0], $content) as $fence) {
-                $continuation = self::continuation($lines, $at, $quote, $indent, strlen($fence));
+                $continuation = self::continuation($lines, $at, $definition, strlen($fence));
                 if ($continuation === null) {
                     continue;
                 }
@@ -100,11 +86,9 @@ final class GfmAbbreviationCodeFold
                 $ending = substr($lines[$last], strlen(rtrim($lines[$last], "\r\n")));
                 for ($i = $at + 1; $i <= $last; $i++) {
                     // A paragraph strips the initial whitespace of each line (CommonMark 4.8).
-                    $piece = ltrim((string)self::stripPrefix(rtrim($lines[$i], "\r\n"), $quote, $indent), " \t");
-                    $line .= ' ' . $piece;
+                    $content .= ' ' . $definition->continued(rtrim($lines[$i], "\r\n"));
                     $lines[$i] = '';
                 }
-                $content = substr($line, strlen($prefix));
                 $joined = true;
 
                 break;
@@ -114,7 +98,7 @@ final class GfmAbbreviationCodeFold
             }
         }
 
-        return $line . $ending;
+        return $definition->prefix . $content . $ending;
     }
 
     /**
@@ -163,18 +147,15 @@ final class GfmAbbreviationCodeFold
 
     /**
      * @param array<string> $lines
-     * @param int $length
-     * @param int $indent
-     * @param string $quote
      * @param int $at
-     *
-     * @return int|null
+     * @param \MarkupCarve\Carve\Import\Hub\GfmDefinitionLine $definition
+     * @param int $length
      */
-    private static function continuation(array $lines, int $at, string $quote, int $indent, int $length): ?int
+    private static function continuation(array $lines, int $at, GfmDefinitionLine $definition, int $length): ?int
     {
         for ($i = $at + 1, $count = count($lines); $i < $count; $i++) {
-            $content = self::stripPrefix(rtrim($lines[$i], "\r\n"), $quote, $indent);
-            if ($content === '' || $content === null || preg_match(self::INTERRUPT, $content) === 1) {
+            $content = $definition->continued(rtrim($lines[$i], "\r\n"));
+            if ($content === null) {
                 return null;
             }
             if (preg_match_all('/`+/', $content, $runs, PREG_OFFSET_CAPTURE) < 1) {
@@ -188,19 +169,5 @@ final class GfmAbbreviationCodeFold
         }
 
         return null;
-    }
-
-    private static function stripPrefix(string $line, string $quote, int $indent): ?string
-    {
-        if ($quote !== '' && !str_starts_with($line, $quote)) {
-            return null;
-        }
-        $line = substr($line, strlen($quote));
-        if ($indent > 0) {
-            $spaces = strspn($line, ' ');
-            $line = substr($line, min($spaces, $indent));
-        }
-
-        return $line;
     }
 }

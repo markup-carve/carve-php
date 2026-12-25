@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use League\CommonMark\Reference\ReferenceMapInterface;
+
 /**
  * What a hub import keeps outside the library HTML: the frontmatter and the raw blocks behind their placeholders.
  *
@@ -97,6 +99,11 @@ final class Sink
      * @var array<array{type: string, key: string, namespace: string, href: string, tooltip?: string}>|null
      */
     public ?array $definitions = null;
+
+    /**
+     * The link definitions of a GFM input that holds abbreviation definitions, whose expansions can refer to them.
+     */
+    public ?ReferenceMapInterface $references = null;
 
     /**
      * The opt-in Markdown spellings of this import, with their memos.
