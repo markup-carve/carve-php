@@ -57,7 +57,7 @@ final class LossOrder
             $entry = $log->entries[--$from];
             if ($entry['node'] === $node && $this->ofAttributes($entry['code'])) {
                 $own[] = $entry;
-            } elseif ($entry['node'] === $node && RenderLog::ofExtension($entry['code'])) {
+            } elseif ($entry['node'] === $node && $log->ofExtension($entry['code'])) {
                 $before[] = $entry;
             } elseif ($entry['node'] !== null && $this->authoredBefore($entry['node'], $node)) {
                 $before[] = $entry;

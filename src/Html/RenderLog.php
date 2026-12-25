@@ -142,7 +142,7 @@ final class RenderLog
         foreach (array_slice($this->losses, $from) as $loss) {
             if ($loss->at === $node && in_array(DiagnosticCode::tryFrom($loss->code), self::OF_ATTRIBUTES, true)) {
                 $own[] = $loss;
-            } elseif (($loss->at === $node && self::ofExtension($loss->code)) || $this->standsBefore($loss->at, $node)) {
+            } elseif (($loss->at === $node && $this->ofExtension($loss->code)) || $this->standsBefore($loss->at, $node)) {
                 $before[] = $loss;
             } else {
                 $others[] = $loss;
@@ -157,7 +157,7 @@ final class RenderLog
         }
     }
 
-    public static function ofExtension(string $code): bool
+    public function ofExtension(string $code): bool
     {
         return in_array(DiagnosticCode::tryFrom($code), self::OF_EXTENSION, true);
     }
