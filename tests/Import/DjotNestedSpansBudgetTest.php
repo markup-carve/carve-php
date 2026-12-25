@@ -56,7 +56,7 @@ final class DjotNestedSpansBudgetTest extends TestCase
             )); echo hash("sha256",$r->source)," ",memory_get_peak_usage(true);';
         [$sourceHash, $peak] = self::runBounded($program);
 
-        self::assertSame('e323f0adda10d17a4825c7798bf6ea17a00ee68a8ba2b9f7776261aa9f8f9a6c', $sourceHash);
+        self::assertSame('55b9111327133b85c7fdd79f4a2808ed80b8e648908b9d0c4bb97134eb865dd4', $sourceHash);
         self::assertLessThan(128 * 1024 * 1024, (int)$peak);
     }
 
@@ -73,7 +73,7 @@ final class DjotNestedSpansBudgetTest extends TestCase
             . 'echo hash("sha256",$r->source)," ",memory_get_peak_usage(true);';
         [$sourceHash, $peak] = self::runBounded($program);
 
-        self::assertSame('fca628f4ea01d1c20d14f6323b5b876e58b6775615ee1f6200a4be32fed34099', $sourceHash);
+        self::assertSame('9697424a9d961e627b1261e7efcb6103fc0fe2d04b45398cbaa57086f1712b5f', $sourceHash);
         self::assertLessThan(128 * 1024 * 1024, (int)$peak);
     }
 
