@@ -157,6 +157,7 @@ trait BlocksRules3
         $attributed = $read->is($node, NodeType::Paragraph) && BraceBlock::of($node) !== '';
         $c = $this->context($children, $mark === '', $prefix);
         $c->headingHost = $type === 'heading';
+        $c->inSnippet = $node instanceof SnippetDefinition;
         $c->attributed = $attributed;
         $outer = $this->w->takeSmartRun();
         $text = $this->inline->content($children, $path . '/children', $c, -1);

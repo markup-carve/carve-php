@@ -25,6 +25,8 @@ use MarkupCarve\Carve\Layout\LayoutWrap;
  */
 final class LineEndBlanks
 {
+    use TrimsLineEnds;
+
     /**
      * The fields that keep a text node as it is: its attribute block follows it, so its spaces end no line.
      *
@@ -32,12 +34,34 @@ final class LineEndBlanks
      */
     public const KEEPING_FIELDS = ['attrs', 'data', 'lang', 'dir', 'metadata'];
 
+    /**
+     * What stands behind a place in its line: content, the line ending, or the one CR that the line ending takes (C2-W-016).
+     *
+     * @var string
+     */
+    private const CONTENT = 'content';
+
+    /**
+     * @var string
+     */
+    private const LINE = 'line';
+
+    /**
+     * @var string
+     */
+    private const CR = 'cr';
+
     private NodeRead $read;
 
     /**
      * Whether the list stands in a table cell, where a line feed of a text is written as a space and ends no line.
      */
     private bool $isInCell = false;
+
+    /**
+     * Whether the list is a snippet value, which keeps the blanks before a CR (C2-B-236).
+     */
+    private bool $isInSnippet = false;
 
     /**
      * @param array<string> $keeping
@@ -209,9 +233,11 @@ final class LineEndBlanks
             if ($list === null) {
                 continue;
             }
+            $this->isInSnippet = $node instanceof SnippetDefinition;
             $changed = $type === NodeType::Table && $key === 'children'
                 ? $this->cells($node, $list, $slot, $path, $formats, $removed)
                 : $this->list($list, $slot, $holder && $key === 'children', $formats, $removed);
+            $this->isInSnippet = false;
             if ($changed === [] && $node instanceof SnippetDefinition) {
                 // The node takes no empty value, and the writer reports it as it stands (C2-B-236).
                 unset($removed[$slot]);
@@ -301,14 +327,12 @@ final class LineEndBlanks
      * stays as it is.
      *
      * @param \MarkupCarve\Carve\Ast\Node $text
-     * @param \MarkupCarve\Carve\Ast\Node|null $after
-     * @param bool $atLineEnd
+     * @param string $behind One of the constants for what stands behind it.
      */
-    private function kept(Node $text, ?Node $after, bool $atLineEnd): ?string
+    private function kept(Node $text, string $behind): ?string
     {
-        $endsLine = $after === null ? $atLineEnd : $after instanceof SoftBreak || $this->startsWithLineFeed($after);
         $value = $this->read->value($text);
-        $kept = $endsLine ? rtrim($value, " \t") : $value;
+        $kept = $behind === self::CONTENT ? $value : $this->trimLine($value, !$this->takesCr($behind));
         if (!$this->isInCell && str_contains($kept, "\n")) {
             $kept = (string)preg_replace('/(?<![ \t])[ \t]++(?=\r?\n)/', '', $kept);
         }
@@ -316,9 +340,29 @@ final class LineEndBlanks
         return $kept === $value || $this->read->hasAny($text, $this->keeping) ? null : $kept;
     }
 
-    private function startsWithLineFeed(Node $node): bool
+    /**
+     * Whether the line ending takes a CR here. A cell and a snippet value keep it as data.
+     */
+    private function takesCr(string $behind): bool
     {
-        return !$this->isInCell && $node instanceof ReadonlyText && preg_match('/\A\r?\n/', $node->value) === 1;
+        return $behind === self::LINE && !$this->isInCell && !$this->isInSnippet;
+    }
+
+    /**
+     * What stands behind the place before `$text`, which is written as `$value`.
+     */
+    private function behindText(Node $text, string $value, string $behind): string
+    {
+        if ($value === "\r" && $this->takesCr($behind) && !$this->read->hasAny($text, $this->keeping)) {
+            return self::CR;
+        }
+
+        if ($this->isInCell) {
+            return self::CONTENT;
+        }
+
+        // A line ending of its own has its CR already.
+        return str_starts_with($value, "\r\n") ? self::CR : (str_starts_with($value, "\n") ? self::LINE : self::CONTENT);
     }
 
     /**
@@ -335,7 +379,7 @@ final class LineEndBlanks
      */
     private function list(array $nodes, string $slot, bool $atLineEnd, array $formats, array &$removed): ?array
     {
-        $next = null;
+        $behind = $atLineEnd ? self::LINE : self::CONTENT;
         $dropped = [];
         $end = $atLineEnd ? $this->read->leafEnd(array_values($nodes)) : count($nodes);
         for ($i = count($nodes) - 1; $i >= $end; $i--) {
@@ -345,9 +389,8 @@ final class LineEndBlanks
         $any = false;
         for ($i = $end - 1; $i >= 0; $i--) {
             $child = $nodes[$i];
-            $after = $next;
-            $next = $child;
             if (!$child instanceof ReadonlyText) {
+                $behind = $child instanceof SoftBreak ? self::LINE : self::CONTENT;
                 $changed = $this->node($child, $slot . '/' . $i, $formats, $removed);
                 if ($changed !== null) {
                     $nodes[$i] = $changed;
@@ -356,7 +399,10 @@ final class LineEndBlanks
 
                 continue;
             }
-            $kept = $this->kept($child, $after, $atLineEnd);
+            $kept = $this->kept($child, $behind);
+            if ($kept !== '') {
+                $behind = $this->behindText($child, $kept ?? $child->value, $behind);
+            }
             if ($kept === null) {
                 continue;
             }
@@ -366,7 +412,6 @@ final class LineEndBlanks
 
                 continue;
             }
-            $next = $after;
             if ($this->read->hasAny($child, self::KEEPING_FIELDS)) {
                 $nodes[$i] = $this->read->withValue($child, '');
                 $any = true;

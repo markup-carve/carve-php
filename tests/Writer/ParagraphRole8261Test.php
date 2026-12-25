@@ -15,9 +15,9 @@ final class ParagraphRole8261Test extends TestCase
 {
     public function testFinalCarriageReturnPromotesTheParagraphOnReadBack(): void
     {
-        foreach (["![]()\r", "![a](u) \r", "\$\$`x`\r"] as $source) {
+        foreach (["![]()\r" => "![]()\r", "![a](u) \r" => "![a](u)\r", "\$\$`x`\r" => "\$\$`x`\r"] as $source => $written) {
             $result = Carve::formatWithDiagnostics($source);
-            self::assertSame($source . "\n", $result->source);
+            self::assertSame($written . "\n", $result->source);
             self::assertSame(['/children/0', '/children/0/children/1/value'], array_column($result->diagnostics, 'path'));
             foreach ($result->diagnostics as $loss) {
                 self::assertSame('field-unspellable', $loss->code->value);

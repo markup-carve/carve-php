@@ -27,6 +27,7 @@ final class Inline
     use InlineRules7;
     use InlineRules8;
     use InlineRules9;
+    use TrimsLineEnds;
 
     /**
      * C2-W-071, C2-W-116: the nodes that have only a braced form.

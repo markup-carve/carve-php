@@ -146,7 +146,7 @@ trait InlineRules5
     private function trimLineEnd(string $value, Context $c, int $next): string
     {
         if (($next === 10 && !$c->bareBreaks) || ($next === -1 && !$c->openEnd)) {
-            return rtrim($value, " \t");
+            return $this->trimLine($value, $c->inCell || $c->inSnippet);
         }
 
         return $value;
