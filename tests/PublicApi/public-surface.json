@@ -5607,7 +5607,7 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "const SPEC_COMMIT = \"97e613f4fd44fff24150693206ae926074b01427\"",
+            "const SPEC_COMMIT = \"ab25c819c9c43e4423495a3779144c849ee4c1be\"",
             "const SPEC_VERSION = \"0.2\""
         ],
         "methods": [
@@ -8932,10 +8932,11 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Include\\IncludeResolver|Closure $resolver, ?string $file = NULL, ?int $depth = NULL, ?int $bytes = NULL, ?int $maxDiagnostics = NULL)"
+            "__construct(MarkupCarve\\Carve\\Include\\IncludeResolver|Closure $resolver, ?string $file = NULL, ?int $depth = NULL, ?int $bytes = NULL, ?int $maxDiagnostics = NULL, ?int $count = NULL)"
         ],
         "properties": [
             "readonly ?int $bytes",
+            "readonly ?int $count",
             "readonly ?int $depth",
             "readonly ?int $maxDiagnostics",
             "readonly ?string $file",
