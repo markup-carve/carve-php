@@ -8,7 +8,6 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\AttributeMemo;
 use MarkupCarve\Carve\AttributeParser;
@@ -26,6 +25,13 @@ use MarkupCarve\Carve\Writer\WriteResult;
  */
 final class TextLintEscapes
 {
+    /**
+     * A mark on a continuation line of a table: its cells are joined in the tree, so the pair shows only in the source.
+     *
+     * @var string
+     */
+    public const WRAPPED_PAIR = '%\n[ \t>]*\+[^\n]*[_~=*]%';
+
     /**
      * @var array<string, true>
      */
@@ -218,54 +224,25 @@ final class TextLintEscapes
     }
 
     /**
-     * With the exact spelling of the tree, only punctuation in writable text can receive an escape.
-     * Keep the document check for cross-node pairs, colon markers and extension slots.
+     * @param string $source
+     * @param \MarkupCarve\Carve\Ast\Node\Document $read The read-back of the source.
+     * @param array<int, true>|null $blocks The blocks that may hold a finding, null for all.
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public function textMayAsk(string $source, AstNode $original, NodeRead $reader): bool
+    public function findings(string $source, Document $read, ?array $blocks): array
     {
-        if ($this->pairContext($source) || preg_match('%:::[^ \t\n]%', $source)) {
-            return true;
-        }
-        $pending = [$original];
-        while (($node = array_pop($pending)) !== null) {
-            if ($node instanceof ReadonlyText) {
-                if (preg_match('%[*/<~{|]|[_=](?:\{|\\z)%', $node->value)) {
-                    return true;
-                }
-
-                continue;
-            }
-            foreach ($reader->walkedValues($node) as $slot) {
-                if ($slot instanceof AstNode) {
-                    $pending[] = $slot;
-                } elseif (is_array($slot)) {
-                    foreach ($slot as $child) {
-                        if ($child instanceof AstNode) {
-                            $pending[] = $child;
-                        }
-                    }
-                } else {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    public function needsRound(string $source, Document $read): bool
-    {
-        return $this->pairContext($source) || (new Linter())->writerFindings($source, $read) !== [];
+        return $blocks === [] ? [] : (new Linter())->writerFindings($source, $read, blocks: $blocks);
     }
 
     /**
      * A shortcut can hide a simultaneous request by escaping the underscore after an opener.
      * A quoted fence title can also need a pair escape even if no text warning remains.
      */
-    private function pairContext(string $source): bool
+    public function pairContext(string $source): bool
     {
         // A settled joined value can hide a pair that appears only on a continuation line.
-        if (str_contains($source, '|') && str_contains($source, '+') && preg_match('%\n[ \t>]*\+[^\n]*[_~=*]%', $source)) {
+        if (str_contains($source, '|') && str_contains($source, '+') && preg_match(self::WRAPPED_PAIR, $source)) {
             return true;
         }
         // A non-plain tail can defer a chain of pair requests even without a text finding.
@@ -303,7 +280,8 @@ final class TextLintEscapes
         $tagRuns = $asked !== [];
         $batchText = $batch && !$ordered && (!$tagRuns || (str_contains($source, '<') && !$this->competingMarks($source)));
         $masked = $batchText && str_contains($source, '<') ? '' : null;
-        foreach ((new Linter())->writerFindings($prefix . $source, $tree, $masked) as $entry) {
+        $asking = (new TextRequests(new NodeRead()))->blocks($tree, $prefix . $source);
+        foreach ($asking === [] ? [] : (new Linter())->writerFindings($prefix . $source, $tree, $masked) as $entry) {
             if ($entry->range !== null) {
                 $places[$entry->range->startOffset - strlen($prefix)] = true;
             }

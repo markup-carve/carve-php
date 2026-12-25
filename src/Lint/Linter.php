@@ -102,10 +102,11 @@ final class Linter
      * @param string $source
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param string|null $masked Pass a string to receive the same line masks for speculative tag batches.
+     * @param array<int, true>|null $blocks The top-level blocks the rules read, null for all.
      *
      * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public function writerFindings(string $source, Document $tree, ?string &$masked = null): array
+    public function writerFindings(string $source, Document $tree, ?string &$masked = null, ?array $blocks = null): array
     {
         $catalog = array_intersect_key(self::catalog(), [
             LintRule::BareHtmlTag->value => true,
@@ -117,7 +118,7 @@ final class Linter
         $context = new Context($source, [], $catalog);
         $context->writerRangesOnly = true;
         $context->joinedText = TypedSources::origin($tree)?->joinedText;
-        self::measureRoot($tree, $context);
+        self::measureRoot($tree, $context, $blocks);
         $ignored = [];
         foreach ($context->layout->nodes() as $path => $node) {
             $type = $node->type()->value;
@@ -562,11 +563,18 @@ final class Linter
 
     /**
      * Register the document and measure the tree below it.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $root
+     * @param \MarkupCarve\Carve\Lint\Context $c
+     * @param array<int, true>|null $blocks The top-level blocks to measure, null for all.
      */
-    private static function measureRoot(Document $root, Context $c): void
+    private static function measureRoot(Document $root, Context $c, ?array $blocks = null): void
     {
         $c->layout->register('', $root, 0, '');
-        foreach (self::children($root, '') as [$child, $childPath]) {
+        foreach (self::children($root, '') as $index => [$child, $childPath]) {
+            if ($blocks !== null && !isset($blocks[$index])) {
+                continue;
+            }
             self::measure($child, $childPath, '', 0, $c);
         }
     }
