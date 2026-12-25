@@ -16,12 +16,14 @@ final readonly class BacktickRun
      * @param list<int> $opens
      * @param \MarkupCarve\Carve\Writer\Check\Node|null $text
      * @param list<int> $offsets The backticks of `$text`.
+     * @param bool $target Whether the run stands in the target of a link, where no escape reaches it.
      */
     public function __construct(
         public array $closes,
         public array $opens = [],
         public ?Node $text = null,
         public array $offsets = [],
+        public bool $target = false,
     ) {
     }
 

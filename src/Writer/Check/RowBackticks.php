@@ -48,6 +48,90 @@ final readonly class RowBackticks
     }
 
     /**
+     * The spelling of the text runs in the rows where a backtick in the target of a link opens a code span: the escaped
+     * offsets of each run, so that it neither closes that span nor opens one that a later run closes.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     *
+     * @return list<array{\MarkupCarve\Carve\Writer\Check\BacktickRun, list<int>}>
+     */
+    public function besideTargets(array $group): array
+    {
+        $spelled = [];
+        while (($node = array_pop($group)) !== null) {
+            if ($node->kind !== NodeType::TableRow) {
+                foreach ($node->slotLists() as $children) {
+                    array_push($group, ...$children);
+                }
+
+                continue;
+            }
+            foreach ($this->lines($node) as $runs) {
+                array_push($spelled, ...$this->spelledBesideTargets($runs));
+            }
+        }
+
+        return $spelled;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\BacktickRun> $runs The runs of one written line.
+     *
+     * @return list<array{\MarkupCarve\Carve\Writer\Check\BacktickRun, list<int>}>
+     */
+    private function spelledBesideTargets(array $runs): array
+    {
+        $open = [];
+        $opened = [];
+        foreach ($runs as $at => $run) {
+            $opened[$at] = $open;
+            if ($run->target) {
+                $open += array_fill_keys($run->opens, true);
+            }
+        }
+        if ($open === []) {
+            return [];
+        }
+        $closers = [];
+        $spelled = [];
+        foreach (array_reverse($runs, true) as $at => $run) {
+            if ($run->text !== null) {
+                [$run, $escaped] = $this->apart($run, $opened[$at], $closers);
+                $spelled[] = [$run, $escaped];
+            }
+            $closers += array_fill_keys($run->closes, true);
+        }
+
+        return $spelled;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\BacktickRun $run
+     * @param array<int, true> $opened The lengths that close a target's code span here.
+     * @param array<int, true> $closers The lengths of the runs behind.
+     *
+     * @return array{\MarkupCarve\Carve\Writer\Check\BacktickRun, list<int>}
+     */
+    private function apart(BacktickRun $run, array $opened, array $closers): array
+    {
+        $text = $run->text;
+        if ($text === null) {
+            return [$run, []];
+        }
+        foreach ([$run->offsets, [$run->offsets[0]], []] as $escaped) {
+            $trial = BacktickRun::ofText($text, $run->offsets[0], count($run->offsets), array_fill_keys($escaped, true));
+            if (
+                array_intersect_key(array_flip($trial->closes), $opened) === []
+                && array_intersect_key(array_flip($trial->opens), $closers) === []
+            ) {
+                return [$trial, $escaped];
+            }
+        }
+
+        return [$run, $run->offsets];
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Writer\Check\Node $row
      * @param array<int, true> $texts
      */
@@ -75,6 +159,9 @@ final readonly class RowBackticks
         foreach ($this->lines($row) as $runs) {
             $closers = [];
             foreach (array_reverse($runs) as $run) {
+                if ($run->target) {
+                    continue;
+                }
                 if ($run->text === null || array_intersect_key(array_flip($run->opens), $closers) === []) {
                     $closers += array_fill_keys($run->closes, true);
 

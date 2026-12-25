@@ -231,8 +231,10 @@ trait PassesStageBFallback
         $this->setForms($plain->earlier);
 
         $asked = array_map(spl_object_id(...), $plain->forms);
+
         yield array_diff(array_map(spl_object_id(...), $plain->earlier), $asked) !== [];
         yield $this->escapePunctuation($failed->textsBelow($group));
+        yield $this->respellBesideTargets($group);
     }
 
     /**
@@ -333,6 +335,25 @@ trait PassesStageBFallback
         }
 
         return $changed;
+    }
+
+    /**
+     * Spells the backtick runs of the rows that hold a link target with a backtick; false where there is none.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     */
+    private function respellBesideTargets(array $group): bool
+    {
+        $spelled = (new RowBackticks($this->w))->besideTargets($group);
+        foreach ($spelled as [$run, $escaped]) {
+            if ($run->text !== null) {
+                $held = [...array_diff($this->w->escapesOf($run->text), $run->offsets), ...$escaped];
+                sort($held);
+                $this->w->escapes[spl_object_id($run->text)] = $held;
+            }
+        }
+
+        return $spelled !== [];
     }
 
     /**

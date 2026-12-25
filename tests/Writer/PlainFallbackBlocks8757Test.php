@@ -205,6 +205,20 @@ final class PlainFallbackBlocks8757Test extends TestCase
     }
 
     /**
+     * C2-B-169: the backtick of a link target opens a code span that a later single backtick of the row would close.
+     */
+    public function testKeepsARowWithABacktickInALinkTarget(): void
+    {
+        $rows = [
+            '| | \\`a\\`\\`\\`\\\\`|` |',
+            '| [:x: \\`\\<-\\`a](http://a`b) \\`````\\</\\#b>[# h`a b`%%. r[:`c`](/`) | _`<x y |',
+            '^ -',
+        ];
+
+        self::checked(Carve::parse(implode("\n", $rows) . "\n"));
+    }
+
+    /**
      * C2-W-069: a mark that starts a text behind a code span can open, so the strong node around it takes braces.
      */
     public function testBracesASpanWhoseTextStartsWithItsMarkBehindACodeSpan(): void

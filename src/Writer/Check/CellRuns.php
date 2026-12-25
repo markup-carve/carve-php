@@ -64,6 +64,12 @@ final class CellRuns
             $this->add($child, $last);
             $last = $child;
         }
+        if (($node->kind === NodeType::Link || $node->kind === NodeType::Image) && $node->field('refForm') === null) {
+            preg_match_all('/`+/', $node->string('href') ?? $node->string('src') ?? '', $found);
+            foreach (array_map(strlen(...), $found[0]) as $size) {
+                $this->push(new BacktickRun([$size], [$size], target: true));
+            }
+        }
     }
 
     /**
