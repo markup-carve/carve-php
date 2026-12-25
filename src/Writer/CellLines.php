@@ -7,6 +7,9 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Ruby;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\Text;
 
 /**
@@ -27,15 +30,16 @@ final readonly class CellLines
      * @param string $content The content with a line feed at each break and each recorded wrap.
      * @param array<array{0: int, 1: int}> $places The continuation line and the covered column of each recorded wrap.
      * @param \MarkupCarve\Carve\Ast\Node|null $block
+     * @param string $path The path of `$block`.
      *
      * @return array<int, array<int, string>>
      */
-    public function fragments(string $content, array $places, ?Node $block): array
+    public function fragments(string $content, array $places, ?Node $block, string $path): array
     {
         $nodes = $this->read->childList($block);
         $parts = explode("\n", $this->withoutFinalBreak($content, $nodes));
         if ($places === [] || count($places) !== count($parts) - 1) {
-            return array_chunk($this->keepsRows($parts, $places, $nodes) ? $parts : $this->broken($parts), 1);
+            return array_chunk($this->keepsRows(count($parts) - 1, $places, $nodes, $path) ? $parts : $this->broken($parts), 1);
         }
         // C2-B-184: the fragments join column by column, so the content holds them by covered column, then line.
         usort($places, static fn (array $x, array $y): int => [$x[1], $x[0]] <=> [$y[1], $y[0]]);
@@ -50,23 +54,98 @@ final readonly class CellLines
     /**
      * Whether an edit only added hard breaks to a cell whose recorded rows end its line comments (C2-W-059).
      *
-     * @param list<string> $parts
+     * @param int $below The rows below the first that the content is written on.
      * @param array<array{0: int, 1: int}> $places
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path The path of the block that holds `$nodes`.
      */
-    private function keepsRows(array $parts, array $places, array $nodes): bool
+    private function keepsRows(int $below, array $places, array $nodes, string $path): bool
     {
-        $joins = array_filter(array_slice($parts, 0, -1), static fn (string $part): bool => !self::endsInBreak($part));
-        if (count($joins) !== count($places) || array_filter(array_column($places, 1)) !== []) {
+        if ($places === [] || array_filter(array_column($places, 1)) !== []) {
             return false;
         }
         foreach ($nodes as $node) {
             if ($node instanceof Comment && $this->isLineComment($node)) {
-                return true;
+                return $below === count($places) + $this->addedRows($nodes, $path . '/children');
             }
         }
 
         return false;
+    }
+
+    /**
+     * The number of rows that the hard breaks of `$nodes` start without a record: a recorded row can start behind a break,
+     * and the last break ends the cell.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
+     */
+    private function addedRows(array $nodes, string $path): int
+    {
+        $written = $this->writtenOrder($nodes, $path, false);
+        $added = 0;
+        foreach (array_slice($written, 0, -1) as $at => [$ends]) {
+            $added += $ends && !$written[$at + 1][1] ? 1 : 0;
+        }
+
+        return $added;
+    }
+
+    /**
+     * `$nodes` in written order, with the content in place of each form that is written without a mark. Such a form stands
+     * before its content where a recorded row starts at it.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
+     * @param bool $held Whether the nodes stand in a form that no row crosses.
+     *
+     * @return list<array{bool, bool}> Whether a node ends a row, and whether a recorded row starts at it.
+     */
+    private function writtenOrder(array $nodes, string $path, bool $held): array
+    {
+        $order = [];
+        foreach ($nodes as $at => $node) {
+            $here = $path . '/' . $at;
+            $starts = isset($this->w->wrapStarts[$here]) || ($this->w->wrapPoints[$here][0] ?? null) === 0;
+            $content = $this->unmarkedContent($node, $here);
+            if ($content === null || $starts) {
+                $order[] = [$node instanceof HardBreak && !$held, $starts];
+            }
+            foreach ($content ?? [] as [$inner, $below, $isAnnotation]) {
+                array_push($order, ...$this->writtenOrder($inner, $below, $held || $isAnnotation));
+                if ($isAnnotation) {
+                    // The parenthesis that ends it.
+                    $order[] = [false, false];
+                }
+            }
+        }
+
+        return $order;
+    }
+
+    /**
+     * C2-A-175: the lists of a node that is written as its content, each with its path and whether it is the annotation of
+     * a ruby; null for any other node.
+     *
+     * @return list<array{array<int, \MarkupCarve\Carve\Ast\Node>, string, bool}>|null
+     */
+    private function unmarkedContent(Node $node, string $path): ?array
+    {
+        if ($node instanceof Ruby) {
+            $lists = [];
+            foreach ($node->pairs as $at => $pair) {
+                $below = $path . '/pairs/' . $at;
+                $lists[] = [$this->read->nodes($pair, 'base') ?? [], $below . '/base', false];
+                $lists[] = [$this->read->nodes($pair, 'annotation') ?? [], $below . '/annotation', true];
+            }
+
+            return $lists;
+        }
+        if ($node instanceof InlineExtension && $this->w->lostAt($path)) {
+            return [[$this->read->nodes($node, 'fallback') ?? [], $path . '/fallback', false]];
+        }
+
+        return $node instanceof SmallCaps ? [[$this->read->childList($node), $path . '/children', false]] : null;
     }
 
     /**
