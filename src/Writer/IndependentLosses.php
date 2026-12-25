@@ -9,11 +9,14 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\LiteralInline;
 use MarkupCarve\Carve\Ast\Node\Math;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -25,6 +28,8 @@ use MarkupCarve\Carve\Diagnostics\Severity;
  * C2-W-117, C2-W-124: names each value that no source holds at its own place, also where another loss beside it keeps
  * the read-back from being compared there. Such a value is a verbatim span over a blank line, or a text with U+0000
  * (C2-B-218). A second write without these values gives the losses that do not follow from them.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -140,10 +145,10 @@ final class IndependentLosses
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Node|mixed> $nodes
+     * @param array<DecodedValue> $nodes
      * @param string $path
      *
-     * @return array<\MarkupCarve\Carve\Ast\Node|mixed>|null
+     * @return array<DecodedValue>|null
      */
     private function nodes(array $nodes, string $path): ?array
     {
@@ -177,7 +182,7 @@ final class IndependentLosses
     private function blocks(Node $node, string $path): array
     {
         $children = $this->read->childList($node);
-        if ($children === [] || SurvivingNodes::isBlock($node)) {
+        if ($children === [] || $this->isTextBlock($node)) {
             return [$path => $node];
         }
         $blocks = [];
@@ -186,6 +191,19 @@ final class IndependentLosses
         }
 
         return $blocks;
+    }
+
+    /**
+     * A block of blocks is not compared, since each level would hash the ones below it.
+     */
+    private function isCompared(Node $node): bool
+    {
+        return $this->isTextBlock($node) || in_array($node->type(), NodeType::INLINE, true);
+    }
+
+    private function isTextBlock(Node $node): bool
+    {
+        return $node instanceof Table || $node instanceof Paragraph || $node instanceof Heading;
     }
 
     /**
@@ -207,7 +225,7 @@ final class IndependentLosses
             for ($at = $path; $node === null && $at !== ''; $at = substr($at, 0, (int)strrpos($at, '/'))) {
                 $node = $this->nodeAt($tree, $at);
             }
-            if ($node !== null && SurvivingNodes::compares($node)) {
+            if ($node !== null && $this->isCompared($node)) {
                 $nodes[$path] = $node;
             }
         }

@@ -6,10 +6,6 @@ namespace MarkupCarve\Carve\Writer;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\Heading;
-use MarkupCarve\Carve\Ast\Node\Paragraph;
-use MarkupCarve\Carve\Ast\Node\Table;
-use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * Tells which nodes of a tree its written source gives as often as the tree holds them, by the fields that tree
@@ -30,19 +26,6 @@ final class SurvivingNodes
     public function __construct(private readonly NodeRead $read, private readonly Closure $parse)
     {
         $this->prints = new ReadbackPrint(new ReadonlyInput(kinds: true, readBack: true, nodeIds: false));
-    }
-
-    /**
-     * Whether nodes of this type are compared. A block of blocks is not, since each level would hash the ones below it.
-     */
-    public static function compares(Node $node): bool
-    {
-        return self::isBlock($node) || in_array($node->type(), NodeType::INLINE, true);
-    }
-
-    public static function isBlock(Node $node): bool
-    {
-        return $node instanceof Table || $node instanceof Paragraph || $node instanceof Heading;
     }
 
     /**
