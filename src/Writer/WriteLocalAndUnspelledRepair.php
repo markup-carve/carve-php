@@ -441,6 +441,7 @@ trait WriteLocalAndUnspelledRepair
             );
             $verifiedSource = $w->verifiedStageBSource;
             $checked = $checked && $w->lintChecked;
+            $this->plainKept = $this->plainKept || $w->plainKept;
             $charged = $w->shared->chars;
             $rewritten = $w->shared->rewritten;
             $lost = $lost || $w->lost !== [];
@@ -470,7 +471,7 @@ trait WriteLocalAndUnspelledRepair
 
     /**
      * C2-W-088 (carve#7872): a group the Stage B fallback left with a loss can take its authored source where that reads
-     * back, whose lines are returned; only where it does not, the deferred kind rescue runs, and a rescue that reads back
+     * back, whose lines are returned; only where it does not, the deferred plain fallback runs, and one that reads back
      * takes the losses back.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
@@ -481,32 +482,25 @@ trait WriteLocalAndUnspelledRepair
      *
      * @return list<string>|null
      */
-    private function deferredKindRescue(WriterState $w, array $group, bool $first, ?string $authored, array $span): ?array
+    private function recoverOrEscape(WriterState $w, array $group, bool $first, ?string $authored, array $span): ?array
     {
-        if ($w->lost === []) {
-            $w->deferredRescue = null;
-
-            return null;
+        $text = $authored === null || $w->lost === [] ? null : (new AuthoredSlots())->source($authored, $span);
+        $lines = null;
+        if ($text !== null) {
+            $slots = null;
+            $leaf = (new AffectedLeaves($w))->any($group)
+                || ($slots = (new AuthoredSlots())->collect($w, $group, $text, $this->authoredContent(...)))->failedLeaf;
+            $lines = $this->recoverGroup($w, $group, $first, $text, slotsOnly: !$leaf, slots: $slots);
         }
-        $text = $authored === null ? null : (new AuthoredSlots())->source($authored, $span);
-        $slots = null;
-        $early = $text !== null
-            && ((new AffectedLeaves($w))->any($group)
-                || ($slots = (new AuthoredSlots())->collect($w, $group, $text, $this->authoredContent(...)))->failedLeaf);
-        // Where a sign needs a backslash that no parse reports, a loss-free authored spelling comes first (CC-8484).
-        $signs = $text !== null && $w->rescuesSigns();
-        $lines = $early || $signs ? $this->recoverGroup($w, $group, $first, $text, slotsOnly: !$early, slots: $slots) : null;
-        if ($lines !== null) {
-            $w->deferredRescue = null;
+        if ($lines !== null || $w->lost === []) {
+            $w->plainFallback = null;
 
             return $lines;
         }
-        if ($w->deferredRescue !== null && $w->passes()->deferredKindRescue($group, $first)) {
+        if ($w->plainFallback !== null && $w->passes()->deferredPlainFallback($group, $first)) {
             $w->lossLog = [];
             $w->lost = [];
             $w->lostKeys = [];
-        } elseif (!$early && !$signs && $text !== null) {
-            return $this->recoverGroup($w, $group, $first, $text, slotsOnly: true);
         }
 
         return null;
@@ -551,7 +545,10 @@ trait WriteLocalAndUnspelledRepair
         }
         $parsed = Compare::parseChunk($w, ($first ? '' : "\n") . implode("\n", $lines) . "\n");
 
-        return $w->roundState()->groupEqual($group, $parsed->children()) ? $lines : null;
+        $same = $w->roundState()->groupEqual($group, $parsed->children());
+        $this->slotsRecovered = $this->slotsRecovered && !$same;
+
+        return $same ? $lines : null;
     }
 
     /**

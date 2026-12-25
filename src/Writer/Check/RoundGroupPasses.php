@@ -98,6 +98,7 @@ final class RoundGroupPasses
         $w->blankFirst = $record->blankFirst;
         $w->shared->chars += $record->chars;
         $w->shared->rewritten += $record->rewritten;
+        $w->plainKept = $record->plainKept;
 
         return true;
     }
@@ -126,6 +127,7 @@ final class RoundGroupPasses
             $w->shared->chars - $chars,
             $w->shared->rewritten - $rewritten,
             true,
+            $w->plainKept,
             null,
         );
     }

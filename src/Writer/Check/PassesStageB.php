@@ -113,12 +113,11 @@ trait PassesStageB
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      * @param \MarkupCarve\Carve\Writer\Check\Node|null $parsed
-     * @param bool $rescueRound
      */
-    private function stageBCompare(Node $document, array $group, bool $first, ?Node $parsed = null, bool $rescueRound = false): Check
+    private function stageBCompare(Node $document, array $group, bool $first, ?Node $parsed = null): Check
     {
         $source = $this->stageBSource($first);
-        $check = Compare::compareGroup($this->w, $document, $group, $source, $first, true, $parsed, $rescueRound);
+        $check = Compare::compareGroup($this->w, $document, $group, $source, $first, true, $parsed);
         if ($check->readsBack) {
             $this->w->verifiedStageBSource = $source;
         }
@@ -237,7 +236,6 @@ trait PassesStageB
             unset($bare->constructs[$id]);
         }
         $reported = array_values($bare->constructs);
-        $kinds = $bare->kinds()->constructKinds($group);
         $caseEight = Notes::earlyTextNoteClosers($this->w, $group, true);
         $rows = $bare->compare();
         $rows->repairBracketContent($group);
@@ -253,7 +251,7 @@ trait PassesStageB
         $moved = $this->movedNoteOpeners($bare, $group, $caseEight !== []);
         $this->placeBulkKinds($bare, $group, $moved, $caseEight);
 
-        return new StageBChoices($moved, $repairs, $reported, $kinds);
+        return new StageBChoices($moved, $repairs, $reported);
     }
 
     /**

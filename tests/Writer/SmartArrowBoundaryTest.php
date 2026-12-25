@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\TestCase;
 
 final class SmartArrowBoundaryTest extends TestCase
@@ -60,7 +61,7 @@ final class SmartArrowBoundaryTest extends TestCase
             $input = $prefix . '\\====>';
             self::assertSame($input . "\n", Carve::format($input));
             $written = Carve::writeWithDiagnostics(Carve::parse($input));
-            self::assertSame($input . "\n", $written->source);
+            WrittenAs::assert($input . "\n", $written->source);
             self::assertSame([], $written->codes());
         }
     }

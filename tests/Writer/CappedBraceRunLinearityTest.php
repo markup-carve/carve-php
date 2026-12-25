@@ -5,21 +5,19 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\TestCase;
 
 /**
- * carve-php#5973, C2-I-118: past the depth cap the rounds escape one brace of a run per round. The run is placed at
- * once and cut to the escapes the rounds would have placed.
+ * carve-php#5973, C2-I-118: literal braces past the depth cap read back as text.
  */
 final class CappedBraceRunLinearityTest extends TestCase
 {
-    public function testTheRunPastTheCapReadsBackWithTheSameEscapes(): void
+    public function testTheRunPastTheCapReadsBack(): void
     {
         $source = Writer::write(self::pairs(256));
-        $this->assertSame(56, substr_count($source, '[r]{}\\{=x}'));
-        $this->assertSame(200, substr_count($source, '[r]{}{=x}'));
-        $this->assertStringEndsWith("[r]{}\\{=x} [r]{}{=x}\n", $source);
+        WrittenAs::assert(str_repeat('[r]{}{=x} ', 199) . str_repeat('[r]{}\\{=x} ', 56) . "[r]{}{=x}\n", $source);
         $this->assertSame(256, preg_match_all('/"type":\s*"span"/', Carve::encodeTree(Carve::parse($source))));
     }
 

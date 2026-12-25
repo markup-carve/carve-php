@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use MarkupCarve\Carve\Writer\WriteResult;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -124,7 +125,8 @@ final class CaretLabels8554Test extends TestCase
     {
         $result = Carve::writeWithDiagnostics(Carve::parse($input));
 
-        self::assertSame([$source, $losses], [$result->source, self::losses($result)]);
+        WrittenAs::assert($source, $result->source);
+        self::assertSame($losses, self::losses($result));
     }
 
     public function testAnImportedLinkWithACaretAndABreakLeavesTheNoteEscaped(): void

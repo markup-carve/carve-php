@@ -37,13 +37,6 @@ final class Check
     public array $escapes = [];
 
     /**
-     * Literal hyphens between runs, for the kind rescue if the authored source cannot be reused.
-     *
-     * @var list<\MarkupCarve\Carve\Writer\Check\Escape>
-     */
-    public array $dashRepairs = [];
-
-    /**
      * @var list<\MarkupCarve\Carve\Writer\Check\Escape> Escapes of an earlier round that did not help and are taken back (C2-W-088).
      */
     public array $retracted = [];
@@ -278,22 +271,6 @@ final class Check
      * The Stage B parse already reads back as the group.
      */
     public bool $readsBack = false;
-
-    /**
-     * C2-W-088: a repeated round of the kind rescue, where rows one and five also reach placements the bare
-     * comparison does not.
-     */
-    public bool $rescueRound = false;
-
-    /**
-     * @var array<int, \MarkupCarve\Carve\Writer\Check\BraceStream> The streams of the row-one escapes, by the object id of the escape.
-     */
-    public array $braceStreams = [];
-
-    /**
-     * @var array<int, \MarkupCarve\Carve\Writer\Check\InlineList> The long lists a rescue round compared, by the id of their owner.
-     */
-    public array $longLists = [];
 
     /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape> Escapes C2-W-125 rows one and five place in the bare

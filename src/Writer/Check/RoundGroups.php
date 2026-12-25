@@ -55,7 +55,8 @@ final class RoundGroups
      */
     public function passed(WriterState $w, bool $lead): void
     {
-        if ($w->lintChecked && $w->lost === [] && $w->lossLog === [] && !$w->blankFirst && !$w->refused() && !$w->exhausted()) {
+        $clean = $w->lost === [] && $w->lossLog === [] && !$w->blankFirst && !$w->refused() && !$w->exhausted();
+        if ($clean && $w->lintChecked && !$w->plainKept) {
             $this->passed[$this->key(implode("\n", $w->lines), $lead)] = true;
         }
     }

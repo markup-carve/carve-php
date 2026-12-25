@@ -19,10 +19,8 @@ final class Passes
     use PassesStageB;
     use PassesJoinedSigns;
     use PassesPendingNotes;
-    use PassesStageBRescue;
-    use PassesStageBCapped;
-    use PassesStageBNest;
-    use PassesStageBWalk;
+    use PassesAttributeQuotes;
+    use PassesStageBFallback;
     use PassesStageBLosses;
     use PassesStageBNotes;
 

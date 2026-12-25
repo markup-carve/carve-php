@@ -543,7 +543,7 @@ trait CompareRules3
             return false;
         }
 
-        return $this->escapeStream(new BraceStream($owner, [$text], [self::CLOSING_MARKS[$owner->type] ?? '']));
+        return $this->escapeStream(new BraceStream([$text], [self::CLOSING_MARKS[$owner->type] ?? '']));
     }
 
     /**

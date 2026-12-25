@@ -197,7 +197,7 @@ trait CompareResume
     {
         $c = $this->c;
         $opener ??= $c;
-        if (!$c->stageB || $c->rescueRound || $owner->kind !== NodeType::Paragraph) {
+        if (!$c->stageB || $owner->kind !== NodeType::Paragraph) {
             return;
         }
         $line = self::lineNodes($nodes);

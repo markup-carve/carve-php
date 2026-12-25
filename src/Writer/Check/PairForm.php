@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Inline\Chars;
 
 /**
  * C2-W-069, C2-W-070: whether an emphasis or strong node is written braced whatever stands around it (carve-js
@@ -25,6 +26,15 @@ final class PairForm
      * @var array<string, string>
      */
     private const MARKS = Marks::BARE;
+
+    /**
+     * The kinds whose source ends without a closer of its own.
+     *
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const OPEN_ENDED = [
+        NodeType::Mention, NodeType::Tag, NodeType::Abbreviation, NodeType::SmallCaps, NodeType::InlineExtension,
+    ];
 
     /**
      * Whether `node` is braced for its content or its place, given the emphasis and strong nodes that hold it.
@@ -253,7 +263,10 @@ final class PairForm
             if ($next?->kind === NodeType::SmartPunctuation && str_ends_with($value, $mark)) {
                 return true;
             }
-            if ($this->openingTextMark($value, $mark) || $this->splitCloseMark($value, $mark, $children[$index + 1] ?? null)) {
+            if ($this->splitOpeningMark($children, $index, $mark) || $this->openingTextMark($value, $mark)) {
+                return true;
+            }
+            if ($this->splitCloseMark($value, $mark, $next)) {
                 return true;
             }
             for ($at = strpos($value, $mark . Marks::RBRACE, 1); $at !== false; $at = strpos($value, $mark . Marks::RBRACE, $at + 1)) {
@@ -266,6 +279,30 @@ final class PairForm
         }
 
         return false;
+    }
+
+    /**
+     * Whether the mark that starts the text at `index` can open behind the closer of the atom or span before it.
+     *
+     * @param array<int, \MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param int $index
+     * @param string $mark
+     */
+    private function splitOpeningMark(array $nodes, int $index, string $mark): bool
+    {
+        $value = $nodes[$index]->value ?? '';
+        $before = $nodes[$index - 1] ?? null;
+        if ($before === null || !str_starts_with($value, $mark) || in_array($before->kind, self::OPEN_ENDED, true)) {
+            return false;
+        }
+        $behind = $nodes[$index + 1] ?? null;
+        $next = $this->after($value . ($behind?->kind === NodeType::Text ? $behind->value ?? '' : ''), 1);
+        if ($next === '' || $next === $mark || $this->isBoundarySpace($next) || Chars::isGlue(Chars::at($next, 0))) {
+            return false;
+        }
+        $previous = $before->kind === NodeType::Text ? $this->before($before->value ?? '', strlen($before->value ?? '')) : Marks::RBRACE;
+
+        return $previous !== '' && $previous !== $mark && $previous !== Marks::LBRACE && !$this->isWordCharacter($previous);
     }
 
     private function openingTextMark(string $value, string $mark): bool

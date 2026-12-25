@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -98,7 +99,7 @@ final class AngleAndPairFormTest extends TestCase
 
         $source = Carve::write(Opts::doc($tree));
 
-        $this->assertSame("{*\\{*\\*a*}\n", $source);
+        WrittenAs::assert("{*\\{*\\*a*}\n", $source);
         $this->assertTrue(TreeEquality::equal($tree, (new ReadonlyInput())->tree(Carve::parse($source, null, false))));
     }
 }
