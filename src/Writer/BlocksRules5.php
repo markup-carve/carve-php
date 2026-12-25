@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
@@ -101,6 +102,7 @@ trait BlocksRules5
             $this->loseMergedAttrs($node, $first, $path);
         }
         $this->attributeLine($node, $path, $this->attributePrefix($path, $prefix));
+        $this->w->openingTerm = $this->openingTerm($entries, $path);
         $this->untrackedDepth++;
         try {
             // C2-B-067: entries opened behind a marker-line lead stand at that lead's column.
@@ -108,6 +110,27 @@ trait BlocksRules5
         } finally {
             $this->untrackedDepth--;
         }
+    }
+
+    /**
+     * C2-W-117: the path of the term that the list is written with first. Below another entry the attribute line of a
+     * term reads back as text or ends the list.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $entries
+     * @param string $path
+     */
+    private function openingTerm(array $entries, string $path): ?string
+    {
+        foreach ($entries as $at => $entry) {
+            if ($entry instanceof DefinitionDescription) {
+                return null;
+            }
+            if ($entry instanceof DefinitionTerm && !$this->onlyBlankText($this->w->read->leafChildren($entry))) {
+                return $path . '/children/' . $at;
+            }
+        }
+
+        return null;
     }
 
     /**

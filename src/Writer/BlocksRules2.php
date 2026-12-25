@@ -366,6 +366,10 @@ trait BlocksRules2
     private function followingAttributes(Node $node, string $path): string
     {
         $type = $this->w->read->kind($node);
+        if ($type === NodeType::DefinitionTerm) {
+            // C2-W-117: no attribute line stands between the entries of a description list.
+            return '';
+        }
         if ($type === NodeType::ListNode) {
             return $this->listAttributes($node, $this->lists()->markers($node, $path)[1]);
         }
