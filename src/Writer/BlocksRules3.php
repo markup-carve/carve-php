@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\ListItem;
@@ -142,7 +143,9 @@ trait BlocksRules3
             $this->loseLeadingBlank($children, $path, $this->w);
         }
         $lines = count($this->w->lines);
-        $this->attributeLine($node, $path, $prefix);
+        if (!$node instanceof DefinitionTerm || $this->w->openingTerm === $path) {
+            $this->attributeLine($node, $path, $prefix);
+        }
         if ($node instanceof Heading) {
             // C2-B-154: behind a lead wider than the body column, a continuation still stands past the marker.
             $indent = str_repeat(' ', $this->leadColumns($prefix)) . $indent;
