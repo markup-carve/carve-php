@@ -73,7 +73,7 @@ final class BlankLines
     {
         $depth = count($this->steps);
         foreach ($nodes as $i => $node) {
-            if ($node instanceof Node && !$this->isUnwritten($node, $this->w->read->childList($node))) {
+            if ($node instanceof Node && !$this->isLeftOut($node)) {
                 $this->steps[$depth] = (string)$i;
                 $this->inDescription = $first;
                 $first = false;
@@ -83,11 +83,14 @@ final class BlankLines
         unset($this->steps[$depth]);
     }
 
+    private function isLeftOut(Node $node): bool
+    {
+        return ($node instanceof Paragraph || $node instanceof Heading || $node instanceof DefinitionTerm)
+            && $this->isUnwritten($node, $this->w->read->childList($node));
+    }
+
     private function node(Node $node): void
     {
-        if ($this->holdNoContent($node, $this->w->read->childList($node))) {
-            return;
-        }
         $holder = $node instanceof Paragraph || $node instanceof Heading || $node instanceof Line || $node instanceof DefinitionTerm;
         if ($holder) {
             // C2-B-067: the marker of an entry stands on its line, also where it opens nothing.

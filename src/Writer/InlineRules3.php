@@ -188,7 +188,7 @@ trait InlineRules3
         return match (Kinds::of($nodes[$at + 1] ?? null)) {
             NodeType::SmallCaps => $after === 10 ? $this->beforeInnerBreak($nodes[$at], $c) : $after,
             NodeType::NonBreakingSpace => $this->beforeNoBreakSpace($nodes, $at + 1, $c, $after, $next),
-            NodeType::Text => in_array($after, [32, 9, 13], true) && !$c->inCell
+            NodeType::Text => !$c->inCell && in_array($after, [32, 9, 13], true)
                 ? $this->beforeBlanks($nodes, $at, $c, $after, $next) : $after,
             default => $after,
         };

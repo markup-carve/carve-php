@@ -353,12 +353,12 @@ final class LineEndBlanks
      */
     private function behindText(Node $text, string $value, string $behind): string
     {
-        if ($value === "\r" && $this->takesCr($behind) && !$this->read->hasAny($text, $this->keeping)) {
-            return self::CR;
-        }
-
         if ($this->isInCell) {
             return self::CONTENT;
+        }
+
+        if ($value === "\r" && $this->takesCr($behind) && !$this->read->hasAny($text, $this->keeping)) {
+            return self::CR;
         }
 
         // A line ending of its own has its CR already.
