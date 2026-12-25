@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Json\DeepJson;
 use function is_array;
 
 /**
@@ -15,20 +16,13 @@ use function is_array;
 final class AstJson
 {
     /**
-     * Snippet copies nest deeper than any source may, past the 512 levels PHP reads and writes by default.
-     *
-     * @var int
-     */
-    private const DEPTH = 100000;
-
-    /**
      * The tree without its positions or in an envelope, as the flags ask.
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      */
     public function edited(string $encoded, bool $positions, bool $envelope): string
     {
-        $tree = json_decode($encoded, true, self::DEPTH, JSON_THROW_ON_ERROR);
+        $tree = DeepJson::decode($encoded, true);
         if (!is_array($tree)) {
             throw new InputError('the AST is not a document', 'ast-json-invalid');
         }
@@ -43,7 +37,7 @@ final class AstJson
             $tree = $wrapped;
         }
 
-        return json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR, self::DEPTH);
+        return json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR, DeepJson::DEPTH);
     }
 
     /**

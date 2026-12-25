@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -360,7 +361,7 @@ trait WriteReferenceAndAttributeChecks
         $probeLayout = $this->withoutRawRefs($removed === [] ? $layout : LineEndBlanks::remapLayout($layout, $removed));
         $moved = $this->probeBlocks($probe, $probeLayout, $paths);
         // A mark that no text of the probe holds, so only the inserted one is found.
-        $held = (string)json_encode($probe, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        $held = (string)json_encode($probe, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE, DeepJson::DEPTH);
         $base = 'qzx';
         while (str_contains($held, $base)) {
             $base .= 'q';

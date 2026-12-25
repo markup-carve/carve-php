@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use WeakMap;
 
@@ -242,7 +243,7 @@ final class DiffNodeKeys
         }
         if ($value instanceof JsonValue) {
             // The tree JSON reads a payload as arrays, so an empty object is an empty list there.
-            return 'J' . $this->label((string)json_encode(json_decode($value->json, true, 4096, JSON_THROW_ON_ERROR)));
+            return 'J' . $this->label((string)json_encode(DeepJson::decode($value->json, true), 0, DeepJson::DEPTH));
         }
         if ($value instanceof Attributes) {
             return $this->attributes($value, $deep);

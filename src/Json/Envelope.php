@@ -26,6 +26,8 @@ final readonly class Envelope
             $envelope['extensions'] = $document['extensions'];
         }
 
-        return json_encode($envelope, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
+
+        return json_encode($envelope, $flags, DeepJson::DEPTH) ?: '{}';
     }
 }

@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
 use MarkupCarve\Carve\Writer\Check\AuthoredSlots;
@@ -382,7 +383,7 @@ final class State
             return;
         }
         if ($this->repairLimit === null) {
-            $encoded = json_encode($this->repairScope, JSON_INVALID_UTF8_SUBSTITUTE);
+            $encoded = json_encode($this->repairScope, JSON_INVALID_UTF8_SUBSTITUTE, DeepJson::DEPTH);
             $allowance = $encoded === false ? 0 : strlen($encoded) * 4;
             $this->repairLimit = max(self::REPAIR_FLOOR, self::REPAIR_FACTOR * $allowance);
         }

@@ -101,7 +101,7 @@ trait TypedTreeConversion
      */
     public static function json(TypedNode $root): string
     {
-        return json_encode((new self())->encodeNode($root), self::JSON_FLAGS);
+        return json_encode((new self())->encodeNode($root), self::JSON_FLAGS, DeepJson::DEPTH);
     }
 
     private function encodeNode(TypedNode $node): stdClass
@@ -141,7 +141,7 @@ trait TypedTreeConversion
             return $this->encodeNode($value);
         }
         if ($value instanceof JsonValue) {
-            return json_decode($value->json, false, 4096, JSON_THROW_ON_ERROR);
+            return DeepJson::decode($value->json);
         }
         if ($value instanceof BackedEnum) {
             return $value->value;
@@ -262,7 +262,7 @@ trait TypedTreeConversion
             $canonical = (new CanonicalNul())->replaced($canonical);
         }
 
-        return json_encode(json_decode($canonical, false, 4096, JSON_THROW_ON_ERROR), self::JSON_FLAGS);
+        return json_encode(DeepJson::decode($canonical), self::JSON_FLAGS, DeepJson::DEPTH);
     }
 
     /**

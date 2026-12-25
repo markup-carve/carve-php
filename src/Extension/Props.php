@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Resolve\PlainText;
 use stdClass;
 use function is_array;
@@ -24,7 +25,7 @@ final readonly class Props
 
     public function __construct(?JsonValue $props)
     {
-        $decoded = $props === null ? null : json_decode($props->json, false, 512, JSON_THROW_ON_ERROR);
+        $decoded = $props === null ? null : DeepJson::decode($props->json);
         $this->members = $decoded instanceof stdClass ? get_object_vars($decoded) : [];
     }
 

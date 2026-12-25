@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Json\DeepJson;
+
 /**
  * Decides which imports the writer reads back.
  *
@@ -124,6 +126,6 @@ final class ReadBack
             return false;
         }
 
-        return preg_match('/\\\\["\\\\]|"(?:tooltip|keyValues)":/', (string)json_encode($title)) === 1;
+        return preg_match('/\\\\["\\\\]|"(?:tooltip|keyValues)":/', (string)json_encode($title, 0, DeepJson::DEPTH)) === 1;
     }
 }

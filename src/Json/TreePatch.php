@@ -100,7 +100,7 @@ final class TreePatch
             $root = self::operation($root, $operation, '/' . $index);
         }
         try {
-            return $read((string)json_encode($root, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            return $read((string)json_encode($root, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, DeepJson::DEPTH));
         } catch (CarveTreeError $e) {
             throw new CarvePatchError($e->path, PatchErrorReason::ResultInvalid, 'the result is no tree: ' . $e->getMessage());
         }
@@ -432,7 +432,7 @@ final class TreePatch
      */
     private static function transfer(mixed $root, PatchOp $op, array $from, array $path, string $at): mixed
     {
-        $moved = (new JsonValue())->decode((string)json_encode(self::walk($root, $from, $at . '/from')));
+        $moved = (new JsonValue())->decode((string)json_encode(self::walk($root, $from, $at . '/from'), 0, DeepJson::DEPTH));
         if ($op === PatchOp::Move) {
             // RFC 6902, section 4.4: a move to its own location changes nothing.
             if ($path === $from) {

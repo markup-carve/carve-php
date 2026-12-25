@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
@@ -117,7 +118,7 @@ final class SourcePatcher
      */
     private function encoded(Document $tree): array
     {
-        $decoded = json_decode(Carve::encodeTree($tree), true, 100000, JSON_THROW_ON_ERROR);
+        $decoded = DeepJson::decode(Carve::encodeTree($tree), true);
 
         return $this->json->isJson($decoded) && is_array($decoded) ? $decoded : [];
     }

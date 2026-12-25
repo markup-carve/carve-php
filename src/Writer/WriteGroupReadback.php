@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
@@ -298,7 +299,7 @@ trait WriteGroupReadback
     {
         $children = $this->nodeRead->childList($tree);
         $map = [$child => 0];
-        if (str_contains(json_encode($children[$child] ?? null) ?: '', '"key"')) {
+        if (str_contains(json_encode($children[$child] ?? null, 0, DeepJson::DEPTH) ?: '', '"key"')) {
             foreach ($children as $i => $node) {
                 if ($this->nodeRead->is($node, NodeType::LinkReferenceDefinition) && $i !== $child) {
                     $map[$i] = count($map);
