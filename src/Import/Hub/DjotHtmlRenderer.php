@@ -274,7 +274,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
         if ($reference !== null) {
             [$key, $collapsed] = $reference;
             if ($this->shadowed?->shadows($key) === true) {
-                return '[' . $this->renderChildren($node) . $this->escape(DjotShadowedReferences::suffix($node));
+                return '[' . $this->renderChildren($node) . $this->escape($this->parser->referenceSource($node));
             }
             if ($collapsed ? ReferenceKeys::holdsComment($key) : ReferenceKeys::unspellable($key)) {
                 return '[' . $this->renderChildren($node)
