@@ -50,7 +50,7 @@ final class SurvivingNodes
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, \MarkupCarve\Carve\Ast\Node> $nodes
-     * @param bool $asRead Whether a CR LF in the tree counts as the line feed that it reads back as (C2-B-010).
+     * @param bool $asRead Whether a CR LF and U+0000 in the tree count as what they read back as (C2-B-010, C2-B-218).
      *
      * @return array<string, \MarkupCarve\Carve\Ast\Node>
      */
@@ -109,7 +109,9 @@ final class SurvivingNodes
     {
         $value = $this->read->string($node, 'value');
         if ($value !== null) {
-            return str_contains($value, "\r\n") ? $this->read->withValue($node, str_replace("\r\n", "\n", $value)) : $node;
+            $read = str_replace(["\r\n", "\0"], ["\n", "\u{FFFD}"], $value);
+
+            return $read === $value ? $node : $this->read->withValue($node, $read);
         }
         $children = $this->read->childList($node);
         $changed = array_map($this->asRead(...), $children);

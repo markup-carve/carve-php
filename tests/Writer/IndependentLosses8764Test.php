@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Node\ThematicBreak;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\NodeRead;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -83,6 +84,19 @@ final class IndependentLosses8764Test extends TestCase
         self::assertContains('structure-unspellable /children/0/children/0/children/0', $found);
         self::assertContains('structure-unspellable /children/0/children/1', $found);
         self::assertContains('structure-unspellable /children/0/children/2', $found);
+    }
+
+    public function testBreakThatACodeSpanTakesInKeepsItsReport(): void
+    {
+        $inner = new BlockQuote([$this->code("a\n\n```\n\nb"), new ThematicBreak()]);
+        $found = $this->losses(new Document([new BlockQuote([$this->code(), $inner])]));
+        self::assertContains('structure-unspellable /children/0/children/1/children/1', $found);
+    }
+
+    public function testCodeSpanWithTheWordOfTheSecondWriteIsNoLoss(): void
+    {
+        $inner = new BlockQuote([$this->code(), $this->code('x')]);
+        self::assertCount(2, $this->losses(new Document([new BlockQuote([$this->code(), $inner])])));
     }
 
     public function testBlockIsNotTakenForOneWithAnotherTarget(): void

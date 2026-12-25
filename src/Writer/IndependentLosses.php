@@ -81,7 +81,7 @@ final class IndependentLosses
             }
         }
         $surviving = new SurvivingNodes($this->read, static fn (): Node => $parse($written->source));
-        $gone = $surviving->missing($spelled, array_diff_key($blocks, $above), true);
+        $gone = $surviving->missing($tree, array_diff_key($blocks, $above), true);
         $kept = array_filter($written->diagnostics, static function (Diagnostic $entry) use ($follows, $above, $blocks, $gone): bool {
             $path = (string)$entry->path;
 
@@ -170,17 +170,18 @@ final class IndependentLosses
     }
 
     /**
-     * The blocks from `$node` down that hold no other block that is compared.
+     * The blocks from `$node` down that hold no other block.
      *
      * @return array<string, \MarkupCarve\Carve\Ast\Node> By path.
      */
     private function blocks(Node $node, string $path): array
     {
-        if (SurvivingNodes::isBlock($node)) {
+        $children = $this->read->childList($node);
+        if ($children === [] || SurvivingNodes::isBlock($node)) {
             return [$path => $node];
         }
         $blocks = [];
-        foreach ($this->read->childList($node) as $at => $child) {
+        foreach ($children as $at => $child) {
             $blocks += $this->blocks($child, $path . '/children/' . $at);
         }
 
