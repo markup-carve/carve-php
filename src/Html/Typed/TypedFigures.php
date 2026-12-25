@@ -193,22 +193,8 @@ final class TypedFigures
     public function figureGroup(FigureGroup $node, int $depth): string
     {
         $children = [];
-        $extensions = $this->r->extensions();
         foreach ($node->children as $child) {
-            $fence = $child instanceof BlockExtension ? $extensions->view->captionedFence($child) : null;
-            $html = match (true) {
-                ($child instanceof Paragraph || $child instanceof CodeBlock || $child instanceof BlockQuote) && $child->caption !== null
-                    => $this->captioned($child, $depth + 1, true),
-                $child instanceof Table => $this->r->container(
-                    '<figure' . $this->aw->build([], null, null, null, ['carve-figure-panel'], sourceLine: $this->r->line($child->pos))
-                        . '>',
-                    '</figure>',
-                    [$this->r->table($child, $depth + 2)],
-                    $depth + 1,
-                ),
-                $fence !== null => $extensions->panel($child, $fence, $depth + 1, $node),
-                default => $this->r->block($child, $depth + 1),
-            };
+            $html = $this->panel($child, $node, $depth);
             if ($html !== null) {
                 $children[] = $html;
             }
@@ -222,6 +208,46 @@ final class TypedFigures
         $open = '<figure' . $built . '>';
 
         return $this->r->container($open, '</figure>', $children, $depth);
+    }
+
+    /**
+     * C2-H-205: a loss of the attributes of a panel names the panel, not its group.
+     */
+    private function panel(BlockContent $child, FigureGroup $group, int $depth): ?string
+    {
+        $log = $this->inline->log;
+        if (!$log->tracking || !$child instanceof Node) {
+            return $this->panelHtml($child, $group, $depth);
+        }
+        $previous = $log->currentTyped;
+        $from = count($log->losses);
+        $log->currentTyped = $child;
+        $html = $this->panelHtml($child, $group, $depth);
+        $log->currentTyped = $previous;
+        if (count($log->losses) > $from + 1) {
+            $log->attributesFirst($child, $from);
+        }
+
+        return $html;
+    }
+
+    private function panelHtml(BlockContent $child, FigureGroup $group, int $depth): ?string
+    {
+        $extensions = $this->r->extensions();
+        $fence = $child instanceof BlockExtension ? $extensions->view->captionedFence($child) : null;
+
+        return match (true) {
+            ($child instanceof Paragraph || $child instanceof CodeBlock || $child instanceof BlockQuote) && $child->caption !== null
+                => $this->captioned($child, $depth + 1, true),
+            $child instanceof Table => $this->r->container(
+                '<figure' . $this->aw->build([], null, null, null, ['carve-figure-panel'], sourceLine: $this->r->line($child->pos)) . '>',
+                '</figure>',
+                [$this->r->table($child, $depth + 2)],
+                $depth + 1,
+            ),
+            $child instanceof BlockExtension && $fence !== null => $extensions->panel($child, $fence, $depth + 1, $group),
+            default => $this->r->block($child, $depth + 1),
+        };
     }
 
     /**

@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Snippet\Placement;
 use MarkupCarve\Carve\Writer\IncludeDirective;
 use Throwable;
 
@@ -166,6 +167,8 @@ trait ContainerHtml
     {
         $children = [];
         foreach ($node->children ?? [] as $child) {
+            // The fallback of an extension panel is reported at the group.
+            $this->log->currentNode = ClaimedFence::captioned($child) === null ? $child : $node;
             $html = match ($child->type) {
                 'paragraph', 'code_block', 'block_quote' => self::hasFigureCaption($child) && $this->allowed($child, $depth + 1)
                     ? $this->captionedBlock($child, $depth + 1, true)
@@ -188,6 +191,7 @@ trait ContainerHtml
                 $children[] = $html;
             }
         }
+        $this->log->currentNode = $node;
         $caption = $node->caption();
         if ($caption instanceof Node) {
             $children[] = $this->caption('figcaption', $caption, $depth + 1);
@@ -387,6 +391,7 @@ trait ContainerHtml
         }
         $inner = clone $node;
         $figure = clone $node;
+        $figure->layout[Placement::STANDS_FOR] ??= $node;
         $attrs = $node->attrs();
         if ($attrs instanceof Attrs) {
             [$outer, $kept] = LineOptions::split($attrs, LineOptions::RENDERER_KEYS);
@@ -408,6 +413,7 @@ trait ContainerHtml
         if ($html === null) {
             $core = clone $fence;
             $core->f['attrs'] = $attrs;
+            $core->layout[Placement::STANDS_FOR] ??= $node;
             $core->start = $node->start;
             $core->end = $node->end;
             foreach (['lang', 'dir'] as $key) {
