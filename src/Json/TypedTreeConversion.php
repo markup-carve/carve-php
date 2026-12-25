@@ -63,22 +63,6 @@ trait TypedTreeConversion
     }
 
     /**
-     * The readonly form of an engine tree without positions, built child first: each engine child is released once
-     * its readonly node exists, so a large tree is never held twice in full. The engine tree loses its children.
-     *
-     * @throws \MarkupCarve\Carve\Json\CarveTreeError
-     */
-    public static function consumeInternal(Node $root): Document
-    {
-        $node = (new self())->engineNode($root);
-        if (!$node instanceof Document) {
-            throw new CarveTreeError('', TreeErrorReason::NotATree, 'tree root is not a document');
-        }
-
-        return $node;
-    }
-
-    /**
      * The readonly node of one node in the engine encoder's array form.
      *
      * @param array<string, mixed> $encoded

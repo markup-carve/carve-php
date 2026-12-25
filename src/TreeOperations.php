@@ -29,7 +29,6 @@ use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
-use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Output\CarveWriter;
@@ -242,7 +241,7 @@ trait TreeOperations
 
         return TreePatch::apply(
             is_string($tree) ? $tree : self::encodeTree($tree),
-            (new PatchEntryReader())->operations((new JsonValue())->isJson($entries) ? $entries : null),
+            (new PatchEntryReader())->operations($entries),
             $fingerprint,
             static fn (string $json): Node => TreeReader::read($json, $reader),
         );

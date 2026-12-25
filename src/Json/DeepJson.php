@@ -16,6 +16,8 @@ use function strlen;
  * JSON of whole trees. PHP reads and writes 512 levels by default, and `json_decode()` stops at about 1,660 nested
  * nodes whatever depth it is given ("Syntax error"), while an include chain or snippet copies nest deeper.
  *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
+ *
  * @internal
  */
 final class DeepJson
@@ -48,11 +50,19 @@ final class DeepJson
      * `json_decode()` for a text that can hold a tree.
      *
      * @throws \JsonException
+     *
+     * @return \stdClass|array<array-key, Json>|string|float|int|bool|null
      */
-    public static function decode(string $json, bool $associative = false, int $depth = self::DEPTH): mixed
-    {
+    public static function decode(
+        string $json,
+        bool $associative = false,
+        int $depth = self::DEPTH,
+    ): stdClass|array|string|float|int|bool|null {
         try {
-            return json_decode($json, $associative, max(1, $depth), JSON_THROW_ON_ERROR);
+            /** @var Json $value */
+            $value = json_decode($json, $associative, max(1, $depth), JSON_THROW_ON_ERROR);
+
+            return $value;
         } catch (JsonException $e) {
             if ($e->getCode() !== JSON_ERROR_SYNTAX || strlen($json) <= 2 * self::PIECE) {
                 throw $e;
@@ -65,7 +75,7 @@ final class DeepJson
     /**
      * The values read so far of the containers nested deeper than one piece, by the string that stands for each.
      *
-     * @var array<string, mixed>
+     * @var array<string, \stdClass|array<array-key, Json>>
      */
     private array $values = [];
 
@@ -84,12 +94,12 @@ final class DeepJson
      * each deep member, which then takes its value.
      *
      * @throws \JsonException
+     *
+     * @return \stdClass|array<array-key, Json>|string|float|int|bool|null
      */
-    private function pieces(JsonException $refusal): mixed
+    private function pieces(JsonException $refusal): stdClass|array|string|float|int|bool|null
     {
-        // Of the text and each open container: its start, the offset its rest is taken from, its text up to there with the
-        // strings put in, and the levels below it.
-        $open = [[0, 0, '', 0]];
+        $open = [new DeepJsonContainer(0)];
         $length = strlen($this->json);
         for ($at = strcspn($this->json, '"[]{}'); $at < $length; $at += strcspn($this->json, '"[]{}', $at)) {
             $char = $this->json[$at];
@@ -99,7 +109,7 @@ final class DeepJson
                 continue;
             }
             if ($char === '[' || $char === '{') {
-                $open[] = [$at, $at, '', 1];
+                $open[] = new DeepJsonContainer($at, 1);
                 if (count($open) - 1 > $this->depth) {
                     throw new JsonException('Maximum stack depth exceeded', JSON_ERROR_DEPTH);
                 }
@@ -108,23 +118,24 @@ final class DeepJson
                 continue;
             }
             $at++;
-            [$start, $from, $text, $levels] = array_pop($open);
-            $parent = array_key_last($open) ?? throw $refusal;
-            if ($levels > self::PIECE) {
+            $closed = array_pop($open);
+            $parent = $open[count($open) - 1] ?? throw $refusal;
+            if ($closed->levels > self::PIECE) {
                 if (($this->json[$at + strspn($this->json, " \t\r\n", $at)] ?? '') === ':') {
                     // The string would stand as a key.
                     throw $refusal;
                 }
-                $held = $this->held($text . substr($this->json, $from, $at - $from));
-                $open[$parent][2] .= substr($this->json, $open[$parent][1], $start - $open[$parent][1]) . '"' . $held . '"';
-                $open[$parent][1] = $at;
+                $held = $this->held($closed->text . substr($this->json, $closed->from, $at - $closed->from));
+                $parent->text .= substr($this->json, $parent->from, $closed->start - $parent->from) . '"' . $held . '"';
+                $parent->from = $at;
             }
-            $open[$parent][3] = max($open[$parent][3], $levels + 1);
+            $parent->levels = max($parent->levels, $closed->levels + 1);
         }
         if (count($open) !== 1 || $this->values === []) {
             throw $refusal;
         }
-        $root = json_decode($open[0][2] . substr($this->json, $open[0][1]), $this->associative, self::DEPTH, JSON_THROW_ON_ERROR);
+        /** @var Json $root */
+        $root = json_decode($open[0]->text . substr($this->json, $open[0]->from), $this->associative, self::DEPTH, JSON_THROW_ON_ERROR);
 
         return is_string($root) ? $this->values[$root] ?? $root : $root;
     }
@@ -144,8 +155,10 @@ final class DeepJson
      */
     private function held(string $json): string
     {
+        /** @var \stdClass|array<array-key, Json> $value A container. */
         $value = json_decode($json, $this->associative, self::DEPTH, JSON_THROW_ON_ERROR);
-        $members = $value instanceof stdClass ? get_object_vars($value) : (array)$value;
+        /** @var array<array-key, Json> $members */
+        $members = $value instanceof stdClass ? get_object_vars($value) : $value;
         foreach ($members as $key => $member) {
             if (!is_string($member) || !isset($this->values[$member])) {
                 continue;

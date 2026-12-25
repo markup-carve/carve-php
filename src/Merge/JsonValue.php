@@ -81,9 +81,7 @@ final class JsonValue
      */
     public function decode(string $json): stdClass|array|string|float|int|bool|null
     {
-        $value = DeepJson::decode($json);
-
-        return $this->isJson($value) ? $value : null;
+        return DeepJson::decode($json);
     }
 
     /**

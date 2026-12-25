@@ -17,7 +17,6 @@ use MarkupCarve\Carve\Layout\LayoutErrorReason;
 use MarkupCarve\Carve\Layout\SidecarReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\LayoutResult;
-use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use MarkupCarve\Carve\Writer\Writer;
@@ -34,7 +33,6 @@ final class SourcePatcher
         private readonly Utf8Units $units = new Utf8Units(),
         private readonly TreeIdentity $identity = new TreeIdentity(),
         private readonly PatchApplier $applier = new PatchApplier(),
-        private readonly JsonValue $json = new JsonValue(),
     ) {
     }
 
@@ -120,7 +118,7 @@ final class SourcePatcher
     {
         $decoded = DeepJson::decode(Carve::encodeTree($tree), true);
 
-        return $this->json->isJson($decoded) && is_array($decoded) ? $decoded : [];
+        return is_array($decoded) ? $decoded : [];
     }
 
     /**
