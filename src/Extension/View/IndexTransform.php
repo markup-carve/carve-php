@@ -90,12 +90,14 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
         }
         $budget = new IndexBudget(max(self::BUDGET_BYTES, self::BUDGET_FACTOR * ($view->srcByteLength ?? 0)));
         $files = new TypedFileScopes($view);
+        $headings = new IndexHeadings($view, $typography->plain(), $this->options);
         $claimed = false;
-        $claim = function (Node $node) use ($entries, $files, $budget, $typography, &$claimed): Node|false|null {
+        $claim = function (Node $node) use ($entries, $files, $headings, $budget, $typography, &$claimed): Node|false|null {
             if (!$node instanceof Directive || $node->kind !== DirectiveKind::Index) {
                 return null;
             }
-            $list = $budget->spent() ? null : $this->indexList($entries, $files->of($node)->referenceScope(), $budget, $typography);
+            $list = $budget->spent()
+                ? null : $this->indexList($entries, $files->of($node)->referenceScope(), $headings, $budget, $typography);
             if ($list === null) {
                 return false;
             }
@@ -144,12 +146,17 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
         return $this->apparatus->withoutIds($this->apparatus->coreInlines($term), InlineContent::class);
     }
 
-    private function indexList(IndexEntries $entries, TypedViewScope $file, IndexBudget $budget, ViewTypography $typography): ?ListNode
-    {
+    private function indexList(
+        IndexEntries $entries,
+        TypedViewScope $file,
+        IndexHeadings $headings,
+        IndexBudget $budget,
+        ViewTypography $typography,
+    ): ?ListNode {
         $plain = $typography->plain();
         $items = [];
         foreach ($entries->sorted() as $entry) {
-            if (!$budget->spend(strlen($plain->of($entry->display)) + $entry->bytes($file, $this->options) + 10)) {
+            if (!$budget->spend(strlen($plain->of($entry->display)) + $entry->bytes($file, $headings, $this->options) + 10)) {
                 break;
             }
             $items[] = new ListItem([new Paragraph($this->line($entry, $budget, $typography->written()))]);
