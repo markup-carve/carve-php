@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WrittenSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -78,7 +79,20 @@ final class ImportFixturesTest extends TestCase
      *
      * @var array<string, array<string, mixed>>
      */
-    public const CORRECTED = [];
+    public const CORRECTED = [
+        // C2-W-088 with the plain fallback (markup-carve/carve#8761).
+        'ticket-carve-rs-5414' => [
+            'tree' => [
+                'type' => 'document',
+                'astVersion' => '3.0',
+                'children' => [
+                    ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => '[text][[l](u) m] z']]],
+                ],
+            ],
+            'carve' => "\\[text\\]\\[\\[l\\]\\(u\\) m\\] z\n",
+            'losses' => [],
+        ],
+    ];
 
     /**
      * @return array<string, array{0: array<string, JsonValue>, 1: string}>
@@ -187,7 +201,9 @@ final class ImportFixturesTest extends TestCase
                 $out[] = 'tree differs: got ' . json_encode($tree);
             }
         }
-        if (isset($expected['carve']) && $expected['carve'] !== $result->source) {
+        // C2-W-166: other backslashes conform only where the call reported exactly the stated losses.
+        $sameLosses = $this->lossMismatches(['lossesComplete' => true] + $expected, $result->diagnostics) === [];
+        if (isset($expected['carve']) && !WrittenSource::ofEngine()->conforms($expected['carve'], $result->source, $sameLosses)) {
             $out[] = 'carve differs: got ' . json_encode($result->source);
         }
 

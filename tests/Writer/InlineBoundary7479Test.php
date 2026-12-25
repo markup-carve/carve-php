@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\TestCase;
 
 final class InlineBoundary7479Test extends TestCase
@@ -52,7 +53,7 @@ final class InlineBoundary7479Test extends TestCase
     private function assertCanonical(string $line): void
     {
         $source = $line . "\n";
-        self::assertSame($source, Carve::write(Carve::parse($source)));
+        WrittenAs::assert($source, Carve::write(Carve::parse($source)));
         self::assertSame($source, Carve::format($source));
     }
 }

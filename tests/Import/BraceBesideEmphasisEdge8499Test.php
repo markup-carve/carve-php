@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -18,7 +19,7 @@ final class BraceBesideEmphasisEdge8499Test extends TestCase
     {
         $strong = strtr($html, ['em>' => 'strong>', '{/' => '{*', '}/' => '}*', '</em>/' => '</strong>*']);
         foreach ([[$html, $expected], [$strong, str_replace('/', '*', $expected)]] as [$input, $source]) {
-            self::assertSame($source, rtrim(Carve::importDocument($input)->source, "\n"), $input);
+            WrittenAs::assert($source, rtrim(Carve::importDocument($input)->source, "\n"), $input);
             self::assertSame($source . "\n", Carve::format($source), $input);
             self::assertSame($input, rtrim(Carve::render($source), "\n"), $input);
         }
@@ -33,7 +34,8 @@ final class BraceBesideEmphasisEdge8499Test extends TestCase
             'row 2, text behind' => ['<p><em>{/ x</em>}</p>', '{/\\{/ x/}}'],
             'row 3, word character behind' => ['<p><em>{/</em>x</p>', '{/\\{//}x'],
             'row 4, two openers' => ['<p><em>{/{/</em>/}</p>', '{/\\{/\\{//}/}'],
-            'row 5, closer text behind' => ['<p><em>{/{/</em>}/ A</p>', '{/\\{/\\{//}}/ A'],
+            // The plain fallback escapes the marks here instead of bracing the pair (markup-carve/carve#8757).
+            'row 5, closer text behind' => ['<p><em>{/{/</em>}/ A</p>', '/\\{\\/\\{\\//\\}\\/ A'],
             'row 6, bare pair' => ['<p><em>{/</em>} c</p>', '/\\{\\//} c'],
         ];
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -51,6 +52,6 @@ final class TableCellTickReadBackTest extends TestCase
         $result = Carve::formatWithDiagnostics($input);
         $this->assertSame($input, $result->source);
         $this->assertSame([], $result->diagnostics);
-        $this->assertSame($written ?? $input, Carve::write(Carve::parse($input)));
+        WrittenAs::assert($written ?? $input, Carve::write(Carve::parse($input)));
     }
 }

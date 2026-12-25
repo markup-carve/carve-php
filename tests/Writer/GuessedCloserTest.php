@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 use MarkupCarve\Carve\Writer\WriteSession;
 use PHPUnit\Framework\TestCase;
@@ -19,7 +20,7 @@ final class GuessedCloserTest extends TestCase
     {
         $html = '<p>' . str_repeat('<b>y *}</b> ', 6) . '<sub>y *}</sub> <b>y *}</b></p>';
 
-        self::assertSame(
+        WrittenAs::assert(
             str_repeat('{*y \*}*} ', 6) . "{,y *},} {*y \\*}*}\n",
             Carve::importDocument($html, ...Opts::import(['from' => 'html']))->source,
         );
@@ -34,7 +35,7 @@ final class GuessedCloserTest extends TestCase
         $html = strtr($items, ['b' => '<b>*}</b>', 'z' => '<b>*} z</b>', 'i' => '<i>*}</i>', '-' => ' é ']);
         $source = strtr(rtrim($items), ['b' => '{*\\*}*}', 'z' => '{*\\*} z*}', 'i' => '/*}/', '-' => ' é ']);
 
-        self::assertSame($source . "\n", Carve::importDocument("<p>{$html}</p>", ...Opts::import(['from' => 'html']))->source);
+        WrittenAs::assert($source . "\n", Carve::importDocument("<p>{$html}</p>", ...Opts::import(['from' => 'html']))->source);
     }
 
     /**
@@ -57,6 +58,6 @@ final class GuessedCloserTest extends TestCase
         $session = new WriteSession(new TextWriteContext());
         $session->writeWithDiagnostics(Carve::importDocument($html, ...Opts::import(['from' => 'html']))->tree, readsSupplied: false);
 
-        return $session->compare->positionedReads - $session->compare->windowReads;
+        return $session->compare->positionedReads;
     }
 }

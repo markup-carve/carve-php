@@ -23,7 +23,7 @@ final class EscapeChainProgressionTest extends TestCase
             );
             self::assertSame([], $result->diagnostics);
             $written = explode("\n", $result->source);
-            self::assertSame(array_fill(0, $lines - 1, '\[a /\[a]\[]/\[x]: \/u'), array_slice($written, 1, $lines - 1));
+            self::assertSame(array_fill(0, $lines - 1, '\[a /\[a\]\[\]/\[x\]\: \/u'), array_slice($written, 1, $lines - 1));
         }
     }
 }

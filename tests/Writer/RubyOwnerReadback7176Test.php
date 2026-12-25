@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -219,8 +220,8 @@ final class RubyOwnerReadback7176Test extends TestCase
         );
 
         // C2-W-069 Stage B: the emphasis before `(])` takes its braced form, in the ruby (carve#8612) as in text.
-        $this->assertSame("[x{/a[b/}(])\\]](/u)x]\n", Carve::writeWithDiagnostics(Opts::doc($withRuby))->source);
-        $this->assertSame("[x{/a[b/}(])\\]](/u)x]\n", Carve::writeWithDiagnostics(Opts::doc($asText))->source);
+        WrittenAs::assert("[x{/a[b/}(])\\]](/u)x]\n", Carve::writeWithDiagnostics(Opts::doc($withRuby))->source);
+        WrittenAs::assert("[x{/a[b/}(])\\]](/u)x]\n", Carve::writeWithDiagnostics(Opts::doc($asText))->source);
     }
 
     public function testEscapesATextOutsideARubyAsBeforeAfterItStoodInARubyOfAnEarlierWrite(): void

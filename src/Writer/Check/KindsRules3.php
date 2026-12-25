@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
- * The kinds of the Stage B kind rescue (C2-W-088), a port of carve-js write-kinds.ts `constructKinds`,
+ * The kinds a failed Stage B parse reports (C2-W-088), a port of carve-js write-kinds.ts `constructKinds`,
  * `escapeReportedKinds` and `dropTextBraceRepairs`.
  *
  * @phpstan-import-type BraceContext from \MarkupCarve\Carve\Writer\Check\Kinds
@@ -17,8 +17,8 @@ use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 trait KindsRules3
 {
     /**
-     * The kinds of the constructs the check reports, for the kind rescue. A braced comment takes its mark from the parse
-     * that reported it, so this runs while that parse is the writer's current one. The rescue gives no line kind.
+     * The kinds of the constructs the check reports. A braced comment takes its mark from the parse
+     * that reported it, so this runs while that parse is the writer's current one.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      *
@@ -52,7 +52,7 @@ trait KindsRules3
     }
 
     /**
-     * C2-W-088, kind rescue: escapes every potential opener of each of the kinds, once per block and kind.
+     * C2-W-088: escapes every potential opener of each of the kinds, once per block and kind.
      *
      * @param list<list<\MarkupCarve\Carve\Writer\Check\ReportedKind>> $reported
      */

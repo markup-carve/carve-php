@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Test\Support\Linearity;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -20,14 +21,14 @@ final class NestedLiteralLinkRuns8035Test extends TestCase
     {
         $source = str_repeat('[', 100) . str_repeat('\\[', 150) . 'a' . str_repeat('\\](u)', 150) . str_repeat('](u)', 100) . "\n";
 
-        $this->assertSame($source, Carve::write(Carve::parse($source)));
+        WrittenAs::assert($source, Carve::write(Carve::parse($source)));
     }
 
     public function testDjotImportEscapesEveryLiteralBracket(): void
     {
         $result = Carve::importDocument(self::djot(400), ...Opts::import(['from' => 'djot']));
 
-        $this->assertSame(
+        WrittenAs::assert(
             str_repeat('\\[', 400) . 'a' . str_repeat('](u)', 400) . "\n",
             $result->source,
         );

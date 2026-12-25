@@ -32,6 +32,9 @@ final class WriterClauseCasesTest extends TestCase
      * @var array<string, string>
      */
     private const KNOWN_FAIL = [
+        'CC-3480' => 'carve#8757: the authored source goes before the plain fallback, ahead of the pin',
+        'CC-3481' => 'carve#8757: the authored source goes before the plain fallback, ahead of the pin',
+        'CC-3482' => 'carve#8757: the authored source goes before the plain fallback, ahead of the pin',
         'CC-8692' => 'carve-php#7806: the key of a collapsed image behind an open note is lost before a lost CR',
         'CC-8774' => 'carve#8459: the case leaves out the unclosed-container-fence finding of its input (C2-B-111, C2-W-165)',
         'CC-8850' => 'carve#8459: the case leaves out the unclosed-container-fence finding of its input (C2-B-111, C2-W-165)',

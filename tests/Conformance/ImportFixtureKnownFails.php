@@ -23,9 +23,7 @@ final class ImportFixtureKnownFails
         'bbcode' => [],
         'djot' => [],
         'gfm' => [],
-        'commonmark' => [
-            'ticket-carve-rs-5381' => true,
-        ],
+        'commonmark' => [],
     ];
 
     /**

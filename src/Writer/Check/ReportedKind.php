@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 /**
- * One opener kind a parse reported in a leaf block (C2-W-088), as the kind rescue escapes it (carve-js `ReportedKinds`).
+ * One opener kind a parse reported in a leaf block (C2-W-088) (carve-js `ReportedKinds`).
  *
  * @internal
  */

@@ -87,9 +87,26 @@ trait WritePassesResult
             }
             $losses = [];
         }
-        [$repaired, $lost, $refused, , $verified] = $this->passesRepair($tree, $layout, $options, $losses, null, $form, $localForm);
+        $this->slotsRecovered = true;
+        [$repaired, $lost, $refused, $authored, $verified] = $this->passesRepair(
+            $tree,
+            $layout,
+            $options,
+            $losses,
+            null,
+            $form,
+            $localForm,
+        );
         if (!$lost) {
             return $repaired;
+        }
+        // C2-W-088: the authored source of the leaves that failed comes before that of any other block, but behind the
+        // verbatim reference texts (C2-W-075).
+        if (
+            $authored !== null && $this->tookOnlySlots() && $this->verbatimLayout === null && !$refused
+            && $this->readsBack($authored, $this->trimmedPrint($tree, $layout, $options), $options)
+        ) {
+            return $authored;
         }
         // C2-W-117: a node or field of a supplied tree that the compare of the rounds found unspellable is reported
         // where it is. With an authored source the refusal below keeps the authored fallback.
@@ -99,5 +116,10 @@ trait WritePassesResult
 
         // carve-js `refuseRepair`: the group keeps the form of its last round and reports the loss.
         return $this->unrepaired($tree, new WriteResult($repaired, []), $options);
+    }
+
+    private function tookOnlySlots(): bool
+    {
+        return $this->slotsRecovered;
     }
 }
