@@ -483,12 +483,7 @@ trait WriteLocalAndUnspelledRepair
      */
     private function recoverOrEscape(WriterState $w, array $group, bool $first, ?string $authored, array $span): ?array
     {
-        if ($w->lost === []) {
-            $w->plainFallback = null;
-
-            return null;
-        }
-        $text = $authored === null ? null : (new AuthoredSlots())->source($authored, $span);
+        $text = $authored === null || $w->lost === [] ? null : (new AuthoredSlots())->source($authored, $span);
         $lines = null;
         if ($text !== null) {
             $slots = null;
@@ -496,7 +491,7 @@ trait WriteLocalAndUnspelledRepair
                 || ($slots = (new AuthoredSlots())->collect($w, $group, $text, $this->authoredContent(...)))->failedLeaf;
             $lines = $this->recoverGroup($w, $group, $first, $text, slotsOnly: !$leaf, slots: $slots);
         }
-        if ($lines !== null) {
+        if ($lines !== null || $w->lost === []) {
             $w->plainFallback = null;
 
             return $lines;
@@ -549,12 +544,10 @@ trait WriteLocalAndUnspelledRepair
         }
         $parsed = Compare::parseChunk($w, ($first ? '' : "\n") . implode("\n", $lines) . "\n");
 
-        if (!$w->roundState()->groupEqual($group, $parsed->children())) {
-            return null;
-        }
-        $this->slotsRecovered = false;
+        $same = $w->roundState()->groupEqual($group, $parsed->children());
+        $this->slotsRecovered = $this->slotsRecovered && !$same;
 
-        return $lines;
+        return $same ? $lines : null;
     }
 
     /**
