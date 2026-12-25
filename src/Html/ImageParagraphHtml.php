@@ -125,7 +125,7 @@ trait ImageParagraphHtml
      */
     public function paragraph(Node $node, int $depth, bool $bare, string $append = ''): ?string
     {
-        if ($this->log->entersUse($node)) {
+        if ($this->profile !== null && $this->log->entersUse($node)) {
             try {
                 return $this->paragraph($node, $depth, $bare, $append);
             } finally {

@@ -304,7 +304,8 @@ final class RenderLog
     }
 
     /**
-     * Whether `$node` starts the copy of a use outside every other copy; the caller resets `use` behind it.
+     * Whether `$node` starts the copy of a use outside every other copy; the caller resets `use` behind it. Only a
+     * render with a profile holds entries, so no other render asks.
      */
     public function entersUse(Node $node): bool
     {

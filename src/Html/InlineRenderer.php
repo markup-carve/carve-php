@@ -14,7 +14,6 @@ use MarkupCarve\Carve\Option\SoftBreak;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
-use MarkupCarve\Carve\Snippet\Placement;
 use Throwable;
 
 /**
@@ -366,7 +365,7 @@ final class InlineRenderer
      */
     public function node(Node $node, int $depth = 0): string
     {
-        if (isset($node->layout[Placement::REPLACES]) && $this->log->entersUse($node)) {
+        if ($this->profile !== null && $this->log->entersUse($node)) {
             try {
                 return $this->node($node, $depth);
             } finally {
