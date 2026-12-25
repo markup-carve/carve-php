@@ -43,6 +43,11 @@ final class EmptyBodies
     private array $lost = [];
 
     /**
+     * @var array<\MarkupCarve\Carve\Diagnostics\Diagnostic> The losses of the fields in what the empty bodies held.
+     */
+    private array $lostFields = [];
+
+    /**
      * @var array<string, true> The paths of the comments, which the supplied tree does not have.
      */
     private array $comments = [];
@@ -118,6 +123,7 @@ final class EmptyBodies
     public function filled(Document $tree): ?Document
     {
         $this->lost = [];
+        $this->lostFields = [];
         $this->comments = [];
         $copy = $this->changed($tree, '', $this->fill(...));
 
@@ -151,7 +157,7 @@ final class EmptyBodies
         };
         $kept = array_filter($written->diagnostics, $isKept);
 
-        return new WriteResult($written->source, EntryOrder::sort($tree, [...array_values($this->lost), ...$kept]));
+        return new WriteResult($written->source, EntryOrder::sort($tree, [...array_values($this->lost), ...$this->lostFields, ...$kept]));
     }
 
     /**
@@ -169,11 +175,14 @@ final class EmptyBodies
         if ($refused === []) {
             return null;
         }
-        $drop = function (Node $node, string $path) use ($refused): ?Node {
+        $drop = function (Node $node, string $path) use ($refused, &$drop): ?Node {
             $isExtension = $node instanceof BlockExtension || $node instanceof InlineExtension;
+            if (!$isExtension || $node->source === null || !isset($refused[$path])) {
+                return null;
+            }
+            $bare = $this->read->with($node, ['source' => null]);
 
-            return $isExtension && $node->source !== null && isset($refused[$path])
-                ? $this->read->with($node, ['source' => null]) : null;
+            return $this->changed($bare, $path, $drop, false) ?? $bare;
         };
         $copy = $this->changed($tree, '', $drop, false);
 
@@ -203,6 +212,7 @@ final class EmptyBodies
         if (!$node instanceof DefinitionTerm) {
             $this->loseBlocks($this->read->childList($node), $path . '/children');
         }
+        array_push($this->lostFields, ...$this->fieldLosses($node, $path));
 
         return $this->read->withChildren($node, [new Comment(CommentForm::Line, '')]);
     }
@@ -215,21 +225,68 @@ final class EmptyBodies
     {
         foreach ($blocks as $at => $block) {
             $below = $path . '/' . $at;
-            if ($block instanceof Paragraph && $this->losesContent($block)) {
-                foreach ($block->children as $in => $child) {
-                    if ($child instanceof Node && !$child instanceof Text) {
-                        $this->lost[$below . '/children/' . $in] = $this->loss($child, $below . '/children/' . $in);
-                    }
-                }
-
-                continue;
+            $isNamedByContent = $block instanceof Paragraph && $this->losesContent($block);
+            if (!$isNamedByContent) {
+                $this->lost[$below] = $this->loss($block, $below);
             }
-            $this->lost[$below] = $this->loss($block, $below);
-            if ($block instanceof BlockExtension) {
-                $fallback = array_filter($block->fallback, static fn (mixed $child): bool => $child instanceof Node);
-                $this->loseBlocks($fallback, $below . '/fallback');
+            if ($block instanceof Paragraph || $block instanceof Heading) {
+                $this->loseInline($this->read->childList($block), $below . '/children', $isNamedByContent);
+            } elseif ($block instanceof BlockExtension) {
+                $this->loseBlocks($this->nodesOf($block->fallback), $below . '/fallback');
             }
         }
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes Inline nodes that write nothing.
+     * @param string $path
+     * @param bool $isAll Whether each node but a text is lost, not only the extensions and what they hold.
+     * @param bool $isCaps Whether the nodes are those of small caps, whose loss names the breaks in them.
+     */
+    private function loseInline(array $nodes, string $path, bool $isAll, bool $isCaps = false): void
+    {
+        foreach ($nodes as $at => $node) {
+            $below = $path . '/' . $at;
+            $isExtension = $node instanceof InlineExtension;
+            $isNamed = $node instanceof Text || ($isCaps && $node instanceof SoftBreak);
+            if ($isExtension || ($isAll && !$isNamed)) {
+                $this->lost[$below] = $this->loss($node, $below);
+            }
+            if ($isExtension) {
+                $step = $node->fallback === null ? 'children' : 'fallback';
+                $this->loseInline($this->nodesOf($node->fallback ?? $node->children), $below . '/' . $step, true);
+            } elseif ($node instanceof SmallCaps) {
+                $this->loseInline($this->read->childList($node), $below . '/children', $isAll, true);
+            }
+        }
+    }
+
+    /**
+     * @param array<mixed> $values
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function nodesOf(array $values): array
+    {
+        return array_filter($values, static fn (mixed $value): bool => $value instanceof Node);
+    }
+
+    /**
+     * The losses of the fields in the body `$node`, which the write never meets.
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function fieldLosses(Node $node, string $path): array
+    {
+        $fallbacks = $this->lost;
+        if ($node instanceof DefinitionTerm) {
+            // The loss of a term covers the nodes in it.
+            $held = new self($this->read);
+            $held->loseInline($this->read->childList($node), $path . '/children', true);
+            $fallbacks += $held->lost;
+        }
+
+        return (new UnhostedFields($this->read, false))->lossesBelow($node, $path, $fallbacks);
     }
 
     /**
@@ -300,7 +357,7 @@ final class EmptyBodies
         if ($node instanceof IncludeNode) {
             return [];
         }
-        unset($fields['extensions'], $fields['metadata'], $fields['longDescription'], $fields['short']);
+        unset($fields['extensions'], $fields['metadata'], $fields['longDescription'], $fields['short'], $fields['caption']);
 
         return $fields;
     }
