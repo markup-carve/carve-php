@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\Markers;
@@ -363,7 +364,8 @@ trait InlineRules8
     private function spanValue(Node $node, string $path, Context $c, string $prefix): string
     {
         $kind = Kinds::name($node);
-        $value = $this->cellValue($node, $path, $c, $this->read->value($node), true);
+        $value = $node instanceof Code ? $this->codeValue($node, $path, $c) : $this->read->value($node);
+        $value = $this->cellValue($node, $path, $c, $value, true);
         $spelling = $prefix . $this->w->text->codeSpan($value);
         if ($c->inLineBlock && !$c->inCell && str_contains($value, "\n")) {
             return $spelling;
@@ -384,6 +386,21 @@ trait InlineRules8
         }
 
         return $spelling;
+    }
+
+    /**
+     * The value of `$node` as it is written, which is reported where a blank line is joined.
+     */
+    private function codeValue(Code $node, string $path, Context $c): string
+    {
+        $value = CodeValue::joined($node->value);
+        if ($value !== $node->value) {
+            // C2-W-124: in a line block a line feed that stays loses the whole span.
+            $isLost = $c->inLineBlock && !$c->inCell && str_contains($value, "\n");
+            $this->w->lose($path, NodeType::Code->value, $isLost ? null : 'value');
+        }
+
+        return $value;
     }
 
     /**
@@ -435,13 +452,9 @@ trait InlineRules8
 
     /**
      * C2-I-002, C2-W-117: keep the code node and replace unreadable breaks.
-     * Blank lines lose the span itself (C2-W-124), so leave that loss to the structural check.
      */
     private function repairImportedCodeEdges(string $value, Context $c): string
     {
-        if (preg_match('/\n[ \t]*\n/', $value) === 1) {
-            return $value;
-        }
         $parts = explode("\n", $value);
         $joined = $parts[0];
         $last = count($parts) - 1;

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Writer\CodeValue;
 use MarkupCarve\Carve\Writer\Context;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\QuotedBraceCursor;
@@ -71,7 +72,7 @@ final class TreeSpell implements Spell
             && (($flags & self::IN_CELL) === 0 || !str_contains($node->value ?? '', "\n"))
             && array_diff(array_keys($node->fieldMap()), ['type', 'value', 'pos']) === []
         ) {
-            return $w->shared->codeSpells[$node] ??= Inline::codeSpan($node->value ?? '');
+            return $w->shared->codeSpells[$node] ??= Inline::codeSpan(CodeValue::joined($node->value ?? ''));
         }
         $key = self::inlineKey($w, $node, $flags);
         if (isset($w->shared->inlineSpells[$key])) {

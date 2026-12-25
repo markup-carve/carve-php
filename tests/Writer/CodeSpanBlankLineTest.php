@@ -4,14 +4,24 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Line;
+use MarkupCarve\Carve\Ast\Node\LineBlock;
+use MarkupCarve\Carve\Ast\Node\Math;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Strong;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-W-124, C2-W-011 (carve-php#6683): a blank line in a code span ends its paragraph, so the code node is what does
- * not read back. One structure loss at the node, as carve-js reports it.
+ * C2-W-016, C2-W-117: a blank line ends the block, so a code span is written with a space for each of its line feeds and
+ * the value is reported.
  */
 final class CodeSpanBlankLineTest extends TestCase
 {
@@ -21,36 +31,107 @@ final class CodeSpanBlankLineTest extends TestCase
     public static function values(): array
     {
         return [
-            'empty line' => ["a\n\nb", "x `a\n\nb`\n"],
-            'line of a space' => ["a\n \nb", "x `a\n \nb`\n"],
-            'line of a tab' => ["a\n\t\nb", "x `a\n\t\nb`\n"],
-            'two empty lines' => ["a\n\n\nb", "x `a\n\n\nb`\n"],
-            'value starting with a line feed' => ["\n\nb", "x `\n\nb`\n"],
-            'space before the blank line' => ["a \n\nb", "x `a \n\nb`\n"],
+            'empty line' => ["a\n\nb", '`a  b`'],
+            'line of a space' => ["a\n \nb", '`a   b`'],
+            'line of a tab' => ["a\n\t\nb", "`a \t b`"],
+            'line of a carriage return' => ["a\n\r\nb", "`a \r b`"],
+            'two empty lines' => ["a\n\n\nb", '`a   b`'],
+            'value starting with a line feed' => ["\n\nb", '`  b`'],
+            'value of line feeds' => ["\n\n", '`  `'],
+            'space before the blank line' => ["a \n\nb", '`a   b`'],
+            'line feeds beside no blank line' => ["a\nb\n\nc\nd", "`a\nb  c\nd`"],
+            'comment line behind it' => ["a\n\n%% x\nb", "`a  %% x\nb`"],
+            'fence between two' => ["a\n\n```\n\nb", '`a  ```  b`'],
+            'backtick at both ends' => ["`\n\nb`", '`` `  b` ``'],
         ];
     }
 
     #[DataProvider('values')]
-    public function testOneLossAtTheCodeNode(string $value, string $source): void
+    public function testBlankLineIsWrittenAsSpaces(string $value, string $span): void
     {
-        $paragraph = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'x '], ['type' => 'code', 'value' => $value]]];
-        $result = Writer::writeBlocksWithDiagnostics([$paragraph]);
+        $tree = new Document([new Paragraph([new Text('x '), new Code($value)]), new Paragraph([new Text('same')])]);
+        [$source, $losses] = $this->written($tree);
 
-        $this->assertSame($source, $result->source);
-        $this->assertSame(
-            ['structure-unspellable /children/0/children/1'],
-            array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics),
-        );
+        $this->assertSame("x $span\n\nsame\n", $source);
+        $this->assertSame(['field-unspellable /children/0/children/1/value'], $losses);
+        $back = Carve::parse($source)->children[0];
+        $this->assertInstanceOf(Paragraph::class, $back);
+        $this->assertInstanceOf(Code::class, $back->children[1]);
+        $this->assertCount(2, $back->children);
     }
 
-    public function testHtmlImportReportsTheCodeNode(): void
+    /**
+     * @return array<string, array{0: \MarkupCarve\Carve\Ast\Node, 1: string, 2: array<string>}>
+     */
+    public static function places(): array
+    {
+        $code = static fn (string $value = "a\n\nb"): Code => new Code($value);
+        $value = 'field-unspellable /children/0/children/0/children/0/value';
+
+        return [
+            'heading' => [new Heading([$code()], 1), "= `a  b`\n", ['field-unspellable /children/0/children/0/value']],
+            'quote' => [new BlockQuote([new Paragraph([$code()])]), "> `a  b`\n", [$value]],
+            'mark' => [new Paragraph([new Strong([$code()])]), "*`a  b`*\n", [$value]],
+            'line block' => [new LineBlock([new Line([$code()])]), "::: |\n`a  b`\n:::\n", [$value]],
+            'line block with a line feed that stays' => [
+                new LineBlock([new Line([$code("a\n\nb\nc")])]),
+                "::: |\n`a  b\nc`\n:::\n",
+                ['structure-unspellable /children/0/children/0/children/0'],
+            ],
+            'adjacent spans' => [
+                new Paragraph([$code(), new Code('c')]),
+                "`a  bc`\n",
+                ['field-unspellable /children/0/children/0/value', 'structure-unspellable /children/0/children/1'],
+            ],
+            'blank line across adjacent spans' => [
+                new Paragraph([$code("a\n"), $code("\nb")]),
+                "`a  b`\n",
+                ['structure-unspellable /children/0/children/1'],
+            ],
+            'math span' => [
+                new Paragraph([new Math(false, "a\n\nb")]),
+                "$`a\n\nb`\n",
+                ['structure-unspellable /children/0/children/0'],
+            ],
+        ];
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $block
+     * @param string $source
+     * @param array<string> $losses
+     */
+    #[DataProvider('places')]
+    public function testPlaceOfTheSpan(Node $block, string $source, array $losses): void
+    {
+        $this->assertSame([$source, $losses], $this->written(new Document([$block])));
+    }
+
+    public function testHtmlImportReportsTheValue(): void
     {
         $result = Carve::importDocument("<p><code>a\n\nb</code></p>");
 
-        $this->assertSame("`a\n\nb`\n", $result->source);
-        $this->assertSame(
-            ['structure-unspellable /children/0/children/0'],
-            array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics),
-        );
+        $this->assertSame("`a  b`\n", $result->source);
+        $this->assertSame(['field-unspellable /children/0/children/0/value'], $this->losses($result->diagnostics));
+    }
+
+    /**
+     * @return array{0: string, 1: array<string>}
+     */
+    private function written(Document $tree): array
+    {
+        $result = Carve::writeWithDiagnostics($tree);
+
+        return [$result->source, $this->losses($result->diagnostics)];
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     *
+     * @return array<string>
+     */
+    private function losses(array $entries): array
+    {
+        return array_map(static fn ($entry): string => $entry->code->value . ' ' . $entry->path, $entries);
     }
 }

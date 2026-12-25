@@ -8,7 +8,6 @@ use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
-use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
@@ -27,7 +26,7 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * C2-W-117, C2-W-124: names each value that no source holds at its own place, also where another loss beside it keeps
- * the read-back from being compared there. Such a value is a verbatim span over a blank line, or a text with U+0000
+ * the read-back from being compared there. Such a value is a math or literal span over a blank line, or a text with U+0000
  * (C2-B-218). A second write without these values gives the losses that do not follow from them.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
@@ -44,7 +43,7 @@ final class IndependentLosses
     private const UNWRITTEN = ['longDescription' => true, 'metadata' => true, 'short' => true];
 
     /**
-     * The verbatim spans over a blank line by path.
+     * The math and literal spans over a blank line by path.
      *
      * @var array<string, \MarkupCarve\Carve\Ast\Node>
      */
@@ -252,7 +251,7 @@ final class IndependentLosses
 
             return $this->read->withValue($node, str_replace("\0", "\u{FFFD}", $node->value));
         }
-        if ($node instanceof Code || $node instanceof LiteralInline || $node instanceof Math) {
+        if ($node instanceof LiteralInline || $node instanceof Math) {
             if (preg_match('/\n[ \t]*\r?\n/', $node->value) !== 1) {
                 return null;
             }
