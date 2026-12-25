@@ -221,6 +221,7 @@ trait PassesStageBFallback
         $texts = $this->failingTexts($failed, $group, false);
         if ($texts !== null) {
             yield $this->escapeMissing((new RowBackticks($this->w))->paired($group, $texts));
+            yield $this->respellBesideTargets($group);
 
             $texts = $this->failingTexts($failed, $group, false);
         }
@@ -345,12 +346,24 @@ trait PassesStageBFallback
     private function respellBesideTargets(array $group): bool
     {
         $spelled = (new RowBackticks($this->w))->besideTargets($group);
+        $offsets = [];
         foreach ($spelled as [$run, $escaped]) {
-            if ($run->text !== null) {
-                $held = [...array_diff($this->w->escapesOf($run->text), $run->offsets), ...$escaped];
-                sort($held);
-                $this->w->escapes[spl_object_id($run->text)] = $held;
+            if ($run->text === null) {
+                continue;
             }
+            $id = spl_object_id($run->text);
+            $offsets[$id] ??= array_fill_keys($this->w->escapesOf($run->text), true);
+            foreach ($run->offsets as $at) {
+                unset($offsets[$id][$at]);
+            }
+            foreach ($escaped as $at) {
+                $offsets[$id][$at] = true;
+            }
+            $this->w->escaped[$id] = $run->text;
+        }
+        foreach ($offsets as $id => $held) {
+            ksort($held);
+            $this->w->escapes[$id] = array_keys($held);
         }
 
         return $spelled !== [];

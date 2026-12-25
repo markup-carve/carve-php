@@ -59,17 +59,31 @@ final class CellRuns
         } elseif ($children === []) {
             $this->fresh = false;
         }
-        $last = null;
-        foreach ($children as $child) {
-            $this->add($child, $last);
-            $last = $child;
-        }
-        if (($node->kind === NodeType::Link || $node->kind === NodeType::Image) && $node->field('refForm') === null) {
-            preg_match_all('/`+/', $node->string('href') ?? $node->string('src') ?? '', $found);
-            foreach (array_map(strlen(...), $found[0]) as $size) {
-                $this->push(new BacktickRun([$size], [$size], target: true));
+        $fixed = $this->fixedSource($node);
+        // A collapsed or shortcut reference is written as its key alone.
+        if ($fixed === null || !in_array($node->field('refForm'), ['collapsed', 'shortcut'], true)) {
+            $last = null;
+            foreach ($children as $child) {
+                $this->add($child, $last);
+                $last = $child;
             }
         }
+        preg_match_all('/`+/', $fixed ?? '', $found);
+        foreach (array_map(strlen(...), $found[0]) as $size) {
+            $this->push(new BacktickRun([$size], [$size], target: true));
+        }
+    }
+
+    /**
+     * The key or target of a link or image, where no escape can stand.
+     */
+    private function fixedSource(Node $node): ?string
+    {
+        if ($node->kind !== NodeType::Link && $node->kind !== NodeType::Image) {
+            return null;
+        }
+
+        return $node->field('refForm') === null ? $node->string('href') ?? $node->string('src') : $node->string('key');
     }
 
     /**
@@ -99,30 +113,32 @@ final class CellRuns
         $value = $text->value ?? '';
         $escaped = $this->escaped($text);
         $points = $this->wraps->points[$text->path] ?? [];
+        $passed = 0;
         preg_match_all('/`+/', $value, $found, PREG_OFFSET_CAPTURE);
         foreach ($found[0] as [$run, $start]) {
-            $points = $this->wrapUpTo($points, $start);
+            $passed = $this->wrapUpTo($points, $passed, $start);
             $this->push(BacktickRun::ofText($text, $start, strlen($run), $escaped));
         }
-        $this->wrapUpTo($points, strlen($value));
+        $this->wrapUpTo($points, $passed, strlen($value));
         $this->fresh = $this->fresh && $value === '';
     }
 
     /**
      * @param list<int> $points
+     * @param int $passed How many of them are written.
      * @param int $end
      *
-     * @return list<int> The points behind `$end`.
+     * @return int How many stand up to `$end`.
      */
-    private function wrapUpTo(array $points, int $end): array
+    private function wrapUpTo(array $points, int $passed, int $end): int
     {
-        while ($points !== [] && $points[0] <= $end) {
-            $point = array_shift($points);
-            $this->fresh = $this->fresh && $point === 0;
+        while (isset($points[$passed]) && $points[$passed] <= $end) {
+            $this->fresh = $this->fresh && $points[$passed] === 0;
             $this->wrap();
+            $passed++;
         }
 
-        return $points;
+        return $passed;
     }
 
     /**

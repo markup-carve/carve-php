@@ -219,6 +219,50 @@ final class PlainFallbackBlocks8757Test extends TestCase
     }
 
     /**
+     * C2-B-169, C2-W-166: each row reads back, and a second format keeps it.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideFixedBackticks(): iterable
+    {
+        yield 'a later cell would close the target, so its own cell does' => [
+            '| [b](u``) \\`` \\`` <\\---- | \\``` \\`` |',
+            '| [b](u``) \\`\\` \\`` \\<\\---- | \\`` \\` |',
+        ];
+
+        yield 'the key of a collapsed reference takes no escape' => [
+            '| \\`\\` | <\\---- \\`\\` | [a`][] \\`` <-\\- |',
+            '| \\`\\` | \\<\\---- \\`\\` | [a`][] \\`` \\<\\-\\- |',
+        ];
+
+        yield 'the key of a full reference takes no escape' => [
+            '| \\`\\` | <\\---- \\`\\` | [x][a`] \\`` <-\\- |',
+            '| \\`\\` | \\<\\---- \\`\\` | [x][a`] \\`\\` \\<\\-\\- |',
+        ];
+
+        yield 'a cell beside the target stays as it is' => [
+            '| hi! | [a](u`) | \\`` <\\---- |',
+            '| hi! | [a](u`) | \\`` \\<\\---- |',
+        ];
+    }
+
+    #[DataProvider('provideFixedBackticks')]
+    public function testKeepsWhatStandsBesideAnUnescapableText(string $source, string $expected): void
+    {
+        $written = self::checked(Carve::parse($source . "\n"));
+
+        self::assertSame($expected . "\n", $written);
+        self::assertSame($written, Carve::format($written));
+    }
+
+    public function testRespellsVeryManyBackticksBesideATarget(): void
+    {
+        $tree = Carve::parse('| ' . str_repeat('x\\` ', 20_000) . "[a](u`) | `c` | <\\---- |\n");
+
+        self::assertSame([], Carve::writeWithDiagnostics($tree)->diagnostics);
+    }
+
+    /**
      * C2-W-069: a mark that starts a text behind a code span can open, so the strong node around it takes braces.
      */
     public function testBracesASpanWhoseTextStartsWithItsMarkBehindACodeSpan(): void
