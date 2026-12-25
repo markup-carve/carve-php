@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
@@ -33,6 +35,7 @@ use MarkupCarve\Carve\Diagnostics\Severity;
  * C2-W-057: an item, a description or a term without content is written as its marker and an empty line comment. The
  * comment stands in for the content before the write, so the read-back compares the list around it as it is written.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class EmptyBodies
@@ -59,11 +62,11 @@ final class EmptyBodies
     /**
      * Whether `$node` is an item, a description or a term that is left with no content.
      */
-    public static function isEmpty(NodeRead $read, Node $node): bool
+    public function isEmpty(Node $node): bool
     {
         return match (true) {
-            $node instanceof DefinitionTerm => self::areBlank($read, $node->children),
-            $node instanceof ListItem, $node instanceof DefinitionDescription => self::areBare($read, $node->children),
+            $node instanceof DefinitionTerm => $this->areBlank($node->children),
+            $node instanceof ListItem, $node instanceof DefinitionDescription => $this->areBare($node->children),
             default => false,
         };
     }
@@ -71,17 +74,16 @@ final class EmptyBodies
     /**
      * Whether each of the blocks writes nothing.
      *
-     * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param array<\MarkupCarve\Carve\Ast\BlockContent> $blocks
      */
-    private static function areBare(NodeRead $read, array $blocks): bool
+    private function areBare(array $blocks): bool
     {
         foreach ($blocks as $block) {
             $isBare = match (true) {
-                $block instanceof Paragraph => $block->caption === null && self::areBlank($read, $block->children),
-                $block instanceof Heading => self::areBlank($read, $block->children),
+                $block instanceof Paragraph => $block->caption === null && $this->areBlank($block->children),
+                $block instanceof Heading => $this->areBlank($block->children),
                 $block instanceof ListNode, $block instanceof DefinitionList => $block->children === [],
-                $block instanceof BlockExtension => $block->source === null && self::areBare($read, $block->fallback),
+                $block instanceof BlockExtension => $block->source === null && $this->areBare($block->fallback),
                 default => false,
             };
             if (!$isBare) {
@@ -95,19 +97,18 @@ final class EmptyBodies
     /**
      * Whether each of the inline nodes leaves its line empty.
      *
-     * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      */
-    private static function areBlank(NodeRead $read, array $nodes): bool
+    private function areBlank(array $nodes): bool
     {
         foreach ($nodes as $node) {
             $isBlank = match (true) {
                 $node instanceof Text => trim($node->value, " \t\n") === '',
                 $node instanceof SoftBreak => true,
-                $node instanceof SmallCaps => self::areBlank($read, $node->children),
-                $node instanceof InlineExtension => !$read->spellsExtension($node)
-                    && self::areBlank($read, $node->fallback ?? $node->children),
-                default => $node instanceof Node && $read->isOmittedPair($node),
+                $node instanceof SmallCaps => $this->areBlank($node->children),
+                $node instanceof InlineExtension => !$this->read->spellsExtension($node)
+                    && $this->areBlank($node->fallback ?? $node->children),
+                default => $node instanceof Node && $this->read->isOmittedPair($node),
             };
             if (!$isBlank) {
                 return false;
@@ -204,7 +205,7 @@ final class EmptyBodies
 
     private function fill(Node $node, string $path): ?Node
     {
-        if (!self::isEmpty($this->read, $node)) {
+        if (!$this->isEmpty($node)) {
             return null;
         }
         $this->lost[$path] = $this->loss($node, $path);
@@ -262,13 +263,13 @@ final class EmptyBodies
     }
 
     /**
-     * @param array<mixed> $values
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $values
      *
      * @return array<\MarkupCarve\Carve\Ast\Node>
      */
     private function nodesOf(array $values): array
     {
-        return array_filter($values, static fn (mixed $value): bool => $value instanceof Node);
+        return array_filter($values, static fn (BlockContent|InlineContent $value): bool => $value instanceof Node);
     }
 
     /**
@@ -297,7 +298,7 @@ final class EmptyBodies
         if ($this->read->hasAny($node, ['caption', 'attrs', 'data', 'segments', 'metadata', 'dir', 'lang', 'role'])) {
             return false;
         }
-        $texts = array_filter($node->children, static fn (mixed $child): bool => $child instanceof Text);
+        $texts = array_filter($node->children, static fn (InlineContent $child): bool => $child instanceof Text);
         foreach ($texts as $text) {
             if (trim($text->value, " \t") !== '') {
                 return false;
@@ -343,7 +344,7 @@ final class EmptyBodies
     /**
      * The fields of `$node` that are written in its place. A cell holds text, and a source stands for its fallback.
      *
-     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<mixed>>
+     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>
      */
     private function writtenFields(Node $node): array
     {

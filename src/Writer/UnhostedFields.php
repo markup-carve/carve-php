@@ -119,7 +119,7 @@ final class UnhostedFields
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
-     * @param array<string, mixed> $structures
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|true> $structures
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
@@ -131,7 +131,7 @@ final class UnhostedFields
     }
 
     /**
-     * @param array<string, mixed> $structures The paths of the lost nodes.
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|true> $structures The paths of the lost nodes.
      * @param array<string, true> $lostFields The paths of the lost fields.
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
