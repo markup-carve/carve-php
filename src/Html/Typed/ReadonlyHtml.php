@@ -344,6 +344,23 @@ final class ReadonlyHtml
         if ($direct !== null) {
             return new RenderResult($direct, []);
         }
+
+        return $this->sourceResult($source, $opts, $lossless);
+    }
+
+    /**
+     * ofSource() for a lossy render that the engine has written, whose losses take their places from here.
+     *
+     * @return \MarkupCarve\Carve\RenderResult|null Null where this render does not take the source, or would call host
+     *   code a second time.
+     */
+    public function located(string $source, Options $opts): ?RenderResult
+    {
+        return $this->callsHostBesideIncludes($opts) ? null : $this->sourceResult($source, $opts, true);
+    }
+
+    private function sourceResult(string $source, Options $opts, bool $lossless): ?RenderResult
+    {
         $renderer = new TypedHtmlRenderer($opts);
         $claims = new ClaimLog();
         $parse = $this->sourceParse($opts, $source, claimLog: $claims);
@@ -621,7 +638,12 @@ final class ReadonlyHtml
      */
     private function callsHost(Options $opts): bool
     {
-        return $opts->includeResolver !== null || $opts->extensions !== [] || $opts->codeBlockRenderer !== null
+        return $opts->includeResolver !== null || $this->callsHostBesideIncludes($opts);
+    }
+
+    private function callsHostBesideIncludes(Options $opts): bool
+    {
+        return $opts->extensions !== [] || $opts->codeBlockRenderer !== null
             || $opts->resolveMention !== null || $opts->resolveTag !== null || $opts->rendered !== [];
     }
 
