@@ -52,7 +52,10 @@ final class CodeAcrossCloser7701Test extends TestCase
             'inline note' => ['``a^[\\`a]a`', '\\`\\`a^[\\`a]a\\`' . "\n"],
             'code span behind' => ['``a[\\`a]() `b`', '\\`\\`a[\\`a]() `b`' . "\n"],
             'link between code spans' => ['\\`\\` [http://a\\`b](u) `a` `b`', '\\`\\` [http\\:\\/\\/a\\`b](u) `a` `b`' . "\n"],
-            'link that names its target' => ['\\`\\` [http://a\\`b](http://a`b) `a` `b`', '\\`\\` [http\\:\\/\\/a\\`b](http://a`b) `a` `b`' . "\n"],
+            'link that names its target' => [
+                '\\`\\` [http://a\\`b](http://a`b) `a` `b`',
+                '\\`\\` [http\\:\\/\\/a\\`b](http://a`b) `a` `b`' . "\n",
+            ],
         ];
     }
 
