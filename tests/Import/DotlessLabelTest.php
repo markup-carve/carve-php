@@ -27,6 +27,11 @@ final class DotlessLabelTest extends TestCase
                 "[a][ı] [b][i]\n\n[ı]: /1\n[i]: /2\n",
                 "[a][ı] [b][ı]\n\n[ı]: /1\n",
             ],
+            'abbreviation expansion' => [
+                "*[ABC]: [go][ı]\n\nABC\n\n[i]: /url\n",
+                "*[ABC]: [go][i]\n\nABC\n\n[i]: /url\n",
+            ],
+            'note' => ["a[^n]\n\n[^n]: see [go][ı]\n\n[i]: /url\n", "a[^n]\n\n[^n]: see [go][i]\n\n[i]: /url\n"],
             'a dotted capital stays another label' => ["[İ]\n\n[i]: /u\n", "[İ]\n\n[i]: /u\n"],
         ];
     }
@@ -35,5 +40,15 @@ final class DotlessLabelTest extends TestCase
     public function testLabelIsFound(string $source, string $expected): void
     {
         $this->assertSame($expected, Carve::importDocument($source, ...Opts::import(['from' => 'gfm']))->source);
+    }
+
+    public function testLookingForALabelSparesTheExpansionLimit(): void
+    {
+        $source = "[ı](/inline) [go][i]\n\n[i]: /url \"" . str_repeat('t', 51_000) . "\"\n";
+
+        $this->assertStringStartsWith(
+            "[ı](/inline) [go][i]\n",
+            Carve::importDocument($source, ...Opts::import(['from' => 'gfm']))->source,
+        );
     }
 }

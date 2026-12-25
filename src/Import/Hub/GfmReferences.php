@@ -16,7 +16,6 @@ use League\CommonMark\Node\Block\AbstractBlock;
 use League\CommonMark\Node\Block\Document;
 use League\CommonMark\Node\NodeIterator;
 use League\CommonMark\Normalizer\TextNormalizer;
-use League\CommonMark\Parser\InlineParserContext;
 use League\CommonMark\Reference\Reference;
 use League\CommonMark\Reference\ReferenceInterface;
 use League\CommonMark\Reference\ReferenceMapInterface;
@@ -54,11 +53,6 @@ final class GfmReferences
      * @var string
      */
     private const UNSPELLABLE_LABEL = '/^[@^]|(?: |\xC2\xA0)%%/';
-
-    /**
-     * @var int
-     */
-    private const MAX_LABEL = 999;
 
     /**
      * The link definitions, before the footnote numbering adds its own references to the map.
@@ -173,38 +167,6 @@ final class GfmReferences
                 if ($map->get($spelled) !== $used) {
                     $map->add(new ReferenceAlias($spelled, $used));
                 }
-            }
-        }
-    }
-
-    /**
-     * A reference spelled with a dotless i finds the definition of the same label with an i. Both labels that can name
-     * it, the one behind the `]` at the cursor and the text in front of it, get their alias before the library looks.
-     */
-    public static function aliasDotlessI(InlineParserContext $context): void
-    {
-        $cursor = $context->getCursor();
-        $opener = $context->getDelimiterStack()->getLastBracket();
-        if ($opener === null) {
-            return;
-        }
-        $labels = [];
-        $length = $cursor->getPosition() - $opener->getPosition();
-        // A longer label names no definition.
-        if ($length <= self::MAX_LABEL) {
-            $labels[] = $cursor->getSubstring($opener->getPosition(), $length);
-        }
-        if (preg_match('/\G\]\[((?:[^\[\]\\\\]|\\\\.)++)\]/s', $cursor->getLine(), $m, 0, $cursor->getBytePosition()) === 1) {
-            $labels[] = $m[1];
-        }
-        $map = $context->getReferenceMap();
-        foreach ($labels as $label) {
-            if (!str_contains($label, 'ı') || $map->contains($label)) {
-                continue;
-            }
-            $used = $map->get(str_replace('ı', 'i', $label));
-            if ($used !== null) {
-                $map->add(new ReferenceAlias($label, $used instanceof ReferenceAlias ? $used->original : $used));
             }
         }
     }

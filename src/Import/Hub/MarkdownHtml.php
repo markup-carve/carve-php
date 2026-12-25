@@ -214,7 +214,7 @@ final class MarkdownHtml
             $sink->dialect,
         );
         $controls = preg_match(ParenRuns::CONTROL, $input) === 1;
-        $dotless = str_contains($input, 'ı');
+        $dotless = DotlessLabels::register($environment, $input);
         $environment->addInlineParser(new InlineLinkParser($gfm, $controls, $assessments, $gfmReferences, $dotless), self::PRIORITY);
         if ($gfmReferences !== null) {
             $environment->addEventListener(DocumentPreParsedEvent::class, [$gfmReferences, 'onDocumentPreParsed']);
