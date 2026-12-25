@@ -54,7 +54,7 @@ final class DeepJsonTest extends TestCase
     public function testRefusesDamagedAndTooDeepText(): void
     {
         $deep = str_repeat('[', 6000) . '1' . str_repeat(']', 6000);
-        $damaged = ['', '[', $deep . ']', '[' . $deep, $deep . ' x', str_replace('1', '1,', $deep)];
+        $damaged = ['', '[', $deep . ']', '[' . $deep, $deep . ' x', '{' . $deep . " \n:1}", str_replace('1', '1,', $deep)];
         foreach ($damaged as $json) {
             self::assertSame(JSON_ERROR_SYNTAX, self::refusal($json), substr($json, -10));
         }

@@ -141,6 +141,19 @@ final class DeepTreesTest extends TestCase
         self::assertTrue((new JsonValue(str_repeat('{"a":[', 2000) . '1' . str_repeat(']}', 2000)))->isNonEmptyObject());
     }
 
+    public function testATreeAtTheDepthLimitKeepsItsEnvelopeAndPatch(): void
+    {
+        $lists = DeepJson::TREE_DEPTH - 2;
+        $json = '{"astVersion":"3.0","children":[],"data":{"org.example.x":' . str_repeat('[', $lists) . str_repeat(']', $lists)
+            . '},"extensions":[{"name":"org.example.x","version":"1","required":false,"slots":[]}],"type":"document"}';
+        $tree = Carve::decodeTree($json);
+        self::assertStringContainsString(str_repeat('[', $lists), Carve::encodeEnvelope($tree));
+        $flat = Carve::parse('');
+        $patch = (string)json_encode(Carve::diffTree($flat, $tree), 0, DeepJson::DEPTH);
+        $patched = Carve::applyPatch($flat, (new PatchOperationReader())->fromJson($patch));
+        self::assertSame(Carve::treeFingerprint($tree), Carve::treeFingerprint($patched));
+    }
+
     private static function spans(int $levels, string $content): string
     {
         return str_repeat('[', $levels) . $content . str_repeat(']{.x}', $levels);

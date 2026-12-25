@@ -59,7 +59,7 @@ final class TreeReader
      *
      * @var int
      */
-    public const JSON_DEPTH = DeepJson::DEPTH;
+    public const JSON_DEPTH = DeepJson::TREE_DEPTH;
 
     /**
      * C2-B-190: the containers that count one level each.
@@ -421,7 +421,7 @@ final class TreeReader
     public static function check(string $json, array $options = [], ?TreeDepth $expanded = null): stdClass
     {
         try {
-            $value = DeepJson::decode($json);
+            $value = DeepJson::decode($json, depth: self::JSON_DEPTH);
         } catch (JsonException $e) {
             throw new CarveTreeError(
                 '',
