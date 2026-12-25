@@ -47,7 +47,7 @@ final class EntryList
      * The frames, the delimiters and the floors that the entries were read from. They most often stay the same from one
      * line start to the next.
      *
-     * @var array<array<array<mixed>>>
+     * @var array<array<array<int|string|array<int|string|array<int|string>>>>>
      */
     private array $source = [];
 
