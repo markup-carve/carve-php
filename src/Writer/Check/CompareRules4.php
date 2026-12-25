@@ -463,10 +463,6 @@ trait CompareRules4
         }
         $tail = self::textAt($es, $i);
         if ($this->c->stageB) {
-            if ($tail?->value === Atom::HYPHEN && $this->isDashNode($es[$i + 1] ?? null)) {
-                $this->c->dashRepairs[] = new Escape($tail, 0);
-            }
-
             return;
         }
         if ($tail !== null && strspn($tail->value ?? '', Atom::HYPHEN) === 1) {

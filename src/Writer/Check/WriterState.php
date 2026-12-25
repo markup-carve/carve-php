@@ -276,11 +276,9 @@ final class WriterState
     public bool $stageB = true;
 
     /**
-     * The kind rescue a group defers until its authored-block fallback has failed, with the group's first block.
-     *
-     * @var array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\KindRescue}|null
+     * The plain fallback a group defers until its authored-block fallback has failed.
      */
-    public ?array $deferredRescue = null;
+    public ?PlainFallback $plainFallback = null;
 
     /**
      * @var array<string, true> The keys of the link definitions of the document (carve-js `linkKeys`).
@@ -454,14 +452,6 @@ final class WriterState
         }
 
         return false;
-    }
-
-    /**
-     * Whether the deferred kind rescue places a backslash that no parse reported (C2-W-090).
-     */
-    public function rescuesSigns(): bool
-    {
-        return ($this->deferredRescue[1]->heads ?? []) !== [];
     }
 
     /**

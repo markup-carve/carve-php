@@ -266,18 +266,13 @@ trait CompareRules1
     }
 
     /**
-     * Asks for a backslash before the last brace of the stream and records the stream for the rounds behind it.
+     * Asks for a backslash before the last brace of the stream.
      */
     public function escapeStream(BraceStream $stream): bool
     {
         $brace = $stream->last($this);
-        if ($brace === null || !$this->escapeAt($brace->node, $brace->at)) {
-            return false;
-        }
-        $stream->asked = $this->c->last();
-        $this->c->braceStreams[spl_object_id($stream->asked)] = $stream;
 
-        return true;
+        return $brace !== null && $this->escapeAt($brace->node, $brace->at);
     }
 
     public static function isAsciiPunctuation(string $char): bool

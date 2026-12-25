@@ -120,10 +120,7 @@ trait CompareRules6
         $this->stepOverBlankLines($es, $as, $at, $owner);
         $esCount = count($es);
         while ($at->i < $esCount) {
-            // Behind a content that ended early both cursors can stand at a node start without standing at the same byte.
-            if (!$this->c->rescueRound || !$this->c->cut) {
-                self::setAnchor($es, $as, $at);
-            }
+            self::setAnchor($es, $as, $at);
             $e = $es[$at->i];
             $more = $e->kind === NodeType::Text
                 ? $this->matchText($e, $es, $as, $at, $owner)

@@ -281,7 +281,7 @@ trait RespellStageB
             array_push($pending, ...array_reverse($node->children()));
         }
 
-        return $this->c->compare()->escapeStream(new BraceStream($root, $texts, $closers));
+        return $this->c->compare()->escapeStream(new BraceStream($texts, $closers));
     }
 
     /**
@@ -337,7 +337,7 @@ trait RespellStageB
     }
 
     /**
-     * C2-W-088 rescue rounds: a bare closer of the enclosing pair inside a missing node ends that pair early.
+     * C2-W-125: a bare closer of the enclosing pair inside a missing node ends that pair early.
      */
     private function escapeOwnerCloserInside(Node $root): bool
     {
@@ -367,9 +367,6 @@ trait RespellStageB
             return false;
         }
         $texts = array_reverse($this->textsIn($root->children()));
-        if ($this->c->rescueRound) {
-            return $this->c->compare()->escapeStream(new BraceStream($root, $texts, null));
-        }
         foreach ($texts as $text) {
             $value = $text->value ?? '';
             for (
@@ -391,7 +388,7 @@ trait RespellStageB
      */
     private function bareRow(): bool
     {
-        if (!$this->c->rescueRound && $this->c->escapes !== []) {
+        if ($this->c->escapes !== []) {
             Check::add($this->c->bareRows, $this->c->last());
         }
 
@@ -446,24 +443,18 @@ trait RespellStageB
         }
         $c = $this->c;
         $after = Compare::textAt($es, $i + 1);
-        $swallowed = !$c->rescueRound && $this->inAttributeText() && !$this->nameReadsOnPastDash($es, $i)
+        $swallowed = $this->inAttributeText() && !$this->nameReadsOnPastDash($es, $i)
             && ($after === null || ($after->value[0] ?? '') === Marks::RBRACE || !$this->stageBReadsOn($node, $after));
         if ($swallowed) {
             return $c->attributeText[3] = $c->attributeText[3] || $this->escapeNearestBrace($es, $i);
         }
-        $rescueRead = $c->rescueRound ? ($c->parsed[$c->parsedAt] ?? null) : null;
-        if ($rescueRead !== null && $rescueRead->kind !== NodeType::Text && !($acrossBreaks && $rescueRead->isBreak())) {
-            return $this->escapeGluedBrace($es, $i);
-        }
         if (!$this->hasBraceBeforeNode($es, $i)) {
             return false;
         }
-        // A rescue round looks at the parse of this node only and also reaches a node that reads on.
-        $parsed = $c->rescueRound ? array_slice($c->parsed, $c->parsedAt, 1) : $this->parsedOnLines($es, $i);
-        if (!$c->rescueRound && $after !== null && ($after->value[0] ?? '') !== Marks::RBRACE && $this->stageBReadsOn($node, $after)) {
+        if ($after !== null && ($after->value[0] ?? '') !== Marks::RBRACE && $this->stageBReadsOn($node, $after)) {
             return false;
         }
-        foreach ($parsed as $read) {
+        foreach ($this->parsedOnLines($es, $i) as $read) {
             if ($read->kind !== NodeType::Text && !($acrossBreaks && $read->isBreak())) {
                 return $this->escapeGluedBrace($es, $i);
             }

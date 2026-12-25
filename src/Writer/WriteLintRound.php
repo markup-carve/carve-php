@@ -60,7 +60,7 @@ trait WriteLintRound
 
     /**
      * Runs the Stage B pass of a group into `w`, or replays the pass `memo` kept for the same group, and returns the
-     * lines `deferredKindRescue()` gives.
+     * lines `recoverOrEscape()` gives.
      *
      * @param \MarkupCarve\Carve\Writer\Check\GroupPassMemo $memo
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
