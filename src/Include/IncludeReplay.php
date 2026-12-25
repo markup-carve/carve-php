@@ -71,7 +71,9 @@ final class IncludeReplay
     /**
      * The recorded answer to a request, or null for a call to make.
      *
-     * @param array<string, mixed> $request
+     * @template TValue
+     *
+     * @param array<string, TValue> $request
      *
      * @return array<string, string>|null
      */
@@ -92,7 +94,9 @@ final class IncludeReplay
     /**
      * Both expanders write the options of a request, each in its own order.
      *
-     * @param array<string, mixed> $request
+     * @template TValue
+     *
+     * @param array<string, TValue> $request
      */
     private function key(array $request): string
     {

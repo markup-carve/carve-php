@@ -22,6 +22,8 @@ final class LossPlaces
 {
     private ?IncludeReplay $includes = null;
 
+    private bool $missed = false;
+
     /**
      * @param \MarkupCarve\Carve\EngineOptions $opts The options of the engine render, whose include answers are recorded.
      */
@@ -45,19 +47,26 @@ final class LossPlaces
             return $result;
         }
         $opts = $options();
-        $missed = false;
         if ($this->includes !== null) {
-            $opts->includeResolver = function (array $request) use (&$missed): array {
-                $answer = $this->includes?->answer($request);
-                $missed = $missed || $answer === null;
-
-                return $answer ?? ['error' => IncludeFailure::Unreadable->value];
-            };
+            $opts->includeResolver = $this->replayed(...);
         }
         $located = (new ReadonlyHtml())->located($source, $opts, $parseEntries);
 
         // The host is not asked a second time: without its answer the engine render stands.
-        return $missed || $located === null ? $result : $located;
+        return $this->missed || $located === null ? $result : $located;
+    }
+
+    /**
+     * @param array<string, string|int|array<string, string|int|bool|array<string>>> $request
+     *
+     * @return array<string, string>
+     */
+    private function replayed(array $request): array
+    {
+        $answer = $this->includes?->answer($request);
+        $this->missed = $this->missed || $answer === null;
+
+        return $answer ?? ['error' => IncludeFailure::Unreadable->value];
     }
 
     private function lossy(RenderResult $result): bool

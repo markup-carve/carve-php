@@ -211,18 +211,6 @@ trait ParseOperations
     public static function renderView(Node|array|string $input, TypedOptions|array $options = [], ?PhpRender $host = null): Node
     {
         $opts = self::renderOptions($options, $host);
-
-        return self::renderViewWith($input, $opts);
-    }
-
-    /**
-     * Builds the transient render view inside the render typography context.
-     *
-     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
-     * @param \MarkupCarve\Carve\EngineOptions $opts
-     */
-    private static function renderViewWith(Node|array|string $input, EngineOptions $opts): Node
-    {
         if (is_string($input)) {
             self::checkRenderInput($input, $opts);
             [$doc] = self::parsed($input, $opts, true, true);
