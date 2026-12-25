@@ -407,8 +407,9 @@ trait WriteCandidateAndSourceRules
         }
         $pairedHere = $pairedBefore || $paired >= 2;
         $bracketed = $bracketedBefore || in_array($node->type(), Position::BRACKETED_KINDS, true);
+        $textsAtRisk = $pairedHere && !$bracketed;
         foreach ($children as $child) {
-            if ($this->readonlyRoundRisk($child, $pairedHere, $bracketed)) {
+            if (($textsAtRisk || !$child instanceof ReadonlyText) && $this->readonlyRoundRisk($child, $pairedHere, $bracketed)) {
                 return true;
             }
         }

@@ -200,7 +200,8 @@ trait CompareRules1
         if ($e->kind === NodeType::Table && count($e->slot('columns') ?? []) !== count($a->slot('columns') ?? [])) {
             return 'columns';
         }
-        foreach ($e->fieldMap() as $name => $field) {
+        $expected = $e->fieldMap();
+        foreach ($expected as $name => $field) {
             $name = (string)$name;
             $value = $name === 'attrs' ? $this->writtenAttrs($e) : $field;
             if ($value !== null && $this->isCompared($e, $name) && !self::sameValue($value, $a->field($name))) {
@@ -209,7 +210,7 @@ trait CompareRules1
         }
         foreach ($a->fieldMap() as $name => $value) {
             $name = (string)$name;
-            if ($value !== null && !isset($e->fieldMap()[$name]) && $this->isCompared($a, $name)) {
+            if ($value !== null && !isset($expected[$name]) && $this->isCompared($a, $name)) {
                 return $name;
             }
         }

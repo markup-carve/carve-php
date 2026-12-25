@@ -76,7 +76,8 @@ final class SuppliedScan
         }
         $this->mayOmit = $this->mayOmit || ($this->inLine && $this->read->isLineComment($node))
             || ($node instanceof InlineExtension || $node instanceof BlockExtension
-            ? $node->source === null : $node instanceof SmallCaps || isset($node->children) && $node->children === []);
+            ? $node->source === null : $node instanceof SmallCaps || isset($node->children) && $node->children === []
+                && $this->read->writesNothing($node));
         $this->hasUnhosted = $this->hasUnhosted || isset($node->data) || isset($node->metadata)
             || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null));
         $outer = $this->inLine;

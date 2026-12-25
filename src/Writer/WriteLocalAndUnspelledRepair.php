@@ -373,6 +373,8 @@ trait WriteLocalAndUnspelledRepair
         $document = $this->passesMirror($tree);
         $nodes = $document->children();
         $read = fn (string $source): Document => $this->compare->read($source, $options);
+        // Only `bareSettledGroups()` checks that no text of its groups can take a lint escape.
+        $noneAsks = $settled === null && ($local === null || $ranges === null);
         $settled ??= $local !== null && $ranges !== null
             ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
             : $this->bareSettledGroups($tree, $plainWrite, $read, [$bare, $ranges, $standIn], $localForm, $nodes);
@@ -387,8 +389,7 @@ trait WriteLocalAndUnspelledRepair
         $written = false;
         $lost = false;
         $refused = false;
-        $verifiedSource = null;
-        $checked = true;
+        [$verifiedSource, $checked] = [null, $noneAsks || $settled === []];
         [$layoutIndex, $verbatimIndex] = [$this->layoutIndex($layout), $this->layoutIndex($this->verbatimLayout)];
         $authored = $this->authoredSource($layout);
         $sourceBytes = $authored !== null ? strlen($authored) : 0;
@@ -399,7 +400,6 @@ trait WriteLocalAndUnspelledRepair
         $groupMemo = $this->groupPassMemo(isset($options['extensions']), $plainWrite && $authored === null, $scope);
         foreach ($ranges as [$first, $last, $start, $end]) {
             if (isset($settled[$first])) {
-                $checked = false;
                 $joined .= substr($bare, $at, $end - $at);
                 $joinedAuthored .= substr($bare, $at, $end - $at);
                 $at = $end;

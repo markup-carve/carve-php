@@ -119,7 +119,7 @@ trait CompareRules2
     public static function parseChunk(WriterState $w, string $source): Node
     {
         $plain = $w->plainParse();
-        $cacheable = $plain && strlen($source) <= 8192;
+        $cacheable = $plain && strlen($source) <= ParseCache::MAX_KEPT_SOURCE;
         $cache = $w->shared->parseCache;
         $known = $cacheable && isset($cache->sources[$source]);
         if ($known && $cache->sources[$source]) {
