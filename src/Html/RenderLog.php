@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
@@ -142,7 +143,7 @@ final class RenderLog
         foreach (array_slice($this->losses, $from) as $loss) {
             if ($loss->at === $node && in_array(DiagnosticCode::tryFrom($loss->code), self::OF_ATTRIBUTES, true)) {
                 $own[] = $loss;
-            } elseif (($loss->at === $node && $this->ofExtension($loss->code)) || $this->standsBefore($loss->at, $node)) {
+            } elseif (($loss->at === $node && $this->ofExtension($loss->code)) || $this->standsBefore($loss, $node)) {
                 $before[] = $loss;
             } else {
                 $others[] = $loss;
@@ -163,12 +164,16 @@ final class RenderLog
     }
 
     /**
-     * Whether `$other` is an earlier sibling, whose held loss was released by one of `$node`.
+     * Whether `$loss` is of an earlier sibling, released by a loss of `$node`. A copy is authored elsewhere, so its
+     * place says nothing about the order; only a paragraph without a caption keeps a copy authored before it in front.
      */
-    private function standsBefore(?TypedNode $other, ?TypedNode $node): bool
+    private function standsBefore(RenderLoss $loss, ?TypedNode $node): bool
     {
+        if (!$loss->released && (!$node instanceof Paragraph || $node->caption !== null)) {
+            return false;
+        }
         $pos = $this->posOf($node);
-        $place = $this->posOf($other);
+        $place = $this->posOf($loss->at);
 
         return $pos !== null && $place !== null && $place->file === $pos->file && $place->startOffset < $pos->startOffset;
     }
@@ -259,7 +264,7 @@ final class RenderLog
     {
         foreach ($this->held as $heap) {
             foreach ($heap as $item) {
-                $this->losses[] = $item[2];
+                $this->release($item[2]);
             }
         }
         $this->held = [];
@@ -276,6 +281,12 @@ final class RenderLog
         }
     }
 
+    private function release(RenderLoss $loss): void
+    {
+        $loss->released = true;
+        $this->losses[] = $loss;
+    }
+
     private function releaseBeforeTyped(TypedNode $node): void
     {
         $pos = $this->posOf($node);
@@ -284,7 +295,7 @@ final class RenderLog
         }
         $heap = $this->held[$pos->file ?? ''] ?? null;
         while ($heap !== null && !$heap->isEmpty() && $heap->top()[0] < $pos->startOffset) {
-            $this->losses[] = $heap->extract()[2];
+            $this->release($heap->extract()[2]);
         }
     }
 
@@ -295,7 +306,7 @@ final class RenderLog
         }
         $heap = $this->held[$node->file ?? ''] ?? null;
         while ($heap !== null && !$heap->isEmpty() && $heap->top()[0] < $node->start) {
-            $this->losses[] = $heap->extract()[2];
+            $this->release($heap->extract()[2]);
         }
     }
 
