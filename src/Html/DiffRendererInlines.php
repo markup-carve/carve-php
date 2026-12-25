@@ -74,18 +74,39 @@ trait DiffRendererInlines
         $html = $this->inlineFragment($b);
         $this->linkNotes = $outer;
         $anchor = str_starts_with($html, '<a ');
-        if ($outer !== null) {
-            return $anchor ? $this->inlineSteps($old, $next)
-                : $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
-        }
         if (!$anchor) {
-            return $this->markup->withInside($html, $this->inlineSteps($old, $next));
+            return $this->plainLink($a, $b, $outer === null ? $html : $this->inlineFragment($b));
+        }
+        if ($outer !== null) {
+            return $this->inlineSteps($old, $next);
         }
         $notes = $this->linkNotes = new LinkNoteMarks(new TypedDiffMarkup());
         $text = $this->inlineSteps($old, $next);
         $this->linkNotes = null;
 
         return substr($html, 0, (int)strpos($html, '>') + 1) . $text . '</a>' . $notes->html();
+    }
+
+    /**
+     * A link that writes no anchor: a refused one writes its text alone, an unresolved reference its source.
+     *
+     * @phpstan-param DiffNode $a
+     * @phpstan-param DiffNode $b
+     *
+     * @param array<string, array|bool|int|string|null> $a
+     * @param array<string, array|bool|int|string|null> $b
+     * @param string $html
+     */
+    private function plainLink(array $a, array $b, string $html): string
+    {
+        $next = $b['children'] ?? [];
+        $text = '';
+        foreach ($next as $child) {
+            $text .= $this->inlineFragment($child);
+        }
+
+        return $html === $text ? $this->inlineSteps($a['children'] ?? [], $next)
+            : $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
     }
 
     /**
