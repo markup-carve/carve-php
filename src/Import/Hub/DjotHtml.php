@@ -32,7 +32,7 @@ final class DjotHtml
         $sourceInput = $input;
         [$input, $abbreviationMarker] = self::protectAbbreviationText($input);
         $sink->djotSpaceMarker = DjotCommentSpaces::marker($input);
-        $parser = (new DjotBlockParser())->markCommentSpaces($sink->djotSpaceMarker);
+        $parser = (new DjotBlockParser())->markCommentSpaces($sink->djotSpaceMarker)->markReplacementCharacters($sentinel);
         $sink->djotNestedLinks = new DjotNestedLinks(
             $input,
             static fn (Link $node): bool => $parser->unresolvedReference($node) !== null,

@@ -122,6 +122,18 @@ trait DjotBlockLists
     }
 
     /**
+     * djot.js has no line blocks.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseLineBlock(Node $parent, array $lines, int $start): ?int
+    {
+        return null;
+    }
+
+    /**
      * djot.js ends a list at an unindented line that opens an attribute block left open on that line; the library
      * reads it as lazy text of the item.
      *

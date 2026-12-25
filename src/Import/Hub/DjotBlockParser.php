@@ -149,6 +149,8 @@ final class DjotBlockParser extends BlockParser
 
     private ?string $spaceMarker = null;
 
+    private ?string $replacementSentinel = null;
+
     /**
      * @var \WeakMap<\Djot\Node\Node, array<array{0: int, 1: \Djot\Node\Block\Footnote, 2: int}>> Each note by its container.
      */
@@ -511,6 +513,16 @@ final class DjotBlockParser extends BlockParser
         return in_array(true, $this->attachedNotes, true);
     }
 
+    /**
+     * @param string|null $sentinel The character `DjotHtml` stands in for an authored U+FFFD.
+     */
+    public function markReplacementCharacters(?string $sentinel): self
+    {
+        $this->replacementSentinel = $sentinel;
+
+        return $this;
+    }
+
     public function markCommentSpaces(?string $marker): self
     {
         $this->spaceMarker = $marker;
@@ -590,7 +602,7 @@ final class DjotBlockParser extends BlockParser
     {
         $this->authoredReferenceKeys = array_fill_keys(array_keys($this->references), true);
         $this->applyNoteIds($document);
-        $tracker = new DjotHeadingIdTracker($this->djotInline, $this->headingIdTransformer);
+        $tracker = new DjotHeadingIdTracker($this->djotInline, $this->headingIdTransformer, $this->replacementSentinel);
         $tracker->reserveExplicitIds($document);
         $references = [];
         $this->collectHeadingIds($document, $tracker, $references);

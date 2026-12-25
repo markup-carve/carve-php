@@ -286,7 +286,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
             }
         }
         $destination = $node->getDestination();
-        if ($destination !== null && !$node->isAutolink()) {
+        if ($destination !== null && !$node->isAutolink() && $this->parser?->namesHeading($node) !== true) {
             $node->setDestination(self::encodeDestination($destination));
         }
 
@@ -367,7 +367,9 @@ final class DjotHtmlRenderer extends HtmlRenderer
         $this->carryAuthoredAlt($node);
         if ($this->parser?->hasUndefinedReference($node) !== true) {
             $this->reportImageChildren($node);
-            $node->setSource(self::encodeDestination($node->getSource()));
+            if ($this->parser?->namesHeading($node) !== true) {
+                $node->setSource(self::encodeDestination($node->getSource()));
+            }
 
             return parent::renderImage($node);
         }
@@ -471,6 +473,19 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
 
         return $html;
+    }
+
+    /**
+     * The library with U+E000 as text; it writes an escaped space with that character.
+     */
+    protected function escape(string $text): string
+    {
+        return htmlspecialchars($text, ENT_NOQUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    public function escapeAttribute(string $text): string
+    {
+        return htmlspecialchars($text, ENT_COMPAT | ENT_HTML5, 'UTF-8');
     }
 
     protected function sanitizeUrlBaseline(string $url): string

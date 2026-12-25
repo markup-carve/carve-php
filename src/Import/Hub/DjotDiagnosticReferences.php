@@ -46,6 +46,16 @@ trait DjotDiagnosticReferences
     }
 
     /**
+     * Whether the reference names a heading, whose id is spelled as Carve gives it.
+     */
+    public function namesHeading(Link|Image $node): bool
+    {
+        $key = $this->referenceKey($node);
+
+        return $key !== null && $this->getReference($key) !== null && !isset($this->authoredReferenceKeys[$key]);
+    }
+
+    /**
      * The authored `][label]{attributes}` of a reference.
      */
     public function referenceSource(Link|Image $node): string
