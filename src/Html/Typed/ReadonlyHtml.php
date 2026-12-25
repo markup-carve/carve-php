@@ -296,7 +296,7 @@ final class ReadonlyHtml
         array $entries,
         int $suppressed,
     ): RenderResult {
-        $losses = new TypedRenderLosses($opts);
+        $losses = new TypedRenderLosses($opts, $out->losses);
         $counted = $losses->counted($out->losses);
         $refused = $opts->strictLosses && $counted !== [];
         if (!$diagnostics) {
