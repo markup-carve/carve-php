@@ -146,7 +146,7 @@ final class MarkdownExtensionHeadings8736Test extends TestCase
                     . '","level":1,"attrs":{"id":"x"},"children":[{"type":"text","value":"X"}]}]},{"type":"paragraph","children"'
                     . ':[{"type":"text","value":"q"},{"type":"footnote_ref","key":"n","namespace":"footnote"},{"type":"xref","ke'
                     . 'y":"x","namespace":"heading"}]}]}',
-                "q[^n][X](#x)\n\n[^n]: # X\n",
+                "q[^n][X](#x)\n\n[^n-2]: # Z\n[^n]: # X\n",
             ],
         ];
     }
