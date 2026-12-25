@@ -105,7 +105,7 @@ final class IndexHeadings
         }
         $body = new IndexHeadingText();
         $this->collect($blocks, $body, $this->top);
-        // An entry may come from a snippet definition, whose other marks are written only by its copies.
+        // An entry copies the marks of its term into the file of each index.
         $this->held(new Paragraph($this->shown), $body);
         // C2-N-092: a transform may give a snippet copy a position, so with a definition no note is surely hidden.
         $marks = $body->marks + ($this->snippets ? $this->hidden : []);
