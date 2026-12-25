@@ -85,7 +85,7 @@ final class IndependentLosses
         $source = null;
         if ($control !== null) {
             $source = $parse($written->source);
-            $kept = $this->withTakenBlocks($kept, $control, $this->compared($tree, $written, $source, $control, $parse));
+            $kept = $this->withTakenBlocks($tree, $kept, $control, $this->compared($tree, $written, $source, $control, $parse));
         }
         // Without a structural loss each span has its own report already.
         $spans = $found === [] ? [] : $this->spans;
@@ -137,13 +137,14 @@ final class IndependentLosses
      * that `$control` loses are named too. A block that reads back has the losses it has in `$control`, and a node above
      * a span is not lost for the span.
      *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param \MarkupCarve\Carve\Writer\WriteResult $control
      * @param \MarkupCarve\Carve\Writer\TakenBlocks $blocks
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private function withTakenBlocks(array $entries, WriteResult $control, TakenBlocks $blocks): array
+    private function withTakenBlocks(Document $tree, array $entries, WriteResult $control, TakenBlocks $blocks): array
     {
         $alone = [];
         foreach ($control->diagnostics as $entry) {
@@ -164,11 +165,16 @@ final class IndependentLosses
         foreach ($blocks->taken() as $path => $node) {
             $added[] = [$this->lostNode($path, $node), ...$this->lineFeedLosses($node, $path)];
         }
-        // A field that a lost node cannot spell is lost for a reason of its own.
-        $added[] = array_filter($control->diagnostics, static fn (Diagnostic $entry): bool => $entry->code->value === 'field-unspellable'
-            && !str_ends_with((string)$entry->path, '/value') && $blocks->isTaken((string)$entry->path));
+        // A field that a lost node cannot spell is lost for a reason of its own, but a text goes with its block.
+        $added[] = array_filter($control->diagnostics, fn (Diagnostic $entry): bool => $entry->code->value === 'field-unspellable'
+            && $blocks->isTaken((string)$entry->path) && !$this->isTextValue($tree, (string)$entry->path));
 
         return $this->uncovered($kept, array_merge(...$added), true);
+    }
+
+    private function isTextValue(Document $tree, string $path): bool
+    {
+        return str_ends_with($path, '/value') && $this->nodeAt($tree, substr($path, 0, -strlen('/value'))) instanceof Text;
     }
 
     /**

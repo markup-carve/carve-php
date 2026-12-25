@@ -197,12 +197,12 @@ final class TakenBlocks
      */
     private function parts(array $children, ?Node $read, string $path): array
     {
-        $standing = array_filter(
-            $children,
-            fn (Node $child, int $at): bool => !isset($this->lost[$path . '/children/' . $at]) && !$this->isEmpty($child),
-            ARRAY_FILTER_USE_BOTH,
-        );
         $parts = $read === null ? [] : array_values($this->childBlocks($read));
+        $standing = array_filter($children, fn (Node $child): bool => !$this->isEmpty($child));
+        if (count($standing) !== count($parts)) {
+            $isLost = fn (int $at): bool => isset($this->lost[$path . '/children/' . $at]);
+            $standing = array_filter($standing, static fn (int $at): bool => !$isLost($at), ARRAY_FILTER_USE_KEY);
+        }
         $places = $this->places(array_values($standing), $parts);
         $steps = array_keys($standing);
         $found = [];
@@ -243,8 +243,17 @@ final class TakenBlocks
         }
         $left = array_slice($nodes, $start, $count - $start - $end);
         $read = array_slice($parts, $start, $all - $start - $end);
-        $between = $this->onlyPlaces(...(count($left) < count($read) ? [$left, $read] : [$read, $left]));
-        foreach (count($left) < count($read) ? $between : array_flip($between) as $at => $place) {
+        $isFewer = count($left) < count($read);
+        $between = $isFewer ? $this->onlyPlaces($left, $read) : array_flip($this->onlyPlaces($read, $left));
+        if ($isFewer) {
+            // Of a node that reads back as two, the first one has its first block.
+            $between += array_filter(
+                $this->firstPlaces($left, $read),
+                fn (int $at): bool => $this->childBlocks($left[$at]) !== [],
+                ARRAY_FILTER_USE_KEY,
+            );
+        }
+        foreach ($between as $at => $place) {
             $places[$start + $at] = $start + $place;
         }
 

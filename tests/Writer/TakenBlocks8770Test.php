@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\BulletChar;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\Code;
@@ -14,11 +16,14 @@ use MarkupCarve\Carve\Ast\Node\FigureGroup;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\LineBlock;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\ThematicBreak;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
@@ -156,6 +161,14 @@ final class TakenBlocks8770Test extends TestCase
         self::assertNotContains('structure-unspellable /children/1', $this->losses($tree));
         $tree = new Document([$breaks, new BlockQuote([$this->code(self::FENCE), $this->text('hi')])]);
         self::assertContains('structure-unspellable /children/1/children/1', $this->losses($tree));
+    }
+
+    public function testBlocksOfAListThatAnEmptyParagraphSplits(): void
+    {
+        $items = [new ListItem([$this->text('one'), $this->text('')]), new ListItem([$this->text('two')])];
+        $quote = new BlockQuote([new ListNode($items, new ListNodeMarkerBullet(BulletChar::Hyphen), ListSpacing::Loose)]);
+        $tree = new Document([$quote, $this->code(self::FENCE), $quote]);
+        self::assertContains('structure-unspellable /children/2', $this->losses($tree));
     }
 
     public function testSpanInAShortCaptionCountsNoLine(): void
