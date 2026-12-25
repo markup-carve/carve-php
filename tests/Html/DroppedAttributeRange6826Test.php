@@ -41,6 +41,8 @@ final class DroppedAttributeRange6826Test extends TestCase
             'brace in a destination' => ['[a]({a=b){data-marker=x}', ['10 data-marker=x']],
             'cell with an alignment' => ["|{> data-marker=x} a |\n", ['4 data-marker=x']],
             'upper case' => ['[a]{Data-Marker=x}', ['4 Data-Marker=x']],
+            'footnote definition' => ["{data-marker=x}\n[^a]: note\n\n[^a]\n", ['1 data-marker=x']],
+            'footnote definition without a reference' => ["{data-marker=x}\n[^a]: note\n", ['1 data-marker=x']],
         ];
     }
 
