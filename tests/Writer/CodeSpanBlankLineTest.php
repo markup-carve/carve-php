@@ -78,6 +78,11 @@ final class CodeSpanBlankLineTest extends TestCase
                 "::: |\n`a  b\nc`\n:::\n",
                 ['structure-unspellable /children/0/children/0/children/0'],
             ],
+            'adjacent spans in a line block with another line feed' => [
+                new LineBlock([new Line([$code(), $code("c\nd")])]),
+                "::: |\n`a  bc\nd`\n:::\n",
+                ['structure-unspellable /children/0/children/0/children/0', 'structure-unspellable /children/0/children/0/children/1'],
+            ],
             'adjacent spans' => [
                 new Paragraph([$code(), new Code('c')]),
                 "`a  bc`\n",

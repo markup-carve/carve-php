@@ -779,17 +779,19 @@ trait InlineRules3
         while (($span = $nodes[$end] ?? null) instanceof Code) {
             if ($end > $at) {
                 $this->w->lose($path . '/' . $end, NodeType::Code->value, null);
-                $value .= $span->value;
-            } else {
-                $value = $this->codeValue($span, $path . '/' . $end, $c);
             }
+            $value .= $span->value;
             $last = $span;
             $end++;
             if (BraceBlock::of($span) !== '') {
                 break;
             }
         }
-        $out = $this->w->text->codeSpan(CodeValue::joined($value)) . ($last === null ? '' : BraceBlock::of($last, ['pipes' => $c->inCell]));
+        $value = CodeValue::joined($value);
+        if ($nodes[$at] instanceof Code) {
+            $this->codeValue($nodes[$at], $path . '/' . $at, $c, $value);
+        }
+        $out = $this->w->text->codeSpan($value) . ($last === null ? '' : BraceBlock::of($last, ['pipes' => $c->inCell]));
         $this->moved($c, $out);
 
         return [$out, $end - 1];
