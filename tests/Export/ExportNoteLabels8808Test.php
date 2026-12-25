@@ -30,6 +30,7 @@ final class ExportNoteLabels8808Test extends TestCase
         'heads' => "x[^1]\n\n[^1]: = N\n",
         'two' => "b[^1-2]\n\n[^1-2]: note B\n",
         'child' => "{{ \$s }}\n\n[^n]: own\n",
+        'define' => "{\$s}: x[^1]\n\n[^1]: note B\n",
         'use' => "{{ \$s }} y[^n]\n\n[^n]: own\n",
     ];
 
@@ -90,6 +91,10 @@ final class ExportNoteLabels8808Test extends TestCase
             'a snippet of the parent' => [
                 "{\$s}: x[^n]\n\n{{ use }}\n\nz[^n]\n\n[^n]: of the document\n",
                 "x[^n] y[^n-2]\n\nz[^n]\n\n[^n-2]: own\n[^n]: of the document\n",
+            ],
+            'a snippet before the include of its definition' => [
+                "a[^1] {{ \$s }}\n\n{{ define }}\n\n[^1]: note A\n",
+                "a[^1] x[^1-2]\n\n[^1-2]: note B\n[^1]: note A\n",
             ],
             'an unused note beside a snippet of the parent' => [
                 "{\$s}: x[^n]\n\n{{ child }}\n\n[^n]: of the document\n",

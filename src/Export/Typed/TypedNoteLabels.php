@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -107,6 +108,9 @@ final class TypedNoteLabels
     ) {
         $this->walker = new NodeWalker($doc);
         $this->top = $this->file($doc->children, null);
+        if ($copyFiles !== null) {
+            $this->includedFiles();
+        }
         $this->walk($doc->children, $this->top);
         $this->walkQueue();
         $order = [];
@@ -170,6 +174,25 @@ final class TypedNoteLabels
         return $file;
     }
 
+    /**
+     * C2-N-092: a snippet copy may stand before the include of its definition, so the files are read first.
+     */
+    private function includedFiles(): void
+    {
+        $pending = [[$this->doc->children, $this->top]];
+        while ($pending !== []) {
+            [$nodes, $file] = array_pop($pending);
+            foreach ($nodes as $node) {
+                if ($node instanceof IncludeNode && $node->children !== null) {
+                    $this->included[spl_object_id($node)] = $this->file($node->children, $file);
+                    $pending[] = [$node->children, $this->included[spl_object_id($node)]];
+                } elseif ($node instanceof Node && !$node instanceof InlineContent) {
+                    $pending[] = [$this->written($node), $file];
+                }
+            }
+        }
+    }
+
     private function queue(Node $note, TypedNoteFile $file): void
     {
         if (!isset($this->queued[spl_object_id($note)])) {
@@ -212,7 +235,7 @@ final class TypedNoteLabels
                 $this->queue($node, $file);
             } else {
                 if ($node instanceof IncludeNode && $node->children !== null) {
-                    $file = $this->included[spl_object_id($node)] = $this->file($node->children, $file);
+                    $file = $this->included[spl_object_id($node)] ??= $this->file($node->children, $file);
                 }
                 $this->push($pending, $this->written($node), $file);
             }
