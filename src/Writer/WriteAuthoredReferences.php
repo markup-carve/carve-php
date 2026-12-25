@@ -458,7 +458,7 @@ trait WriteAuthoredReferences
         }
         $text .= $this->withoutPrefixes($decode($at, $to), $prefix, $quotes);
 
-        return (new AuthoredContent($this->nodeRead))->normalize($text, $leaf, $authored, $from, $prefix, $quotes);
+        return (new AuthoredContent($this->nodeRead))->normalize($text, $leaf);
     }
 
     /**

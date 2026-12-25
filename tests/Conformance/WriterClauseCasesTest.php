@@ -33,8 +33,6 @@ final class WriterClauseCasesTest extends TestCase
      */
     private const KNOWN_FAIL = [
         'CC-8692' => 'carve-php#7806: the key of a collapsed image behind an open note is lost before a lost CR',
-        'CC-9080' => 'carve#8736: comment lines above a lazy line move right on every run',
-        'CC-9081' => 'carve#8736: comment lines above a lazy line move right on every run',
     ];
 
     /**
