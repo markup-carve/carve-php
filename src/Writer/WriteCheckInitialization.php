@@ -656,7 +656,7 @@ trait WriteCheckInitialization
             return null;
         }
         $rounds = $this->passesResult($tree, $layout, $options, $parsed, [], $plainBare);
-        if (!is_string($rounds) || !$this->readsBack($rounds, $this->trimmedPrint($tree, $layout, $options), $options)) {
+        if (!is_string($rounds) || !$this->cappedReadsBack($tree, $rounds, $layout, $options)) {
             return null;
         }
 
