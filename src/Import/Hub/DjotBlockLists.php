@@ -11,6 +11,10 @@ use Djot\Node\Document;
 use Djot\Node\Node;
 use Djot\Parser\Utility\AttributeParser;
 use Djot\Parser\Utility\IndentationHelper;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Import\ImportInputError;
+use MarkupCarve\Carve\Import\ImportInputReason;
+use MarkupCarve\Carve\Option\ImportFormat;
 
 /**
  * A cohesive part of the Djot block parser.
@@ -673,6 +677,10 @@ trait DjotBlockLists
     {
         if ($parent instanceof Document) {
             $this->document = $parent;
+        }
+        // The library writes containers past its limit as text, which the tree limit (C2-A-171) would never see.
+        if (count($this->lineMaps) >= Tables::BLOCK_DEPTH && trim(implode('', $lines)) !== '') {
+            throw new ImportInputError(ImportFormat::Djot, ImportInputReason::TooDeep, 'The input exceeds the nesting limits of a tree (C2-A-171)');
         }
         $this->lineMaps[] = $lineMap;
         $this->groupFrames[] = [];

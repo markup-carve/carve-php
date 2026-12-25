@@ -95,6 +95,16 @@ trait DjotDiagnosticReferences
         $this->imageChildren[$image] = $children;
     }
 
+    /**
+     * The content of an image, whose node holds only its alt text.
+     *
+     * @return array<\Djot\Node\Node>
+     */
+    public function imageChildren(Image $image): array
+    {
+        return $this->imageChildren[$image] ?? [];
+    }
+
     public function unresolvedImageLinks(Image $image): int
     {
         $pending = $this->imageChildren[$image] ?? [];

@@ -49,7 +49,7 @@ final class DjotHtml
         $document = $converter->parse(str_contains($input, '{%') ? RejectedDjotComments::protect($input) : $input);
         $sink->djotAuthoredReferenceKeys = $parser->authoredReferenceKeys;
         if (DjotWhitespaceLoss::mayLose($input)) {
-            array_push($sink->losses, ...DjotWhitespaceLoss::losses($document));
+            array_push($sink->losses, ...DjotWhitespaceLoss::losses($document, $parser));
         }
         $renderer->shadowWith(new DjotShadowedReferences($parser->headingLabels, $sentinel));
         $html = $converter->render($document);
