@@ -724,6 +724,7 @@ final class Expander
     {
         // A copy resolves in the definition's file even when its use stands in another include.
         // A tree copy remaps this id to its copied include; each include occurrence stays distinct.
+        // The include stands in the tree that also holds the copy, so its id is not taken again.
         $scope = $include === null ? 0 : spl_object_id($include);
         if ($wrapper !== null) {
             $wrapper->layout['snippetOriginScope'] = $scope;
