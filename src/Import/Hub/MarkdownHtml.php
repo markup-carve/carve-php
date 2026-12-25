@@ -214,7 +214,7 @@ final class MarkdownHtml
             $sink->dialect,
         );
         $controls = preg_match(ParenRuns::CONTROL, $input) === 1;
-        $dotless = DotlessLabels::register($environment, $input);
+        $dotless = (new DotlessLabels())->register($environment, $input);
         $environment->addInlineParser(new InlineLinkParser($gfm, $controls, $assessments, $gfmReferences, $dotless), self::PRIORITY);
         if ($gfmReferences !== null) {
             $environment->addEventListener(DocumentPreParsedEvent::class, [$gfmReferences, 'onDocumentPreParsed']);

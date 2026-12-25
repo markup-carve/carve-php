@@ -21,6 +21,13 @@ use MarkupCarve\Carve\Resolve\Resolver;
 final class HeadingFragmentRewrite
 {
     /**
+     * The field that holds the destination, by node type.
+     *
+     * @var array<string, string>
+     */
+    private const DESTINATIONS = ['link' => 'href', 'image' => 'src', 'link_reference_definition' => 'href'];
+
+    /**
      * The resolved `generatedId` of each heading, in the pre-order the walk visits them.
      *
      * @var array<string|null>
@@ -77,19 +84,20 @@ final class HeadingFragmentRewrite
             }
             $nodePath = $path . '/' . $index;
             $type = $node['type'] ?? null;
-            $id = $type === 'heading' ? $this->generated[$this->heading++] ?? null : null;
+            $id = $type === 'heading' ? $this->nextId() : null;
             if ($id !== null) {
                 $node['generatedId'] = $id;
             }
-            $field = $type === 'image' ? 'src' : 'href';
+            $field = is_string($type) ? self::DESTINATIONS[$type] ?? '' : '';
             $href = $node[$field] ?? null;
-            $use = $type !== 'link_reference_definition' && isset($node['key']);
-            $replacement = is_string($href) && $this->rewrites($node, $href) ? $this->replacement($href) : null;
+            $key = $node['key'] ?? null;
+            $own = $type === 'link_reference_definition' || ($key === null && $field === 'href');
+            $replacement = is_string($href) && ($own || is_string($key) && $this->follows($key, $href)) ? $this->replacement($href) : null;
             if ($replacement !== null) {
                 $node[$field] = '#' . $replacement;
             }
             // A reference use follows its definition, which reports the destination.
-            if ($replacement !== null && !$use) {
+            if ($replacement !== null && $own) {
                 $diagnostics[] = new Diagnostic(
                     new RecordCode(
                         'link-fragment-case-rewritten',
@@ -108,21 +116,17 @@ final class HeadingFragmentRewrite
         unset($node);
     }
 
-    /**
-     * Whether a node spells a destination of its own, or is a use of a definition with this destination.
-     *
-     * @param array<mixed> $node
-     * @param string $href
-     */
-    private function rewrites(array $node, string $href): bool
+    private function nextId(): ?string
     {
-        $type = $node['type'] ?? null;
-        $key = $node['key'] ?? null;
-        if ($type === 'link_reference_definition' || ($type === 'link' && $key === null)) {
-            return true;
-        }
+        return $this->generated[$this->heading++] ?? null;
+    }
 
-        return ($type === 'link' || $type === 'image') && is_string($key) && ($this->definitions[$key] ?? null) === $href;
+    /**
+     * Whether a reference use still has the destination of its definition.
+     */
+    private function follows(string $key, string $href): bool
+    {
+        return isset($this->definitions[$key]) && $this->definitions[$key] === $href;
     }
 
     private function replacement(string $href): ?string

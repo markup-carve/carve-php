@@ -58,7 +58,7 @@ final class GfmExpansionReferences
             return false;
         }
         foreach ($labels[1] as $label) {
-            $reference = DotlessLabels::find($document, $label);
+            $reference = (new DotlessLabels())->find($document, $label);
             if ($reference !== null) {
                 $this->document->add($reference);
             }

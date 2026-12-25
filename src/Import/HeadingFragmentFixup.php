@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Import\Hub\NoteKeys;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Slug;
 
@@ -21,13 +22,19 @@ use MarkupCarve\Carve\Resolve\Slug;
 final class HeadingFragmentFixup
 {
     /**
+     * The last step of a GFM import that needs ids and paths: both are those of the finished tree.
+     *
      * @param array<mixed> $children
+     * @param \MarkupCarve\Carve\Option\ImportFormat $format
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
      * @return array<mixed>
      */
-    public static function apply(array $children, array &$diagnostics): array
+    public static function apply(array $children, ImportFormat $format, array &$diagnostics): array
     {
+        if ($format !== ImportFormat::Gfm) {
+            return $children;
+        }
         $hasHeading = false;
         $hasFragment = false;
         $definitions = [];
@@ -82,10 +89,9 @@ final class HeadingFragmentFixup
                 continue;
             }
             $type = $node['type'] ?? null;
-            $definition = $type === 'link_reference_definition';
-            if (($type === 'link' || $definition) && is_string($node['href'] ?? null) && str_starts_with($node['href'], '#')) {
+            if (is_string($node['href'] ?? null) && str_starts_with($node['href'], '#')) {
                 $hasFragment = true;
-                if ($definition && is_string($node['key'] ?? null)) {
+                if ($type === 'link_reference_definition' && is_string($node['key'] ?? null)) {
                     $definitions[$node['key']] = $node['href'];
                 }
             }

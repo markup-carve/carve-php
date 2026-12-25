@@ -31,15 +31,14 @@ final class DotlessLabels
     /**
      * The lookup for an input that can hold a dotless i.
      */
-    public static function register(EnvironmentBuilderInterface $environment, string $input): ?self
+    public function register(EnvironmentBuilderInterface $environment, string $input): ?self
     {
         if (!str_contains($input, 'ı')) {
             return null;
         }
-        $labels = new self();
-        $environment->addEventListener(DocumentPreParsedEvent::class, [$labels, 'onDocumentPreParsed']);
+        $environment->addEventListener(DocumentPreParsedEvent::class, [$this, 'onDocumentPreParsed']);
 
-        return $labels;
+        return $this;
     }
 
     public function onDocumentPreParsed(DocumentPreParsedEvent $event): void
@@ -68,7 +67,7 @@ final class DotlessLabels
             $labels[] = $m[1];
         }
         foreach ($labels as $label) {
-            $found = str_contains($label, 'ı') && !$this->map->contains($label) ? self::find($this->map, $label) : null;
+            $found = str_contains($label, 'ı') && !$this->map->contains($label) ? $this->find($this->map, $label) : null;
             if ($found !== null) {
                 $this->map->add($found);
             }
@@ -78,7 +77,7 @@ final class DotlessLabels
     /**
      * The definition a label names, as an alias where only the dotless i tells the two apart.
      */
-    public static function find(ReferenceMapInterface $map, string $label): ?ReferenceInterface
+    public function find(ReferenceMapInterface $map, string $label): ?ReferenceInterface
     {
         $reference = $map->get($label);
         if ($reference !== null || !str_contains($label, 'ı')) {

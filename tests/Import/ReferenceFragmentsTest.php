@@ -40,6 +40,11 @@ final class ReferenceFragmentsTest extends TestCase
                 "= Hello\n\n|= [a][r] |\n\n[r]: #Hello\n",
                 ['/children/2'],
             ],
+            'a link behind an abbreviation' => [
+                "# Hello\n\nABC [a](#hello)\n\n*[ABC]: x\n",
+                "= Hello\n\nABC [a](#Hello)\n\n*[ABC]: x\n",
+                ['/children/1/children/2'],
+            ],
             'two headings that differ in case only' => [
                 "# Foo\n\n# FOO\n\n[a][r]\n\n[r]: #foo\n",
                 "= Foo\n\n= FOO\n\n[a][r]\n\n[r]: #foo\n",
@@ -77,5 +82,13 @@ final class ReferenceFragmentsTest extends TestCase
         );
 
         $this->assertSame("{#hello}\n= Hello\n\n[go][r] [in](#hello)\n\n[r]: #hello\n", $result->source);
+    }
+
+    public function testInlineNotesKeepTheirIds(): void
+    {
+        $source = "# Fn1\n\ntext^[note] [go][r] [in](#fn1)\n\n[r]: #fn1\n";
+        $result = Carve::importDocument($source, ...Opts::import(['from' => 'gfm', 'inlineFootnotes' => true]));
+
+        $this->assertSame('= ' . substr($source, 2), $result->source);
     }
 }
