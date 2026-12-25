@@ -323,7 +323,7 @@ final class Node
     /**
      * A plain paragraph, which can neither fail nor change what stands beside it.
      */
-    public static function filler(): self
+    public function filler(): self
     {
         $text = new Text('x');
 
@@ -338,7 +338,7 @@ final class Node
      */
     public function withoutBlocks(): self
     {
-        $filler = self::filler();
+        $filler = $this->filler();
         $paragraph = $filler->block();
         $node = $this->read;
         $children = $node instanceof Table ? [] : [$filler];

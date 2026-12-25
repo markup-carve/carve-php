@@ -192,12 +192,11 @@ final readonly class RowBackticks
      */
     private function apart(BacktickRun $run, array $spellings, array $opened, array $closers): ?array
     {
-        $text = $run->text;
-        if ($text === null) {
+        if ($run->text === null) {
             return null;
         }
         foreach ($spellings as $escaped) {
-            $trial = BacktickRun::ofText($text, $run->offsets[0], count($run->offsets), array_fill_keys($escaped, true));
+            $trial = $run->spelled(array_fill_keys($escaped, true));
             if (
                 !$this->closes($trial, $opened)
                 && array_intersect_key(array_flip($trial->opens), $closers) === []

@@ -45,43 +45,43 @@ final readonly class LoneBlock
 
         return match ($parent->node->kind) {
             NodeType::Table => $parent->contained($this->cellTable($node)),
-            NodeType::LineBlock => $parent->contained(self::around(new LineBlock([$node->source()]), $node)),
+            NodeType::LineBlock => $parent->contained($this->around(new LineBlock([$node->source()]), $node)),
             NodeType::DefinitionList => $parent->contained($this->definitions($node)),
             // In these a bullet, a bare dot or a marker of value 1 opens a list below a paragraph (C2-B-015).
             NodeType::ListItem, NodeType::DefinitionDescription, NodeType::Footnote => $this->listed($node, $parent->node),
-            default => self::around(new BlockQuote([$node->block()]), $node),
+            default => $this->around(new BlockQuote([$node->block()]), $node),
         };
     }
 
-    private static function around(ReadonlyNode $container, Node ...$children): Node
+    private function around(ReadonlyNode $container, Node ...$children): Node
     {
         return Node::around($container, array_values($children));
     }
 
     private function cellTable(Node $cell): Node
     {
-        $row = self::around(new TableRow([$cell->source()]), $cell);
-        $body = self::around(new TableBody([$row->source()]), $row);
+        $row = $this->around(new TableRow([$cell->source()]), $cell);
+        $body = $this->around(new TableBody([$row->source()]), $row);
 
-        return self::around(new Table([$body->source()], [new TableColumn()]), $body);
+        return $this->around(new Table([$body->source()], [new TableColumn()]), $body);
     }
 
     private function definitions(Node $node): Node
     {
-        $filler = Node::filler();
-        $description = self::around(new DefinitionDescription([$filler->block()]), $filler);
+        $filler = $node->filler();
+        $description = $this->around(new DefinitionDescription([$filler->block()]), $filler);
 
-        return self::around(new DefinitionList([$node->source(), $description->source()]), $node, $description);
+        return $this->around(new DefinitionList([$node->source(), $description->source()]), $node, $description);
     }
 
     private function listed(Node $node, Node $parent): Node
     {
         $own = $parent->source();
-        $filler = Node::filler();
+        $filler = $node->filler();
         $item = $own instanceof ListItem && $this->at === 0
-            ? self::around(new ListItem([$node->block()], $own->task), $node)
-            : self::around(new ListItem([$filler->block(), $node->block()]), $filler, $node);
+            ? $this->around(new ListItem([$node->block()], $own->task), $node)
+            : $this->around(new ListItem([$filler->block(), $node->block()]), $filler, $node);
 
-        return self::around(new ListNode([$item->source()], new ListNodeMarkerBullet(BulletChar::Hyphen), ListSpacing::Tight), $item);
+        return $this->around(new ListNode([$item->source()], new ListNodeMarkerBullet(BulletChar::Hyphen), ListSpacing::Tight), $item);
     }
 }

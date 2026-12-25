@@ -142,7 +142,7 @@ final class TreeGroupWriter implements GroupWriter
         $starts = [];
         $paragraphs = [];
         foreach ($group as $at => $node) {
-            self::paragraphs($node, "/children/{$at}", $paragraphs);
+            $this->paragraphs($node, "/children/{$at}", $paragraphs);
         }
         foreach ($candidate['paragraphStarts'] ?? [] as $path => [$line, $column]) {
             $starts[$path] = $line;
@@ -279,7 +279,7 @@ final class TreeGroupWriter implements GroupWriter
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    private static function isLone(array $group): bool
+    private function isLone(array $group): bool
     {
         return count($group) === 1 && ($group[0]->path === '' || $group[0]->emptied);
     }
@@ -293,10 +293,10 @@ final class TreeGroupWriter implements GroupWriter
      */
     private function layoutFor(WriterState $w, array $map, array $group): ?Layout
     {
-        if ($this->layout === null || (!$this->layoutIsGroup && !self::isLone($group))) {
+        if ($this->layout === null || (!$this->layoutIsGroup && !$this->isLone($group))) {
             return $this->layout === null ? null : $this->writer->groupLayout($this->layout, $map);
         }
-        if (!self::isLone($group) && ($map[$w->groupFirst] ?? null) === 0) {
+        if (!$this->isLone($group) && ($map[$w->groupFirst] ?? null) === 0) {
             return $this->layout;
         }
         $roots = [];
@@ -346,7 +346,7 @@ final class TreeGroupWriter implements GroupWriter
     {
         $root = $this->entryAt('', $first);
         $entries = $root === null ? [] : [$root];
-        foreach (self::ownNodes($group) as $node) {
+        foreach ($this->ownNodes($group) as $node) {
             $entry = $this->entryAt($node->path, $first);
             if ($entry !== null) {
                 $entries[] = $entry;
@@ -363,7 +363,7 @@ final class TreeGroupWriter implements GroupWriter
      *
      * @return iterable<\MarkupCarve\Carve\Writer\Check\Node>
      */
-    private static function ownNodes(array $group): iterable
+    private function ownNodes(array $group): iterable
     {
         $pending = array_reverse($group);
         while (($node = array_pop($pending)) !== null) {
@@ -582,7 +582,7 @@ final class TreeGroupWriter implements GroupWriter
             }
         }
         $escapes = [];
-        foreach (self::isLone($group) ? self::ownNodes($group) : $w->escaped as $node) {
+        foreach ($this->isLone($group) ? $this->ownNodes($group) : $w->escaped as $node) {
             $offsets = $w->escapesOf($node);
             $path = $offsets === [] ? null : self::rebased($node->path, $roots);
             foreach ($path === null ? [] : $offsets as $offset) {
@@ -691,7 +691,7 @@ final class TreeGroupWriter implements GroupWriter
      * @param string $path
      * @param array<string, \MarkupCarve\Carve\Writer\Check\Node> $paragraphs
      */
-    private static function paragraphs(Node $node, string $path, array &$paragraphs): void
+    private function paragraphs(Node $node, string $path, array &$paragraphs): void
     {
         if ($node->kind === NodeType::Paragraph) {
             $paragraphs[$path] = $node;
@@ -701,7 +701,7 @@ final class TreeGroupWriter implements GroupWriter
         foreach ($node->slotLists() as $name => $list) {
             foreach ($list as $at => $child) {
                 $own = $child->path === "{$node->path}/{$name}" ? "{$path}/{$name}" : "{$path}/{$name}/{$at}";
-                self::paragraphs($child, $own, $paragraphs);
+                $this->paragraphs($child, $own, $paragraphs);
             }
         }
     }

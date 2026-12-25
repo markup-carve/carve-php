@@ -103,7 +103,7 @@ final class CellRuns
         if ($length === 0) {
             return [];
         }
-        $closes = BacktickRun::ofText($before, $start, $length, $this->escaped($before))->closes;
+        $closes = $this->textRun($before, $start, $length, $this->escaped($before))->closes;
 
         return [1, $closes[count($closes) - 1] ?? 1];
     }
@@ -117,7 +117,7 @@ final class CellRuns
         preg_match_all('/`+/', $value, $found, PREG_OFFSET_CAPTURE);
         foreach ($found[0] as [$run, $start]) {
             $passed = $this->wrapUpTo($points, $passed, $start);
-            $this->push(BacktickRun::ofText($text, $start, strlen($run), $escaped));
+            $this->push($this->textRun($text, $start, strlen($run), $escaped));
         }
         $this->wrapUpTo($points, $passed, strlen($value));
         $this->fresh = $this->fresh && $value === '';
@@ -139,6 +139,17 @@ final class CellRuns
         }
 
         return $passed;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Node $text
+     * @param int $start
+     * @param int $length
+     * @param array<int, true> $escaped The escaped offsets of the text.
+     */
+    private function textRun(Node $text, int $start, int $length, array $escaped): BacktickRun
+    {
+        return (new BacktickRun([], [], $text, range($start, $start + $length - 1)))->spelled($escaped);
     }
 
     /**
