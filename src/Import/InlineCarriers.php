@@ -196,7 +196,7 @@ final class InlineCarriers
         $href = $node->attr('href') ?? '';
         $note = $this->context->notes[str_starts_with($href, '#') ? substr($href, 1) : $href] ?? null;
         $label = $node->attr('data-carve-footnote-label');
-        $omit = ['href', 'role', 'data-footnote-ref'];
+        $omit = ['href', 'role', 'data-footnote-ref', 'data-carve-footnote-label', 'data-carve-snippet-mark'];
         if (self::isGeneratedRefId($node->attr('id'), $href, $node->plain())) {
             $omit[] = 'id';
         }

@@ -50,8 +50,10 @@ final class Attrs
         'data-carve-ref-shortcut' => ['a', 'img'],
         'data-carve-ref-attrs' => ['a', 'img'],
         'data-carve-autolink' => ['a'],
-        'data-carve-footnote-label' => ['a', 'li'],
-        'data-carve-inline-footnote' => ['li'],
+        // Only a footnote reference and a note of the footnote section read these, and their readers omit them here.
+        'data-carve-footnote-label' => [],
+        'data-carve-inline-footnote' => [],
+        'data-carve-snippet-mark' => [],
         'data-carve-raw' => ['span'],
         'data-carve-abbreviations' => ['template'],
         'data-carve-frontmatter' => ['template'],
@@ -62,7 +64,6 @@ final class Attrs
         'data-carve-caption-number' => ['span'],
         'data-carve-div' => ['div'],
         'data-carve-line-block' => ['div'],
-        'data-carve-snippet-mark' => ['a'],
         'data-carve-snippets' => ['template'],
     ];
 
@@ -233,7 +234,7 @@ final class Attrs
         }
         $isField = $name === 'dir' || ($name === 'lang' && self::isLanguageTag($value));
         if (in_array($name, $omit, true) || $isField || self::isCarrier($name)) {
-            if (self::isCarrier($name) && !self::readsCarrier($node, $name)) {
+            if (!in_array($name, $omit, true) && self::isCarrier($name) && !self::readsCarrier($node, $name)) {
                 $reason = $name === 'data-carve-source-level'
                     ? 'the element is no heading' : 'the element does not read this carrier';
                 $context->ignoredCarrier($node, $name, $reason);
