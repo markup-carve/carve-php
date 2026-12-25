@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Import\ReferenceKeys;
 /**
  * The keys of imported notes and of the references to them.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class NoteKeys
@@ -32,21 +34,14 @@ final class NoteKeys
     /**
      * C2-M-091: a note whose key no Carve label can hold takes its number as the key, or the next free one (carve#7491).
      *
-     * @param array<mixed> $children
+     * @param array<DecodedValue> $children
      *
-     * @return array<mixed>
+     * @return array<DecodedValue>
      */
     public static function respell(array $children): array
     {
-        $notes = [];
-        $spellable = true;
-        foreach ($children as $node) {
-            if (is_array($node) && ($node['type'] ?? null) === 'footnote' && is_string($node['key'] ?? null)) {
-                $notes[$node['key']] = $node;
-                $spellable = $spellable && self::isSpellable($node['key']);
-            }
-        }
-        if ($spellable) {
+        $notes = self::notes($children);
+        if (array_filter(array_keys($notes), static fn (int|string $key): bool => !self::isSpellable((string)$key)) === []) {
             return $children;
         }
         $respelled = [];
@@ -67,18 +62,68 @@ final class NoteKeys
     }
 
     /**
-     * @param array<mixed> $nodes
+     * Puts the number of its note on each reference.
+     *
+     * @param array<DecodedValue> $children
+     */
+    public static function numberReferences(array &$children): void
+    {
+        $notes = self::notes($children);
+        if ($notes !== []) {
+            $fields = [];
+            foreach (self::numbers($children, $notes) as $key => $number) {
+                $fields['footnote_ref'][$key] = ['number' => $number];
+            }
+            self::put($children, $fields);
+        }
+    }
+
+    /**
+     * @param array<DecodedValue> $children
+     *
+     * @return array<array<DecodedValue>> The notes by key.
+     */
+    private static function notes(array $children): array
+    {
+        $notes = [];
+        foreach ($children as $node) {
+            if (is_array($node) && ($node['type'] ?? null) === 'footnote' && is_string($node['key'] ?? null)) {
+                $notes[$node['key']] = $node;
+            }
+        }
+
+        return $notes;
+    }
+
+    /**
+     * @param array<DecodedValue> $nodes
      * @param array<string> $keys The new key of each renamed one.
      */
     public static function rename(array &$nodes, array $keys): void
+    {
+        $fields = [];
+        foreach ($keys as $old => $key) {
+            $fields['footnote'][$old] = $fields['footnote_ref'][$old] = ['key' => $key];
+        }
+        self::put($nodes, $fields);
+    }
+
+    /**
+     * Puts the fields of `$fields[type][key]` on each note and note reference in the nodes' slots.
+     *
+     * @param array<DecodedValue> $nodes
+     * @param array<string, array<array<string, string|int>>> $fields
+     */
+    private static function put(array &$nodes, array $fields): void
     {
         foreach ($nodes as &$node) {
             if (!is_array($node)) {
                 continue;
             }
-            $type = $node['type'] ?? null;
-            if (($type === 'footnote_ref' || $type === 'footnote') && is_string($node['key'] ?? null)) {
-                $node['key'] = $keys[$node['key']] ?? $node['key'];
+            $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+            $key = $node['key'] ?? null;
+            if (is_string($key) && isset($fields[$type][$key])) {
+                $node = $fields[$type][$key] + $node;
             }
             foreach (self::SLOTS as $slot) {
                 if (!is_array($node[$slot] ?? null)) {
@@ -86,10 +131,10 @@ final class NoteKeys
                 }
                 if (isset($node[$slot]['type'])) {
                     $single = [$node[$slot]];
-                    self::rename($single, $keys);
+                    self::put($single, $fields);
                     $node[$slot] = $single[0];
                 } else {
-                    self::rename($node[$slot], $keys);
+                    self::put($node[$slot], $fields);
                 }
             }
         }
@@ -110,8 +155,8 @@ final class NoteKeys
     /**
      * The number of each note key; a note without a call comes after the called ones.
      *
-     * @param array<mixed> $children
-     * @param array<array<mixed>> $notes The notes by key.
+     * @param array<DecodedValue> $children
+     * @param array<array<DecodedValue>> $notes The notes by key.
      *
      * @return array<int>
      */
@@ -138,8 +183,8 @@ final class NoteKeys
     /**
      * Numbers the notes first called in `$nodes`, also in titles and captions, and returns their keys.
      *
-     * @param array<mixed> $nodes
-     * @param array<array<mixed>> $notes
+     * @param array<DecodedValue> $nodes
+     * @param array<array<DecodedValue>> $notes
      * @param array<int> $numbers
      * @param int $last
      *
@@ -152,7 +197,7 @@ final class NoteKeys
             if (!is_array($node)) {
                 continue;
             }
-            $type = $node['type'] ?? null;
+            $type = is_string($node['type'] ?? null) ? $node['type'] : '';
             $key = $node['key'] ?? null;
             if ($type === 'inline_footnote') {
                 $last++;

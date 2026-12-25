@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Import\Hub\NoteKeys;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Options;
@@ -29,6 +30,10 @@ final class HeadingFragmentFixup
         $hasHeading = false;
         $hasFragment = false;
         $simple = self::simpleHeading($children, $hasHeading, $hasFragment);
+        if ($hasFragment) {
+            // carve-js resolves the tree for the check, which leaves the number on each note reference.
+            NoteKeys::numberReferences($children);
+        }
         if (!$hasHeading || !$hasFragment) {
             return $children;
         }

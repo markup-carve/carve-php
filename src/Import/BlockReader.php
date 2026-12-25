@@ -450,7 +450,6 @@ final class BlockReader
         $generated = $node->has('data-carve-generated-id');
         if ($explicit && $generated) {
             $this->context->ignoredCarrier($node, 'data-carve-explicit-id', 'an id is authored or generated, not both');
-            $this->context->ignoredCarrier($node, 'data-carve-generated-id', 'an id is authored or generated, not both');
 
             return [$this->authoredId($node, $id)];
         }
@@ -498,7 +497,11 @@ final class BlockReader
         $rest = $parts['rest'];
         unset($parts['rest']);
         $generated = $this->context->labels['admonition' . ucfirst($kind)] ?? null;
-        $omit = $node->attr('aria-label') === $generated ? ['aria-label', 'aria-labelledby'] : ['aria-labelledby'];
+        // The renderer names an admonition by its title, so without a title the name is the author's.
+        $omit = [
+            ...(isset($parts['title']) ? ['aria-labelledby'] : []),
+            ...($node->attr('aria-label') === $generated ? ['aria-label'] : []),
+        ];
         $mapped = Attrs::withoutKeys(Attrs::withoutClasses(Attrs::of($node, $this->context), ['admonition', $kind]), $omit);
 
         return [['type' => 'admonition', 'kind' => $kind] + $parts + ['children' => $this->flow($rest, $node)] + $mapped];

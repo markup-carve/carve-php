@@ -12,7 +12,6 @@ use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\ListItem;
 use Djot\Node\Block\Paragraph;
 use Djot\Node\Node;
-use Djot\Parser\Utility\AttributeParser;
 use Djot\Parser\Utility\IndentationHelper;
 use Djot\Util\StringUtil;
 
@@ -47,6 +46,7 @@ trait DjotBlockDefinitions
             ? parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap)
             : parent::tryParseFootnoteDefinition($view[0], 0, $parent, $view[1]);
         if ($consumed !== null && $parent !== null) {
+            $this->holdNoteBlanks($lines, $start, $consumed, $lineMap);
             $this->placeNote($parent, $before, $lines[$start], $line);
             $this->pendingAttributes = [];
             $this->pendingAttributeSourceLines = [];
@@ -120,8 +120,8 @@ trait DjotBlockDefinitions
         $origin = [];
         for ($at = $start; $at < $end; $at++) {
             $line = self::definitionViewLine($lines, $start, $at);
-            $body = $this->definitionMarkerBody($line, $lines[$at]);
-            if (!self::trailingSpaceReferenceTerm($lines[$at]) && preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
+            $body = $this->definitionMarkerBody($line);
+            if (preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
                 foreach ([':', '', '  ' . $match[1]] as $replacement) {
                     $view[] = $replacement;
                     $map[] = $lineMap[$at] ?? $at;
@@ -334,8 +334,7 @@ trait DjotBlockDefinitions
             if ($line === '') {
                 $lazyTerm = false;
             } elseif ($line[0] === ':') {
-                $closedMarker = preg_match('/^: +\[(?!\^)[^\]]*\]:/', $line) === 1
-                    && !self::trailingSpaceReferenceTerm($line);
+                $closedMarker = preg_match('/^: +\[(?!\^)[^\]]*\]:/', $line) === 1;
                 $lazyTerm = !$closedMarker && ($bodyOpener || self::bareMarkerAbove($lines, $end)
                     || rtrim($line, " \t") !== ':');
             } elseif (!$closedMarker && str_contains(" \t", $line[0])) {
@@ -350,7 +349,7 @@ trait DjotBlockDefinitions
     /**
      * The block that begins directly after a description marker, if any.
      */
-    private function definitionMarkerBody(string $line, ?string $original = null): ?string
+    private function definitionMarkerBody(string $line): ?string
     {
         if (preg_match('/^:[ \t]+(\S.*)$/', $line, $match) !== 1) {
             return null;
@@ -360,16 +359,7 @@ trait DjotBlockDefinitions
             return null;
         }
 
-        if (self::trailingSpaceReferenceTerm($original ?? $line)) {
-            return null;
-        }
-
         return ($this->opensBlock)($match[1]) ? $match[1] : null;
-    }
-
-    private static function trailingSpaceReferenceTerm(string $line): bool
-    {
-        return preg_match('/^:\t+\[(?!\^)[^\]]*\]:/', $line) === 1 && rtrim($line, " \t") !== $line;
     }
 
     /**
@@ -740,40 +730,21 @@ trait DjotBlockDefinitions
      */
     private function readBlockAttributes(array $lines, int $start): ?int
     {
-        $this->refusedRun = null;
-        $line = $lines[$start];
-        $refusedEnd = (new DjotAttributeOpener())->percentIdRunEnd($line);
-        if ($refusedEnd !== null) {
-            $this->refusedRun = [$start, 1, $refusedEnd];
+        $this->refusedLines = null;
+        if (!str_starts_with($lines[$start], '{')) {
+            return null;
+        }
+        $run = DjotAttributeRun::at($lines, $start);
+        if (!$run->taken) {
+            $this->refusedLines = $run->lines > 0 ? [$start, $run->lines, $run->dedented] : null;
 
             return null;
         }
-        if (
-            !str_starts_with($line, '{') || preg_match('/^\{\s*\}\s*$/', $line) === 1
-            || AttributeParser::findEnd($line) !== null || DjotAttributeOpener::quotedIdEnd($line, 0) !== null
-        ) {
-            return $this->readOddKeys([$line]) ?? parent::tryParseBlockAttributes($lines, $start);
-        }
-        $count = count($lines);
-        for ($i = $start + 1; $i < $count; $i++) {
-            if (preg_match('/^[ \t]/', $lines[$i]) !== 1 || IndentationHelper::isBlankLine($lines[$i])) {
-                break;
-            }
-            if (preg_match('/\}\s*$/', $lines[$i]) === 1) {
-                $run = [$line, ...array_map(ltrim(...), array_slice($lines, $start + 1, $i - $start))];
-                $consumed = DjotAttributeOpener::closes($run)
-                    ? $this->readOddKeys($run) ?? parent::tryParseBlockAttributes($lines, $start)
-                    : null;
-                if ($consumed === null) {
-                    $this->refusedRun = [$start, $i - $start + 1];
-                }
+        $this->groupSets = $this->groupSets || $run->attributes() !== [];
+        $this->pendingAttributes = $run->attributes($this->pendingAttributes);
+        array_push($this->pendingAttributeSourceLines, ...array_slice($lines, $start, $run->lines));
 
-                return $consumed;
-            }
-        }
-        $this->refusedRun = [$start, $i - $start];
-
-        return null;
+        return $run->lines;
     }
 
     /**
@@ -785,10 +756,15 @@ trait DjotBlockDefinitions
      */
     protected function tryParseParagraph(Node $parent, array $lines, int $start, ?array $lineMap = null, ?string $firstLine = null): int
     {
-        if ($this->refusedRun !== null && $this->refusedRun[0] === $start && $this->inlineParser instanceof DjotInlineParser) {
-            $this->inlineParser->withoutAttributesInLines($this->refusedRun[1], $this->refusedRun[2] ?? null);
+        if ($this->refusedLines !== null && $this->refusedLines[0] === $start) {
+            [, $count, $dedented] = $this->refusedLines;
+            $this->djotInline->withoutAttributesInLines($count);
+            // djot.js goes on with the source line from its start, the markers of its containers included.
+            if ($dedented) {
+                $lines[$start + $count] = $this->sourceLines[$this->sourceIndex($start + $count)] ?? $lines[$start + $count];
+            }
         }
-        $this->refusedRun = null;
+        $this->refusedLines = null;
 
         $this->readingParagraph = true;
         try {

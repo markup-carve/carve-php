@@ -15,15 +15,6 @@ use MarkupCarve\Carve\Generated\Tables;
 final class Attrs
 {
     /**
-     * @var array<string, string>
-     */
-    private const ALIGN_STYLES = [
-        'text-align: left;' => 'left',
-        'text-align: right;' => 'right',
-        'text-align: center;' => 'center',
-    ];
-
-    /**
      * Starts the whitespace report on an attribute value, which a source format authors as a title.
      *
      * @var string
@@ -35,9 +26,61 @@ final class Attrs
      */
     private const DIRS = ['ltr' => true, 'rtl' => true, 'auto' => true];
 
+    /**
+     * @var list<string>
+     */
+    private const ID_ELEMENTS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'div', 'section'];
+
+    /**
+     * @var array<string, true>
+     */
+    private const HEADING_ID_CARRIERS = ['data-carve-explicit-id' => true, 'data-carve-generated-id' => true];
+
+    /**
+     * C2-H-186: the elements that read a carrier; any element may hold a carrier without an entry.
+     *
+     * @var array<string, list<string>>
+     */
+    private const CARRIER_ELEMENTS = [
+        'data-marker' => ['ul', 'ol'],
+        'data-carve-explicit-id' => self::ID_ELEMENTS,
+        'data-carve-generated-id' => self::ID_ELEMENTS,
+        'data-carve-ref' => ['a', 'img'],
+        'data-carve-ref-collapsed' => ['a', 'img'],
+        'data-carve-ref-shortcut' => ['a', 'img'],
+        'data-carve-ref-attrs' => ['a', 'img'],
+        'data-carve-autolink' => ['a'],
+        'data-carve-footnote-label' => ['a', 'li'],
+        'data-carve-inline-footnote' => ['li'],
+        'data-carve-raw' => ['span'],
+        'data-carve-abbreviations' => ['template'],
+        'data-carve-frontmatter' => ['template'],
+        'data-carve-label' => ['pre'],
+        'data-carve-tight' => ['ul', 'ol'],
+        'data-carve-loose' => ['ul', 'ol'],
+        'data-carve-xref' => ['a'],
+        'data-carve-caption-number' => ['span'],
+        'data-carve-div' => ['div'],
+        'data-carve-line-block' => ['div'],
+        'data-carve-snippet-mark' => ['a'],
+        'data-carve-snippets' => ['template'],
+    ];
+
     public static function isCarrier(string $name): bool
     {
         return isset(ImportTables::CARRIERS[$name]) || $name === 'data-carve-frontmatter';
+    }
+
+    /**
+     * C2-H-186: the Read on column of the carrier table.
+     */
+    private static function readsCarrier(HtmlNode $node, string $name): bool
+    {
+        if ($name === 'data-carve-source-level' || ($node->name === 'div' && isset(self::HEADING_ID_CARRIERS[$name]))) {
+            return BlockReader::headingLevel($node) !== null;
+        }
+
+        return in_array($node->name, self::CARRIER_ELEMENTS[$name] ?? [$node->name], true);
     }
 
     /**
@@ -190,17 +233,10 @@ final class Attrs
         }
         $isField = $name === 'dir' || ($name === 'lang' && self::isLanguageTag($value));
         if (in_array($name, $omit, true) || $isField || self::isCarrier($name)) {
-            if ($name === 'data-carve-frontmatter' && !$node->isElement('template')) {
-                $context->ignoredCarrier($node, $name, 'the element is no template');
-            }
-            if ($name === 'data-carve-source-level' && !in_array($name, $omit, true)) {
-                $context->ignoredCarrier($node, $name, 'the element is no heading');
-            }
-            if (
-                ($name === 'data-carve-explicit-id' || $name === 'data-carve-generated-id')
-                && !$node->isElement('section') && BlockReader::headingLevel($node) === null
-            ) {
-                $context->ignoredCarrier($node, $name, 'the element is no heading');
+            if (self::isCarrier($name) && !self::readsCarrier($node, $name)) {
+                $reason = $name === 'data-carve-source-level'
+                    ? 'the element is no heading' : 'the element does not read this carrier';
+                $context->ignoredCarrier($node, $name, $reason);
             }
 
             return null;
@@ -208,7 +244,7 @@ final class Attrs
         if (self::dropped($name, $value) !== null) {
             return null;
         }
-        $align = $name === 'style' && $alignStyle ? (self::ALIGN_STYLES[$value] ?? null) : null;
+        $align = $name === 'style' && $alignStyle ? self::alignOf($value) : null;
 
         if ($align !== null) {
             return ['align', $align];
@@ -234,9 +270,17 @@ final class Attrs
         return str_replace(["\r\n", "\r", "\n"], ' ', $value);
     }
 
+    /**
+     * C2-M-075: the value of `text-align: VALUE;` as C2-H-015 reads it, trimmed and folded.
+     */
     public static function alignOf(?string $style): ?string
     {
-        return $style === null ? null : (self::ALIGN_STYLES[$style] ?? null);
+        if ($style === null || !str_starts_with($style, 'text-align: ') || !str_ends_with($style, ';')) {
+            return null;
+        }
+        $value = strtolower(trim(substr($style, 12, -1), " \t\n\f\r"));
+
+        return in_array($value, ['left', 'right', 'center'], true) ? $value : null;
     }
 
     /**

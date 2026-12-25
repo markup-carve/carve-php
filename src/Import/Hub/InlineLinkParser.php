@@ -19,6 +19,7 @@ use League\CommonMark\Parser\Inline\InlineParserMatch;
 use League\CommonMark\Parser\InlineParserContext;
 use League\CommonMark\Util\LinkParserHelper;
 use League\CommonMark\Util\RegexHelper;
+use WeakReference;
 
 /**
  * The library's link parser, with an inline link's destination and title read again from its source: escapes and
@@ -38,14 +39,25 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
 
     private ?LinkRecovery $recovery = null;
 
+    private BracketWrap $wrap;
+
+    /**
+     * @var \WeakReference<\League\CommonMark\Parser\Cursor>|null
+     */
+    private ?WeakReference $cursor = null;
+
+    private ?ParenRuns $runs = null;
+
     /**
      * @param bool $recovers Whether refused GFM destinations are recovered.
+     * @param bool $controls Whether the input holds a control character, which no bare destination may.
      * @param \MarkupCarve\Carve\Import\Hub\GfmAssessments|null $assessments Told which links are bracketed and which
      *   line endings a link tail consumed.
      * @param \MarkupCarve\Carve\Import\Hub\GfmReferences|null $references
      */
     public function __construct(
         private bool $recovers,
+        private bool $controls,
         private ?GfmAssessments $assessments,
         private ?GfmReferences $references,
     ) {
@@ -55,8 +67,9 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
     public function setEnvironment(EnvironmentInterface $environment): void
     {
         $this->inner->setEnvironment($environment);
+        $this->wrap = new BracketWrap($environment);
         if ($this->recovers) {
-            $this->recovery = new LinkRecovery($environment);
+            $this->recovery = new LinkRecovery($this->wrap);
         }
     }
 
@@ -71,7 +84,15 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
         $cursor = $context->getCursor();
         $start = $cursor->getBytePosition();
         $block = $context->getContainer();
-        if ($this->recovery !== null && $cursor->peek() === '(' && $this->recovery->parse($context)) {
+        if ($this->controls && $cursor->peek() === '(' && $this->runs($cursor)->hasControl($start + 1)) {
+            if (!$this->shortcut($context)) {
+                $context->getDelimiterStack()->removeBracket();
+                $this->unparsed($block, $cursor);
+            }
+
+            return true;
+        }
+        if ($this->recovery !== null && $cursor->peek() === '(' && $this->recovery->parse($context, $this->runs($cursor))) {
             $link = $block->lastChild();
             $this->markBracketed($link);
             if ($this->assessments !== null && $link !== null) {
@@ -81,14 +102,7 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
             return true;
         }
         if (!$this->inner->parse($context)) {
-            // As the engine adds an unparsed character; the library parser after this one must not read the bracket again.
-            $last = $block->lastChild();
-            if ($last instanceof Text && !$last->data->has('delim')) {
-                $last->append(']');
-            } else {
-                $block->appendChild(new Text(']'));
-            }
-            $cursor->advance();
+            $this->unparsed($block, $cursor);
 
             return true;
         }
@@ -119,6 +133,57 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
         }
 
         return true;
+    }
+
+    /**
+     * The brackets as a shortcut reference, where the tail behind them is no destination.
+     */
+    private function shortcut(InlineParserContext $context): bool
+    {
+        $cursor = $context->getCursor();
+        $opener = $context->getDelimiterStack()->getLastBracket();
+        if ($opener === null || $opener->hasNext() || (!$opener->isImage() && !$opener->isActive())) {
+            return false;
+        }
+        $length = $cursor->getPosition() - $opener->getPosition();
+        $reference = $length > 999 ? null : $context->getReferenceMap()->get($cursor->getSubstring($opener->getPosition(), $length));
+        if ($reference === null) {
+            return false;
+        }
+        $cursor->advance();
+        $link = $this->wrap->wrap($context, $opener, $reference->getDestination(), $reference->getTitle());
+        $link->data->set('reference', $reference);
+        $link->data->set(GfmReferences::FORM, 'collapsed');
+        $this->markBracketed($link);
+        if ($this->assessments !== null && $link instanceof Link) {
+            $this->assessments->bracketed[$link] = true;
+        }
+
+        return true;
+    }
+
+    private function runs(Cursor $cursor): ParenRuns
+    {
+        if ($this->cursor?->get() !== $cursor) {
+            $this->cursor = WeakReference::create($cursor);
+            $this->runs = null;
+        }
+
+        return $this->runs ??= new ParenRuns($cursor->getLine());
+    }
+
+    /**
+     * Adds the `]` as the engine adds an unparsed character; the library parser after this one must not read it again.
+     */
+    private function unparsed(Node $block, Cursor $cursor): void
+    {
+        $last = $block->lastChild();
+        if ($last instanceof Text && !$last->data->has('delim')) {
+            $last->append(']');
+        } else {
+            $block->appendChild(new Text(']'));
+        }
+        $cursor->advance();
     }
 
     private function markBracketed(?Node $node): void

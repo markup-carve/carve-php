@@ -47,7 +47,7 @@ final class GfmAbbreviationParser extends AbstractBlockContinueParser implements
         if ($cursor->isIndented() || $cursor->getNextNonSpaceCharacter() !== '*') {
             return BlockStart::none();
         }
-        $source = trim($cursor->getRemainder(), " \t");
+        $source = (string)preg_replace('/(?<![\t\p{Z}\x{FEFF}])[\t\p{Z}\x{FEFF}]++$/Du', '', ltrim($cursor->getRemainder(), " \t"));
         if (preg_match('/\A\*\[[^\]\r\n]+\]:[ \t]+\S[^\r\n]*\z/', $source) !== 1) {
             return BlockStart::none();
         }

@@ -80,7 +80,7 @@ final class HeadingFragmentRewrite
                 $node['generatedId'] = $id;
             }
             $href = $node['href'] ?? null;
-            $replacement = $type === 'link' && is_string($href) ? $this->replacement($href) : null;
+            $replacement = $type === 'link' && !isset($node['key']) && is_string($href) ? $this->replacement($href) : null;
             if ($replacement !== null) {
                 $node['href'] = '#' . $replacement;
                 $diagnostics[] = new Diagnostic(

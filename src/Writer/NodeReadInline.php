@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use BackedEnum;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
@@ -42,6 +43,11 @@ trait NodeReadInline
         $value = $node->{$field} ?? null;
 
         return is_string($value) ? $value : ($value instanceof BackedEnum ? (string)$value->value : '');
+    }
+
+    public function isLineComment(Node $node): bool
+    {
+        return $node instanceof Comment && $node->form === CommentForm::Line;
     }
 
     /**

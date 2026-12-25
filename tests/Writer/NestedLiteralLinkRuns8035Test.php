@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Test\Support\Linearity;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\TestCase;
 
 /**
- * carve#8035: the Djot reader keeps 100 nested links and the brackets past them as text, so the Stage B write of that
- * paragraph freed one `]` per kind rescue round, then 100 `[` per round at the C2-I-118 cap (fuzz smoke nest 26).
+ * carve#8035: the Stage B write of a paragraph with many literal brackets freed one `]` per kind rescue round, then 100
+ * `[` per round at the C2-I-118 cap (fuzz smoke nest 26).
  */
 final class NestedLiteralLinkRuns8035Test extends TestCase
 {
@@ -28,9 +29,16 @@ final class NestedLiteralLinkRuns8035Test extends TestCase
         $result = Carve::importDocument(self::djot(400), ...Opts::import(['from' => 'djot']));
 
         WrittenAs::assert(
-            str_repeat('[', 100) . str_repeat('\\[', 300) . 'a' . str_repeat('\\](u)', 300) . str_repeat('](u)', 100) . "\n",
+            str_repeat('\\[', 400) . 'a' . str_repeat('](u)', 400) . "\n",
             $result->source,
         );
+    }
+
+    public function testDjotLinksPastTheTreeLimitAreRefused(): void
+    {
+        $this->expectException(ImportInputError::class);
+
+        Carve::importDocument(str_repeat('[', 400) . 'a' . str_repeat('](u)', 400) . "\n", ...Opts::import(['from' => 'djot']));
     }
 
     public function testDjotImportIsLinear(): void
@@ -47,6 +55,6 @@ final class NestedLiteralLinkRuns8035Test extends TestCase
 
     private static function djot(int $n): string
     {
-        return str_repeat('[', $n) . 'a' . str_repeat('](u)', $n) . "\n";
+        return str_repeat('\\[', $n) . 'a' . str_repeat('\\](u)', $n) . "\n";
     }
 }

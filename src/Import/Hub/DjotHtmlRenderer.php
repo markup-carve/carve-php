@@ -16,6 +16,7 @@ use Djot\Node\Inline\FootnoteRef;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
 use Djot\Node\Inline\RawInline;
+use Djot\Node\Inline\Span;
 use Djot\Node\Inline\Superscript;
 use Djot\Node\Node;
 use Djot\Renderer\HtmlRenderer;
@@ -245,7 +246,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
      */
     private const UNSPELLED_DESTINATION = '/[' . self::JS_SPACE . '"<>`]/u';
 
-    private static function encodeDestination(string $destination): string
+    private function encodeDestination(string $destination): string
     {
         return preg_replace_callback(
             self::UNSPELLED_DESTINATION,
@@ -256,41 +257,54 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
     protected function renderLink(Link $node): string
     {
-        return $this->nestedLinks === null
+        return $this->nestedLinks === null || $node->isAutolink()
             ? $this->renderOwnLink($node)
             : $this->nestedLinks->render($node, fn (): string => $this->renderOwnLink($node));
     }
 
     private function renderOwnLink(Link $node): string
     {
-        if ($this->parser?->hasUndefinedReference($node) === true) {
-            $this->reportLoss('An unresolved Djot reference loses its link element.');
-            $suffix = $this->parser?->emptyReferenceSource($node);
-            if ($suffix !== null) {
-                return '[' . $this->renderChildren($node) . $this->escape($suffix);
-            }
-        }
-        $reference = $this->parser?->unresolvedReference($node);
-        if ($reference !== null) {
-            [$key, $collapsed] = $reference;
-            if ($this->shadowed?->shadows($key) === true) {
-                return '[' . $this->renderChildren($node) . $this->escape(DjotShadowedReferences::suffix($node));
-            }
-            if ($collapsed ? ReferenceKeys::holdsComment($key) : ReferenceKeys::unspellable($key)) {
-                return '[' . $this->renderChildren($node)
-                    . $this->escape(DjotShadowedReferences::suffix($node, $collapsed ? '' : $key));
-            }
-            $node->setAttribute('data-carve-ref', $key);
-            if ($collapsed) {
-                $node->setAttribute('data-carve-ref-collapsed', '');
-            }
+        $suffix = $this->parser === null ? null : $this->textReference($node, $this->parser);
+        if ($suffix !== null) {
+            return '[' . $this->renderChildren($node) . $this->escape($suffix);
         }
         $destination = $node->getDestination();
-        if ($destination !== null && !$node->isAutolink()) {
-            $node->setDestination(self::encodeDestination($destination));
+        if ($destination !== null && !$node->isAutolink() && $this->parser?->namesGeneratedHeading($node) !== true) {
+            $node->setDestination($this->encodeDestination($destination));
         }
 
         return parent::renderLink($node);
+    }
+
+    /**
+     * What stands behind the label of a reference that stays text; a reference that stays a link gets its carriers.
+     */
+    private function textReference(Link $node, DjotBlockParser $parser): ?string
+    {
+        if ($parser->hasUndefinedReference($node)) {
+            $this->reportLoss('An unresolved Djot reference loses its link element.');
+            $suffix = $parser->emptyReferenceSource($node);
+            if ($suffix !== null) {
+                return $suffix;
+            }
+        }
+        $reference = $parser->unresolvedReference($node);
+        if ($reference === null) {
+            return null;
+        }
+        [$key, $collapsed] = $reference;
+        if ($this->shadowed?->shadows($collapsed ? (string)$parser->referenceKey($node) : $key) === true) {
+            return $parser->referenceSource($node);
+        }
+        if ($collapsed ? ReferenceKeys::holdsComment($key) : ReferenceKeys::unspellable($key)) {
+            return DjotShadowedReferences::suffix($node, $collapsed ? '' : $key);
+        }
+        $node->setAttribute('data-carve-ref', $key);
+        if ($collapsed) {
+            $node->setAttribute('data-carve-ref-collapsed', '');
+        }
+
+        return null;
     }
 
     /**
@@ -367,7 +381,9 @@ final class DjotHtmlRenderer extends HtmlRenderer
         $this->carryAuthoredAlt($node);
         if ($this->parser?->hasUndefinedReference($node) !== true) {
             $this->reportImageChildren($node);
-            $node->setSource(self::encodeDestination($node->getSource()));
+            if ($this->parser?->namesGeneratedHeading($node) !== true) {
+                $node->setSource($this->encodeDestination($node->getSource()));
+            }
 
             return parent::renderImage($node);
         }
@@ -473,6 +489,19 @@ final class DjotHtmlRenderer extends HtmlRenderer
         return $html;
     }
 
+    /**
+     * The library with U+E000 as text; it writes an escaped space with that character.
+     */
+    protected function escape(string $text): string
+    {
+        return htmlspecialchars($text, ENT_NOQUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    public function escapeAttribute(string $text): string
+    {
+        return htmlspecialchars($text, ENT_COMPAT | ENT_HTML5, 'UTF-8');
+    }
+
     protected function sanitizeUrlBaseline(string $url): string
     {
         return $url;
@@ -487,22 +516,50 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
 
         $label = $this->escapeAttribute(NoteKeys::djot($node->getLabel()));
-        $authoredRole = $node->getAttributes()['role'] ?? null;
-        $roleCarrier = $this->sink?->djotNoteRoleCarrier;
-        $roleAttribute = $authoredRole === null || $roleCarrier === null
-            ? '' : ' ' . $roleCarrier . '="' . $this->escapeAttribute($authoredRole) . '"';
-        $html = substr_replace(
-            $html,
-            ' data-carve-footnote-label="' . $label . '"' . $roleAttribute
-                . $this->renderAttributesExcluding($node, ['id', 'href', 'role']),
-            $end,
-            0,
-        );
+        $html = substr_replace($html, ' data-carve-footnote-label="' . $label . '"' . $this->noteCallAttributes($node), $end, 0);
         // An authored id replaces the generated one, which would otherwise win as the first of two.
-        $id = array_change_key_case($node->getAttributes())['id'] ?? null;
+        $id = array_change_key_case($this->foldAttributeNames($node->getAttributes()))['id'] ?? null;
 
         return $id === null ? $html
             : (string)preg_replace_callback('/ id="[^"]*"/', fn (): string => ' id="' . $this->escapeAttribute($id) . '"', $html, 1);
+    }
+
+    /**
+     * The names the render writes itself stand under the prefix of the sink, which the importer takes off again.
+     */
+    private function noteCallAttributes(FootnoteRef $node): string
+    {
+        $prefix = $this->sink?->djotNoteCarrier;
+        $authored = $node->getAttributes();
+        $written = $prefix === null ? [] : array_intersect_key($authored, ['href' => true, 'role' => true, 'data-footnote-ref' => true]);
+        $own = $this->renderableNoteAttributes($written);
+        $other = $this->renderableNoteAttributes(array_diff_key($authored, $written));
+        $attributes = [];
+        foreach (array_keys($authored) as $name) {
+            if (isset($own[$name])) {
+                $attributes[$prefix . '-' . $name] = $own[$name];
+            } elseif (isset($other[$name])) {
+                $attributes[$name] = $other[$name];
+            }
+        }
+
+        return $this->renderAttributeArray($attributes);
+    }
+
+    /**
+     * @param array<string, string> $attributes
+     *
+     * @return array<string, string>
+     */
+    private function renderableNoteAttributes(array $attributes): array
+    {
+        if ($attributes === []) {
+            return [];
+        }
+        $holder = new Span();
+        $holder->setAttributes($attributes);
+
+        return $this->getRenderableAttributes($holder, ['id']);
     }
 
     /**

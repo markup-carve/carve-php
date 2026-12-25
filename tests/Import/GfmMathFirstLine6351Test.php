@@ -28,9 +28,9 @@ final class GfmMathFirstLine6351Test extends TestCase
             'opener padding in quote' => ["> $$  \n>  a\n> $$", "> $$` a`\n"],
             'closer on first content line' => ["$$\n a$$", "$$` a`\n"],
             'closer on first quoted content line' => ["> $$\n>  a$$", "> $$` a`\n"],
-            'indented opener' => ["  $$\n a\n$$", "$$` a`\n"],
-            'indented opener and content' => ["  $$\n  a\n$$", "$$`  a`\n"],
-            'quoted opener padding' => [">   $$\n>  a\n> $$", "> $$` a`\n"],
+            'indented opener' => ["  $$\n a\n$$", "$$`a`\n"],
+            'indented opener and content' => ["  $$\n  a\n$$", "$$`a`\n"],
+            'quoted opener padding' => [">   $$\n>  a\n> $$", "> $$`a`\n"],
             'list with closer on content line' => ["- $$\n   a$$", "- $$` a`\n"],
         ];
     }

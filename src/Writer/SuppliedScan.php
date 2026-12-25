@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Citation;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -16,7 +17,7 @@ use MarkupCarve\Carve\Ast\Value\NodeSlots;
 
 /**
  * One walk over a supplied tree for what the writer takes out before the write: fields without a spelling
- * (`UnhostedFields`) and nodes without one (`OmittedNodes`), and for texts it joins.
+ * (`UnhostedFields`) and nodes without one (`OmittedNodes`, `LineBlockComments`), and for texts it joins.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -29,6 +30,11 @@ final class SuppliedScan
     private bool $mayOmit = false;
 
     private bool $hasSplitTexts = false;
+
+    /**
+     * Whether the walk stands in a line of a line block.
+     */
+    private bool $inLine = false;
 
     public function __construct(private readonly NodeRead $read, Document $tree)
     {
@@ -44,7 +50,7 @@ final class SuppliedScan
     }
 
     /**
-     * Whether a node may be one of `OmittedNodes`.
+     * Whether a node may be one of `OmittedNodes` or `LineBlockComments`.
      */
     public function mayOmit(): bool
     {
@@ -68,11 +74,15 @@ final class SuppliedScan
 
             return;
         }
-        $this->mayOmit = $this->mayOmit || ($node instanceof InlineExtension || $node instanceof BlockExtension
+        $this->mayOmit = $this->mayOmit || ($this->inLine && $this->read->isLineComment($node))
+            || ($node instanceof InlineExtension || $node instanceof BlockExtension
             ? $node->source === null : $node instanceof SmallCaps || isset($node->children) && $node->children === []);
         $this->hasUnhosted = $this->hasUnhosted || isset($node->data) || isset($node->metadata)
             || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null));
+        $outer = $this->inLine;
+        $this->inLine = $outer || $node instanceof Line;
         $this->below($node);
+        $this->inLine = $outer;
     }
 
     private function below(Node $node): void

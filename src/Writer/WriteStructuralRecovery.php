@@ -265,7 +265,7 @@ trait WriteStructuralRecovery
         }
         $read ??= $this->compare->unpositioned($written->source, $options);
         $found = (new CellBreakLosses($this->nodeRead, $written))->with($tree, $read);
-        $found = (new LineBlockLosses($this->nodeRead, $found))->with($tree, $read);
+        $found = (new LineBlockLosses($this->nodeRead, $found))->with($tree);
         $found = (new JoinedTextLosses($this->nodeRead, $found))->with($tree, $read);
 
         return $found === $written ? $written : new WriteResult($found->source, EntryOrder::sort($tree, $found->diagnostics));
@@ -289,21 +289,65 @@ trait WriteStructuralRecovery
     ): WriteResult {
         if ($this->mayOmit || $spliced) {
             $fallbacks = new SplicedFallbacks($this->nodeRead, $tree);
+            // The comments go first: what stands beside them decides whether another node is written as nothing.
             $omitted = new OmittedNodes($this->nodeRead);
-            $kept = $fallbacks->omitting($omitted->in($tree));
+            $comments = (new LineBlockComments($this->nodeRead))->in($tree);
+            $kept = $fallbacks->omitting($comments ?: $omitted->in($tree));
             if ($kept !== null) {
                 $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
+                $written = $fallbacks->restored($this->writeOmitting($kept, $moved, $options, $readsSupplied, $spliced));
+                $written = $omitted->withSlotLosses($tree, $written);
 
-                return $omitted->withSlotLosses(
-                    $tree,
-                    $fallbacks->restored($this->writeOmitting($kept, $moved, $options, $readsSupplied, $spliced)),
-                );
+                return $this->withLazyComments($tree, $comments, $written, $layout, $options, $readsSupplied);
             }
         }
 
-        return $this->splitTexts || $this->unhosted || $this->mayOmit || $spliced
+        $written = $this->splitTexts || $this->unhosted || $this->mayOmit || $spliced
             ? $this->writeJoined($tree, $layout, $options, $readsSupplied, $spliced)
             : $this->writeSpliced($tree, $layout, $options, $readsSupplied);
+        $sourceless = (new RefusedLineSources($this->nodeRead, $written))->without($tree);
+        if ($sourceless === null) {
+            return $written;
+        }
+        $this->mayOmit = true;
+
+        return $this->writeOmitting($sourceless, $layout, $options, $readsSupplied, $spliced);
+    }
+
+    /**
+     * C2-B-024: a comment before an extension whose source is refused ends its line where the fallback writes nothing. The
+     * tree is then written once more with the fallbacks in place.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|null> $comments What `LineBlockComments` left out, by path.
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function withLazyComments(
+        Document $tree,
+        array $comments,
+        WriteResult $written,
+        ?Layout $layout,
+        array $options,
+        bool $readsSupplied,
+    ): WriteResult {
+        $fallbacks = new SplicedFallbacks($this->nodeRead, $tree, $this->coreSources);
+        $spliced = $comments === [] || $this->coreSources === null ? null : $fallbacks->without($written->diagnostics);
+        if ($spliced === null) {
+            return $written;
+        }
+        $left = (new LineBlockComments($this->nodeRead))->in($spliced);
+        foreach (array_keys(array_filter($comments)) as $path) {
+            if (!array_key_exists((string)$fallbacks->splicedPath($path), $left)) {
+                $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
+
+                return $fallbacks->restored($this->writeOmitting($spliced, $moved, $options, $readsSupplied, true));
+            }
+        }
+
+        return $written;
     }
 
     /**

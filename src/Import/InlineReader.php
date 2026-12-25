@@ -609,6 +609,19 @@ final class InlineReader
         return ['type' => 'span', 'children' => $children] + $mapped;
     }
 
+    public static function texSource(HtmlNode $node): ?string
+    {
+        foreach ($node->elements() as $child) {
+            foreach ($child->elements() as $grand) {
+                if ($grand->name === 'annotation' && in_array($grand->attr('encoding'), self::TEX, true)) {
+                    return $grand->plain();
+                }
+            }
+        }
+
+        return $node->attr('alttext');
+    }
+
     /**
      * C2-M-049: MathML with a TeX source is math; without one it is its text.
      *
@@ -616,15 +629,7 @@ final class InlineReader
      */
     private function math(HtmlNode $node): array
     {
-        $source = null;
-        foreach ($node->elements() as $child) {
-            foreach ($child->elements() as $grand) {
-                if ($source === null && $grand->name === 'annotation' && in_array($grand->attr('encoding'), self::TEX, true)) {
-                    $source = $grand->plain();
-                }
-            }
-        }
-        $source ??= $node->attr('alttext');
+        $source = self::texSource($node);
         if ($source !== null) {
             $value = Whitespace::mathValue($source, $node, $this->context);
 

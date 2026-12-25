@@ -17,6 +17,13 @@ use League\CommonMark\Parser\InlineParserContext;
  */
 final class GfmUrlParser implements InlineParserInterface
 {
+    private readonly GfmUrlBounds $bounds;
+
+    public function __construct()
+    {
+        $this->bounds = new GfmUrlBounds();
+    }
+
     public function getMatchDefinition(): InlineParserMatch
     {
         return InlineParserMatch::oneOf('https://', 'http://', 'ftp://', 'www.', 'mailto:');
@@ -32,10 +39,27 @@ final class GfmUrlParser implements InlineParserInterface
         $line = $cursor->getLine();
         $start = $cursor->getBytePosition();
         if (substr($line, $start, 7) === 'mailto:') {
+            if ($before !== null && preg_match('/[A-Za-z0-9_+.-]/', $before) === 1) {
+                // A tail of a longer word is no scheme; the address after it is read on its own.
+                $cursor->advanceBy(7);
+                $context->getContainer()->appendChild(new Text('mailto:'));
+
+                return true;
+            }
+
             return $this->parseMailto($context, $line, $start);
         }
         $domain = '(?:(?:[\pL\pN_-]+\.)+[\pL\pN-]+|[\pL\pN_-]+|\[[0-9a-f:.]+\])';
-        if (preg_match('/\G(?:https?:\/\/|ftp:\/\/|www\.)' . $domain . '(?::[0-9]+)?/iu', $line, $host, 0, $start) !== 1) {
+        $pattern = '/\G(?:https?:\/\/|ftp:\/\/|www\.)' . $domain . '(?::[0-9]+)?|\Gwww\.(?=[^\s<])/iu';
+        if (preg_match($pattern, $line, $host, 0, $start) !== 1) {
+            return false;
+        }
+        $www = strncasecmp($host[0], 'www.', 4) === 0;
+        if ($www && $before !== null && preg_match('/[\s*_~()[\]]/u', $before) !== 1) {
+            return false;
+        }
+        $hostStart = $www ? $start : $start + (int)strpos($host[0], '://') + 3;
+        if (!$this->bounds->validHost($this->bounds->host($line, $hostStart))) {
             return false;
         }
         if ($context->getDelimiterStack()->getLastBracket() !== null) {
@@ -50,20 +74,12 @@ final class GfmUrlParser implements InlineParserInterface
             $end++;
         }
         $url = substr($line, $start, $end - $start);
-        $url = rtrim($url, '?!.,:*_~');
-        if (str_ends_with($url, ';') && preg_match('/&[A-Za-z0-9]+;$/D', $url, $entity, PREG_OFFSET_CAPTURE) === 1) {
-            $url = substr($url, 0, $entity[0][1]);
-        }
-        $opens = substr_count($url, '(');
-        $closes = substr_count($url, ')');
-        if ($closes > $opens && str_ends_with($url, ')')) {
-            $url = substr($url, 0, -($closes - $opens));
-        }
+        $url = $this->bounds->trimTail($url);
         if ($url === '') {
             return false;
         }
         $cursor->advanceBy(mb_strlen($url, 'UTF-8'));
-        $href = str_starts_with($url, 'www.') ? 'http://' . $url : $url;
+        $href = $www ? 'http://' . $url : $url;
         $href = str_replace(['[', ']'], ['%5B', '%5D'], $href);
         $href = preg_replace_callback('/[\x00-\x1f\x7f]/', static fn (array $m): string => rawurlencode($m[0]), $href) ?? $href;
         if ($context->getContainer() instanceof TableCell) {

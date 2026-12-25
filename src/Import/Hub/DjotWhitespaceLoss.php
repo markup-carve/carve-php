@@ -8,6 +8,7 @@ use Djot\Node\Block\Caption;
 use Djot\Node\Block\Heading;
 use Djot\Node\Block\Paragraph;
 use Djot\Node\Block\Table;
+use Djot\Node\Inline\Image;
 use Djot\Node\Inline\SoftBreak;
 use Djot\Node\Inline\Text;
 use Djot\Node\Node;
@@ -34,13 +35,13 @@ final class DjotWhitespaceLoss
     /**
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function losses(Node $root): array
+    public static function losses(Node $root, DjotBlockParser $parser): array
     {
         $losses = [];
         $pending = [$root];
         while ($pending !== []) {
             $node = array_pop($pending);
-            $children = $node->getChildren();
+            $children = $node instanceof Image ? $parser->imageChildren($node) : $node->getChildren();
             self::reportRuns(
                 $children,
                 $losses,
