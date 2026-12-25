@@ -27,6 +27,7 @@ use MarkupCarve\Carve\Writer\WriteSession;
  * state keyed by the paths the group's nodes take there. The paragraphs' places come from the marked write.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type MarkedWrite from \MarkupCarve\Carve\Writer\Check\MarkedTrace
  * @internal
  */
 final class TreeGroupWriter implements GroupWriter
@@ -183,10 +184,12 @@ final class TreeGroupWriter implements GroupWriter
     /**
      * The marked spelling of a group, requested only when an inline comparison stopped before all parsed constructs.
      *
+     * @phpstan-return MarkedWrite
+     *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      *
-     * @return array<string, mixed>
+     * @return array{source: string, ...}
      */
     public function marked(WriterState $w, array $group): array
     {
