@@ -9,8 +9,11 @@ use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\LeavesOutEmptyMarkers;
 use MarkupCarve\Carve\Writer\NodeRead;
@@ -58,6 +61,9 @@ final class ReadForms
      */
     public function losses(AstNode $list, string $path): array
     {
+        if ($this->holdsPlainEntries($list)) {
+            return [];
+        }
         $prints = new ReadbackPrint(new ReadonlyInput(), written: true);
         $node = Node::mirrorReadonly($list, $prints, $path);
         $first = null;
@@ -78,6 +84,29 @@ final class ReadForms
         }
 
         return $lost;
+    }
+
+    /**
+     * Whether a term opens `$list` and each entry starts with text and holds no soft break in a term, as nearly every list
+     * does. Such a list loses no entry, which shows without a view of it.
+     */
+    private function holdsPlainEntries(AstNode $list): bool
+    {
+        $entries = $list instanceof DefinitionList ? $list->children : [];
+        foreach ($entries as $entry) {
+            $line = $entry instanceof DefinitionDescription ? $entry->children[0] ?? null : $entry;
+            $text = $line instanceof DefinitionTerm || $line instanceof Paragraph ? $line->children[0] ?? null : null;
+            if (!$text instanceof Text || $text->value === '') {
+                return false;
+            }
+            foreach ($entry instanceof DefinitionTerm ? $entry->children : [] as $child) {
+                if ($child instanceof SoftBreak) {
+                    return false;
+                }
+            }
+        }
+
+        return ($entries[0] ?? null) instanceof DefinitionTerm;
     }
 
     /**
