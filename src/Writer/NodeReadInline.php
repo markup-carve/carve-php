@@ -134,23 +134,59 @@ trait NodeReadInline
     }
 
     /**
-     * Whether the writer spells nothing for the node: an empty text, a lost pair without content, or a collapsed
-     * or shortcut reference without content. A full reference keeps its label, and an attribute block stands without its host.
+     * Whether every node is an empty text, or small caps or a pair around nothing else.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    public function holdNothing(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            $isEmpty = $node instanceof Text ? $node->value === ''
+                : ($node instanceof SmallCaps || $this->isPair($node)) && $this->holdNothing($this->childList($node));
+            if (!$isEmpty) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * C2-W-116, C2-W-117: whether the node is a pair without content. Its two delimiters alone are text, so it is left out
+     * with its attributes.
+     */
+    public function isOmittedPair(Node $node): bool
+    {
+        return $this->isPair($node) && $this->holdNothing($this->childList($node));
+    }
+
+    private function isPair(Node $node): bool
+    {
+        $kind = $node->type()->value;
+
+        return isset(Marks::BARE[$kind]) || isset(Marks::BRACED_ONLY[$kind]);
+    }
+
+    /**
+     * Whether the writer spells nothing for the node: an empty text, a pair without content, or a collapsed or shortcut
+     * reference without content. A full reference keeps its label, and an attribute block stands without that reference.
      */
     public function writesNothing(?Node $node): bool
     {
-        if ($node === null || $this->childList($node) !== [] || BraceBlock::of($node) !== '') {
+        if ($node === null) {
+            return false;
+        }
+        if ($this->isOmittedPair($node)) {
+            return true;
+        }
+        if ($this->childList($node) !== [] || BraceBlock::of($node) !== '') {
             return false;
         }
         if ($node instanceof Link) {
             return in_array($node->refForm, [RefForm::Collapsed, RefForm::Shortcut], true);
         }
-        if ($node instanceof Text) {
-            return $node->value === '';
-        }
-        $kind = $node->type()->value;
 
-        return isset(Marks::BARE[$kind]) || isset(Marks::BRACED_ONLY[$kind]);
+        return $node instanceof Text && $node->value === '';
     }
 
     /**

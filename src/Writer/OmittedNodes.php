@@ -8,8 +8,10 @@ use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
@@ -113,7 +115,8 @@ final class OmittedNodes
             return $node->fallback === [] && $this->isWrittenAsFallback($node);
         }
 
-        return $this->read->writesNothing($node) && !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS);
+        return $this->read->isOmittedPair($node)
+            || ($this->read->writesNothing($node) && !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS));
     }
 
     private function node(Node $node, string $path): void
@@ -132,6 +135,11 @@ final class OmittedNodes
             $below = $path . '/' . $field;
             if ($value instanceof Node) {
                 $this->node($value, $below);
+            } elseif ($field === 'children' && $this->isEmptyLeaf($node, $value)) {
+                // The loss of the leaf covers what it holds.
+                foreach (array_keys($value) as $at) {
+                    $this->found[$below . '/' . $at] = null;
+                }
             } else {
                 $inContent = $field === 'children';
                 $this->nodes(
@@ -142,6 +150,49 @@ final class OmittedNodes
                 );
             }
         }
+    }
+
+    /**
+     * C2-W-116: whether `$node` is a heading or a term that needs content, and `$nodes` write none.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<DecodedValue> $nodes
+     */
+    private function isEmptyLeaf(Node $node, array $nodes): bool
+    {
+        return ($node instanceof Heading || $node instanceof DefinitionTerm)
+            && $this->writeNoContent($nodes) && !$this->holdsOnlyBreaks($nodes);
+    }
+
+    /**
+     * @param array<DecodedValue> $nodes
+     */
+    private function holdsOnlyBreaks(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if (!$node instanceof SoftBreak) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<DecodedValue> $nodes
+     */
+    private function writeNoContent(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            $isEmpty = $node instanceof SoftBreak || ($node instanceof Text && $node->value === '')
+                || ($node instanceof SmallCaps && $this->writeNoContent($node->children))
+                || ($node instanceof Node && $this->read->isOmittedPair($node));
+            if (!$isEmpty) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -231,15 +282,15 @@ final class OmittedNodes
     }
 
     /**
-     * Whether the list holds a node that is written as something, blanks aside. An emptied parent would be another loss.
+     * Whether the list holds a node that is written as something. An emptied parent would be another loss. A list of
+     * blanks and pairs keeps its blanks, which are the loss of a leaf (C2-W-151).
      *
      * @param array<DecodedValue> $nodes
      */
     private function keepsContent(array $nodes): bool
     {
         foreach ($nodes as $node) {
-            $blank = $node instanceof Text && trim($node->value) === '';
-            if ($node instanceof Node && !$blank && !$this->isNothing($node)) {
+            if ($node instanceof Node && !$this->isNothing($node)) {
                 return true;
             }
         }

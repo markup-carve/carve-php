@@ -21,12 +21,19 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * C2-A-069, C2-W-117, C2-W-124: each line of a line block is its own inline content, so a mark, a link or a note around a
- * break inside a line reads back as text. Each such node and each break in it is lost.
+ * break or a line feed inside a line reads back as text. Each such node and each break in it is lost.
  *
  * @internal
  */
 final class LineBlockLosses
 {
+    /**
+     * A line of a text that does not read back on its own: a control character or a blank at an edge.
+     *
+     * @var string
+     */
+    private const CHANGED_ALONE = '/\p{Cc}|^[ \t]|[ \t]$/u';
+
     /**
      * @var array<string, true>
      */
@@ -38,7 +45,8 @@ final class LineBlockLosses
     private array $crossed = [];
 
     /**
-     * @var array<string, true> The hard breaks that read back.
+     * @var array<string, true> The hard breaks that read back, and the values of the texts whose loss is that of the mark
+     *   around them.
      */
     private array $kept = [];
 
@@ -187,15 +195,32 @@ final class LineBlockLosses
                 }
                 $this->afterBlank = true;
             } elseif ($node instanceof Text) {
-                if ($node->value !== '') {
-                    $this->afterBlank = rtrim($node->value, " \t") !== $node->value;
-                }
+                $breaks = $this->text($node, $below, $marked) || $breaks;
             } else {
                 $breaks = $this->node($node, $below, $marked) || $breaks;
             }
         }
 
         return $breaks;
+    }
+
+    /**
+     * @return bool Whether the text holds a line feed, which ends the line like a break does.
+     */
+    private function text(Text $node, string $path, bool $marked): bool
+    {
+        if ($node->value === '') {
+            return false;
+        }
+        $this->afterBlank = rtrim($node->value, " \t\n") !== $node->value;
+        if (!str_contains($node->value, "\n")) {
+            return false;
+        }
+        if ($marked && preg_grep(self::CHANGED_ALONE, explode("\n", $node->value)) === []) {
+            $this->kept[$path . '/value'] = true;
+        }
+
+        return true;
     }
 
     private function node(Node $node, string $path, bool $marked): bool

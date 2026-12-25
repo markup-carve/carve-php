@@ -578,7 +578,7 @@ trait InlineRules5
     {
         $mark = (string)self::bareMark($type->value);
         $children = $this->read->childList($node);
-        if ($children === []) {
+        if ($this->read->holdNothing($children)) {
             $this->w->lose($path, $type->value, null);
 
             return '';

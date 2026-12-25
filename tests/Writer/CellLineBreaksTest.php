@@ -317,6 +317,45 @@ final class CellLineBreaksTest extends TestCase
         self::assertSame("| %% x |\n+ a\\ |\n+ c |\n", Carve::write($edited, layout: $parsed->layout));
     }
 
+    /**
+     * carve#8759: a recorded row can start behind a break, so it adds no row of its own.
+     *
+     * @param string $source
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $added
+     * @param string $expected
+     * @param list<string> $losses The paths below the cell.
+     */
+    #[DataProvider('addedBreaks')]
+    public function testAnAddedBreakKeepsTheRecordedRowsOfALineComment(
+        string $source,
+        array $added,
+        string $expected,
+        array $losses = [],
+    ): void {
+        $parsed = Carve::parseWithLayout($source);
+        $paragraph = $parsed->tree->children[0]->children[0]->children[0]->children[0]->children[0] ?? null;
+        self::assertInstanceOf(CellParagraph::class, $paragraph);
+        $edited = self::table([...$paragraph->children, ...$added]);
+        $written = Carve::writeWithDiagnostics($edited, null, $parsed->layout);
+
+        self::assertSame([$expected, $losses], [$written->source, self::losses($written->diagnostics)]);
+    }
+
+    /**
+     * @return iterable<string, array{0: string, 1: list<\MarkupCarve\Carve\Ast\InlineContent>, 2: string, 3?: list<string>}>
+     */
+    public static function addedBreaks(): iterable
+    {
+        [$a, $b, $c, $hard] = [new Text('a'), new Text('b'), new Text('c'), new HardBreak()];
+        $rows = "| %% x |\n+ a\\ |\n+ b";
+
+        yield 'one break' => [$rows . " |\n", [$hard, $c], $rows . "\\ |\n+ c |\n"];
+        yield 'two breaks' => [$rows . " |\n", [$hard, $c, $hard, $b], $rows . "\\ |\n+ c\\ |\n+ b |\n"];
+        yield 'behind a recorded row without a break' => [$rows . " |\n+ c |\n", [$hard, $a], $rows . " |\n+ c\\ |\n+ a |\n"];
+        yield 'in small caps' => [$rows . " |\n", [new SmallCaps([$hard, $c])], $rows . "\\ |\n+ c |\n", ['4']];
+        yield 'behind a comment that ends in a backslash' => ["| %% x\\ |\n+ a |\n", [$hard, $b], "| %% x\\ |\n+ a\\ |\n+ b |\n"];
+    }
+
     public function testEveryMixOfUpToThreeNodesReadsBack(): void
     {
         $parts = [new Text('a'), new HardBreak(), new Code('x'), new Strong([new Text('b')]), new Text('*'), new Text('_ ')];

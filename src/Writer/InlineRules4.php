@@ -418,7 +418,8 @@ trait InlineRules4
 
             return '';
         }
-        if ($type === NodeType::Ruby) {
+        // C2-W-117: the attributes of a pair that is left out would be read at the node before it.
+        if ($type === NodeType::Ruby || $this->read->isOmittedPair($node)) {
             return '';
         }
         $block = BraceBlock::of($node, ['pipes' => $c->inCell]);
