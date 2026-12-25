@@ -502,22 +502,27 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
 
         $label = $this->escapeAttribute(NoteKeys::djot($node->getLabel()));
-        $authoredRole = $node->getAttributes()['role'] ?? null;
-        $roleCarrier = $this->sink?->djotNoteRoleCarrier;
-        $roleAttribute = $authoredRole === null || $roleCarrier === null
-            ? '' : ' ' . $roleCarrier . '="' . $this->escapeAttribute($authoredRole) . '"';
-        $html = substr_replace(
-            $html,
-            ' data-carve-footnote-label="' . $label . '"' . $roleAttribute
-                . $this->renderAttributesExcluding($node, ['id', 'href', 'role']),
-            $end,
-            0,
-        );
+        $html = substr_replace($html, ' data-carve-footnote-label="' . $label . '"' . $this->noteCallAttributes($node), $end, 0);
         // An authored id replaces the generated one, which would otherwise win as the first of two.
         $id = array_change_key_case($this->foldAttributeNames($node->getAttributes()))['id'] ?? null;
 
         return $id === null ? $html
             : (string)preg_replace_callback('/ id="[^"]*"/', fn (): string => ' id="' . $this->escapeAttribute($id) . '"', $html, 1);
+    }
+
+    /**
+     * The names the render writes itself stand under the prefix of the sink, which the importer takes off again.
+     */
+    private function noteCallAttributes(FootnoteRef $node): string
+    {
+        $prefix = $this->sink?->djotNoteCarrier;
+        $attributes = [];
+        foreach ($this->getRenderableAttributes($node, ['id']) as $name => $value) {
+            $written = in_array(strtolower($name), ['href', 'role', 'data-footnote-ref'], true);
+            $attributes[$written && $prefix !== null ? $prefix . '-' . strtolower($name) : $name] = $value;
+        }
+
+        return $this->renderAttributeArray($attributes);
     }
 
     /**

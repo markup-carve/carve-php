@@ -43,7 +43,7 @@ final class Sink
 
     public ?string $djotAltCarrier = null;
 
-    public ?string $djotNoteRoleCarrier = null;
+    public ?string $djotNoteCarrier = null;
 
     public RawPlaceholders $raw;
 

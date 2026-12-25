@@ -119,8 +119,8 @@ trait DjotBlockDefinitions
         $origin = [];
         for ($at = $start; $at < $end; $at++) {
             $line = self::definitionViewLine($lines, $start, $at);
-            $body = $this->definitionMarkerBody($line, $lines[$at]);
-            if (!self::trailingSpaceReferenceTerm($lines[$at]) && preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
+            $body = $this->definitionMarkerBody($line);
+            if (preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
                 foreach ([':', '', '  ' . $match[1]] as $replacement) {
                     $view[] = $replacement;
                     $map[] = $lineMap[$at] ?? $at;
@@ -333,8 +333,7 @@ trait DjotBlockDefinitions
             if ($line === '') {
                 $lazyTerm = false;
             } elseif ($line[0] === ':') {
-                $closedMarker = preg_match('/^: +\[(?!\^)[^\]]*\]:/', $line) === 1
-                    && !self::trailingSpaceReferenceTerm($line);
+                $closedMarker = preg_match('/^: +\[(?!\^)[^\]]*\]:/', $line) === 1;
                 $lazyTerm = !$closedMarker && ($bodyOpener || self::bareMarkerAbove($lines, $end)
                     || rtrim($line, " \t") !== ':');
             } elseif (!$closedMarker && str_contains(" \t", $line[0])) {
@@ -349,7 +348,7 @@ trait DjotBlockDefinitions
     /**
      * The block that begins directly after a description marker, if any.
      */
-    private function definitionMarkerBody(string $line, ?string $original = null): ?string
+    private function definitionMarkerBody(string $line): ?string
     {
         if (preg_match('/^:[ \t]+(\S.*)$/', $line, $match) !== 1) {
             return null;
@@ -359,16 +358,7 @@ trait DjotBlockDefinitions
             return null;
         }
 
-        if (self::trailingSpaceReferenceTerm($original ?? $line)) {
-            return null;
-        }
-
         return ($this->opensBlock)($match[1]) ? $match[1] : null;
-    }
-
-    private static function trailingSpaceReferenceTerm(string $line): bool
-    {
-        return preg_match('/^:\t+\[(?!\^)[^\]]*\]:/', $line) === 1 && rtrim($line, " \t") !== $line;
     }
 
     /**
@@ -740,9 +730,8 @@ trait DjotBlockDefinitions
     private function readBlockAttributes(array $lines, int $start): ?int
     {
         $this->refusedLines = null;
-        $line = $lines[$start];
-        if (!str_starts_with($line, '{') || (str_starts_with($line, '{%') && DjotNoteAttributes::setsNothing(rtrim($line)))) {
-            return parent::tryParseBlockAttributes($lines, $start);
+        if (!str_starts_with($lines[$start], '{')) {
+            return null;
         }
         $run = DjotAttributeRun::at($lines, $start);
         if (!$run->taken) {

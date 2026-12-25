@@ -196,26 +196,40 @@ final class InlineCarriers
         $href = $node->attr('href') ?? '';
         $note = $this->context->notes[str_starts_with($href, '#') ? substr($href, 1) : $href] ?? null;
         $label = $node->attr('data-carve-footnote-label');
-        $roleCarrier = $this->context->djotNoteRoleCarrier;
         $omit = ['href', 'role', 'data-footnote-ref'];
-        if ($roleCarrier !== null) {
-            $omit[] = $roleCarrier;
-        }
         if (self::isGeneratedRefId($node->attr('id'), $href, $node->plain())) {
             $omit[] = 'id';
         }
-        $mapped = Attrs::of($node, $this->context, $omit);
-        $authoredRole = $roleCarrier === null ? null : $node->attr($roleCarrier);
-        if ($authoredRole !== null) {
-            $attrs = J::attrs($mapped);
-            $attrs['keyValues'] = [...J::pairs($attrs), ['role', Attrs::oneLine($node, $roleCarrier, $authoredRole, $this->context)]];
-            $mapped['attrs'] = $attrs;
-        }
+        $mapped = $this->withoutNotePrefix(Attrs::of($node, $this->context, $omit));
         if ($note !== null && $note->inline && $label === null) {
             return [['type' => 'inline_footnote', 'children' => $this->noteInline($note->item)] + $mapped];
         }
 
         return [['type' => 'footnote_ref', 'key' => $this->noteKey($node, $label, $note, $href), 'namespace' => 'footnote'] + $mapped];
+    }
+
+    /**
+     * The attributes of a Djot note call that its render writes too, under their authored names.
+     *
+     * @param array<string, mixed> $mapped
+     *
+     * @return array<string, mixed>
+     */
+    private function withoutNotePrefix(array $mapped): array
+    {
+        $prefix = $this->context->djotNoteCarrier;
+        $attrs = J::attrs($mapped);
+        if ($prefix === null || J::pairs($attrs) === []) {
+            return $mapped;
+        }
+        $attrs['keyValues'] = array_map(
+            static fn (array $pair): array => str_starts_with($pair[0], $prefix . '-')
+                ? [substr($pair[0], strlen($prefix) + 1), $pair[1]] : $pair,
+            J::pairs($attrs),
+        );
+        $mapped['attrs'] = $attrs;
+
+        return $mapped;
     }
 
     /**
