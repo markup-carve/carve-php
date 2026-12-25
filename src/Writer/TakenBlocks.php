@@ -70,26 +70,6 @@ final class TakenBlocks
     }
 
     /**
-     * The lines that `$spans` add to each node above one of them, by path.
-     *
-     * @param array<string, int> $spans The lines that each adds, by path.
-     *
-     * @return array<string, int>
-     */
-    public static function addedLines(array $spans): array
-    {
-        $lines = ['' => 0];
-        foreach ($spans as $path => $added) {
-            while ($path !== '') {
-                $path = substr($path, 0, (int)strrpos($path, '/'));
-                $lines[$path] = ($lines[$path] ?? 0) + $added;
-            }
-        }
-
-        return $lines;
-    }
-
-    /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Ast\Node\Document $source The read-back of its source.
      * @param \MarkupCarve\Carve\Ast\Node\Document $control The read-back of the source without the spans.

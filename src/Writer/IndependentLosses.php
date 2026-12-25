@@ -120,9 +120,9 @@ final class IndependentLosses
             }
         }
         $all = substr_count($written->source, "\n") - substr_count($control->source, "\n");
-        $lines = TakenBlocks::addedLines($added);
+        $lines = $this->addedLines($added);
         if ($lines[''] !== $all) {
-            $lines = TakenBlocks::addedLines($joined);
+            $lines = $this->addedLines($joined);
         }
         $blocks = new TakenBlocks($this->read, $lines, $this->structural($control->diagnostics));
         if ($lines[''] === $all) {
@@ -130,6 +130,26 @@ final class IndependentLosses
         }
 
         return $blocks;
+    }
+
+    /**
+     * The lines that `$spans` add to each node above one of them, by path.
+     *
+     * @param array<string, int> $spans The lines that each adds, by path.
+     *
+     * @return array<string, int>
+     */
+    private function addedLines(array $spans): array
+    {
+        $lines = ['' => 0];
+        foreach ($spans as $path => $added) {
+            while ($path !== '') {
+                $path = substr($path, 0, (int)strrpos($path, '/'));
+                $lines[$path] = ($lines[$path] ?? 0) + $added;
+            }
+        }
+
+        return $lines;
     }
 
     /**
