@@ -13,9 +13,12 @@ use MarkupCarve\Carve\Ast\Node\CaptionNumber;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\CriticComment;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\Directive;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\FigureGroup;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
@@ -57,14 +60,11 @@ final class TypedMarkdownSlugs
     private array $source = [];
 
     /**
-     * @var array<\MarkupCarve\Carve\Ast\Node\Heading>
+     * The headings the export writes as headings, those of the notes behind those of the body.
+     *
+     * @var array<string, array<\MarkupCarve\Carve\Ast\Node\Heading>>
      */
-    private array $body = [];
-
-    /**
-     * @var array<\MarkupCarve\Carve\Ast\Node\Heading>
-     */
-    private array $noted = [];
+    private array $written = ['body' => [], 'notes' => []];
 
     /**
      * The object ids of the footnotes the document uses.
@@ -73,8 +73,11 @@ final class TypedMarkdownSlugs
      */
     private array $used = [];
 
-    public function __construct(private TypedMarkdownLeaves $leaves, private TypedMarkdownNodes $nodes)
-    {
+    public function __construct(
+        private TypedMarkdownLeaves $leaves,
+        private TypedMarkdownNodes $nodes,
+        private TypedMarkdownListTable $listTables,
+    ) {
     }
 
     /**
@@ -89,41 +92,47 @@ final class TypedMarkdownSlugs
         foreach ($inNotes ? (new TypedNotes($doc))->notes : [] as $note) {
             $this->used[spl_object_id($note)] = true;
         }
-        $this->headings($doc->children, false);
+        $this->headings($doc->children, 'body');
         $anchors = $this->anchors();
+        $claimed = [];
         foreach ($this->source as $heading) {
             $id = $heading->attrs->id ?? $heading->generatedId;
-            if ($id !== null) {
-                $this->leaves->slugs[$id] ??= $anchors[spl_object_id($heading)];
+            if ($id === null || isset($claimed[$id])) {
+                continue;
+            }
+            $claimed[$id] = true;
+            $anchor = $anchors[spl_object_id($heading)] ?? null;
+            if ($anchor !== null) {
+                $this->leaves->slugs[$id] = $anchor;
             }
         }
     }
 
     /**
      * @param array<object> $children
-     * @param bool $noted Whether a footnote holds the children.
+     * @param string|null $place Null in the cells of a list table, whose headings get no anchor: a cell is one line.
      */
-    private function headings(array $children, bool $noted): void
+    private function headings(array $children, ?string $place): void
     {
         foreach ($children as $child) {
             if ($child instanceof Heading) {
                 $this->source[] = $child;
-                if ($noted) {
-                    $this->noted[] = $child;
-                } else {
-                    $this->body[] = $child;
+                if ($place !== null) {
+                    $this->written[$place][] = $child;
                 }
             } elseif ($child instanceof Footnote) {
                 if (isset($this->used[spl_object_id($child)])) {
-                    $this->headings($child->children, true);
+                    $this->headings($child->children, 'notes');
                 }
             } elseif (
                 $child instanceof BlockQuote || $child instanceof Div || $child instanceof Admonition || $child instanceof Directive
-                || $child instanceof ListNode || $child instanceof ListItem || $child instanceof Section
+                || $child instanceof ListNode || $child instanceof ListItem || $child instanceof Section || $child instanceof FigureGroup
+                || $child instanceof DefinitionList || $child instanceof DefinitionDescription
             ) {
-                $this->headings($child->children, $noted);
+                $isTable = $child instanceof Div && $this->listTables->isDivTable($child);
+                $this->headings($child->children, $isTable ? null : $place);
             } elseif ($child instanceof IncludeNode) {
-                $this->headings($child->children ?? [], $noted);
+                $this->headings($child->children ?? [], $place);
             }
         }
     }
@@ -137,12 +146,12 @@ final class TypedMarkdownSlugs
     {
         $anchors = [];
         $counts = [];
-        foreach ([$this->body, $this->noted] as $headings) {
+        foreach ($this->written as $headings) {
             foreach ($headings as $heading) {
                 $base = $this->slug($heading->children);
                 $seen = $counts[$base] ?? 0;
                 $counts[$base] = $seen + 1;
-                $anchors[spl_object_id($heading)] = $seen === 0 ? $base : $base . '-' . $seen;
+                $anchors[spl_object_id($heading)] ??= $seen === 0 ? $base : $base . '-' . $seen;
             }
         }
 

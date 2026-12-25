@@ -202,7 +202,7 @@ trait TypedMarkdownBlocks
         $token = preg_split('/[ \t\n]/', MarkdownSyntax::clean($node->syntax ?? ''))[0] ?? '';
         $title = $this->run->nodes->attrs($node->attrs)?->exact('title');
         if ($title === null && $node->title !== null) {
-            $title = (new TypedMarkdownSlugs($this->leaves, $this->run->nodes))->plain($node->title, false);
+            $title = (new TypedMarkdownSlugs($this->leaves, $this->run->nodes, $this->listTables))->plain($node->title, false);
         }
         $info = $token;
         if ($title !== null) {
