@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -216,7 +217,7 @@ final class EntryReader
         $written = $parts[0];
         // A hard break at the end of the line above is its line ending.
         if ($lines !== [] && $lines[count($lines) - 1]->kind !== NodeType::HardBreak) {
-            $lines[] = $this->standIn(Node::softBreak());
+            $lines[] = $this->standIn(Node::view(new SoftBreak(), null));
         }
         $marker = ($entry->kind === NodeType::DefinitionTerm ? '::' : ':') . $lead;
         $lines[] = $this->standIn(Node::text($written === [] || $this->shape->startsBlank($written) ? $marker : $marker . ' '));

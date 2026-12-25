@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\BraceBlock;
 
@@ -152,6 +153,6 @@ final class EntryShape
         }
 
         // The content stands in the line below its attributes.
-        return $block === '' ? ['', $content] : [' ' . $block, [Node::softBreak(), ...$content]];
+        return $block === '' ? ['', $content] : [' ' . $block, [Node::view(new SoftBreak(), null), ...$content]];
     }
 }
