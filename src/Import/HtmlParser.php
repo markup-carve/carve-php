@@ -207,10 +207,28 @@ final class HtmlParser
         return $holder->children;
     }
 
+    /**
+     * Writes the character reference of a form feed as the character: some libxml versions take it as no XML character
+     * and cut the attribute value there. Comments, `script` and `style` hold no references.
+     */
+    private function formFeeds(string $html): string
+    {
+        $reference = '&#(?:0*12(?!\d)|[xX]0*[cC](?![\da-fA-F]));?';
+        if (!preg_match('/' . $reference . '/', $html)) {
+            return $html;
+        }
+
+        return preg_replace(
+            '/(?:<!--.*?(?:-->|\z)|<(script|style)\b.*?(?:<\/\1|\z))(*SKIP)(*FAIL)|' . $reference . '/is',
+            "\f",
+            $html,
+        ) ?? $html;
+    }
+
     private function legacy(string $html, bool $document): HtmlNode
     {
         // The HTML input stream turns CR LF and a lone CR into LF before tokenizing; libxml keeps them.
-        $html = $this->legacyTokens(str_replace(["\r\n", "\r"], "\n", $html));
+        $html = $this->legacyTokens($this->formFeeds(str_replace(["\r\n", "\r"], "\n", $html)));
         $dom = new DOMDocument();
         $previous = libxml_use_internal_errors(true);
         try {

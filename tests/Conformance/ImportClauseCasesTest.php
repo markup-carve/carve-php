@@ -45,7 +45,6 @@ final class ImportClauseCasesTest extends TestCase
     private const LEGACY_DIFFERS = [
         'CC-2732' => 'libxml has no select scope, so the div end tag inside the open select closes the div',
         'CC-2867' => 'libxml splits an intervening block from its heading and drops its boundary whitespace',
-        'CC-9033' => 'libxml cuts an attribute value at the character reference of a form feed',
     ];
 
     /**
