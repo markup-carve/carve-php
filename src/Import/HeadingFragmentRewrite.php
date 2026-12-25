@@ -30,12 +30,14 @@ final class HeadingFragmentRewrite
     private int $heading = 0;
 
     /**
+     * @param array<string, string> $definitions The local destination of each link definition by its key.
      * @param array<string, true> $ids
      * @param array<string, string|null> $aliases
      * @param string|null $tree The imported document as tree JSON, when the check resolves it.
      * @param list<string>|null $generated Heading ids already known from a plain tree.
      */
     public function __construct(
+        private readonly array $definitions,
         private readonly array $ids,
         private readonly array $aliases,
         ?string $tree = null,
@@ -79,10 +81,15 @@ final class HeadingFragmentRewrite
             if ($id !== null) {
                 $node['generatedId'] = $id;
             }
-            $href = $node['href'] ?? null;
-            $replacement = $type === 'link' && !isset($node['key']) && is_string($href) ? $this->replacement($href) : null;
+            $field = $type === 'image' ? 'src' : 'href';
+            $href = $node[$field] ?? null;
+            $use = $type !== 'link_reference_definition' && isset($node['key']);
+            $replacement = is_string($href) && $this->rewrites($node, $href) ? $this->replacement($href) : null;
             if ($replacement !== null) {
-                $node['href'] = '#' . $replacement;
+                $node[$field] = '#' . $replacement;
+            }
+            // A reference use follows its definition, which reports the destination.
+            if ($replacement !== null && !$use) {
                 $diagnostics[] = new Diagnostic(
                     new RecordCode(
                         'link-fragment-case-rewritten',
@@ -99,6 +106,23 @@ final class HeadingFragmentRewrite
             }
         }
         unset($node);
+    }
+
+    /**
+     * Whether a node spells a destination of its own, or is a use of a definition with this destination.
+     *
+     * @param array<mixed> $node
+     * @param string $href
+     */
+    private function rewrites(array $node, string $href): bool
+    {
+        $type = $node['type'] ?? null;
+        $key = $node['key'] ?? null;
+        if ($type === 'link_reference_definition' || ($type === 'link' && $key === null)) {
+            return true;
+        }
+
+        return ($type === 'link' || $type === 'image') && is_string($key) && ($this->definitions[$key] ?? null) === $href;
     }
 
     private function replacement(string $href): ?string
