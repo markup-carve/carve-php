@@ -78,6 +78,11 @@ final class TreeGroupWriter implements GroupWriter
         $this->injectedWriter = $writer !== null;
     }
 
+    public function hasLayout(): bool
+    {
+        return $this->layout !== null;
+    }
+
     /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
@@ -98,7 +103,8 @@ final class TreeGroupWriter implements GroupWriter
         if ($w->treeGroupState()->escapeLoneLinkBrackets($group, $tree)) {
             [$tree, $escapes, $forms] = $this->document($w, $group);
         }
-        $plain = $this->plainGroup($tree, $group);
+        // The places of a block read alone are not used, so it needs no marked write.
+        $plain = $this->plainGroup($tree, $group) || ($this->isLone($group) && $w->authoredSlots === null);
         $map = [];
         foreach ($group as $at => $node) {
             $map[(int)substr($node->path, strlen('/children/'))] = $at;

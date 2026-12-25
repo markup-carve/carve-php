@@ -31,12 +31,21 @@ final class FailedTexts
     private array $texts = [];
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node): (\MarkupCarve\Carve\Writer\Check\Node|null) $readAlone The
-     *   parse of a block written alone, null where the repair budget is spent.
+     * @var array<string, string> The source of each block of plain words that read back, by `LoneBlock::wordsKey()`.
      */
-    public function __construct(private readonly WriterState $w, private readonly Closure $readAlone)
-    {
+    private array $words = [];
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node, (string|null)): (\MarkupCarve\Carve\Writer\Check\Node|null) $readAlone
+     *   The parse of a block written alone, or as the source given, null where the repair budget is spent.
+     * @param bool $keepsWords Whether the write depends on the block alone, so that equal plain words are compared once.
+     */
+    public function __construct(
+        private readonly WriterState $w,
+        private readonly Closure $readAlone,
+        private readonly bool $keepsWords,
+    ) {
         $this->lines = new BlankCrLines();
         $this->crEnds = $this->lines->written($w);
     }
@@ -63,14 +72,22 @@ final class FailedTexts
             if (($alone && $node->kind === NodeType::Table) || ($this->isBlockParent($node) && $node->children() !== [])) {
                 $node = $node->withoutBlocks();
             }
-            $tree = $block->contained($node);
-            $read = ($this->readAlone)($tree)?->children();
+            $key = $this->keepsWords && !$node->emptied ? $block->wordsKey() : null;
+            $known = $this->words[$key ?? ''] ?? null;
+            $tree = $known === null ? $block->contained($node) : $node;
+            $read = ($this->readAlone)($tree, $known)?->children();
             if ($read === null) {
                 return null;
+            }
+            if ($known !== null) {
+                // Read before, and charged again (C2-W-133).
+                continue;
             }
             $found = $this->readLone($node, $tree, $read);
             if ($found === null || !$this->reads([$node], [$found])) {
                 $this->addFailingSlots($node, $found);
+            } elseif ($key !== null) {
+                $this->words[$key] = implode("\n", $this->w->lines);
             }
         }
 

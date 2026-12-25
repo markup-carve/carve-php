@@ -200,7 +200,8 @@ trait CompareRules1
         if ($e->kind === NodeType::Table && count($e->slot('columns') ?? []) !== count($a->slot('columns') ?? [])) {
             return 'columns';
         }
-        foreach ($e->fieldMap() as $name => $field) {
+        $expected = $e->fieldMap();
+        foreach ($expected as $name => $field) {
             $name = (string)$name;
             $value = $name === 'attrs' ? $this->writtenAttrs($e) : $field;
             if ($value !== null && $this->isCompared($e, $name) && !self::sameValue($value, $a->field($name))) {
@@ -211,7 +212,7 @@ trait CompareRules1
             $name = (string)$name;
             // The content of a title that reads back empty is compared as a slot.
             $isSlot = $name === 'title' && $e->hasSlot($name);
-            if ($value !== null && !$isSlot && !isset($e->fieldMap()[$name]) && $this->isCompared($a, $name)) {
+            if ($value !== null && !$isSlot && !isset($expected[$name]) && $this->isCompared($a, $name)) {
                 return $name;
             }
         }

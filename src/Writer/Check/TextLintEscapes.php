@@ -243,7 +243,7 @@ final class TextLintEscapes
 
     /**
      * A shortcut can hide a simultaneous request by escaping the underscore after an opener.
-     * A quoted fence title can also need a pair escape even if no text warning remains.
+     * A quoted fence title with a bare mark can also need a pair escape even if no text warning remains.
      */
     public function pairContext(string $source): bool
     {
@@ -256,7 +256,7 @@ final class TextLintEscapes
             return true;
         }
 
-        return str_contains($source, '```') && preg_match('%```[^"\n]*+"[^"\n]*[_~=*][^"\n]*+"%', $source) === 1
+        return str_contains($source, '```') && preg_match('%```[^"\n]*+"(?:[^"\\\\\n_~=*]++|\\\\[^"\n])*+[_~=*][^"\n]*+"%', $source) !== 0
             || str_contains($source, '\\_') && preg_match('%[*/]\\\\_%', $source) === 1;
     }
 

@@ -207,6 +207,10 @@ final class OmittedNodes
         $last = array_key_last($nodes);
         $splicesContent = $this->holdsContent($nodes);
         foreach ($nodes as $at => $node) {
+            // A text with a value is written, and holds no nodes.
+            if ($node instanceof Text && $node->value !== '') {
+                continue;
+            }
             $below = $path . '/' . $at;
             if (is_array($node)) {
                 $this->nodes($node, $below, false);

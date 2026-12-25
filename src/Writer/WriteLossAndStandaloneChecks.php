@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\Check\ParseCache;
 use MarkupCarve\Carve\Writer\Check\RoundGroupPasses;
 use MarkupCarve\Carve\Writer\Check\RoundGroups;
 
@@ -124,9 +125,12 @@ trait WriteLossAndStandaloneChecks
     // Exact spelling from a complete, lossless group pass in this write.
     private ?string $lintCheckedSource = null;
 
+    /**
+     * A short source of a supplied tree is checked again in any case, as that read costs little.
+     */
     private function needsLintCheck(string $source, ?string $parsed): bool
     {
-        return $parsed === null || $this->lintCheckedSource !== $source;
+        return $this->lintCheckedSource !== $source || ($parsed === null && strlen($source) <= ParseCache::MAX_KEPT_SOURCE);
     }
 
     private function rememberLintCheck(string $source, bool $checked, bool $lost, bool $refused, bool $authored): void
