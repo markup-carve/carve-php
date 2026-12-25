@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\Walk;
@@ -44,22 +45,29 @@ final class LossOrder
     }
 
     /**
-     * Sorts the losses of `$node` and its content at the end of `$log`: those of a copy authored in front of the node
-     * and of an extension node itself, those of its attributes, the others.
+     * Sorts the losses of `$node` and its content at the end of `$log`: those of earlier siblings it
+     * released and of an extension node itself, those of its attributes, the others. Only a paragraph without a
+     * caption keeps the losses of a copy authored before it in front.
      */
     private function attributesFirst(RenderLog $log, Node $node): void
     {
         $from = count($log->entries);
+        $paragraph = $node->kind === NodeType::Paragraph && !isset($node->f['caption']);
         $before = [];
         $own = [];
         $others = [];
-        while ($from > 0 && $this->holds($node, $log->entries[$from - 1]['node'])) {
-            $entry = $log->entries[--$from];
+        while ($from > 0) {
+            $entry = $log->entries[$from - 1];
+            $sibling = $entry['released'] && $entry['node'] !== null && $this->authoredBefore($entry['node'], $node);
+            if (!$sibling && !$this->holds($node, $entry['node'])) {
+                break;
+            }
+            $from--;
             if ($entry['node'] === $node && $this->ofAttributes($entry['code'])) {
                 $own[] = $entry;
             } elseif ($entry['node'] === $node && $log->ofExtension($entry['code'])) {
                 $before[] = $entry;
-            } elseif ($entry['node'] !== null && $this->authoredBefore($entry['node'], $node)) {
+            } elseif ($sibling || $paragraph && $entry['node'] !== null && $this->authoredBefore($entry['node'], $node)) {
                 $before[] = $entry;
             } else {
                 $others[] = $entry;
@@ -113,8 +121,10 @@ final class LossOrder
         $spans = new WeakMap();
         $at = 0;
         $stack = [[$this->doc, null]];
-        while ($stack !== []) {
-            [$node, $first] = array_pop($stack);
+        $notes = [];
+        while ($stack !== [] || $notes !== []) {
+            // C2-H-205: the losses of a note stand where the notes are written, so no node around its reference holds them.
+            [$node, $first] = $stack === [] ? [array_pop($notes), null] : array_pop($stack);
             if ($first !== null) {
                 $spans[$node] = [$first, $at];
 
@@ -122,7 +132,11 @@ final class LossOrder
             }
             $stack[] = [$node, ++$at];
             foreach (Walk::allKids($node) as $child) {
-                $stack[] = [$child, null];
+                if ($node->kind === NodeType::InlineFootnote) {
+                    $notes[] = $child;
+                } else {
+                    $stack[] = [$child, null];
+                }
             }
         }
 
