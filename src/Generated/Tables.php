@@ -306,6 +306,9 @@ final class Tables
     /** C2-N-065 limits.json include_bytes */
     public const INCLUDE_BYTES = 8388608;
 
+    /** C2-N-067 limits.json include_count */
+    public const INCLUDE_COUNT = 1000;
+
     /** C2-T-024 limits.json include_diagnostics */
     public const INCLUDE_DIAGNOSTICS = 100;
 
@@ -1825,7 +1828,14 @@ final class Tables
             'The attributes above this include apply to nothing, because it has no @code option. Remove them or move them into the included file.',
         ],
         'include-budget' => [
-            'Include "${path}" was not expanded: the included texts reach the size cap of ${limit} bytes.',
+            [
+                'when' => 'the include is refused by the size cap include_bytes',
+                'text' => 'Include "${path}" was not expanded: the included texts reach the size cap of ${limit} bytes.',
+            ],
+            [
+                'when' => 'the include is refused by the count cap include_count',
+                'text' => 'Include "${path}" was not expanded: the document reaches the cap of ${limit} includes.',
+            ],
         ],
         'include-cols-duplicate' => [
             'Include "${path}" was not expanded: @cols names the column ${name} twice.',
@@ -2375,7 +2385,10 @@ final class Tables
         'include-budget' => [
             'warning',
             'parse',
-            'Include "${path}" was not expanded: the included texts reach the size cap of ${limit} bytes.',
+            [
+                'when' => 'the include is refused by the size cap include_bytes',
+                'text' => 'Include "${path}" was not expanded: the included texts reach the size cap of ${limit} bytes.',
+            ],
         ],
         'include-cols-duplicate' => [
             'warning',

@@ -219,7 +219,8 @@ final class Linter
     /**
      * @return array{rules: array<string, string>, platforms: list<string>, upgrade: bool,
      *     extensions: list<\MarkupCarve\Carve\Extension\ExtensionDefinition>, headingIds: string,
-     *     includes?: array{resolver: \Closure, file?: string|null, depth?: int, bytes?: int, maxDiagnostics?: int}}
+     *     includes?: array{resolver: \Closure, file?: string|null, depth?: int, bytes?: int, count?: int,
+     *     maxDiagnostics?: int}}
      */
     private static function typedOptions(TypedOptions $options): array
     {

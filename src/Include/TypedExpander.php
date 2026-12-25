@@ -57,6 +57,11 @@ final class TypedExpander
 
     private int $bytes = 0;
 
+    /**
+     * C2-N-067: the includes tested so far, refused ones too.
+     */
+    private int $tested = 0;
+
     private TypedFindings $findings;
 
     private TypedIncludeMessages $messages;
@@ -108,7 +113,7 @@ final class TypedExpander
         private ?array $quotes = null,
     ) {
         $this->frames = new SplObjectStorage();
-        $this->messages = new TypedIncludeMessages($options->includeDepth, $options->includeBytes);
+        $this->messages = new TypedIncludeMessages($options->includeDepth, $options->includeBytes, $options->includeCount);
     }
 
     public function expand(TypedFrameBuilder $root, TypedTreeSink $sink): void
@@ -160,6 +165,7 @@ final class TypedExpander
         if (!$node instanceof IncludeNode) {
             return;
         }
+        $this->tested++;
         $cause = $this->before($frame, $node, $site->depth);
         if ($cause !== null) {
             $this->failure($cause, $builder, $node, $site);
@@ -617,7 +623,15 @@ final class TypedExpander
             return DiagnosticCode::IncludeDepth;
         }
 
-        return $this->bytes >= $this->options->includeBytes ? DiagnosticCode::IncludeBudget : null;
+        return $this->bytes >= $this->options->includeBytes || $this->countSpent() ? DiagnosticCode::IncludeBudget : null;
+    }
+
+    /**
+     * C2-N-067: whether the current include is past the count cap, with the size cap not reached before it.
+     */
+    private function countSpent(): bool
+    {
+        return $this->tested > $this->options->includeCount && $this->bytes < $this->options->includeBytes;
     }
 
     private function tableMode(Frame $frame, IncludeNode $node): bool
@@ -704,6 +718,8 @@ final class TypedExpander
     private function failure(DiagnosticCode $code, TypedFrameBuilder $builder, IncludeNode $node, TypedIncludeSite $site): void
     {
         $range = $this->rangeOf($builder, $site);
-        $this->findings->includeNote($builder->frame(), $code, $this->messages->failure($code, $node), $site->origin, $range);
+        $message = $code === DiagnosticCode::IncludeBudget && $this->countSpent()
+            ? $this->messages->countSpent($node) : $this->messages->failure($code, $node);
+        $this->findings->includeNote($builder->frame(), $code, $message, $site->origin, $range);
     }
 }
