@@ -29,6 +29,23 @@ final class BareNoteCarets
     private const MAX_ROUNDS = 16;
 
     /**
+     * @var string
+     */
+    private const OPENER = '/\^\\\\?\[/';
+
+    /**
+     * @var string
+     */
+    private const PAIR = '/\[\\\\?\^/';
+
+    /**
+     * A pair outside a definition marker such as `[^1]:`, which holds no link or span.
+     *
+     * @var string
+     */
+    private const BLOCK_PAIR = '/\[\\\\?\^(?![\w-]*+\]:)/';
+
+    /**
      * @var array<int, \MarkupCarve\Carve\Writer\NoteCaretLeaf>
      */
     private array $leaves = [];
@@ -75,13 +92,34 @@ final class BareNoteCarets
     }
 
     /**
-     * Whether an escaped bracket or caret and a caret pair stand behind a note opener.
+     * Whether an escaped bracket or caret and a caret pair stand behind a note opener, and one block holds all three. A
+     * leaf block ends at a blank line, so characters that only meet across blocks, as in code examples, need no parse.
      */
     private function mayHold(string $source): bool
     {
-        return preg_match('/\^\\\\?\[/', $source, $note, PREG_OFFSET_CAPTURE) === 1
-            && preg_match('/\[\\\\?\^/', $source, $pair, 0, $note[0][1] + 1) === 1
-            && preg_match('/\\\\[\^\[\]]/', $source, $escape, 0, $note[0][1]) === 1;
+        if (
+            preg_match(self::OPENER, $source, $note, PREG_OFFSET_CAPTURE) !== 1
+            || preg_match(self::PAIR, $source, $pair, 0, $note[0][1] + 1) !== 1
+        ) {
+            return false;
+        }
+        for ($from = 0; preg_match(self::OPENER, $source, $note, PREG_OFFSET_CAPTURE, $from) === 1; $from = $end) {
+            $at = $note[0][1];
+            $end = strpos($source, "\n\n", $at);
+            $end = $end === false ? strlen($source) : $end;
+            $before = substr($source, $from, $at - $from);
+            $break = strrpos($before, "\n\n");
+            $block = ($break === false ? $before : substr($before, $break)) . substr($source, $at, $end - $at);
+            // The alternative text of an image can join its caret pair from formatted content.
+            if (
+                preg_match('/\\\\[\^\[\]]/', substr($source, $at, $end - $at)) === 1
+                && (preg_match(self::BLOCK_PAIR, $block) === 1 || str_contains($block, '!['))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function isOpen(): bool
