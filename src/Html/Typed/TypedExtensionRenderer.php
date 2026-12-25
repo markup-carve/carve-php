@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
-use MarkupCarve\Carve\Ast\Node\FigureGroup;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
@@ -83,31 +82,35 @@ final class TypedExtensionRenderer implements HostServices
     /**
      * C2-H-064: a captioned claimed fence as a panel of a figure group.
      */
-    public function panel(BlockExtension $node, CodeBlock $fence, int $depth, FigureGroup $group): string
+    public function panel(BlockExtension $node, CodeBlock $fence, int $depth): string
     {
-        return $this->captioned($node, $fence, $depth, $group);
+        return $this->captioned($node, $fence, $depth, true);
     }
 
     /**
      * `HtmlRenderer::captionedExtension()`: the claimed fence of a caption renders inside the figure with the line options
      * of the extension node, the figure keeps the rest; without a renderer the fence is a captioned code block.
      */
-    private function captioned(BlockExtension $node, CodeBlock $fence, int $depth, ?FigureGroup $group = null): string
+    private function captioned(BlockExtension $node, CodeBlock $fence, int $depth, bool $panel = false): string
     {
         $attrs = $this->inline->attrsOf($node->attrs);
         [$outer, $kept] = $attrs === null ? [null, null] : LineOptions::split($attrs, LineOptions::RENDERER_KEYS);
         $inner = $node->withAttrs($this->inline->attributesOf($kept))->withFallback([$fence->withCaption(null)])
             ->withLang(null)->withDir(null)->withPos($this->innerPosition($node, $fence));
-        $html = $this->rendered($inner, $depth + 1, true, $group ?? $node);
+        if ($this->log->tracking) {
+            // C2-A-173: a loss of the claimed fence names the extension node of the tree.
+            $this->log->standIn($inner, $node);
+        }
+        $html = $this->rendered($inner, $depth + 1, true);
         $caption = $fence->caption;
         if ($html === null || $caption === null) {
             $core = $fence->withAttrs($node->attrs)->withPos($node->pos)->withLang($node->lang ?? $fence->lang)
                 ->withDir($node->dir ?? $fence->dir);
 
-            return $this->figures->captioned($core, $depth, $group !== null);
+            return $this->figures->captioned($core, $depth, $panel);
         }
         $line = $this->r->line($node->pos);
-        $base = $group !== null ? ['carve-figure-panel'] : [];
+        $base = $panel ? ['carve-figure-panel'] : [];
         $open = '<figure' . $this->aw->build([], null, $outer, $node->lang, $base, sourceLine: $line, dir: $node->dir?->value) . '>';
 
         return $this->r->container(
@@ -137,14 +140,6 @@ final class TypedExtensionRenderer implements HostServices
     }
 
     /**
-     * The HTML of the registered renderer, or null for the fallback, reported as a loss as the engine reports it: the
-     * engine path would call the host code again (carve-php#6860). A fallback without a renderer names `$named`, the
-     * block being written, where `$node` is the inner copy of a captioned claimed fence.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
-
-    /**
      * The inner copy starts below the attribute lines and ends where the extension node does, as on the engine path.
      */
     private function innerPosition(BlockExtension $node, CodeBlock $fence): ?Position
@@ -158,11 +153,16 @@ final class TypedExtensionRenderer implements HostServices
         return $own->withEndLine($end->endLine)->withEndColumn($end->endColumn)->withEndOffset($end->endOffset);
     }
 
+    /**
+     * The HTML of the registered renderer, or null for the fallback, reported as a loss as the engine reports it: the
+     * engine path would call the host code again (carve-php#6860).
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
     private function rendered(
         BlockExtension|InlineExtension $node,
         int $depth,
         bool $captioned = false,
-        ?TypedNode $named = null,
     ): ?string {
         $renderer = $this->view->renderer($node);
         if ($renderer === null) {
@@ -172,7 +172,7 @@ final class TypedExtensionRenderer implements HostServices
                     'warning',
                     ['name' => $node->name],
                     $node->pos?->file,
-                    at: $named ?? $node,
+                    at: $node,
                 );
             }
 
