@@ -39,9 +39,9 @@ final class EmptySmallCapsCaption6556Test extends TestCase
 
         $written = Carve::writeWithDiagnostics(Opts::doc($tree));
 
-        self::assertSame("> x\n^\n", $written->source);
+        self::assertSame("> x\n", $written->source);
         self::assertSame([
-            'structure-unspellable /children/0/children/0',
+            'structure-unspellable /children/0/caption',
             'structure-unspellable /children/0/caption/children/0/children/0',
         ], array_map(static fn ($entry): string => $entry->code->value . ' ' . $entry->path, $written->diagnostics));
     }

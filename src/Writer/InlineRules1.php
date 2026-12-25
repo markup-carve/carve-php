@@ -147,8 +147,6 @@ trait InlineRules1
         } finally {
             $this->leafDepth--;
             $c->runLog = $outer;
-            // The kept answers hold the leaf's content arrays alive; no later leaf reads them.
-            $this->emptyContent = [];
         }
     }
 
