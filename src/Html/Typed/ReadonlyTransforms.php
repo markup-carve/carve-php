@@ -313,8 +313,8 @@ final class ReadonlyTransforms
         ?OwnLines $ownLines,
         array $expansion = [],
     ): ?RenderResult {
-        // A copy of a snippet an include defines resolves in the scopes around that file, which only the engine keeps.
-        if ($this->copies !== null && $this->unexpanded?->included() === true) {
+        // C2-N-092: a copy resolves in the file of its definition, which only the engine keeps through a transform.
+        if ($this->copies !== null && ($this->unexpanded?->included() === true || $this->holdsOwnScope($view))) {
             return null;
         }
         $final = $this->snippetNodes ? $this->unexpanded?->rewrite($final) ?? $final : $final;

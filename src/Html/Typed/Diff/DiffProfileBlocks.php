@@ -31,23 +31,32 @@ final class DiffProfileBlocks
 {
     private TypedDegrade $degrade;
 
+    /**
+     * The rebuilt note definitions, by the object id of the authored one.
+     *
+     * @var array<int, \MarkupCarve\Carve\Ast\Node\Footnote>
+     */
+    private array $notes = [];
+
     public function __construct(private readonly TypedHtmlRenderer $renderer)
     {
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
+     * @param \MarkupCarve\Carve\Html\Typed\Diff\TypedDiffView $view
      * @param bool $strict C2-H-130: a loss under `strictLosses` throws, as `render()` of the after tree does.
      *
      * @throws \MarkupCarve\Carve\CarveRenderError
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function of(Document $doc, bool $strict): Document
+    public function of(TypedDiffView $view, bool $strict): Document
     {
+        $doc = $view->document;
         if ($this->renderer->o->profile === RenderProfile::Full) {
             return $doc;
         }
-        $out = $this->renderer->renderLogged($doc, false) ?? throw new UnsupportedNode();
+        $out = $this->renderer->renderLogged($doc, $view->includes, resolution: $view->resolution)
+            ?? throw new UnsupportedNode();
         if ($strict && $this->renderer->o->strictLosses && $out->losses !== []) {
             throw new CarveRenderError();
         }
@@ -57,6 +66,7 @@ final class DiffProfileBlocks
         }
         $this->degrade = $degrade;
         $children = $this->blocks($doc->children);
+        $view->resolution->replaceNotes($this->notes);
 
         return $children === null ? $doc : $doc->withChildren($children);
     }
@@ -89,6 +99,16 @@ final class DiffProfileBlocks
     }
 
     private function container(BlockContent $node): BlockContent
+    {
+        $kept = $this->rebuilt($node);
+        if ($node instanceof Footnote && $kept instanceof Footnote) {
+            $this->notes[spl_object_id($node)] = $kept;
+        }
+
+        return $kept;
+    }
+
+    private function rebuilt(BlockContent $node): BlockContent
     {
         if ($node instanceof ListNode || $node instanceof DefinitionList) {
             $items = [];

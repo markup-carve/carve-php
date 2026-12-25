@@ -480,7 +480,12 @@ final class TypedInlineRenderer
      */
     private function definition(Link|Image $node): ?LinkReferenceDefinition
     {
-        return $node->key === null ? null : $this->files?->of($node)->link($node->key);
+        if ($node->key === null) {
+            return null;
+        }
+
+        return $this->resolution->resolvesDefinition($node)
+            ? $this->resolution->definition($node) : $this->files?->of($node)->link($node->key);
     }
 
     /**
