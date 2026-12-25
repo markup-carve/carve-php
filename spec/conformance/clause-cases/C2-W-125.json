@@ -332,7 +332,7 @@
    "C2-W-010"
   ],
   "why": "C2-W-010: Its work on one text grows at most linearly with the length of the text.",
-  "summary": "a superscript holding a superscript of `^}` and then a literal backslash before `{^` three times in one text node: every `{^` takes a backslash after the doubled backslash, and the rounds that escape them do not grow with the repetitions (markup-carve/carve-js#6499)",
+  "summary": "a superscript holding a superscript of `^}` and then a literal backslash before `{^` three times in one text node: every `{^` takes a backslash after the doubled backslash (markup-carve/carve-js#6499)",
   "kind": "write",
   "tree": {
    "type": "document",
@@ -365,7 +365,7 @@
   },
   "options": {},
   "expected": {
-   "carve": "{^{^\\^}^}\\\\\\{^\\\\\\{^\\\\\\{^^}\n",
+   "carve": "{^{^\\^\\}^}\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^^}\n",
    "diagnostics": [],
    "diagnosticsComplete": true
   },
@@ -378,7 +378,7 @@
    "C2-W-010"
   ],
   "why": "C2-W-010: Its work on one text grows at most linearly with the length of the text.",
-  "summary": "the same text with a literal backslash before `{^` written 128 times: the bytes follow the same pattern, in a number of rounds that does not grow with the repetitions (markup-carve/carve-js#6499)",
+  "summary": "the same text with a literal backslash before `{^` written 128 times: the bytes follow the same pattern and the parses do not grow with the repetitions (markup-carve/carve-js#6499)",
   "kind": "write",
   "tree": {
    "type": "document",
@@ -411,7 +411,7 @@
   },
   "options": {},
   "expected": {
-   "carve": "{^{^\\^}^}\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^\\\\\\{^^}\n",
+   "carve": "{^{^\\^\\}^}\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^\\\\\\{\\^^}\n",
    "diagnostics": [],
    "diagnosticsComplete": true
   },
@@ -1188,7 +1188,7 @@
     "C2-W-088"
    ],
    "why": "C2-W-125: One: a bare opening brace that reads on into a later construct of the tree gets the backslash",
-   "summary": "a kind rescue goes on past a brace of an earlier round, so a strong and a strike keep their text (carve-php#7795)",
+   "summary": "a strong and a strike behind a literal brace keep their text after the plain fallback (carve-php#7795)",
    "kind": "write",
    "tree": {
     "astVersion": "3.0",
@@ -1277,7 +1277,7 @@
    },
    "options": {},
    "expected": {
-    "carve": "\\|=[.\n\\{=x {*\\*}*}. {~\\~}~}\n\\|= A |= B |\n\\|=\\{>^} A |\n\\> !\\[a\\](a.png)\n]{see}\n",
+    "carve": "\\|\\=[\\.\n\\{\\=x {*\\*\\}*}\\. {~\\~\\}~}\n\\|\\= A \\|\\= B \\|\n\\|\\=\\{\\>\\^\\} A \\|\n\\> \\!\\[a\\]\\(a\\.png\\)\n]{see}\n",
     "diagnostics": [],
     "diagnosticsComplete": true
    },
@@ -1390,6 +1390,175 @@
    "expected": {
     "carve": "^[a\\] \\[x\\] [^[b]][]\\[^\\[a\\]\n",
     "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-9085",
+   "clauses": [
+    "C2-W-125",
+    "C2-A-175"
+   ],
+   "why": "C2-W-125: a closer, a lone bracket or a sigil inside a bracket label keeps a link or a braced span from forming or ends it early, its first character gets the backslash C2-A-175: a Carve writer does not invent syntax for it and reports what it could not write",
+   "summary": "the caret at the start of a link takes its backslash inside small caps too (carve#8755)",
+   "kind": "write",
+   "tree": {
+    "type": "document",
+    "astVersion": "3.0",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "href": "/u",
+        "children": [
+         {
+          "type": "small_caps",
+          "children": [
+           {
+            "type": "text",
+            "value": "^a"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {},
+   "expected": {
+    "carve": "[\\^a](/u)\n",
+    "diagnostics": [
+     {
+      "code": "structure-unspellable",
+      "path": "/children/0/children/0/children/0",
+      "channel": "render-loss"
+     }
+    ],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-9086",
+   "clauses": [
+    "C2-W-125",
+    "C2-I-089",
+    "C2-A-175"
+   ],
+   "why": "C2-W-125: a closer, a lone bracket or a sigil inside a bracket label keeps a link or a braced span from forming or ends it early, its first character gets the backslash C2-I-089: in which `[^` opens no footnote reference C2-A-175: a Carve writer does not invent syntax for it and reports what it could not write",
+   "summary": "the caret of a link in a note stays bare beside a lost node (carve#8755)",
+   "kind": "write",
+   "tree": {
+    "type": "document",
+    "astVersion": "3.0",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "inline_footnote",
+        "children": [
+         {
+          "type": "link",
+          "href": "/u",
+          "children": [
+           {
+            "type": "text",
+            "value": "^a"
+           }
+          ]
+         },
+         {
+          "type": "small_caps",
+          "children": [
+           {
+            "type": "text",
+            "value": "z"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {},
+   "expected": {
+    "carve": "^[[^a](/u)z]\n",
+    "diagnostics": [
+     {
+      "code": "structure-unspellable",
+      "path": "/children/0/children/0/children/1",
+      "channel": "render-loss"
+     }
+    ],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-9053",
+   "clauses": [
+    "C2-W-125",
+    "C2-A-175",
+    "C2-W-117"
+   ],
+   "why": "C2-W-125: Five: where a closer, a lone bracket or a sigil inside a bracket label keeps a link or a braced span from forming or ends it early, its first character gets the backslash ... and the caret of link text `^a` in `[\\^a](/u)`. C2-A-175: a Carve writer does not invent syntax for it and reports what it could not write",
+   "summary": "the caret at the start of a link takes its backslash inside a ruby base too",
+   "kind": "write",
+   "tree": {
+    "type": "document",
+    "astVersion": "3.0",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "href": "/u",
+        "children": [
+         {
+          "type": "ruby",
+          "pairs": [
+           {
+            "type": "ruby_pair",
+            "base": [
+             {
+              "type": "text",
+              "value": "^[n"
+             }
+            ],
+            "annotation": [
+             {
+              "type": "text",
+              "value": "y"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {},
+   "expected": {
+    "carve": "[\\^\\[n(y)](/u)\n",
+    "diagnostics": [
+     {
+      "code": "structure-unspellable",
+      "path": "/children/0/children/0/children/0",
+      "channel": "render-loss"
+     }
+    ],
     "diagnosticsComplete": true
    },
    "from": []
