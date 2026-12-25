@@ -21,7 +21,7 @@ final class PlainFallback8757Test extends TestCase
     /**
      * @return iterable<string, array{string}>
      */
-    public static function groups(): iterable
+    public static function repairs(): iterable
     {
         yield 'two items, each with its own repair' => ["- {*a \\</\\#x\\*}> b*}\n- {k=\\\"{\"}\n"];
         yield 'a table and its caption' => ["| {k=\\\"{\"} |\n^ {k=\\\"{\"}\n"];
@@ -30,7 +30,7 @@ final class PlainFallback8757Test extends TestCase
         yield 'two lines of a line block' => ["::: |\n\\{=x {*\\*}*}\n<\\----\n:::\n"];
     }
 
-    #[DataProvider('groups')]
+    #[DataProvider('repairs')]
     public function testWritesWithoutALossAndASecondFormatKeepsIt(string $source): void
     {
         $tree = Carve::parse($source);
@@ -88,7 +88,7 @@ final class PlainFallback8757Test extends TestCase
     /**
      * @return iterable<string, array{string}>
      */
-    public static function repeated(): iterable
+    public static function repeatedItems(): iterable
     {
         yield 'items that each need a repair' => ["- {*a \\</\\#x\\*}> b*}\n"];
         yield 'captions that each need a repair' => ["- > x\\<a:b\\>=}\n  ^ <\\----\n"];
@@ -98,10 +98,23 @@ final class PlainFallback8757Test extends TestCase
     /**
      * C2-W-133: the fallback reads the group a fixed number of times.
      */
-    #[DataProvider('repeated')]
+    #[DataProvider('repeatedItems')]
     public function testParsesDoNotGrowWithTheTexts(string $item): void
     {
         self::assertLessThanOrEqual(self::reads($item, 10) + 2, self::reads($item, 80));
+    }
+
+    /**
+     * The offsets of a long text are collected without a record for each of them.
+     */
+    public function testALongTextStaysSmall(): void
+    {
+        $tree = Carve::parse('<\\---- ' . str_repeat('!', 100_000));
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
+        Carve::write($tree);
+
+        self::assertLessThan(24 * 1024 * 1024, memory_get_peak_usage() - $before);
     }
 
     private static function reads(string $item, int $count): int

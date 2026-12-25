@@ -320,13 +320,13 @@ final class RoundState
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $parsed
      */
-    public function groupEqual(array $group, array $parsed): bool
+    public function groupEqual(array $group, array $parsed, ?bool $crEnds = null): bool
     {
         if (count($parsed) !== count($group)) {
             return false;
         }
         foreach ($parsed as $at => $node) {
-            if (!Compare::writerEqual($this->w, $group[$at], $node)) {
+            if (!Compare::writerEqual($this->w, $group[$at], $node, $crEnds)) {
                 return false;
             }
         }

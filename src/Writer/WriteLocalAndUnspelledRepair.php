@@ -549,7 +549,12 @@ trait WriteLocalAndUnspelledRepair
         }
         $parsed = Compare::parseChunk($w, ($first ? '' : "\n") . implode("\n", $lines) . "\n");
 
-        return $w->roundState()->groupEqual($group, $parsed->children()) ? $lines : null;
+        if (!$w->roundState()->groupEqual($group, $parsed->children())) {
+            return null;
+        }
+        $this->slotsRecovered = false;
+
+        return $lines;
     }
 
     /**

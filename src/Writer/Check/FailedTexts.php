@@ -90,7 +90,7 @@ final class FailedTexts
      */
     private function sameSlot(Node $host, string $name, array $children, array $found): bool
     {
-        if ($this->w->roundState()->groupEqual($children, $found)) {
+        if ($this->w->roundState()->groupEqual($children, $found, false)) {
             return true;
         }
         if (!$this->crEnds) {

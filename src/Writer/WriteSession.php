@@ -186,6 +186,11 @@ final class WriteSession
     private ?string $authoredGroupForm = null;
 
     /**
+     * Whether each authored form of the last passes took only the slots that did not read back, not a whole group.
+     */
+    private bool $slotsRecovered = true;
+
+    /**
      * Whether the write already reports a loss before its local write, so its read-back is skipped as carve-js skips
      * the check of a group with a loss.
      */

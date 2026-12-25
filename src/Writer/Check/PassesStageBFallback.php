@@ -15,6 +15,11 @@ use MarkupCarve\Carve\Ast\NodeType;
 trait PassesStageBFallback
 {
     /**
+     * @var string
+     */
+    private const ASCII_PUNCTUATION = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
+
+    /**
      * Keeps only reported openers when the complete candidate did not read back.
      *
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
@@ -209,10 +214,14 @@ trait PassesStageBFallback
     private function escapePunctuation(Node $text): void
     {
         $id = spl_object_id($text);
-        preg_match_all('/[!-\/:-@[-`{-~]/', $text->value ?? '', $marks, PREG_OFFSET_CAPTURE);
-        $offsets = array_flip($this->w->escapes[$id] ?? []) + array_flip(array_column($marks[0], 1));
-        ksort($offsets);
-        $this->w->escapes[$id] = array_keys($offsets);
+        $value = $text->value ?? '';
+        $offsets = [];
+        $length = strlen($value);
+        for ($at = strcspn($value, self::ASCII_PUNCTUATION); $at < $length; $at += strcspn($value, self::ASCII_PUNCTUATION, $at)) {
+            $offsets[] = $at++;
+        }
+        // Every escape of the candidate stands before such a character too.
+        $this->w->escapes[$id] = $offsets;
         $this->w->escaped[$id] = $text;
     }
 

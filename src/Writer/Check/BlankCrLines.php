@@ -20,9 +20,9 @@ final class BlankCrLines
      * Whether `$expected` reads back as `$actual` once those first lines and the CR at the end of each other line of text
      * are gone.
      */
-    public function readBack(WriterState $w, Node $expected, Node $actual): bool
+    public function readBack(WriterState $w, Node $expected, Node $actual, ?bool $crEnds = null): bool
     {
-        return $this->written($w) && $this->losesOnlyEnds([$expected], [$actual]);
+        return ($crEnds ?? $this->written($w)) && $this->losesOnlyEnds([$expected], [$actual]);
     }
 
     /**
