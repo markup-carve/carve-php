@@ -112,16 +112,17 @@ final class LossPlaces7800Test extends TestCase
         self::assertSame('0', shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script) . ' ' . escapeshellarg($autoload)));
     }
 
-    public function testAnExtensionPanelIsNamedOnBothPaths(): void
+    public function testTheAttributeOfAnExtensionPanelNamesThePanelOnBothPaths(): void
     {
-        $source = "::: figure\n```img\n```\n^ c\n:::\n";
+        $source = "::: figure\n{data-marker=x}\n```img\n```\n^ c\n:::\n";
         $options = ['extensions' => ['carve.imgFence.img']];
         $results = [
             Carve::renderWithDiagnostics($source, (new CliOptions($options, CliOptions::RENDER))->options),
             Engine::renderWithDiagnostics($source, $options),
         ];
         foreach ($results as $result) {
-            self::assertSame(['/children/0/children/0 11 25'], array_map(self::place(...), $this->losses($result->diagnostics)));
+            $places = array_map(self::place(...), $this->losses($result->diagnostics));
+            self::assertSame(['/children/0 0 45', '/children/0/children/0 12 25'], $places);
         }
     }
 

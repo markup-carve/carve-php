@@ -194,7 +194,7 @@ final class TypedFigures
     {
         $children = [];
         foreach ($node->children as $child) {
-            $html = $this->panel($child, $depth);
+            $html = $this->panel($child, $node, $depth);
             if ($html !== null) {
                 $children[] = $html;
             }
@@ -213,16 +213,16 @@ final class TypedFigures
     /**
      * C2-H-205: a loss of the attributes of a panel names the panel, not its group.
      */
-    private function panel(BlockContent $child, int $depth): ?string
+    private function panel(BlockContent $child, FigureGroup $group, int $depth): ?string
     {
         $log = $this->inline->log;
         if (!$log->tracking || !$child instanceof Node) {
-            return $this->panelHtml($child, $depth);
+            return $this->panelHtml($child, $group, $depth);
         }
         $previous = $log->currentTyped;
         $from = count($log->losses);
         $log->currentTyped = $child;
-        $html = $this->panelHtml($child, $depth);
+        $html = $this->panelHtml($child, $group, $depth);
         $log->currentTyped = $previous;
         if (count($log->losses) > $from + 1) {
             $log->attributesFirst($child, $from);
@@ -231,7 +231,7 @@ final class TypedFigures
         return $html;
     }
 
-    private function panelHtml(BlockContent $child, int $depth): ?string
+    private function panelHtml(BlockContent $child, FigureGroup $group, int $depth): ?string
     {
         $extensions = $this->r->extensions();
         $fence = $child instanceof BlockExtension ? $extensions->view->captionedFence($child) : null;
@@ -245,7 +245,7 @@ final class TypedFigures
                 [$this->r->table($child, $depth + 2)],
                 $depth + 1,
             ),
-            $child instanceof BlockExtension && $fence !== null => $extensions->panel($child, $fence, $depth + 1),
+            $child instanceof BlockExtension && $fence !== null => $extensions->panel($child, $fence, $depth + 1, $group),
             default => $this->r->block($child, $depth + 1),
         };
     }

@@ -167,7 +167,8 @@ trait ContainerHtml
     {
         $children = [];
         foreach ($node->children ?? [] as $child) {
-            $this->log->currentNode = $child;
+            // The fallback of an extension panel is reported at the group.
+            $this->log->currentNode = $child->type === 'block_extension' ? $node : $child;
             $html = match ($child->type) {
                 'paragraph', 'code_block', 'block_quote' => self::hasFigureCaption($child) && $this->allowed($child, $depth + 1)
                     ? $this->captionedBlock($child, $depth + 1, true)
@@ -412,6 +413,7 @@ trait ContainerHtml
         if ($html === null) {
             $core = clone $fence;
             $core->f['attrs'] = $attrs;
+            $core->layout[Placement::STANDS_FOR] ??= $node;
             $core->start = $node->start;
             $core->end = $node->end;
             foreach (['lang', 'dir'] as $key) {
