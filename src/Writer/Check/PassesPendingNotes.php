@@ -35,7 +35,8 @@ trait PassesPendingNotes
 
     /**
      * For a group whose every other form lost a node: every bracket of the text around the `^[` is escaped too, but no
-     * note opener; then the closers behind it only, as a bare bracket keeps the note open past a link.
+     * note opener; then the closers behind it only, as a bare bracket keeps the note open past a link; then no bracket or
+     * caret (C2-W-088).
      *
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
@@ -49,6 +50,11 @@ trait PassesPendingNotes
                 $this->escapeAroundNotes($group, $leaves, $brackets);
             });
         }
+        // The pairs keep their own caret bare here too.
+        $this->spellNotes($document, $group, $first, $leaves, function () use ($group, $leaves): void {
+            $this->w->caseEightLinks = $this->caretPairs($group);
+            $this->escapeAroundNotes($group, $leaves, '');
+        });
     }
 
     /**
@@ -89,6 +95,25 @@ trait PassesPendingNotes
             }
             $this->w->roundState()->addEscapes($this->bracketsAroundNote($free, $brackets));
         }
+    }
+
+    /**
+     * The links and spans below `$group` whose content starts with a caret, by id.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     *
+     * @return array<int, \MarkupCarve\Carve\Writer\Check\Node>
+     */
+    private function caretPairs(array $group): array
+    {
+        $pairs = [];
+        foreach (self::groupNodes($group) as $node) {
+            if (($node->kind === NodeType::Link || $node->kind === NodeType::Span) && Compare::leadingCaret($node)) {
+                $pairs[spl_object_id($node)] = $node;
+            }
+        }
+
+        return $pairs;
     }
 
     /**

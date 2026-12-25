@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Line;
@@ -13,7 +15,7 @@ use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 
 /**
- * C2-W-021, C2-W-117, C2-W-151: a soft break of a paragraph, a heading or a line of a line block that ends a line
+ * C2-W-021, C2-W-117, C2-W-151: a soft break of a paragraph, a heading, a term or a line of a line block that ends a line
  * holding nothing, or only spaces and tabs, is written as an empty line or as the end of the block, so the tree that
  * reads back splits the block or loses the break. Each such soft break is reported, and so is one that only spaces and
  * tabs follow.
@@ -27,6 +29,11 @@ final class BlankLines
     private bool $blank = true;
 
     private ?string $pending = null;
+
+    /**
+     * Whether the node being read is the first block of a description.
+     */
+    private bool $inDescription = false;
 
     /**
      * @var array<int, string> The path steps of the node being read.
@@ -58,24 +65,51 @@ final class BlankLines
 
     /**
      * @param array<DecodedValue> $nodes
+     * @param bool $first Whether the first node stands behind the marker of a description.
      */
-    private function list(array $nodes): void
+    private function list(array $nodes, bool $first = false): void
     {
         $depth = count($this->steps);
         foreach ($nodes as $i => $node) {
             if ($node instanceof Node) {
                 $this->steps[$depth] = (string)$i;
+                $this->inDescription = $first && $i === 0;
                 $this->node($node);
             }
         }
         unset($this->steps[$depth]);
     }
 
+    /**
+     * C2-W-117: whether the marker of `$node` stands before `$children` that write no content, so it reads back as text.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     */
+    public static function holdNoContent(Node $node, array $children): bool
+    {
+        if (!$node instanceof Heading && !$node instanceof DefinitionTerm) {
+            return false;
+        }
+        foreach ($children as $child) {
+            if (!$child instanceof SoftBreak && !($child instanceof Text && $child->value === '')) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private function node(Node $node): void
     {
-        $holder = $node instanceof Paragraph || $node instanceof Heading || $node instanceof Line;
+        if (self::holdNoContent($node, $this->w->read->childList($node))) {
+            return;
+        }
+        $holder = $node instanceof Paragraph || $node instanceof Heading || $node instanceof Line || $node instanceof DefinitionTerm;
         if ($holder) {
-            $this->blank = true;
+            // C2-B-067: the marker of an entry stands on its line, also where it opens nothing.
+            $this->blank = !$node instanceof DefinitionTerm && !$this->inDescription;
+            $this->inDescription = false;
             $this->pending = null;
             $this->inlines($this->w->read->childList($node), $this->path() . '/children');
             if ($this->blank && $this->pending !== null) {
@@ -89,7 +123,7 @@ final class BlankLines
                 $this->node($value);
             } elseif (array_is_list($value) && (!$holder || $key !== 'children')) {
                 $this->steps[$depth] = $key;
-                $this->list($value);
+                $this->list($value, $node instanceof DefinitionDescription && $key === 'children');
             }
         }
         unset($this->steps[$depth]);

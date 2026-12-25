@@ -126,7 +126,7 @@ trait BlocksRules3
         $type = Kinds::name($node);
         // C2-W-151: content of only spaces and tabs that end its line is dropped, which leaves the leaf empty.
         $emptyText = $read->isPlainEmptyParagraph($node);
-        if ($this->onlyBlankText($children) && !$emptyText) {
+        if (($this->onlyBlankText($children) && !$emptyText) || BlankLines::holdNoContent($node, $children)) {
             $this->w->lose($path, $type, null);
 
             return null;
