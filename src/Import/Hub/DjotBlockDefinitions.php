@@ -635,7 +635,6 @@ trait DjotBlockDefinitions
         }
     }
 
-
     /**
      * Where the note the line defines sits among the blocks of its container, for its heading ids (carve#7053).
      */

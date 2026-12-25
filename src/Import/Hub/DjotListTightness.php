@@ -44,6 +44,7 @@ trait DjotListTightness
             $this->noteBlanks[$at++] = true;
         }
     }
+
     /**
      * @param \Djot\Node\Node|false $list
      * @param array<string> $lines

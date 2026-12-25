@@ -106,7 +106,7 @@ final class HtmlImporter
      * @param bool $sourceForms Internal: the hub's reference forms are authored in its source format.
      * @param string|null $sourceText Internal: the hub's source text, whose length gives the copy budget (C2-M-119).
      * @param bool $referenceTooltips Internal: the Markdown and GFM hub resolves a reference use's title as its tooltip.
-     * @param string|null $djotNoteCarrier Internal: a free prefix for the authored attributes of a Djot note call that its render writes too.
+     * @param string|null $djotNoteCarrier Internal: a free prefix for the attributes of a Djot note call that its render writes too.
      * @param bool $spacedCellBreaks Internal: the BBCode import reads a line break in a cell as a space.
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError C2-M-006, or without `ext-dom`.

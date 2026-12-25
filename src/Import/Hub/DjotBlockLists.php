@@ -10,7 +10,6 @@ use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\Table;
 use Djot\Node\Document;
 use Djot\Node\Node;
-use Djot\Parser\Utility\AttributeParser;
 use Djot\Parser\Utility\IndentationHelper;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Import\ImportInputError;
@@ -673,6 +672,8 @@ trait DjotBlockLists
      * @param array<string> $lines
      * @param int $indent
      * @param array<int>|null $lineMap
+     *
+     * @throws \MarkupCarve\Carve\Import\ImportInputError
      */
     protected function parseBlocks(Node $parent, array $lines, int $indent, ?array $lineMap = null): void
     {
@@ -681,7 +682,11 @@ trait DjotBlockLists
         }
         // The library writes containers past its limit as text, which the tree limit (C2-A-171) would never see.
         if (count($this->lineMaps) >= Tables::BLOCK_DEPTH && trim(implode('', $lines)) !== '') {
-            throw new ImportInputError(ImportFormat::Djot, ImportInputReason::TooDeep, 'The input exceeds the nesting limits of a tree (C2-A-171)');
+            throw new ImportInputError(
+                ImportFormat::Djot,
+                ImportInputReason::TooDeep,
+                'The input exceeds the nesting limits of a tree (C2-A-171)',
+            );
         }
         if ($parent instanceof Footnote && str_starts_with($lines[0] ?? '', ' ')) {
             $lines[0] = self::noteListColumn($lines[0], $parent->getLabel());

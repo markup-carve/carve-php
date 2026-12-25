@@ -322,7 +322,8 @@ final class DjotBlockParser extends BlockParser
             $lineMap = $map;
             $start = 0;
         }
-        $quote = (new DjotQuoteColumns($this->sourceLines, $this->opensBlock, new DjotOpenRun($this->djotLists)))->shift($lines, $start, $lineMap);
+        $quote = (new DjotQuoteColumns($this->sourceLines, $this->opensBlock, new DjotOpenRun($this->djotLists)))
+            ->shift($lines, $start, $lineMap);
         if ($quote === null) {
             $consumed = parent::tryParseBlockQuote($parent, $lines, $start, $lineMap);
         } else {

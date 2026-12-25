@@ -129,7 +129,9 @@ final readonly class DjotAttributeGroup
      */
     public static function spaceWidth(string $text, int $at): int
     {
-        return preg_match('/\A[' . DjotHtmlRenderer::JS_SPACE . ']/u', mb_strcut($text, $at, 3, 'UTF-8'), $space) === 1 ? strlen($space[0]) : 0;
+        $pattern = '/\A[' . DjotHtmlRenderer::JS_SPACE . ']/u';
+
+        return preg_match($pattern, mb_strcut($text, $at, 3, 'UTF-8'), $space) === 1 ? strlen($space[0]) : 0;
     }
 
     /**

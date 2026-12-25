@@ -168,7 +168,8 @@ final class DjotTableParser extends TableParser
     {
         $fence = strspn($row, '`', $at);
         $at += $fence;
-        while (($at += strcspn($row, '`', $at)) < strlen($row)) {
+        $length = strlen($row);
+        while (($at += strcspn($row, '`', $at)) < $length) {
             $width = strspn($row, '`', $at);
             $at += $width;
             if ($width === $fence) {

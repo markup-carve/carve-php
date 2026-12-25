@@ -91,16 +91,6 @@ final class DjotInlineTree
                 }
 
                 break;
-            case DjotInlineEvent::OpenMarker:
-            case DjotInlineEvent::ImageMarker:
-            case DjotInlineEvent::LabelClose:
-                break;
-            case DjotInlineEvent::SoftBreak:
-            case DjotInlineEvent::HardBreak:
-                $this->add($match->event === DjotInlineEvent::SoftBreak ? new SoftBreak() : new HardBreak(), DjotInlineTip::Inert);
-                $top->opensLine = true;
-
-                break;
             case DjotInlineEvent::Attributes:
                 $this->attach($top, $match);
 
@@ -117,6 +107,10 @@ final class DjotInlineTree
                 $this->close($match);
 
                 break;
+            case DjotInlineEvent::OpenMarker:
+            case DjotInlineEvent::ImageMarker:
+            case DjotInlineEvent::LabelClose:
+                break;
             default:
                 $this->leaf($match);
         }
@@ -124,6 +118,12 @@ final class DjotInlineTree
 
     private function leaf(DjotInlineMatch $match): void
     {
+        if ($match->event === DjotInlineEvent::SoftBreak || $match->event === DjotInlineEvent::HardBreak) {
+            $this->add($match->event === DjotInlineEvent::SoftBreak ? new SoftBreak() : new HardBreak(), DjotInlineTip::Inert);
+            $this->top()->opensLine = true;
+
+            return;
+        }
         $glyph = $match->event->glyph();
         if ($glyph !== null) {
             $this->addGlyph($glyph, $match->event->source());
@@ -246,10 +246,10 @@ final class DjotInlineTree
 
     private function pop(): DjotInlineFrame
     {
-        $frame = array_pop($this->frames);
-        if ($this->frames === []) {
+        if (count($this->frames) < 2) {
             throw new LogicException('An inline closer has no opener.');
         }
+        $frame = array_pop($this->frames);
         $this->flush($frame);
 
         return $frame;

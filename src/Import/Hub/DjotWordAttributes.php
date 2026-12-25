@@ -145,7 +145,8 @@ final class DjotWordAttributes
     {
         $openers = [];
         $stack = [];
-        for ($at = strcspn($this->text, '{}'); $at < strlen($this->text); $at += 1 + strcspn($this->text, '{}', $at + 1)) {
+        $length = strlen($this->text);
+        for ($at = strcspn($this->text, '{}'); $at < $length; $at += 1 + strcspn($this->text, '{}', $at + 1)) {
             if ($this->text[$at] === '{') {
                 $stack[] = $at;
             } elseif (!isset($this->escapes[$at]) && $stack !== []) {

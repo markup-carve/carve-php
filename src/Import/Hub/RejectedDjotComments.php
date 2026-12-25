@@ -179,7 +179,6 @@ final class RejectedDjotComments
         return strlen($quote) + (int)strpos($content, '{%');
     }
 
-
     /**
      * Whether the line after `$at` is outside the quote, which no lazy line continues while the comment is open.
      *

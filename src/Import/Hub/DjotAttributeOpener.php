@@ -23,36 +23,6 @@ final class DjotAttributeOpener
      */
     private const NOT_ID = '][~!@#$%^&*(){}`,.<>\\|=+/?';
 
-    /**
-     * @var string An id, outside quoted values and comments.
-     */
-    private const ID = '/(?:"(?:[^"\\\\]|\\\\.)*+"|\\\\.|%[^%}]*+%?)(*SKIP)(*FAIL)|(?<![^\s{%])#([^\]\[~!@#$%^&*(){}`,.<>\\\\|=+\/?'
-        . DjotHtmlRenderer::JS_SPACE . ']++)(?=[\s}]|\z)/su';
-
-    /**
-     * The attributes with each `#id` the library refuses as `id="..."`: it reads ASCII ids only (carve-php#6592).
-     */
-    public static function spellIds(string $attributes): string
-    {
-        if (!str_contains($attributes, '#')) {
-            return $attributes;
-        }
-
-        return preg_replace_callback(self::ID, static fn (array $match): string => preg_match('/\A[\w:-]+\z/', $match[1]) === 1
-            ? $match[0]
-            : 'id="' . str_replace('"', '\\"', $match[1]) . '"', $attributes) ?? $attributes;
-    }
-
-    /**
-     * Where the run at `$at` ends when an id of it holds a quote, which the library reads as the start of a value.
-     */
-    public static function quotedIdEnd(string $text, int $at): ?int
-    {
-        return preg_match('/\G\{(?=(?:[^{}"%]|%[^%}]*+%|"(?:[^"\\\\]|\\\\.)*+")*?#[^\s{}"\']*["\'])/s', $text, offset: $at) === 1
-            && preg_match('/\G' . self::RUN . '/s', $text, $run, 0, $at) === 1
-            ? $at + strlen($run[0]) - 1 : null;
-    }
-
     public static function opens(string $line): bool
     {
         if (!str_starts_with($line, '{') || str_starts_with(ltrim(substr($line, 1), " \t"), '%')) {

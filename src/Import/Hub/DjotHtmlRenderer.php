@@ -263,27 +263,9 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
     private function renderOwnLink(Link $node): string
     {
-        if ($this->parser?->hasUndefinedReference($node) === true) {
-            $this->reportLoss('An unresolved Djot reference loses its link element.');
-            $suffix = $this->parser?->emptyReferenceSource($node);
-            if ($suffix !== null) {
-                return '[' . $this->renderChildren($node) . $this->escape($suffix);
-            }
-        }
-        $reference = $this->parser?->unresolvedReference($node);
-        if ($reference !== null) {
-            [$key, $collapsed] = $reference;
-            if ($this->shadowed?->shadows($collapsed ? (string)$this->parser->referenceKey($node) : $key) === true) {
-                return '[' . $this->renderChildren($node) . $this->escape($this->parser->referenceSource($node));
-            }
-            if ($collapsed ? ReferenceKeys::holdsComment($key) : ReferenceKeys::unspellable($key)) {
-                return '[' . $this->renderChildren($node)
-                    . $this->escape(DjotShadowedReferences::suffix($node, $collapsed ? '' : $key));
-            }
-            $node->setAttribute('data-carve-ref', $key);
-            if ($collapsed) {
-                $node->setAttribute('data-carve-ref-collapsed', '');
-            }
+        $suffix = $this->parser === null ? null : $this->textReference($node, $this->parser);
+        if ($suffix !== null) {
+            return '[' . $this->renderChildren($node) . $this->escape($suffix);
         }
         $destination = $node->getDestination();
         if ($destination !== null && !$node->isAutolink() && $this->parser?->namesHeading($node) !== true) {
@@ -291,6 +273,37 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
 
         return parent::renderLink($node);
+    }
+
+    /**
+     * What stands behind the label of a reference that stays text; a reference that stays a link gets its carriers.
+     */
+    private function textReference(Link $node, DjotBlockParser $parser): ?string
+    {
+        if ($parser->hasUndefinedReference($node)) {
+            $this->reportLoss('An unresolved Djot reference loses its link element.');
+            $suffix = $parser->emptyReferenceSource($node);
+            if ($suffix !== null) {
+                return $suffix;
+            }
+        }
+        $reference = $parser->unresolvedReference($node);
+        if ($reference === null) {
+            return null;
+        }
+        [$key, $collapsed] = $reference;
+        if ($this->shadowed?->shadows($collapsed ? (string)$parser->referenceKey($node) : $key) === true) {
+            return $parser->referenceSource($node);
+        }
+        if ($collapsed ? ReferenceKeys::holdsComment($key) : ReferenceKeys::unspellable($key)) {
+            return DjotShadowedReferences::suffix($node, $collapsed ? '' : $key);
+        }
+        $node->setAttribute('data-carve-ref', $key);
+        if ($collapsed) {
+            $node->setAttribute('data-carve-ref-collapsed', '');
+        }
+
+        return null;
     }
 
     /**

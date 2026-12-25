@@ -114,11 +114,12 @@ final class DjotInlineParser extends InlineParser
     private function refusedRunEnd(string $text): int
     {
         $end = 0;
-        for ($line = 0; $line < $this->attributeFreeLines && $end < strlen($text); $line++) {
+        $length = strlen($text);
+        for ($line = 0; $line < $this->attributeFreeLines && $end < $length; $line++) {
             $end += strcspn($text, "\n", $end) + 1;
         }
 
-        return min($end, strlen($text));
+        return min($end, $length);
     }
 
     private function resolve(DjotInlineReference $reference, int $line): void

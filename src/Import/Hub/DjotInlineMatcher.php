@@ -102,12 +102,17 @@ final class DjotInlineMatcher
                 return $at;
             }
         }
+
+        return $this->special($at, $end, $attributes);
+    }
+
+    private function special(int $at, int $end, bool $attributes): int
+    {
         $char = $this->text[$at];
 
         return match ($char) {
             "\n" => $this->event(DjotInlineEvent::SoftBreak, $at, $at),
-            '.' => $end >= $at + 2 && substr_compare($this->text, '...', $at, 3) === 0
-                ? $this->event(DjotInlineEvent::Ellipsis, $at, $at + 2) : $this->plain($at),
+            '.' => $this->pattern('/\G\.{3}/', DjotInlineEvent::Ellipsis, $at, $end),
             '<' => $this->autolink($at, $end),
             '[' => $this->openBracket($at, $end),
             '\\' => $this->escape($at, $end),
@@ -205,7 +210,8 @@ final class DjotInlineMatcher
         $this->fence = strspn($this->text, '`', $at, $end - $at + 1);
         $this->contentStart = $at + $this->fence;
         // An escaped `$` is an event of its own, so the plain text holds only those that can open math.
-        $dollars = $this->plain < 0 ? 0 : min(2, strspn(strrev(substr($this->text, max($this->plain, $at - 2), min(2, $at - $this->plain))), '$'));
+        $before = $this->plain < 0 ? '' : substr($this->text, max($this->plain, $at - 2), min(2, $at - $this->plain));
+        $dollars = strspn(strrev($before), '$');
         $this->verbatim = match ($dollars) {
             2 => DjotInlineEvent::DisplayMath,
             1 => DjotInlineEvent::InlineMath,
@@ -280,7 +286,8 @@ final class DjotInlineMatcher
         }
         $this->refuseSpan($at);
         $resume = $group->position;
-        while ($resume < strlen($this->text) && !str_contains(self::SLICE_ENDS, $this->text[$resume - 1])) {
+        $length = strlen($this->text);
+        while ($resume < $length && !str_contains(self::SLICE_ENDS, $this->text[$resume - 1])) {
             $resume--;
         }
         while ($at < $resume) {

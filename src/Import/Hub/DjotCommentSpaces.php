@@ -60,8 +60,10 @@ final class DjotCommentSpaces
             foreach ($children as $at => $child) {
                 $pending[] = $child;
                 $breaks = $at > 0 && ($children[$at - 1] instanceof SoftBreak || $children[$at - 1] instanceof HardBreak);
-                if (($at === 0 ? !$inline : $breaks) 
-                    && $child instanceof Text && preg_match('/\A[ \t]/', $child->getContent()) === 1) {
+                if (
+                    ($at === 0 ? !$inline : $breaks)
+                    && $child instanceof Text && preg_match('/\A[ \t]/', $child->getContent()) === 1
+                ) {
                     $child->setContent($marker . $child->getContent());
                 }
             }
