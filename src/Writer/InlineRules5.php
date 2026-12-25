@@ -449,10 +449,14 @@ trait InlineRules5
         // Each base and annotation is written as content of its own. The first base shares the paired-mark boundary
         // with a paired node immediately before the ruby; a bracket around the ruby still reaches its text (C2-W-125).
         $beforeType = $this->read->kind($before instanceof Node ? $before : null);
+        // A mark that starts the first base follows the text in front of the ruby, which decides whether it can open
+        // (C2-I-047).
+        $last = $c->last;
         foreach ($this->read->nodes($node, 'pairs') ?? [] as $k => $pair) {
             $base = $this->read->nodes($pair, 'base') ?? [];
             $annotation = $this->read->nodes($pair, 'annotation') ?? [];
-            $c->last = 0;
+            $first = $this->read->kind($base[0] ?? null);
+            $c->last = $k === 0 && $first !== null && isset(self::PAIRED[$first->value]) ? $last : 0;
             if (
                 $k === 0 && $beforeType !== null && ($base[0] ?? null) !== null
                 && $beforeType === $this->read->kind($base[0])
