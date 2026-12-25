@@ -98,7 +98,7 @@ final class EntryReader
         if ($above?->kind === NodeType::DefinitionDescription) {
             return $this->readLazily($above, $entry);
         }
-        if ($above?->kind !== NodeType::DefinitionTerm) {
+        if ($above?->kind !== NodeType::DefinitionTerm && ($above?->kind !== NodeType::Comment || $above->string('form') !== 'line')) {
             return false;
         }
         $this->endList();
