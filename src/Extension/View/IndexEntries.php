@@ -62,7 +62,12 @@ final class IndexEntries
      */
     public function shown(): array
     {
-        return array_merge(...array_values(array_map(static fn (IndexEntry $entry): array => $entry->display, $this->entries)));
+        $shown = [];
+        foreach ($this->entries as $entry) {
+            array_push($shown, ...$entry->display);
+        }
+
+        return $shown;
     }
 
     private function byCodePoint(string $a, string $b): int
