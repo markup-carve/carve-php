@@ -68,4 +68,14 @@ final class ReferenceFragmentsTest extends TestCase
         $this->assertSame($expected, $result->source);
         $this->assertSame($paths, $reported);
     }
+
+    public function testPublishedHeadingIdIsTheOneThatFragmentsMatch(): void
+    {
+        $result = Carve::importDocument(
+            "# Hello\n\n[go][r] [in](#Hello)\n\n[r]: #hello\n",
+            ...Opts::import(['from' => 'gfm', 'preserveHeadingIds' => ['hello']]),
+        );
+
+        $this->assertSame("{#hello}\n= Hello\n\n[go][r] [in](#hello)\n\n[r]: #hello\n", $result->source);
+    }
 }

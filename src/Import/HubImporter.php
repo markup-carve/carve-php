@@ -320,11 +320,12 @@ final class HubImporter
             // Before the fixup, whose diagnostics hold paths into the finished tree.
             (new JoinedRuns())->separate($children);
         }
-        if ($format === ImportFormat::Gfm) {
-            $children = HeadingFragmentFixup::apply($children, $fixups);
-        }
+        // Before the fixup, which matches fragments with the ids the headings end up with.
         if ($headingIds !== null) {
             $children = PublishedHeadingIds::apply($children, $headingIds, $format);
+        }
+        if ($format === ImportFormat::Gfm) {
+            $children = HeadingFragmentFixup::apply($children, $fixups);
         }
         if ($format === ImportFormat::Djot && str_contains($input, '%%')) {
             (new NestedHeadingReferences($sink->djotAuthoredReferenceKeys))->apply($children);
