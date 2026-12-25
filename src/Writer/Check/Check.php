@@ -8,10 +8,13 @@ namespace MarkupCarve\Carve\Writer\Check;
  * One comparison of written blocks with their parse: what it asks the next write to change (carve-js `Check`,
  * write-check.ts). Sets of escapes are keyed by `spl_object_id` of the `Escape`, sets of nodes by that of the `Node`.
  *
+ * @phpstan-import-type MarkedWrite from \MarkupCarve\Carve\Writer\Check\MarkedTrace
  * @internal
  */
 final class Check
 {
+    private ?MarkedTrace $markedTrace = null;
+
     /**
      * Whether a nonempty set of escapes marks only backticks.
      *
@@ -328,6 +331,23 @@ final class Check
         }
 
         return $this->placedAt[spl_object_id($node)][$at] ?? null;
+    }
+
+    /**
+     * The trace of `$write`, kept for the next block of the same comparison.
+     *
+     * @phpstan-param MarkedWrite $write
+     *
+     * @param array{source: string, ...} $write
+     * @param string $source
+     */
+    public function markedTrace(array $write, string $source): MarkedTrace
+    {
+        if ($this->markedTrace?->isOf($write, $source) !== true) {
+            $this->markedTrace = new MarkedTrace($write, $source);
+        }
+
+        return $this->markedTrace;
     }
 
     /**

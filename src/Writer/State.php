@@ -217,6 +217,11 @@ final class State
     public ?string $prewritten = null;
 
     /**
+     * Path of the term that opens the description list written last: its attribute line stands above the list (C2-W-117).
+     */
+    public ?string $openingTerm = null;
+
+    /**
      * The first line of each block written, with its path and type, in order.
      *
      * @var array<array{0: int, 1: string, 2: string}>
