@@ -46,9 +46,8 @@ final class ClaimMoves
 
     public function copied(Node $original, Node $copy): void
     {
-        $copies = $this->copies[$original] ?? [];
-        $copies[] = $copy;
-        $this->copies[$original] = $copies;
+        $this->copies[$original] ??= [];
+        $this->copies[$original][] = $copy;
     }
 
     public function empty(): bool

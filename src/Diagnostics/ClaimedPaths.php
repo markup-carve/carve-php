@@ -108,7 +108,8 @@ final class ClaimedPaths
                 continue;
             }
             foreach ($this->moves->chain($node) as $standIn) {
-                $wanted[$standIn] = [...$wanted[$standIn] ?? [], $entry];
+                $wanted[$standIn] ??= [];
+                $wanted[$standIn][] = $entry;
             }
         }
         $tree = $this->moves->tree;

@@ -645,9 +645,9 @@ trait DjotBlockDefinitions
         if (!$note instanceof Footnote) {
             return;
         }
-        $placed = $this->notes[$parent] ?? [];
-        $placed[] = [$before, $note, $sourceLine];
-        $this->notes[$parent] = $placed;
+        // Appended in place: a copy per note is quadratic.
+        $this->notes[$parent] ??= [];
+        $this->notes[$parent][] = [$before, $note, $sourceLine];
         $owner = $this->noteStack[count($this->noteStack) - 2] ?? null;
         $top = $this->topBlockIndex($parent);
         if ($sourceLine >= 0 && $owner !== null) {

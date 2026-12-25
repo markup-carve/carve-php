@@ -115,9 +115,9 @@ final class DjotInlineParser extends InlineParser
 
     public function reserveId(Node $container, string $id): void
     {
-        $ids = $this->attributeIds[$container] ?? [];
-        $ids[] = $id;
-        $this->attributeIds[$container] = $ids;
+        // Appended in place: a copy per id is quadratic.
+        $this->attributeIds[$container] ??= [];
+        $this->attributeIds[$container][] = $id;
     }
 
     public function moveAttributeIds(Node $from, Node $to): void
