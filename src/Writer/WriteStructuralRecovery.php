@@ -300,9 +300,16 @@ trait WriteStructuralRecovery
             }
         }
 
-        return $this->splitTexts || $this->unhosted || $this->mayOmit || $spliced
+        $written = $this->splitTexts || $this->unhosted || $this->mayOmit || $spliced
             ? $this->writeJoined($tree, $layout, $options, $readsSupplied, $spliced)
             : $this->writeSpliced($tree, $layout, $options, $readsSupplied);
+        $sourceless = (new RefusedLineSources($this->nodeRead, $written))->without($tree);
+        if ($sourceless === null) {
+            return $written;
+        }
+        $this->mayOmit = true;
+
+        return $this->writeOmitting($sourceless, $layout, $options, $readsSupplied, $spliced);
     }
 
     /**

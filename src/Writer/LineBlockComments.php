@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * C2-W-059, C2-B-135: in a line of a line block `%%` is text, so a line comment has no spelling there and leaves the tree
@@ -86,26 +87,69 @@ final class LineBlockComments
      * @param array<DecodedValue> $nodes
      * @param string $path
      * @param bool $lazy Whether the comments at the end of the list stay as lazy lines.
+     *
+     * @return bool Whether such a comment stays.
      */
-    private function inlines(array $nodes, string $path, bool $lazy): void
+    private function inlines(array $nodes, string $path, bool $lazy): bool
     {
         $end = $lazy ? $this->contentEnd($nodes) : count($nodes);
+        $stays = false;
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
             if (self::isLineComment($node)) {
+                $stays = $stays || $at >= $end;
                 if ($at < $end) {
                     $this->found[$below] = $this->loss($below);
                 }
-            } elseif ($at > $end && $this->hasComment($nodes, $end, $at)) {
+            } elseif ($stays && $this->isBlank($node)) {
                 $this->found[$below] = null;
             } elseif ($node instanceof Node) {
-                // C2-A-175: such a node is written as its content alone, so a comment at its end ends the line.
-                $isLast = $lazy && $at === $end - 1 && ($node instanceof SmallCaps || $node instanceof InlineExtension);
+                $isLast = $lazy && $at >= $end - 1 && $this->isUnmarked($node);
                 foreach ($this->writtenLists($node) as $field => $inner) {
-                    $this->inlines($inner, $below . '/' . $field, $isLast);
+                    $stays = $this->inlines($inner, $below . '/' . $field, $isLast) || $stays;
                 }
             }
         }
+
+        return $stays;
+    }
+
+    /**
+     * C2-A-175: whether `$node` is written as its content alone, so a comment at its end ends the line.
+     */
+    private function isUnmarked(Node $node): bool
+    {
+        return $node instanceof SmallCaps || ($node instanceof InlineExtension && !$this->read->spellsExtension($node));
+    }
+
+    /**
+     * Whether nothing is left to write of `$node` without its comments: a mark without content (C2-W-116), or an unmarked
+     * node of such.
+     */
+    private function isNothing(mixed $node): bool
+    {
+        if (self::isLineComment($node) || $node instanceof Text) {
+            return !$node instanceof Text || ($node->value === '' && $this->isBlank($node));
+        }
+        if (!$node instanceof Node) {
+            return false;
+        }
+        $isUnmarked = $this->isUnmarked($node);
+        $isLeft = fn (mixed $child): bool => $isUnmarked ? !$this->isNothing($child) : !self::isLineComment($child);
+        foreach ($this->writtenLists($node) as $nodes) {
+            if (array_filter($nodes, $isLeft) !== []) {
+                return false;
+            }
+        }
+
+        return $isUnmarked || $this->isBareMark($node);
+    }
+
+    private function isBareMark(Node $node): bool
+    {
+        $kind = $node->type()->value;
+
+        return (isset(Marks::BARE[$kind]) || isset(Marks::BRACED_ONLY[$kind])) && BraceBlock::of($node) === '';
     }
 
     /**
@@ -149,14 +193,14 @@ final class LineBlockComments
     }
 
     /**
-     * Where the comments and blanks that end `$nodes` start.
+     * Where the comments, the blanks and the nodes without a source that end `$nodes` start.
      *
      * @param array<DecodedValue> $nodes
      */
     private function contentEnd(array $nodes): int
     {
         $end = count($nodes);
-        while ($end > 0 && (self::isLineComment($nodes[$end - 1]) || $this->isBlank($nodes[$end - 1]))) {
+        while ($end > 0 && ($this->isBlank($nodes[$end - 1]) || $this->isNothing($nodes[$end - 1]))) {
             $end--;
         }
 
@@ -170,16 +214,6 @@ final class LineBlockComments
     {
         return $node instanceof Text && trim($node->value, " \t") === ''
             && !$this->read->hasAny($node, [...UnhostedFields::TEXT_FIELDS, 'data', 'metadata']);
-    }
-
-    /**
-     * @param array<DecodedValue> $nodes
-     * @param int $from
-     * @param int $to
-     */
-    private function hasComment(array $nodes, int $from, int $to): bool
-    {
-        return array_filter(array_slice($nodes, $from, $to - $from), self::isLineComment(...)) !== [];
     }
 
     private function loss(string $path): Diagnostic

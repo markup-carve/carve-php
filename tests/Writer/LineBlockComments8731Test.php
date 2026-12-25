@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Emphasis;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\LineBlock;
 use MarkupCarve\Carve\Ast\Node\Link;
@@ -27,6 +28,7 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -244,5 +246,67 @@ final class LineBlockComments8731Test extends TestCase
             "> ::: |\n> `c c` \\\n%% y\n> :::\n",
             ['s 1'],
         ];
+
+        yield 'a comment before an empty strong' => [
+            'quote',
+            [$text('a'), $comment('x'), new Strong([])],
+            "> ::: |\n> a\n%% x\n> :::\n",
+            ['s 2'],
+        ];
+
+        yield 'a comment before small caps that hold another one' => [
+            'quote',
+            [$text('a'), $comment('x'), new SmallCaps([$comment('y')])],
+            "> ::: |\n> a\n%% x\n%% y\n> :::\n",
+            ['s 2'],
+        ];
+
+        yield 'a blank and an emptied node in small caps' => [
+            'quote',
+            [new SmallCaps([$text('a '), new SmallCaps([$comment('x')])])],
+            "> ::: |\n> a\n%% x\n> :::\n",
+            ['s 0', 'f 0/children/0/value', 's 0/children/1'],
+        ];
+
+        yield 'a comment in an extension with brackets' => [
+            'quote',
+            [new InlineExtension([$text('a'), $comment('x')], 'kbd')],
+            "> ::: |\n> :kbd[a]\n> :::\n",
+            ['s 0/children/1'],
+        ];
+    }
+
+    public function testLeavesTheCommentOutOfTheFallbackOfARefusedSource(): void
+    {
+        $line = [
+
+            'type' => 'line',
+            'children' => [
+                ['type' => 'text', 'value' => 'p'],
+                ['type' => 'comment', 'form' => 'line', 'value' => 'x'],
+                ['type' => 'text', 'value' => 'q'],
+            ],
+        ];
+        $written = Writer::writeWithDiagnostics([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'extensions' => [['name' => 'carve.div', 'version' => '1', 'required' => false, 'slots' => []]],
+            'children' => [
+                [
+                    'type' => 'block_extension',
+                    'name' => 'carve.div',
+                    'version' => '1',
+                    'children' => [],
+                    'source' => ['form' => 'div', 'name' => 'div', 'body' => "x  \n"],
+                    'fallback' => [['type' => 'line_block', 'children' => [$line]]],
+                ],
+            ],
+        ]);
+
+        self::assertSame("::: |\npq\n:::\n", $written->source);
+        self::assertSame(
+            ['/children/0', '/children/0/fallback/0/children/0/children/1'],
+            array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $written->diagnostics),
+        );
     }
 }
