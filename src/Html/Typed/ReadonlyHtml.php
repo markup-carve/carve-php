@@ -195,12 +195,19 @@ final class ReadonlyHtml
             return null;
         }
         try {
-            $resolution = (new TypedViewResolver($opts))->resolve($view);
+            $resolution = (new TypedViewResolver($opts, copyFiles: $copies->files))->resolve($view);
         } catch (UnsupportedNode) {
             return null;
         }
         $renderer = new TypedHtmlRenderer($opts, $transformsRun);
-        $out = $renderer->renderLogged($view, false, $reports, snippets: false, resolution: $resolution, copyCarriers: $copies->carriers);
+        $out = $renderer->renderLogged(
+            $view,
+            TypedSources::origin($doc)->includes ?? true,
+            $reports,
+            snippets: false,
+            resolution: $resolution,
+            copyCarriers: $copies->carriers,
+        );
         $renderer->release();
         if ($out === null) {
             return null;
