@@ -267,7 +267,6 @@ final class AttributeQuotes8757Test extends TestCase
     {
         yield 'an attribute' => ['[x]{k="a b"}'];
         yield 'a code span' => ['`{k="a"}`'];
-        yield 'a shape in a block without a loss' => ['a {k=\\"{"}^[%%[^][] b'];
     }
 
     /**
@@ -286,22 +285,82 @@ final class AttributeQuotes8757Test extends TestCase
     }
 
     /**
-     * The lint of a lossy shape passes its own group, so further paragraphs add only the passes of the write itself.
+     * @return iterable<string, array{string, int, array<string, string>, int}> The document, the index of the lossy quote in
+     *   the first block, the quote and the passes the write itself makes for each paragraph.
      */
-    public function testTheLintOfALossyShapePassesOnlyItsGroup(): void
+    public static function lossesBesideAShape(): iterable
+    {
+        $left = self::quote('left_double_quote', "\u{201C}");
+
+        yield 'in the same block' => ["=== \\[]{.c k=\\'{.k}{'}^[%%[^][]\"\n\n", 4, $left, 2];
+
+        $right = self::quote('right_double_quote', "\u{201D}");
+
+        yield 'in another block' => ["\"a\" b\n\na {k=\\\"{\"}^[%%[^][] b\n\n", 0, $right, 0];
+    }
+
+    /**
+     * The lint of a lossy write passes only the groups whose text opens a quoted value.
+     *
+     * @param string $source
+     * @param int $at
+     * @param array<string, string> $quote
+     * @param int $each
+     */
+    #[DataProvider('lossesBesideAShape')]
+    public function testTheLintOfAShapePassesOnlyItsGroup(string $source, int $at, array $quote, int $each): void
     {
         $passes = [];
         foreach ([10, 20] as $count) {
-            $tree = self::encoded(Carve::parse("=== \\[]{.c k=\\'{.k}{'}^[%%[^][]\"\n\n" . self::codeParagraphs($count)));
-            $tree['children'][0]['children'][4] = self::quote('left_double_quote', "\u{201C}");
+            $tree = self::encoded(Carve::parse($source . self::codeParagraphs($count)));
+            $tree['children'][0]['children'][$at] = $quote;
             $session = new WriteSession();
             $written = $session->writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
 
-            self::assertStringStartsWith("=== \\[]{.c k=\\'{.k}{'}^[%%[^][]\"\n", $written->source);
+            self::assertStringStartsWith($source, $written->source);
             $passes[] = $session->groupPassesRun;
         }
 
-        self::assertSame(20, $passes[1] - $passes[0]);
+        self::assertSame(10 * $each, $passes[1] - $passes[0]);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, array<string, mixed>, string}>
+     */
+    public static function valuesBesideALossyBlock(): iterable
+    {
+        $code = ['type' => 'code', 'value' => '"'];
+        $raised = ['type' => 'superscript', 'children' => [['type' => 'text', 'value' => '][]{k="{"}[^']]];
+
+        yield 'a block with a loss' => [
+            ['type' => 'paragraph', 'children' => [$code, $code]],
+            ['type' => 'span', 'attrs' => ['id' => 'i'], 'children' => [$raised]],
+            "`\"\"`\n\n[{^\\][]\\{k=\\\"{\\\"}\\[^^}]{#i}\n",
+        ];
+
+        yield 'a block without a spelling' => [
+            ['type' => 'definition_list', 'children' => []],
+            ['type' => 'emphasis', 'children' => [['type' => 'text', 'value' => '}  ^}`{k="{"}^}{k="a{="(u)']]],
+            "/}  ^}`{k=\\\"{\\\"}^}{k=\\\"a{=\\\"(u)/\n",
+        ];
+    }
+
+    /**
+     * A block without a loss takes the repair of its value too, so the next format changes nothing.
+     *
+     * @param array<string, mixed> $lossy
+     * @param array<string, mixed> $value
+     * @param string $source
+     */
+    #[DataProvider('valuesBesideALossyBlock')]
+    public function testALossInAnotherBlockKeepsTheRepairOfAValue(array $lossy, array $value, string $source): void
+    {
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$lossy, ['type' => 'paragraph', 'children' => [$value]]]];
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
+
+        self::assertCount(1, $written->diagnostics);
+        self::assertSame($source, $written->source);
+        self::assertSame($source, Carve::format($source));
     }
 
     private static function codeParagraphs(int $count): string

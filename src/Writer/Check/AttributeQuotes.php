@@ -20,6 +20,11 @@ final class AttributeQuotes
     private const QUOTES = '"\'';
 
     /**
+     * @var string
+     */
+    private const OPEN_VALUE = '/\{[^{}\n]*=["\']/';
+
+    /**
      * The text that opens each of those shapes and the text before its smart quote, by id, in every inline slot below
      * `$nodes`.
      *
@@ -38,6 +43,29 @@ final class AttributeQuotes
         }
 
         return $texts;
+    }
+
+    /**
+     * Whether a text below `$nodes` opens a quoted value, with a quote of its own or the smart quote behind it.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     */
+    public function opensIn(array $nodes): bool
+    {
+        while (($node = array_pop($nodes)) !== null) {
+            foreach ($node->slotLists() as $children) {
+                foreach ($children as $at => $child) {
+                    $next = $children[$at + 1] ?? null;
+                    $sign = $next?->kind === NodeType::SmartPunctuation ? (string)$next->string('source') : '';
+                    if ($child->kind === NodeType::Text && preg_match(self::OPEN_VALUE, $child->value . $sign) === 1) {
+                        return true;
+                    }
+                }
+                array_push($nodes, ...$children);
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -60,7 +60,7 @@ trait WriteLintRound
     {
         // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
         $lint = new TextLintEscapes(($options['alignTables'] ?? false) === true);
-        $quotes = $this->lossyQuoteBlocks($tree, $written);
+        $quotes = $this->quoteBlocks($tree, $written);
         if ($quotes === [] && !$lint->possible($written->source)) {
             return $written;
         }
@@ -97,34 +97,52 @@ trait WriteLintRound
     }
 
     /**
-     * The top-level blocks that report a loss and hold a quoted attribute shape. Such a block keeps its local form, and
-     * its read-back takes the repair of the shape.
+     * The top-level blocks of a lossy write whose text opens a quoted value. The write can keep the local form of such a
+     * block, and the read-back takes the repair of the value.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      *
      * @return array<int, true>
      */
-    private function lossyQuoteBlocks(Node $tree, WriteResult $written): array
+    private function quoteBlocks(Node $tree, WriteResult $written): array
     {
         if ($written->diagnostics === [] || preg_match(self::QUOTED_VALUE, $written->source) !== 1) {
             return [];
         }
-        $lossy = [];
-        foreach ($written->diagnostics as $loss) {
-            if (preg_match('%\A/children/(\d+)%', $loss->path ?? '', $block) === 1) {
-                $lossy[(int)$block[1]] = true;
+        $quotes = new AttributeQuotes();
+        $opening = [];
+        foreach ($this->maybeQuoted($this->nodeRead->childList($tree), $written->source) as $index => $block) {
+            if ($quotes->opensIn([$this->passesMirror($block)])) {
+                $opening[$index] = true;
             }
         }
-        $quotes = new AttributeQuotes();
 
-        return array_map(
-            static fn (): bool => true,
-            array_filter(
-                array_intersect_key($this->nodeRead->childList($tree), $lossy),
-                fn (Node $block): bool => $quotes->texts([$this->passesMirror($block)]) !== [],
-            ),
-        );
+        return $opening;
+    }
+
+    /**
+     * The blocks of the groups whose source shows a quoted value; all where the groups of the source are not known.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
+     * @param string $source
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>
+     */
+    private function maybeQuoted(array $blocks, string $source): array
+    {
+        [$local, $groups] = $this->localRanges ?? [null, null];
+        if ($local !== $source || $groups === null) {
+            return $blocks;
+        }
+        $shown = [];
+        foreach ($groups as [$first, $last, $start, $end]) {
+            if (preg_match(self::QUOTED_VALUE, substr($source, $start, $end - $start)) === 1) {
+                $shown += array_fill($first, $last - $first + 1, true);
+            }
+        }
+
+        return array_intersect_key($blocks, $shown);
     }
 
     /**
