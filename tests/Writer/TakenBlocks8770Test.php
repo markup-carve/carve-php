@@ -6,10 +6,16 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\FigureGroup;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Line;
+use MarkupCarve\Carve\Ast\Node\LineBlock;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\ThematicBreak;
@@ -116,6 +122,49 @@ final class TakenBlocks8770Test extends TestCase
         $losses = $this->losses($tree);
         self::assertContains('structure-unspellable /children/1/children/0', $losses);
         self::assertContains('structure-unspellable /children/2', $losses);
+    }
+
+    public function testLineOfALineBlockThatIsTakenIn(): void
+    {
+        $lines = new LineBlock([new Line([new Code("a\n\nb")]), new Line([new Text('second')])]);
+        self::assertSame([
+            'structure-unspellable /children/0/children/0',
+            'structure-unspellable /children/1/children/0/children/0',
+            'structure-unspellable /children/1/children/1',
+        ], $this->losses(new Document([$this->code(self::FENCE), $lines])));
+    }
+
+    public function testFieldsAndLineFeedsThatALostBlockLosesByItself(): void
+    {
+        $lost = ['structure-unspellable /children/0/children/0', 'structure-unspellable /children/1'];
+        $heading = new Heading([new Text('h')], 7);
+        self::assertSame(
+            [...$lost, 'field-unspellable /children/1/level'],
+            $this->losses(new Document([$this->code(self::FENCE), $heading])),
+        );
+        $quote = new BlockQuote([$this->text('q')], caption: new Caption([$this->text("x\ny")]));
+        self::assertSame(
+            [...$lost, 'field-unspellable /children/1/caption/children/0/children/0/value'],
+            $this->losses(new Document([$this->code(self::FENCE), $quote])),
+        );
+    }
+
+    public function testBlocksBesideOneThatGivesNoBlockOrTwo(): void
+    {
+        $breaks = new Paragraph([new SoftBreak(), new SoftBreak()]);
+        $tree = new Document([$this->text(''), $this->text('same'), $this->code(), $breaks]);
+        self::assertNotContains('structure-unspellable /children/1', $this->losses($tree));
+        $tree = new Document([$breaks, new BlockQuote([$this->code(self::FENCE), $this->text('hi')])]);
+        self::assertContains('structure-unspellable /children/1/children/1', $this->losses($tree));
+    }
+
+    public function testSpanInAShortCaptionCountsNoLine(): void
+    {
+        $figure = new FigureGroup([$this->text('f')], caption: new Caption([$this->text('c')], short: [new Code("a\n\nb")]));
+        $tree = new Document([$figure, $this->code("c\n\nd"), $this->text("a\0b")]);
+        $losses = $this->losses($tree);
+        self::assertContains('field-unspellable /children/2/children/0/value', $losses);
+        self::assertNotContains('structure-unspellable /children/2', $losses);
     }
 
     public function testDecodedArrayHasTheReportOfItsDocument(): void

@@ -7,12 +7,12 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
-use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\LiteralInline;
 use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
@@ -36,6 +36,13 @@ use MarkupCarve\Carve\Diagnostics\Severity;
  */
 final class IndependentLosses
 {
+    /**
+     * The slots with no place in the source.
+     *
+     * @var array<string, true>
+     */
+    private const UNWRITTEN = ['longDescription' => true, 'metadata' => true, 'short' => true];
+
     /**
      * The verbatim spans over a blank line by path.
      *
@@ -126,8 +133,9 @@ final class IndependentLosses
     }
 
     /**
-     * `$entries` with the highest nodes that a span takes in. Below such a node only the texts with a line feed are named
-     * too. A block that reads back has the losses it has in `$control`, and a node above a span is not lost for the span.
+     * `$entries` with the highest nodes that a span takes in. Below such a node the texts with a line feed and the fields
+     * that `$control` loses are named too. A block that reads back has the losses it has in `$control`, and a node above
+     * a span is not lost for the span.
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param \MarkupCarve\Carve\Writer\WriteResult $control
@@ -156,16 +164,19 @@ final class IndependentLosses
         foreach ($blocks->taken() as $path => $node) {
             $added[] = [$this->lostNode($path, $node), ...$this->lineFeedLosses($node, $path)];
         }
+        // A field that a lost node cannot spell is lost for a reason of its own.
+        $added[] = array_filter($control->diagnostics, static fn (Diagnostic $entry): bool => $entry->code->value === 'field-unspellable'
+            && !str_ends_with((string)$entry->path, '/value') && $blocks->isTaken((string)$entry->path));
 
         return $this->uncovered($kept, array_merge(...$added), true);
     }
 
     /**
-     * Whether the node at `$path` stands in a title or a table cell, whose source is one line.
+     * Whether the source of the node at `$path` has no line of its own: in a title, a table cell or an unwritten caption.
      */
     private function isOnOneLine(Document $tree, string $path): bool
     {
-        if (str_contains($path, '/title/')) {
+        if (str_contains($path, '/title/') || str_contains($path, '/short/')) {
             return true;
         }
         for ($at = $path; $at !== ''; $at = substr($at, 0, (int)strrpos($at, '/'))) {
@@ -188,8 +199,15 @@ final class IndependentLosses
             return str_contains($node->value, "\n") ? [$this->lostText($path)] : [];
         }
         $losses = [];
-        foreach ($this->read->childList($node) as $at => $child) {
-            $losses[] = $this->lineFeedLosses($child, $path . '/children/' . $at);
+        foreach (array_diff_key($this->read->fieldValues($node), self::UNWRITTEN) as $field => $value) {
+            if ($node instanceof CitationGroup || ($node instanceof IncludeNode && $field !== 'caption')) {
+                continue;
+            }
+            foreach ($value instanceof Node ? ['' => $value] : $value as $at => $child) {
+                if ($child instanceof Node) {
+                    $losses[] = $this->lineFeedLosses($child, $path . '/' . $field . ($at === '' ? '' : '/' . $at));
+                }
+            }
         }
 
         return array_merge(...$losses);
@@ -216,8 +234,8 @@ final class IndependentLosses
 
             return $this->read->withValue($node, 'x');
         }
-        // These write their source, and a line of a line block has rules of its own (C2-A-069).
-        if ($node instanceof BlockExtension || $node instanceof InlineExtension || $node instanceof IncludeNode || $node instanceof Line) {
+        // These write their source.
+        if ($node instanceof BlockExtension || $node instanceof InlineExtension || $node instanceof IncludeNode) {
             return null;
         }
         $changes = [];

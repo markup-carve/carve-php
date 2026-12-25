@@ -6,7 +6,11 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -193,17 +197,126 @@ final class TakenBlocks
      */
     private function parts(array $children, ?Node $read, string $path): array
     {
-        $standing = array_filter(array_keys($children), fn (int $at): bool => !isset($this->lost[$path . '/children/' . $at]));
-        $parts = $read === null ? [] : $this->childBlocks($read);
-        if (count($standing) !== count($parts)) {
-            return [];
-        }
-
-        return array_filter(
-            array_combine($standing, $parts),
-            static fn (Node $part, int $at): bool => $part::class === $children[$at]::class,
+        $standing = array_filter(
+            $children,
+            fn (Node $child, int $at): bool => !isset($this->lost[$path . '/children/' . $at]) && !$this->isEmpty($child),
             ARRAY_FILTER_USE_BOTH,
         );
+        $parts = $read === null ? [] : array_values($this->childBlocks($read));
+        $places = $this->places(array_values($standing), $parts);
+        $steps = array_keys($standing);
+        $found = [];
+        foreach ($places as $at => $place) {
+            $found[$steps[$at]] = $parts[$place];
+        }
+
+        return $found;
+    }
+
+    /**
+     * The place in `$parts` of what each of `$nodes` reads back as. Where a node gives no part or more than one, equal
+     * blocks at both ends are paired, and between them the nodes whose order leaves one choice.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $parts
+     *
+     * @return array<int, int>
+     */
+    private function places(array $nodes, array $parts): array
+    {
+        $count = count($nodes);
+        $all = count($parts);
+        if ($count === $all) {
+            return array_filter(array_keys($nodes), static fn (int $at): bool => $nodes[$at]::class === $parts[$at]::class);
+        }
+        $places = [];
+        $shorter = min($count, $all);
+        $start = 0;
+        while ($start < $shorter && $this->isSameLeaf($nodes[$start], $parts[$start])) {
+            $places[$start] = $start;
+            $start++;
+        }
+        $end = 0;
+        while ($end < $shorter - $start && $this->isSameLeaf($nodes[$count - 1 - $end], $parts[$all - 1 - $end])) {
+            $end++;
+            $places[$count - $end] = $all - $end;
+        }
+        $left = array_slice($nodes, $start, $count - $start - $end);
+        $read = array_slice($parts, $start, $all - $start - $end);
+        $between = $this->onlyPlaces(...(count($left) < count($read) ? [$left, $read] : [$read, $left]));
+        foreach (count($left) < count($read) ? $between : array_flip($between) as $at => $place) {
+            $places[$start + $at] = $start + $place;
+        }
+
+        return $places;
+    }
+
+    /**
+     * The place in `$many` of each of `$few` whose type and order leave one choice.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $few
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $many
+     *
+     * @return array<int, int>
+     */
+    private function onlyPlaces(array $few, array $many): array
+    {
+        $end = count($many) - 1;
+        $last = array_reverse($this->firstPlaces(array_reverse($few), array_reverse($many)));
+
+        return array_filter(
+            $this->firstPlaces($few, $many),
+            static fn (int $place, int $at): bool => $place === $end - ($last[$at] ?? -1),
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+
+    /**
+     * The places in `$many` where the types of `$few` stand in order, each the first that fits, or none.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $few
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $many
+     *
+     * @return array<int, int>
+     */
+    private function firstPlaces(array $few, array $many): array
+    {
+        $places = [];
+        $from = 0;
+        foreach ($few as $node) {
+            while (isset($many[$from]) && $many[$from]::class !== $node::class) {
+                $from++;
+            }
+            if (!isset($many[$from])) {
+                return [];
+            }
+            $places[] = $from++;
+        }
+
+        return $places;
+    }
+
+    private function isSameLeaf(Node $node, Node $part): bool
+    {
+        return $node::class === $part::class && $this->childBlocks($node) === []
+            && $this->prints->printNode($node) === $this->prints->printNode($part);
+    }
+
+    /**
+     * Whether `$node` has no content, so that no source holds it.
+     */
+    private function isEmpty(Node $node): bool
+    {
+        if (!$node instanceof Paragraph && !$node instanceof Heading) {
+            return false;
+        }
+        foreach ($node->children as $child) {
+            if (!$child instanceof SoftBreak && !($child instanceof Text && $child->value === '')) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function visitBlock(Node $node, ?Node $read, string $path): bool
