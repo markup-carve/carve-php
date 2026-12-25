@@ -168,7 +168,7 @@ trait ContainerHtml
         $children = [];
         foreach ($node->children ?? [] as $child) {
             // The fallback of an extension panel is reported at the group.
-            $this->log->currentNode = $child->type === 'block_extension' ? $node : $child;
+            $this->log->currentNode = ClaimedFence::captioned($child) === null ? $child : $node;
             $html = match ($child->type) {
                 'paragraph', 'code_block', 'block_quote' => self::hasFigureCaption($child) && $this->allowed($child, $depth + 1)
                     ? $this->captionedBlock($child, $depth + 1, true)
