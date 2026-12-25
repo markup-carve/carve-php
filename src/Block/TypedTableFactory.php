@@ -27,6 +27,7 @@ use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Inline\InlineSyntax;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Utf8;
+use WeakMap;
 use function array_slice;
 use function count;
 use function strlen;
@@ -39,9 +40,11 @@ use function strlen;
 final class TypedTableFactory
 {
     /**
-     * @var array<int, array{0: int, 1: int}>
+     * A header row replaces its first copy, which is freed then.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\TableRow, array{0: int, 1: int}>
      */
-    private array $joinedRowRanges = [];
+    private WeakMap $joinedRowRanges;
 
     public function __construct(
         private ?TypedPositions $positions,
@@ -53,7 +56,7 @@ final class TypedTableFactory
 
     public function create(Frame $frame): Table
     {
-        $this->joinedRowRanges = [];
+        $this->joinedRowRanges = new WeakMap();
         $this->checkTable($frame);
         $headCount = TableBuilder::count($frame->attrs, 'header-rows');
         $footCount = TableBuilder::count($frame->attrs, 'footer-rows');
@@ -395,8 +398,8 @@ final class TypedTableFactory
             $this->findings?->replaced($row, $closed);
         }
         $this->layout?->replaced($row, $closed);
-        if (isset($this->joinedRowRanges[spl_object_id($row)])) {
-            $this->joinedRowRanges[spl_object_id($closed)] = $this->joinedRowRanges[spl_object_id($row)];
+        if (isset($this->joinedRowRanges[$row])) {
+            $this->joinedRowRanges[$closed] = $this->joinedRowRanges[$row];
         }
 
         return $closed;
@@ -477,7 +480,7 @@ final class TypedTableFactory
             $item->attrs?->lang,
         );
         if ($item->cont !== []) {
-            $this->joinedRowRanges[spl_object_id($row)] = [$item->start, max($item->end, $item->continuationEnd)];
+            $this->joinedRowRanges[$row] = [$item->start, max($item->end, $item->continuationEnd)];
             // C2-L-013, C2-L-019: the range from the row to its last continuation row.
             $this->layout?->addUnplaced($row, [
                 'continuationLines' => count($item->cont),
@@ -673,6 +676,6 @@ final class TypedTableFactory
             return [$this->positions->local($node->pos->startOffset), $this->positions->local($node->pos->endOffset)];
         }
 
-        return $this->joinedRowRanges[spl_object_id($node)] ?? null;
+        return $this->joinedRowRanges[$node] ?? null;
     }
 }

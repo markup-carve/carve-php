@@ -24,7 +24,7 @@ use MarkupCarve\Carve\Node;
 final class TypedTableGrid
 {
     /**
-     * The readonly node of each shadow node, by object id.
+     * The readonly node of each shadow node, by object id; a grid entry holds the shadow nodes it is read with.
      *
      * @var array<int, \MarkupCarve\Carve\Ast\Node>
      */
