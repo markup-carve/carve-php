@@ -612,8 +612,10 @@ final class MarkdownSyntax
     {
         $lines = explode("\n", $text);
         $out = [];
+        $first = true;
         foreach ($lines as $at => $line) {
-            $written = self::protectLine($line, $at === 0);
+            $written = self::protectLine($line, $first);
+            $first = $first && $written === '';
             if (str_starts_with($written, '|') && isset($lines[$at + 1]) && self::isDelimiterRow($lines[$at + 1], $line)) {
                 $written = '\\' . $written;
             }
@@ -644,7 +646,7 @@ final class MarkdownSyntax
         $last = count($lines) - 1;
         $out = [];
         foreach ($lines as $at => $line) {
-            if ($line !== '' || $at === 0 || $at === $last) {
+            if ($line !== '' || $at === $last) {
                 $out[] = $line;
             }
         }

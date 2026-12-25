@@ -185,7 +185,7 @@ final class TypedMarkdownFlattened
             $text = rtrim($text, " \t\n");
         }
 
-        return $text . "\n\n";
+        return $text === '' ? '' : $text . "\n\n";
     }
 
     /**
