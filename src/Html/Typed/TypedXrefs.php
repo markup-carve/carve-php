@@ -27,6 +27,7 @@ use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Strike;
 use MarkupCarve\Carve\Ast\Node\Strong;
@@ -149,6 +150,9 @@ final class TypedXrefs
     private function scan(array $nodes): void
     {
         foreach ($nodes as $node) {
+            if ($node instanceof SnippetDefinition) {
+                continue;
+            }
             [$attrs, $children] = $this->childrenOf($node);
             if ($node instanceof Heading) {
                 $id = $attrs->id ?? $this->resolution->headingId($node);
