@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Extension\NodeRenderer;
+use MarkupCarve\Carve\Resolve\WalkView;
 use WeakMap;
 
 /**
@@ -71,7 +72,8 @@ final class TypedExtensionView
         }
         $out = $node->children;
         $items = $node->slots->items ?? [];
-        foreach ($this->declaredSlots[$node->name] ?? array_keys($items) as $name) {
+        $order = $this->declaredSlots[$node->name] ?? array_keys($items);
+        foreach (WalkView::numberingOrder($order, $node->name, $node->version) as $name) {
             $list = $items[$name] ?? [];
             foreach ($list as $kid) {
                 $this->slotKids[$kid] = true;
