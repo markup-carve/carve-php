@@ -297,7 +297,7 @@ trait WriteStructuralRecovery
             if ($kept !== null) {
                 $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
                 $written = $fallbacks->restored($this->writeOmitting($kept, $moved, $options, $readsSupplied, $spliced));
-                $written = $omitted->withSlotLosses($tree, $written);
+                $written = $omitted->withSlotLosses($tree, (new LineBlockLosses($this->nodeRead, $written))->withoutKept($tree));
 
                 return $this->withLazyComments($tree, $comments, $written, $layout, $options, $readsSupplied);
             }

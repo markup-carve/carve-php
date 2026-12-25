@@ -188,13 +188,15 @@ trait InlineRules3
         return match (Kinds::of($nodes[$at + 1] ?? null)) {
             NodeType::SmallCaps => $after === 10 ? $this->beforeInnerBreak($nodes[$at], $c) : $after,
             NodeType::NonBreakingSpace => $this->beforeNoBreakSpace($nodes, $at + 1, $c, $after, $next),
-            NodeType::Text => ($after === 32 || $after === 9) && !$c->inCell ? $this->beforeBlanks($nodes, $at, $c, $after, $next) : $after,
+            NodeType::Text => !$c->inCell && in_array($after, [32, 9, 13], true)
+                ? $this->beforeBlanks($nodes, $at, $c, $after, $next) : $after,
             default => $after,
         };
     }
 
     /**
-     * C2-W-151: the texts of blanks behind a text go where they end the line, so the blanks that end the text go too.
+     * C2-W-151: the texts of blanks behind a text go where they end the line, so the blanks that end the text go too. The
+     * line ending takes a CR there (C2-W-016).
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
@@ -208,7 +210,7 @@ trait InlineRules3
             return $after;
         }
         if ($this->blankRun === null || $at >= $this->blankRun[1] || $at < $this->blankRun[2] || $this->blankRun[0] !== $nodes) {
-            $this->blankRun = [$nodes, $this->behindBlanks($nodes, $at + 1), $at];
+            $this->blankRun = [$nodes, $this->behindBlanks($nodes, $at + 1, $c->inCell || $c->inSnippet), $at];
         }
         $beyond = $nodes[$this->blankRun[1]] ?? null;
         $end = $beyond === null ? $next : ($beyond instanceof SoftBreak ? 10 : $after);
@@ -219,13 +221,18 @@ trait InlineRules3
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
+     * @param bool $cr Whether no line ending takes a CR here: one is taken already, or it is data.
      */
-    private function behindBlanks(array $nodes, int $at): int
+    private function behindBlanks(array $nodes, int $at, bool $cr): int
     {
         while (
-            ($nodes[$at] ?? null) instanceof ReadonlyText && trim($this->read->value($nodes[$at]), " \t") === ''
-            && !$this->read->hasAny($nodes[$at], LineEndBlanks::KEEPING_FIELDS)
+            ($nodes[$at] ?? null) instanceof ReadonlyText && !$this->read->hasAny($nodes[$at], LineEndBlanks::KEEPING_FIELDS)
         ) {
+            $rest = trim($this->read->value($nodes[$at]), " \t");
+            if ($rest !== '' && ($cr || $rest !== "\r")) {
+                break;
+            }
+            $cr = $cr || $rest !== '';
             $at++;
         }
 

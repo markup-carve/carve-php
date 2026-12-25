@@ -303,6 +303,20 @@ final class Node
     }
 
     /**
+     * A copy with the children `$children`; its fields stay those of this node.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
+     */
+    public function withChildren(array $children): self
+    {
+        $node = clone $this;
+        $node->slots = self::packedSlots(['children' => $children] + $this->slotLists());
+        $node->print = null;
+
+        return $node;
+    }
+
+    /**
      * The view of the made-up written container `$node` around the views `$children`. It has no path, so its nodes keep
      * the paths and identities the writer state knows them by.
      *

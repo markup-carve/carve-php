@@ -235,6 +235,11 @@ final class Context
     public bool $openEnd = false;
 
     /**
+     * C2-B-236: a snippet value keeps the blanks before the CR at its end.
+     */
+    public bool $inSnippet = false;
+
+    /**
      * Whether line starts of this content are tested for block openers at all.
      */
     public bool $blockLines = true;

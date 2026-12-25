@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
@@ -464,6 +465,18 @@ final class AttrWriter
         }
 
         return false;
+    }
+
+    /**
+     * C2-H-116: reports the reserved names of a definition, whose attributes no element takes.
+     */
+    public function loseReservedNames(?Attributes $attrs): null
+    {
+        foreach ($attrs->keyValues ?? [] as [$key, $value]) {
+            $this->dropped(strtolower($key), $value);
+        }
+
+        return null;
     }
 
     /**

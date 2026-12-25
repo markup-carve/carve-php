@@ -52,6 +52,29 @@ trait PassesPendingNotes
     }
 
     /**
+     * C2-W-088: the group without an escape before its brackets and carets, also at the start of a pair. Kept where it
+     * reads back. It comes before the plain fallback, which would escape every mark of these texts.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $lead
+     */
+    private function keepBareCarets(array $group, bool $lead): bool
+    {
+        $leaves = $this->pendingNoteTexts($group, true);
+        if ($leaves === []) {
+            return false;
+        }
+        $carets = $this->w->caseEightLinks;
+        $kept = $this->keepsForm($group, $lead, function () use ($group, $leaves): void {
+            $this->w->caseEightLinks = $this->caretPairs($group);
+            $this->escapeAroundNotes($group, $leaves, '');
+        });
+        $this->w->caseEightLinks = $carets;
+
+        return $kept;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
@@ -89,6 +112,25 @@ trait PassesPendingNotes
             }
             $this->w->roundState()->addEscapes($this->bracketsAroundNote($free, $brackets));
         }
+    }
+
+    /**
+     * The links and spans below `$group` whose content starts with a caret, by id.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     *
+     * @return array<int, \MarkupCarve\Carve\Writer\Check\Node>
+     */
+    private function caretPairs(array $group): array
+    {
+        $pairs = [];
+        foreach (self::groupNodes($group) as $node) {
+            if (($node->kind === NodeType::Link || $node->kind === NodeType::Span) && Compare::leadingCaret($node)) {
+                $pairs[spl_object_id($node)] = $node;
+            }
+        }
+
+        return $pairs;
     }
 
     /**

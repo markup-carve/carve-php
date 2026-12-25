@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Lint\EntryOrder as SourceOrder;
+use MarkupCarve\Carve\Writer\Check\ReadForms;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -584,6 +585,7 @@ trait WriteLossAudit
 
             return;
         }
+        $below += (new ReadForms())->markedParagraphs($expected, $path, $lost);
         $this->unreadChildren($kept, $readChildren, $lost, $below, $w, $detectExtra);
     }
 

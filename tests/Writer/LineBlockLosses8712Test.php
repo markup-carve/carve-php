@@ -131,11 +131,11 @@ final class LineBlockLosses8712Test extends TestCase
             ['/0/0', '/1/0'],
         ];
 
-        yield 'a hard break that splits its line' => [[[$hard, $b]], "\\\nb", ['/0/1']];
+        yield 'a hard break that splits its line' => [[[$hard, $b]], "\\\nb", ['/0/0']];
         yield 'a hard break behind a blank that splits its line' => [
             [[new Text('a '), $hard, new Strong([$b]), $c]],
             "a \\\n{*b*}c",
-            ['/0/2'],
+            ['/0/1'],
         ];
 
         yield 'a hard break at the end of its line' => [[[new Text('a '), $hard], [$c]], "a \\\nc", []];

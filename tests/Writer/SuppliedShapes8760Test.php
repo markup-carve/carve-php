@@ -109,8 +109,8 @@ final class SuppliedShapes8760Test extends TestCase
 
         yield 'a heading of a break beside an empty pair' => [
             [new Heading([new SoftBreak()], 1), new Paragraph([$a, new Strong([$empty]), $b])],
-            "=\n\nab\n",
-            [$node . '/0/children/0', $node . '/1/children/1'],
+            "ab\n",
+            [$node . '/0', $node . '/1/children/1'],
         ];
 
         // C2-W-124: `""` reads back as a title without content.
