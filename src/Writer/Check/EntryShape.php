@@ -87,6 +87,27 @@ final class EntryShape
     }
 
     /**
+     * The line comments at the start of `$part`, which are blocks behind a blank line, and what stands behind them.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $part
+     *
+     * @return array{list<\MarkupCarve\Carve\Writer\Check\Node>, list<\MarkupCarve\Carve\Writer\Check\Node>}
+     */
+    public function leadingComments(array $part): array
+    {
+        $comments = [];
+        foreach ($part as $at => $node) {
+            if ($node->kind === NodeType::Comment && $node->string('form') === 'line') {
+                $comments[] = $node;
+            } elseif ($node->kind !== NodeType::SoftBreak && !($node->kind === NodeType::Text && $node->value === '')) {
+                return [$comments, array_slice($part, $at)];
+            }
+        }
+
+        return [$comments, []];
+    }
+
+    /**
      * The blocks that the writer writes of `$holder`: a paragraph without children and an empty heading are left out.
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>
