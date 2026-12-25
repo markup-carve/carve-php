@@ -103,7 +103,7 @@ trait WritePassesResult
         // C2-W-088: the authored source of the leaves that failed comes before that of any other block, but behind the
         // verbatim reference texts (C2-W-075).
         if (
-            $authored !== null && $this->slotsRecovered && $this->verbatimLayout === null && !$refused
+            $authored !== null && $this->tookOnlySlots() && $this->verbatimLayout === null && !$refused
             && $this->readsBack($authored, $this->trimmedPrint($tree, $layout, $options), $options)
         ) {
             return $authored;
@@ -116,5 +116,10 @@ trait WritePassesResult
 
         // carve-js `refuseRepair`: the group keeps the form of its last round and reports the loss.
         return $this->unrepaired($tree, new WriteResult($repaired, []), $options);
+    }
+
+    private function tookOnlySlots(): bool
+    {
+        return $this->slotsRecovered;
     }
 }

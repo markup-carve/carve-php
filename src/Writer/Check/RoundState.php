@@ -319,6 +319,7 @@ final class RoundState
     /**
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $parsed
+     * @param bool|null $crEnds Whether a written line ends in a CR, where the caller knows.
      */
     public function groupEqual(array $group, array $parsed, ?bool $crEnds = null): bool
     {
