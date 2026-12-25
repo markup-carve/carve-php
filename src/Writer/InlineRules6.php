@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Ruby;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -491,7 +493,8 @@ trait InlineRules6
     }
 
     /**
-     * C2-W-125 case five escapes the caret of text only: an inline footnote that starts the content stays one.
+     * C2-W-125 case five escapes the caret of text only: an inline footnote that starts the content stays one. A ruby
+     * and small caps have no mark of their own, so the text in them can start the content (C2-A-175).
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      *
@@ -499,10 +502,22 @@ trait InlineRules6
      */
     private function leadsWithCaretText(array $children): bool
     {
-        $first = $children[0] ?? null;
+        while ($children !== []) {
+            $first = array_shift($children);
+            if ($first instanceof ReadonlyText) {
+                $value = $this->read->str($first, 'value');
+                if ($value !== '') {
+                    return str_starts_with($value, Atom::CARET);
+                }
+            } elseif ($first instanceof SmallCaps) {
+                $children = [...$this->read->childList($first), ...$children];
+            } else {
+                $pair = $first instanceof Ruby ? $first->pairs[0] ?? null : null;
+                $children = $pair === null ? [] : $this->read->nodes($pair, 'base') ?? [];
+            }
+        }
 
-        return ($first instanceof Node) && $first instanceof ReadonlyText
-            && str_starts_with($this->read->str($first, 'value'), Atom::CARET);
+        return false;
     }
 
     /**

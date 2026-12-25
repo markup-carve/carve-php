@@ -441,7 +441,8 @@ final class JoinedTextLosses
     {
         $isSilent = $node instanceof SmallCaps;
         $lost = $this->takes($node, $path) || $lost;
-        if (!$lost && !$isSilent && $this->endsInComment($node) === true) {
+        // C2-B-135: in a line of a line block a line comment is text, which takes no closer.
+        if (!$lost && !$isSilent && !$this->keepsLead && $this->endsInComment($node) === true) {
             // In a cell the value of the comment names this loss.
             if (!$this->inCell) {
                 $this->gone[$path] = Kinds::name($node);

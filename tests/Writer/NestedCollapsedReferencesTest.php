@@ -45,12 +45,13 @@ final class NestedCollapsedReferencesTest extends TestCase
     {
         foreach ([1, 2, 5] as $count) {
             $tree = Carve::parse(str_repeat(self::LINE, $count), null, false);
-            $source = str_repeat('^[[^[^[]][]^[\][\^a](u)^[a\\]' . "\n", $count - 1) . '^[[^[^[]][]^[\][\^a](u)^\[a\]' . "\n";
+            $source = str_repeat('^[[^[^[]][]^[\][\^a](u)^[a\\]' . "\n", $count - 1) . '^[[^[^[]][]^\[\][\^a](u)^\[a\]' . "\n";
             $written = Carve::writeWithDiagnostics($tree);
 
             self::assertSame([$source, []], [$written->source, $written->diagnostics]);
         }
-        self::assertSame(self::LINE, Carve::format(self::LINE));
+        // C2-W-088: the authored line stays only where the repair stops, so a format writes the same form.
+        self::assertSame('^[[^[^[]][]^\[\][\^a](u)^\[a\]' . "\n", Carve::format(self::LINE));
     }
 
     public function testRoundsReadTheParagraphABoundedNumberOfTimes(): void
@@ -61,7 +62,7 @@ final class NestedCollapsedReferencesTest extends TestCase
         $written = $session->writeWithDiagnostics($tree, readsSupplied: false);
 
         self::assertSame([], $written->diagnostics);
-        self::assertSame('619993f2deeaad3a438fc51da190edce', md5($written->source));
+        self::assertSame('79d01a170456108a7b76be3e3310b25c', md5($written->source));
         // One parse per surplus backslash of each round made these 225; the write that counts the caret pairs adds 4.
         self::assertLessThanOrEqual(68, $session->compare->positionedReads);
     }

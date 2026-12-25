@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -141,11 +142,44 @@ final class TypedRenderLosses
         }
 
         return match (DiagnosticCode::tryFrom($loss->code)) {
-            DiagnosticCode::CarrierAttributeDropped =>
-                $ranges->droppedRange($source, $loss->slots, $start, $end, $this->childPlaces($loss->at), $this->literal($loss->at)),
+            DiagnosticCode::CarrierAttributeDropped => $this->droppedRange($source, $loss, $start, $end, $ranges, $denied),
             DiagnosticCode::DestinationDenied => $this->destinationRange($source, $loss->at, $start, $end, $ranges),
             default => [$start, $end],
         };
+    }
+
+    /**
+     * @return array{int, int}
+     */
+    private function droppedRange(
+        string $source,
+        RenderLoss $loss,
+        int $start,
+        int $end,
+        RenderLossRange $ranges,
+        DeniedRanges $denied,
+    ): array {
+        $node = $loss->at;
+        // C2-H-010: a reference takes the attributes it does not have itself from its definition.
+        if (($node instanceof Link || $node instanceof Image) && !$this->holds($node->attrs, (string)($loss->slots['key'] ?? ''))) {
+            $definition = $denied->definition($node->key);
+            if ($definition !== null) {
+                return $ranges->droppedRange($source, $loss->slots, $definition->startOffset, $definition->endOffset, [], false);
+            }
+        }
+
+        return $ranges->droppedRange($source, $loss->slots, $start, $end, $this->childPlaces($node), $this->literal($node));
+    }
+
+    private function holds(?Attributes $attributes, string $name): bool
+    {
+        foreach ($attributes->keyValues ?? [] as [$key]) {
+            if (strcasecmp($key, $name) === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function literal(?Node $node): bool

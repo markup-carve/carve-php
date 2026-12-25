@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -212,6 +213,30 @@ trait NodeReadInline
                 : ($item instanceof Node ? $this->textHolds($item, $mark)
                 : (is_array($item) ? $this->valuesHold($item, $mark) : str_contains($this->stringOf($item) ?? '', $mark)))
             ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether a break stands in `$nodes`, at any depth.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    public function holdsBreak(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof SoftBreak || $node instanceof HardBreak) {
+                return true;
+            }
+            foreach ($node instanceof Ruby ? $node->pairs : [] as $pair) {
+                if ($this->holdsBreak($this->nodes($pair, 'base') ?? []) || $this->holdsBreak($this->nodes($pair, 'annotation') ?? [])) {
+                    return true;
+                }
+            }
+            if ($this->holdsBreak($this->childList($node))) {
                 return true;
             }
         }

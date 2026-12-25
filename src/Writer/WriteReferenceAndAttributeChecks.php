@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -73,6 +74,12 @@ trait WriteReferenceAndAttributeChecks
             return null;
         }
         $trial = $this->spliced($written->source, $spans);
+
+        // C2-W-088: a group that reads back in its authored source keeps its other lazy lines too.
+        $group = $this->authoredGroupForm();
+        if ($group !== null && str_replace(Atom::ESCAPE, '', $group) !== str_replace(Atom::ESCAPE, '', $trial)) {
+            return null;
+        }
 
         return $this->readsBack($trial, $treePrint, $options) ? new WriteResult($trial, []) : null;
     }
