@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\Superscript;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
@@ -113,13 +114,14 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
 
     /**
      * Gives each counted marker its id. A marker in a note is not counted: the note may render elsewhere or not at all.
+     * C2-N-090: a snippet definition renders nothing, so its markers count where a use copies them.
      */
     private function marked(Document $view, IndexEntries $entries, TypedPlainText $plain): Document
     {
         $pool = $this->apparatus->ids($view);
 
         return $this->apparatus->walk($view, function (Node $node) use ($entries, $pool, $plain): Node|false|null {
-            if ($node instanceof Footnote || $node instanceof InlineFootnote) {
+            if ($node instanceof Footnote || $node instanceof InlineFootnote || $node instanceof SnippetDefinition) {
                 return false;
             }
             if (!$node instanceof InlineExtension || $node->name !== IndexTerms::MARKER) {

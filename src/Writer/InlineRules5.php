@@ -590,7 +590,7 @@ trait InlineRules5
             $next = $this->visibleNext;
         }
         // The attached attribute block immediately follows this closer; the next sibling follows the block.
-        if ($this->read->has($node, 'attrs') && BraceBlock::of($node) !== '') {
+        if (BraceBlock::of($node) !== '') {
             $next = Marks::LBRACE_CODE;
         }
         $c->last = ord($mark);
