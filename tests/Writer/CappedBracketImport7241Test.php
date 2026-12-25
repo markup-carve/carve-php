@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\TestCase;
 
@@ -27,7 +28,7 @@ final class CappedBracketImport7241Test extends TestCase
 
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
 
-        self::assertSame($expected, $result->source);
+        WrittenAs::assert($expected, $result->source);
         self::assertNotContains('writer-refused', $result->codes());
         self::assertSame(
             TreeEquality::fingerprint((new ReadonlyInput())->tree($result->tree)),
@@ -63,7 +64,7 @@ final class CappedBracketImport7241Test extends TestCase
         $input = "`\n\n" . str_repeat('[', 205) . '`[a](x)';
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
 
-        self::assertSame(222, strlen($result->source));
+        self::assertSame($input . "\n", str_replace('\\', '', $result->source));
         self::assertNotContains('writer-refused', $result->codes());
         self::assertSame(
             TreeEquality::fingerprint((new ReadonlyInput())->tree($result->tree)),

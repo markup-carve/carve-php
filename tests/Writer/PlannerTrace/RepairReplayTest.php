@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer\PlannerTrace;
 
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Test\Support\ReadonlyTree;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -131,7 +132,8 @@ final class RepairReplayTest extends TestCase
 
             return;
         }
-        $this->assertSame($expected, $actual, $id);
+        $this->assertSame($lost, $actual[1], $id);
+        WrittenAs::assert($source, $actual[0], $id);
     }
 
     /**

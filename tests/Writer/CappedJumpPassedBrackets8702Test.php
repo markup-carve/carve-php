@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -22,7 +23,8 @@ final class CappedJumpPassedBrackets8702Test extends TestCase
     {
         $written = Carve::writeWithDiagnostics(new Document([new Paragraph([new Text($text)])]));
 
-        self::assertSame([$expected . "\n", []], [$written->source, $written->diagnostics]);
+        WrittenAs::assert($expected . "\n", $written->source);
+        self::assertSame([], $written->diagnostics);
     }
 
     /**

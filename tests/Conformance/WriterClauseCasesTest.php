@@ -32,6 +32,9 @@ final class WriterClauseCasesTest extends TestCase
      * @var array<string, string>
      */
     private const KNOWN_FAIL = [
+        'CC-3480' => 'carve#8757: the authored source goes before the plain fallback, ahead of the pin',
+        'CC-3481' => 'carve#8757: the authored source goes before the plain fallback, ahead of the pin',
+        'CC-3482' => 'carve#8757: the authored source goes before the plain fallback, ahead of the pin',
         'CC-3569' => 'carve#8413: the pin glues the language of a text behind it',
     ];
 

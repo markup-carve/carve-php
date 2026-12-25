@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -74,7 +75,7 @@ final class BacktickKindRoundsTest extends TestCase
         $tree = [['type' => 'paragraph', 'children' => $inlines]];
         $result = Writer::writeBlocksWithDiagnostics($tree);
 
-        $this->assertSame($source, $result->source);
+        WrittenAs::assert($source, $result->source);
         $this->assertSame([], $result->diagnostics);
         $read = json_decode(Carve::encodeTree(Carve::parse($source)), true);
         $this->assertIsArray($read);

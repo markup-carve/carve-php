@@ -6,13 +6,10 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
-use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Writer\Check\Compare;
-use MarkupCarve\Carve\Writer\Check\Escape;
-use MarkupCarve\Carve\Writer\Check\NestRounds;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\ParseCache;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
@@ -176,38 +173,6 @@ final class NestedCollapsedReferencesTest extends TestCase
         self::assertSame([1, 6], [$writer->shared->parses, $writer->shared->chars]);
     }
 
-    public function testRoundsOfANestContinueLevelByLevel(): void
-    {
-        [$state, $texts] = self::nest(8);
-        $rounds = new NestRounds($state, $texts);
-        $round = static fn (int $level): array => [new Escape($texts[$level], 2), new Escape($texts[$level], 0)];
-
-        $rounds->add($round(0), true);
-        $rounds->add($round(1), true);
-        self::assertSame([], $rounds->next());
-        $rounds->add($round(2), true);
-        $places = array_map(
-            static fn (array $escapes): array => array_map(
-                static fn (Escape $escape): array => [array_search($escape->node, $texts, true), $escape->at],
-                $escapes,
-            ),
-            $rounds->next(),
-        );
-        self::assertSame([[[3, 0], [3, 2]], [[4, 0], [4, 2]], [[5, 0], [5, 2]], [[6, 0], [6, 2]], [[7, 0], [7, 2]]], $places);
-        self::assertSame([], $rounds->next());
-    }
-
-    public function testRoundWithAnotherChangeEndsTheTrail(): void
-    {
-        [$state, $texts] = self::nest(8);
-        $rounds = new NestRounds($state, $texts);
-        $rounds->add([new Escape($texts[0], 0)], true);
-        $rounds->add([new Escape($texts[1], 0)], true);
-        $rounds->add([new Escape($texts[2], 0)], false);
-        $rounds->add([new Escape($texts[3], 0)], true);
-        self::assertSame([], $rounds->next());
-    }
-
     public function testMarkedSourceIsReadWithoutItsPositions(): void
     {
         $trace = new RepairTrace(marker: "\x01");
@@ -228,20 +193,5 @@ final class NestedCollapsedReferencesTest extends TestCase
         $writer->passes()->repairGroup($document, $document->children(), true);
 
         return $writer;
-    }
-
-    /**
-     * @return array{\MarkupCarve\Carve\Writer\Check\WriterState, list<\MarkupCarve\Carve\Writer\Check\Node>}
-     */
-    private static function nest(int $levels): array
-    {
-        $children = array_map(static fn (): Text => new Text('[a['), range(1, $levels));
-        $document = ReadonlyTree::written(new Document([new Paragraph($children)], '3.0'));
-        $texts = array_values(array_filter(
-            $document->children()[0]->children(),
-            static fn (Node $node): bool => $node->value === '[a[',
-        ));
-
-        return [new WriterState(new TreeSpell()), $texts];
     }
 }

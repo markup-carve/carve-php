@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Import\HtmlImporter;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -13,7 +14,7 @@ final class ReadOnPair8487Test extends TestCase
     #[DataProvider('pairs')]
     public function testTextBehindAPairThatReadOnTakesNoBackslash(string $html, string $expected): void
     {
-        self::assertSame($expected . "\n", HtmlImporter::import($html)->source);
+        WrittenAs::assert($expected . "\n", HtmlImporter::import($html)->source);
     }
 
     /**
