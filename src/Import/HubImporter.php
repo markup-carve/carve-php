@@ -166,13 +166,15 @@ final class HubImporter
                         $hasAbbreviations,
                         $headingIds,
                         $input,
-                        $fixups,
                         GfmAdmonitionCarriers::consumedAll($carrierState),
                     );
                     GfmAdmonitionCarriers::restoreFields($finished, $carrierState['fields']);
                     GfmDefinitionCarriers::restoreAttrs($finished, $carrierState['lists']);
+                    if ($inlineFootnotes || $attributes) {
+                        $finished = MarkdownDialect::restoreNotes($finished);
+                    }
 
-                    return NoteKeys::respell($inlineFootnotes || $attributes ? MarkdownDialect::restoreNotes($finished) : $finished);
+                    return NoteKeys::respell(HeadingFragmentFixup::apply($finished, $format, $fixups));
                 },
                 report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink, $format, $input): array {
                     $fences = (new FenceMetaLosses($sink))->losses($input);
@@ -277,7 +279,6 @@ final class HubImporter
      * @param bool $hasAbbreviations
      * @param array<string>|null $headingIds
      * @param string $input
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $fixups
      * @param bool $carriersOnly The GFM carrier pass consumed every raw placeholder.
      *
      * @return array<mixed>
@@ -289,7 +290,6 @@ final class HubImporter
         bool $hasAbbreviations,
         ?array $headingIds,
         string $input,
-        array &$fixups,
         bool $carriersOnly,
     ): array {
         $lead = $sink->frontmatterFormat === null ? []
@@ -319,9 +319,6 @@ final class HubImporter
         if (strpbrk($input, '`$') !== false) {
             // Before the fixup, whose diagnostics hold paths into the finished tree.
             (new JoinedRuns())->separate($children);
-        }
-        if ($format === ImportFormat::Gfm) {
-            $children = HeadingFragmentFixup::apply($children, $fixups);
         }
         if ($headingIds !== null) {
             $children = PublishedHeadingIds::apply($children, $headingIds, $format);

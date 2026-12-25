@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Import\Hub\NoteKeys;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Slug;
 
@@ -21,16 +22,23 @@ use MarkupCarve\Carve\Resolve\Slug;
 final class HeadingFragmentFixup
 {
     /**
+     * The last step of a GFM import that needs ids and paths: both are those of the finished tree.
+     *
      * @param array<mixed> $children
+     * @param \MarkupCarve\Carve\Option\ImportFormat $format
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
      * @return array<mixed>
      */
-    public static function apply(array $children, array &$diagnostics): array
+    public static function apply(array $children, ImportFormat $format, array &$diagnostics): array
     {
+        if ($format !== ImportFormat::Gfm) {
+            return $children;
+        }
         $hasHeading = false;
         $hasFragment = false;
-        $simple = self::simpleHeading($children, $hasHeading, $hasFragment);
+        $definitions = [];
+        $simple = self::simpleHeading($children, $hasHeading, $hasFragment, $definitions);
         if ($hasFragment) {
             // carve-js resolves the tree for the check, which leaves the number on each note reference.
             NoteKeys::numberReferences($children);
@@ -39,7 +47,7 @@ final class HeadingFragmentFixup
             return $children;
         }
         if ($simple !== null) {
-            $rewrite = new HeadingFragmentRewrite([$simple => true], [self::lower($simple) => $simple]);
+            $rewrite = new HeadingFragmentRewrite($definitions, [$simple => true], [self::lower($simple) => $simple]);
         } else {
             $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children];
             $read = $document;
@@ -47,12 +55,12 @@ final class HeadingFragmentFixup
             $plainTargets = (new PlainHeadingTargets())->of($typed);
             if ($plainTargets !== null) {
                 [$ids, $aliases, $generated] = $plainTargets;
-                $rewrite = new HeadingFragmentRewrite($ids, $aliases, generated: $generated);
+                $rewrite = new HeadingFragmentRewrite($definitions, $ids, $aliases, generated: $generated);
             } else {
                 [$ids, $aliases] = HeadingTargets::fromHtml(Carve::render($typed, new Options(rawHtml: true)));
                 // carve-js resolves the tree for this check, which leaves each heading's `generatedId` on the imported tree.
                 $tree = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, DeepJson::DEPTH);
-                $rewrite = new HeadingFragmentRewrite($ids, $aliases, $tree === false ? null : $tree);
+                $rewrite = new HeadingFragmentRewrite($definitions, $ids, $aliases, $tree === false ? null : $tree);
             }
         }
         $rewrite->walk($children, '/children', $diagnostics);
@@ -66,8 +74,9 @@ final class HeadingFragmentFixup
      * @param array<mixed> $nodes
      * @param bool $hasHeading
      * @param bool $hasFragment
+     * @param array<string, string> $definitions
      */
-    private static function simpleHeading(array $nodes, bool &$hasHeading, bool &$hasFragment): ?string
+    private static function simpleHeading(array $nodes, bool &$hasHeading, bool &$hasFragment, array &$definitions): ?string
     {
         $plain = null;
         $complex = false;
@@ -80,8 +89,11 @@ final class HeadingFragmentFixup
                 continue;
             }
             $type = $node['type'] ?? null;
-            if ($type === 'link' && is_string($node['href'] ?? null) && str_starts_with($node['href'], '#')) {
+            if (is_string($node['href'] ?? null) && str_starts_with($node['href'], '#')) {
                 $hasFragment = true;
+                if ($type === 'link_reference_definition' && is_string($node['key'] ?? null)) {
+                    $definitions[$node['key']] = $node['href'];
+                }
             }
             $complex = $complex || !in_array($type, ['heading', 'paragraph', 'link', 'text'], true)
                 || isset($node['attrs']);
