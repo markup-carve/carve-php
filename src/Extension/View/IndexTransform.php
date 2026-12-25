@@ -90,7 +90,7 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
         }
         $budget = new IndexBudget(max(self::BUDGET_BYTES, self::BUDGET_FACTOR * ($view->srcByteLength ?? 0)));
         $files = new TypedFileScopes($view);
-        $headings = new IndexHeadings($view, $typography->plain(), $this->options);
+        $headings = new IndexHeadings($view, $entries->shown(), $typography->plain(), $this->options);
         $claimed = false;
         $claim = function (Node $node) use ($entries, $files, $headings, $budget, $typography, &$claimed): Node|false|null {
             if (!$node instanceof Directive || $node->kind !== DirectiveKind::Index) {
