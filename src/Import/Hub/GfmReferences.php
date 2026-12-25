@@ -18,6 +18,7 @@ use League\CommonMark\Normalizer\TextNormalizer;
 use League\CommonMark\Parser\InlineParserContext;
 use League\CommonMark\Reference\Reference;
 use League\CommonMark\Reference\ReferenceInterface;
+use League\CommonMark\Reference\ReferenceMapInterface;
 use League\CommonMark\Util\RegexHelper;
 use League\CommonMark\Util\UrlEncoder;
 use MarkupCarve\Carve\EngineOptions as Options;
@@ -29,6 +30,8 @@ use MarkupCarve\Carve\Inline\Chars;
  * carve#7070: GFM reference links keep their authored form, and every definition the document holds is written, used
  * or not, as the 0.1 importer wrote them. A reference carries its key and form to the HTML importer (C2-H-186); the
  * hub replaces the rebuilt definitions with these, in source order.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -135,6 +138,34 @@ final class GfmReferences
                 $this->emptyTitles[spl_object_id($reference)] = true;
             }
         }
+        $this->foldDotlessI($map);
+    }
+
+    /**
+     * A label folds as carve-js folds it, by lower and then upper case, so a dotless i is an i and the first definition
+     * of either holds for both.
+     */
+    private function foldDotlessI(ReferenceMapInterface $map): void
+    {
+        $first = [];
+        $dotless = false;
+        foreach ($map as $label => $reference) {
+            $label = is_scalar($label) ? (string)$label : '';
+            $dotless = $dotless || str_contains($label, 'ı');
+            $first[str_replace('ı', 'i', $label)] ??= $reference;
+        }
+        if (!$dotless) {
+            return;
+        }
+        foreach (iterator_to_array($map) as $label => $reference) {
+            $label = (string)$label;
+            foreach (array_unique([$label, str_replace('ı', 'i', $label)]) as $spelled) {
+                $used = $first[str_replace('ı', 'i', $label)];
+                if ($map->get($spelled) !== $used) {
+                    $map->add(new ReferenceAlias($spelled, $used));
+                }
+            }
+        }
     }
 
     public function onDocumentParsedEarly(DocumentParsedEvent $event): void
@@ -142,23 +173,35 @@ final class GfmReferences
         if (!$this->authored) {
             $this->authorDocument($event->getDocument());
         }
-        $this->references = array_values(iterator_to_array($event->getDocument()->getReferenceMap()));
+        $this->references = array_values(array_filter(
+            iterator_to_array($event->getDocument()->getReferenceMap()),
+            static fn (ReferenceInterface $reference): bool => !$reference instanceof ReferenceAlias,
+        ));
+        if (str_contains($this->source, '*[')) {
+            $this->sink->references = $event->getDocument()->getReferenceMap();
+        }
     }
 
     public function onDocumentParsed(DocumentParsedEvent $event): void
     {
         $keys = [];
         $definitions = [];
+        $written = [];
         $policy = Options::from([]);
         foreach ($this->references as $reference) {
             $definition = $this->definition($reference);
-            if (!self::spellable($definition['key'], $definition['href'], $definition['tooltip'] ?? '')) {
+            // Two labels GFM tells apart can spell one key; the first definition holds it.
+            if (
+                isset($written[$definition['key']])
+                || !self::spellable($definition['key'], $definition['href'], $definition['tooltip'] ?? '')
+            ) {
                 continue;
             }
             // A denied destination is no link; its reference is read as its content.
             if (UrlPolicy::passes($definition['href'], $policy)) {
                 $keys[spl_object_id($reference)] = $definition['key'];
                 $definitions[] = $definition;
+                $written[$definition['key']] = true;
             } else {
                 unset($this->emptyTitles[spl_object_id($reference)]);
             }
@@ -185,6 +228,7 @@ final class GfmReferences
                 continue;
             }
             $reference = $node->data->get('reference', null);
+            $reference = $reference instanceof ReferenceAlias ? $reference->original : $reference;
             $id = $reference instanceof ReferenceInterface ? spl_object_id($reference) : 0;
             $key = $keys[$id] ?? null;
             if ($key === null && isset($this->emptyTitles[$id])) {
@@ -217,6 +261,7 @@ final class GfmReferences
                 continue;
             }
             $reference = $node->data->get('reference', null);
+            $reference = $reference instanceof ReferenceAlias ? $reference->original : $reference;
             if (!$reference instanceof ReferenceInterface || !UrlPolicy::passes($reference->getDestination(), $policy)) {
                 continue;
             }
@@ -389,7 +434,7 @@ final class GfmReferences
         return (string)preg_replace('/[\\\\\[\]]/', '\\\\$0', $key);
     }
 
-    private static function plainKey(string $key): string
+    public static function plainKey(string $key): string
     {
         return (string)preg_replace('/\\\\([\\\\\[\]])/', '$1', $key);
     }
@@ -399,10 +444,10 @@ final class GfmReferences
      * reference whose written text no longer folds to its key is written in full (carve-js#5894, carve#7150,
      * carve#7458). The definitions are the source's, in source order.
      *
-     * @param array<mixed> $children
+     * @param array<DecodedValue> $children
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
      *
-     * @return array<mixed>
+     * @return array<DecodedValue>
      */
     public static function restore(array $children, Sink $sink): array
     {
@@ -424,7 +469,7 @@ final class GfmReferences
     /**
      * What the written form of a collapsed or shortcut reference depends on.
      *
-     * @param array<mixed> $node
+     * @param array<DecodedValue> $node
      */
     private static function spelling(array $node): string
     {
@@ -440,10 +485,10 @@ final class GfmReferences
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<DecodedValue> $nodes
      * @param array<string, true> $full By {@see self::spelling()}.
      *
-     * @return array<mixed>
+     * @return array<DecodedValue>
      */
     private static function writeInFull(array $nodes, array $full): array
     {
@@ -455,7 +500,7 @@ final class GfmReferences
                 $node['refForm'] = 'full';
             }
             if (is_array($node['children'] ?? null)) {
-                $node['children'] = self::writeInFull($node['children'], $full);
+                $node = self::withForms($node, self::writeInFull($node['children'], $full));
             }
             $nodes[$i] = $node;
         }
@@ -464,10 +509,35 @@ final class GfmReferences
     }
 
     /**
-     * @param array<mixed> $nodes
-     * @param array<string, array<mixed>> $tested The references whose spelling has to be read back.
+     * The node with its respelled children. C2-B-197: an image alone in a paragraph is a block image once its reference
+     * is no shortcut.
      *
-     * @return array<mixed>
+     * @param array<DecodedValue> $node
+     * @param array<DecodedValue> $children
+     *
+     * @return array<DecodedValue>
+     */
+    private static function withForms(array $node, array $children): array
+    {
+        $only = count($children) === 1 ? $children[0] ?? null : null;
+        $before = is_array($node['children'] ?? null) ? $node['children'][0] ?? null : null;
+        if (
+            ($node['type'] ?? null) === 'paragraph' && is_array($only) && ($only['type'] ?? null) === 'image'
+            && is_array($before) && ($before['refForm'] ?? null) === 'shortcut' && ($only['refForm'] ?? null) !== 'shortcut'
+            && !str_contains(self::text($only) ?? '', "\n")
+        ) {
+            $node['role'] ??= 'image';
+        }
+        $node['children'] = $children;
+
+        return $node;
+    }
+
+    /**
+     * @param array<DecodedValue> $nodes
+     * @param array<string, array<DecodedValue>> $tested The references whose spelling has to be read back.
+     *
+     * @return array<DecodedValue>
      */
     private static function forms(array $nodes, array &$tested): array
     {
@@ -482,7 +552,7 @@ final class GfmReferences
                 }
             }
             if (is_array($node['children'] ?? null)) {
-                $node['children'] = self::forms($node['children'], $tested);
+                $node = self::withForms($node, self::forms($node['children'], $tested));
             }
             $nodes[$i] = $node;
         }
@@ -491,7 +561,7 @@ final class GfmReferences
     }
 
     /**
-     * @param array<mixed> $node
+     * @param array<DecodedValue> $node
      */
     private static function form(array $node): string
     {
@@ -511,7 +581,7 @@ final class GfmReferences
     }
 
     /**
-     * @param array<mixed> $node
+     * @param array<DecodedValue> $node
      */
     private static function text(array $node): ?string
     {

@@ -124,7 +124,7 @@ final class ImporterPortBatch6Test extends TestCase
     }
 
     /**
-     * An autolink in the text of an unclosed title keeps the destination league reads without the title.
+     * An autolink in the text of an unclosed title takes the backslash and leaves the delimiter, as outside one.
      */
     #[DataProvider('autolinkEscapes')]
     public function testAutolinkLineEndEscapeBesideAnUnclosedTitle(string $delimiter, string $expected): void
@@ -141,8 +141,8 @@ final class ImporterPortBatch6Test extends TestCase
     public static function autolinkEscapes(): array
     {
         return [
-            'single quote' => ["'", "[https://a.com/x\\\\\\'](https://a.com/x\\')\ny"],
-            'double quote' => ['"', "[https://a.com/x\\\\\\\"](https://a.com/x\\\")\ny"],
+            'single quote' => ["'", "[https://a.com/x\\\\](https://a.com/x\\\\)\\'\ny"],
+            'double quote' => ['"', "[https://a.com/x\\\\](https://a.com/x\\\\)\\\"\ny"],
             'parenthesis' => [')', "[https://a.com/x\\\\](https://a.com/x\\\\))\ny"],
         ];
     }
@@ -152,7 +152,7 @@ final class ImporterPortBatch6Test extends TestCase
         $input = "[z]: /u 'a\\'\nhttps://a.com/a\\)b\\)\ny\n\n[z]\n";
 
         $this->assertStringContainsString(
-            "[https://a.com/a\\\\)b](https://a.com/a\\\\\\)b))\ny",
+            "[https://a.com/a\\\\)b\\\\](https://a.com/a\\\\\\)b\\\\))\ny",
             Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source,
         );
     }

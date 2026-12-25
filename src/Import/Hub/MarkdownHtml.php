@@ -38,6 +38,13 @@ final class MarkdownHtml
     private const PRIORITY = 100;
 
     /**
+     * Before the library's code span parser.
+     *
+     * @var int
+     */
+    private const CODE_PRIORITY = 151;
+
+    /**
      * @var int
      */
     private const UNCOUNTED_LEVELS = 8;
@@ -75,7 +82,8 @@ final class MarkdownHtml
         $assessments = self::assessments($gfm, $original, $input, $sink);
         $foldedLines = null;
         if ($gfm && $abbreviations) {
-            $input = GfmAbbreviationFollowers::protect(GfmAbbreviationCodeFold::fold($input, $foldedLines));
+            $folded = GfmAbbreviationCodeFold::fold($input, $foldedLines);
+            $input = GfmAbbreviationFollowers::protect((new GfmAbbreviationSpans())->protect($folded));
         }
         $input = self::protectDefinitionFollowers($input);
         if ($gfm) {
@@ -114,7 +122,11 @@ final class MarkdownHtml
         }
         $html = self::convert($environment, $input, $assessments, $sink);
 
-        return $abbreviations ? GfmAbbreviations::hoistDefinitions(GfmAbbreviationRenderer::normalizePending($html)) : $html;
+        if (!$abbreviations) {
+            return $html;
+        }
+
+        return GfmAbbreviations::hoistDefinitions(GfmAbbreviationRenderer::normalizePending($html, $sink->references));
     }
 
     /**
@@ -201,7 +213,8 @@ final class MarkdownHtml
             $gfmReferences,
             $sink->dialect,
         );
-        $environment->addInlineParser(new InlineLinkParser($gfm, $assessments, $gfmReferences), self::PRIORITY);
+        $controls = preg_match(ParenRuns::CONTROL, $input) === 1;
+        $environment->addInlineParser(new InlineLinkParser($gfm, $controls, $assessments, $gfmReferences), self::PRIORITY);
         if ($gfmReferences !== null) {
             // Before the footnote numbering, which adds its own references to the map.
             $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsedEarly'], 21);
@@ -215,12 +228,17 @@ final class MarkdownHtml
         $budget = new InlineBudgetParser($environment, $maxNesting, $gfm, $chains);
         $environment->addBlockStartParser($budget, PHP_INT_MAX);
         $environment->addInlineParser(new AngleAutolinkParser(), self::PRIORITY);
+        if (str_contains($input, '`')) {
+            $environment->addInlineParser(new CodeSpanParser($assessments), self::CODE_PRIORITY);
+        }
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {
             $environment->addExtension(new AutolinkExtension());
-            $emails = new EscapedEmailParser();
-            $environment->addInlineParser($emails, self::PRIORITY + 1);
-            $environment->addEventListener(DocumentParsedEvent::class, [$emails, 'resolve'], self::PRIORITY + 1);
+            if (str_contains($input, '@')) {
+                $emails = new GfmTextEmails();
+                $environment->addInlineParser($emails, self::PRIORITY + 1);
+                $environment->addEventListener(DocumentParsedEvent::class, [$emails, 'onDocumentParsed'], self::PRIORITY - 1);
+            }
             self::addControlUrl($environment, $input);
             $environment->addInlineParser(new GfmUrlParser(), self::PRIORITY);
             $environment->addExtension(new StrikethroughExtension());
@@ -260,7 +278,10 @@ final class MarkdownHtml
         $environment->addRenderer(HtmlBlock::class, $raw, self::PRIORITY);
         $environment->addRenderer(HtmlInline::class, $raw, self::PRIORITY);
         if ($math) {
-            $environment->addInlineParser(new MathInlineParser($input), self::PRIORITY);
+            $indents = new SourceIndents();
+            $environment->addEventListener(DocumentPreParsedEvent::class, [$indents, 'onDocumentPreParsed']);
+            $environment->addBlockStartParser($indents, PHP_INT_MAX);
+            $environment->addInlineParser(new MathInlineParser($indents), self::PRIORITY);
             $environment->addRenderer(Math::class, new MathRenderer());
         }
         $environment->addBlockStartParser(new DirectiveParser(), self::PRIORITY);
@@ -381,33 +402,12 @@ final class MarkdownHtml
         return new GfmAssessments($input, (int)$lines, $frontmatter);
     }
 
-    /**
-     * Whether a code span may cross a line ending, so its parser has to count them: a line, not a fence, with an odd
-     * number of backtick runs, a run of two or more, or an escaped backtick. Without one, runs pair within each line.
-     */
-    private static function mayCrossLines(string $input): bool
-    {
-        if (!str_contains($input, '`')) {
-            return false;
-        }
-        if (!str_contains($input, "\n")) {
-            return str_contains($input, "\r");
-        }
-        $line = '/^(?![ \t>]*(?:`{3}|~{3}))';
-
-        return preg_match($line . '[^`\n]*+(?:`++[^`\n]*+`++[^`\n]*+)*+`++[^`\n]*+$/m', $input) === 1
-            || preg_match($line . '[^\n]*?(?:``|\\\\`)/m', $input) === 1;
-    }
-
     private static function convert(Environment $environment, string $input, ?GfmAssessments $assessments, Sink $sink): string
     {
         if ($assessments === null) {
             $document = (new TrailingFormFeeds(false))->parser($environment, $input)->parse($input);
 
             return (string)(new HtmlRenderer($environment))->renderDocument($document);
-        }
-        if (self::mayCrossLines($input)) {
-            $environment->addInlineParser(new CodeSpanLines($assessments), 151);
         }
         // Before the footnote passes, which drop and move definitions the input still holds.
         $environment->addEventListener(DocumentParsedEvent::class, [$assessments, 'onDocumentParsed'], 35);
@@ -690,7 +690,7 @@ final class MarkdownHtml
                 continue;
             }
 
-            return preg_match('/^(?:"[^"]*"|\'[^\']*\'|[^\s\-\[\{"\'#:][^:]*):(?:[ \t]|$)/', $line) === 1;
+            return preg_match('/^(?:"(?:[^"\\\\]|\\\\.)*+"|\'(?:[^\']|\'\')*+\'|[^\s\-\[\{"\'#:][^:]*):(?:[ \t]|$)/', $line) === 1;
         }
 
         return false;

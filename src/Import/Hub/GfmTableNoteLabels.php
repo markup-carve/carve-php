@@ -183,7 +183,7 @@ final class GfmTableNoteLabels
                 continue;
             }
             // A GFM note definition can interrupt a paragraph (carve#7386).
-            if (preg_match('/^ {0,3}\[\^([^\]\n]+)\]:/u', $content, $match)) {
+            if (preg_match('/^ {0,3}(?:(?:[-+*]|[0-9]{1,9}[.)])[ \t]+)*\[\^([^\]\n]+)\]:/u', $content, $match)) {
                 $labels[GfmNotes::fold($match[1])] ??= $match[1];
             }
         }

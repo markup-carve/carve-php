@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use League\CommonMark\Extension\CommonMark\Node\Block\Heading;
+use League\CommonMark\Node\Block\AbstractBlock;
 use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\Inline\InlineParserInterface;
@@ -21,27 +23,21 @@ use WeakReference;
 final class MathInlineParser implements InlineParserInterface
 {
     /**
-     * The input lines before CommonMark removes paragraph continuation indent.
-     *
-     * @var array<string>
-     */
-    private array $sourceLines;
-
-    /**
      * @var \WeakReference<\League\CommonMark\Parser\Cursor>|null
      */
     private ?WeakReference $cursor = null;
 
-    /**
-     * Run length => the byte offsets of the backtick runs of that length, in order; indexed once per cursor.
-     *
-     * @var array<int, array<int>>
-     */
-    private array $runs = [];
+    private TickRuns $runs;
 
-    public function __construct(string $source)
+    /**
+     * The byte offsets of the line endings in the cursor's text.
+     *
+     * @var array<int>
+     */
+    private array $breaks = [];
+
+    public function __construct(private readonly SourceIndents $indents)
     {
-        $this->sourceLines = preg_split('/\r\n|\r|\n/', $source) ?: [];
     }
 
     public function getMatchDefinition(): InlineParserMatch
@@ -79,92 +75,40 @@ final class MathInlineParser implements InlineParserInterface
 
             return true;
         }
-        $value = $display ? self::displayValue($this->sourceFirstLine($raw, $text, $start, $inlineContext)) : $raw;
-        $inlineContext->getContainer()->appendChild(new Math($value, $display));
+        $value = $this->withIndents($raw, $start, $display, $inlineContext->getContainer());
+        $inlineContext->getContainer()->appendChild(new Math($display ? self::displayValue($value) : $value, $display));
 
         return true;
     }
 
     /**
-     * CommonMark drops paragraph continuation indent before inline parsing. Restore the first math content line from
-     * the source, after the enclosing quote or list prefix, so displayValue sees the same edge spaces as micromark.
+     * The body with the indent of its lines. Where both delimiters stand alone on their line, each line loses up to the
+     * indent of the opener, as in a math block.
      */
-    private function sourceFirstLine(string $raw, string $text, int $at, InlineParserContext $context): string
+    private function withIndents(string $raw, int $start, bool $display, AbstractBlock $block): string
     {
-        $firstBreak = strpos($raw, "\n");
-        $end = $firstBreak === false ? false : strpos($raw, "\n", $firstBreak + 1);
-        $blockLine = $context->getContainer()->getStartLine();
-        if ($firstBreak === false || $blockLine === null) {
+        $end = $block->getEndLine();
+        if ($end === null || !str_contains($raw, "\n")) {
             return $raw;
         }
-        $line = $blockLine - 1 + substr_count(substr($text, 0, $at), "\n");
-        $opener = $this->sourceLines[$line] ?? '';
-        $content = $this->sourceLines[$line + 1] ?? '';
-        $previousBreak = strrpos(substr($text, 0, $at), "\n");
-        $begin = $previousBreak === false ? 0 : $previousBreak + 1;
-        $visible = substr($text, $begin, $at + 2 + $firstBreak - $begin);
-        if (!str_ends_with($opener, $visible)) {
-            return $raw;
-        }
-        $removed = substr($opener, 0, strlen($opener) - strlen($visible));
-        $prefix = self::contentPrefix($removed, $content);
-        if (strlen($content) < $prefix) {
-            return $raw;
-        }
-        $source = substr($content, $prefix);
-        $parsed = $end === false ? substr($raw, $firstBreak + 1) : substr($raw, $firstBreak + 1, $end - $firstBreak - 1);
-        $leading = strspn($source, " \t");
-        if ($end === false) {
-            if (!str_starts_with(substr($source, $leading), $parsed . '$$')) {
-                return $raw;
-            }
-            $source = substr($source, 0, $leading + strlen($parsed));
-        } elseif (ltrim($source, " \t") !== ltrim($parsed, " \t")) {
-            return $raw;
-        }
-
-        return substr($raw, 0, $firstBreak + 1) . $source . ($end === false ? '' : substr($raw, $end));
-    }
-
-    /**
-     * Finds the structural quote or list prefix without counting extra opener indent as formula indent.
-     */
-    private static function contentPrefix(string $removed, string &$content): int
-    {
-        $prefix = trim($removed) === '' ? 0 : strlen($removed);
-        if (preg_match('/^(?:[ \t]*>[ \t]?)+[ \t]*$/', $removed) === 1) {
-            $prefix = strlen(rtrim($removed, " \t")) + (strpbrk(substr($removed, -1), " \t") !== false ? 1 : 0);
-        }
-        if (preg_match('/(?:^|[ \t])(?:[-+*]|[0-9]+[.)])[ \t]*$/', $removed) === 1) {
-            $initialSpaces = strspn($content, ' ');
-            if ($initialSpaces < $prefix && ($content[$initialSpaces] ?? '') === "\t") {
-                $content = self::expandIndent($content);
-            }
-            if (strspn($content, ' ') < $prefix) {
-                $prefix = 0;
+        // Link definitions before the text belong to the same block, so its lines count from the end.
+        $first = $end - count($this->breaks) - ($block instanceof Heading ? 1 : 0);
+        $before = TickRuns::firstAtLeast($this->breaks, $start);
+        $line = $first + $before;
+        $opensLine = $start === ($before === 0 ? 0 : $this->breaks[$before - 1] + 1);
+        $width = $display && $opensLine && preg_match('/^[ \t]*\n(?:[\s\S]*\n)?[ \t]*$/D', $raw) === 1 ? $this->indents->width($line) : 0;
+        $lines = explode("\n", $raw);
+        foreach ($lines as $at => $text) {
+            if ($at > 0) {
+                $lines[$at] = $this->indents->dedented($line + $at, $width) . $text;
             }
         }
 
-        return $prefix;
+        return implode("\n", $lines);
     }
 
     /**
-     * A list continuation tab uses CommonMark's four-column stop before the math value is read.
-     */
-    private static function expandIndent(string $line): string
-    {
-        $spaces = '';
-        $at = 0;
-        while (($line[$at] ?? '') === ' ' || ($line[$at] ?? '') === "\t") {
-            $spaces .= $line[$at] === ' ' ? ' ' : str_repeat(' ', 4 - strlen($spaces) % 4);
-            $at++;
-        }
-
-        return $spaces . substr($line, $at);
-    }
-
-    /**
-     * Indexes the backtick runs of the cursor's text once, so a code span closer is a binary search, not a scan.
+     * Indexes the backtick runs and lines of the cursor's text once, so a lookup is a binary search, not a scan.
      */
     private function index(Cursor $cursor): void
     {
@@ -172,11 +116,9 @@ final class MathInlineParser implements InlineParserInterface
             return;
         }
         $this->cursor = WeakReference::create($cursor);
-        $this->runs = [];
-        preg_match_all('/`+/', $cursor->getLine(), $matches, PREG_OFFSET_CAPTURE);
-        foreach ($matches[0] as [$run, $offset]) {
-            $this->runs[strlen($run)][] = $offset;
-        }
+        $this->runs = new TickRuns($cursor->getLine());
+        preg_match_all('/\n/', $cursor->getLine(), $matches, PREG_OFFSET_CAPTURE);
+        $this->breaks = array_column($matches[0], 1);
     }
 
     /**
@@ -208,13 +150,13 @@ final class MathInlineParser implements InlineParserInterface
             }
             if ($char === '`') {
                 $run = strspn($text, '`', $at);
-                $close = $this->codeSpanEnd($at + $run, $run);
+                $close = $this->runs->closer($at + $run, $run);
                 if ($close === null) {
                     $chars++;
                     $at += $run;
                 } else {
                     $spans++;
-                    $content = self::codeContent(substr($text, $at + $run, $close - $at - $run));
+                    $content = TickRuns::content(substr($text, $at + $run, $close - $at - $run));
                     $at = $close + $run;
                 }
                 $last = '`';
@@ -232,39 +174,6 @@ final class MathInlineParser implements InlineParserInterface
         }
 
         return null;
-    }
-
-    /**
-     * The start of the first backtick run exactly `$run` long at or after `$from`, as CommonMark closes a code span.
-     */
-    private function codeSpanEnd(int $from, int $run): ?int
-    {
-        $runs = $this->runs[$run] ?? [];
-        $low = 0;
-        $high = count($runs);
-        while ($low < $high) {
-            $middle = ($low + $high) >> 1;
-            if ($runs[$middle] < $from) {
-                $low = $middle + 1;
-            } else {
-                $high = $middle;
-            }
-        }
-
-        return $runs[$low] ?? null;
-    }
-
-    /**
-     * CommonMark's code span content: line endings as spaces, one padding space stripped from both ends.
-     */
-    private static function codeContent(string $value): string
-    {
-        $value = (string)preg_replace('/\r\n|\r|\n/', ' ', $value);
-        if (strlen($value) > 2 && $value[0] === ' ' && $value[-1] === ' ' && trim($value, ' ') !== '') {
-            return substr($value, 1, -1);
-        }
-
-        return $value;
     }
 
     /**

@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use League\CommonMark\Environment\Environment;
-use League\CommonMark\Extension\Autolink\AutolinkExtension;
-use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
-use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
-use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
+use League\CommonMark\Node\Block\Document;
+use League\CommonMark\Reference\ReferenceMapInterface;
 use MarkupCarve\Carve\Import\HtmlImporter;
 
 /**
@@ -30,22 +27,29 @@ final class GfmAbbreviationExpansion
      */
     private const READ_TAG = '/\A<\/?(?:b|code|del|em|i|ins|mark|s|strong|sub|sup|u)>\z/i';
 
-    private static ?FormFeedConverter $converter = null;
+    private static ?GfmExpansionConverters $converters = null;
 
-    private static ?GfmAuthoredHtmlRenderer $authored = null;
-
-    public static function normalize(string $source): string
+    /**
+     * @param string $source
+     * @param \League\CommonMark\Reference\ReferenceMapInterface|null $references The document's link definitions.
+     */
+    public static function normalize(string $source, ?ReferenceMapInterface $references = null): string
     {
         if (preg_match('/\A(\*\[[^\]\r\n]+\]:[ \t]*)(.*)\z/s', $source, $parts) !== 1) {
             return $source;
         }
         $expansion = $parts[2];
-        if (strpbrk($expansion, '*_~`<&\\') === false) {
+        $refers = $references !== null && str_contains($expansion, '[') && self::converters()->references->select($expansion, $references);
+        if (!$refers && strpbrk($expansion, '*_~`<&\\') === false) {
             return $source;
         }
 
-        [$html, $authored] = self::inlineHtml($expansion);
-        if (preg_match('/\A<p>[^<]*<\/p>\s*\z/s', $html) === 1) {
+        [$html, $authored] = self::inlineHtml($expansion, $refers);
+        $text = preg_match('/\A<p>([^<]*)<\/p>\s*\z/s', $html, $plain) === 1
+            ? html_entity_decode($plain[1], ENT_QUOTES | ENT_HTML5, 'UTF-8')
+            : null;
+        // An address is a link in the document, so its expansion is written from the import, not as authored.
+        if ($text !== null && (!str_contains($expansion, '\\') || !(new GfmTextEmails())->holdsAddress($text))) {
             return $parts[1] . html_entity_decode($expansion, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
 
@@ -61,7 +65,9 @@ final class GfmAbbreviationExpansion
             return $source;
         }
 
-        $normalized = self::inlineBreaks(rtrim($result->source, "\r\n"), $html);
+        // The rebuilt definitions follow the one paragraph of the expansion.
+        $written = $refers ? explode("\n\n", $result->source, 2)[0] : $result->source;
+        $normalized = self::inlineBreaks(rtrim($written, "\r\n"), $html);
 
         if ($normalized === null) {
             return $source;
@@ -80,16 +86,16 @@ final class GfmAbbreviationExpansion
      * Authored inline HTML carries a mark; a decoded character reference can collide with it, so the count is checked.
      *
      * @param string $expansion
+     * @param bool $refers Whether it names definitions of the document.
      *
      * @return array{string, string}
      */
-    private static function inlineHtml(string $expansion): array
+    private static function inlineHtml(string $expansion, bool $refers): array
     {
         // An ASCII guard keeps the parser off its multibyte path; it is removed by position, so it needs no uniqueness.
         $guard = 'x ';
-        $converter = self::converter();
-        $renderer = self::$authored;
-        assert($renderer !== null);
+        $converter = $refers ? self::converters()->referring() : self::converters()->plain();
+        $renderer = self::converters()->authored;
         $authored = "\u{E500}";
         do {
             while (str_contains($expansion, $authored)) {
@@ -397,29 +403,23 @@ final class GfmAbbreviationExpansion
         }
     }
 
+    public static function document(string $source): Document
+    {
+        return self::converters()->plain()->parse($source);
+    }
+
     public static function hasStrong(string $line): bool
     {
         if (!str_contains($line, '**') && !str_contains($line, '__')) {
             return false;
         }
-        $html = self::converter()->convert($line);
+        $html = self::converters()->plain()->convert($line);
 
         return substr_count($html, '<strong>') > substr_count(strtolower($line), '<strong>');
     }
 
-    private static function converter(): FormFeedConverter
+    private static function converters(): GfmExpansionConverters
     {
-        if (self::$converter !== null) {
-            return self::$converter;
-        }
-        $environment = new Environment(['html_input' => 'allow', 'allow_unsafe_links' => true]);
-        $environment->addExtension(new CommonMarkCoreExtension());
-        $environment->addExtension(new AutolinkExtension());
-        $environment->addExtension(new StrikethroughExtension());
-        self::$authored = new GfmAuthoredHtmlRenderer();
-        $environment->addRenderer(HtmlInline::class, self::$authored, 10);
-        self::$converter = new FormFeedConverter($environment);
-
-        return self::$converter;
+        return self::$converters ??= new GfmExpansionConverters();
     }
 }

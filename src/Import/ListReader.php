@@ -99,17 +99,29 @@ final class ListReader
             'style' => in_array($type, ['a', 'A', 'i', 'I'], true) ? $type : '1',
             'delimiter' => $node->attr('data-delim') === ')' ? ')' : '.',
         ];
-        $raw = $node->attr('start');
-        $start = TableReader::htmlInteger($raw);
-        if ($start !== null && $start >= 0 && $start <= self::START_MAX) {
-            if ($start !== 1) {
-                $marker['start'] = $start;
-            }
-        } elseif ($raw !== null) {
-            $this->context->report($node, 'import-attribute-dropped', 'Ordered start ' . $raw . ' dropped: it lies outside 0 to 999999999');
-        }
+        $start = $this->start($node, $marker['style'] === '1' ? 0 : 1);
 
-        return $marker;
+        return $start === null || $start === 1 ? $marker : $marker + ['start' => $start];
+    }
+
+    /**
+     * C2-M-031, C2-B-045: the `start` of `<ol>`; one below `least`, which is 1 on a list of letters or roman numerals, or
+     * above the bound is dropped and reported. HTML ignores a value that is no integer.
+     */
+    private function start(HtmlNode $node, int $least): ?int
+    {
+        $raw = $node->attr('start');
+        if ($raw === null || preg_match('/\A[ \t\n\f\r]*[+-]?[0-9]/', $raw) !== 1) {
+            return null;
+        }
+        $start = TableReader::htmlInteger($raw);
+        if ($start !== null && $start >= $least && $start <= self::START_MAX) {
+            return $start;
+        }
+        $message = 'Ordered start ' . $raw . ' dropped: it lies outside ' . $least . ' to ' . self::START_MAX;
+        $this->context->report($node, 'import-attribute-dropped', $message);
+
+        return null;
     }
 
     /**
@@ -260,25 +272,38 @@ final class ListReader
         }
         $label = $labeled[0] ?? null;
         $nodes = array_values(array_filter($node->children, static fn (HtmlNode $c): bool => !in_array($c, $boxes, true) && $c !== $label));
-        if ($labeled !== null) {
-            $nodes = self::withoutBodyDiv($nodes);
-            $after = $nodes[0] ?? null;
-        } else {
-            $boxAt = $box === null ? -1 : (int)array_search($box, $node->children, true);
-            $after = $node->children[$boxAt + 1] ?? null;
+        $body = $labeled === null ? null : self::bodyDiv($nodes);
+        if ($body !== null) {
+            $nodes = self::withoutBodyDiv($nodes, $body);
         }
-        if ($box !== null && $after !== null && $after->isText() && str_starts_with($after->name, ' ')) {
-            $after->name = substr($after->name, 1);
+        if ($box !== null) {
+            self::trimAfterBox($labeled === null ? self::nextTo($box, $node) : $nodes[0] ?? null);
         }
         // C2-M-032, C2-M-053: only a task item reads `data-task-state` into its mark; any other item keeps it as a key.
         $mapped = Attrs::of($node, $this->context, $box === null ? [] : ['data-task-state', ...self::taskMarkers($node)]);
-        $out = ['type' => 'list_item', 'children' => self::body($this->blocks->flow($nodes, $node, false, $bare))];
+        $run = false;
+        $out = ['type' => 'list_item', 'children' => self::body($this->blocks->flow($nodes, $node, false, $run))];
+        // The text of an editor's body `<div>` stands in an element, so only a run beside it is bare.
+        $beside = $body === null ? [] : array_filter($node->children, static fn (HtmlNode $c): bool => $c !== $label);
+        $bare = $bare || ($body === null ? $run : self::hasBareRun($beside));
         if ($box === null) {
             return $out + $mapped;
         }
         $out['task'] = ['mark' => $this->taskMark($node, $box)];
 
         return $out + self::withoutStyle(Attrs::withoutClasses($mapped, ['task']));
+    }
+
+    private static function nextTo(HtmlNode $box, HtmlNode $item): ?HtmlNode
+    {
+        return $item->children[(int)array_search($box, $item->children, true) + 1] ?? null;
+    }
+
+    private static function trimAfterBox(?HtmlNode $after): void
+    {
+        if ($after !== null && $after->isText() && str_starts_with($after->name, ' ')) {
+            $after->name = substr($after->name, 1);
+        }
     }
 
     private function taskMark(HtmlNode $node, HtmlNode $box): string
@@ -319,18 +344,50 @@ final class ListReader
     }
 
     /**
+     * C2-H-186: whether a run of the item reads as a paragraph (C2-M-012, C2-M-013).
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     */
+    private static function hasBareRun(array $nodes): bool
+    {
+        $solid = [];
+        $text = false;
+        foreach ($nodes as $node) {
+            if ($node->isElement() && Elements::isBlock($node)) {
+                if ($text && !Elements::isImageRun($solid)) {
+                    return true;
+                }
+                $solid = [];
+                $text = false;
+            } elseif (!$node->isBlank() && !$node->isCheckbox()) {
+                $solid[] = $node;
+                $text = $text || !Elements::isRaw($node);
+            }
+        }
+
+        return $text && !Elements::isImageRun($solid);
+    }
+
+    /**
      * After a labeled box, an attribute-free `<div>` is the item body.
      *
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     */
+    private static function bodyDiv(array $nodes): ?HtmlNode
+    {
+        $body = self::firstSolid($nodes);
+
+        return $body !== null && $body->isElement('div') && $body->attrs === [] ? $body : null;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param \MarkupCarve\Carve\Import\HtmlNode $body
      *
      * @return array<\MarkupCarve\Carve\Import\HtmlNode>
      */
-    private static function withoutBodyDiv(array $nodes): array
+    private static function withoutBodyDiv(array $nodes, HtmlNode $body): array
     {
-        $body = self::firstSolid($nodes);
-        if ($body === null || !$body->isElement('div') || $body->attrs !== []) {
-            return $nodes;
-        }
         $at = (int)array_search($body, $nodes, true);
 
         return [...array_slice($nodes, 0, $at), ...$body->children, ...array_slice($nodes, $at + 1)];
@@ -495,6 +552,19 @@ final class ListReader
     }
 
     /**
+     * C2-M-036: a group of terms and descriptions has no place for the attributes of its `<div>`.
+     */
+    private function reportGroupAttributes(HtmlNode $group): void
+    {
+        foreach ($group->attrs as $name => $value) {
+            $name = (string)$name;
+            if (!Attrs::isCarrier($name) && Attrs::dropped($name, $value) === null) {
+                $this->context->report($group, 'import-attribute-dropped', 'Attribute ' . $name . ' of a description list group dropped');
+            }
+        }
+    }
+
+    /**
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param bool $inGroup
      *
@@ -515,6 +585,7 @@ final class ListReader
                 $out[] = ['type' => 'definition_description', 'children' => self::body($this->blocks->blocks($child))]
                     + Attrs::of($child, $this->context);
             } elseif ($child->isElement('div') && !$inGroup) {
+                $this->reportGroupAttributes($child);
                 array_push($out, ...$this->entries($child->children, true));
             } elseif (!$child->isBlank() && !$child->isComment()) {
                 $this->context->report($child, 'import-structure-repaired', 'Non-entry child of a description list dropped');
