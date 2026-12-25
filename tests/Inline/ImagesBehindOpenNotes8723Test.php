@@ -70,6 +70,14 @@ final class ImagesBehindOpenNotes8723Test extends TestCase
         self::assertStringContainsString('<img src="u" alt="[ %%]">', $html);
     }
 
+    public function testACommentBehindANoteMayCloseIt(): void
+    {
+        $html = Carve::render(str_repeat("x ![ %% ]\ny ]\n", 40) . "x ^[![[^] %% ]\ny %% [[\nz %% ](u)\nw ](v)\n");
+
+        self::assertStringContainsString('<img src="u"', $html);
+        self::assertStringNotContainsString('src="v"', $html);
+    }
+
     public function testAnImageFormsAroundOneThatTheEndOfAPartLeavesOpen(): void
     {
         $front = str_repeat("x ![ %% ]\ny ]\n", 40);

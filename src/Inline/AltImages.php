@@ -90,8 +90,7 @@ final class AltImages
     private array $kept = [];
 
     /**
-     * Those of them that some scan kept in a label. In parts, what an earlier read tells of the notes saves the scan that
-     * would show the label again, so they stay.
+     * Those of them that some scan kept in a label. In parts they stay: a later read may save the scan that shows it.
      *
      * @var array<int, true>
      */
@@ -167,6 +166,11 @@ final class AltImages
     public int $unsureTo = -1;
 
     public bool $inParts = false;
+
+    /**
+     * Whether a part may end inside a note that stays open.
+     */
+    public bool $partsInNotes = true;
 
     /**
      * The last `%%` that `hidesBrackets()` looked behind, and what it found: many labels may be cut at the same one.
@@ -356,6 +360,18 @@ final class AltImages
             }
         }
         $this->startPart();
+    }
+
+    /**
+     * Each `%%` of the settled part that no scan kept is a comment, also where a read of the whole content cannot tell.
+     */
+    public function settleRest(int $from, int $to): void
+    {
+        for ($at = strpos($this->text, '%%', $from); $at !== false && $at < $to; $at = strpos($this->text, '%%', $at + 2)) {
+            if (!isset($this->kept[$at])) {
+                $this->comment($at);
+            }
+        }
     }
 
     /**

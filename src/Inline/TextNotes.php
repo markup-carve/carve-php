@@ -54,6 +54,16 @@ final class TextNotes
     }
 
     /**
+     * The carets of the notes that never closed.
+     *
+     * @return array<int>
+     */
+    public function unclosed(): array
+    {
+        return array_keys(array_filter($this->ends, static fn (int $end, int $start): bool => $end === $start + 1, ARRAY_FILTER_USE_BOTH));
+    }
+
+    /**
      * Adds the note at a caret, with the close it had while every caret pair opened, or -1. A pass adds in source order.
      */
     public function add(int $start, int $close): void

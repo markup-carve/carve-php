@@ -52,7 +52,14 @@ trait ScannerParts
      */
     private function isOutsideNotes(int $i): bool
     {
-        return $this->notesOpen === 0 && $this->notes?->texts->covers($i) !== true;
+        if ($this->notesOpen > 0 || $this->notes === null) {
+            return $this->notesOpen === 0;
+        }
+        if ($this->altImages?->partsInNotes === false) {
+            return $this->notes->texts->isEmpty();
+        }
+
+        return !$this->notes->texts->covers($i);
     }
 
     /**
@@ -70,11 +77,11 @@ trait ScannerParts
      */
     private function endsInNotes(int $i): bool
     {
-        if ($this->notes !== null || $this->notesOpen === 0 || $i !== $this->lineAt || $this->noteRecord === null) {
+        if ($this->notes !== null || $this->notesOpen === 0 || $i !== $this->lineAt || $this->altImages?->partsInNotes === false) {
             return false;
         }
         $room = Tables::INLINE_DEPTH - $this->openEntries();
-        if (!$this->noteRecord->staysOpen($i, $room, $this->caretsOpen)) {
+        if ($this->noteRecord?->staysOpen($i, $room, $this->caretsOpen) !== true) {
             return false;
         }
         $this->caretInNote = true;
