@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeMigration;
 use MarkupCarve\Carve\Option\RenderMode;
@@ -311,7 +312,7 @@ trait CommandOperations
         }
         // C2-A-217: the bare tree is JCS bytes; carve-js writes the envelope in insertion order.
         $written = $migrated['envelope'] !== null
-            ? json_encode($migrated['envelope'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
+            ? json_encode($migrated['envelope'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR, DeepJson::DEPTH)
             : TreeEncoder::canonical($migrated['document']);
         fwrite($out, $written . "\n");
         foreach ($migrated['diagnostics'] as $diagnostic) {

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\EngineOptions;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -47,7 +48,7 @@ final readonly class DiffProfileView
         $doc = clone $view;
         $doc->children = $this->blocks($view->children ?? []);
 
-        $value = json_decode(Engine::encodeTree($doc), true, 512, JSON_THROW_ON_ERROR);
+        $value = DeepJson::decode(Engine::encodeTree($doc), true);
         DiffRenderer::validateNode($value);
         $this->taskLabels->embed($doc, $value);
 

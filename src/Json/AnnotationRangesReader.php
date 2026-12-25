@@ -80,7 +80,7 @@ final class AnnotationRangesReader
         $out = [];
         foreach (get_object_vars($data) as $key => $value) {
             try {
-                $out[(string)$key] = new JsonValue(json_encode($value, self::FLAGS));
+                $out[(string)$key] = new JsonValue(json_encode($value, self::FLAGS, DeepJson::DEPTH));
             } catch (JsonException) {
                 throw new CarveTreeError(
                     $at . str_replace(['~', '/'], ['~0', '~1'], (string)$key),

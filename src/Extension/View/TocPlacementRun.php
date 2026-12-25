@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension\View;
 
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use function count;
 use function is_array;
@@ -140,7 +141,9 @@ final class TocPlacementRun
      */
     private function jsonLength(ListNode $list): int
     {
-        return strlen((string)json_encode($this->withoutPositions((new ReadonlyInput(jsonObjects: true))->subtree($list)), self::JSON));
+        $value = $this->withoutPositions((new ReadonlyInput(jsonObjects: true))->subtree($list));
+
+        return strlen((string)json_encode($value, self::JSON, DeepJson::DEPTH));
     }
 
     private function withoutPositions(mixed $value): mixed

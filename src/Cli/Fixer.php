@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Options as TypedOptions;
 
 /**
@@ -146,7 +147,7 @@ final class Fixer
     private static function opensList(string $source, ByteRange $range, string $replacement): bool
     {
         $changed = substr_replace($source, $replacement, $range->startOffset, $range->endOffset - $range->startOffset);
-        $tree = json_decode(Carve::encodeTree(Carve::parse($changed)), true);
+        $tree = DeepJson::decode(Carve::encodeTree(Carve::parse($changed)), true);
 
         return is_array($tree) && self::hasItemAt($tree, $range->startOffset);
     }

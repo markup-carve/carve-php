@@ -43,7 +43,7 @@ final class AnnotationRangeCheck
     public static function check(stdClass $root, mixed $sidecar, array $declared): void
     {
         if (!$sidecar instanceof AnnotationRanges) {
-            $sidecar = (new AnnotationRangesReader())->fromJson((string)json_encode($sidecar));
+            $sidecar = (new AnnotationRangesReader())->fromJson((string)json_encode($sidecar, 0, DeepJson::DEPTH));
         }
         $ranges = self::checkRanges($root, $sidecar, $declared);
         self::checkBindings($root, $ranges);
@@ -57,7 +57,7 @@ final class AnnotationRangeCheck
     public static function validatedSidecar(string $json): stdClass
     {
         try {
-            $value = json_decode($json, false, 512, JSON_THROW_ON_ERROR);
+            $value = DeepJson::decode($json);
         } catch (JsonException) {
             throw new CarveTreeError('', TreeErrorReason::InvalidAnnotations, 'annotation-range-schema');
         }
@@ -188,7 +188,7 @@ final class AnnotationRangeCheck
     private static function checkData(array $data, string $path, array $declared): void
     {
         foreach ($data as $key => $json) {
-            $value = json_decode($json->json, false, 512, JSON_THROW_ON_ERROR);
+            $value = DeepJson::decode($json->json);
             $keyPath = $path . '/' . str_replace(['~', '/'], ['~0', '~1'], (string)$key);
             if (!preg_match(self::QUALIFIED, (string)$key)) {
                 throw new CarveTreeError($keyPath, TreeErrorReason::InvalidAnnotations, 'annotation-range-schema');

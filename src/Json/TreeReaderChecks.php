@@ -129,7 +129,7 @@ trait TreeReaderChecks
             $payload = $item->value;
             $payloadBytes += is_string($payload)
                 ? strlen($payload)
-                : strlen((string)json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+                : strlen((string)json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, DeepJson::DEPTH));
             if ($payloadBytes > 8388608) {
                 throw new CarveTreeError($path . '/payload', TreeErrorReason::InvalidExtension, 'extension-payload-bytes');
             }

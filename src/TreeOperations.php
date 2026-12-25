@@ -19,16 +19,16 @@ use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\Include\ResolverBridge;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\Envelope;
 use MarkupCarve\Carve\Json\PatchEntryReader;
-use MarkupCarve\Carve\Json\PatchValue;
+use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeMigration;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
-use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Output\CarveWriter;
@@ -236,11 +236,12 @@ trait TreeOperations
         }
         unset($options['fingerprint']);
         $reader = self::readerOptions($options);
-        $entries = json_decode((string)json_encode($patch, JSON_PRESERVE_ZERO_FRACTION), false, PatchValue::DEPTH);
+        $json = json_encode($patch, JSON_PRESERVE_ZERO_FRACTION, DeepJson::DEPTH);
+        $entries = $json === false ? null : DeepJson::decode($json);
 
         return TreePatch::apply(
             is_string($tree) ? $tree : self::encodeTree($tree),
-            (new PatchEntryReader())->operations((new JsonValue())->isJson($entries) ? $entries : null),
+            (new PatchEntryReader())->operations($entries),
             $fingerprint,
             static fn (string $json): Node => TreeReader::read($json, $reader),
         );
@@ -555,18 +556,19 @@ trait TreeOperations
     /**
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Json\TreeDepth|null $depth For a tree in array form.
      *
      * @return \MarkupCarve\Carve\Node
      */
-    private static function readTree(Node|array $tree, array $options): Node
+    private static function readTree(Node|array $tree, array $options, ?TreeDepth $depth = null): Node
     {
         if ($tree instanceof Node && self::sourceOf($tree) === null) {
             return TreeReader::readNode($tree, $options);
         }
         $json = $tree instanceof Node ? TreeEncoder::json($tree, self::sourceOf($tree))
-            : json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            : json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE, DeepJson::DEPTH);
 
-        return TreeReader::read($json === false ? '' : $json, $options);
+        return TreeReader::read($json === false ? '' : $json, $options, $depth);
     }
 
     /**
@@ -589,7 +591,9 @@ trait TreeOperations
         bool $origins = false,
     ): array {
         $source = $tree instanceof Node ? self::sourceOf($tree) : null;
-        $doc = $source !== null ? Extensions::copy($tree) : self::readTree($tree, self::readerExtensions($opts->extensions));
+        // A diff fragment is a part of a resolved view.
+        $depth = $opts->fragmentTargets === null ? null : new TreeDepth(ownView: true);
+        $doc = $source !== null ? Extensions::copy($tree) : self::readTree($tree, self::readerExtensions($opts->extensions), $depth);
         $opts->fragmentTargets?->captureNumbers($doc);
         if ($source !== null) {
             self::checkRenderInput($source, $opts);
