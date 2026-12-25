@@ -99,6 +99,14 @@ trait WriteStructuralRecovery
         $written = $this->parsedSource !== null && !isset($options['extensions'])
             ? $this->writeRecovered($tree, $layout, $options, $readsSupplied)
             : $this->writeHosted($tree, $layout, $options, $readsSupplied);
+        if ($tree instanceof Document && $this->parsedSource === null) {
+            $written = (new IndependentLosses($this->nodeRead))->with(
+                $tree,
+                $written,
+                fn (Document $other): WriteResult => $this->writeHosted($other, null, $options, $readsSupplied),
+                fn (string $source): Node => $this->compare->unpositioned($source, $options),
+            );
+        }
         $bare = $this->inNoteForms($written->source, $options);
 
         return $bare === $written->source ? $written : new WriteResult($bare, $written->diagnostics);
