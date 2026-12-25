@@ -151,7 +151,7 @@ final class DjotInlineTree
 
                 break;
             case DjotInlineEvent::Autolink:
-                $this->add(self::autolink($match->value));
+                $this->add($this->autolink($match->value));
 
                 break;
             case DjotInlineEvent::RawInline:
@@ -172,7 +172,7 @@ final class DjotInlineTree
     /**
      * carve#7213: djot.js#162 prefixes `mailto:` to an address that already has a scheme.
      */
-    private static function autolink(string $address): Link
+    private function autolink(string $address): Link
     {
         $email = preg_match('/[^:]@/', $address) === 1;
         $scheme = $email && preg_match('/\A[A-Za-z][A-Za-z0-9+.-]*:/', $address) === 1;
@@ -285,13 +285,13 @@ final class DjotInlineTree
             $this->parser->moveAttributeIds($link, $this->top()->node);
         }
         if ($isDestination) {
-            $destination = str_replace(["\r", "\n"], '', self::unescape($source));
+            $destination = str_replace(["\r", "\n"], '', $this->unescape($source));
             $node instanceof Image ? $node->setSource($destination) : $node->setDestination($destination);
             $this->add($node);
 
             return;
         }
-        $key = $source === '' ? $text : self::unescape($source);
+        $key = $source === '' ? $text : $this->unescape($source);
         $key = DjotInlineParser::normalizeLabel($key);
         $node->setReferenceLabel($source === '' ? '' : $key);
         if ($source === '' && $node instanceof Link) {
@@ -324,7 +324,7 @@ final class DjotInlineTree
     /**
      * A backslash before a line break goes with the break.
      */
-    private static function unescape(string $source): string
+    private function unescape(string $source): string
     {
         return str_contains($source, '\\')
             ? preg_replace('/\\\\([!-\/:-@\[-`{-~ ]|[ \t]*\r?\n)/', '$1', $source) ?? $source : $source;

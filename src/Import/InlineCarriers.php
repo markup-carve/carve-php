@@ -200,7 +200,13 @@ final class InlineCarriers
         if (self::isGeneratedRefId($node->attr('id'), $href, $node->plain())) {
             $omit[] = 'id';
         }
-        $mapped = $this->withoutNotePrefix(Attrs::of($node, $this->context, $omit));
+        $mapped = Attrs::of($node, $this->context, $omit);
+        $attrs = J::attrs($mapped);
+        $pairs = J::pairs($attrs);
+        if ($this->context->djotNoteCarrier !== null && $pairs !== []) {
+            $attrs['keyValues'] = $this->withoutNotePrefix($pairs, $this->context->djotNoteCarrier);
+            $mapped['attrs'] = $attrs;
+        }
         if ($note !== null && $note->inline && $label === null) {
             return [['type' => 'inline_footnote', 'children' => $this->noteInline($note->item)] + $mapped];
         }
@@ -211,25 +217,18 @@ final class InlineCarriers
     /**
      * The attributes of a Djot note call that its render writes too, under their authored names.
      *
-     * @param array<string, mixed> $mapped
+     * @param array<array{string, string}> $pairs
+     * @param string $prefix
      *
-     * @return array<string, mixed>
+     * @return array<array{string, string}>
      */
-    private function withoutNotePrefix(array $mapped): array
+    private function withoutNotePrefix(array $pairs, string $prefix): array
     {
-        $prefix = $this->context->djotNoteCarrier;
-        $attrs = J::attrs($mapped);
-        if ($prefix === null || J::pairs($attrs) === []) {
-            return $mapped;
-        }
-        $attrs['keyValues'] = array_map(
+        return array_map(
             static fn (array $pair): array => str_starts_with($pair[0], $prefix . '-')
                 ? [substr($pair[0], strlen($prefix) + 1), $pair[1]] : $pair,
-            J::pairs($attrs),
+            $pairs,
         );
-        $mapped['attrs'] = $attrs;
-
-        return $mapped;
     }
 
     /**

@@ -252,7 +252,7 @@ final class DjotInlineMatcher
             $raw === null ? $this->verbatim : DjotInlineEvent::RawInline,
             $this->verbatimStart,
             $next - 1,
-            self::trimmed($content),
+            $this->trimmed($content),
             $raw ?? '',
         );
 
@@ -262,7 +262,7 @@ final class DjotInlineMatcher
     /**
      * One space next to a backtick at either end is dropped.
      */
-    private static function trimmed(string $content): string
+    private function trimmed(string $content): string
     {
         $content = str_starts_with($content, ' `') ? substr($content, 1) : $content;
 
@@ -386,7 +386,7 @@ final class DjotInlineMatcher
             // Djot code without content has no Carve spelling, so its lone backtick stays text.
             $this->matches[] = $unmatched
                 ? new DjotInlineMatch(DjotInlineEvent::Text, $this->verbatimStart, $this->verbatimStart)
-                : new DjotInlineMatch($this->verbatim, $this->verbatimStart, $length - 1, self::trimmed($content));
+                : new DjotInlineMatch($this->verbatim, $this->verbatimStart, $length - 1, $this->trimmed($content));
 
             return;
         }

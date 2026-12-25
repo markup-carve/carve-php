@@ -72,7 +72,7 @@ final class DjotInlineParser extends InlineParser
         $attributeFreeEnd = $this->attributeFreeLines > 0 ? $this->refusedRunEnd($text) : 0;
         $this->attributeFreeLines = 0;
         if ($attributeFreeEnd === 0 && preg_match(self::PLAIN, $text) === 1) {
-            self::appendLines($parent, $text);
+            $this->appendLines($parent, $text);
 
             return;
         }
@@ -90,7 +90,7 @@ final class DjotInlineParser extends InlineParser
     /**
      * The nodes of a text without inline markup.
      */
-    private static function appendLines(Node $parent, string $text): void
+    private function appendLines(Node $parent, string $text): void
     {
         if (str_ends_with($text, "\n")) {
             $text = rtrim(substr($text, 0, -1), ' ');

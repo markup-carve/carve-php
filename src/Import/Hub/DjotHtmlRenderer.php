@@ -246,7 +246,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
      */
     private const UNSPELLED_DESTINATION = '/[' . self::JS_SPACE . '"<>`]/u';
 
-    private static function encodeDestination(string $destination): string
+    private function encodeDestination(string $destination): string
     {
         return preg_replace_callback(
             self::UNSPELLED_DESTINATION,
@@ -269,8 +269,8 @@ final class DjotHtmlRenderer extends HtmlRenderer
             return '[' . $this->renderChildren($node) . $this->escape($suffix);
         }
         $destination = $node->getDestination();
-        if ($destination !== null && !$node->isAutolink() && $this->parser?->namesHeading($node) !== true) {
-            $node->setDestination(self::encodeDestination($destination));
+        if ($destination !== null && !$node->isAutolink() && $this->parser?->namesGeneratedHeading($node) !== true) {
+            $node->setDestination($this->encodeDestination($destination));
         }
 
         return parent::renderLink($node);
@@ -381,8 +381,8 @@ final class DjotHtmlRenderer extends HtmlRenderer
         $this->carryAuthoredAlt($node);
         if ($this->parser?->hasUndefinedReference($node) !== true) {
             $this->reportImageChildren($node);
-            if ($this->parser?->namesHeading($node) !== true) {
-                $node->setSource(self::encodeDestination($node->getSource()));
+            if ($this->parser?->namesGeneratedHeading($node) !== true) {
+                $node->setSource($this->encodeDestination($node->getSource()));
             }
 
             return parent::renderImage($node);

@@ -46,13 +46,13 @@ trait DjotDiagnosticReferences
     }
 
     /**
-     * Whether the reference names a heading, whose id is spelled as Carve gives it.
+     * Whether the reference names a heading outside the notes whose id Carve gives.
      */
-    public function namesHeading(Link|Image $node): bool
+    public function namesGeneratedHeading(Link|Image $node): bool
     {
         $key = $this->referenceKey($node);
 
-        return $key !== null && $this->getReference($key) !== null && !isset($this->authoredReferenceKeys[$key]);
+        return $key !== null && ($this->generatedHeadings[$key] ?? false) && !isset($this->authoredReferenceKeys[$key]);
     }
 
     /**
@@ -68,11 +68,11 @@ trait DjotDiagnosticReferences
      */
     public function emptyReferenceSource(Link|Image $node): ?string
     {
-        return $this->referenceKey($node) === '' && $node->getAttributes() === [] && ($node instanceof Image || !self::holdsLink($node))
+        return $this->referenceKey($node) === '' && $node->getAttributes() === [] && ($node instanceof Image || !$this->holdsLink($node))
             ? $this->referenceSource($node) : null;
     }
 
-    private static function holdsLink(Link $link): bool
+    private function holdsLink(Link $link): bool
     {
         $pending = $link->getChildren();
         while ($pending !== []) {

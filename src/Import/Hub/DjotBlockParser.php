@@ -93,6 +93,11 @@ final class DjotBlockParser extends BlockParser
     public array $headingLabels = [];
 
     /**
+     * @var array<string, bool> Whether the first heading of each label has no authored id.
+     */
+    private array $generatedHeadings = [];
+
+    /**
      * @var array<string, true>
      */
     public array $authoredReferenceKeys = [];
@@ -233,6 +238,7 @@ final class DjotBlockParser extends BlockParser
         $this->movedDefinitionLists = [];
         $this->document = null;
         $this->headingLabels = [];
+        $this->generatedHeadings = [];
         $this->groupFrames = [];
         $this->droppedGroups = [];
         $this->noteIdsApplied = false;
@@ -658,7 +664,9 @@ final class DjotBlockParser extends BlockParser
             }
             if ($child instanceof Heading) {
                 $plain = $tracker->getPlainText($child);
-                $labels[] = preg_replace('/\s+/', ' ', trim($plain)) ?? $plain;
+                $label = preg_replace('/\s+/', ' ', trim($plain)) ?? $plain;
+                $labels[] = $label;
+                $this->generatedHeadings[$label] ??= $child->getFoldedAttribute('id') === null;
             } else {
                 array_push($labels, ...$this->bodyHeadingLabels($child, $tracker));
             }

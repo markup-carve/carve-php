@@ -96,7 +96,7 @@ final class DjotTableParser extends TableParser
     {
         if ($line !== $this->row) {
             $this->row = $line;
-            $this->cells = self::split(rtrim($line, " \t\r"));
+            $this->cells = $this->split(rtrim($line, " \t\r"));
         }
 
         return $this->cells;
@@ -105,7 +105,7 @@ final class DjotTableParser extends TableParser
     /**
      * @return array<string>|null
      */
-    private static function split(string $row): ?array
+    private function split(string $row): ?array
     {
         $length = strlen($row);
         if ($length < 2 || $row[0] !== '|' || $row[$length - 1] !== '|') {
@@ -113,7 +113,7 @@ final class DjotTableParser extends TableParser
         }
         $cells = [];
         for ($from = 1; $from < $length; $from = $end + 1) {
-            $end = self::cellEnd($row, $from);
+            $end = $this->cellEnd($row, $from);
             if ($end === null) {
                 return null;
             }
@@ -127,7 +127,7 @@ final class DjotTableParser extends TableParser
      * The `|` that ends the cell: the first one outside a code span and not behind a backslash. An attribute group
      * hides backticks only.
      */
-    private static function cellEnd(string $row, int $at): ?int
+    private function cellEnd(string $row, int $at): ?int
     {
         $length = strlen($row);
         $textEnd = 0;
@@ -137,14 +137,14 @@ final class DjotTableParser extends TableParser
                 return $at;
             }
             if ($char === '`') {
-                $at = self::codeEnd($row, $at);
+                $at = $this->codeEnd($row, $at);
             } elseif ($char === '\\') {
-                $at += self::escapeWidth($row, $at);
+                $at += $this->escapeWidth($row, $at);
             } elseif ($at < $textEnd || DjotDelimiter::tryFrom($row[$at + 1] ?? '') !== null) {
                 $at++;
             } else {
                 $group = DjotAttributeGroup::read($row, $at);
-                $pipe = self::groupPipe($row, $at, $group->position);
+                $pipe = $this->groupPipe($row, $at, $group->position);
                 if ($pipe !== null) {
                     return $pipe;
                 }
@@ -159,12 +159,12 @@ final class DjotTableParser extends TableParser
     /**
      * A `|` behind any backslash stays in the cell, one that is itself escaped included.
      */
-    private static function escapeWidth(string $row, int $at): int
+    private function escapeWidth(string $row, int $at): int
     {
         return ctype_punct($row[$at + 1] ?? '') ? 2 + (substr($row, $at, 3) === '\\\\|' ? 1 : 0) : 1;
     }
 
-    private static function codeEnd(string $row, int $at): int
+    private function codeEnd(string $row, int $at): int
     {
         $fence = strspn($row, '`', $at);
         $at += $fence;
@@ -180,7 +180,7 @@ final class DjotTableParser extends TableParser
         return $at;
     }
 
-    private static function groupPipe(string $row, int $at, int $end): ?int
+    private function groupPipe(string $row, int $at, int $end): ?int
     {
         $pipe = strpos($row, '|', $at);
         while ($pipe !== false && $pipe <= $end) {

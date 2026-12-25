@@ -92,7 +92,7 @@ final class DjotReferenceText
                 $imageAlt && $child instanceof Image => $this->innerAlts[$child] ?? $child->getAlt(),
                 isset($this->texts[$child]) => $this->texts[$child],
                 $child instanceof ContentNodeInterface => $child->getContent(),
-                $child instanceof FootnoteRef => $imageAlt ? self::noteAlt($child->getLabel()) : $child->getLabel(),
+                $child instanceof FootnoteRef => $imageAlt ? $this->noteAlt($child->getLabel()) : $child->getLabel(),
                 $child instanceof SoftBreak, $child instanceof HardBreak => "\n",
                 default => $this->of($child, $imageAlt),
             };
@@ -104,7 +104,7 @@ final class DjotReferenceText
     /**
      * A note label with an escape stays visible in the alternative text.
      */
-    private static function noteAlt(string $label): string
+    private function noteAlt(string $label): string
     {
         return preg_match('/\\\\(?:[!-\/:-@\[-`{-~]|\z)/', $label) === 1 ? $label : '';
     }

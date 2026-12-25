@@ -689,7 +689,7 @@ trait DjotBlockLists
             );
         }
         if ($parent instanceof Footnote && str_starts_with($lines[0] ?? '', ' ')) {
-            $lines[0] = self::noteListColumn($lines[0], $parent->getLabel());
+            $lines[0] = $this->noteListColumn($lines[0], $parent->getLabel());
         }
         $this->lineMaps[] = $lineMap;
         $this->groupFrames[] = [];
@@ -704,7 +704,7 @@ trait DjotBlockLists
     /**
      * djot.js counts the columns before a list on the marker line of a note in UTF-16 units, the library in bytes.
      */
-    private static function noteListColumn(string $line, string $label): string
+    private function noteListColumn(string $line, string $label): string
     {
         $excess = strlen($label) - intdiv(strlen(mb_convert_encoding($label, 'UTF-16LE', 'UTF-8')), 2);
 

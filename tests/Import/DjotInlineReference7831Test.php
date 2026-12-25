@@ -51,6 +51,11 @@ final class DjotInlineReference7831Test extends TestCase
                 "a[^1]{role=r}\n\n[^1]: n\n",
                 [],
             ],
+            'link to a heading in a note' => [
+                "[^1]: # \"\"\n\n[^1] [text][\"\"]\n",
+                "[^1]: {id=\"\\\"\\\"\"}\n  = ““\n\n[^1] [text](#%22%22)\n",
+                [],
+            ],
             'run of seven hyphens' => ["a-------b\n", "a—––b\n", []],
             'marker below text in a quote' => [
                 "> x\n> - {.x}\ntext\n",
