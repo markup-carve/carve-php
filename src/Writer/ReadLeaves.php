@@ -64,6 +64,13 @@ final class ReadLeaves
     private const OPEN = 5;
 
     /**
+     * The bytes behind the cursor searched for another place of a text, so that a long leaf is not read once per text.
+     *
+     * @var int
+     */
+    private const WINDOW = 4096;
+
+    /**
      * @var list<array{int, string}>
      */
     private array $leaves = [];
@@ -127,7 +134,7 @@ final class ReadLeaves
                 $this->leaf = $at;
                 $this->offset = $found + strlen($core);
                 // A second occurrence can be the text, and this one the spelling of a lost node.
-                $this->exact = $this->exact || strpos($value, $core, $this->offset) === false;
+                $this->exact = $this->exact || !str_contains(substr($value, $this->offset, self::WINDOW), $core);
 
                 return substr($value, $from, $found - $from);
             }
@@ -148,7 +155,7 @@ final class ReadLeaves
             for ($at = $this->leaf; ($this->leaves[$at][0] ?? self::BREAK) !== self::BREAK; $at++) {
                 [$kind, $value] = $this->leaves[$at];
                 $from = $at === $this->leaf ? $this->offset : 0;
-                if ($kind === self::TEXT && strpos($value, $spelled, $from) !== false) {
+                if ($kind === self::TEXT && str_contains(substr($value, $from, self::WINDOW + strlen($spelled)), $spelled)) {
                     $this->leaf = $at;
                     $this->offset = $from;
 
@@ -166,9 +173,9 @@ final class ReadLeaves
     {
         $lead = (int)strpos($line, $core);
         foreach ([$line, substr($line, 0, $lead + strlen($core))] as $spelled) {
-            $at = strpos($value, $spelled, $from);
+            $at = strpos(substr($value, $from, self::WINDOW + strlen($spelled)), $spelled);
             if ($at !== false) {
-                return $at + $lead;
+                return $from + $at + $lead;
             }
         }
 

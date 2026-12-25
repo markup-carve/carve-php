@@ -10,12 +10,13 @@ use MarkupCarve\Carve\Ast\Node\Citation;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 
 /**
  * One walk over a supplied tree for what the writer takes out before the write: fields without a spelling
- * (`UnhostedFields`) and nodes without one (`OmittedNodes`).
+ * (`UnhostedFields`) and nodes without one (`OmittedNodes`), and for texts it joins.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -26,6 +27,8 @@ final class SuppliedScan
     private bool $hasUnhosted = false;
 
     private bool $mayOmit = false;
+
+    private bool $hasSplitTexts = false;
 
     public function __construct(private readonly NodeRead $read, Document $tree)
     {
@@ -48,6 +51,14 @@ final class SuppliedScan
         return $this->mayOmit;
     }
 
+    /**
+     * Whether two texts stand side by side (`SplitTexts`).
+     */
+    public function hasSplitTexts(): bool
+    {
+        return $this->hasSplitTexts;
+    }
+
     private function node(Node $node): void
     {
         if ($node instanceof Text) {
@@ -58,7 +69,7 @@ final class SuppliedScan
             return;
         }
         $this->mayOmit = $this->mayOmit || ($node instanceof InlineExtension || $node instanceof BlockExtension
-            ? $node->source === null : isset($node->children) && $node->children === []);
+            ? $node->source === null : $node instanceof SmallCaps || isset($node->children) && $node->children === []);
         $this->hasUnhosted = $this->hasUnhosted || isset($node->data) || isset($node->metadata)
             || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null));
         $this->below($node);
@@ -86,7 +97,11 @@ final class SuppliedScan
      */
     private function list(array $values): void
     {
+        $behindText = false;
         foreach ($values as $value) {
+            $isText = $value instanceof Text;
+            $this->hasSplitTexts = $this->hasSplitTexts || ($isText && $behindText);
+            $behindText = $isText;
             if ($value instanceof Node) {
                 $this->node($value);
             } elseif (is_array($value)) {

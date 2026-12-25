@@ -21,14 +21,14 @@ use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\ReplayedViewTransform;
+use MarkupCarve\Carve\Extension\UnclaimedOpeners;
+use MarkupCarve\Carve\Extension\View\CoreFallback;
 use MarkupCarve\Carve\Extension\View\ScopedViewTransform;
 use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\HeadingShift;
-use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
-use MarkupCarve\Carve\Html\RenderLossRange;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -330,6 +330,23 @@ trait ParseOperations
         ?Closure $assess = null,
         bool $parseEntries = true,
     ): RenderResult {
+        return self::transformedView($input, $transforms, $opts, $assess)->result($opts, $parseEntries);
+    }
+
+    /**
+     * C2-X-053: the resolved view of a render after the heading shift and `$transforms`.
+     *
+     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
+     * @param \MarkupCarve\Carve\EngineOptions $opts
+     * @param (\Closure(\MarkupCarve\Carve\Node): void)|null $assess Reads the parsed tree of a source before it renders.
+     */
+    private static function transformedView(
+        Node|array|string $input,
+        array $transforms,
+        EngineOptions $opts,
+        ?Closure $assess = null,
+    ): TransformedView {
         [$doc, $source, $facts, $findings] = is_string($input)
             ? self::renderInput($input, $opts, $assess)
             : [...self::resolvedTree($input, $opts), new Findings()];
@@ -349,32 +366,8 @@ trait ParseOperations
                 $facts = Resolver::resolve($doc, $source, $opts, true)->facts;
             }
         }
-        [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true, $shiftAbove, true);
-        $entries = $parseEntries ? $findings->finish($findingsRoot) : [];
-        array_push($entries, ...$transformEntries);
-        foreach ((new RenderLossRange())->findings($log, $source, $doc)->finish($doc) as $i => $loss) {
-            $entry = $log->entries[$i];
-            $severity = $opts->strictLosses ? Severity::Error : Severity::from($entry['severity']);
-            $path = $entry['code'] === HeadingShift::CODE ? $shiftPath : $loss->path;
-            if ($path !== null && $entry['field'] !== null) {
-                $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $entry['field']);
-            }
-            $entries[] = new Diagnostic(
-                new RecordCode(
-                    $entry['code'],
-                ),
-                $severity,
-                Channel::from($entry['channel']),
-                $entry['message'],
-                $path,
-                $loss->range,
-                $loss->file,
-            );
-        }
 
-        [$entries, $suppressed] = Cap::apply($entries, $opts, true);
-
-        return new RenderResult($opts->strictLosses && $log->entries !== [] ? '' : $html, $entries, $suppressed);
+        return new TransformedView($doc, $source, $facts, $findings, $findingsRoot, $transformEntries, $shiftAbove, $shiftPath);
     }
 
     /**
@@ -385,23 +378,25 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\EngineOptions $opts
      *
-     * @throws \MarkupCarve\Carve\CarveRenderError
-     *
      * @return string
      */
     private static function transformedHtml(Node|array|string $input, TypedOptions|array $options, EngineOptions $opts): string
     {
         $host = new PhpRender($opts->xhtml, $opts->stripAuthoredStyle);
-        $result = self::renderDetailed($input, [], $options, $host, replay: $opts->replay);
-        $lost = array_values(array_filter(
-            $result->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
-        ));
-        if ($lost !== [] && $opts->strictLosses) {
-            throw new CarveRenderError($lost);
-        }
 
-        return $result->html;
+        return (new StrictLosses($opts))->html(self::renderDetailed($input, [], $options, $host, replay: $opts->replay));
+    }
+
+    /**
+     * C2-H-219: the view of a tree that `renderDiff` compares, after the registered document transforms. Under
+     * `strictLosses` a failed transform of either tree refuses the diff.
+     */
+    public static function diffView(Node $input, EngineOptions $opts): TransformedView
+    {
+        $view = self::transformedView($input, self::registeredTransforms($opts->extensions), $opts);
+        (new StrictLosses($opts))->html(new RenderResult('', $view->failures));
+
+        return $view;
     }
 
     /**
@@ -468,7 +463,8 @@ trait ParseOperations
             }
             $candidate = Extensions::copy($view);
             try {
-                $changed = self::engineRun($transform->transform, new ViewTypography($opts->smartTypography, $opts->quotes))($candidate);
+                $run = (new CoreFallback())->inRender($transform->transform, $opts);
+                $changed = self::engineRun($run, new ViewTypography($opts->smartTypography, $opts->quotes), $opts->roundtrip)($candidate);
                 // An engine-view transform may rewrite a node's `type`; read it, not the kind set before the run.
                 if ($changed->type !== NodeType::Document->value) {
                     throw new UnexpectedValueException('document transform did not return a document');
@@ -488,7 +484,7 @@ trait ParseOperations
                 }
                 $reader = self::readerExtensions($opts->extensions);
                 if (!ViewCheck::passes($changed, $reader)) {
-                    TreeReader::checkTreeOf($changed, $reader);
+                    TreeReader::checkTreeOf($changed, $reader, $view);
                 }
                 $view = $changed;
                 $changedView = true;
@@ -515,13 +511,13 @@ trait ParseOperations
      *
      * @return \Closure(\MarkupCarve\Carve\Node): \MarkupCarve\Carve\Node
      */
-    private static function engineRun(ViewTransform $transform, ViewTypography $typography): Closure
+    private static function engineRun(ViewTransform $transform, ViewTypography $typography, bool $roundtrip): Closure
     {
         if ($transform instanceof EngineViewTransform) {
             return $transform->engine;
         }
 
-        return static function (Node $view) use ($transform, $typography): Node {
+        return static function (Node $view) use ($transform, $typography, $roundtrip): Node {
             $main = $view->layout['transformSource'] ?? null;
             $map = new TypedNodeMap(is_string($main) ? ['' => $main] + $view->includeSources : []);
             // A replay pairs the view the readonly path handed the host with this one, which has the same shape.
@@ -537,6 +533,9 @@ trait ParseOperations
             $result = $transform instanceof ScopedViewTransform
                 ? $transform->transformIn($typed, new EngineIncludeScope($map), $typography)
                 : $transform->transform($typed);
+            if ($roundtrip) {
+                $map->followCopies($typed, $result);
+            }
             $engine = $map->engineOf($result);
             if ($engine !== $view) {
                 // The root facts a host cannot build: the included sources and the source of the view.
@@ -600,10 +599,11 @@ trait ParseOperations
             self::expand($doc, $findings, $opts, $hasInclude, $tally);
             if ($opts->extensions !== []) {
                 $linkKeys = (new LinkKeysByFile())->of($doc);
+                $openers = new UnclaimedOpeners($opts->extensions);
                 Extensions::apply(
                     $doc,
                     $opts->extensions,
-                    static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? []),
+                    static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? [], $openers),
                     $findings,
                     $source,
                     $opts->replay?->takeClaims(),
@@ -611,7 +611,7 @@ trait ParseOperations
                 );
             }
             if ($keep) {
-                SnippetExpander::expand($doc, $opts->roundtrip, $opts->extensions === [], $origins);
+                SnippetExpander::expand($doc, $opts->roundtrip, $opts->semanticKeys, $opts->extensions === [], $origins);
             }
             $facts = Resolver::resolve($doc, $source, $opts, $keep, $findings, $keep)->facts;
             // Only an abbreviation of the parse or a node of an extension can carry an expansion.
@@ -632,14 +632,15 @@ trait ParseOperations
      *
      * @param \MarkupCarve\Carve\Node $div
      * @param array<string, true> $linkKeys
+     * @param \MarkupCarve\Carve\Extension\UnclaimedOpeners $openers
      *
      * @return string
      */
-    private static function divBody(Node $div, array $linkKeys): string
+    private static function divBody(Node $div, array $linkKeys, UnclaimedOpeners $openers): string
     {
         $blocks = (new TreeEncoder())->encode($div, null)['children'] ?? [];
 
-        return Writer::writeBlocks(is_array($blocks) ? $blocks : [], ['linkKeys' => $linkKeys]);
+        return Writer::writeBlocks(is_array($blocks) ? $blocks : [], ['linkKeys' => $linkKeys], $openers->layout($div->children ?? []));
     }
 
     /**

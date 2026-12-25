@@ -65,7 +65,20 @@ final readonly class FormatLossFields
         $end = $start + strcspn($this->source, "\n", $start, $range->endOffset - $start);
         $marker = $start < $end ? Markers::read($this->source, $start, $end) : null;
 
-        return $marker?->task === null ? null : new ByteRange($marker->box, $marker->box + 3);
+        if ($marker === null) {
+            return null;
+        }
+        if ($marker->task !== null) {
+            return new ByteRange($marker->box, $marker->box + 3);
+        }
+        // C2-B-245: a task on a merged marker line is authored on the next physical line.
+        $tail = substr($this->source, $marker->content, $end - $marker->content);
+        if ($marker->taskAt !== $marker->content || rtrim($tail, " \t") !== '+') {
+            return null;
+        }
+        $box = $end + 1;
+
+        return Markers::taskAt($this->source, $box, $range->endOffset) === null ? null : new ByteRange($box, $box + 3);
     }
 
     public function content(Node $node, ByteRange $range): ?ByteRange

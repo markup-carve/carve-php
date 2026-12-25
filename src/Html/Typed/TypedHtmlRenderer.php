@@ -169,7 +169,7 @@ final class TypedHtmlRenderer
         $this->inline->extensionRenderer = $this->o->extensions === [] && $this->o->rendered === []
             ? null : new TypedExtensionRenderer($this, $this->inline, $this->aw, $this->log, $this->figures);
         $this->unclaimed = null;
-        $this->tables = new TypedTableRenderer($this, $this->figures, $this->inline, $this->aw);
+        $this->tables = new TypedTableRenderer($this, $this->figures, $this->inline, $this->aw, $this->log);
         $this->tasks = new TypedTaskItems($this, $this->inline, $this->aw);
         $this->includes = new TypedIncludes($this);
         $this->containers = new TypedContainers($this, $this->inline, $this->aw);
@@ -185,6 +185,7 @@ final class TypedHtmlRenderer
     public function release(): void
     {
         $this->inline->document = null;
+        $this->inline->files = null;
         $this->inline->snippets = null;
         $this->inline->plain->useText = null;
     }
@@ -225,6 +226,7 @@ final class TypedHtmlRenderer
         $this->used = true;
         $this->inline->targets = $targets === null ? null : $this->targets[$targets] ??= $this->inline->xrefsOf($targets);
         $this->includesExpanded = $includes;
+        $this->inline->files = new TypedFileScopes($doc, $includes);
         $this->inline->spans->oneScope = !$includes;
         $this->snippetDefinitions = $snippets;
         $this->inline->snippetNodes = $snippets;
@@ -414,13 +416,17 @@ final class TypedHtmlRenderer
 
     public function block(BlockContent $node, int $depth, ?QuoteBody $quote = null): ?string
     {
-        if (!$this->log->tracking) {
+        if (!$this->log->tracking || !$node instanceof TypedNode) {
             return $this->blockContent($node, $depth, $quote);
         }
         $previous = $this->log->currentTyped;
-        $this->log->currentTyped = $node instanceof TypedNode ? $node : null;
+        $from = count($this->log->losses);
+        $this->log->currentTyped = $node;
         $html = $this->blockContent($node, $depth, $quote);
         $this->log->currentTyped = $previous;
+        if (count($this->log->losses) > $from + 1) {
+            $this->log->attributesFirst($node, $from);
+        }
 
         return $html;
     }
@@ -471,32 +477,11 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * A paragraph at its place among blocks, followed by the long descriptions of the images it wrote (C2-H-080).
-     */
-    public function paragraphBlock(Paragraph $node, int $depth, ?QuoteBody $quote = null): ?string
-    {
-        $from = count($this->inline->longImages);
-        $html = $this->paragraph($node, $depth, false);
-
-        if (count($this->inline->longImages) === $from) {
-            return $html;
-        }
-        $images = $this->inline->takeLongImages($from);
-        if ($quote !== null) {
-            $quote->describe($depth, fn (int $at): ?string => $this->figures->withLongDescriptions(null, $images, $at));
-
-            return $html;
-        }
-
-        return $this->figures->withLongDescriptions($html, $images, $depth);
-    }
-
-    /**
      * C2-H-018 to C2-H-020: a paragraph of only line breaks writes nothing.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function paragraph(Paragraph $node, int $depth, bool $bare): ?string
+    private function paragraphOf(Paragraph $node, int $depth, bool $bare): ?string
     {
         if (!$this->visible($node)) {
             if ($this->log->tracking) {
@@ -651,7 +636,14 @@ final class TypedHtmlRenderer
                 throw new UnsupportedNode();
             }
             $task = $task || $item->task !== null;
+            $previous = $this->log->currentTyped;
+            $from = count($this->log->losses);
+            $this->log->currentTyped = $item;
             $items[] = $this->item($item, $depth + 1, $tight, $ordered);
+            $this->log->currentTyped = $previous;
+            if (count($this->log->losses) > $from + 1) {
+                $this->log->attributesFirst($item, $from);
+            }
         }
         $tag = $ordered ? 'ol' : 'ul';
         $structural = $marker instanceof ListNodeMarkerOrdered ? $this->carriers->ordered($marker) : [];

@@ -279,4 +279,52 @@ final class LayoutAfterRemovedBlockTest extends TestCase
         self::assertSame([], $written->diagnostics);
         self::assertSame($notes . "\nlast\n", $written->source);
     }
+
+    /**
+     * carve-php#7690: the first equal block has another neighbor.
+     */
+    #[DataProvider('positions')]
+    public function testAGroupTakesTheEqualBlocksThatAreNeighbors(bool $positions): void
+    {
+        $list = ":: t\n: d\n\n";
+        $parsed = Carve::parseWithLayout("{$list}removed\n\n{$list}\\---->\n", null, $positions);
+        $tree = $parsed->tree->withChildren(array_slice($parsed->tree->children, -2));
+        $written = Carve::writeWithDiagnostics($tree, null, $parsed->layout);
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame("{$list}\\---->\n", $written->source);
+    }
+
+    /**
+     * carve-php#7690: the position of the edited note names its own source, its path that of the note before it.
+     */
+    public function testAnEditedBlockBehindAMovedOneKeepsItsOwnSpelling(): void
+    {
+        $indented = str_replace("\n{*", "\n {*", self::NOTE);
+        $parsed = Carve::parseWithLayout("lead\n\n" . $indented . "\n" . self::NOTE);
+        $children = array_slice($parsed->tree->children, 1);
+        self::assertInstanceOf(Footnote::class, $children[1]);
+        $children[1] = $children[1]->withKey('c');
+        $written = Carve::writeWithDiagnostics($parsed->tree->withChildren($children), null, $parsed->layout);
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame($indented . "\n" . str_replace('[^a]', '[^c]', self::NOTE), $written->source);
+    }
+
+    /**
+     * carve-php#7690: the layout names no block behind the tree, but the position of the note is not that of its path.
+     */
+    public function testARemovedBlockIsSeenWithoutAnEntryOfTheLastOne(): void
+    {
+        $parsed = Carve::parseWithLayout("lead\n\n" . self::NOTE);
+        $nodes = array_values(array_filter(
+            $parsed->layout->nodes,
+            static fn (LayoutNode $node): bool => !str_starts_with($node->path, '/children/1'),
+        ));
+        $tree = $parsed->tree->withChildren(array_slice($parsed->tree->children, 1));
+        $written = Carve::writeWithDiagnostics($tree, null, $parsed->layout->withNodes($nodes));
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame(self::NOTE, $written->source);
+    }
 }

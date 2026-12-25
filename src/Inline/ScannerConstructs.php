@@ -31,11 +31,12 @@ trait ScannerConstructs
         $t = $this->t;
         if ($i + 2 < $this->n && $t[$i + 1] === '/' && $t[$i + 2] === '#') {
             $from = $i + 3;
-            if ($from > $this->xrefCache[0] && $from <= $this->xrefCache[1]) {
-                $stop = $this->xrefCache[1];
+            $memo = $this->memo ??= new ScanMemo();
+            if ($from > $memo->xref[0] && $from <= $memo->xref[1]) {
+                $stop = $memo->xref[1];
             } else {
                 $stop = $from + strcspn($t, "> \n", $from);
-                $this->xrefCache = [$from, $stop];
+                $memo->xref = [$from, $stop];
             }
             if ($stop > $from && $stop < $this->n && $t[$stop] === '>') {
                 $node = $this->node(NodeType::Xref, $i, $stop + 1);
@@ -118,7 +119,7 @@ trait ScannerConstructs
         $m = $t[$i + 1];
         if ($m === '%') {
             $close = $this->braceCommentEnd($i);
-            if ($close > 0 && !$this->c->crossesAtomStop($i, $close)) {
+            if ($close > 0) {
                 $node = $this->node(NodeType::Comment, $i, $close);
                 $node->variant = 'braced';
                 $node->value = $this->trimOne(substr($t, $i + 2, $close - $i - 4));
@@ -315,7 +316,7 @@ trait ScannerConstructs
         if ($prev !== -1 && $prev !== 0x0A && !Chars::isSpace($prev)) {
             return -1;
         }
-        if ($this->inImageAlt($i)) {
+        if ($this->altImages?->keeps($i, count($this->frames), count($this->capDelims) + $this->depthTextNotes)) {
             return -1;
         }
         $start = $i;
@@ -338,41 +339,5 @@ trait ScannerConstructs
         $node->value = $value;
 
         return $this->emit([self::NODE, $node, $start, $end, false, null]);
-    }
-
-    /**
-     * C2-I-074, C2-I-024: an image's alt is source text, but an opener that forms no image leaves `%%` a comment.
-     *
-     * @param int $at The offset of the `%%`, or of the label that holds it.
-     * @param bool $inLabel
-     */
-    private function inImageAlt(int $at, bool $inLabel = false): bool
-    {
-        $images = [];
-        foreach ($this->frames as $frame) {
-            if ($frame[0] === self::F_IMAGE) {
-                $images[] = $frame[2];
-            }
-        }
-
-        if (($images === [] && $this->alts?->isText($at) !== true) || $at >= $this->lastImageClose()) {
-            return false;
-        }
-        $this->altPercents ??= new AltPercents($this->alts ?? new AltReading());
-
-        return $this->altPercents->keep($images, $at, $inLabel);
-    }
-
-    /**
-     * The last `]` that may close an image, or -1: one with a tail or a label, and any where a shortcut may form.
-     */
-    private function lastImageClose(): int
-    {
-        if ($this->lastImageClose === null) {
-            $ends = $this->ctx->linkKeys === [] ? ['](', ']['] : [']'];
-            $this->lastImageClose = max(-1, ...array_map(fn (string $end): int => (int)(strrpos($this->t, $end) ?: -1), $ends));
-        }
-
-        return $this->lastImageClose;
     }
 }

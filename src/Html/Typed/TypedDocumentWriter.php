@@ -11,7 +11,6 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Ast\Node\Heading;
-use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Html\AttrWriter;
@@ -86,8 +85,8 @@ final class TypedDocumentWriter
     }
 
     /**
-     * The link definitions of the document's blocks (C2-B-085), whether one of them is a footnote, and the first
-     * `footnotes` directive among them, which places the notes (C2-H-093).
+     * Whether one of the document's blocks is a footnote definition, and the first `footnotes` directive among them, which
+     * places the notes (C2-H-093).
      *
      * @return array{0: bool, 1: \MarkupCarve\Carve\Ast\Node\Directive|null}
      */
@@ -98,9 +97,6 @@ final class TypedDocumentWriter
         // A profile that admits no part of the notes numbers none and places none (C2-H-165).
         $notes = $this->inline->profile?->notes !== false;
         foreach ($doc->children as $child) {
-            if ($child instanceof LinkReferenceDefinition) {
-                $this->inline->linkDefs[$child->key] ??= $child;
-            }
             $definitions = $definitions || ($notes && $child instanceof Footnote);
             if ($notes && $placing === null && $child instanceof Directive && $child->kind === DirectiveKind::Footnotes) {
                 $placing = $child;
@@ -183,7 +179,14 @@ final class TypedDocumentWriter
         }
         $out[] = $this->r->pad(count($open)) . '<section' . $this->carriers->section($heading) . '>';
         $open[] = $level;
+        $previous = $this->log->currentTyped;
+        $from = count($this->log->losses);
+        $this->log->currentTyped = $heading;
         $out[] = $this->r->heading($heading, count($open), true);
+        $this->log->currentTyped = $previous;
+        if (count($this->log->losses) > $from + 1) {
+            $this->log->attributesFirst($heading, $from);
+        }
     }
 
     /**

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
-use Closure;
+use MarkupCarve\Carve\Ast\Node\Document;
 
 /**
- * The trees of the repair parses a writer keeps (carve-js `ParseCache` in write-check.ts). `trees` and `recent` decide
- * what a parse is charged (C2-W-133); `kept` only spares a parse and is shared with a cache made for a trial test.
+ * The trees of the repair parses a writer keeps (carve-js `ParseCache` in write-check.ts). `sources` decides what a
+ * parse is charged (C2-W-133); the trees only spare a parse, and `kept` is shared with a cache made for a trial test.
  *
  * @internal
  */
@@ -21,9 +21,10 @@ final class ParseCache
     private const RECENT_TREES = 16;
 
     /**
-     * @var int
+     * @var int A tree takes over a hundred bytes per character of a dense source, and a hit only spares a parse that is
+     *     charged either way, so few long ones are kept.
      */
-    private const RECENT_CHARS = 2_000_000;
+    private const RECENT_CHARS = 200_000;
 
     /**
      * @var int The characters of the sources whose trees the cache keeps on first sight; the blocks it reuses are short.
@@ -31,17 +32,21 @@ final class ParseCache
     private const MAX_TREE_CHARS = 16_384;
 
     /**
-     * @var array<string, \MarkupCarve\Carve\Writer\Check\Node|null> By source: its tree, or null where it was parsed
-     *     once and not kept.
+     * @var array<string, bool> The short sources parsed so far: true where a further parse is not charged.
+     */
+    public array $sources = [];
+
+    /**
+     * @var array<string, \MarkupCarve\Carve\Writer\Check\Node> The trees of the uncharged sources that were read.
      */
     public array $trees = [];
 
     public int $treeChars = 0;
 
     /**
-     * @var list<array{string, \MarkupCarve\Carve\Writer\Check\Node}>
+     * @var list<array{string, \MarkupCarve\Carve\Ast\Node\Document}> Without their views, which take as much again.
      */
-    public array $recent = [];
+    private array $recent = [];
 
     public KeptTrees $kept;
 
@@ -52,15 +57,17 @@ final class ParseCache
 
     /**
      * A repeated source keeps its tree from its second parse on, so each source is parsed uncounted at most once, which
-     * is no longer than its counted first parse (carve-js `remember`). A closure is called only where the tree is kept.
+     * is no longer than its counted first parse (carve-js `remember`). `parsed` is null where a replayed pass stands in for
+     * the parse: the tree is then made when it is first read.
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Writer\Check\Node|\Closure(): \MarkupCarve\Carve\Writer\Check\Node $parsed
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $parsed
      * @param bool $repeated
      */
-    public function remember(string $source, Node|Closure $parsed, bool $repeated): void
+    public function remember(string $source, ?Node $parsed, bool $repeated): void
     {
-        if (!$repeated && count($this->trees) >= 128) {
+        if (!$repeated && count($this->sources) >= 128) {
+            $this->sources = [];
             $this->trees = [];
             $this->treeChars = 0;
         }
@@ -68,10 +75,13 @@ final class ParseCache
         if ($kept) {
             $this->treeChars += strlen($source);
         }
-        $this->trees[$source] = $kept ? ($parsed instanceof Closure ? $parsed() : $parsed) : null;
+        $this->sources[$source] = $kept;
+        if ($kept && $parsed !== null) {
+            $this->trees[$source] = $parsed;
+        }
     }
 
-    public function rememberRecent(string $source, Node $parsed): void
+    public function rememberRecent(string $source, Document $parsed): void
     {
         array_unshift($this->recent, [$source, $parsed]);
         $chars = 0;
@@ -86,7 +96,7 @@ final class ParseCache
         $this->recent = array_slice($this->recent, 0, $keep);
     }
 
-    public function recentTree(string $source): ?Node
+    public function recentTree(string $source): ?Document
     {
         foreach ($this->recent as [$known, $tree]) {
             if ($known === $source) {

@@ -395,6 +395,7 @@ trait TableWriterRules2
         $height = $below === PHP_INT_MAX ? 1 : $below + 1;
         $points = $this->w->wrapPoints;
         $starts = $this->w->wrapStarts;
+        $losses = $this->w->markLosses();
         $start = $height;
         [$first, $continued, $height] = $this->cellLines($row, $path, $head, $bodyHeader, $below, $start);
         // C2-B-169, C2-W-088: a bare run of a cell that pairs with a run of a later cell reads as a code span, whose
@@ -413,13 +414,17 @@ trait TableWriterRules2
             [$first, $continued, $height] = $this->cellLines($row, $path, $head, $bodyHeader, $below, $start, [$cells, $first, $continued]);
         }
         $this->tickedCells = [];
-        if ($this->titleTicks($row) && self::splitsOtherwise([$first, ...self::continuedSegments($first, $continued, $height)])) {
-            $this->tickedTitles = true;
+        foreach ($this->escapedForms($row) as $form) {
+            if (!self::splitsOtherwise([$first, ...self::continuedSegments($first, $continued, $height)])) {
+                break;
+            }
+            [$this->tickedTitles, $this->valuePipes] = $form;
             $this->w->wrapPoints = $points;
             $this->w->wrapStarts = $starts;
+            $this->w->rollBackLosses($losses);
             [$first, $continued, $height] = $this->cellLines($row, $path, $head, $bodyHeader, $below, $start);
-            $this->tickedTitles = false;
         }
+        [$this->tickedTitles, $this->valuePipes] = [false, ValuePipes::Bare];
         if ($first === []) {
             // C2-W-057: a row with no cell has no spelling, `||` is a row of one empty cell.
             $this->w->lose($path, 'table_row', null);

@@ -7,10 +7,15 @@ namespace MarkupCarve\Carve\Html\Typed;
 use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -137,26 +142,71 @@ final class TypedRenderLosses
         }
 
         return match (DiagnosticCode::tryFrom($loss->code)) {
-            DiagnosticCode::CarrierAttributeDropped => $this->carrierRange($source, $loss->slots['key'] ?? null, $start, $end),
+            DiagnosticCode::CarrierAttributeDropped => $this->droppedRange($source, $loss, $start, $end, $ranges, $denied),
             DiagnosticCode::DestinationDenied => $this->destinationRange($source, $loss->at, $start, $end, $ranges),
             default => [$start, $end],
         };
     }
 
     /**
-     * The dropped attribute through the end of its attribute block.
-     *
-     * @return array{0: int, 1: int}
+     * @return array{int, int}
      */
-    private function carrierRange(string $source, string|int|null $key, int $start, int $end): array
-    {
-        $at = is_string($key) ? stripos($source, $key, $start) : false;
-        if ($at === false || $at >= $end) {
-            return [$start, $end];
+    private function droppedRange(
+        string $source,
+        RenderLoss $loss,
+        int $start,
+        int $end,
+        RenderLossRange $ranges,
+        DeniedRanges $denied,
+    ): array {
+        $node = $loss->at;
+        // C2-H-010: a reference takes the attributes it does not have itself from its definition.
+        if (($node instanceof Link || $node instanceof Image) && !$this->holds($node->attrs, (string)($loss->slots['key'] ?? ''))) {
+            $definition = $denied->definition($node->key);
+            if ($definition !== null) {
+                return $ranges->droppedRange($source, $loss->slots, $definition->startOffset, $definition->endOffset, [], false);
+            }
         }
-        $close = strpos($source, '}', $at);
 
-        return [$at, $close === false ? $at + strlen((string)$key) : $close];
+        return $ranges->droppedRange($source, $loss->slots, $start, $end, $this->childPlaces($node), $this->literal($node));
+    }
+
+    private function holds(?Attributes $attributes, string $name): bool
+    {
+        foreach ($attributes->keyValues ?? [] as [$key]) {
+            if (strcasecmp($key, $name) === 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function literal(?Node $node): bool
+    {
+        return $node instanceof CodeBlock || $node instanceof RawBlock || $node instanceof BlockExtension;
+    }
+
+    /**
+     * @return list<array{int, int}>
+     */
+    private function childPlaces(?Node $node): array
+    {
+        $places = [];
+        $owner = $node instanceof BlockExtension ? $this->position($node)?->endOffset : null;
+        foreach ($node === null ? [] : (new NodeWalker($node))->children($node) as $child) {
+            $pos = $this->position($child);
+            if ($pos === null || $pos->file !== null) {
+                continue;
+            }
+            // The code block in the fallback of a claimed fence is the node itself.
+            if ($child instanceof CodeBlock && $pos->endOffset === $owner) {
+                return $this->childPlaces($child);
+            }
+            $places[] = [$pos->startOffset, $pos->endOffset];
+        }
+
+        return $places;
     }
 
     /**

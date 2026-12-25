@@ -100,6 +100,8 @@ trait WriteGeneratedCertificate
         if (
             $quoteOnly && $this->quotesOnlyGeneratedWrite($tree, $localEscapes, $result->source)
         ) {
+            $this->readBackAs = [$tree, $result->source];
+
             return $result;
         }
 
@@ -127,6 +129,8 @@ trait WriteGeneratedCertificate
         $trimmed = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed);
         $this->readbackEquality ??= new ReadbackPrint(new ReadonlyInput(kinds: true, readBack: true, nodeIds: false));
         if ($this->readbackEquality->proven($read, $trimmed)) {
+            $this->readBackAs = $removed === [] ? [$tree, $source] : $this->readBackAs;
+
             return true;
         }
 

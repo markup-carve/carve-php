@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Node;
@@ -22,6 +23,11 @@ use WeakMap;
 final class RenderLog
 {
     /**
+     * @var list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode> The losses that the attributes and the destination of a node give.
+     */
+    private const OF_ATTRIBUTES = [DiagnosticCode::CarrierAttributeDropped, DiagnosticCode::DestinationDenied];
+
+    /**
      * @var array<array{code: string, severity: string, message: string, channel: string, file: string|null,
      *     node: \MarkupCarve\Carve\Node|null, slots: array<string, string|int>, field: string|null}>
      */
@@ -30,7 +36,7 @@ final class RenderLog
     /**
      * @var list<\MarkupCarve\Carve\Html\RenderLoss>
      */
-    private array $losses = [];
+    public array $losses = [];
 
     public ?Node $currentNode = null;
 
@@ -114,6 +120,53 @@ final class RenderLog
             $field,
             $this->standIns === null ? $at ?? $this->currentTyped : $this->typedOf($at ?? $this->currentTyped),
         );
+    }
+
+    /**
+     * Ends the scope of `$node`, whose losses start at `$from`. C2-H-205: an attribute of the node stands in front of the
+     * losses of its content, whichever of the two the renderer builds first. The callers open and close a scope in
+     * place and call this only where two losses can be in the wrong order, because a call per node is measurable.
+     */
+    public function attributesFirst(TypedNode $node, int $from): void
+    {
+        $node = $this->typedOf($node);
+        $before = [];
+        $own = [];
+        $others = [];
+        foreach (array_slice($this->losses, $from) as $loss) {
+            if ($loss->at === $node && in_array(DiagnosticCode::tryFrom($loss->code), self::OF_ATTRIBUTES, true)) {
+                $own[] = $loss;
+            } elseif ($this->standsBefore($loss->at, $node)) {
+                $before[] = $loss;
+            } else {
+                $others[] = $loss;
+            }
+        }
+        if ($own !== [] && $others !== []) {
+            // Only the end is replaced: a splice copies the whole log for each node.
+            for ($left = count($this->losses) - $from; $left > 0; $left--) {
+                array_pop($this->losses);
+            }
+            array_push($this->losses, ...$before, ...$own, ...$others);
+        }
+    }
+
+    /**
+     * Whether `$other` is an earlier sibling, whose held loss was released by one of `$node`.
+     */
+    private function standsBefore(?TypedNode $other, ?TypedNode $node): bool
+    {
+        $pos = $this->posOf($node);
+        $place = $this->posOf($other);
+
+        return $pos !== null && $place !== null && $place->file === $pos->file && $place->startOffset < $pos->startOffset;
+    }
+
+    private function posOf(?TypedNode $node): ?Position
+    {
+        $pos = $node->pos ?? null;
+
+        return $pos instanceof Position ? $pos : null;
     }
 
     private function typedOf(?TypedNode $node): ?TypedNode
@@ -214,8 +267,8 @@ final class RenderLog
 
     private function releaseBeforeTyped(TypedNode $node): void
     {
-        $pos = property_exists($node, 'pos') ? $node->pos : null;
-        if (!$pos instanceof Position) {
+        $pos = $this->posOf($node);
+        if ($pos === null) {
             return;
         }
         $heap = $this->held[$pos->file ?? ''] ?? null;

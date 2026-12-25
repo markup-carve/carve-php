@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\State;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class ExtensionSourceTest extends TestCase
@@ -295,6 +296,34 @@ final class ExtensionSourceTest extends TestCase
         );
         $source = "{.translate :de}\n```k\nx\n```\n";
         $this->assertSame($source, Carve::format($source, $options));
+    }
+
+    /**
+     * C2-X-049 (#7674): a transform that needs the class or the caption of its fence claims what the writer writes.
+     *
+     * @param string $source
+     */
+    #[TestWith(["{.translate}\n```k\nx\n```\n"])]
+    #[TestWith(["```k\nx\n```\n^ A *b*\n"])]
+    #[TestWith(["{.other}\n```k\nx\n```\n^ c\n"])]
+    public function testTheClaimIsTestedWithAttributesAndCaption(string $source): void
+    {
+        $definition = new ExtensionDefinition(
+            'org.example.k',
+            '1',
+            [],
+            matcher: new Matcher(BlockExtensionForm::Fence, 'k'),
+            transform: new ClosureTransform(static function (Claim $claim): ?BlockExtension {
+                $fence = $claim->typedNode();
+
+                return $fence instanceof CodeBlock && ($fence->attrs?->classes === ['translate'] || $fence->caption !== null)
+                    ? new BlockExtension([], 'org.example.k', [$fence], '1') : null;
+            }),
+        );
+        $result = Carve::formatWithDiagnostics($source, new Options(extensions: [$definition]));
+
+        $this->assertSame($source, $result->source);
+        $this->assertSame([], $result->codes());
     }
 
     public function testTheLeafIsTestedAsWritten(): void

@@ -10,10 +10,12 @@ use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
 use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Decimal;
+use MarkupCarve\Carve\Html\RenderLog;
 
 /**
  * Tables from readonly nodes, the output of TableRenderer (C2-H-055 to C2-H-061, C2-H-152).
@@ -34,6 +36,7 @@ final class TypedTableRenderer
         private TypedFigures $figures,
         private TypedInlineRenderer $inline,
         private AttrWriter $aw,
+        private RenderLog $log,
     ) {
     }
 
@@ -119,9 +122,16 @@ final class TypedTableRenderer
         $out = [];
         foreach ($rows as $entry) {
             $row = $entry->row;
+            $previous = $this->log->currentTyped;
+            $from = count($this->log->losses);
+            $this->log->currentTyped = $row;
             $attrs = $this->r->attrs($row->attrs, $row->lang, $row->dir, line: $this->r->line($row->pos));
             $out[] = $this->r->pad($depth) . '<tr' . $attrs . '>'
                 . $this->cells($entry, $grid, $columns, $depth) . '</tr>';
+            $this->log->currentTyped = $previous;
+            if (count($this->log->losses) > $from + 1) {
+                $this->log->attributesFirst($row, $from);
+            }
         }
 
         return $out;
@@ -138,28 +148,44 @@ final class TypedTableRenderer
     private function cells(TypedGridRow $entry, TypedTableGrid $grid, array $columns, int $depth): string
     {
         $out = '';
-        $row = $entry->row;
-        $group = $entry->group;
-        $rowHeads = $group instanceof TableBody ? $group->rowHeadColumns ?? 0 : 0;
-        foreach ($row->children as $cell) {
-            if (!$cell instanceof TableCell || $cell->span !== null) {
-                continue;
+        foreach ($entry->row->children as $cell) {
+            if ($cell instanceof TableCell && $cell->span === null) {
+                $previous = $this->log->currentTyped;
+                $from = count($this->log->losses);
+                $this->log->currentTyped = $cell;
+                $out .= $this->cell($cell, $entry->group, $grid, $columns, $depth);
+                $this->log->currentTyped = $previous;
+                if (count($this->log->losses) > $from + 1) {
+                    $this->log->attributesFirst($cell, $from);
+                }
             }
-            $index = $grid->column($cell);
-            $header = $cell->header || $index < $rowHeads;
-            $tag = $header ? 'th' : 'td';
-            $attrs = $this->aw->build(
-                $this->structural($cell, $grid, $group instanceof TableHead, $header),
-                null,
-                $cell->attrs === null ? null : $this->cellAttrs($cell),
-                $cell->lang,
-                style: $this->style($cell, $columns[$index] ?? null),
-                dir: $cell->dir?->value,
-            );
-            $out .= '<' . $tag . $attrs . '>' . $this->content($cell, $depth) . '</' . $tag . '>';
         }
 
         return $out;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\TableCell $cell
+     * @param \MarkupCarve\Carve\Ast\Node\TableHead|\MarkupCarve\Carve\Ast\Node\TableBody|\MarkupCarve\Carve\Ast\Node\TableFoot $group
+     * @param \MarkupCarve\Carve\Html\Typed\TypedTableGrid $grid
+     * @param array<\MarkupCarve\Carve\Ast\Node\TableColumn> $columns
+     * @param int $depth
+     */
+    private function cell(TableCell $cell, TableHead|TableBody|TableFoot $group, TypedTableGrid $grid, array $columns, int $depth): string
+    {
+        $index = $grid->column($cell);
+        $header = $cell->header || $index < ($group instanceof TableBody ? $group->rowHeadColumns ?? 0 : 0);
+        $tag = $header ? 'th' : 'td';
+        $attrs = $this->aw->build(
+            $this->structural($cell, $grid, $group instanceof TableHead, $header),
+            null,
+            $cell->attrs === null ? null : $this->cellAttrs($cell),
+            $cell->lang,
+            style: $this->style($cell, $columns[$index] ?? null),
+            dir: $cell->dir?->value,
+        );
+
+        return '<' . $tag . $attrs . '>' . $this->content($cell, $depth) . '</' . $tag . '>';
     }
 
     /**

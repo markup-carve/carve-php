@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Line;
+use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
@@ -36,6 +37,11 @@ final class JoinedTextLosses
     private const BLANK = " \t";
 
     /**
+     * @var list<string>
+     */
+    private const KEPT_LINE_FEEDS = ['value', 'alt', 'href', 'src'];
+
+    /**
      * The changed fields by node path, with the kind of the node.
      *
      * @var array<string, string>
@@ -50,6 +56,18 @@ final class JoinedTextLosses
     private array $taken = [];
 
     /**
+     * The nodes that a comment took, with their kinds.
+     *
+     * @var array<string, string>
+     */
+    private array $gone = [];
+
+    /**
+     * Whether the last comment of the line holds the backslash of a hard break (C2-I-024).
+     */
+    private bool $takesBreak = false;
+
+    /**
      * The line comment that the supplied nodes at the cursor are in.
      */
     private ?OpenComment $open = null;
@@ -62,6 +80,16 @@ final class JoinedTextLosses
     private array $cursor = [0, 0];
 
     private bool $inCell = false;
+
+    /**
+     * The number of open forms that no row of a cell crosses.
+     */
+    private int $held = 0;
+
+    /**
+     * Whether the node at the cursor stands behind a comment whose backslash pairs with that of a hard break.
+     */
+    private bool $glued = false;
 
     private bool $keepsLead = false;
 
@@ -93,9 +121,10 @@ final class JoinedTextLosses
     public function with(Node $tree, Node $readback): WriteResult
     {
         $this->changed = [];
+        $this->gone = [];
         $this->block($tree, $readback, '');
 
-        return $this->changed === [] ? $this->written
+        return $this->changed === [] && $this->gone === [] ? $this->written
             : new WriteResult($this->written->source, $this->merged($this->written->diagnostics));
     }
 
@@ -109,11 +138,25 @@ final class JoinedTextLosses
         $known = [];
         foreach ($diagnostics as $at => $entry) {
             $path = (string)$entry->path;
-            // A text a comment took is a changed value, not a lost node.
-            if ($entry->code->value === 'structure-unspellable' && isset($this->taken[$path])) {
+            // A text a comment took is a changed value, not a lost node. A lost node has no loss of its value.
+            if (
+                $entry->code->value === 'structure-unspellable' ? isset($this->taken[$path])
+                    : str_ends_with($path, '/value') && isset($this->gone[substr($path, 0, -strlen('/value'))])
+            ) {
                 unset($diagnostics[$at]);
             } else {
                 $known[$entry->code->value === 'structure-unspellable' ? $path . '/value' : $path] = true;
+            }
+        }
+        foreach ($this->gone as $path => $kind) {
+            if (!($this->lost[$path] ?? false)) {
+                $diagnostics[] = new Diagnostic(
+                    new RecordCode('structure-unspellable'),
+                    Severity::Warning,
+                    Channel::RenderLoss,
+                    "Carve source cannot spell a $kind node here",
+                    $path,
+                );
             }
         }
         foreach ($this->changed as $path => $kind) {
@@ -235,6 +278,7 @@ final class JoinedTextLosses
     private function content(Node $node, string $path, ReadLeaves $leaves): bool
     {
         $this->open = null;
+        $this->takesBreak = false;
         $this->keepsLead = $node instanceof Line;
 
         $nodes = $this->read->childList($node);
@@ -263,26 +307,56 @@ final class JoinedTextLosses
         for ($at = 0; $at < $count; $at++) {
             $node = $nodes[$at];
             if (!$node instanceof Text) {
-                if (!$this->inline($node, $path . '/' . $at, $leaves)) {
+                $this->glued = $this->isGlued($nodes[$at - 1] ?? null);
+                $ends = $node instanceof InlineExtension && $this->endsLine($nodes, $at + 1, $endsLine);
+                if (!$this->inline($node, $path . '/' . $at, $leaves, $ends)) {
                     return false;
+                }
+                if (($this->takesBreak || $this->open !== null) && $this->spansLines($node, $path . '/' . $at)) {
+                    $this->open = null;
+                    $this->takesBreak = false;
                 }
 
                 continue;
             }
             $run = $this->joined($node, $nodes, $at, $path);
             $at += count($run) - 1;
-            // An empty text is read as nothing, so the node behind it ends the line or not.
-            $behind = max($behind, $at + 1);
-            while (($nodes[$behind] ?? null) instanceof Text && $nodes[$behind]->value === '') {
-                $behind++;
-            }
-            $next = $nodes[$behind] ?? null;
-            if (!$this->run($run, $path, $leaves, $next === null ? $endsLine : $next instanceof SoftBreak)) {
+            $behind = $this->behindBlanks($nodes, max($behind, $at + 1));
+            if (!$this->run($run, $path, $leaves, $this->endsLine($nodes, $behind, $endsLine))) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * C2-W-151: a text of only blanks is dropped at the end of a line, so the node behind it ends the line or not.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     */
+    private function behindBlanks(array $nodes, int $at): int
+    {
+        while (($nodes[$at] ?? null) instanceof Text && trim($nodes[$at]->value, self::BLANK) === '') {
+            $at++;
+        }
+
+        return $at;
+    }
+
+    /**
+     * Whether what stands from `$at` on ends the line of what stands before it.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     * @param bool $endsLine Whether the end of `$nodes` ends the line.
+     */
+    private function endsLine(array $nodes, int $at, bool $endsLine): bool
+    {
+        $next = $nodes[$this->behindBlanks($nodes, $at)] ?? null;
+
+        return $next === null ? $endsLine : $next instanceof SoftBreak;
     }
 
     /**
@@ -323,42 +397,38 @@ final class JoinedTextLosses
         return true;
     }
 
-    private function inline(Node $node, string $path, ReadLeaves $leaves): bool
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\ReadLeaves $leaves
+     * @param bool $endsLine Whether the end of an extension ends the line.
+     */
+    private function inline(Node $node, string $path, ReadLeaves $leaves, bool $endsLine): bool
     {
         $lost = $this->lost[$path] ?? false;
         if ($node instanceof Comment) {
             $this->comment($node, $path, $leaves);
         } elseif ($node instanceof SoftBreak || $node instanceof HardBreak) {
-            $this->lineBreak($leaves);
+            if ($node instanceof HardBreak && ($this->takesBreak || ($this->glued && $this->open !== null))) {
+                $this->gone[$path] = Kinds::name($node);
+            }
+            $this->lineBreak($leaves, $node instanceof HardBreak && !$this->glued && $this->held === 0);
         } elseif ($node instanceof Ruby) {
-            return $this->ruby($node, $path, $leaves, $lost);
+            return $this->ruby($node, $path, $leaves, $this->takes($node, $path) || $lost);
         } elseif ($node instanceof InlineExtension && $lost) {
             $fallback = $this->read->nodes($node, 'fallback');
-            $aligned = $this->inlines(
+
+            return $this->inlines(
                 $fallback ?? $this->read->childList($node),
                 $path . ($fallback === null ? '/children' : '/fallback'),
                 $leaves,
-                false,
+                $endsLine,
             );
-            // Its attributes stand behind it.
-            $this->delimiter($leaves, false, false);
-
-            return $aligned;
         } elseif (!$leaves->isAtom($node)) {
-            // The delimiters of a lost node stand in the text. Small caps have none.
-            $bare = !$lost || $node instanceof SmallCaps;
-            $covers = $this->covers($lost && !$bare);
-            $this->delimiter($leaves, $bare, $node instanceof SmallCaps);
-            if (!$node instanceof SmallCaps) {
-                $leaves->enter();
-            }
-            $aligned = $this->inlines($this->read->childList($node), $path . '/children', $leaves, false);
-            $this->delimiter($leaves, $bare, $node instanceof SmallCaps);
-            $this->changed = $covers ?? $this->changed;
-
-            return $aligned;
-        } elseif ($this->open?->atEnd() === false && $this->onOneLine($node)) {
-            $this->open->exact = false;
+            return $this->container($node, $path, $leaves, $lost);
+        } elseif ($this->takes($node, $path)) {
+            $this->open = $this->onOneLine($node) ? $this->open : null;
+            $this->delimiter($leaves, false, false);
         } elseif (!$node instanceof SmallCaps) {
             $this->open = null;
             $leaves->atom($node->type());
@@ -367,15 +437,119 @@ final class JoinedTextLosses
         return true;
     }
 
-    private function lineBreak(ReadLeaves $leaves): void
+    private function container(Node $node, string $path, ReadLeaves $leaves, bool $lost): bool
     {
-        // A cell has one line, so a break is another character there.
-        if ($this->inCell && $this->open === null) {
+        $isSilent = $node instanceof SmallCaps;
+        $lost = $this->takes($node, $path) || $lost;
+        // C2-B-135: in a line of a line block a line comment is text, which takes no closer.
+        if (!$lost && !$isSilent && !$this->keepsLead && $this->endsInComment($node) === true) {
+            // In a cell the value of the comment names this loss.
+            if (!$this->inCell) {
+                $this->gone[$path] = Kinds::name($node);
+            }
+            $lost = true;
+        }
+        // The delimiters of a lost node stand in the text. Small caps have none.
+        $bare = !$lost || $isSilent;
+        $covers = $this->covers($lost && !$bare);
+        $this->delimiter($leaves, $bare, $isSilent);
+        if (!$isSilent) {
+            $leaves->enter();
+        }
+        $holds = in_array($this->read->kind($node), CellMarks::SPLIT, true) ? 0 : 1;
+        $this->held += $holds;
+        $aligned = $this->inlines($this->read->childList($node), $path . '/children', $leaves, false);
+        $this->held -= $holds;
+        $this->delimiter($leaves, $bare, $isSilent);
+        $this->changed = $covers ?? $this->changed;
+
+        return $aligned;
+    }
+
+    /**
+     * C2-I-024: whether the open line comment holds the start of the spelling of the node, which is lost then.
+     */
+    private function takes(Node $node, string $path): bool
+    {
+        if ($this->open === null || $this->open->atEnd() || $node instanceof SmallCaps) {
+            return false;
+        }
+        $this->gone[$path] = Kinds::name($node);
+        $this->losesValue($this->open);
+
+        return true;
+    }
+
+    /**
+     * C2-I-024: whether a line comment takes the closer of the node, null where its content has no line comment or break.
+     */
+    private function endsInComment(Node $node): ?bool
+    {
+        foreach (array_reverse($this->read->childList($node)) as $child) {
+            $ends = match (true) {
+                $child instanceof Comment && $this->read->string($child, 'form') === 'line' => true,
+                $child instanceof SoftBreak, $child instanceof HardBreak, $this->hasLineFeed($child) => $this->inCell ? null : false,
+                $child instanceof Text => null,
+                default => $this->endsInComment($child),
+            };
+            if ($ends !== null) {
+                return $ends;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the source of the node has a line end outside its children, which ends an open line comment.
+     */
+    private function spansLines(Node $node, string $path): bool
+    {
+        if ($this->inCell || ($node instanceof Comment && $this->read->string($node, 'form') === 'line')) {
+            return false;
+        }
+
+        // The fallback of a lost extension has no source of its own.
+        return !($node instanceof InlineExtension && ($this->lost[$path] ?? false)) && $this->hasLineFeed($node);
+    }
+
+    /**
+     * Whether a field of the node is written with a line feed. In a tooltip and an attribute it becomes a blank.
+     */
+    private function hasLineFeed(Node $node): bool
+    {
+        foreach (self::KEPT_LINE_FEEDS as $field) {
+            if (str_contains($this->read->string($node, $field) ?? '', "\n")) {
+                return true;
+            }
+        }
+
+        return $node instanceof InlineExtension && str_contains($this->read->inlineSourceText($node) ?? '', "\n");
+    }
+
+    /**
+     * A comment that took what stands behind it has another value.
+     */
+    private function losesValue(OpenComment $open): void
+    {
+        if (!($this->lost[$open->path] ?? false)) {
+            $this->changed[$open->path] = 'comment';
+        }
+    }
+
+    private function lineBreak(ReadLeaves $leaves, bool $endsRow): void
+    {
+        // In a cell only a hard break outside a form that no row crosses ends a row. An open comment takes the space of any other break.
+        if ($this->inCell) {
             $leaves->exact = false;
+            if (!$endsRow && $this->open?->take(' ') === true) {
+                return;
+            }
         } else {
             $leaves->lineBreak();
         }
         $this->open = null;
+        $this->takesBreak = false;
     }
 
     /**
@@ -410,7 +584,11 @@ final class JoinedTextLosses
      */
     private function onOneLine(Node $node): bool
     {
-        $value = $this->read->string($node, 'value');
+        if ($node instanceof NonBreakingSpace) {
+            return true;
+        }
+        $value = $this->read->string($node, 'value') ?? $this->read->string($node, 'alt')
+            ?? $this->read->string($node, 'target') ?? $this->read->string($node, 'raw') ?? $this->read->string($node, 'source');
 
         return $value !== null && !str_contains($value, "\n") && !$this->read->has($node, 'attrs');
     }
@@ -423,7 +601,11 @@ final class JoinedTextLosses
                 if (!$lost) {
                     $leaves->enter();
                 }
-                if (!$this->inlines($this->read->nodes($pair, $slot) ?? [], $path . '/pairs/' . $at . '/' . $slot, $leaves, false)) {
+                $holds = $slot === 'annotation' ? 1 : 0;
+                $this->held += $holds;
+                $aligned = $this->inlines($this->read->nodes($pair, $slot) ?? [], $path . '/pairs/' . $at . '/' . $slot, $leaves, false);
+                $this->held -= $holds;
+                if (!$aligned) {
                     return false;
                 }
                 // The parentheses of a lost ruby stand in the text.
@@ -440,7 +622,11 @@ final class JoinedTextLosses
     {
         $value = $this->plain(trim(str_replace("\n", ' ', $node->value), self::BLANK));
         if ($this->open !== null) {
-            $this->open = $this->open->takeComment($value) ? $this->open : null;
+            if ($this->open->takeComment($value)) {
+                $this->gone[$path] = Kinds::name($node);
+            } else {
+                $this->open = null;
+            }
             $leaves->exact = $leaves->exact && $this->open !== null;
 
             return;
@@ -450,12 +636,18 @@ final class JoinedTextLosses
         if ($read === null || $this->read->string($node, 'form') !== 'line') {
             return;
         }
+        $this->takesBreak = str_ends_with($read, '\\');
         $held = $this->plain(ltrim(str_replace("\n", ' ', $read), self::BLANK));
         if ($held !== $value && str_starts_with($held, $value)) {
             // The writer folds a line feed that ends the value to a blank.
             $folded = str_ends_with($node->value, "\n") && ($held[strlen($value)] ?? '') === ' ' ? 1 : 0;
             $this->open = new OpenComment(substr($held, strlen($value) + $folded), $path, $value === '');
         }
+    }
+
+    private function isGlued(?Node $before): bool
+    {
+        return $before instanceof Comment && $this->read->string($before, 'form') === 'line' && CellLines::endsInBreak($before->value);
     }
 
     private function plain(string $text): string
@@ -478,6 +670,7 @@ final class JoinedTextLosses
         $offset = 0;
         foreach ($lines as $at => $line) {
             if ($at > 0) {
+                $this->takesBreak = false;
                 $leaves->lineBreak();
             }
             $ends = $at < $last || $endsLine;
@@ -519,9 +712,7 @@ final class JoinedTextLosses
             return;
         }
         if ($kept > 0) {
-            if (!($this->lost[$open->path] ?? false)) {
-                $this->changed[$open->path] = 'comment';
-            }
+            $this->losesValue($open);
             $this->change($run, $path, 0, $kept);
         }
     }

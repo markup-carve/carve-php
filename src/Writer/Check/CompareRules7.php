@@ -35,10 +35,10 @@ trait CompareRules7
         }
         $line = intdiv($place, WriterState::PLACE_COLUMNS);
         $firstLine = $line;
-        $nested = static function (?Node $node) use ($c, &$line, $firstLine, $place, $starts): void {
+        $nested = static function (?Node $node, int $line) use ($c, $firstLine, $place, $starts): void {
             $c->compare()->escapeNestedOpener($node, $line, $firstLine, $place, $starts);
         };
-        $nested($top[0] ?? null);
+        $nested($top[0] ?? null, $line);
         $this->visitOpenerLines($top, $line, $firstLine, $starts, $e, $nested);
     }
 
@@ -88,7 +88,7 @@ trait CompareRules7
      * @param int $line
      * @param array<string, array<int, array<int, int|true>|true>|int> $starts
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
-     * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node|null): void $nested
+     * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node|null, int): void $nested
      */
     private function visitOpenerLines(
         array $nodes,
@@ -101,11 +101,13 @@ trait CompareRules7
         foreach ($nodes as $at => $node) {
             if ($node->hasChildren()) {
                 $this->visitOpenerLines($node->children(), $line, $firstLine, $starts, $e, $nested);
+
+                continue;
             }
+            $line += $this->writtenLineFeeds($node, $nodes[$at - 1] ?? null);
             if (!$node->isBreak()) {
                 continue;
             }
-            $line++;
             $opens = (
                 $this->opensOn($starts, $line, $firstLine) || self::laterDivFence($starts, $line, $nodes[$at + 1] ?? null)
                 || $this->interruptsAsLine($starts, $line, $nodes, $at + 1)
@@ -113,8 +115,28 @@ trait CompareRules7
             if ($opens && !$this->isPending($nodes[$at + 1] ?? null)) {
                 $this->escapeLineStart($nodes, $at + 1, $e);
             }
-            $nested($nodes[$at + 1] ?? null);
+            $nested($nodes[$at + 1] ?? null, $line);
         }
+    }
+
+    /**
+     * The line feeds in the written form of a node without children, as a code span over several lines has.
+     */
+    private function writtenLineFeeds(Node $node, ?Node $before): int
+    {
+        if ($node->isBreak()) {
+            return 1;
+        }
+        if ($node->kind === NodeType::Text && !str_contains($node->value ?? '', "\n")) {
+            return 0;
+        }
+        $w = $this->c->w;
+        $feeds = substr_count($w->spell->inline($w, $node, $this->c->flags), "\n");
+        // The cell writer drops the line feed a text starts with behind a break.
+        $dropped = ($this->c->flags & Spell::IN_CELL) !== 0 && $node->kind === NodeType::Text
+            && str_starts_with($node->value ?? '', "\n") && $before?->isBreak() === true;
+
+        return $dropped ? max(0, $feeds - 1) : $feeds;
     }
 
     /**
@@ -196,9 +218,7 @@ trait CompareRules7
         }
         self::readStarts($parsed, $offset, $starts);
         foreach ($this->c->w->starts as [$node, $place]) {
-            if ($node->field('attrs') === null && $node->field('lang') === null) {
-                $this->escapeOpenerLines($node, $place, $starts);
-            }
+            $this->escapeOpenerLines($node, $place, $starts);
         }
     }
 
@@ -447,5 +467,23 @@ trait CompareRules7
         }
 
         return $check;
+    }
+
+    /**
+     * Whether the spelling of the link `e` holds a line ending for sure, because its own text holds a line break. Writing
+     * each link of a nest to find that out takes time that grows with the depth.
+     */
+    private function spellsLineBreak(Node $e): bool
+    {
+        if ($e->kind !== NodeType::Link || ($this->c->flags & Spell::IN_CELL) !== 0 || isset($this->c->w->raws[spl_object_id($e)])) {
+            return false;
+        }
+        foreach ($e->children() as $child) {
+            if ($child->kind === NodeType::SoftBreak) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

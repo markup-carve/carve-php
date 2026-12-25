@@ -604,7 +604,7 @@ trait TreeOperations
         try {
             // A tree may have changed since its parse, so its source tells nothing about its uses.
             if ($expand) {
-                SnippetExpander::expand($doc, $opts->roundtrip, false, $origins);
+                SnippetExpander::expand($doc, $opts->roundtrip, $opts->semanticKeys, false, $origins);
             }
             $facts = Resolver::resolve($doc, $source, $opts, true)->facts;
             $opts->fragmentTargets?->restoreNumbers($doc);

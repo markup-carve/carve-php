@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use WeakMap;
 use function count;
+use function is_array;
 
 /**
  * The source-layout facts a typed parse records as it closes nodes. A fact is keyed by the node's kind and byte range:
@@ -65,6 +66,27 @@ final class LayoutFacts
     {
         if (isset($this->unplaced[$before])) {
             $this->unplaced[$after] = $this->unplaced[$before];
+        }
+    }
+
+    /**
+     * Drops the wraps of a joined cell paragraph that name none of these children.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $paragraph
+     * @param array<int, true> $children By their place in the paragraph.
+     */
+    public function keepWraps(Node $paragraph, array $children): void
+    {
+        $facts = $this->unplaced[$paragraph] ?? [];
+        if (is_array($facts['cellWraps'] ?? null)) {
+            $kept = [];
+            foreach ($facts['cellWraps'] as $wrap) {
+                if (is_array($wrap) && isset($children[$wrap['child'] ?? -1])) {
+                    $kept[] = $wrap;
+                }
+            }
+            $facts['cellWraps'] = $kept;
+            $this->unplaced[$paragraph] = $facts;
         }
     }
 

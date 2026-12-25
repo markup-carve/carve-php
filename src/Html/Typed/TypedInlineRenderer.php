@@ -110,11 +110,9 @@ final class TypedInlineRenderer
     public array $diffTitleIds = [];
 
     /**
-     * The first link definition of each key among the document's blocks (C2-B-085).
-     *
-     * @var array<string, \MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition>
+     * The link definitions of each file of the document.
      */
-    public array $linkDefs = [];
+    public ?TypedFileScopes $files = null;
 
     private ?VerseText $verseText = null;
 
@@ -231,24 +229,22 @@ final class TypedInlineRenderer
         if ($this->profile !== null) {
             return $this->profile->inlines($this, $nodes, $nested);
         }
-        // A retry after a comment would run extension callbacks twice and retain both sets of descriptions.
-        if ($this->extensionRenderer !== null && $this->hasComment($nodes)) {
-            return count($nodes) === 1 ? '' : $this->withoutCommentLines($nodes, $nested, retry: false);
-        }
         $out = '';
-        try {
-            foreach ($nodes as $node) {
-                if ($node instanceof Text) {
-                    $value = $node->value;
-                    $out .= strcspn($value, Escape::TEXT_SPECIAL) === strlen($value) ? $value : Escape::text($value);
-                } elseif ($node instanceof SoftBreak) {
-                    $out .= $this->softBreak;
-                } else {
-                    $out .= $this->other($node);
+        $checked = false;
+        foreach ($nodes as $node) {
+            if ($node instanceof Text) {
+                $value = $node->value;
+                $out .= strcspn($value, Escape::TEXT_SPECIAL) === strlen($value) ? $value : Escape::text($value);
+            } elseif ($node instanceof SoftBreak) {
+                $out .= $this->softBreak;
+            } else {
+                // Before the first node with content: writing nested content a second time doubles the cost at each depth.
+                if (!$checked && $this->hasComment($nodes)) {
+                    return count($nodes) === 1 ? '' : $this->withoutCommentLines($nodes, $nested);
                 }
+                $checked = true;
+                $out .= $this->other($node);
             }
-        } catch (CommentInList) {
-            return count($nodes) > 1 ? $this->withoutCommentLines($nodes, $nested) : '';
         }
 
         return $out;
@@ -273,13 +269,17 @@ final class TypedInlineRenderer
      */
     public function other(InlineContent $node): string
     {
-        if (!$this->log->tracking) {
+        if (!$this->log->tracking || !$node instanceof TypedNode) {
             $html = $this->otherContent($node);
         } else {
             $previous = $this->log->currentTyped;
-            $this->log->currentTyped = $node instanceof TypedNode ? $node : null;
+            $from = count($this->log->losses);
+            $this->log->currentTyped = $node;
             $html = $this->otherContent($node);
             $this->log->currentTyped = $previous;
+            if (count($this->log->losses) > $from + 1) {
+                $this->log->attributesFirst($node, $from);
+            }
         }
 
         return $this->copyCarriers === null ? $html : $this->withCarriers($node, $html);
@@ -445,7 +445,7 @@ final class TypedInlineRenderer
             if ($frozen !== null) {
                 return $frozen;
             }
-            if ($node->key !== null && !isset($this->linkDefs[$node->key])) {
+            if ($node->key !== null && $this->definition($node) === null) {
                 return $this->unresolved($node);
             }
         }
@@ -458,7 +458,7 @@ final class TypedInlineRenderer
             return Escape::text($this->profile->text($node, $this->plain, $this));
         }
         $href = $this->destination($href, $node, 'href');
-        $attributes = $this->linkAttributes($node, $href, $node->key === null ? null : $this->linkDefs[$node->key] ?? null);
+        $attributes = $this->linkAttributes($node, $href, $this->definition($node));
         // An exception ends the render, and the next render starts from fresh state, so no finally restores these.
         $this->linkDepth++;
         $this->linkCopy = $this->o->roundtrip ? $this->copyAround($node) : null;
@@ -473,6 +473,14 @@ final class TypedInlineRenderer
         $this->moved = '';
 
         return '<a' . $attributes . '>' . $inner . '</a>' . $moved;
+    }
+
+    /**
+     * The definition that a reference resolves to: the first file that defines the key decides (C2-N-054).
+     */
+    private function definition(Link|Image $node): ?LinkReferenceDefinition
+    {
+        return $node->key === null ? null : $this->files?->of($node)->link($node->key);
     }
 
     /**

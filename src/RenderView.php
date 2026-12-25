@@ -69,20 +69,20 @@ final class RenderView
      * A decoded node of the view without its `origin` field, nor that of any node in its slots (C2-T-054). Only node
      * slots are walked: `data` and other fields keep an `origin` of their own.
      */
-    private function withoutOrigins(stdClass $node): stdClass
+    private function withoutOrigins(stdClass $node, bool $slots = false): stdClass
     {
         $out = new stdClass();
         foreach (get_object_vars($node) as $key => $value) {
-            if ($key === 'origin') {
+            if (!$slots && $key === 'origin') {
                 continue;
             }
-            if ($key === 'data') {
+            if (!$slots && $key === 'data') {
                 $out->{$key} = $value;
 
                 continue;
             }
-            if ($value instanceof stdClass && $this->isNode($value)) {
-                $value = $this->withoutOrigins($value);
+            if ($value instanceof stdClass && ($key === 'slots' || $this->isNode($value))) {
+                $value = $this->withoutOrigins($value, $key === 'slots');
             } elseif (is_array($value)) {
                 $value = array_map(
                     fn ($item) => $item instanceof stdClass && $this->isNode($item) ? $this->withoutOrigins($item) : $item,

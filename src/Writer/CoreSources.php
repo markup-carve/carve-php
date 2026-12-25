@@ -14,11 +14,13 @@ use MarkupCarve\Carve\Ast\Node\Emphasis;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
+use WeakMap;
 
 /**
  * C2-X-023, C2-W-117: without its matcher, the inline source of an extension reads back as the core inline extension of
@@ -47,6 +49,17 @@ final class CoreSources
 
     private bool $mayMisplace = false;
 
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Value\InlineExtensionSource, \MarkupCarve\Carve\Ast\Node\InlineExtension> The supplied
+     *   node of each core node, by the source record of the core node.
+     */
+    private readonly WeakMap $supplied;
+
+    /**
+     * Whether the next list is that of small caps, which are written as their content behind what stands before them.
+     */
+    private bool $isCapsContent = false;
+
     private readonly RegisteredMatchers $registered;
 
     /**
@@ -60,6 +73,7 @@ final class CoreSources
         private readonly array $extensions,
     ) {
         $this->registered = new RegisteredMatchers($extensions);
+        $this->supplied = new WeakMap();
     }
 
     /**
@@ -67,8 +81,7 @@ final class CoreSources
      */
     public function in(Document $tree): Document
     {
-        // A registered transform reads the slots of its node, so they stay as they are.
-        $rewriter = new ChildListRewriter($this->cores(...), enter: fn (Node $node): bool => !$this->isRegistered($node));
+        $rewriter = new ChildListRewriter($this->cores(...), enter: $this->enters(...));
         $core = $rewriter->document($tree);
         if ($core === $tree) {
             return $tree;
@@ -85,6 +98,19 @@ final class CoreSources
     }
 
     /**
+     * The supplied extension that a core node stands for.
+     */
+    public function suppliedOf(InlineExtension $core): ?InlineExtension
+    {
+        return $core->source === null ? null : $this->supplied[$core->source] ?? null;
+    }
+
+    public function hasCores(): bool
+    {
+        return count($this->supplied) > 0;
+    }
+
+    /**
      * `$tree` with its core extensions as a parse gives them, for a check against the schema.
      */
     public function withoutRecords(Document $tree): Document
@@ -97,6 +123,14 @@ final class CoreSources
         return ($node instanceof InlineExtension || $node instanceof BlockExtension) && $this->registered->has($node->name);
     }
 
+    private function enters(Node $node): bool
+    {
+        $this->isCapsContent = $node instanceof SmallCaps;
+
+        // A registered transform reads the slots of its node, so they stay as they are.
+        return !$this->isRegistered($node);
+    }
+
     /**
      * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
      *
@@ -104,12 +138,14 @@ final class CoreSources
      */
     private function cores(array $nodes): array
     {
+        $firstMayBar = $this->isCapsContent;
+        $this->isCapsContent = false;
         $cores = array_map($this->core(...), $nodes);
         foreach ($cores as $at => $node) {
             if (!$node instanceof InlineExtension || $node->source === null) {
                 continue;
             }
-            if (!$this->isUnread($node) && ($at === 0 || !$this->mayBar($cores[$at - 1]))) {
+            if (!$this->isUnread($node) && !($at === 0 ? $firstMayBar : $this->mayBar($cores[$at - 1]))) {
                 continue;
             }
             $this->mayMisplace = true;
@@ -188,6 +224,12 @@ final class CoreSources
             return $node;
         }
 
+        // Two supplied nodes can share a source record.
+        $source = $node->source === null ? null : clone $node->source;
+        if ($source !== null) {
+            $this->supplied[$source] = $node;
+        }
+
         return new InlineExtension(
             children: $reading->children,
             name: $reading->name,
@@ -197,7 +239,7 @@ final class CoreSources
             dir: $node->dir,
             lang: $node->lang,
             version: implode(' ', array_keys($this->kinds($node))),
-            source: $node->source,
+            source: $source,
             id: $node->id,
         );
     }

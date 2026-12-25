@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\Check\RoundGroupPasses;
 use MarkupCarve\Carve\Writer\Check\TextLintEscapes;
 
 /**
@@ -91,14 +92,16 @@ trait WriteLossAndStandaloneChecks
         $parsed = $this->parsedSource;
         $outerLint = $this->lintCheckedSource;
         $this->lintCheckedSource = null;
+        $outerPasses = $this->roundPasses;
+        $this->roundPasses = $parsed === null ? new RoundGroupPasses($this->nodeRead) : null;
         $outer = $this->firstUndecided;
         $this->firstUndecided = null;
         try {
             $written ??= $this->writeChecked($tree, $layout, $options);
             // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
             $lint = new TextLintEscapes(($options['alignTables'] ?? false) === true);
-            $original = $parsed === $written->source && !isset($options['extensions']) ? $tree : null;
-            if ($this->needsLintCheck($written->source, $parsed) && $lint->mayNeedRound($written->source, $original, $this->nodeRead)) {
+            $extended = isset($options['extensions']);
+            if ($this->needsLintCheck($written->source, $parsed) && $this->entersLintRound($lint, $tree, $written, $parsed, $extended)) {
                 $read = $this->compare->read($written->source, $options);
                 if ($lint->needsRound($written->source, $read)) {
                     if ($written->diagnostics !== [] && ($this->localRanges[0] ?? null) === $written->source) {
@@ -120,6 +123,7 @@ trait WriteLossAndStandaloneChecks
             $undecided = $this->firstUndecided();
         } finally {
             $this->lintCheckedSource = $outerLint;
+            $this->roundPasses = $outerPasses;
             $this->firstUndecided = $outer;
         }
         if ($written->diagnostics === [] || !$undecided || $this->lossTarget !== null) {
@@ -208,6 +212,7 @@ trait WriteLossAndStandaloneChecks
         // A nested write (an extension's read-back) must not reset the flag of the outer write.
         $outer = $this->text->suppliedTree;
         $this->text->suppliedTree = $supplied;
+        $this->text->signEscapes = [];
         $records = [];
         $this->lossyRanges = null;
         $this->localRanges = null;
@@ -392,8 +397,11 @@ trait WriteLossAndStandaloneChecks
                         : substr($local, $ranges[0][2], $ranges[0][3] - $ranges[0][2]);
                     $form = $text === null ? null
                         : $this->aloneForm($sub, $subLayout, $options, $text, 0, true, [$texts[$at], $verbatim]);
-                    $forms[$key] = $form === null ? null
-                        : rtrim($this->writeLossChecked($sub, $subLayout, $options, new WriteResult($form . "\n", []))->source, "\n");
+                    $form ??= $this->formattedAlone($texts[$at], $options);
+                    $forms[$key] = $form === null ? null : rtrim($this->inNoteForms(
+                        $this->writeLossChecked($sub, $subLayout, $options, new WriteResult($form . "\n", []))->source,
+                        $options,
+                    ), "\n");
                 }
                 if ($forms[$key] === null) {
                     return null;

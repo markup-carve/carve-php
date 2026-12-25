@@ -10,8 +10,9 @@ use MarkupCarve\Carve\Writer\Check\WriterState;
 use WeakMap;
 
 /**
- * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  */
 trait WriteAuthoredLeafLines
 {
@@ -21,6 +22,13 @@ trait WriteAuthoredLeafLines
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Writer\AuthoredLeaves>|null
      */
     private ?WeakMap $authoredLeaves = null;
+
+    /**
+     * The longest authored source read for its leaves and that read: the whole document, which each fallback asks for.
+     *
+     * @var array{string, \MarkupCarve\Carve\Ast\Node\Document}|null
+     */
+    private ?array $authoredRead = null;
 
     /**
      * The byte span of each top-level block in the authored source, by path. C2-L-004: the paths of a sidecar name other
@@ -38,7 +46,8 @@ trait WriteAuthoredLeafLines
     private function authoredSpans(array $children, array $ranges, ?Layout $layout, array $options): array
     {
         $spans = $this->blockSpans($layout);
-        $source = $this->lastBlock($layout) >= count($children) ? $layout?->bytes() : null;
+        $moved = $this->lastBlock($layout) >= count($children) || $this->standsElsewhere($children, $spans);
+        $source = $moved ? $layout?->bytes() : null;
         if ($source === null) {
             return $spans;
         }
@@ -98,6 +107,25 @@ trait WriteAuthoredLeafLines
     }
 
     /**
+     * Whether a child has another position than the span of its path: a layout can lack the entry of its last block. A
+     * group written alone is not asked, so it does not parse the whole source.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param array<string, array{int, int}> $spans
+     */
+    private function standsElsewhere(array $children, array $spans): bool
+    {
+        foreach ($this->inGroups || $spans === [] ? [] : $children as $at => $child) {
+            $offsets = $this->nodeRead->offsets($child);
+            if ($offsets !== null && isset($spans["/children/{$at}"]) && $spans["/children/{$at}"] !== $offsets) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The index of the last top-level block a layout names, with or without a span.
      *
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
@@ -128,12 +156,47 @@ trait WriteAuthoredLeafLines
     private function positionedPlaces(array $children, array $wanted, array $blocks, array $known): array
     {
         $places = [];
+        $edited = [];
         foreach ($children as $at => $child) {
             $offsets = $this->nodeRead->offsets($child);
             if ($offsets !== null) {
                 $place = $known[implode(':', $offsets)] ?? null;
                 $places[$at] = $place !== null && ($blocks[$place] ?? null) === $wanted[$at] ? $place : null;
+                $edited[$at] = $places[$at] === null ? $place : null;
             }
+        }
+
+        return $this->withEditedPlaces($places, $edited);
+    }
+
+    /**
+     * The places with that of each edited child between two others, one of which equals its source block, so the positions
+     * are those of the source.
+     *
+     * @param array<int, int|null> $places
+     * @param array<int, int|null> $edited The source block at the position of each child that does not equal it.
+     *
+     * @return array<int, int|null>
+     */
+    private function withEditedPlaces(array $places, array $edited): array
+    {
+        $behind = [];
+        $next = PHP_INT_MAX;
+        foreach (array_reverse($places, true) as $at => $place) {
+            $behind[$at] = $next;
+            $next = $place ?? $next;
+        }
+        // No child equals its source block.
+        if ($next === PHP_INT_MAX) {
+            return $places;
+        }
+        $before = -1;
+        foreach ($places as $at => $place) {
+            $own = $edited[$at] ?? null;
+            if ($place === null && $own !== null && $own > $before && $own < $behind[$at]) {
+                $places[$at] = $own;
+            }
+            $before = $places[$at] ?? $before;
         }
 
         return $places;
@@ -236,6 +299,26 @@ trait WriteAuthoredLeafLines
         }
 
         return explode("\n", substr($this->withBlocks($written, $to, $taken), 0, -1));
+    }
+
+    /**
+     * @param string $authored
+     * @param array<string, DecodedValue> $options
+     */
+    private function authoredRead(string $authored, array $options): Document
+    {
+        if (isset($options['extensions']) || isset($options['scope'])) {
+            return $this->compare->read($authored, $options);
+        }
+        if ($this->authoredRead !== null && $this->authoredRead[0] === $authored) {
+            return $this->authoredRead[1];
+        }
+        $read = $this->compare->read($authored, $options);
+        if (strlen($authored) > strlen($this->authoredRead[0] ?? '')) {
+            $this->authoredRead = [$authored, $read];
+        }
+
+        return $read;
     }
 
     private function authoredLeaves(Document $read): AuthoredLeaves

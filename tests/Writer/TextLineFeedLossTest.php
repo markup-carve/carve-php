@@ -38,7 +38,7 @@ final class TextLineFeedLossTest extends TestCase
             ],
             'space before line feed' => [
                 ['type' => 'paragraph', 'children' => [$text("a \nb")]],
-                "a \nb\n",
+                "a\nb\n",
                 ['field-unspellable /children/0/children/0/value'],
             ],
             'inside emphasis' => [

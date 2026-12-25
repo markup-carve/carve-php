@@ -119,6 +119,11 @@ final class Check
     public bool $cut = false;
 
     /**
+     * Whether the blocks under comparison stand at a content column, where a list marker interrupts a paragraph.
+     */
+    public bool $atContentColumn = false;
+
+    /**
      * C2-W-040: the content under comparison is a container title, whose markup quotes take a backslash.
      */
     public bool $inTitle = false;
@@ -200,6 +205,13 @@ final class Check
     public bool $earlyCloser = false;
 
     /**
+     * @var array<int, array<int, \MarkupCarve\Carve\Writer\Check\Escape>> The first `$indexed` escapes, by text id and offset.
+     */
+    private array $placedAt = [];
+
+    private int $indexed = 0;
+
+    /**
      * @var array<int, array<int, true>>
      */
     public array $notesDone = [];
@@ -271,6 +283,16 @@ final class Check
     public bool $rescueRound = false;
 
     /**
+     * @var array<int, \MarkupCarve\Carve\Writer\Check\BraceStream> The streams of the row-one escapes, by the object id of the escape.
+     */
+    public array $braceStreams = [];
+
+    /**
+     * @var array<int, \MarkupCarve\Carve\Writer\Check\InlineList> The long lists a rescue round compared, by the id of their owner.
+     */
+    public array $longLists = [];
+
+    /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape> Escapes C2-W-125 rows one and five place in the bare
      *   round (carve#7900): a construct reported there keeps its kind.
      */
@@ -319,6 +341,19 @@ final class Check
     }
 
     /**
+     * The escape this round placed before the character `$at` of `$node`, or null.
+     */
+    public function placed(Node $node, int $at): ?Escape
+    {
+        for ($count = count($this->escapes); $this->indexed < $count; $this->indexed++) {
+            $escape = $this->escapes[$this->indexed];
+            $this->placedAt[spl_object_id($escape->node)][$escape->at] = $escape;
+        }
+
+        return $this->placedAt[spl_object_id($node)][$at] ?? null;
+    }
+
+    /**
      * A Unheld service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
      */
     public function unheld(): Unheld
@@ -356,6 +391,14 @@ final class Check
     public function changes(): int
     {
         return count($this->escapes) + count($this->forms) + count($this->retracted);
+    }
+
+    /**
+     * Whether this comparison asked for the backslash itself, so the parse under comparison was read without it.
+     */
+    public function escapesNow(Node $node, int $at): bool
+    {
+        return $this->marks[spl_object_id($node)][$at] ?? false;
     }
 
     /**

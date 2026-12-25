@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -19,8 +24,8 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * C2-W-117, C2-X-023: the nodes that no source holds wherever they stand: an extension without a source form, whose
- * fallback is written, and a node that is written as nothing. They leave the tree before the write, since one of them
- * keeps the read-back from being compared with the tree.
+ * fallback is written, small caps, whose content is written (C2-A-175), and a node that is written as
+ * nothing. They leave the tree before the write, since one of them keeps the read-back from being compared with the tree.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -34,8 +39,14 @@ final class OmittedNodes
      */
     private array $found = [];
 
+    private readonly State $slotLosses;
+
+    private readonly FieldLossScan $slotFields;
+
     public function __construct(private readonly NodeRead $read)
     {
+        $this->slotLosses = new State([], false, false);
+        $this->slotFields = new FieldLossScan($this->slotLosses);
     }
 
     /**
@@ -50,28 +61,45 @@ final class OmittedNodes
     }
 
     /**
-     * An attribute block of such an extension stands behind its fallback, and the write reports the fields of its slots,
-     * so one with either stays.
+     * The losses of the write without these nodes, with those of the fields in their slots, which left the tree too.
      */
-    private function isWrittenAsFallback(Node $node): bool
+    public function withSlotLosses(Document $tree, WriteResult $written): WriteResult
     {
-        return ($node instanceof InlineExtension ? !$this->read->spellsExtension($node)
-            : $node instanceof BlockExtension && $node->source === null)
-            && !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS)
-            && ($node->slots === null || !$this->hasReportedField($node));
+        $losses = $this->slotLosses->losses;
+
+        return $losses === [] ? $written
+            : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$losses]));
     }
 
     /**
-     * Whether the write reports a field of a node in the extension: one that `FieldLossScan` finds, or a reference whose
-     * `href` may differ from its definition.
+     * The write reports a reference in the slots of such an extension, so one with a reference stays. One with
+     * attributes whose fallback ends the last line stays too: the blank and the loss at that end are its own (carve#8461).
      */
-    private function hasReportedField(BlockExtension|InlineExtension $node): bool
+    private function isWrittenAsFallback(Node $node, bool $isLast = false): bool
+    {
+        return ($node instanceof InlineExtension ? !$this->read->spellsExtension($node)
+            : $node instanceof BlockExtension && $node->source === null)
+            && (!$isLast || !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS) || !$this->endsLine($node->fallback))
+            && ($node->slots === null || !$this->hasReportedReference($node));
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent>|null $fallback
+     */
+    private function endsLine(?array $fallback): bool
+    {
+        $last = $fallback === null ? null : end($fallback);
+
+        return $last instanceof SoftBreak || ($last instanceof Comment && $last->form === CommentForm::Line);
+    }
+
+    /**
+     * Whether the extension holds a reference, whose `href` may differ from its definition.
+     */
+    private function hasReportedReference(BlockExtension|InlineExtension $node): bool
     {
         foreach ((new NodeWalker($this->read->with($node, ['fallback' => []])))->all() as $at => $inner) {
-            if (
-                $at > 0 && (isset($inner->dir) || ($inner instanceof Link && $inner->key !== null)
-                || $this->read->hasAny($inner, FieldLossScan::UNSPELLED_FIELDS[$inner->type()->value] ?? []))
-            ) {
+            if ($at > 0 && $inner instanceof Link && $inner->key !== null) {
                 return true;
             }
         }
@@ -105,7 +133,13 @@ final class OmittedNodes
             if ($value instanceof Node) {
                 $this->node($value, $below);
             } else {
-                $this->nodes($value, $below, $field === 'children' && $this->keepsContent($value));
+                $inContent = $field === 'children';
+                $this->nodes(
+                    $value,
+                    $below,
+                    $inContent && $this->keepsContent($value),
+                    $inContent && LineEndBlanks::holdsLines($node->type()),
+                );
             }
         }
     }
@@ -114,19 +148,26 @@ final class OmittedNodes
      * @param array<DecodedValue> $nodes
      * @param string $path
      * @param bool $canOmit Whether the list may lose a node that is written as nothing.
+     * @param bool $holdsLines Whether the end of the list ends a line.
      */
-    private function nodes(array $nodes, string $path, bool $canOmit): void
+    private function nodes(array $nodes, string $path, bool $canOmit, bool $holdsLines = false): void
     {
         $joined = $canOmit ? $this->joinedTexts($nodes) : [];
+        $last = array_key_last($nodes);
+        $splicesContent = $this->holdsContent($nodes);
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
             if (is_array($node)) {
                 $this->nodes($node, $below, false);
             } elseif ($node instanceof Node) {
                 $omits = $this->isNothing($node) ? $canOmit && (!$node instanceof Text || isset($joined[$at]))
-                    : $this->isWrittenAsFallback($node);
+                    : ($node instanceof SmallCaps ? $splicesContent
+                        : $this->isWrittenAsFallback($node, $holdsLines && $at === $last));
                 if ($omits) {
                     $this->found[$below] = $node instanceof Text ? null : $this->loss($node, $below);
+                    if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->slots !== null) {
+                        $this->slotFields->scanSlots($node, $below);
+                    }
                 } else {
                     $this->node($node, $below);
                 }
@@ -136,7 +177,8 @@ final class OmittedNodes
 
     /**
      * C2-A-040: the empty texts of a run that holds other text, which are no loss, since they are read back as part of it.
-     * One that stands alone is a loss, which the write reports, as it does for one with `metadata`.
+     * One that stands alone is a loss, which the write reports, as it does for one with `metadata`. The text at the edge
+     * of small caps joins the run (C2-A-175).
      *
      * @param array<DecodedValue> $nodes
      *
@@ -148,18 +190,40 @@ final class OmittedNodes
         $run = [];
         $holdsText = false;
         foreach ([...$nodes, null] as $at => $node) {
-            if (!$node instanceof Text) {
-                $joined += $holdsText ? $run : [];
-                $run = [];
-                $holdsText = false;
-            } elseif ($node->value !== '') {
-                $holdsText = true;
-            } elseif ($node->metadata === null) {
-                $run[$at] = true;
+            if ($node instanceof Text) {
+                $holdsText = $holdsText || $node->value !== '';
+                if ($node->value === '' && $node->metadata === null) {
+                    $run[$at] = true;
+                }
+
+                continue;
             }
+            $caps = $node instanceof SmallCaps ? $this->read->childList($node) : [];
+            $joined += $holdsText || $this->startsWithText($caps) ? $run : [];
+            $run = [];
+            $holdsText = $this->startsWithText(array_reverse($caps));
         }
 
         return $joined;
+    }
+
+    /**
+     * Whether the first node that is written as something is text. Small caps are written as their content (C2-A-175).
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function startsWithText(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if (!$node instanceof Text) {
+                return $node instanceof SmallCaps && $this->startsWithText($this->read->childList($node));
+            }
+            if ($node->value !== '') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -172,6 +236,27 @@ final class OmittedNodes
         foreach ($nodes as $node) {
             $blank = $node instanceof Text && trim($node->value) === '';
             if ($node instanceof Node && !$blank && !$this->isNothing($node)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the list holds a node that is written as something, breaks and blanks aside, also within small caps.
+     *
+     * @param array<DecodedValue> $nodes
+     */
+    private function holdsContent(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            $holds = match (true) {
+                $node instanceof Text => trim($node->value) !== '',
+                $node instanceof SmallCaps => $this->holdsContent($this->read->childList($node)),
+                default => $node instanceof Node && !$node instanceof SoftBreak && !$node instanceof HardBreak && !$this->isNothing($node),
+            };
+            if ($holds) {
                 return true;
             }
         }

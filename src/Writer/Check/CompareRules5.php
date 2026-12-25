@@ -434,6 +434,60 @@ trait CompareRules5
     }
 
     /**
+     * Moves the cursor behind a difference to where both lists can be compared again. False where there is no such place.
+     * C2-W-125: behind a content that ended early a difference asks for nothing in this list. A round of the kind rescue
+     * asks again where the lists align, so that one round repairs every place and the rounds do not grow with the
+     * places (C2-W-088, carve#7899).
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
+     */
+    private function resumeBehind(array $es, array $as, Cursor $at): bool
+    {
+        if (
+            !$this->resync($es, $as, $at) && !$this->stepOverLostText($es, $as, $at)
+            && !($this->c->rescueRound && $this->resyncRescueLine($es, $as, $at))
+            && !$this->resyncNextConstructLine($es, $as, $at)
+        ) {
+            return false;
+        }
+        if ($this->c->rescueRound) {
+            $this->c->cut = false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Goes on behind the first break of the list at whose written line the parse holds a break of the list too, so that
+     * both start the same line again.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
+     */
+    private function resyncRescueLine(array $es, array $as, Cursor $at): bool
+    {
+        $first = $as[0]->line ?? null;
+        $i = self::nextBreak($es, $at->i);
+        $j = self::nextBreak($as, $at->j);
+        while ($first !== null && isset($es[$i], $as[$j]) && $as[$j]->line !== null) {
+            $ahead = $as[$j]->line - $first - ($this->writtenBreaks($es, $i) - $at->skippedBreaks);
+            if ($ahead === 0 && $es[$i]->type === $as[$j]->type) {
+                return self::resumeAt($at, $i + 1, $j + 1);
+            }
+            if ($ahead > 0) {
+                $i = self::nextBreak($es, $i + 1);
+            } else {
+                $j = self::nextBreak($as, $j + 1);
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * A failed construct on one line cannot hide constructs on following lines of the same paragraph.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
@@ -471,6 +525,9 @@ trait CompareRules5
     {
         $outer = $this->c->owner;
         $this->c->owner = $owner;
+        if ($this->c->rescueRound && !$this->c->inTitle && count($es) >= InlineList::LONG) {
+            $this->c->longLists[spl_object_id($owner)] ??= new InlineList($owner, $es, $this->c->flags, $as);
+        }
         $this->compareList($es, $as, $owner);
         $this->c->owner = $outer;
     }

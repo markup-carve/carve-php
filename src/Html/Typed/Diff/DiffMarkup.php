@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed\Diff;
 
 use Closure;
+use MarkupCarve\Carve\Html\LiveValues;
 
 /**
  * The HTML side of a diff (C2-H-220 to C2-H-222): diff markers, inert old regions, element slots, text runs and the
@@ -28,6 +29,13 @@ final readonly class DiffMarkup
      * @var string
      */
     private const INERT_ATTRIBUTE = '/\s(?:id|name|data-carve-[\w-]+|data-source-[\w-]+)="[^"]*"/';
+
+    /**
+     * C2-H-021: a heading below level six is a `div` with the heading role.
+     *
+     * @var string
+     */
+    private const TEXT_ELEMENT = '/<(?:(p|h[1-6]|li|dt|dd)\b[^>]*|div\b[^>]*\srole="heading"[^>]*)>/';
 
     /**
      * HTML tag scanner that accepts quoted attributes.
@@ -162,6 +170,16 @@ final readonly class DiffMarkup
     }
 
     /**
+     * The text of a rendered paragraph, without the blocks of a long description behind it (C2-H-080).
+     */
+    public function paragraphText(string $html): string
+    {
+        $end = strpos($html, "</p>\n");
+
+        return $this->inside($end === false ? $html : substr($html, 0, $end + strlen('</p>')));
+    }
+
+    /**
      * The content between the first start tag and the last end tag.
      */
     public function inside(string $html): string
@@ -190,10 +208,6 @@ final readonly class DiffMarkup
     }
 
     /**
-     * `$html` with the content of its first text element replaced by `$body`.
-     */
-
-    /**
      * The item's text, after the checkbox of a task item.
      */
     public function replaceItemText(string $html, string $value, bool $task): string
@@ -209,14 +223,18 @@ final readonly class DiffMarkup
         return $end === false || $end < $start ? $html : substr($html, 0, $start) . $value . substr($html, $end);
     }
 
+    /**
+     * `$html` with the content of its first text element replaced by `$body`.
+     */
     public function replaceText(string $html, string $body): string
     {
-        if (!preg_match('/<(p|h[1-6]|li|dt|dd)\b[^>]*>/', $html, $match, PREG_OFFSET_CAPTURE)) {
+        if (!preg_match(self::TEXT_ELEMENT, $html, $match, PREG_OFFSET_CAPTURE)) {
             return $this->withInside($html, $body);
         }
-        $tag = $match[1][0];
+        $tag = $match[1][0] ?? 'div';
         $start = $match[0][1] + strlen($match[0][0]);
-        $end = strpos($html, '</' . $tag . '>', $start);
+        // Raw HTML in a heading can hold a `div` of its own.
+        $end = $tag === 'div' ? strrpos($html, '</div>', $start) : strpos($html, '</' . $tag . '>', $start);
 
         return $end === false ? $html : substr($html, 0, $start) . $body . substr($html, $end);
     }
@@ -265,22 +283,22 @@ final readonly class DiffMarkup
      */
     public function reconcile(string $html, string $canonical): string
     {
-        $expected = $this->identityValues($canonical);
         $actual = $this->identityValues($html);
+        $values = [];
+        foreach ($this->identityValues($canonical) as $name => $expected) {
+            $values[$name] = (new LiveValues($expected))->over($actual[$name]);
+        }
         $seen = array_fill_keys(self::LIVE_NAMES, 0);
 
-        $attribute = static function (string $attribute) use ($expected, $actual, &$seen): string {
+        $attribute = static function (string $attribute) use ($values, &$seen): string {
             if (!preg_match(self::LIVE_ATTRIBUTE, $attribute, $match)) {
                 return $attribute;
             }
             $name = strtolower($match[2]);
             $index = $seen[$name]++;
-            if (count($expected[$name]) !== count($actual[$name])) {
-                return $attribute;
-            }
             $quote = str_contains($attribute, '="') ? '"' : (str_contains($attribute, "='") ? "'" : '');
 
-            return $match[1] . $match[2] . '=' . $quote . $expected[$name][$index] . $quote;
+            return $match[1] . $match[2] . '=' . $quote . $values[$name][$index] . $quote;
         };
 
         return $this->mapLiveTags(

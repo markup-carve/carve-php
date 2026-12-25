@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Inline\QuoteRule;
 
 /**
  * Internal engine type.
@@ -49,11 +50,6 @@ final class PlanSmart
     private function code(int $at): int
     {
         return $this->leaf->codes[$at] ?? -1;
-    }
-
-    private static function quoteOpens(int $previous): bool
-    {
-        return Chars::isSpace($previous) || isset(Atom::QUOTE_AFTER[$previous]);
     }
 
     private static function surrogate(int $code): bool
@@ -164,43 +160,64 @@ final class PlanSmart
     }
 
     /**
-     * C2-I-104, C2-I-105: the parser's single quote test (`Finisher::quote()`).
+     * What a quote sees of the node at `$at` behind it (`QuoteNeighbor::first()`), null where that is left to the repair.
      */
-    private static function singleQuoteKind(int $previous, int $next): string
+    private function nextNode(int $at): ?int
     {
-        if (($next >= 48 && $next <= 57) || (Chars::isWord($previous) && Chars::isWord($next))) {
-            return 'apostrophe';
+        $kind = $this->leaf->kinds[$at];
+        if ($kind !== PlanLeaf::ATOM) {
+            return match ($kind) {
+                PlanLeaf::CLOSE => -1,
+                PlanLeaf::ESCAPE => $this->code($at + 1),
+                default => QuoteRule::NODE,
+            };
         }
 
-        return self::quoteOpens($previous) ? 'left_single_quote' : 'right_single_quote';
+        return match ($this->leaf->ownerType($at)) {
+            NodeType::Comment => null,
+            NodeType::SmartPunctuation => $this->leaf->codes[$at],
+            NodeType::SoftBreak, NodeType::HardBreak, NodeType::NonBreakingSpace => 0x20,
+            default => QuoteRule::NODE,
+        };
     }
 
     /**
-     * C2-I-105: the kind a single quote reads back as. A node behind it is no neighbor, so a word character it writes
-     * makes no apostrophe; a digit written by a node is left to the repair.
+     * C2-I-104, C2-I-105: the kind a straight quote reads back as. A node behind it is no word character, so it makes no
+     * apostrophe; a digit written by a node is left to the repair.
      */
-    private function singleKind(int $end, int $previous, int $next): ?string
+    private function quoteKind(string $source, int $end, int $previous, int $next): ?string
     {
         $at = $end;
         $count = count($this->leaf->codes);
         while ($at < $count && $this->bracedComment($at)) {
             $at++;
         }
-        $byNode = $at < count($this->leaf->kinds) && $this->leaf->kinds[$at] !== PlanLeaf::TEXT;
-        if ($byNode && $next >= 48 && $next <= 57) {
+        if ($at >= $count || $this->leaf->kinds[$at] === PlanLeaf::TEXT) {
+            return self::textQuoteKind($source, $previous, $next);
+        }
+        if ($source === Tables::SMART_SOURCES['left_single_quote'] && $next >= 48 && $next <= 57) {
             return null;
         }
+        $neighbor = $this->nextNode($at);
 
-        return self::singleQuoteKind($previous, $byNode ? -1 : $next);
+        return $neighbor === null && QuoteRule::readsNext($previous)
+            ? null : self::textQuoteKind($source, $previous, $neighbor ?? -1);
     }
 
+    /**
+     * C2-I-104, C2-I-105: the parser's quote test (`Finisher::quote()`).
+     */
     public static function textQuoteKind(string $source, int $previous, int $next): string
     {
         if ($source === Tables::SMART_SOURCES['left_double_quote']) {
-            return self::quoteOpens($previous) ? 'left_double_quote' : 'right_double_quote';
+            return QuoteRule::opens($previous, $next) ? 'left_double_quote' : 'right_double_quote';
         }
 
-        return self::singleQuoteKind($previous, $next);
+        if (($next >= 48 && $next <= 57) || (Chars::isWord($previous) && Chars::isWord($next))) {
+            return 'apostrophe';
+        }
+
+        return QuoteRule::opens($previous, $next) ? 'left_single_quote' : 'right_single_quote';
     }
 
     /**
@@ -220,11 +237,8 @@ final class PlanSmart
             return false;
         }
         $source = $read->source($node) ?? '';
-        if ($source === Tables::SMART_SOURCES['left_double_quote']) {
-            return (self::quoteOpens($previous) ? 'left_double_quote' : 'right_double_quote') === $read->smartKind($node);
-        }
-        if ($source === Tables::SMART_SOURCES['left_single_quote']) {
-            return $this->singleKind($end, $previous, $next) === $read->smartKind($node);
+        if (isset(Atom::QUOTE_MARKS[$source])) {
+            return $this->quoteKind($source, $end, $previous, $next) === $read->smartKind($node);
         }
 
         return !isset(Atom::RUN_CODES[$previous]) && !isset(Atom::RUN_CODES[$next]);

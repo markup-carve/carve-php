@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Ruby;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -424,7 +426,7 @@ trait InlineRules6
         if ($c->writerState?->repairTrace === null) {
             $this->noteSpanTexts($children, $path . '/children', $mark, $c);
         }
-        $inner = $this->content($children, $path . '/children', $c, ord($mark));
+        $inner = $this->enclosed($children, $path . '/children', $c, ord($mark));
         $c->spanTexts = $spanTexts;
         $c->marks = $marks;
 
@@ -459,7 +461,7 @@ trait InlineRules6
         if (
             $caretCase && !$note && !$afterBang && $this->noteDepth === 0 && !isset($this->w->caseEightLinks[$path])
             && $this->leadsWithCaretText($children)
-            && str_starts_with($this->w->repairTrace?->decode($inner)['source'] ?? $inner, Atom::CARET)
+            && ($this->w->repairTrace?->startsWithCaret($inner) ?? str_starts_with($inner, Atom::CARET))
         ) {
             $inner = '\\' . $inner;
         }
@@ -480,7 +482,7 @@ trait InlineRules6
         if (!str_ends_with($out, Atom::IMAGE) || !$this->leadsWithCaretText($this->read->childList($node))) {
             return false;
         }
-        $out = $this->w->repairTrace?->decode($out)['source'] ?? $out;
+        $out = $this->w->repairTrace?->source($out) ?? $out;
         $at = strlen($out) - 1;
         $slashes = 0;
         while ($at - $slashes - 1 >= 0 && $out[$at - $slashes - 1] === Atom::ESCAPE) {
@@ -491,7 +493,8 @@ trait InlineRules6
     }
 
     /**
-     * C2-W-125 case five escapes the caret of text only: an inline footnote that starts the content stays one.
+     * C2-W-125 case five escapes the caret of text only: an inline footnote that starts the content stays one. A ruby
+     * and small caps have no mark of their own, so the text in them can start the content (C2-A-175).
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      *
@@ -499,10 +502,22 @@ trait InlineRules6
      */
     private function leadsWithCaretText(array $children): bool
     {
-        $first = $children[0] ?? null;
+        while ($children !== []) {
+            $first = array_shift($children);
+            if ($first instanceof ReadonlyText) {
+                $value = $this->read->str($first, 'value');
+                if ($value !== '') {
+                    return str_starts_with($value, Atom::CARET);
+                }
+            } elseif ($first instanceof SmallCaps) {
+                $children = [...$this->read->childList($first), ...$children];
+            } else {
+                $pair = $first instanceof Ruby ? $first->pairs[0] ?? null : null;
+                $children = $pair === null ? [] : $this->read->nodes($pair, 'base') ?? [];
+            }
+        }
 
-        return ($first instanceof Node) && $first instanceof ReadonlyText
-            && str_starts_with($this->read->str($first, 'value'), Atom::CARET);
+        return false;
     }
 
     /**
@@ -552,7 +567,7 @@ trait InlineRules6
         $c->flatNodes = [];
         $c->closers = null;
         $c->partners = null;
-        $inner = $this->content($children, $path, $c, Atom::CLOSE_CODE);
+        $inner = $this->enclosed($children, $path, $c, Atom::CLOSE_CODE);
         $c->flat = $outer->flat;
         $c->flatAt = $outer->flatAt;
         $c->flatTypes = $outer->flatTypes;
@@ -573,5 +588,23 @@ trait InlineRules6
         $c->marks = $marks;
 
         return $inner;
+    }
+
+    /**
+     * The content of a pair or a bracket.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     */
+    private function enclosed(array $nodes, string $path, Context $c, int $next): string
+    {
+        $held = $c->heldBreaks;
+        $c->heldBreaks = $c->inCell;
+        $out = $this->content($nodes, $path, $c, $next);
+        $c->heldBreaks = $held;
+
+        return $out;
     }
 }

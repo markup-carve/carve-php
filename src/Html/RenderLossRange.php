@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\LinkTail;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Placement;
 
 /**
@@ -60,14 +61,11 @@ final class RenderLossRange
         $start = $node->start;
         $end = $node->end;
         if ($entry['code'] === 'carrier-attribute-dropped') {
-            $key = $entry['slots']['key'] ?? null;
-            $at = is_string($key) ? stripos($source, $key, $start) : false;
-            if ($at !== false && $at < $end) {
-                $start = $at;
-                $close = strpos($source, '}', $at);
-                $end = $close === false ? $at + strlen($key) : $close;
-            }
-        } elseif ($entry['code'] === 'destination-denied') {
+            $literal = in_array($node->kind, [NodeType::CodeBlock, NodeType::RawBlock, NodeType::BlockExtension], true);
+
+            return $this->droppedRange($source, $entry['slots'], $start, $end, $this->childPlaces($node), $literal);
+        }
+        if ($entry['code'] === 'destination-denied') {
             $key = $node->f['key'] ?? null;
             $range = $ranges->locate($source, is_string($key) ? $key : null, $entry['slots'], $start, $end);
             if ($range !== null) {
@@ -81,6 +79,50 @@ final class RenderLossRange
         }
 
         return [$start, $end];
+    }
+
+    /**
+     * C2-W-138: the key and the value of the dropped attribute, or the node where the source does not hold it.
+     *
+     * @param string $source
+     * @param array<string, string|int> $slots
+     * @param int $start
+     * @param int $end
+     * @param list<array{int, int}> $children The offsets of the child nodes in `$source`.
+     * @param bool $literal Whether the node ends with literal text.
+     *
+     * @return array{int, int}
+     */
+    public function droppedRange(string $source, array $slots, int $start, int $end, array $children, bool $literal): array
+    {
+        $places = [];
+        foreach ($children as [$from, $to]) {
+            $places[] = [$from - $start, $to - $start];
+        }
+        $range = (new WrittenAttributes(substr($source, $start, $end - $start)))
+            ->own((string)($slots['key'] ?? ''), (string)($slots['value'] ?? ''), $places, $literal);
+
+        return $range === null ? [$start, $end] : [$start + $range->startOffset, $start + $range->endOffset];
+    }
+
+    /**
+     * @return list<array{int, int}>
+     */
+    private function childPlaces(Node $node): array
+    {
+        $places = [];
+        foreach (Walk::allKids($node) as $child) {
+            if ($child->start < 0 || $child->file !== null) {
+                continue;
+            }
+            // The code block in the fallback of a claimed fence is the node itself.
+            if ($child->kind === NodeType::CodeBlock && $node->kind === NodeType::BlockExtension && $child->end === $node->end) {
+                return $this->childPlaces($child);
+            }
+            $places[] = [$child->start, $child->end];
+        }
+
+        return $places;
     }
 
     /**

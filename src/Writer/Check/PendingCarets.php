@@ -149,7 +149,7 @@ final class PendingCarets
         if ($this->nested && $node->kind !== NodeType::InlineFootnote) {
             return true;
         }
-        if ($this->note->closers > 0 && Compare::leadingCaret($node) && !Compare::holdsCaretPair($node)) {
+        if ($this->note->closers > 0 && Compare::leadingCaret($node) && !Compare::holdsCaretPair($this->w, $node)) {
             $this->waiting = true;
         }
 

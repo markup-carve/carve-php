@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Extension\UnclaimedOpeners;
 use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
@@ -106,16 +107,17 @@ trait OutputOperations
             self::expand($doc, new Findings(), $opts, $hasInclude, $tally);
             if ($opts->extensions !== []) {
                 $linkKeys = (new LinkKeysByFile())->of($doc);
+                $openers = new UnclaimedOpeners($opts->extensions);
                 Extensions::apply(
                     $doc,
                     $opts->extensions,
-                    static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? []),
+                    static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? [], $openers),
                     source: $source,
                     replay: $opts->replay?->takeClaims(),
                     quotes: $opts->textQuotes(),
                 );
             }
-            SnippetExpander::expand($doc, $opts->roundtrip, $opts->extensions === []);
+            SnippetExpander::expand($doc, $opts->roundtrip, $opts->semanticKeys, $opts->extensions === []);
             // The resolve hands its lists to the renderer, which then skips its own walk of the tree.
             $facts = Resolver::resolve($doc, $source, $opts, true, source: true)->facts;
             if ($opts->headingShift !== 0) {
@@ -321,12 +323,16 @@ trait OutputOperations
      */
     private static function treeHtml(Node|array $input, TypedOptions|array $options, EngineOptions $opts): string
     {
-        if (self::registeredTransforms($opts->extensions) !== []) {
+        // A diff fragment is part of a view that was transformed and shifted as a whole.
+        $fragment = $opts->fragmentTargets !== null;
+        if (!$fragment && self::registeredTransforms($opts->extensions) !== []) {
             return self::transformedHtml($input, $options, $opts);
         }
         [$doc, $source, $facts] = self::resolvedTree($input, $opts);
-        HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
-        [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true);
+        if (!$fragment) {
+            HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
+        }
+        [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true, null, $fragment);
         if ($opts->strictLosses && $log->entries !== []) {
             throw new CarveRenderError();
         }
@@ -343,7 +349,9 @@ trait OutputOperations
      */
     public static function renderDiff(Node $before, Node $after, array $options = []): string
     {
-        return DiffRenderer::render($before, $after, $options);
+        $opts = EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
+
+        return DiffRenderer::render($before, $after, $options, $opts);
     }
 
     /**

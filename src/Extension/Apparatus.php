@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
+use function count;
 use function is_array;
 use function is_string;
 
@@ -125,7 +126,7 @@ final class Apparatus
     }
 
     /**
-     * Every child list of a node, the children first, each replaced by what `$edit` returns.
+     * Every child list of a node, the children first, and each field that is one node, replaced by what `$edit` returns.
      *
      * @param \MarkupCarve\Carve\Node $node
      * @param \Closure(array<\MarkupCarve\Carve\Node>): array<\MarkupCarve\Carve\Node> $edit
@@ -138,7 +139,17 @@ final class Apparatus
             $node->children = array_values($edit($node->children));
         }
         foreach ($node->f as $key => $value) {
-            if (!is_array($value) || isset(self::SKIP[$key])) {
+            if (isset(self::SKIP[$key])) {
+                continue;
+            }
+            if ($value instanceof Node) {
+                // A caption is one node, so only one node can take its place.
+                $edited = array_values($edit([$value]));
+                $node->f[$key] = count($edited) === 1 ? $edited[0] : $value;
+
+                continue;
+            }
+            if (!is_array($value)) {
                 continue;
             }
             if (self::isList($value)) {

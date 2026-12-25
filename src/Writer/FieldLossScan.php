@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
@@ -46,6 +48,11 @@ final class FieldLossScan
     private array $steps = [];
 
     /**
+     * The depth of the extension whose slots are read, null outside slots. No other extension in them has a report.
+     */
+    private ?int $slotDepth = null;
+
+    /**
      * @var list<array{string, string, string}> The losses of the scan, in its order.
      */
     private array $losses = [];
@@ -71,6 +78,16 @@ final class FieldLossScan
         $this->steps = ['children'];
         $this->list($children);
         $this->w->text->blockListScans->rememberLosses($children, $this->losses);
+    }
+
+    /**
+     * The losses in the slots of an extension that is left out of the tree, at their paths below `$path`.
+     */
+    public function scanSlots(BlockExtension|InlineExtension $node, string $path): void
+    {
+        $this->steps = array_slice(explode('/', $path), 1);
+        $this->slotDepth = count($this->steps);
+        $this->node($this->w->read->with($node, ['fallback' => []]));
     }
 
     private function lose(string $type, string $field): void
@@ -131,11 +148,14 @@ final class FieldLossScan
     }
 
     /**
-     * Whether `UnhostedFields` or the first lost field of an atom reports the node.
+     * Whether `UnhostedFields`, the first lost field of an atom or the loss of an extension without a source form reports
+     * the node.
      */
     private function hasOtherReport(Node $node, string $type): bool
     {
         return $node instanceof Text || $node instanceof NonBreakingSpace
+            || ($node instanceof InlineExtension && !$this->w->read->spellsExtension($node)
+                && ($this->slotDepth === null || count($this->steps) === $this->slotDepth))
             || (isset(Inline::NO_HOSTS[$type]) && (isset($node->attrs) || isset($node->lang)));
     }
 

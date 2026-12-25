@@ -25,7 +25,7 @@ import reads back for admonitions.
 
 Writer options: `normalize` (ignore the layout record), `alignTables` (pad pipe tables). Import options: `PhpImport(from: ...)`
 (`ImportFormat::Html`, `ImportFormat::Bbcode`, `Markdown`, `Gfm` or `Djot`), `rawHtml` (HTML only: keep raw HTML nodes), `adapter` (HTML only: the editor
-that wrote the HTML, `generic` by default; `word` and `google-docs` read exported notes as footnotes, C2-M-102; every
+that wrote the HTML, `generic` by default; `word` and `google-docs` read exported notes as footnotes, C2-M-102, and CSS page breaks as a `{.page-break}` thematic break, C2-M-122; every
 adapter reads a Tiptap task item, the box in a leading `<label>`, `data-checked` and `data-type`, as a task),
 `PhpImport(alignmentClasses: ['center' => 'text-center'])` (HTML only, C2-M-121: map effective `left`, `center` or `right` text alignment on paragraphs, divs and headings to a class. A mapped value consumes its `align` attribute or all `text-align` declarations, keeps other style declarations, and appends the class after authored classes. The empty default keeps ordinary import; table-cell alignment stays structural),
 `strictLosses`, `allowLosses` and `maxLosses`, `maxNodes` and `maxDepth` (HTML only: the element and nesting budgets, past

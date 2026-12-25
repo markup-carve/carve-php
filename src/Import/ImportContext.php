@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use Closure;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
@@ -60,6 +61,13 @@ final class ImportContext
     public array $snippetOrdinals = [];
 
     /**
+     * Told of each element whose snippet carrier is accepted.
+     *
+     * @var (\Closure(\MarkupCarve\Carve\Import\HtmlNode): void)|null
+     */
+    public ?Closure $onSnippetUse = null;
+
+    /**
      * C2-H-191: one rebuilt definition per reference key.
      *
      * @var array<string, array<string, mixed>>
@@ -108,6 +116,11 @@ final class ImportContext
      * A terminal Djot backslash is a hard break, even where HTML import trims a final br.
      */
     public bool $djotTerminalBreak = false;
+
+    /**
+     * The BBCode import reads a line break in a cell as a space.
+     */
+    public bool $spacedCellBreaks = false;
 
     /**
      * A resolved reference use carries its definition's title as `tooltip`, as the Markdown and GFM hub reads it (C2-A-106).

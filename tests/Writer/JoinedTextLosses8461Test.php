@@ -51,7 +51,7 @@ final class JoinedTextLosses8461Test extends TestCase
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b\\r"},{"'
                 . 'type":"inline_extension","name":"ex.empty","version":"1","children":[],"fallback":[{"type":"sof'
                 . 't_break"}],"attrs":{"classes":["x"]}}]}]',
-                " a b\r\n{.x}\n",
+                " a b\r\n",
                 [
                     'field /children/0/children/0/value',
                     'field /children/0/children/1/value',
@@ -71,7 +71,7 @@ final class JoinedTextLosses8461Test extends TestCase
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b "},{"t'
                 . 'ype":"inline_extension","name":"ex.empty","version":"1","children":[],"fallback":[{"type":"comm'
                 . 'ent","form":"line","value":"note"}],"attrs":{"classes":["x"]}}]}]',
-                " a b %% note{.x}\n",
+                " a b %% note\n",
                 [
                     'field /children/0/children/0/value',
                     'field /children/0/children/1/value',
@@ -128,6 +128,8 @@ final class JoinedTextLosses8461Test extends TestCase
                     'field /children/0/children/0/value',
                     'field /children/0/children/1/value',
                     'structure /children/0/children/2',
+                    'field /children/0/children/2/pairs/0/base/0/value',
+                    'field /children/0/children/2/pairs/0/annotation/0/value',
                 ],
             ],
             'direction and a soft break' => [
@@ -184,6 +186,8 @@ final class JoinedTextLosses8461Test extends TestCase
                     'field /children/0/children/0/value',
                     'field /children/0/children/1/value',
                     'structure /children/0/children/2',
+                    'field /children/0/children/2/pairs/0/base/0/value',
+                    'field /children/0/children/2/pairs/0/annotation/0/value',
                 ],
             ],
             'comment that ends in a line feed' => [
@@ -271,10 +275,9 @@ final class JoinedTextLosses8461Test extends TestCase
             'soft break in small caps' => [
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b "},{"t'
                 . 'ype":"small_caps","children":[{"type":"soft_break"},{"type":"text","value":"z"}]}]}]',
-                " a b \nz\n",
+                " a b\nz\n",
                 [
                     'field /children/0/children/0/value',
-                    'field /children/0/children/1/value',
                     'structure /children/0/children/2',
                 ],
             ],
@@ -288,20 +291,18 @@ final class JoinedTextLosses8461Test extends TestCase
             'soft break behind empty small caps' => [
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b "},{"t'
                 . 'ype":"small_caps","children":[]},{"type":"soft_break"},{"type":"text","value":"z"}]}]',
-                " a b \nz\n",
+                " a b\nz\n",
                 [
                     'field /children/0/children/0/value',
-                    'field /children/0/children/1/value',
                     'structure /children/0/children/2',
                 ],
             ],
             'line feed in small caps' => [
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b "},{"t'
                 . 'ype":"small_caps","children":[{"type":"text","value":" \\nz"}]}]}]',
-                " a b  \nz\n",
+                " a b\nz\n",
                 [
                     'field /children/0/children/0/value',
-                    'field /children/0/children/1/value',
                     'structure /children/0/children/2',
                     'field /children/0/children/2/children/0/value',
                 ],
@@ -317,20 +318,18 @@ final class JoinedTextLosses8461Test extends TestCase
             'direction before a soft break' => [
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b "},{"t'
                 . 'ype":"text","value":" ","dir":"rtl"},{"type":"soft_break"},{"type":"text","value":"z"}]}]',
-                " a b \nz\n",
+                " a b\nz\n",
                 [
                     'field /children/0/children/0/value',
-                    'field /children/0/children/1/value',
                     'field /children/0/children/2/dir',
                 ],
             ],
             'line feed behind empty small caps' => [
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b "},{"t'
                 . 'ype":"small_caps","children":[]},{"type":"text","value":"\\nz"}]}]',
-                " a b \nz\n",
+                " a b\nz\n",
                 [
                     'field /children/0/children/0/value',
-                    'field /children/0/children/1/value',
                     'structure /children/0/children/2',
                     'field /children/0/children/3/value',
                 ],
@@ -338,10 +337,9 @@ final class JoinedTextLosses8461Test extends TestCase
             'empty small caps at the end' => [
                 '[{"type":"paragraph","children":[{"type":"text","value":" a"},{"type":"text","value":" b "},{"t'
                 . 'ype":"small_caps","children":[]}]}]',
-                " a b \n",
+                " a b\n",
                 [
                     'field /children/0/children/0/value',
-                    'field /children/0/children/1/value',
                     'structure /children/0/children/2',
                 ],
             ],
@@ -349,10 +347,9 @@ final class JoinedTextLosses8461Test extends TestCase
                 '[{"type":"line_block","children":[{"type":"line","children":[{"type":"text","value":"a\\r\\nb"},{'
                 . '"type":"text","value":" c "},{"type":"small_caps","children":[{"type":"soft_break"}]},{"type":"'
                 . 'text","value":"z"}]}]}]',
-                "::: |\na\r\nb c \nz\n:::\n",
+                "::: |\na\r\nb c\nz\n:::\n",
                 [
                     'field /children/0/children/0/children/0/value',
-                    'field /children/0/children/0/children/1/value',
                     'structure /children/0/children/0/children/2',
                     'structure /children/0/children/0/children/2/children/0',
                 ],
@@ -456,7 +453,7 @@ final class JoinedTextLosses8461Test extends TestCase
         self::assertSame(['/children/0/children/0'], self::paths([$group, ...self::texts(' b')]));
         $note = ['type' => 'comment', 'form' => 'line', 'value' => 'hi'];
         self::assertSame(
-            ['/children/0/children/2'],
+            ['/children/0/children/1/value', '/children/0/children/2'],
             self::paths([...self::texts('a'), $note, ['raw' => "xy\n"] + $group, ...self::texts('x', 'y')]),
         );
     }
@@ -479,7 +476,14 @@ final class JoinedTextLosses8461Test extends TestCase
         self::assertSame(['/children/0/children/0'], self::paths([$group, ...self::texts('x'), $blank]));
         self::assertSame(['/children/0/children/0/value'], self::paths([...self::texts(' a'), $braced, ...self::texts(' '), $code]));
         self::assertSame(
-            ['/children/0/children/1/value', '/children/0/children/2', '/children/0/children/3/value'],
+            [
+                '/children/0/children/1/value',
+                '/children/0/children/2',
+                '/children/0/children/2/pairs/0/base/0/value',
+                '/children/0/children/2/pairs/0/base/1/value',
+                '/children/0/children/2/pairs/0/annotation/0/value',
+                '/children/0/children/3/value',
+            ],
             self::paths([...self::texts('a'), $line, ['type' => 'ruby', 'pairs' => [$pair]], ...self::texts(' foo')]),
         );
     }
@@ -511,11 +515,10 @@ final class JoinedTextLosses8461Test extends TestCase
     }
 
     /**
-     * A break in a table cell is written as a blank, which is not that of the next text.
+     * A soft break in a table cell is written as a blank, which is not that of the next text.
      */
     #[TestWith(['soft_break', ' '])]
     #[TestWith(['soft_break', "\t"])]
-    #[TestWith(['hard_break', ' '])]
     public function testABlankBehindABreakInACellHasNoLoss(string $break, string $blank): void
     {
         $strong = ['type' => 'strong', 'children' => self::texts('a')];

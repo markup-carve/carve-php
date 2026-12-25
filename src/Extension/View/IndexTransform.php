@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Extension\View;
 use MarkupCarve\Carve\Ast\Enum\BulletChar;
 use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
 use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Directive;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -21,8 +22,11 @@ use MarkupCarve\Carve\Ast\Node\Superscript;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
+use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Extension\IndexTerms;
+use MarkupCarve\Carve\Html\Typed\TypedFileScopes;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
+use MarkupCarve\Carve\Html\Typed\TypedViewScope;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Slug;
 use function count;
@@ -34,7 +38,7 @@ use function strlen;
  *
  * @internal
  */
-final readonly class IndexTransform implements ScopedViewTransform
+final readonly class IndexTransform implements ScopedViewTransform, BuildsFallbacks, ReadsOptions
 {
     /**
      * @var int
@@ -50,10 +54,26 @@ final readonly class IndexTransform implements ScopedViewTransform
 
     private ViewEdit $edit;
 
-    public function __construct(private string $backrefLabel)
-    {
-        $this->apparatus = new ViewApparatus();
+    private EngineOptions $options;
+
+    public function __construct(
+        private string $backrefLabel,
+        private CoreFallback $fallback = new CoreFallback(),
+        ?EngineOptions $options = null,
+    ) {
+        $this->options = $options ?? EngineOptions::from([]);
+        $this->apparatus = new ViewApparatus($fallback);
         $this->edit = new ViewEdit();
+    }
+
+    public function withFallback(CoreFallback $fallback): self
+    {
+        return new self($this->backrefLabel, $fallback, $this->options);
+    }
+
+    public function withOptions(EngineOptions $options): self
+    {
+        return new self($this->backrefLabel, $this->fallback, $options);
     }
 
     public function transform(Document $view): Document
@@ -69,12 +89,13 @@ final readonly class IndexTransform implements ScopedViewTransform
             return $view;
         }
         $budget = new IndexBudget(max(self::BUDGET_BYTES, self::BUDGET_FACTOR * ($view->srcByteLength ?? 0)));
+        $files = new TypedFileScopes($view);
         $claimed = false;
-        $view = $this->apparatus->walk($view, function (Node $node) use ($entries, $budget, $typography, &$claimed): Node|false|null {
+        $claim = function (Node $node) use ($entries, $files, $budget, $typography, &$claimed): Node|false|null {
             if (!$node instanceof Directive || $node->kind !== DirectiveKind::Index) {
                 return null;
             }
-            $list = $this->indexList($entries, $budget, $typography);
+            $list = $budget->spent() ? null : $this->indexList($entries, $files->of($node)->referenceScope(), $budget, $typography);
             if ($list === null) {
                 return false;
             }
@@ -82,7 +103,8 @@ final readonly class IndexTransform implements ScopedViewTransform
             $body = $this->edit->copies([$node])[0]->withChildren([...$this->edit->copies($node->children), $list]);
 
             return $this->apparatus->claimDirective(IndexTerms::INDEX, $node, [$body]);
-        });
+        };
+        $view = $this->apparatus->walk($view, $claim);
 
         return $claimed ? $this->apparatus->declared($view, IndexTerms::INDEX) : $view;
     }
@@ -104,18 +126,30 @@ final readonly class IndexTransform implements ScopedViewTransform
             $term = $this->edit->inlines($node->slots->items['term'] ?? []);
             $slug = Slug::of($plain->of($term), HeadingIds::Lower);
             $id = $pool->fresh('idx-' . $slug . '-' . ($entries->uses($slug) + 1));
-            $entries->add($slug, $id, $entries->uses($slug) === 0 ? $this->apparatus->coreInlines($term) : []);
+            $entries->add($slug, $id, $entries->uses($slug) === 0 ? $this->display($term) : []);
 
             return $node->withProps(new JsonValue((string)json_encode(['id' => $id], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
         });
     }
 
-    private function indexList(IndexEntries $entries, IndexBudget $budget, ViewTypography $typography): ?ListNode
+    /**
+     * The term as an entry shows it. Its ids stay at the marker.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $term
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function display(array $term): array
+    {
+        return $this->apparatus->withoutIds($this->apparatus->coreInlines($term), InlineContent::class);
+    }
+
+    private function indexList(IndexEntries $entries, TypedViewScope $file, IndexBudget $budget, ViewTypography $typography): ?ListNode
     {
         $plain = $typography->plain();
         $items = [];
         foreach ($entries->sorted() as $entry) {
-            if (!$budget->spend(strlen($plain->of($entry->display)) + 10)) {
+            if (!$budget->spend(strlen($plain->of($entry->display)) + $entry->bytes($file, $this->options) + 10)) {
                 break;
             }
             $items[] = new ListItem([new Paragraph($this->line($entry, $budget, $typography->written()))]);

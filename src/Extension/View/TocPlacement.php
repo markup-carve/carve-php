@@ -16,7 +16,6 @@ use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Extension\Toc;
-use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use function strlen;
@@ -27,7 +26,7 @@ use function strlen;
  *
  * @internal
  */
-final readonly class TocPlacement implements ViewTransform
+final readonly class TocPlacement implements BuildsFallbacks
 {
     /**
      * @var int
@@ -51,9 +50,14 @@ final readonly class TocPlacement implements ViewTransform
 
     private ViewEdit $edit;
 
-    public function __construct()
+    public function __construct(private CoreFallback $fallback = new CoreFallback())
     {
         $this->edit = new ViewEdit();
+    }
+
+    public function withFallback(CoreFallback $fallback): self
+    {
+        return new self($fallback);
     }
 
     public function transform(Document $view): Document
@@ -189,12 +193,14 @@ final readonly class TocPlacement implements ViewTransform
         return new BlockExtension(
             [],
             Toc::PLACEMENT,
-            (new CoreFallback())->of($fallback, BlockContent::class),
+            $this->fallback->of($fallback, BlockContent::class),
             '1',
             props: $label,
             slots: new NodeSlots(array_map($this->edit->nodes(...), $slots)),
             attrs: $this->edit->attributes($attrs?->id, $classes, $pairs),
             pos: $directive->pos,
+            dir: $directive->dir,
+            lang: $directive->lang,
         );
     }
 }

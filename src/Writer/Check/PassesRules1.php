@@ -173,7 +173,7 @@ trait PassesRules1
         $saved = $this->save();
         $this->repairOnce($document, $group, $first, $memo);
         $kindEscapes = $this->w->escapes;
-        if ($this->passSettled($group, $first, $reported)) {
+        if ($this->keepPass($group, $first, $reported)) {
             return;
         }
         $this->restore($saved);
@@ -182,7 +182,7 @@ trait PassesRules1
         $this->w->closerKinds = true;
         $this->repairOnce($document, $group, $first, $memo);
         $this->w->closerKinds = false;
-        if ($this->passSettled($group, $first, $reported)) {
+        if ($this->keepPass($group, $first, $reported)) {
             return;
         }
         // C2-W-088: where the rounds by kind lose a node, the rounds of the reported openers only give the form.
@@ -191,7 +191,7 @@ trait PassesRules1
         $this->w->kindRounds = false;
         $this->repairOnce($document, $group, $first, $memo);
         $this->w->kindRounds = true;
-        if ($this->passSettled($group, $first, $reported)) {
+        if ($this->keepPass($group, $first, $reported)) {
             return;
         }
         // C2-W-125: where every form loses a node, a trial that gives the tree only with a backslash behind it is kept.
@@ -207,7 +207,7 @@ trait PassesRules1
             $this->w->wholeTrials = false;
             $this->w->kindRounds = true;
             $keeps = $this->lostUnspelled($reported) || self::keepsEscapes($this->w->escapes, $kindEscapes);
-            if ($keeps && $this->passSettled($group, $first, $reported)) {
+            if ($keeps && $this->keepPass($group, $first, $reported)) {
                 $this->w->trialLog = null;
 
                 return;
@@ -218,6 +218,41 @@ trait PassesRules1
         $this->w->kindRounds = false;
         $this->repairOnce($document, $group, $first, $memo);
         $this->w->kindRounds = true;
+        $this->pruneDue($group, $first);
+    }
+
+    /**
+     * Whether the pass settles the group. Only then its backslashes are pruned: a pass that is restored is written anew.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param int $reported
+     */
+    private function keepPass(array $group, bool $first, int $reported): bool
+    {
+        // Where a node has no spelling, the group does not read back as its tree without a backslash either, and the
+        // write that takes back a lost key is not pruned. `passSettled` can take that loss back.
+        $lossless = count($this->w->lossLog) === $reported;
+        if (!$this->passSettled($group, $first, $reported)) {
+            return false;
+        }
+        if ($lossless) {
+            $this->pruneDue($group, $first);
+        }
+
+        return !$this->w->exhausted();
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     */
+    private function pruneDue(array $group, bool $first): void
+    {
+        if ($this->w->pruneDue) {
+            $this->w->pruneDue = false;
+            $this->pruneGroupEscapes($group, $first && !$this->w->blankFirst);
+        }
     }
 
     /**
@@ -278,6 +313,8 @@ trait PassesRules1
     private function repairOnce(Node $document, array $group, bool $first, PassMemo $memo): void
     {
         $w = $this->w;
+        // Left set by a pass that was not kept; the memo compares it.
+        $w->pruneDue = false;
         $memo->memoPass($w, 'rounds', static fn (): bool => $w->passes()->repairRounds($document, $group, $first));
     }
 
@@ -395,7 +432,8 @@ trait PassesRules1
     }
 
     /**
-     * The group reads back or asks for no more change: the escapes the rounds placed are cut to those it needs.
+     * The group reads back or asks for no more change. `keepPass` takes out the backslashes it does not need, once a pass
+     * is known to be kept.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
@@ -407,7 +445,7 @@ trait PassesRules1
         if (count($this->w->lossLog) === $reported) {
             $this->reportUnread($group);
         }
-        $this->pruneGroupEscapes($group, $first);
+        $this->w->pruneDue = true;
     }
 
     /**

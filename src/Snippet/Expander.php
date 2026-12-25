@@ -109,6 +109,8 @@ final class Expander
      */
     private array $stack = [];
 
+    private FileScopes $scopes;
+
     private int $depth;
 
     private int $limit;
@@ -130,7 +132,19 @@ final class Expander
 
     private int $current = 0;
 
+    /**
+     * C2-X-022: whether the walk is in a fallback, which holds no extension node.
+     */
+    private bool $inFallback = false;
+
     private int $copyCount = 0;
+
+    /**
+     * The nodes and bytes of each copy that a budget refused. No budget grows, so the next use needs no copy to be refused.
+     *
+     * @var array<string, array{int, int}>
+     */
+    private array $refused = [];
 
     private int $copyBytes = 0;
 
@@ -139,9 +153,16 @@ final class Expander
      */
     private ?array $origin = null;
 
-    private function __construct(private Node $doc, private bool $roundtrip, private bool $origins)
+    /**
+     * @param \MarkupCarve\Carve\Node $doc
+     * @param bool $roundtrip
+     * @param array<array{0: string, 1: string|null}> $semanticKeys
+     * @param bool $origins
+     */
+    private function __construct(private Node $doc, private bool $roundtrip, private array $semanticKeys, private bool $origins)
     {
         $this->registry = self::registry($doc);
+        $this->scopes = new FileScopes($doc);
         $this->depth = self::$testLimits['snippetDepth'] ?? self::DEPTH;
         $this->limit = self::$testLimits['snippetNodes'] ?? self::NODES;
         $this->budget = self::budgetOf($doc);
@@ -184,13 +205,19 @@ final class Expander
      *
      * @param \MarkupCarve\Carve\Node $doc
      * @param bool $roundtrip
+     * @param array<array{0: string, 1: string|null}> $semanticKeys The semantic span keys of the render.
      * @param bool $asParsed Whether `$doc` is as its parse made it, so the parse tells whether it holds a use.
      * @param bool $origins
      *
      * @return void
      */
-    public static function expand(Node $doc, bool $roundtrip, bool $asParsed = false, bool $origins = false): void
-    {
+    public static function expand(
+        Node $doc,
+        bool $roundtrip,
+        array $semanticKeys,
+        bool $asParsed = false,
+        bool $origins = false,
+    ): void {
         if (isset($doc->layout['snippetsExpanded'])) {
             return;
         }
@@ -201,7 +228,7 @@ final class Expander
         if (!self::holds($doc, false)) {
             return;
         }
-        $pass = new self($doc, $roundtrip && !$origins, $origins);
+        $pass = new self($doc, $roundtrip && !$origins, $semanticKeys, $origins);
         $pass->walkNode($doc);
         $doc->layout['snippetBudget'] = [$pass->budget, $pass->left, $pass->reported];
         $doc->layout['snippetLosses'] = [...self::losses($doc), ...$pass->losses];
@@ -376,7 +403,7 @@ final class Expander
      * Calls `$visit` with each list of child nodes of `$node`, by reference, so a list can change in place.
      *
      * @param \MarkupCarve\Carve\Node $node
-     * @param callable $visit
+     * @param callable $visit Gets the list and the field that holds it.
      * @param bool $children Whether `children` is one of the lists.
      * @param bool $skipCaption Skip the fallback of an expanded include.
      *
@@ -385,9 +412,14 @@ final class Expander
     public static function eachList(Node $node, callable $visit, bool $children = true, bool $skipCaption = false): void
     {
         if ($children && $node->children !== null && $node->children !== []) {
-            $visit($node->children);
+            $visit($node->children, 'children');
         }
-        foreach ($node->f as $key => $value) {
+        $fields = $node->f;
+        if (isset($fields['slots'], $fields['fallback'])) {
+            // C2-A-024: the slots are walked before the fallback, whatever order the node was read in.
+            $fields = ['slots' => $fields['slots']] + $fields;
+        }
+        foreach ($fields as $key => $value) {
             if ($skipCaption && $key === 'caption') {
                 continue;
             }
@@ -396,7 +428,7 @@ final class Expander
             }
             if ($value instanceof Node) {
                 $list = [$value];
-                $visit($list);
+                $visit($list, $key);
                 $node->f[$key] = $list[0];
 
                 continue;
@@ -405,7 +437,7 @@ final class Expander
                 continue;
             }
             if (array_is_list($value) && $value[0] instanceof Node) {
-                $visit($value);
+                $visit($value, $key);
                 $node->f[$key] = $value;
 
                 continue;
@@ -413,7 +445,7 @@ final class Expander
             if ($key === 'slots' || $key === 'metadata') {
                 foreach ($value as $name => $item) {
                     if (is_array($item) && $item !== [] && array_is_list($item) && $item[0] instanceof Node) {
-                        $visit($item);
+                        $visit($item, $key);
                         $value[$name] = $item;
                     }
                 }
@@ -603,9 +635,12 @@ final class Expander
     {
         $captions = $node->kind === NodeType::IncludeNode && $node->children !== null ? new CaptionUses() : null;
         $captions?->pair($node);
-        self::eachList($node, function (array &$nodes): void {
+        $outer = $this->inFallback;
+        self::eachList($node, function (array &$nodes, string $field) use ($outer): void {
+            $this->inFallback = $outer || $field === 'fallback';
             $this->walkRange($nodes, 0, count($nodes));
         }, skipCaption: $captions !== null);
+        $this->inFallback = $outer;
         $captions?->mirror($node->caption());
     }
 
@@ -632,10 +667,11 @@ final class Expander
         }
         [$definition, $include] = $entry;
         $inline = ($use->f['mode'] ?? null) !== 'block';
-        [$copy, $attrs, $single, $wraps, $count, $bytes] = $this->shape($definition, $inline);
-        if (!$this->admits($list, $at, $use, $authored, $name, $count, $bytes)) {
+        $shape = $this->admittedShape($list, $at, $use, $authored, $name, $entry);
+        if ($shape === null) {
             return 1;
         }
+        [$copy, $attrs, $single, $wraps] = $shape;
         $n = ++$this->admitted;
         $wrapper = $wraps ? self::wrapper($copy, $attrs, $definition, $use) : null;
         self::markOrigin($copy, $wrapper, $include);
@@ -757,12 +793,13 @@ final class Expander
      * carries the carriers itself, whether a wrapper holds the copy, and its node count and bytes (C2-N-094).
      *
      * @param \MarkupCarve\Carve\Node $definition
+     * @param \MarkupCarve\Carve\Node|null $include The include whose file holds the definition.
      * @param bool $inline
      *
      * @return array{0: array<\MarkupCarve\Carve\Node>, 1: \MarkupCarve\Carve\Attrs|null, 2: \MarkupCarve\Carve\Node|null,
      *     3: bool, 4: int, 5: int}
      */
-    private function shape(Node $definition, bool $inline): array
+    private function shape(Node $definition, ?Node $include, bool $inline): array
     {
         $this->copyCount = 0;
         $this->copyBytes = 0;
@@ -776,12 +813,51 @@ final class Expander
         $single = $inline && $attrs === null && $this->roundtrip && count($copy) === 1 && $this->rendersAsOne($copy[0])
             ? $copy[0] : null;
         $wraps = !$inline || $attrs !== null || ($this->roundtrip && $single === null);
+        if ($this->inFallback) {
+            $copy = (new CoreCopy($this->semanticKeys, $this->scopes->of($include)))->of($copy);
+            // C2-N-094: the copy costs the nodes that stand in the fallback, and content read from a source record is among them.
+            $this->copyCount = $this->copyBytes = 0;
+            foreach ($copy as $node) {
+                $this->copy($node);
+            }
+        }
         $bytes = $this->copyBytes;
         if ($wraps) {
             $bytes += strlen($inline ? 'span' : 'paragraph') + ($attrs !== null ? self::attrsBytes($attrs) : 0);
         }
 
         return [$copy, $attrs, $single, $wraps, $this->copyCount + ($wraps ? 1 : 0), $bytes];
+    }
+
+    /**
+     * The shape of the copy of `$definition` at a use, or null where a budget refuses it.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $list
+     * @param int $at
+     * @param \MarkupCarve\Carve\Node $use
+     * @param \MarkupCarve\Carve\Node $authored
+     * @param string $name
+     * @param array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Node|null} $entry The definition and the include whose file holds it.
+     *
+     * @return array{0: array<\MarkupCarve\Carve\Node>, 1: \MarkupCarve\Carve\Attrs|null, 2: \MarkupCarve\Carve\Node|null,
+     *     3: bool, 4: int, 5: int}|null
+     */
+    private function admittedShape(array &$list, int $at, Node $use, Node $authored, string $name, array $entry): ?array
+    {
+        [$definition, $include] = $entry;
+        $inline = ($use->f['mode'] ?? null) !== 'block';
+        $key = spl_object_id($definition) . ($inline ? ':inline' : ':block') . ($this->inFallback ? ':fallback' : '');
+        $known = $this->refused[$key] ?? null;
+        if ($known !== null && !$this->admits($list, $at, $use, $authored, $name, ...$known)) {
+            return null;
+        }
+        $shape = $this->shape($definition, $include, $inline);
+        if ($this->admits($list, $at, $use, $authored, $name, $shape[4], $shape[5])) {
+            return $shape;
+        }
+        $this->refused[$key] = [$shape[4], $shape[5]];
+
+        return null;
     }
 
     /**

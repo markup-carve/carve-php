@@ -13,6 +13,12 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
  * C2-W-088: a round reports constructs behind a comparison stop by mapping their parsed byte positions to the
  * marked spelling of the group's expected tree.
  *
+ * A `WrittenText` holds a text, its parent, its byte range and the link whose label holds it.
+ *
+ * @phpstan-type WrittenText array{
+ *     \MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int, int,
+ *     \MarkupCarve\Carve\Writer\Check\Node|null
+ * }
  * @internal
  */
 final class Unheld
@@ -106,8 +112,14 @@ final class Unheld
         $held = is_string($candidate['compactNodes'] ?? null) ? $candidate['compactNodes'] : '';
         $pending = array_reverse($parsed->children());
         $offsets = [];
+        // The trace gives a range to each text only.
+        $behindText = static function (Node $link) use ($ranges, $rebase): bool {
+            $cut = (int)strrpos($link->path, '/') + 1;
+
+            return isset($ranges[$rebase(substr($link->path, 0, $cut) . ((int)substr($link->path, $cut) - 1))]);
+        };
         while (($node = array_pop($pending)) !== null) {
-            if (!$this->reportNode($node, $texts, $held, $types, $shift, $source, $behind, $offsets) || $stageB) {
+            if (!$this->reportNode($node, $texts, $held, $types, $shift, $source, $behind, $offsets, $behindText) || $stageB) {
                 array_push($pending, ...array_reverse($node->children()));
             }
         }
@@ -162,13 +174,14 @@ final class Unheld
 
     /**
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
-     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int, int}> $texts
+     * @param list<WrittenText> $texts
      * @param string $held Packed source offsets and type ids, in source order.
      * @param array<string, int> $types
      * @param int $shift
      * @param int $behind
      * @param string $source
      * @param array<int, array<int, int>> $offsets The value offset of each written byte, per text, filled on use.
+     * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node): bool $behindText Whether a text stands directly before a node.
      */
     private function reportNode(
         Node $node,
@@ -179,6 +192,7 @@ final class Unheld
         string $source,
         int $behind,
         array &$offsets,
+        Closure $behindText,
     ): bool {
         $at = $node->start;
         if (
@@ -193,7 +207,7 @@ final class Unheld
         if ($opener === null) {
             return false;
         }
-        [$text, $owner, $offset] = $opener;
+        [$text, $owner, $offset, $link] = $opener;
         // In Stage B, a nested construct on literal bracket content reports its kind; a case-five repair alone does not.
         if (!$this->c->stageB && (($text->value ?? '')[$offset] ?? '') === Atom::OPEN && isset(Compare::BRACKETED[$owner->type])) {
             return true;
@@ -201,7 +215,9 @@ final class Unheld
         if (self::readsIntoCloser($owner, $text, $offset)) {
             return true;
         }
-        $place = $this->c->compare()->escapeAt($text, $offset) ? $this->c->last() : $this->rowEscape($text, $offset);
+        $late = $node->kind === NodeType::Link ? $link : null;
+        $place = $this->c->compare()->escapeAt($text, $offset)
+            ? $this->c->last() : $this->rowEscape($text, $offset, $late, $behindText);
         if ($place !== null) {
             Check::add($this->c->constructs, $place);
         }
@@ -247,27 +263,32 @@ final class Unheld
      * @param int $shift
      * @param string $spelling The marked spelling, without the optional leading read-back blank.
      *
-     * @return list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int, int}>
+     * @return list<WrittenText>
      */
     private function writtenTexts(array $group, array $ranges, Closure $rebase, int $shift, string $spelling): array
     {
         $texts = [];
         $pending = [];
         foreach ($group as $node) {
-            $pending[] = [$node, $node];
+            $pending[] = [$node, $node, null];
         }
         while (($item = array_pop($pending)) !== null) {
-            [$node, $owner] = $item;
+            [$node, $owner, $link] = $item;
             $range = $ranges[$rebase($node->path)] ?? null;
             if ($node->kind === NodeType::Text && $range !== null) {
                 $mapped = $this->pairedPrefixRange($spelling, $node, $owner, $range);
-                $texts[] = [$node, $owner, $mapped[0] + $shift, $mapped[1] + $shift];
+                $texts[] = [$node, $owner, $mapped[0] + $shift, $mapped[1] + $shift, $link];
             }
-            // C2-A-175: as in carve-js `mapWritten`, ruby pair text is no text of the map.
-            foreach ($node->kind === NodeType::Ruby ? [] : $node->slotLists() as $children) {
+            $innerLink = match (true) {
+                $node->kind === NodeType::Link => $node,
+                isset(Compare::BRACKETED[$node->type]) => null,
+                default => $link,
+            };
+            // C2-A-175: a lost ruby is written as its pairs.
+            foreach ($node->kind === NodeType::Ruby ? [$node->writtenInlines()] : $node->slotLists() as $children) {
                 $note = $node->kind === NodeType::InlineFootnote;
                 foreach ($this->mappedChildren($children, $ranges, $rebase, $spelling, $note) as $child) {
-                    $pending[] = [$child, $node];
+                    $pending[] = [$child, $node, $innerLink];
                 }
             }
         }
@@ -355,12 +376,15 @@ final class Unheld
     }
 
     /**
-     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int, int}> $texts
+     * @param list<WrittenText> $texts
      * @param int $at
      * @param string $source
      * @param array<int, array<int, int>> $offsets
      *
-     * @return array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int}|null
+     * @return array{
+     *     \MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int,
+     *     \MarkupCarve\Carve\Writer\Check\Node|null
+     * }|null
      */
     private function ownerOf(array $texts, string $source, int $at, array &$offsets): ?array
     {
@@ -374,7 +398,7 @@ final class Unheld
                 $high = $middle;
             }
         }
-        [$text, $owner, $start, $end] = $texts[$low - 1] ?? [null, null, 0, 0];
+        [$text, $owner, $start, $end, $link] = $texts[$low - 1] ?? [null, null, 0, 0, null];
         if (!$text instanceof Node || $at >= $end) {
             return null;
         }
@@ -382,7 +406,7 @@ final class Unheld
         $offsets[$low - 1] ??= $this->valueOffsets($text->value ?? '', $source, $start, $end);
         $valueAt = $offsets[$low - 1][$at] ?? null;
 
-        return $valueAt === null ? null : [$text, $owner, $valueAt];
+        return $valueAt === null ? null : [$text, $owner, $valueAt, $link];
     }
 
     /**
@@ -404,9 +428,16 @@ final class Unheld
     }
 
     /**
-     * C2-W-088: a row backslash of the bare round (carve#7900) does not cancel the kind of the construct reported there.
+     * C2-W-088: a row backslash of the bare round (carve#7900) does not cancel the kind of the construct reported there,
+     * nor does a case-five backslash on a bracket in the label of `$link` where the parse opened that link late, so its
+     * own bracket reads as text behind the text before it (carve#8458).
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $text
+     * @param int $at
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $link
+     * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node): bool $behindText
      */
-    private function rowEscape(Node $text, int $at): ?Escape
+    private function rowEscape(Node $text, int $at, ?Node $link, Closure $behindText): ?Escape
     {
         if (!$this->c->stageB) {
             return null;
@@ -416,8 +447,15 @@ final class Unheld
                 return $place;
             }
         }
+        if ($link === null || ($text->value ?? '')[$at] !== Atom::OPEN || !$behindText($link)) {
+            return null;
+        }
+        $place = $this->c->placed($text, $at);
+        if ($place !== null) {
+            unset($this->c->closers[spl_object_id($place)]);
+        }
 
-        return null;
+        return $place;
     }
 
     private static function readsIntoCloser(Node $owner, Node $text, int $at): bool

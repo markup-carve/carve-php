@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
@@ -86,7 +87,10 @@ trait BlocksRules4
                 }
                 $title .= $part instanceof ReadonlyText ? $part->value : Carve::plainText($part);
             }
-            if (str_contains($title, Atom::TICK)) {
+            // C2-W-040: a title with a line break is left out.
+            if ($read->holdsBreak($parts)) {
+                $title = null;
+            } elseif (str_contains($title, Atom::TICK)) {
                 $this->w->lose($path, 'code_block', 'title');
                 $title = null;
             }
@@ -427,7 +431,15 @@ trait BlocksRules4
         $marker = Position::SNIPPET_OPEN . ($read->name($node) ?? '') . ($block === '' ? '' : ' ' . substr($block, 1, -1)) . '}: ';
         $children = $read->childList($node);
         $broken = false;
-        $node = $read->withChildren($node, $this->spacedBreaks($children, $broken));
+        // C2-W-159: a hard break at the end is a backslash at the end of the line, so it needs no space. A line comment
+        // would take the backslash as its content.
+        $commented = array_filter(
+            $children,
+            static fn (AstNode $child): bool => $child instanceof Comment && $read->form($child) === 'line',
+        );
+        $last = $commented === [] && end($children) instanceof HardBreak ? array_slice($children, -1) : [];
+        $spaced = $this->spacedBreaks(array_slice($children, 0, count($children) - count($last)), $broken);
+        $node = $read->withChildren($node, [...$spaced, ...$last]);
         if ($broken) {
             $this->w->lose($path, 'snippet_definition', null);
         }

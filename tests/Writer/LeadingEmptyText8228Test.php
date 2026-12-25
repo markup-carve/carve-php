@@ -101,7 +101,7 @@ final class LeadingEmptyText8228Test extends TestCase
         $real = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'x']]];
         $result = Writer::writeBlocksWithDiagnostics([$empty, $real, $empty]);
 
-        self::assertSame("\n\n\nx\n\n\n", $result->source);
+        self::assertSame("\n\n\nx\n", $result->source);
         self::assertSame(
             [
                 'structure-unspellable /children/0/children/0',
@@ -111,7 +111,7 @@ final class LeadingEmptyText8228Test extends TestCase
         );
     }
 
-    public function testEmptyParagraphAtEndOfLooseListKeepsItsLinesAndLeafLoss(): void
+    public function testEmptyParagraphAtEndOfLooseListKeepsItsLeafLoss(): void
     {
         $result = Writer::writeBlocksWithDiagnostics([
             [
@@ -131,7 +131,7 @@ final class LeadingEmptyText8228Test extends TestCase
             ],
         ]);
 
-        self::assertSame("- x\n\n\n", $result->source);
+        self::assertSame("- x\n", $result->source);
         self::assertSame(
             [
                 'field-unspellable /children/0/spacing',

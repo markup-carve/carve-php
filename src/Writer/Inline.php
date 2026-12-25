@@ -141,6 +141,13 @@ final class Inline
     private ?array $lastVisible = null;
 
     /**
+     * The list of the last run of blank texts read, the offset behind the run and the offset before it.
+     *
+     * @var array{array<int, \MarkupCarve\Carve\Ast\Node>, int, int}|null
+     */
+    private ?array $blankRun = null;
+
+    /**
      * The first character written behind the node being written past braced comments.
      */
     private int $visibleNext = -1;
@@ -149,6 +156,11 @@ final class Inline
      * Whether text, past braced comments, follows the node being written in its list (C2-I-105).
      */
     private bool $textNext = false;
+
+    /**
+     * What a quote being written sees behind it (C2-I-104).
+     */
+    private int $quoteNext = -1;
 
     /**
      * The prefix and the value of the text node last written by `text`, for the run log of C2-W-146.
@@ -172,24 +184,6 @@ final class Inline
      *   closers of a text note.
      */
     private array $caseEightLinks = [];
-
-    /**
-     * @var array<string, string|null> `collapsedShape()` by key and candidate. Kept across the writes of one outer
-     *   write: each round writes every link again.
-     */
-    private array $collapsedReads = [];
-
-    /**
-     * The bytes of the keys and shapes `$collapsedReads` holds.
-     */
-    private int $collapsedBytes = 0;
-
-    /**
-     * The bytes `$collapsedReads` holds at most before it starts again.
-     *
-     * @var int
-     */
-    private const COLLAPSED_BYTES = 4194304;
 
     /**
      * Whether the span being written follows a bare `!`, behind which its bracket reads as span text (C2-W-125).

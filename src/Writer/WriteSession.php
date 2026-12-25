@@ -46,6 +46,7 @@ final class WriteSession
     use WriteGroupPasses;
     use WriteBareEscapeChecks;
     use WriteLossAndStandaloneChecks;
+    use WriteLintRound;
     use WriteGroupReadback;
     use WriteCandidateAndSourceRules;
     use WriteLossAudit;

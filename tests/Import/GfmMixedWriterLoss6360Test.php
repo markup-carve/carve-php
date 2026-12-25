@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
 
 final class GfmMixedWriterLoss6360Test extends TestCase
 {
-    public function testAnUnspellableCodeSpanKeepsTheRepairsOfEarlierTables(): void
+    public function testCodeSpansBeforeATagKeepTheRepairsOfEarlierTables(): void
     {
         $input = <<<'MARKDOWN'
 | ID | Text |
@@ -35,11 +35,10 @@ MARKDOWN;
 
         self::assertStringContainsString("| A | See \\[Page]\\[]. |\n", $result->source);
         self::assertStringContainsString("| B | a -\\--\\-\\--\\--\\--\\- b |\n", $result->source);
+        // carve#8604: the code spans before a tag no longer lose their run.
+        self::assertStringContainsString('container: `<p>```js `{%%}`</p>`{=html}`and`{%%}`<pre>`{=html}', $result->source);
         self::assertSame(
-            [
-                ['structure-unspellable', '/children/2/children/1/children/0/children/3/children/0/children/1'],
-                ['structure-unspellable', '/children/2/children/1/children/0/children/3/children/0/children/3'],
-            ],
+            [],
             array_values(array_map(
                 static fn ($diagnostic): array => [$diagnostic->code->value, $diagnostic->path],
                 array_filter($result->diagnostics, static fn ($diagnostic): bool => str_contains($diagnostic->code->value, 'unspellable')),

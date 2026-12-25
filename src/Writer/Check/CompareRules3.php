@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Writer\Check;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
-use MarkupCarve\Carve\Generated\WriterTables;
 
 /**
  * @internal
@@ -125,9 +124,7 @@ trait CompareRules3
         for ($at = $start; $at < $nodesCount; $at++) {
             $node = $nodes[$at];
             if ($node->kind !== NodeType::Text) {
-                // C2-A-175: ruby pair text takes the escapes of a bracket, not those of a paired mark.
-                $content = $mark === Atom::OPEN || $mark === Atom::CLOSE ? $node->writtenInlines() : $node->children();
-                if ($this->escapeMark($content, 0, 0, $mark)) {
+                if ($this->escapeMark($node->writtenInlines(), 0, 0, $mark)) {
                     return true;
                 }
 
@@ -545,20 +542,8 @@ trait CompareRules3
         if ($text === null) {
             return false;
         }
-        $value = $text->value ?? '';
-        $closer = self::CLOSING_MARKS[$owner->type] ?? '';
-        for ($at = strrpos($value, Marks::LBRACE); $at !== false;) {
-            $next = $at + 1 < strlen($value) ? $value[$at + 1] : $closer;
-            if ($next !== '' && isset(WriterTables::BRACED_NODES[$next]) && !$this->isEscaped($text, $at)) {
-                return $this->escapeAt($text, $at);
-            }
-            if ($at === 0) {
-                break;
-            }
-            $at = strrpos(substr($value, 0, $at), Marks::LBRACE);
-        }
 
-        return false;
+        return $this->escapeStream(new BraceStream($owner, [$text], [self::CLOSING_MARKS[$owner->type] ?? '']));
     }
 
     /**

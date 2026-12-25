@@ -104,6 +104,7 @@ final class GfmAssessmentsTest extends TestCase
                     ['markdown-code-text', 1, 'degraded', 'warning'],
                     ['markdown-emphasis', 2, 'preserved', 'info'],
                     ['field-unspellable', null, null, 'warning'],
+                    ['field-unspellable', null, null, 'warning'],
                 ],
             ],
             'trimmed raw span located' => [

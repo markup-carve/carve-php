@@ -15,7 +15,7 @@ The shared import fixture contract is in [`import/`](import/README.md). Its HTML
 
 `writer-escape-sample.json` pins 41 format cases covering the C2-W-088 and C2-W-125 repair families for carve#6579, plus the regression example from carve#6574. `node scripts/next2-readiness.mjs --writer-escape-sample --skip-upgrade` runs this fixed sample against the three engines. The clause cases are referenced by ID, so their expected bytes are not copied. In the generated writer table, `when_glued_target_is_tree_node` gives the alternate C2-W-090 placement before a sigil when its following bracket or backtick opens a node of the tree.
 
-`diff-render.json` holds the staged `renderDiff` cases (DR-001 to DR-042). Each case gives `before` and `after` as Carve source to parse with positions off, the render `options`, and exact `expected.html`. Its `status` is `staged`: the readiness runner does not load it, so an engine without this new library call does not fail existing conformance. When an engine implements the call, it runs this file directly; the shared readiness gate can adopt it after all three ports land.
+`diff-render.json` holds the staged `renderDiff` cases (DR-001 to DR-052). Each case gives `before` and `after` as Carve source to parse with positions off, the render `options`, and exact `expected.html`. Its `status` is `staged`: the readiness runner does not load it, so an engine without this new library call does not fail existing conformance. When an engine implements the call, it runs this file directly; the shared readiness gate can adopt it after all three ports land.
 
 `merge-source-patch.json` holds 81 staged clause cases (CC-3124 to CC-3194, CC-3315 to CC-3317, CC-8116 to CC-8121 and CC-8127) for the four new library calls and `carve merge`: 19 tree merge, 19 command, 16 source-patch creation, 15 application and 12 formatter-patch scenarios. Each case names its deciding C2-T clause, input scenario and expected outcome. The cases are staged because their exact tree and byte-edit fixtures can be materialized only as the engine ports add these calls. The readiness runner does not load them yet; a port must check every case for its surface before activating it in the shared gate.
 
@@ -52,7 +52,7 @@ Each entry:
 | `status`, `reason` | `verified` or `unverified`, and why, as the conventions of the document define it |
 | `note` | where the example states its input in prose (blocks Example 247) |
 
-Comparing: HTML is compared byte for byte, and so is Carve source (`expected.carve`). A tree is compared under the equality of C2-A-162, or with positions where the engine claims C2-A-165. An include example is parsed with a resolver that serves exactly `files` and returns each name as its id (`includes.md`, conventions).
+Comparing: HTML is compared byte for byte, and so is Carve source (`expected.carve`), except for the backslashes of a repair (see "Backslashes of a repair"). A tree is compared under the equality of C2-A-162, or with positions where the engine claims C2-A-165. An include example is parsed with a resolver that serves exactly `files` and returns each name as its id (`includes.md`, conventions).
 
 What the status means:
 
@@ -166,6 +166,17 @@ A `layout` case compares the sidecar that `parseWithLayout` returns with `expect
 ```
 
 The check fails a sidecar the layout schema refuses (a supplied one, unless the case expects `CarveLayoutError`), an expected sidecar whose `source` is not the input or whose ranges lie outside it, and a fact both expected and excluded.
+
+### Backslashes of a repair
+
+A `format`, `write` or `import` case, or a `write` example, whose written source differs from `expected.carve` still passes where C2-W-166 allows the difference. A runner asks this only when everything else the case states holds:
+
+1. Take out each backslash before ASCII punctuation on both sides. The two sources are now equal.
+2. The call reports each loss of `expected.diagnostics` once and no other loss. A case that states no `diagnostics` allows none here. For `format` and `write` the losses are the three codes of C2-W-134, so a parse warning does not count. For `import` every entry counts.
+3. `parse` of the written source gives the tree of `parse` of `expected.carve` (C2-W-002), and `format` of the written source returns it unchanged without a loss. Both take the options of the case that they read: `extensions`, and for `format` also `alignTables` and `normalize`.
+4. The text does not read back bare. Split `expected.carve` at its blank lines, where a line of quote marks alone is blank, and again before each line that starts a list item after its indentation and quote marks. For each part in which the two sources differ, take the escapes out of that part only, and once more out of the whole source. None of these sources parses to the tree of `expected.carve`. Reading from the left, these stay: two backslashes in a row, a code span, a link destination from `](` to its `)`, a quoted attribute value from `="` to its `"`, and a line that starts with `%%` after its indentation and quote marks. Any other backslash before ASCII punctuation goes. A run of backticks that no run of the same length closes in the same part is ordinary text.
+
+A `cli` case and the formatter comparison over real `.crv` files compare bytes.
 
 ### Command lines
 

@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutWrap;
 
 /**
  * C2-W-151: spaces and tabs that would end a source line in text are insignificant. The tree without them is what a
@@ -29,6 +32,11 @@ final class LineEndBlanks
     public const KEEPING_FIELDS = ['attrs', 'data', 'lang', 'dir', 'metadata'];
 
     private NodeRead $read;
+
+    /**
+     * Whether the list stands in a table cell, where a line feed of a text is written as a space and ends no line.
+     */
+    private bool $isInCell = false;
 
     private function __construct()
     {
@@ -94,7 +102,7 @@ final class LineEndBlanks
     }
 
     /**
-     * The layout record with each node path moved past the dropped texts before it; an entry of a dropped text goes.
+     * The layout record with each node and wrap path moved past the dropped texts before it; an entry of a dropped text goes.
      *
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, array<int>> $removed
@@ -111,7 +119,16 @@ final class LineEndBlanks
         foreach ($layout->nodes as $entry) {
             $path = $self->remapPath($entry->path, $removed);
             if ($path !== null) {
-                $nodes[] = $entry->withPath($path);
+                $nodes[] = $entry->withPath($path)->withWraps($entry->wraps === null ? null : array_map(
+                    static fn (LayoutWrap $wrap): LayoutWrap => new LayoutWrap(
+                        $wrap->line,
+                        $self->remapPath($wrap->path, $removed) ?? $wrap->path,
+                        $wrap->offset,
+                        $wrap->row,
+                        $wrap->col,
+                    ),
+                    $entry->wraps,
+                ));
             }
         }
 
@@ -160,6 +177,10 @@ final class LineEndBlanks
         }
         $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
+            return null;
+        }
+        // The content of an extension with a source is what its transform gives, blanks included, and is not written.
+        if (($node instanceof InlineExtension || $node instanceof BlockExtension) && $node->source !== null) {
             return null;
         }
         $holder = self::holdsLines($type);
@@ -220,7 +241,7 @@ final class LineEndBlanks
     /**
      * The block nodes whose inline content ends at a line end.
      */
-    private static function holdsLines(?NodeType $type): bool
+    public static function holdsLines(?NodeType $type): bool
     {
         return match ($type) {
             NodeType::Paragraph, NodeType::Heading, NodeType::DefinitionTerm, NodeType::CellParagraph, NodeType::Line,
@@ -248,7 +269,9 @@ final class LineEndBlanks
             return null;
         }
         $cells = [];
+        $this->isInCell = true;
         $trimmed = $this->list($groups, $slot, false, $formats, $cells);
+        $this->isInCell = false;
         if ($trimmed === null) {
             return null;
         }
@@ -262,7 +285,8 @@ final class LineEndBlanks
     }
 
     /**
-     * The value a text keeps when it ends a line and its spaces and tabs go; null when it stays as it is.
+     * The value a text keeps when the spaces and tabs before a line end behind it or a line feed in it go; null when it
+     * stays as it is.
      *
      * @param \MarkupCarve\Carve\Ast\Node $text
      * @param \MarkupCarve\Carve\Ast\Node|null $after
@@ -270,15 +294,19 @@ final class LineEndBlanks
      */
     private function kept(Node $text, ?Node $after, bool $atLineEnd): ?string
     {
-        $endsLine = $after === null ? $atLineEnd
-            : $after instanceof SoftBreak;
-        if (!$endsLine) {
-            return null;
-        }
+        $endsLine = $after === null ? $atLineEnd : $after instanceof SoftBreak || $this->startsWithLineFeed($after);
         $value = $this->read->value($text);
-        $kept = rtrim($value, " \t");
+        $kept = $endsLine ? rtrim($value, " \t") : $value;
+        if (!$this->isInCell && str_contains($kept, "\n")) {
+            $kept = (string)preg_replace('/(?<![ \t])[ \t]++(?=\r?\n)/', '', $kept);
+        }
 
         return $kept === $value || $this->read->hasAny($text, self::KEEPING_FIELDS) ? null : $kept;
+    }
+
+    private function startsWithLineFeed(Node $node): bool
+    {
+        return !$this->isInCell && $node instanceof ReadonlyText && preg_match('/\A\r?\n/', $node->value) === 1;
     }
 
     /**

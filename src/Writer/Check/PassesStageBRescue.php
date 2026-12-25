@@ -42,6 +42,9 @@ trait PassesStageBRescue
         StageBChoices $choices,
     ): void {
         $w = $this->w;
+        if ($this->settleNoteForm($document, $group, $first && !$w->blankFirst)) {
+            return;
+        }
         $preferKinds = false;
         $capRuns = $this->depthCapRuns(self::groupNodes($group), $group, $preferKinds);
         $verified->kinds()->dropTextBraceRepairs($group);
@@ -100,7 +103,7 @@ trait PassesStageBRescue
             [$choices->kinds, $verifiedKinds, $fallbackKinds],
             [...$verifiedRepairs, ...$fallbackRepairs, ...$fallback->dashRepairs],
             $forms,
-            (new JoinedSigns($w))->repairs(self::groupNodes($group)),
+            (new JoinedSigns())->repairs(self::groupNodes($group)),
         );
         if (!$this->kindRescueNowOrLater($group, $first, $rescue)) {
             $this->reportStageBLosses($group, $bareLosses, $verified, $lossStart);
@@ -503,6 +506,9 @@ trait PassesStageBRescue
         $lead = $first && !$this->w->blankFirst;
         $this->cappedWait = 0;
         $this->cappedBackoff = 1;
+        $nest = new NestRounds($this->w, $group);
+        $walks = new InlineWalks();
+        $brackets = new BracketRounds($this->w, $group);
         while (true) {
             $this->rewrite($group);
             if (!$this->withinBudget($group)) {
@@ -514,7 +520,7 @@ trait PassesStageBRescue
                 return 'kept';
             }
             $failed = $this->stageBCompare($rescue->document, $group, $lead, $this->w->parsed, true);
-            $jumped = $this->cappedAhead($rescue->document, $group, $lead, $failed);
+            $jumped = $this->cappedAhead($rescue->document, $group, $lead, $failed, $brackets);
             if ($jumped === 'refused') {
                 return 'refused';
             }
@@ -526,8 +532,21 @@ trait PassesStageBRescue
             if ($jumped === 'moved') {
                 continue;
             }
-            if (!$this->addRequested($group, $failed)) {
-                break;
+            if (!$this->addRequested($group, $failed, $nest, $walks)) {
+                $pastCap = $brackets->lines()->pastCap();
+                if ($pastCap === []) {
+                    break;
+                }
+                $this->w->roundState()->addEscapes($pastCap);
+
+                continue;
+            }
+            $walked = $this->walkAhead($rescue->document, $group, $lead, $walks);
+            if ($walked === true) {
+                continue;
+            }
+            if ($walked === null || !$this->nestAhead($rescue->document, $group, $lead, $nest, $walks)) {
+                return 'refused';
             }
         }
         $this->restore($saved);
@@ -583,8 +602,63 @@ trait PassesStageBRescue
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param \MarkupCarve\Carve\Writer\Check\Check $failed
+     * @param \MarkupCarve\Carve\Writer\Check\NestRounds|null $nest Takes the escapes that are added.
+     * @param \MarkupCarve\Carve\Writer\Check\InlineWalks|null $walks Takes them too.
      */
-    private function addRequested(array $group, Check $failed): bool
+    private function addRequested(array $group, Check $failed, ?NestRounds $nest = null, ?InlineWalks $walks = null): bool
+    {
+        $escapes = $this->missingEscapes($group, $failed);
+        $forms = $this->missingForms($failed);
+        $this->w->roundState()->addEscapes($escapes);
+        foreach ($forms as $node) {
+            $this->w->roundState()->setForm($node);
+        }
+        $pure = $forms === [] && $failed->retracted === [];
+        $nest?->add($escapes, $pure, $failed->braceStreams);
+        $walks?->add($pure ? $escapes : [], $failed->longLists);
+
+        return $escapes !== [] || $forms !== [];
+    }
+
+    /**
+     * The escapes `addRequested` adds for the failed parse; none where it changes anything else too.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param \MarkupCarve\Carve\Writer\Check\Check $failed
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    public function requestedEscapes(array $group, Check $failed): array
+    {
+        return $failed->retracted === [] && $this->missingForms($failed) === [] ? $this->missingEscapes($group, $failed) : [];
+    }
+
+    /**
+     * The nodes whose form a failed parse asks for and the candidate has not changed yet.
+     *
+     * @return array<int, \MarkupCarve\Carve\Writer\Check\Node>
+     */
+    private function missingForms(Check $failed): array
+    {
+        $forms = [];
+        foreach ($failed->forms as $node) {
+            if (!isset($this->w->forms[spl_object_id($node)])) {
+                $forms[spl_object_id($node)] = $node;
+            }
+        }
+
+        return $forms;
+    }
+
+    /**
+     * The escapes a failed parse asks for and the candidate lacks.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param \MarkupCarve\Carve\Writer\Check\Check $failed
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    private function missingEscapes(array $group, Check $failed): array
     {
         $failed->kinds()->dropTextBraceRepairs($group);
         $kinds = new Check($this->w);
@@ -605,7 +679,7 @@ trait PassesStageBRescue
             }
         }
         $chains = new BracketChains($failed);
-        $bulkCapped = $this->cappedRuns($failed) === null ? $chains->cappedOpeners($group, $escapes) : [];
+        $bulkCapped = $this->cappedEnds($failed) === null ? $chains->cappedOpeners($group, $escapes) : [];
         foreach ([...(new CloserChains($failed, $group))->later(), ...$chains->laterClosers(), ...$bulkCapped] as $escape) {
             $id = spl_object_id($escape->node);
             if (
@@ -616,18 +690,8 @@ trait PassesStageBRescue
                 $newOffsets[$id][$escape->at] = true;
             }
         }
-        $forms = [];
-        foreach ($failed->forms as $node) {
-            if (!isset($this->w->forms[spl_object_id($node)])) {
-                $forms[spl_object_id($node)] = $node;
-            }
-        }
-        $this->w->roundState()->addEscapes($escapes);
-        foreach ($forms as $node) {
-            $this->w->roundState()->setForm($node);
-        }
 
-        return $escapes !== [] || $forms !== [];
+        return $escapes;
     }
 
     /**

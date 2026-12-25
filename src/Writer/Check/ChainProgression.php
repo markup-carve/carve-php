@@ -83,19 +83,54 @@ final class ChainProgression
      */
     public static function progression(WriterState $w, self $order, array $trail): ?array
     {
+        $places = $order->places($trail);
+        $period = $order->periodOf($places);
+        $shifts = $period === null ? null : self::shiftOver($places, $period);
+
+        return $period === null || $shifts === null ? null : self::continued($w, $order, $places, $period, $shifts);
+    }
+
+    /**
+     * The period `progression` continues `trail` with: every step so many places further belongs to the same
+     * progression.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $trail
+     */
+    public function period(array $trail): ?int
+    {
+        return $this->periodOf($this->places($trail));
+    }
+
+    /**
+     * The text node and character of each step, or none where a step is in no text of the group.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $trail
+     *
+     * @return list<array{int, int}>
+     */
+    private function places(array $trail): array
+    {
         $places = [];
         foreach ($trail as $escape) {
-            $index = $order->index[spl_object_id($escape->node)] ?? null;
+            $index = $this->index[spl_object_id($escape->node)] ?? null;
             if ($index === null) {
-                return null;
+                return [];
             }
             $places[] = [$index, $escape->at];
         }
+
+        return $places;
+    }
+
+    /**
+     * @param list<array{int, int}> $places
+     */
+    private function periodOf(array $places): ?int
+    {
         $steps = count($places);
         for ($period = 1; $period <= self::MAX_PERIOD && 3 * $period <= $steps; $period++) {
-            $shifts = self::shiftOver($places, $period);
-            if ($shifts !== null) {
-                return self::continued($w, $order, $places, $period, $shifts);
+            if (self::shiftOver($places, $period) !== null) {
+                return $period;
             }
         }
 

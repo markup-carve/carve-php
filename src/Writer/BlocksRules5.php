@@ -5,17 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Extension\ExtensionDefinition;
-use MarkupCarve\Carve\Extension\Standard;
-use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
@@ -100,6 +97,9 @@ trait BlocksRules5
             // C2-W-117: a list that opens with a description reads back as a paragraph.
             $this->w->lose($path, 'definition_list', null);
         }
+        if ($first instanceof DefinitionTerm) {
+            $this->loseMergedAttrs($node, $first, $path);
+        }
         $this->attributeLine($node, $path, $this->attributePrefix($path, $prefix));
         $this->untrackedDepth++;
         try {
@@ -107,6 +107,31 @@ trait BlocksRules5
             $this->siblings($entries, $path . '/children', $prefix . str_repeat(' ', $this->leadColumns($prefix)), self::ENTRIES);
         } finally {
             $this->untrackedDepth--;
+        }
+    }
+
+    /**
+     * C2-W-117: the attribute line of a first term is read as one of its list. There an id, a key or a language replaces
+     * that of the list and a class is added to its classes.
+     */
+    private function loseMergedAttrs(Node $list, DefinitionTerm $term, string $path): void
+    {
+        $read = $this->w->read;
+        $id = $read->attrId($term);
+        $inList = [];
+        foreach ($read->attrKeyValues($list) as [$key, $value]) {
+            $inList[strtolower($key)] = $value;
+        }
+        $changes = $read->attrClasses($term) !== [] || ($id !== null && $id !== $read->attrId($list));
+        foreach ($read->attrKeyValues($term) as [$key, $value]) {
+            $changes = $changes || ($inList[strtolower($key)] ?? null) !== $value;
+        }
+        if ($changes && $read->has($list, 'attrs')) {
+            $this->w->lose($path, 'definition_list', 'attrs');
+        }
+        $lang = $read->lang($list);
+        if ($lang !== null && $lang !== ($read->lang($term) ?? $lang)) {
+            $this->w->lose($path, 'definition_list', 'lang');
         }
     }
 
@@ -258,8 +283,14 @@ trait BlocksRules5
         if ($inlines !== null) {
             $c = $this->context($inlines, false);
             $c->blockLines = false;
+            $c->bareBreaks = false;
+            $c->hardLines = false;
             $outer = $this->w->takeSmartRun();
             $title = $this->inline->content($inlines, $path . '/title', $c, 0x22);
+            // C2-I-102, C2-W-040: no line ending stands behind a hard break that ends a title.
+            if (end($inlines) instanceof HardBreak && str_ends_with($title, "\\\n")) {
+                $title = substr($title, 0, -1) . ' ';
+            }
             if ($this->w->takeSmartRun()) {
                 SmartReadBack::leafReadBack($this->w, $inlines, $title, $path, 'title');
             }
@@ -302,29 +333,12 @@ trait BlocksRules5
      */
     private function divName(Node $node): ?string
     {
-        $first = $this->w->read->classes($node)[0] ?? null;
-        if ($first === null || !BraceBlock::isName($first)) {
-            return null;
-        }
-
-        if (isset(Tables::DIV_NAME_KINDS[$first])) {
-            return null;
-        }
-        foreach ($this->w->extensions as $extension) {
-            $definitions = is_string($extension) ? Standard::definitions($extension) ?? [] : [$extension];
-            foreach ($definitions as $definition) {
-                $matcher = $definition instanceof ExtensionDefinition ? $definition->matcher : null;
-                if ($matcher?->form === BlockExtensionForm::Div && $matcher->name === $first) {
-                    return null;
-                }
-            }
-        }
-
-        return $first;
+        return $this->w->divNames()->of($this->w->read->classes($node));
     }
 
     /**
-     * C2-W-081: the opener of a hard-break block stands for the class, which it adds last (C2-A-068).
+     * C2-W-081: the opener of a hard-break block stands for the class, which it adds last (C2-A-068). With no fact it
+     * is used only for a div without a name.
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
@@ -338,7 +352,9 @@ trait BlocksRules5
             return false;
         }
 
-        return $this->w->entry($path)?->hardBreakOpener !== false && !$this->softBreakBelow($node);
+        $opener = $this->w->entry($path)->hardBreakOpener ?? $this->w->divNames()->leaveOpener($classes);
+
+        return $opener && !$this->softBreakBelow($node);
     }
 
     /**
@@ -373,9 +389,10 @@ trait BlocksRules5
         if ($this->usesHardBreakOpener($node, $path)) {
             $this->attributeLine($node, $path, $prefix, ['skipClasses' => [count($classes) - 1]]);
             $this->fenced($node, $path, $prefix, ' \\', true, function () use ($children, $path, $prefix): void {
+                $outer = $this->bareBreaks;
                 $this->bareBreaks = true;
                 $this->blocks($children, $path . '/children', $prefix);
-                $this->bareBreaks = false;
+                $this->bareBreaks = $outer;
             });
 
             return;
@@ -385,7 +402,10 @@ trait BlocksRules5
             ? null : $named;
         $this->attributeLine($node, $path, $prefix, $name === null ? [] : ['skipClasses' => [0]]);
         $opener = ($name === null ? '' : ' ' . $name) . $this->titleTail($node, $path);
+        $outer = $this->hardLines;
+        $this->hardLines = $outer || in_array('hardbreaks', $classes, true);
         $this->fenced($node, $path, $prefix, $opener, true, fn () => $this->blocks($children, $path . '/children', $prefix));
+        $this->hardLines = $outer;
     }
 
     /**
@@ -496,6 +516,7 @@ trait BlocksRules5
         $read = $this->w->read;
         $lines = $read->childList($node);
         $this->fenced($node, $path, $prefix, ' |', false, function () use ($read, $lines, $path, $prefix): void {
+            $outerBreaks = $this->bareBreaks;
             $this->bareBreaks = true;
             foreach ($lines as $at => $line) {
                 if ($line instanceof Comment) {
@@ -508,8 +529,10 @@ trait BlocksRules5
                 // C2-W-151: text of only spaces and tabs at the end of the line is dropped, so a hard break before it ends the line.
                 $blanks = [];
                 while ($inlines !== [] && $this->blankText(end($inlines))) {
-                    array_pop($inlines);
-                    $blanks[] = $path . '/children/' . $at . '/children/' . count($inlines);
+                    $blank = $read->value(array_pop($inlines));
+                    if ($blank !== '') {
+                        $blanks[] = $path . '/children/' . $at . '/children/' . count($inlines);
+                    }
                 }
                 $c = $this->context($inlines, true);
                 $c->inLineBlock = true;
@@ -527,18 +550,17 @@ trait BlocksRules5
                     }
                 }
                 $text = $this->endContent($text, $inlines, $c);
+                $this->loseEnd($inlines, $path . '/children/' . $at);
                 if ($this->w->takeSmartRun()) {
                     SmartReadBack::leafReadBack($this->w, $inlines, $text, $path . '/children/' . $at, 'line');
                 }
                 $this->w->smartRun = $outer;
-                if ($c->hasStanzaSpanBreak) {
-                    $this->w->emitLines($prefix, '', $text);
-                } else {
-                    $this->w->emit($prefix, $text);
-                }
+                $this->w->emitLines($prefix, '', $text);
                 if ($lazy !== []) {
+                    // A lazy line would join the line above an empty one.
+                    $spelled = $prefix !== '' && $text !== '';
                     foreach ($lazy as $lazyPath => $comment) {
-                        $this->lazyComment($comment, $lazyPath, $prefix);
+                        $this->lazyComment($comment, $lazyPath, $spelled);
                     }
                     // The spaces before the comment do not end the line in the tree.
                     foreach ($blanks as $blank) {
@@ -546,7 +568,7 @@ trait BlocksRules5
                     }
                 }
             }
-            $this->bareBreaks = false;
+            $this->bareBreaks = $outerBreaks;
         });
     }
 
@@ -583,17 +605,18 @@ trait BlocksRules5
 
     /**
      * C2-B-024: a line comment at the end of a line of a stanza is a lazy comment-only line, which its containers do not
-     * own. At the top level every line is owned, so it has no spelling there.
+     * own. At the top level every line is owned, and in a line without other content it would join the line above
+     * (carve#8649), so it has no spelling there.
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
-     * @param string $prefix
+     * @param bool $spelled
      *
      * @return void
      */
-    private function lazyComment(Node $node, string $path, string $prefix): void
+    private function lazyComment(Node $node, string $path, bool $spelled): void
     {
-        if ($prefix === '') {
+        if (!$spelled) {
             $this->w->lose($path, 'comment', null);
 
             return;

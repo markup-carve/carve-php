@@ -32,7 +32,12 @@ final class ReadonlyDiff
         $views = new ReadonlyRenderView();
         $next = new TypedHtmlRenderer($opts);
         if (!$next->supports()) {
-            return null;
+            // The same tree twice writes what `render()` writes, which keeps the roundtrip carriers of the copies a transform
+            // rebuilt. A transform may read the positions, so trees that differ there are not the same.
+            $transforms = new RegisteredTransforms();
+
+            return $transforms->apply($options) && $this->same($before, $after)
+                ? $transforms->html($after, $options, null) : null;
         }
         $before = $views->diffView($before, $opts);
         $after = $before === null ? null : $views->diffView($after, $opts);
@@ -50,6 +55,16 @@ final class ReadonlyDiff
         }
 
         return (new TypedDiffRenderer($oldForm, $nextForm, $old, $next, $markup, $before, $after))->render();
+    }
+
+    private function same(Document $before, Document $after): bool
+    {
+        if ($before === $after) {
+            return true;
+        }
+        $json = json_encode($before, depth: 4096);
+
+        return $json !== false && $json === json_encode($after, depth: 4096);
     }
 
     /**

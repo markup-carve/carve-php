@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Tag;
@@ -67,6 +68,7 @@ trait InlineRules5
             $this->w->lose($c->textPath, 'text', 'value');
         }
         $value = $this->trimLineEnd($value, $c, $next);
+        $length = strlen($value);
         $prefix = ($before !== null || $c->last === Atom::CLOSE_CODE) && !isset($c->markTexts[$c->textPath])
             ? $this->textPrefixAfter($value, $c, $nodes, $at) : '';
 
@@ -82,6 +84,8 @@ trait InlineRules5
         $c->extensionNext = $this->extensionBehindColon($nodes, $at);
 
         $label = $this->w->labelEscapes[$c->textPath] ?? [];
+        $taken = $this->takenByPrefix($c, $length - strlen($value));
+        $c->fragmentFrom += $taken;
         if ($this->w->planMode) {
             $c->pairEscapes = ($this->w->planEscapes[$c->textPath] ?? []) + $label;
             $written = $this->w->text->escape($value, $c, $next);
@@ -95,6 +99,7 @@ trait InlineRules5
                 $c->labelEscapes = [];
             }
         }
+        $c->fragmentFrom -= $taken;
         if ($this->w->labelProbe !== null) {
             $this->w->labelProbe[$c->textPath] = LeafExtension::escapedOffsets($value, $written);
         }
@@ -103,6 +108,14 @@ trait InlineRules5
         $c->extensionNext = null;
 
         return $prefix . $written;
+    }
+
+    /**
+     * The offsets of the rounds count the characters that the prefix of the text took.
+     */
+    private function takenByPrefix(Context $c, int $taken): int
+    {
+        return $c->writerState?->repairTrace === null ? 0 : $taken;
     }
 
     /**
@@ -330,6 +343,17 @@ trait InlineRules5
         return $this->spelledFromFields($node, $type, $path, $c, $next) ?? $this->spelledWithContent($node, $type, $path, $c, $next);
     }
 
+    private function spellsBareBreak(Context $c): bool
+    {
+        // C2-I-024, C2-W-005: a line comment would take the backslash.
+        if ($c->hardLines && $this->before instanceof Comment) {
+            return true;
+        }
+
+        // C2-W-080: a bare newline would trim text blanks.
+        return $c->bareBreaks && !$c->lineStart && !in_array($c->last, [9, 32], true);
+    }
+
     /**
      * C2-W-116: the nodes whose one spelling is made of their fields.
      *
@@ -345,12 +369,11 @@ trait InlineRules5
     {
         if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
             $this->loseBreakInLine($type, $path, $c, $next);
+
+            return $type === NodeType::SoftBreak ? $this->softBreak($c) : $this->hardBreak($c);
         }
 
         return match ($type) {
-            NodeType::SoftBreak => "\n",
-            // C2-W-080: a bare newline would trim text blanks.
-            NodeType::HardBreak => $c->bareBreaks && !$c->lineStart && !in_array($c->last, [9, 32], true) ? "\n" : "\\\n",
             NodeType::FootnoteRef => $this->footnoteRef($this->read->str($node, 'key'), $path, $c),
             NodeType::Symbol => $this->sigil(NodeType::Symbol, $path, $next, Atom::COLON
                 . ($this->read->str($node, 'name')) . Atom::SYMBOL_END),
@@ -364,6 +387,21 @@ trait InlineRules5
             NodeType::Abbreviation => $this->abbreviation($node, $path),
             default => $this->atom($node),
         };
+    }
+
+    private function softBreak(Context $c): string
+    {
+        // The comment of a cell may end in a backslash, which is no hard break.
+        return $c->inCell && $this->before instanceof Comment ? ' ' : "\n";
+    }
+
+    private function hardBreak(Context $c): string
+    {
+        if ($c->heldBreaks) {
+            return '\\ ';
+        }
+
+        return $this->spellsBareBreak($c) ? "\n" : "\\\n";
     }
 
     /**
@@ -386,8 +424,8 @@ trait InlineRules5
             NodeType::LiteralInline => $this->spanValue($node, $path, $c, Atom::LITERAL),
             NodeType::Math => $this->spanValue($node, $path, $c, $this->read->bool($node, 'display') === true ? Atom::DISPLAY : Atom::MATH),
             NodeType::RawInline => $this->spanValue($node, $path, $c, '') . Position::RAW_SUFFIX . $this->read->str($node, 'format') . '}',
-            NodeType::Autolink => $this->autolink($node, $path),
-            NodeType::Comment => $this->comment($node, $path, $c),
+            NodeType::Autolink => $this->autolink($node, $path, $c),
+            NodeType::Comment => $this->comment($node, $path, $c, $next),
             NodeType::CriticComment => $this->criticComment($node, $path, $c),
             default => $this->extensionOrCitation($node, $type, $path, $c, $next),
         };
@@ -407,10 +445,9 @@ trait InlineRules5
     {
         $this->w->lose($path, 'ruby', null);
         $out = '';
-        [$inRuby, $inBracket] = [$c->inRuby, $c->inBracket];
+        $inBracket = $c->inBracket;
         // Each base and annotation is written as content of its own. The first base shares the paired-mark boundary
         // with a paired node immediately before the ruby; a bracket around the ruby still reaches its text (C2-W-125).
-        $c->inRuby = true;
         $beforeType = $this->read->kind($before instanceof Node ? $before : null);
         foreach ($this->read->nodes($node, 'pairs') ?? [] as $k => $pair) {
             $base = $this->read->nodes($pair, 'base') ?? [];
@@ -426,9 +463,9 @@ trait InlineRules5
             }
             $out .= $this->content($base, $path . '/pairs/' . $k . '/base', $c, 0x28) . '(';
             $c->last = 0;
-            $out .= $this->content($annotation, $path . '/pairs/' . $k . '/annotation', $c, 0x29) . ')';
+            $out .= $this->enclosed($annotation, $path . '/pairs/' . $k . '/annotation', $c, 0x29) . ')';
         }
-        [$c->inRuby, $c->inBracket] = [$inRuby, $inBracket];
+        $c->inBracket = $inBracket;
         $this->moved($c, $out);
 
         return $out;
@@ -568,13 +605,14 @@ trait InlineRules5
             $behind = $braced ? Marks::RBRACE_CODE : $next;
             $this->noteSpanTexts($children, $path . '/children', $mark, $c, $braced, $behind);
         }
-        $inner = $this->content($children, $path . '/children', $c, ord($mark));
+        $inner = $this->enclosed($children, $path . '/children', $c, ord($mark));
         $c->spanTexts = $spanTexts;
         $c->open = $open;
         $c->marks = $marks;
-        $visibleInner = $this->w->repairTrace?->decode($inner)['source'] ?? $inner;
+        $visibleInner = $this->w->repairTrace?->source($inner) ?? $inner;
         $form = $this->w->checkForms[$path] ?? null;
-        $bare = $this->bareForm($form, $children, $type, isset($open[$type->value]), $visibleInner, [$prev, $next], $path, $c);
+        $bare = $this->bareForm($form, $children, $type, isset($open[$type->value]), $visibleInner, [$prev, $next], $path, $c)
+            && !(new UnescapedMarks($this->w->compare))->closeEarly($node, $type, $visibleInner, $mark);
         if ($bare) {
             if ($this->w->plan !== null) {
                 $this->w->planForms[$path] = false;

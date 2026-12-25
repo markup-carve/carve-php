@@ -142,6 +142,7 @@ trait WriteAuthoredReferences
             $written = $this->withUnspelledTextField($written, $tree);
             $written = $this->withLostTextShape($written, $tree);
             $written = $this->withEmptyCodeLosses($written, $tree);
+            $written = (new AltLineEndLosses($this->nodeRead))->with($tree, $written);
             if (!$this->readsSupplied) {
                 $written = $this->withReferenceKeyLosses($written, $tree, $options);
             }
@@ -250,8 +251,7 @@ trait WriteAuthoredReferences
         $to = $this->blockSpans($parsed->layout);
         $print = $this->trimmedPrint($tree, $layout, $options);
         $authoredLeaves = null;
-        $failing = [];
-        $rest = [];
+        [$failing, $rest] = [[], []];
         foreach ($this->leafPaths($tree, '') as $path => $leaf) {
             if (!isset($from[$path], $to[$path])) {
                 continue;
@@ -266,6 +266,7 @@ trait WriteAuthoredReferences
         }
         // Each replacement is kept for the trials after it, also across the passes.
         $taken = [];
+        $early = new EarlyMisread($this->compare, $this->nodeRead, $this->trimmedTree($tree, $layout, $options));
         foreach ([$failing, $rest] as $pass) {
             $trials = 0;
             foreach ($pass as $path => $block) {
@@ -274,8 +275,12 @@ trait WriteAuthoredReferences
                     continue;
                 }
                 $trial = $this->withBlocks($written->source, $to, $taken);
-                if ($this->readsBack($trial, $print, $options)) {
+                $trialRead = $this->compare->unpositioned($trial, $options);
+                if ($this->readsBack($trial, $print, $options, read: $trialRead)) {
                     return new WriteResult($trial, []);
+                }
+                if ($early->staysIn($trial, $trialRead, array_diff_key($failing + $rest, $taken))) {
+                    return $written;
                 }
             }
         }
@@ -352,7 +357,7 @@ trait WriteAuthoredReferences
         ) {
             return $slice;
         }
-        $authoredLeaves ??= $this->authoredLeaves($this->compare->read($authored, $options));
+        $authoredLeaves ??= $this->authoredLeaves($this->authoredRead($authored, $options));
 
         return $this->authoredContentBlock(
             $authored,

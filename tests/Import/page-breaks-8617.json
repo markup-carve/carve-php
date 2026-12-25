@@ -1,0 +1,1075 @@
+[
+  {
+    "id": "CC-8748",
+    "input": "<!--StartFragment--><p class=MsoNormal>One</p><span><br clear=all style=\"mso-special-character:line-break;page-break-before:always\"></span><p class=MsoNormal>Two</p><!--EndFragment-->",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "One\n\n{.page-break}\n***\n\nTwo\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "One"
+          }
+        ]
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Two"
+          }
+        ]
+      }
+    ],
+    "codes": [
+      "import-element-dropped",
+      "import-element-dropped"
+    ]
+  },
+  {
+    "id": "CC-8750",
+    "input": "<b id=\"docs-internal-guid-1\" style=\"font-weight:normal\"><p>One</p><p style=\"break-before:page;line-height:1.38\">Two</p></b>",
+    "options": {
+      "adapter": "google-docs"
+    },
+    "carve": "One\n\n{.page-break}\n***\n\n{style=line-height:1.38}\nTwo\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "One"
+          }
+        ]
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Two"
+          }
+        ],
+        "attrs": {
+          "keyValues": [
+            [
+              "style",
+              "line-height:1.38"
+            ]
+          ]
+        }
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8751",
+    "input": "<p>One</p><p style=\"break-before:page\">Two</p>",
+    "options": {
+      "adapter": "generic"
+    },
+    "carve": "One\n\n{style=break-before:page}\nTwo\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "One"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Two"
+          }
+        ],
+        "attrs": {
+          "keyValues": [
+            [
+              "style",
+              "break-before:page"
+            ]
+          ]
+        }
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8752",
+    "input": "<h1 style=\"page-break-after:always\">One</h1><p style=\"break-after:page\">Two</p><p>Three</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "= One\n\n{.page-break}\n***\n\nTwo\n\n{.page-break}\n***\n\nThree\n",
+    "children": [
+      {
+        "type": "heading",
+        "level": 1,
+        "children": [
+          {
+            "type": "text",
+            "value": "One"
+          }
+        ]
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Two"
+          }
+        ]
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Three"
+          }
+        ]
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8753",
+    "input": "<p style=\"page-break-before:always;page-break-before:auto\">One</p><p style=\"BREAK-BEFORE: Page ! important; break-before:auto; color:red\">Two</p><p style=\"page-break-before:left\">Three</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "{style=page-break-before:always;page-break-before:auto}\nOne\n\n{.page-break}\n***\n\n{style=color:red}\nTwo\n\n{style=page-break-before:left}\nThree\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "One"
+          }
+        ],
+        "attrs": {
+          "keyValues": [
+            [
+              "style",
+              "page-break-before:always;page-break-before:auto"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Two"
+          }
+        ],
+        "attrs": {
+          "keyValues": [
+            [
+              "style",
+              "color:red"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Three"
+          }
+        ],
+        "attrs": {
+          "keyValues": [
+            [
+              "style",
+              "page-break-before:left"
+            ]
+          ]
+        }
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8758",
+    "input": "<p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">1.</span>a</p><p style=\"page-break-before:always;mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">2.</span>b</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": ". a\n\n{.page-break}\n***\n\n{start=2}\n. b\n",
+    "children": [
+      {
+        "type": "list",
+        "children": [
+          {
+            "type": "list_item",
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "a"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "marker": {
+          "kind": "ordered",
+          "style": "1",
+          "delimiter": "."
+        },
+        "spacing": "tight"
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "list",
+        "children": [
+          {
+            "type": "list_item",
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "b"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "marker": {
+          "kind": "ordered",
+          "style": "1",
+          "delimiter": ".",
+          "start": 2
+        },
+        "spacing": "tight"
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8761",
+    "input": "<p>Data<a href=\"#_ftn1\" name=\"_ftnref1\">[1]</a></p><br style=\"page-break-before:always\"><hr><div id=\"ftn1\"><p><a href=\"#_ftnref1\" name=\"_ftn1\">[1]</a> Note.</p></div>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "Data[^1]\n\n[^1]: Note.\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Data"
+          },
+          {
+            "type": "footnote_ref",
+            "key": "1",
+            "namespace": "footnote"
+          }
+        ]
+      },
+      {
+        "type": "footnote",
+        "key": "1",
+        "namespace": "footnote",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "Note."
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8764",
+    "input": "<p style=\"background:url(a;page-break-before:always;b);color:red\">One</p><p style=\"font-family:'a;b';page-break-before:always\">Two</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "{style=background:url(a;page-break-before:always;b);color:red}\nOne\n\n{.page-break}\n***\n\n{style=\"font-family:'a;b'\"}\nTwo\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "One"
+          }
+        ],
+        "attrs": {
+          "keyValues": [
+            [
+              "style",
+              "background:url(a;page-break-before:always;b);color:red"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Two"
+          }
+        ],
+        "attrs": {
+          "keyValues": [
+            [
+              "style",
+              "font-family:'a;b'"
+            ]
+          ]
+        }
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8776",
+    "input": "<p>One</p><hr style=\"break-before:page;break-before:auto\"><p>Two</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "One\n\n{style=break-before:page;break-before:auto}\n***\n\nTwo\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "One"
+          }
+        ]
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "keyValues": [
+            [
+              "style",
+              "break-before:page;break-before:auto"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Two"
+          }
+        ]
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8755",
+    "input": "<table><tr><td><p style=\"page-break-before:always\">a</p></td><td>b</td></tr></table>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "| a | b |\n",
+    "children": [
+      {
+        "type": "table",
+        "children": [
+          {
+            "type": "table_body",
+            "children": [
+              {
+                "type": "table_row",
+                "children": [
+                  {
+                    "type": "table_cell",
+                    "header": false,
+                    "children": [
+                      {
+                        "type": "paragraph",
+                        "children": [
+                          {
+                            "type": "text",
+                            "value": "a"
+                          }
+                        ],
+                        "attrs": {
+                          "keyValues": [
+                            [
+                              "style",
+                              "page-break-before:always"
+                            ]
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "table_cell",
+                    "header": false,
+                    "children": [
+                      {
+                        "type": "cell_paragraph",
+                        "children": [
+                          {
+                            "type": "text",
+                            "value": "b"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "columns": [
+          {
+            "type": "table_column"
+          },
+          {
+            "type": "table_column"
+          }
+        ]
+      }
+    ],
+    "codes": [
+      "structure-unspellable"
+    ]
+  },
+  {
+    "id": "CC-8756",
+    "input": "<p>One<br style=\"page-break-before:always\">Two</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "One\\\nTwo\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "One"
+          },
+          {
+            "type": "hard_break",
+            "attrs": {
+              "keyValues": [
+                [
+                  "style",
+                  "page-break-before:always"
+                ]
+              ]
+            }
+          },
+          {
+            "type": "text",
+            "value": "Two"
+          }
+        ]
+      }
+    ],
+    "codes": [
+      "field-unspellable"
+    ]
+  },
+  {
+    "id": "CC-8757",
+    "input": "<ol><li>a</li><li style=\"page-break-before:always\">b</li><li><p>c</p><p style=\"page-break-before:always\">d</p></li></ol>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": ". a\n\n.{style=page-break-before:always} b\n\n. c\n\n  {.page-break}\n  ***\n\n  d\n",
+    "children": [
+      {
+        "type": "list",
+        "children": [
+          {
+            "type": "list_item",
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "list_item",
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "b"
+                  }
+                ]
+              }
+            ],
+            "attrs": {
+              "keyValues": [
+                [
+                  "style",
+                  "page-break-before:always"
+                ]
+              ]
+            }
+          },
+          {
+            "type": "list_item",
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "c"
+                  }
+                ]
+              },
+              {
+                "type": "thematic_break",
+                "attrs": {
+                  "classes": [
+                    "page-break"
+                  ]
+                }
+              },
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "d"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "marker": {
+          "kind": "ordered",
+          "style": "1",
+          "delimiter": "."
+        },
+        "spacing": "loose"
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8763",
+    "input": "One<br style=\"page-break-before:always\">Two",
+    "options": {
+      "adapter": "google-docs"
+    },
+    "carve": "One\n\n{.page-break}\n***\n\nTwo\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "One"
+          }
+        ]
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Two"
+          }
+        ]
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8777",
+    "input": "<table><tr><td>a</td><td><p><br style=\"page-break-before:always\"></p></td></tr></table>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "| a | |\n",
+    "children": [
+      {
+        "type": "table",
+        "children": [
+          {
+            "type": "table_body",
+            "children": [
+              {
+                "type": "table_row",
+                "children": [
+                  {
+                    "type": "table_cell",
+                    "header": false,
+                    "children": [
+                      {
+                        "type": "cell_paragraph",
+                        "children": [
+                          {
+                            "type": "text",
+                            "value": "a"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "table_cell",
+                    "header": false,
+                    "children": [
+                      {
+                        "type": "cell_paragraph",
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "columns": [
+          {
+            "type": "table_column"
+          },
+          {
+            "type": "table_column"
+          }
+        ]
+      }
+    ],
+    "codes": [
+      "import-whitespace-normalized",
+      "import-attribute-dropped",
+      "import-structure-repaired"
+    ]
+  },
+  {
+    "id": "CC-8749",
+    "input": "<p>One</p><p class=MsoNormal><b><span lang=EN-US style=\"font-size:12.0pt\"><br clear=all style=\"mso-special-character:line-break;page-break-before:always\"></span></b><o:p></o:p></p><p>Two</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "One\n\n{.page-break}\n***\n\nTwo\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "One"
+          }
+        ]
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Two"
+          }
+        ]
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8754",
+    "input": "<p>A</p><hr style=\"page-break-before:always\"><p>B</p><hr class=\"x\" style=\"page-break-before:always;page-break-after:always;color:red\"><p>C</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "A\n\n{.page-break}\n***\n\nB\n\n{.x .page-break style=color:red}\n***\n\nC\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "A"
+          }
+        ]
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "B"
+          }
+        ]
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "keyValues": [
+            [
+              "style",
+              "color:red"
+            ]
+          ],
+          "classes": [
+            "x",
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "C"
+          }
+        ]
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8759",
+    "input": "<p style=\"page-break-after:always\">One</p>\n<p style=\"page-break-before:always\">Two</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "One\n\n{.page-break}\n***\n\nTwo\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "One"
+          }
+        ]
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Two"
+          }
+        ]
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8760",
+    "input": "<p>One</p><div id=\"x\" style=\"page-break-before:always\"></div><p>Two</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "One\n\n{.page-break}\n***\n\n{#x}\n:::\n\n:::\n\nTwo\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "One"
+          }
+        ]
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "div",
+        "children": [],
+        "attrs": {
+          "id": "x"
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Two"
+          }
+        ]
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8762",
+    "input": "<p>One</p><div style=\"page-break-before:always\"><!-- keep --></div><p>Two</p>",
+    "options": {
+      "adapter": "word",
+      "rawHtml": true
+    },
+    "carve": "One\n\n{.page-break}\n***\n\n```=html\n<!-- keep -->\n```\n\nTwo\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "One"
+          }
+        ]
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "raw_block",
+        "format": "html",
+        "value": "<!-- keep -->\n"
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Two"
+          }
+        ]
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8765",
+    "input": "<div><p>One</p></div><div class=\"WordSection2\"><p style=\"page-break-before:always\"></p><p><br style=\"page-break-before:always\"></p></div><blockquote><p style=\"page-break-before:always\">Two</p></blockquote>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": ":::\nOne\n:::\n\n{.page-break}\n***\n\n{.page-break}\n***\n\n> {.page-break}\n> ***\n>\n> Two\n",
+    "children": [
+      {
+        "type": "div",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "One"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "block_quote",
+        "children": [
+          {
+            "type": "thematic_break",
+            "attrs": {
+              "classes": [
+                "page-break"
+              ]
+            }
+          },
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "Two"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "codes": []
+  },
+  {
+    "id": "CC-8775",
+    "input": "<p style=\"break-after:page\">One</p><hr style=\"break-before:page;break-after:page\"><p style=\"break-before:page\">Two</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "One\n\n{.page-break}\n***\n\nTwo\n",
+    "children": [
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "One"
+          }
+        ]
+      },
+      {
+        "type": "thematic_break",
+        "attrs": {
+          "classes": [
+            "page-break"
+          ]
+        }
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "value": "Two"
+          }
+        ]
+      }
+    ],
+    "codes": []
+  }
+]

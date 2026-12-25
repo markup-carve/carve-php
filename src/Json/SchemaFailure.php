@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Json;
 use MarkupCarve\Carve\Ast\NodeType;
 use stdClass;
 use function array_key_exists;
+use function in_array;
 use function is_array;
 use function is_bool;
 use function is_string;
@@ -73,6 +74,9 @@ final class SchemaFailure
         if ($this->root !== '' && $pointer !== $this->root && !str_starts_with($pointer, $this->root . '/')) {
             return TreeErrorReason::InvalidEnvelope;
         }
+        if ($this->isEmptyExtensionField($pointer)) {
+            return TreeErrorReason::InvalidExtension;
+        }
         $value = $this->node($pointer);
         if ($pointer === $this->root && !$this->isDocument($value)) {
             return TreeErrorReason::NotATree;
@@ -87,6 +91,49 @@ final class SchemaFailure
         }
 
         return NodeType::tryFrom($type) === null ? TreeErrorReason::UnknownNodeType : TreeErrorReason::MisplacedNode;
+    }
+
+    /**
+     * C2-X-046: the pointer of the extension node that lacks a slot the schema requires, or null for another failure.
+     * An empty `slots` stays a failure of that field (C2-A-058).
+     *
+     * @param string $pointer The RFC 6901 pointer of the failure.
+     * @param string $error The validator's error, `path: keyword`.
+     */
+    public function missingSlot(string $pointer, string $error): ?string
+    {
+        $keyword = explode(': ', $error, 2)[1] ?? '';
+        if (!str_starts_with($keyword, 'required ')) {
+            return null;
+        }
+        $owner = $pointer;
+        if ($keyword !== 'required slots') {
+            $slots = $this->node($pointer);
+            if (!str_ends_with($pointer, '/slots') || $slots === null || get_object_vars($slots) === []) {
+                return null;
+            }
+            $owner = substr($pointer, 0, -strlen('/slots'));
+        }
+
+        return ($this->node($owner)->type ?? null) === 'block_extension' ? $owner : null;
+    }
+
+    /**
+     * C2-A-058: an empty `slots`, `props`, `payload` or `resourceIds` of an extension node, or an empty `tabs` slot,
+     * breaks a rule of extension nodes.
+     */
+    private function isEmptyExtensionField(string $pointer): bool
+    {
+        if (preg_match('~^(.*)(/slots(?=/tabs$))?/(slots|props|payload|resourceIds|(?<=/slots/)tabs)$~sUD', $pointer, $match) !== 1) {
+            return false;
+        }
+        [, $owner, $slots, $field] = $match;
+        $node = $this->node($owner);
+        $value = $this->node($owner . $slots)->{$field} ?? null;
+        // An empty object of a tree given as PHP arrays is an empty list.
+        $empty = $value instanceof stdClass ? get_object_vars($value) === [] : $value === [];
+
+        return $empty && in_array($node->type ?? null, ['block_extension', 'inline_extension'], true);
     }
 
     private function isDocument(?stdClass $value): bool

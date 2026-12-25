@@ -4,21 +4,29 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Extension\SemanticSpan;
-use MarkupCarve\Carve\Html\AttrValuePolicy;
+use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Html\Typed\TypedExtensionView;
 use function in_array;
 
@@ -30,17 +38,96 @@ use function in_array;
  */
 final readonly class CoreFallback
 {
+    /**
+     * @var list<string>
+     */
+    private array $semanticKeys;
+
     private ChildListRewriter $rewriter;
 
     private TypedExtensionView $extensions;
 
     private ViewEdit $edit;
 
-    public function __construct()
+    /**
+     * @param list<string>|null $semanticKeys The span keys that the render writes as elements, null for all of `SemanticSpan`.
+     */
+    public function __construct(?array $semanticKeys = null)
     {
+        $this->semanticKeys = $semanticKeys ?? array_column(SemanticSpan::KEYS, 0);
         $this->rewriter = new ChildListRewriter($this->lowered(...));
         $this->extensions = new TypedExtensionView([]);
         $this->edit = new ViewEdit();
+    }
+
+    /**
+     * The transform as the render with these options runs it.
+     */
+    public function inRender(ViewTransform $transform, EngineOptions $options): ViewTransform
+    {
+        if ($transform instanceof BuildsFallbacks) {
+            $transform = $transform->withFallback(new self(array_column($options->semanticKeys, 0)));
+        }
+
+        return $transform instanceof ReadsOptions ? $transform->withOptions($options) : $transform;
+    }
+
+    /**
+     * One extension node as core content, which may be none. Its own lists must be core content already.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function ofExtension(InlineExtension $node): array
+    {
+        return $this->edit->inlines($this->inline($node));
+    }
+
+    /**
+     * A copy of a snippet's extension node as core content (C2-N-091): a node claimed from an inline source is the span
+     * that source gives when it stands in the fallback itself (`CopiedClaim`), any other is `ofExtension()`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\InlineExtension $copy
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent>|null $read What `CopiedClaim::read()` gives for the node, as the copy holds it.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function ofCopy(InlineExtension $copy, ?array $read): array
+    {
+        $source = $copy->source;
+        if ($source === null || !str_contains($copy->name, '.')) {
+            return $this->ofExtension($copy);
+        }
+        $children = $this->of($read ?? (new CopiedClaim())->typed($copy), InlineContent::class);
+        // One that was written empty keeps its span. One whose content the claim dropped does not.
+        if ($children === [] && $source->body !== '') {
+            return $this->ofExtension($copy);
+        }
+
+        $classes = ['ext-' . $source->name, ...$copy->attrs->classes ?? []];
+        // The span its source gives reads a semantic key such as `abbr`, so the pairs stay as they are.
+        $attrs = $copy->attrs?->withClasses($classes) ?? new Attributes(classes: $classes);
+
+        return [new Span($children, attrs: $attrs, pos: $copy->pos, dir: $copy->dir, lang: $copy->lang)];
+    }
+
+    /**
+     * A parent that held content stays with its attributes: a paragraph without visible children is not written.
+     *
+     * @template T of object
+     *
+     * @param list<T> $lowered What a list that held an extension node became.
+     *
+     * @return list<T|\MarkupCarve\Carve\Ast\Node\Text>
+     */
+    public function visible(array $lowered): array
+    {
+        foreach ($lowered as $node) {
+            if (!$node instanceof Comment && !$node instanceof SoftBreak && !$node instanceof HardBreak) {
+                return $lowered;
+            }
+        }
+
+        return [...$lowered, new Text('')];
     }
 
     /**
@@ -89,12 +176,12 @@ final readonly class CoreFallback
             array_push($out, ...match (true) {
                 $item instanceof InlineExtension => $this->inline($item),
                 $item instanceof BlockExtension => $this->block($item),
+                $item instanceof ListNode => [$this->list($item)],
                 default => [$item],
             });
         }
 
-        // A parent that held content stays with its attributes: a paragraph without visible children is not written.
-        return $this->holds($items, InlineExtension::class) && !$this->isVisible($out) ? [...$out, new Text('')] : $out;
+        return $this->holds($items, InlineExtension::class) ? $this->visible($out) : $out;
     }
 
     /**
@@ -105,20 +192,6 @@ final readonly class CoreFallback
     {
         foreach ($nodes as $node) {
             if ($node instanceof $type) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
-     */
-    private function isVisible(array $nodes): bool
-    {
-        foreach ($nodes as $node) {
-            if (!$node instanceof Comment && !$node instanceof SoftBreak && !$node instanceof HardBreak) {
                 return true;
             }
         }
@@ -140,7 +213,7 @@ final readonly class CoreFallback
         }
         $content = $this->lowered($this->edit->nodes($node->fallback ?? $node->children));
 
-        return $attrs === null && $node->lang === null && $node->dir === null ? $content : [$this->span($node, $content, $attrs)];
+        return $this->carries($node) ? [$this->span($node, $content, $attrs)] : $content;
     }
 
     /**
@@ -155,13 +228,18 @@ final readonly class CoreFallback
             $attrs = $attrs->withKeyValues(array_map($this->plainPair(...), $pairs));
         }
 
-        return new Span($this->edit->inlines($content), attrs: $attrs, pos: $node->pos, dir: $node->dir, lang: $node->lang);
+        return new Span(
+            $this->edit->inlines($content),
+            attrs: $attrs,
+            pos: $node->pos,
+            dir: $node->dir,
+            lang: $node->lang,
+        );
     }
 
     /**
      * C2-H-075: a span reads a semantic key such as `abbr` as an element. The key is case-sensitive and an HTML attribute
-     * name is not, so the uppercase key stays the attribute it is on an extension. A transform does not see the options,
-     * so this covers the keys of `SemanticSpan`, which hold the default ones.
+     * name is not, so the uppercase key stays the attribute it is on an extension.
      *
      * @param array{0: string, 1: string} $pair
      *
@@ -169,9 +247,7 @@ final readonly class CoreFallback
      */
     private function plainPair(array $pair): array
     {
-        $semantic = in_array($pair[0], array_column(SemanticSpan::KEYS, 0), true);
-
-        return $semantic ? [strtoupper($pair[0]), $pair[1]] : $pair;
+        return in_array($pair[0], $this->semanticKeys, true) ? [strtoupper($pair[0]), $pair[1]] : $pair;
     }
 
     /**
@@ -188,7 +264,7 @@ final readonly class CoreFallback
             ];
         }
         $content = $this->lowered($this->edit->nodes($node->fallback));
-        if ($node->lang === null && $node->dir === null && !$this->isWritten($node->attrs)) {
+        if (!$this->carries($node)) {
             return $content;
         }
 
@@ -196,23 +272,57 @@ final readonly class CoreFallback
     }
 
     /**
-     * An event handler, which the renderer drops, leaves no div behind. A reserved key does, because the renderer reports it.
+     * C2-H-034, C2-H-035: the paragraph that an extension leaves at the start of an item keeps its `<p>` only in a loose
+     * list. Beside an authored paragraph, which stays bare, the list stays tight.
      */
-    private function isWritten(?Attributes $attrs): bool
+    private function list(ListNode $node): ListNode
     {
-        if ($attrs === null) {
-            return false;
+        $lowers = false;
+        foreach ($node->children as $item) {
+            $lead = $item instanceof ListItem ? $this->lead($item->children) : null;
+            if ($lead instanceof Paragraph || $lead instanceof IncludeNode) {
+                return $node;
+            }
+            $lowers = $lowers || ($lead instanceof BlockExtension && $this->leavesParagraph($lead));
         }
-        if ($attrs->id !== null || ($attrs->classes ?? []) !== []) {
-            return true;
-        }
-        $policy = new AttrValuePolicy();
-        foreach ($attrs->keyValues ?? [] as [$key]) {
-            if (!$policy->blockedName(strtolower($key))) {
-                return true;
+
+        return $lowers ? $node->withSpacing(ListSpacing::Loose) : $node;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function lead(array $nodes): BlockContent|Node|null
+    {
+        foreach ($nodes as $node) {
+            if (!$node instanceof Comment) {
+                return $node;
             }
         }
 
-        return false;
+        return null;
+    }
+
+    private function leavesParagraph(BlockExtension $node): bool
+    {
+        do {
+            if ($this->carries($node)) {
+                return false;
+            }
+            $node = $this->lead($node->fallback);
+        } while ($node instanceof BlockExtension);
+
+        return $node instanceof Paragraph;
+    }
+
+    /**
+     * C2-X-035: an attribute the renderer drops counts, as does an empty `lang`.
+     */
+    private function carries(InlineExtension|BlockExtension $node): bool
+    {
+        $attrs = $node->attrs;
+
+        return $node->lang !== null || $node->dir !== null
+            || ($attrs !== null && ($attrs->id !== null || ($attrs->classes ?? []) !== [] || ($attrs->keyValues ?? []) !== []));
     }
 }

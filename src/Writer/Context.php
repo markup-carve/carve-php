@@ -114,14 +114,19 @@ final class Context
     public bool $inCell = false;
 
     /**
-     * In the pairs of a ruby, whose text the pair rules of lint do not read (C2-A-175, C2-W-146).
+     * C2-W-067: inside a form of a cell that no row crosses, where a hard break has no spelling.
      */
-    public bool $inRuby = false;
+    public bool $heldBreaks = false;
 
     /**
      * C2-B-169: a cell of a row whose quoted titles pair a backtick across a cell pipe; each such backtick is escaped.
      */
     public bool $tickedTitles = false;
+
+    /**
+     * C2-B-169: which pipes of a verbatim value in a cell take a backslash.
+     */
+    public ValuePipes $valuePipes = ValuePipes::Bare;
 
     /**
      * Where the text being written starts in its text node: a fragment of a continued cell starts behind the wrap.
@@ -138,11 +143,6 @@ final class Context
      * C2-A-069: the content is one line of a line block, so every line ending in it ends the line.
      */
     public bool $inLineBlock = false;
-
-    /**
-     * A code or math span in this stanza emitted more than one physical line (carve#8338).
-     */
-    public bool $hasStanzaSpanBreak = false;
 
     /**
      * The node being written is followed by a soft break.
@@ -222,6 +222,11 @@ final class Context
      * C2-W-080: a hard break is the bare line ending.
      */
     public bool $bareBreaks = false;
+
+    /**
+     * C2-A-068: a bare line ending reads as a hard break here, though the writer spells one as a backslash.
+     */
+    public bool $hardLines = false;
 
     /**
      * The list is written alone, as carve-js `writeInlines` writes a probe, so its end is no end of a line and its

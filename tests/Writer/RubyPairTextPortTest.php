@@ -61,8 +61,7 @@ final class RubyPairTextPortTest extends TestCase
         $pair = ['type' => 'ruby_pair', 'base' => [$em], 'annotation' => [['type' => 'text', 'value' => '_u_']]];
         $tree = self::tree([$pair], [[['type' => 'text', 'value' => 'x']]]);
 
-        // carve#7176: the ruby's text is written as content of its own; under Stage B (carve#6579) the emphasis
-        // stays bare, as carve-js writes it, and the ruby is reported as unspellable.
-        $this->assertSame("x/e/(_u_)\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
+        // C2-W-069, carve#8612: beside the letter the emphasis forms only with braces, and pair text is escaped as any other.
+        $this->assertSame("x{/e/}(\\_u_)\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
     }
 }

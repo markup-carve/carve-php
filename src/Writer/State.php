@@ -230,6 +230,15 @@ final class State
      */
     public array $extensions = [];
 
+    private ?DivNames $divNames = null;
+
+    public function divNames(): DivNames
+    {
+        return $this->divNames ??= new DivNames(
+            array_filter($this->extensions, static fn ($extension): bool => is_object($extension) || is_string($extension)),
+        );
+    }
+
     /**
      * Read-back results are valid only within this document: registrations and link keys
      * are fixed for the lifetime of the state. Keep at most a small set of short records.
@@ -498,6 +507,14 @@ final class State
     {
         array_splice($this->losses, $mark[0]);
         $this->lost = $mark[1];
+    }
+
+    public function takeBackLoss(string $path): void
+    {
+        if (isset($this->lost[$path])) {
+            unset($this->lost[$path]);
+            $this->losses = array_values(array_filter($this->losses, static fn (Diagnostic $entry): bool => $entry->path !== $path));
+        }
     }
 
     public function lostAt(string $path): bool

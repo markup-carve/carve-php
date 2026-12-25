@@ -404,15 +404,26 @@ final class Node
      */
     public function writtenInlines(): array
     {
+        return array_merge(...$this->writtenLists());
+    }
+
+    /**
+     * C2-A-175: the lists of `writtenInlines()`. Those of a ruby stand apart, since the parentheses around an annotation
+     * are written and no run of marks crosses them.
+     *
+     * @return list<list<\MarkupCarve\Carve\Writer\Check\Node>>
+     */
+    public function writtenLists(): array
+    {
         if ($this->kind !== NodeType::Ruby) {
-            return $this->children();
+            return [$this->children()];
         }
-        $nodes = [];
+        $lists = [];
         foreach ($this->slot('pairs') ?? [] as $pair) {
-            array_push($nodes, ...($pair->slot('base') ?? []), ...($pair->slot('annotation') ?? []));
+            array_push($lists, $pair->slot('base') ?? [], $pair->slot('annotation') ?? []);
         }
 
-        return $nodes;
+        return $lists;
     }
 
     /**
@@ -564,6 +575,22 @@ final class Node
         return $this->print ??= $this->read !== null && $this->prints !== null && !$this->prints->marks?->holds($this->path)
             ? $this->prints->printNode($this->read)
             : TreeEquality::fingerprint($this->toArray());
+    }
+
+    /**
+     * How many lines below its own start the content of a parsed paragraph begins, as behind attribute lines, and the
+     * byte it begins at; null where it begins on the first line.
+     *
+     * @return array{int, int}|null
+     */
+    public function contentBelow(): ?array
+    {
+        $first = $this->children()[0] ?? null;
+        if ($this->line === null || $first?->line === null || $first->start === null || $first->line === $this->line) {
+            return null;
+        }
+
+        return [$first->line - $this->line, $first->start];
     }
 
     public function isBreak(): bool

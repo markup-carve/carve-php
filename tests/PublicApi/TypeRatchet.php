@@ -122,6 +122,35 @@ final class TypeRatchet
         return $this->counts;
     }
 
+    /**
+     * The counts that differ from the baseline through the change itself. A difference is inherited when the base has
+     * the same count and the same recorded value.
+     *
+     * @param array<string, array<string, int>> $counts
+     * @param array<string, array<string, int>> $baseline
+     * @param array<string, array<string, int>>|null $baseBaseline
+     * @param array<string, array<string, int>>|null $baseCounts
+     *
+     * @return list<string>
+     */
+    public function ownDifferences(array $counts, array $baseline, ?array $baseBaseline, ?array $baseCounts): array
+    {
+        $own = [];
+        foreach ($counts as $scope => $metrics) {
+            foreach ($metrics as $metric => $count) {
+                $recorded = $baseline[$scope][$metric] ?? null;
+                $inherited = $baseBaseline !== null && $baseCounts !== null
+                    && $count === ($baseCounts[$scope][$metric] ?? null)
+                    && $recorded === ($baseBaseline[$scope][$metric] ?? null);
+                if ($count !== $recorded && !$inherited) {
+                    $own[] = "$scope.$metric";
+                }
+            }
+        }
+
+        return $own;
+    }
+
     private function countMixedTokens(string $source): void
     {
         foreach (token_get_all($source) as $token) {

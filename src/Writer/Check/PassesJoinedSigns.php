@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -42,21 +43,77 @@ trait PassesJoinedSigns
         if ($w->refused() || !$this->losesSign() || !$this->roomForJoinedSigns()) {
             return;
         }
-        $heads = array_values(array_filter(
-            (new JoinedSigns($w))->repairs(self::groupNodes($group)),
-            static fn (Escape $escape): bool => !$w->hasEscape($escape->node, $escape->at),
-        ));
+        // An escape that the last round asked for is not written yet.
+        $heads = (new JoinedSigns())->repairs(self::groupNodes($group));
         if ($heads === []) {
             return;
         }
+        $this->takeFewerLosses($document, $group, $first, self::MAX_JOINED_SIGN_ROUNDS, function () use ($heads): void {
+            $this->w->roundState()->addEscapes($heads);
+        });
+    }
+
+    /**
+     * Writes the group with the escapes that `$change` places and keeps that form where it reports fewer losses.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $document
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param int $rounds
+     * @param \Closure(): void $change
+     * @param bool $keepsShape Whether the form may not lose more nodes than the first one, however few fields it loses.
+     */
+    private function takeFewerLosses(
+        Node $document,
+        array $group,
+        bool $first,
+        int $rounds,
+        Closure $change,
+        bool $keepsShape = false,
+    ): bool {
+        $w = $this->w;
         $saved = $this->save();
         [$log, $lost, $keys] = [$w->lossLog, $w->lost, $w->lostKeys];
-        $w->roundState()->addEscapes($heads);
-        if ($this->escapedForm($document, $group, $first && !$w->blankFirst) && count($w->lossLog) < count($log)) {
-            return;
+        $change();
+        $written = $this->escapedForm($document, $group, $first && !$w->blankFirst, $rounds);
+        if (
+            $written && $this->countedLosses($w->lossLog) < $this->countedLosses($log)
+            && (!$keepsShape || $this->lostNodes($w->lossLog) <= $this->lostNodes($log))
+        ) {
+            return true;
         }
         $this->restore($saved);
         [$w->lossLog, $w->lost, $w->lostKeys] = [$log, $lost, $keys];
+
+        return false;
+    }
+
+    /**
+     * @param array<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $log
+     */
+    private function lostNodes(array $log): int
+    {
+        $count = 0;
+        foreach ($log as [, $field]) {
+            $count += $field === null ? 1 : 0;
+        }
+
+        return $count;
+    }
+
+    /**
+     * The losses but those of a carriage return at a line end, which no spelling keeps.
+     *
+     * @param array<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $log
+     */
+    private function countedLosses(array $log): int
+    {
+        $count = 0;
+        foreach ($log as [$node, $field]) {
+            $count += $field === 'value' && str_ends_with($node->value ?? '', "\r") ? 0 : 1;
+        }
+
+        return $count;
     }
 
     /**
@@ -70,10 +127,13 @@ trait PassesJoinedSigns
         return max($shared->chars, $shared->rewritten) + self::JOINED_SIGN_ROOM * $size <= $shared->limit;
     }
 
+    /**
+     * Whether a sign is lost, or the text that a sign took the end of.
+     */
     private function losesSign(): bool
     {
         foreach ($this->w->lossLog as [$node]) {
-            if ($node->kind === NodeType::SmartPunctuation) {
+            if (in_array($node->kind, [NodeType::SmartPunctuation, NodeType::Text], true)) {
                 return true;
             }
         }
@@ -87,8 +147,9 @@ trait PassesJoinedSigns
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $lead
+     * @param int $rounds
      */
-    private function escapedForm(Node $document, array $group, bool $lead): bool
+    private function escapedForm(Node $document, array $group, bool $lead, int $rounds): bool
     {
         $w = $this->w;
         for ($round = 1;; $round++) {
@@ -101,7 +162,7 @@ trait PassesJoinedSigns
             if ($check->readsBack) {
                 return true;
             }
-            if ($round < self::MAX_JOINED_SIGN_ROUNDS && $this->addRequested($group, $check)) {
+            if ($round < $rounds && $this->addRequested($group, $check)) {
                 continue;
             }
             $this->reportStageBLosses($group, $check->losses, $check, 0);

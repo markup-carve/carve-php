@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html\Typed\Diff;
 use BackedEnum;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Generated\Tables;
@@ -29,6 +30,13 @@ final class DiffNodeKeys
      * @var array<string, true>
      */
     private const IGNORED = ['pos' => true, 'segments' => true, 'srcByteLength' => true, 'generatedId' => true];
+
+    /**
+     * What an edit may change of an element without changing its content.
+     *
+     * @var array<string, true>
+     */
+    private const PRESENTATION = ['attrs' => true, 'lang' => true, 'dir' => true, 'metadata' => true];
 
     /**
      * Child lists the shallow key leaves out, at any depth.
@@ -54,7 +62,10 @@ final class DiffNodeKeys
      */
     private WeakMap $shallow;
 
-    public function __construct()
+    /**
+     * @param bool $contentOnly Whether attributes, language, direction and metadata make no change either.
+     */
+    public function __construct(private readonly bool $contentOnly = false)
     {
         $this->deep = new WeakMap();
         $this->shallow = new WeakMap();
@@ -78,6 +89,30 @@ final class DiffNodeKeys
         return $a->type() === $b->type() && $this->key($a, false) === $this->key($b, false);
     }
 
+    /**
+     * Whether no slot but the child list differs, such as the slots and the fallback of an extension node.
+     */
+    public function sameBesideChildren(Node $a, Node $b): bool
+    {
+        return $this->nodeText($a, true, false) === $this->nodeText($b, true, false);
+    }
+
+    /**
+     * Whether two nodes differ below their children at most, whose kinds agree.
+     */
+    public function sameButContent(Node $a, Node $b): bool
+    {
+        return $a::class === $b::class && $this->sameBesideChildren($a, $b) && $this->childKinds($a) === $this->childKinds($b);
+    }
+
+    /**
+     * @return list<class-string<\MarkupCarve\Carve\Ast\Node>>
+     */
+    private function childKinds(Node $node): array
+    {
+        return array_map(static fn (Node $child): string => $child::class, (new NodeWalker($node))->children($node));
+    }
+
     private function key(Node $node, bool $deep): string
     {
         $memo = $deep ? $this->deep : $this->shallow;
@@ -91,7 +126,7 @@ final class DiffNodeKeys
         return $key;
     }
 
-    private function nodeText(Node $node, bool $deep): string
+    private function nodeText(Node $node, bool $deep, bool $children = true): string
     {
         // Generated nodes hold public properties only, so the cast keys them by name.
         $type = $node->type()->value;
@@ -101,10 +136,14 @@ final class DiffNodeKeys
         $results = Tables::AST_RESULTS[$type] ?? null;
         $keyed = $results !== null && ($fields['key'] ?? null) !== null;
         foreach ($fields as $name => $value) {
-            if ($value === null || $this->skipped((string)$name, $deep, $text)) {
+            if ($value === null || (!$children && $name === 'children') || $this->skipped((string)$name, $deep, $text)) {
                 continue;
             }
             if ($results !== null && $this->result($results[$name] ?? null, $keyed)) {
+                continue;
+            }
+            // Only a field of a node: a slot of an extension may have such a name.
+            if ($this->contentOnly && isset(self::PRESENTATION[$name])) {
                 continue;
             }
             if ($value === [] && isset(TreeEncoder::OMIT_EMPTY[$name])) {

@@ -7,8 +7,8 @@ namespace MarkupCarve\Carve\Ast;
 use LogicException;
 use MarkupCarve\Carve\Extension\QuoteGlyphs;
 use MarkupCarve\Carve\Extension\SmartQuotes;
-use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Inline\QuoteRule;
 use MarkupCarve\Carve\Node;
 use function array_slice;
 use function count;
@@ -35,13 +35,6 @@ final class TreeTypography
      * @var string
      */
     private const PUNCTUATION = '["\']|-{2,}|\.{3,}';
-
-    /**
-     * What a quote sees behind a node other than text or a break (carve-js uses `⟂`).
-     *
-     * @var int
-     */
-    private const AFTER_NODE = 0x27C2;
 
     private QuoteGlyphs $quotes;
 
@@ -166,7 +159,8 @@ final class TreeTypography
     /**
      * @param array<int, \MarkupCarve\Carve\Node> $children
      *
-     * @return array<int, int> The first code point of the next text sibling, -1 where none follows.
+     * @return array<int, int> What a quote sees behind each child: a code point, -1 at the end of the slot, or
+     *     `QuoteRule::NODE`.
      */
     private function following(array $children): array
     {
@@ -179,10 +173,25 @@ final class TreeTypography
             if ($this->bracedComment($child) || $value === '') {
                 continue;
             }
-            $next = is_string($value) ? Chars::at($value, 0) : -1;
+            $next = is_string($value) ? Chars::at($value, 0) : $this->nodeNeighbor($child);
         }
 
         return $following;
+    }
+
+    /**
+     * What a quote sees at the start of a node other than text, as the parser reads its source (C2-I-104).
+     */
+    private function nodeNeighbor(Node $node): int
+    {
+        $source = match (NodeType::tryFrom($node->type)) {
+            // Only a line comment gets here: it takes the whitespace before it and runs to the end of its line.
+            NodeType::NonBreakingSpace, NodeType::SoftBreak, NodeType::HardBreak, NodeType::Comment => ' ',
+            NodeType::SmartPunctuation => $node->f['source'] ?? '',
+            default => '',
+        };
+
+        return is_string($source) && $source !== '' ? Chars::at($source, 0) : QuoteRule::NODE;
     }
 
     private function prose(string $value, TypographyContext $context, int $following, ?TypographyRun $run): string
@@ -245,7 +254,7 @@ final class TreeTypography
         if ($mark === "'" && ($digit || (Chars::isWord($before) && Chars::isWord($next)))) {
             return ['’', false];
         }
-        $opens = Chars::isSpace($before) || $context->convertedOpener || isset(Atom::QUOTE_AFTER[$before]);
+        $opens = $context->convertedOpener || QuoteRule::opens($before, $next);
         $glyph = match (true) {
             $mark === '"' => $opens ? $this->quotes->openDouble : $this->quotes->closeDouble,
             default => $opens ? $this->quotes->openSingle : $this->quotes->closeSingle,
@@ -260,7 +269,7 @@ final class TreeTypography
             return;
         }
         $context->convertedOpener = false;
-        $context->previous = self::AFTER_NODE;
+        $context->previous = QuoteRule::NODE;
         if ($node->type === 'non_breaking_space' || $node->type === 'soft_break' || $node->type === 'hard_break') {
             $context->previous = 0x20;
 

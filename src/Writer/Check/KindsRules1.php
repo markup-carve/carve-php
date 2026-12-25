@@ -130,7 +130,12 @@ trait KindsRules1
                 // The source of a smart dash is hyphens that the written text joins (C2-W-099).
                 $dash = $node->kind === NodeType::SmartPunctuation && preg_match('/^-+$/', $node->string('source') ?? '') === 1;
                 $out[] = self::markup($markups, 'markup', $dash, null, false);
-                self::flatten($node->children(), $out, $bareBreaks, $markups);
+                foreach ($node->writtenLists() as $at => $list) {
+                    if ($at > 0) {
+                        $out[] = self::markup($markups, 'markup', false, null, false);
+                    }
+                    self::flatten($list, $out, $bareBreaks, $markups);
+                }
                 // The closer of a paired node starts with its mark in either form.
                 $mark = isset(Compare::BRACKETED[$node->type]) ? null : (Compare::CLOSING_MARKS[$node->type] ?? null);
                 $out[] = self::markup($markups, 'markup', $dash, $mark, false);

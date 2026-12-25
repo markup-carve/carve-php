@@ -34,6 +34,11 @@ trait PassesStageBNotes
     private const NOTE_RETRY_ROOM = 20_000;
 
     /**
+     * @var string
+     */
+    private const CODE_SPAN = '/(?<!`)(`++).*?(?<!`)\1(?!`)/s';
+
+    /**
      * Writes a group again whose every other form lost a node. The state is a fresh one of the group, and `$spent` is
      * what the pass before charged. True where the group reads back.
      *
@@ -54,6 +59,112 @@ trait PassesStageBNotes
         $this->w->noteRounds = false;
 
         return $this->w->lost === [] && !$this->w->exhausted();
+    }
+
+    /**
+     * Tries the forms of case eight on the leaf blocks of a group whose bulk candidate did not read back: first with
+     * every text `^[` before a caret pair bare, then with only the nearest one, as the bare parse reports the others.
+     * True where the group is settled, else it is as before.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $document
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $lead
+     */
+    private function settleNoteForm(Node $document, array $group, bool $lead): bool
+    {
+        $last = 0;
+        foreach ([false, true] as $nearest) {
+            $forms = [];
+            $formed = [];
+            foreach (Round::leafBlocks($group) as $leaf) {
+                $form = (new NoteForms($this->w))->of($leaf, $nearest);
+                if ($form !== null) {
+                    $forms[] = $form;
+                    $formed[] = $leaf;
+                }
+            }
+            $kept = array_sum(array_map(static fn (NoteForm $form): int => $form->kept, $forms));
+            if ($kept === $last) {
+                return false;
+            }
+            $last = $kept;
+            $saved = $this->save();
+            $this->clearNoteEscapes($formed, $forms);
+            $cleared = $this->save();
+            $escapes = array_merge(...array_column($forms, 'escapes'));
+            $read = $this->tryNoteEscapes($document, $group, $lead, $escapes);
+            if ($read === true) {
+                $this->bareNoteOpeners($document, $group, $lead, $escapes, $cleared);
+            }
+            if ($read !== false) {
+                return true;
+            }
+            $this->restore($saved);
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the group reads back with `$escapes`, null where the budget is spent.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $document
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $lead
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
+     */
+    private function tryNoteEscapes(Node $document, array $group, bool $lead, array $escapes): ?bool
+    {
+        $this->w->roundState()->addEscapes($escapes);
+        $this->rewrite($group);
+        if (!$this->withinBudget($group)) {
+            return null;
+        }
+        if (!$this->stageBCompare($document, $group, $lead)->readsBack) {
+            return false;
+        }
+        $this->finishStageBLint($group, $lead);
+
+        return true;
+    }
+
+    /**
+     * C2-W-088: where no closer took a backslash, the other `^[` of a form may stay bare too.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $document
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $lead
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
+     * @param \MarkupCarve\Carve\Writer\Check\GroupSnapshot $cleared The state before `$escapes`.
+     */
+    private function bareNoteOpeners(Node $document, array $group, bool $lead, array $escapes, GroupSnapshot $cleared): void
+    {
+        $others = array_values(array_filter($escapes, fn (Escape $escape): bool => !$this->opensNote($escape)));
+        $closes = array_filter($escapes, static fn (Escape $escape): bool => ($escape->node->value[$escape->at] ?? '') === Atom::CLOSE);
+        if ($closes !== [] || count($others) === count($escapes)) {
+            return;
+        }
+        $kept = $this->save();
+        $this->restore($cleared);
+        if ($this->tryNoteEscapes($document, $group, $lead, $others) !== true) {
+            $this->restore($kept);
+        }
+    }
+
+    /**
+     * Each form decides the bracket escapes of its texts and of the reference labels of its leaf anew.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $leaves
+     * @param list<\MarkupCarve\Carve\Writer\Check\NoteForm> $forms
+     */
+    private function clearNoteEscapes(array $leaves, array $forms): void
+    {
+        $labels = $this->collapsedReferenceTexts($leaves);
+        $texts = array_filter(self::groupNodes($leaves), static fn (Node $node): bool => isset($labels[spl_object_id($node)]));
+        foreach ($forms as $form) {
+            array_push($texts, ...$form->texts());
+        }
+        array_map($this->dropLabelEscapes(...), $texts);
     }
 
     /**
@@ -124,13 +235,15 @@ trait PassesStageBNotes
     }
 
     /**
-     * Whether `$key` holds closers and each of them is bare behind an opener, so the label can hold them bare.
+     * Whether `$key` holds closers and each of them is bare behind an opener, so the label can hold them bare. A bracket
+     * in a code span is no bracket of the label.
      */
     private function pairsClosers(string $key): bool
     {
         if (!str_contains($key, Atom::CLOSE) || str_contains($key, Atom::ESCAPE . Atom::CLOSE)) {
             return false;
         }
+        $key = (string)preg_replace(self::CODE_SPAN, '', $key);
         $open = 0;
         foreach (str_split($key) as $char) {
             $open += match ($char) {

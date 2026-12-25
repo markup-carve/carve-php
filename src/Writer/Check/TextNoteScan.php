@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
@@ -23,11 +24,32 @@ final class TextNoteScan
 
     public bool $caret = false;
 
+    /**
+     * Whether a pair that no note lets form stands behind the closers. Its caret takes a backslash, so the note goes on.
+     */
+    public bool $waiting = false;
+
     public function reset(): void
     {
         $this->depth = 0;
         $this->closers = [];
         $this->caret = false;
+        $this->waiting = false;
+    }
+
+    /**
+     * Whether the note goes on behind the node, which is no text.
+     */
+    public function staysPending(WriterState $w, Node $child): bool
+    {
+        if ($child->kind !== NodeType::Link && $child->kind !== NodeType::Span) {
+            return false;
+        }
+        $this->caret = false;
+        $this->waiting = $this->waiting
+            || ($this->closers !== [] && Compare::leadingCaret($child) && !Compare::holdsCaretPair($w, $child));
+
+        return $this->waiting;
     }
 
     /**

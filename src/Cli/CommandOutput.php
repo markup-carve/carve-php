@@ -428,6 +428,8 @@ trait CommandOutput
         if (!is_array($tree) || ($tree['type'] ?? null) !== 'document') {
             throw new InputError('the input is not AST JSON', 'ast-json-invalid');
         }
+        // The arrays take several times the memory of the typed tree the write reads.
+        unset($tree);
 
         $typed = (new CliOptions($options, CliOptions::FORMAT))->options;
 
@@ -450,19 +452,6 @@ trait CommandOutput
             return Carve::decodeTree($json, (new CliOptions(array_intersect_key($options, ['extensions' => true]), ['tree']))->options);
         } catch (CarveTreeError $error) {
             throw new InputError($error->getMessage(), 'ast-json-invalid');
-        }
-    }
-
-    /**
-     * @param array<string|int, mixed> $node
-     */
-    private static function removePositions(array &$node): void
-    {
-        unset($node['pos']);
-        foreach ($node as &$value) {
-            if (is_array($value)) {
-                self::removePositions($value);
-            }
         }
     }
 

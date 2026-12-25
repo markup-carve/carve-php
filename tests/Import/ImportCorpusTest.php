@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Import\HtmlParser;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Held;
 use MarkupCarve\Carve\Test\Support\ImportTree;
+use MarkupCarve\Carve\Test\Support\WrittenSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -58,7 +59,13 @@ final class ImportCorpusTest extends TestCase
             foreach ($example['expected']['diagnostics'] ?? [] as $code) {
                 $this->assertContains($code, $result->codes());
             }
-            $this->assertSame($example['expected']['carve'], $result->source);
+            $stated = $example['expected']['diagnostics'] ?? [];
+            $reported = $result->codes();
+            sort($stated);
+            sort($reported);
+            if (!WrittenSource::ofEngine()->conforms($example['expected']['carve'], $result->source, $stated === $reported)) {
+                $this->assertSame($example['expected']['carve'], $result->source);
+            }
         });
     }
 

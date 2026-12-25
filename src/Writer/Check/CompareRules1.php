@@ -246,16 +246,36 @@ trait CompareRules1
      */
     public function escapeAt(Node $node, int $at): bool
     {
-        $value = $node->value ?? '';
-        if ($at < 0 || $at >= strlen($value) || !self::isAsciiPunctuation($value[$at]) || $this->isEscaped($node, $at)) {
-            return false;
-        }
-        // C2-A-175: text written for a lost node takes only the escapes of the bracket it stands in.
-        if (isset($this->c->w->shared->lostContent[spl_object_id($node)]) && $value[$at] !== Atom::OPEN && $value[$at] !== Atom::CLOSE) {
+        if (!$this->takesEscape($node, $at)) {
             return false;
         }
         $this->c->escapes[] = new Escape($node, $at);
         $this->mark($node, $at, true);
+
+        return true;
+    }
+
+    /**
+     * Whether the character `at` of the text node can take a backslash and has none.
+     */
+    public function takesEscape(Node $node, int $at): bool
+    {
+        $value = $node->value ?? '';
+
+        return $at >= 0 && $at < strlen($value) && self::isAsciiPunctuation($value[$at]) && !$this->isEscaped($node, $at);
+    }
+
+    /**
+     * Asks for a backslash before the last brace of the stream and records the stream for the rounds behind it.
+     */
+    public function escapeStream(BraceStream $stream): bool
+    {
+        $brace = $stream->last($this);
+        if ($brace === null || !$this->escapeAt($brace->node, $brace->at)) {
+            return false;
+        }
+        $stream->asked = $this->c->last();
+        $this->c->braceStreams[spl_object_id($stream->asked)] = $stream;
 
         return true;
     }

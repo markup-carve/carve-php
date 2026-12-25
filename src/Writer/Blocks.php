@@ -96,6 +96,12 @@ final class Blocks
      */
     public bool $bareBreaks = false;
 
+    /**
+     * Inside a hard-break block in its class form, where a hard break is a backslash (C2-W-079) and a bare line ending reads
+     * as one too.
+     */
+    private bool $hardLines = false;
+
     private ?TableWriter $tables = null;
 
     private ?Lists $lists = null;

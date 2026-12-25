@@ -278,11 +278,14 @@ final class WriterSyntaxGenerator
         }
         ksort($decided);
         ksort($runs);
-        $after = $smart->child('quote_opens_after')->codePoints('chars');
+        $opens = $smart->child('quote_opens_after');
+        $closes = $opens->child('closes_before');
 
         return $this->constant('RUN_CODES', $runs)
             . $this->constant('RUN_CHARS', implode('', array_map('chr', array_keys($runs))))
-            . $this->constant('QUOTE_AFTER', array_fill_keys($after, true))
+            . $this->constant('QUOTE_AFTER', array_fill_keys($opens->codePoints('chars'), true))
+            . $this->constant('QUOTE_READS_NEXT', array_fill_keys($closes->codePoints('after_chars'), true))
+            . $this->constant('QUOTE_CLOSES_BEFORE', array_fill_keys($closes->codePoints('chars'), true))
             . $this->constant('QUOTES', implode('', array_keys($quotes)))
             . $this->constant('QUOTE_MARKS', $quotes)
             . $this->constant('COMPARISONS', $comparisons)

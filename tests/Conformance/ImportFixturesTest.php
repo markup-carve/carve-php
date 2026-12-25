@@ -78,26 +78,7 @@ final class ImportFixturesTest extends TestCase
      *
      * @var array<string, array<string, mixed>>
      */
-    public const CORRECTED = [
-        'test-commonmark-b60e13ef95' => [
-            'tree' => [
-                'astVersion' => '3.0',
-                'type' => 'document',
-                'children' => [
-                    [
-                        'type' => 'paragraph',
-                        'children' => [
-                            ['type' => 'text', 'value' => 'x '],
-                            ['type' => 'raw_inline', 'format' => 'html', 'value' => '<!--carve-hub-raw-0-->'],
-                        ],
-                    ],
-                    ['type' => 'raw_block', 'format' => 'html', 'value' => "<div>y</div>\n"],
-                ],
-            ],
-            'carve' => "x `<!--carve-hub-raw-0-->`{=html}\n\n```=html\n<div>y</div>\n```\n",
-            'losses' => [],
-        ],
-    ];
+    public const CORRECTED = [];
 
     /**
      * @return array<string, array{0: array<string, JsonValue>, 1: string}>
@@ -134,7 +115,7 @@ final class ImportFixturesTest extends TestCase
         }
         $mismatches = $this->mismatches($case, $from);
         $html5Only = in_array($case['id'], ['ticket-carve-7681', 'ticket-carve-7683'], true);
-        if (isset(ImportFixtureKnownFails::BY_FORMAT[$case['format']][$case['id']]) && (!$html5Only || !HtmlParser::html5())) {
+        if (ImportFixtureKnownFails::has($case['format'], $case['id']) && (!$html5Only || !HtmlParser::html5())) {
             $this->assertNotSame([], $mismatches, $case['id'] . ' passes now: remove its expected failure');
 
             return;
@@ -161,6 +142,9 @@ final class ImportFixturesTest extends TestCase
         $cases = self::cases();
         foreach ($manifest['formats'] as $format => $entry) {
             $known = array_keys(ImportFixtureKnownFails::BY_FORMAT[$format] ?? []);
+            if ($format === 'gfm') {
+                $known = [...$known, ...array_keys(ImportFixtureKnownFails::GFM_BELOW_COMMONMARK_2_11_2)];
+            }
             $this->assertSame([], array_diff($known, $entry['expectedFails']['php']), $format);
             $this->assertSame([], array_diff($known, array_keys($cases)), $format);
         }
@@ -175,9 +159,6 @@ final class ImportFixturesTest extends TestCase
     private function mismatches(array $case, string $from): array
     {
         $expected = self::CORRECTED[$case['id']] ?? $case['expected'];
-        if (isset($expected['carve'])) {
-            $expected['carve'] = (new WriterLintSpellings())->corrected($case['id'], $expected['carve']);
-        }
         if (isset(self::PROVENANCE[$case['id']])) {
             unset($expected['tree']['extensions'], $expected['tree']['data']);
         }

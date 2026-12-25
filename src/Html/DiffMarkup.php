@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Html\Typed\Diff\DiffLayout;
+use MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup as TypedDiffMarkup;
 
 /**
  * C2-H-220 to C2-H-222: the string edits a diff makes on rendered fragments.
@@ -68,6 +69,16 @@ final readonly class DiffMarkup
         return (new DiffLayout())->indent($html, $level);
     }
 
+    /**
+     * The text of a rendered paragraph, without the blocks of a long description behind it (C2-H-080).
+     */
+    public function paragraphText(string $html): string
+    {
+        $end = strpos($html, "</p>\n");
+
+        return $this->inside($end === false ? $html : substr($html, 0, $end + strlen('</p>')));
+    }
+
     public function inside(string $html): string
     {
         $start = strpos($html, '>');
@@ -87,14 +98,7 @@ final readonly class DiffMarkup
 
     public function replaceText(string $html, string $body): string
     {
-        if (!preg_match('/<(p|h[1-6]|li|dt|dd)\b[^>]*>/', $html, $match, PREG_OFFSET_CAPTURE)) {
-            return $this->withInside($html, $body);
-        }
-        $tag = $match[1][0];
-        $start = $match[0][1] + strlen($match[0][0]);
-        $end = strpos($html, '</' . $tag . '>', $start);
-
-        return $end === false ? $html : substr($html, 0, $start) . $body . substr($html, $end);
+        return (new TypedDiffMarkup())->replaceText($html, $body);
     }
 
     /**

@@ -99,9 +99,9 @@ final class AuthoredSlots
             }
             $slice = substr($source, $start, $last->end - $start);
             if (str_contains($slice, "\n")) {
-                // The indentation inside a braced comment is its content, not a prefix of the paragraph.
-                if ($host->kind === NodeType::Paragraph && !$this->holdsMultilineComment($before)) {
-                    $this->authoredLines[$path] = [...array_fill(0, $blank, ''), ...explode("\n", $slice)];
+                $lines = $host->kind === NodeType::Paragraph ? $this->prefixedLines($slice, $start, $before) : null;
+                if ($lines !== null) {
+                    $this->authoredLines[$path] = [...array_fill(0, $blank, ''), ...$lines];
                 }
                 $leaf = $host->readonly();
                 $slice = $leaf === null ? null : $normalize($source, $leaf);
@@ -154,15 +154,15 @@ final class AuthoredSlots
      * Lets the lazy lines of the paragraph at `$path` keep their authored prefix, in `$lines` and every later write.
      *
      * @param string $path
-     * @param list<string> $lines The lines of the last write.
+     * @param list<string> $lines The lines of the last write, changed in place.
      *
-     * @return list<string>
+     * @return bool Whether a line changed.
      */
-    public function keepLazyLines(string $path, array $lines): array
+    public function keepLazyLines(string $path, array &$lines): bool
     {
         $this->lazy[$path] = true;
 
-        return $this->withLazyLinesOf($path, $lines);
+        return $this->restoreLazyLines($path, $lines);
     }
 
     /**
@@ -177,7 +177,7 @@ final class AuthoredSlots
     {
         $this->starts = $starts;
         foreach (array_keys($this->lazy) as $path) {
-            $lines = $this->withLazyLinesOf($path, $lines);
+            $this->restoreLazyLines($path, $lines);
         }
 
         return $lines;
@@ -186,45 +186,70 @@ final class AuthoredSlots
     /**
      * @param string $path
      * @param list<string> $lines
-     *
-     * @return list<string>
      */
-    private function withLazyLinesOf(string $path, array $lines): array
+    private function restoreLazyLines(string $path, array &$lines): bool
     {
         $start = $this->starts[substr($path, 0, -strlen('/children'))] ?? null;
         if ($start === null) {
-            return $lines;
+            return false;
         }
+        $changed = false;
         foreach (explode("\n", $this->content[$path]) as $at => $content) {
             $raw = rtrim($this->authoredLines[$path][$at] ?? '', " \t");
             if ($at > 0 && isset($lines[$start + $at]) && $this->lessIndented($raw, $lines[$start + $at], $content)) {
                 $lines[$start + $at] = $raw;
+                $changed = true;
             }
         }
 
-        return $lines;
+        return $changed;
     }
 
     private function lessIndented(string $raw, string $written, string $content): bool
     {
         return $content !== '' && strlen($raw) < strlen($written)
             && str_ends_with($raw, $content) && str_ends_with($written, $content)
-            && ltrim($raw, " \t") === ltrim($written, " \t");
+            && (ltrim($raw, " \t") === ltrim($written, " \t") || $this->leavesOutQuotes($raw, $written, $content));
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * C2-B-024: whether fewer quote marks stand before the content on the lazy line than on the written one, with
+     * nothing but marks and blanks before it on either.
      */
-    private function holdsMultilineComment(array $nodes): bool
+    private function leavesOutQuotes(string $raw, string $written, string $content): bool
     {
+        $before = substr($raw, 0, -strlen($content));
+        $prefix = substr($written, 0, -strlen($content));
+
+        return trim($before . $prefix, "> \t") === '' && substr_count($before, '>') < substr_count($prefix, '>');
+    }
+
+    /**
+     * The lines of `$slice`, empty where the indentation is content of a braced comment and no prefix of the paragraph;
+     * null where such a comment has no position.
+     *
+     * @param string $slice The source of `$nodes`.
+     * @param int $from Where `$slice` starts in the source.
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     *
+     * @return list<string>|null
+     */
+    private function prefixedLines(string $slice, int $from, array $nodes): ?array
+    {
+        $lines = explode("\n", $slice);
         while (($node = array_pop($nodes)) !== null) {
-            if ($node->kind === NodeType::Comment && str_contains($node->value ?? '', "\n")) {
-                return true;
+            $breaks = $node->kind === NodeType::Comment ? substr_count($node->value ?? '', "\n") : 0;
+            if ($breaks > 0 && $node->start === null) {
+                return null;
+            }
+            $first = $breaks > 0 ? substr_count(substr($slice, 0, $node->start - $from), "\n") + 1 : 0;
+            for ($at = $first; $at < $first + $breaks; $at++) {
+                $lines[$at] = '';
             }
             array_push($nodes, ...$node->children());
         }
 
-        return false;
+        return array_values($lines);
     }
 
     private function terminal(string $slice, Node $last, Node $host, string $path): string

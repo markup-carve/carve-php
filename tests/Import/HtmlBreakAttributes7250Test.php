@@ -88,14 +88,25 @@ final class HtmlBreakAttributes7250Test extends TestCase
         );
     }
 
-    public function testReportsTheAttributesOfACellBreakReadAsASpace(): void
+    public function testKeepsTheAttributesOfACellBreakAndReportsThemAtTheWrite(): void
     {
         $result = Carve::importDocument('<table><tr><td>a<br title="x">b<em>c<br class="z">d</em></td></tr></table>');
-        self::assertSame("| a b{/c d/} |\n", $result->source);
+        $cell = str_repeat('/children/0', 5) . '/children';
+        self::assertSame("| a\\ |\n+ b{/c/}\\ |\n+ /d/ |\n", $result->source);
+        self::assertSame([
+            ['field-unspellable', $cell . '/1/attrs'],
+            ['structure-unspellable', $cell . '/3'],
+            ['field-unspellable', $cell . '/3/children/1/attrs'],
+        ], self::entries($result));
+    }
+
+    public function testReportsTheAttributesOfABreakDroppedAtTheStartOfACell(): void
+    {
+        $result = Carve::importDocument('<table><tr><td><br title="x">b</td></tr></table>');
+        self::assertSame("| b |\n", $result->source);
         self::assertSame([
             ['import-whitespace-normalized', 'HTML table cell line break read as a space'],
             ['import-attribute-dropped', 'Attribute title of br dropped'],
-            ['import-attribute-dropped', 'Attribute class of br dropped'],
         ], self::messages($result));
     }
 
@@ -124,10 +135,8 @@ final class HtmlBreakAttributes7250Test extends TestCase
     public function testReportsNoCellBreakInsideCodeAsDropped(): void
     {
         $result = Carve::importDocument('<table><tr><td>a<br title="x"><code>c<br title="y">d</code>b</td></tr></table>');
-        self::assertSame(
-            [['import-attribute-dropped', 'Attribute title of br dropped']],
-            array_values(array_filter(self::messages($result), static fn (array $e): bool => $e[0] === 'import-attribute-dropped')),
-        );
+        self::assertNotContains('import-attribute-dropped', array_column(self::messages($result), 0));
+        self::assertContains(['field-unspellable', str_repeat('/children/0', 5) . '/children/1/attrs'], self::entries($result));
     }
 
     public function testReportsATrimmedBreakAtItsBrAlsoWithWhitespaceBehindIt(): void

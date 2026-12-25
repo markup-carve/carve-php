@@ -11323,6 +11323,1428 @@
     "diagnosticsComplete": true
    },
    "from": []
+  },
+  {
+   "id": "CC-8694",
+   "clauses": [
+    "C2-W-088"
+   ],
+   "why": "C2-W-088: take in document order each source-backed leaf block whose subtree does not read back in that output. Replace its spelling with its authored source from the sidecar's `source` and byte range (C2-L-007, C2-L-012), keeping every earlier replacement, and take the first cumulative state whose emitted whole output reads back as the tree.",
+   "summary": "a list item under a footnote line keeps its authored plus text bare (carve-php#7725)",
+   "kind": "format",
+   "input": "[^e]: ---->\n- a\n - +\n",
+   "options": {},
+   "expected": {
+    "carve": "[^e]: ---->\n- a\n\n  - +\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8766",
+   "clauses": [
+    "C2-W-088"
+   ],
+   "why": "C2-W-088: A block opener at the start of a line has a line kind: its first character, or the delimiter behind an ordered marker's digits or letters.",
+   "summary": "a leading pipe below a code span over two lines takes its backslash (#8606)",
+   "kind": "format",
+   "input": "`\n>`*[\n|*[^\n{]|",
+   "options": {},
+   "expected": {
+    "carve": "`\n>`*[\n\\|*[^{]|\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8767",
+   "clauses": [
+    "C2-W-088"
+   ],
+   "why": "C2-W-088: A block opener at the start of a line has a line kind: its first character, or the delimiter behind an ordered marker's digits or letters.",
+   "summary": "the pipe below a code span over two lines takes its backslash in a quote (#8606)",
+   "kind": "format",
+   "input": "> `\n> >`*[\n> |*[^\n> {]|",
+   "options": {},
+   "expected": {
+    "carve": "> `\n> >`*[\n> \\|*[^{]|\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8768",
+   "clauses": [
+    "C2-W-088",
+    "C2-W-075"
+   ],
+   "why": "C2-W-088: A block opener at the start of a line has a line kind: its first character, or the delimiter behind an ordered marker's digits or letters.",
+   "summary": "the pipe takes its backslash below a full reference whose text keeps a bare pipe (#8606)",
+   "kind": "format",
+   "input": "[x\n| abc][ k]\n`\n>`*[\n|*[^\n{]|\n\n[k]: /u\n",
+   "options": {},
+   "expected": {
+    "carve": "[x\n| abc][ k]\n`\n>`*[\n\\|*[^{]|\n\n[k]: /u\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8769",
+   "clauses": [
+    "C2-W-088"
+   ],
+   "why": "C2-W-088: A block opener at the start of a line has a line kind: its first character, or the delimiter behind an ordered marker's digits or letters.",
+   "summary": "a leading pipe below a math span over two lines takes its backslash (#8606)",
+   "kind": "format",
+   "input": "$`\nx`*[\n|*[^\n{]|",
+   "options": {},
+   "expected": {
+    "carve": "$`\nx`*[\n\\|*[^{]|\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8770",
+   "clauses": [
+    "C2-W-088",
+    "C2-W-125"
+   ],
+   "why": "C2-W-088: In the same candidate, apply the nine ordered C2-W-125 repair rows once to tree nodes the bare parse missed or ended early, and to nodes that the proposed bulk escapes would change.",
+   "summary": "a star and a brace are escaped in one candidate around a dash, and the authored closing escapes go (#8444)",
+   "kind": "format",
+   "input": "*--{k=\"v\"\\}\\*",
+   "options": {},
+   "expected": {
+    "carve": "\\*--\\{k=\"v\"}*\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8771",
+   "clauses": [
+    "C2-W-088",
+    "C2-W-092"
+   ],
+   "why": "C2-W-088: A block opener behind another block's marker on the same line and a C2-W-125 backslash take their own escape and give no kind.",
+   "summary": "a quote mark behind a list marker takes its own backslash below a code span over two lines (#8449)",
+   "kind": "format",
+   "input": "> - `\n`\n- >",
+   "options": {},
+   "expected": {
+    "carve": "> - `\n>   `\n>   \\- \\>\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8772",
+   "clauses": [
+    "C2-W-088",
+    "C2-W-092"
+   ],
+   "why": "C2-W-088: A block opener behind another block's marker on the same line and a C2-W-125 backslash take their own escape and give no kind.",
+   "summary": "in a footnote the quote mark behind the list marker is escaped and the hash below stays bare (#8449)",
+   "kind": "format",
+   "input": "[^x]: n`\n`\n- >\n#",
+   "options": {},
+   "expected": {
+    "carve": "[^x]: n`\n  `\n  \\- \\>\n  #\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8773",
+   "clauses": [
+    "C2-W-088",
+    "C2-B-091"
+   ],
+   "why": "C2-W-088: A block opener behind another block's marker on the same line and a C2-W-125 backslash take their own escape and give no kind.",
+   "summary": "a list marker behind a quote mark takes its own backslash below an attribute line (#8456)",
+   "kind": "format",
+   "input": "{a}\n [x]: u\n>\n> - a",
+   "options": {},
+   "expected": {
+    "carve": "{a}\n\\[x]: u\n\\>\n\\> \\- a\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8848",
+   "clauses": [
+    "C2-W-088",
+    "C2-W-125"
+   ],
+   "why": "C2-W-088: Compare it with the tree and report each construct it holds that the tree does not, including nested constructs at different offsets.",
+   "summary": "a link that opens on a bracket of its own label reports the bracket kind (#8458)",
+   "kind": "format",
+   "input": "^[[\\[]()",
+   "options": {},
+   "expected": {
+    "carve": "^\\[[\\[]()\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8849",
+   "clauses": [
+    "C2-W-088",
+    "C2-W-125"
+   ],
+   "why": "C2-W-088: Compare it with the tree and report each construct it holds that the tree does not, including nested constructs at different offsets.",
+   "summary": "a link that opens on a bracket of its own label behind a literal backtick (#8458)",
+   "kind": "format",
+   "input": "^[`[\\[x]()",
+   "options": {},
+   "expected": {
+    "carve": "^\\[`[\\[x]()\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+  "id": "CC-8869",
+  "clauses": [
+   "C2-W-088",
+   "C2-W-125"
+  ],
+  "why": "C2-W-088: Thus an escape placed only by the bulk-kind step is absent",
+  "summary": "a balanced bracket pair in link text behind an escaped caret stays bare when only the reported openers are escaped (carve#8659)",
+  "kind": "format",
+  "input": "\\^[[x] [^](/u) [^b](/u)\n",
+  "options": {},
+  "expected": {
+   "carve": "\\^[[x] \\[^](/u) [^b](/u)\n",
+   "diagnostics": [],
+   "diagnosticsComplete": true
+  },
+  "from": []
+ },
+  {
+  "id": "CC-8870",
+  "clauses": [
+   "C2-W-088",
+   "C2-W-125"
+  ],
+  "why": "C2-W-088: Thus an escape placed only by the bulk-kind step is absent",
+  "summary": "the writer leaves a balanced bracket pair in link text behind a caret bare when only the reported openers are escaped (carve#8659)",
+  "kind": "write",
+  "tree": {
+   "type": "document",
+   "astVersion": "3.0",
+   "children": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "value": "^"
+      },
+      {
+       "type": "link",
+       "href": "/u",
+       "children": [
+        {
+         "type": "text",
+         "value": "[x] [^"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "value": " "
+      },
+      {
+       "type": "footnote_ref",
+       "key": "b",
+       "namespace": "footnote"
+      },
+      {
+       "type": "text",
+       "value": "(/u)"
+      }
+     ]
+    }
+   ]
+  },
+  "options": {},
+  "expected": {
+   "carve": "\\^[[x] \\[^](/u) [^b](/u)\n",
+   "diagnostics": [],
+   "diagnosticsComplete": true
+  },
+  "from": []
+ },
+  {
+   "id": "CC-8873",
+   "clauses": [
+    "C2-W-088",
+    "C2-I-089"
+   ],
+   "why": "C2-W-088: In text written by this procedure, a backslash it does not place is a defect, and so is a missing one",
+   "summary": "a caret link keeps no backslash that only the next link needs (carve#8608)",
+   "kind": "format",
+   "input": "^[a [\\^[b]](u) [\\^[b]](u) z",
+   "options": {},
+   "expected": {
+    "carve": "^[a [^[b]](u) [\\^[b]](u) z\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8874",
+   "clauses": [
+    "C2-W-088",
+    "C2-I-089"
+   ],
+   "why": "C2-W-088: In text written by this procedure, a backslash it does not place is a defect, and so is a missing one",
+   "summary": "two caret links lose their backslashes before a third that keeps its own (carve#8608)",
+   "kind": "format",
+   "input": "^[a [\\^b](u) [\\^[b]](/u) [\\^c](t)",
+   "options": {},
+   "expected": {
+    "carve": "^[a [^b](u) [^[b]](/u) [\\^c](t)\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8875",
+   "clauses": [
+    "C2-W-088",
+    "C2-I-089"
+   ],
+   "why": "C2-W-088: In text written by this procedure, a backslash it does not place is a defect, and so is a missing one",
+   "summary": "a caret link in one list item loses its backslash beside an escaped bracket in another (carve#8608)",
+   "kind": "format",
+   "input": "- [x\\]y](u)\n- ^[a [\\^[b]](/u) \\*t*",
+   "options": {},
+   "expected": {
+    "carve": "- [x\\]y](u)\n- ^[a [^[b]](/u) \\*t*\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8876",
+   "clauses": [
+    "C2-W-088",
+    "C2-I-089"
+   ],
+   "why": "C2-W-088: In text written by this procedure, a backslash it does not place is a defect, and so is a missing one",
+   "summary": "two attribute blocks behind a caret span join beside a pending text note (carve-rs#6196)",
+   "kind": "format",
+   "input": "^[[\\^]{.c}{.c}[^][]{[{}",
+   "options": {},
+   "expected": {
+    "carve": "^[[\\^]{.c .c}[^][]{[{}\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8927",
+   "clauses": [
+    "C2-W-088",
+    "C2-W-092"
+   ],
+   "why": "C2-W-088: In text written by this procedure, a backslash it does not place is a defect, and so is a missing one",
+   "summary": "a heading sign that cannot interrupt the paragraph stays bare above an escaped row in a span (carve-rs#6240)",
+   "kind": "write",
+   "tree": {
+    "astVersion": "3.0",
+    "children": [
+     {
+      "children": [
+       {
+        "attrs": {
+         "classes": [
+          "k"
+         ]
+        },
+        "children": [
+         {
+          "type": "soft_break"
+         },
+         {
+          "type": "text",
+          "value": "# h"
+         },
+         {
+          "type": "soft_break"
+         },
+         {
+          "type": "text",
+          "value": "| x |"
+         },
+         {
+          "type": "soft_break"
+         },
+         {
+          "children": [
+           {
+            "type": "text",
+            "value": "e"
+           }
+          ],
+          "type": "emphasis"
+         },
+         {
+          "type": "soft_break"
+         },
+         {
+          "type": "text",
+          "value": "[[]]"
+         }
+        ],
+        "type": "span"
+       }
+      ],
+      "type": "paragraph"
+     }
+    ],
+    "type": "document"
+   },
+   "options": {},
+   "expected": {
+    "carve": "[\n# h\n\\| x |\n/e/\n\\[\\[\\]\\]]{.k}\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8928",
+   "clauses": [
+    "C2-W-088",
+    "C2-W-092"
+   ],
+   "why": "C2-W-088: In text written by this procedure, a backslash it does not place is a defect, and so is a missing one",
+   "summary": "a heading sign directly behind a row starts a block in the bare parse and takes the backslash in a span (carve-rs#6240)",
+   "kind": "write",
+   "tree": {
+    "astVersion": "3.0",
+    "children": [
+     {
+      "children": [
+       {
+        "attrs": {
+         "classes": [
+          "k"
+         ]
+        },
+        "children": [
+         {
+          "type": "text",
+          "value": "a"
+         },
+         {
+          "type": "soft_break"
+         },
+         {
+          "type": "text",
+          "value": "| x |"
+         },
+         {
+          "type": "soft_break"
+         },
+         {
+          "type": "text",
+          "value": "# h"
+         },
+         {
+          "type": "soft_break"
+         },
+         {
+          "type": "text",
+          "value": "[[]]"
+         }
+        ],
+        "type": "span"
+       }
+      ],
+      "type": "paragraph"
+     }
+    ],
+    "type": "document"
+   },
+   "options": {},
+   "expected": {
+    "carve": "[a\n\\| x |\n\\# h\n\\[\\[\\]\\]]{.k}\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8933",
+   "clauses": [
+    "C2-W-088",
+    "C2-W-125"
+   ],
+   "why": "C2-W-088: escape only the individual openers reported by either the bare or the failed verify parse, not every potential opener of their kinds ... Thus an escape placed only by the bulk-kind step is absent, while an opener exposed by that step can still take its backslash.",
+   "summary": "an empty bracket pair in link text behind an escaped caret stays bare, and the lone caret bracket after it takes the backslash (carve#8692)",
+   "kind": "format",
+   "input": "\\^[[][^]()(/u){.clsk=\"a b\"=}\n",
+   "options": {},
+   "expected": {
+    "carve": "\\^[[]\\[^]()(\\/u){.clsk=\"a b\"=}\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8915",
+   "clauses": [
+    "C2-W-088"
+   ],
+   "why": "C2-W-088: Thus a bare footnote containing an emphasis and a code span reports all three kinds when none is on the tree, and their potential openers are escaped together before the verify parse.",
+   "summary": "a bracket before the caret of link text takes its backslash where the bare text opens a reference in front of the link (carve-php#7780)",
+   "kind": "format",
+   "input": "[\\][x[^](u)\n",
+   "options": {},
+   "expected": {
+    "carve": "\\[][x\\[^](u)\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8975",
+   "clauses": [
+    "C2-W-088",
+    "C2-W-092"
+   ],
+   "why": "C2-W-092: A paragraph line is tested for reading as a block opener or as an interrupter",
+   "summary": "the row below a heading marker takes the backslash in a span of a heading (carve#8698)",
+   "kind": "write",
+   "tree": {
+    "astVersion": "3.0",
+    "children": [
+     {
+      "children": [
+       {
+        "attrs": {
+         "classes": [
+          "k"
+         ]
+        },
+        "children": [
+         {
+          "type": "text",
+          "value": "a"
+         },
+         {
+          "type": "soft_break"
+         },
+         {
+          "type": "text",
+          "value": "# h"
+         },
+         {
+          "type": "soft_break"
+         },
+         {
+          "type": "text",
+          "value": "| x |"
+         },
+         {
+          "type": "soft_break"
+         },
+         {
+          "type": "text",
+          "value": "b"
+         }
+        ],
+        "type": "span"
+       }
+      ],
+      "generatedId": "a-h-x-b",
+      "level": 2,
+      "type": "heading"
+     }
+    ],
+    "type": "document"
+   },
+   "options": {},
+   "expected": {
+    "carve": "== [a\n   # h\n   \\| x |\n   b]{.k}\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8976",
+   "clauses": [
+    "C2-W-088",
+    "C2-W-092"
+   ],
+   "why": "C2-W-092: A paragraph line is tested for reading as a block opener or as an interrupter",
+   "summary": "the row below a list marker takes the backslash in a span of a term (carve#8698)",
+   "kind": "write",
+   "tree": {
+    "astVersion": "3.0",
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "attrs": {
+           "classes": [
+            "k"
+           ]
+          },
+          "children": [
+           {
+            "type": "text",
+            "value": "a"
+           },
+           {
+            "type": "soft_break"
+           },
+           {
+            "type": "text",
+            "value": "- r"
+           },
+           {
+            "type": "soft_break"
+           },
+           {
+            "type": "text",
+            "value": "| x |"
+           },
+           {
+            "type": "soft_break"
+           },
+           {
+            "type": "text",
+            "value": "b"
+           }
+          ],
+          "type": "span"
+         }
+        ],
+        "type": "definition_term"
+       }
+      ],
+      "type": "definition_list"
+     }
+    ],
+    "type": "document"
+   },
+   "options": {},
+   "expected": {
+    "carve": ":: [a\n   - r\n   \\| x |\n   b]{.k}\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8977",
+   "clauses": [
+    "C2-W-088"
+   ],
+   "why": "C2-W-088: covers the whole group: behind a difference it goes on from the next line of the leaf block where the parse and the tree start the same node again",
+   "summary": "only the closers that end a strong early take a backslash in a long line (carve-php#7792)",
+   "kind": "write",
+   "tree": {
+    "astVersion": "3.0",
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "type": "text",
+        "value": ". "
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "type": "text",
+        "value": ". "
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "type": "text",
+        "value": ". "
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "type": "text",
+        "value": ". "
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "type": "text",
+        "value": ". "
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "type": "text",
+        "value": ". "
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "type": "text",
+        "value": ". "
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": ",}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "type": "text",
+        "value": ". "
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": ",}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": ",}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "type": "text",
+        "value": ". "
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": ",}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": ",}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": ",}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": ",}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "type": "text",
+        "value": ". "
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": ",}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": ",}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "type": "text",
+        "value": ". "
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "type": "text",
+        "value": " "
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "y *}"
+         }
+        ],
+        "type": "strong"
+       },
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": ",}"
+         }
+        ],
+        "type": "strong"
+       }
+      ],
+      "type": "paragraph"
+     }
+    ],
+    "type": "document"
+   },
+   "options": {},
+   "expected": {
+    "carve": "{*y \\*}*}. {*y \\*}*}. {*y \\*}*}. {*y \\*}*}. {*y \\*}*}. {*y \\*}*}. {*y \\*}*}. *,}*. {*y \\*}*}{*y \\*}*}*\\,}*{*,}*}{*y \\*}*}{*y \\*}*}{*y \\*}*}. *,}*{*y \\*}*}*\\,}*{*\\,}*}{*y \\*}*}*\\,}*{*y \\*}*}. {*y \\*}*}{*y \\*}*}*\\,}*{*,}*}. {*y \\*}*} {*y \\*}*}{*y \\*}*}*\\,}*\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8979",
+   "clauses": [
+    "C2-W-088",
+    "C2-W-092"
+   ],
+   "why": "C2-W-088: For every kind reported in a leaf block, escape every potential opener of that kind in that block, including those the bare parse did not report",
+   "summary": "a heading sign behind a table row in a span reports its kind, so the one above the row takes a backslash too (carve#8698)",
+   "kind": "import",
+   "html": "<span class=k>a\n# h\n| x |\n# t</span>",
+   "options": {},
+   "expected": {
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "span",
+        "attrs": {
+         "classes": [
+          "k"
+         ]
+        },
+        "children": [
+         {
+          "type": "text",
+          "value": "a"
+         },
+         {
+          "type": "soft_break"
+         },
+         {
+          "type": "text",
+          "value": "# h"
+         },
+         {
+          "type": "soft_break"
+         },
+         {
+          "type": "text",
+          "value": "| x |"
+         },
+         {
+          "type": "soft_break"
+         },
+         {
+          "type": "text",
+          "value": "# t"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "carve": "[a\n\\# h\n\\| x |\n\\# t]{.k}\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-9037",
+   "clauses": [
+    "C2-W-088"
+   ],
+   "why": "C2-W-088: Compare it with the tree and report each construct it holds that the tree does not, including nested constructs at different offsets.",
+   "summary": "a brace of another sort in front of the reported ones stays bare (carve#8709)",
+   "kind": "write",
+   "tree": {
+    "astVersion": "3.0",
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "{=x {t {t {=x {=x {=x {=x {=x {=x "
+         },
+         {
+          "children": [
+           {
+            "type": "text",
+            "value": "a"
+           }
+          ],
+          "type": "strong"
+         },
+         {
+          "type": "text",
+          "value": " {=x {=x {=x z"
+         }
+        ],
+        "type": "highlight"
+       }
+      ],
+      "type": "paragraph"
+     }
+    ],
+    "type": "document"
+   },
+   "options": {},
+   "expected": {
+    "carve": "{=\\{=x {t \\{t \\{=x \\{=x \\{=x \\{=x \\{=x \\{=x *a* \\{=x \\{=x \\{=x z=}\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-9038",
+   "clauses": [
+    "C2-W-088"
+   ],
+   "why": "C2-W-088: Compare it with the tree and report each construct it holds that the tree does not, including nested constructs at different offsets.",
+   "summary": "the first brace of another sort stays bare between the reported ones (carve#8709)",
+   "kind": "write",
+   "tree": {
+    "astVersion": "3.0",
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "{=x {=x {=x {=x {=x {=x "
+         },
+         {
+          "children": [
+           {
+            "type": "text",
+            "value": "a"
+           }
+          ],
+          "type": "superscript"
+         },
+         {
+          "type": "text",
+          "value": " {=x {=x {=x {^a {^a {=x {=x {=x {=x {=x {=x z"
+         }
+        ],
+        "type": "highlight"
+       }
+      ],
+      "type": "paragraph"
+     }
+    ],
+    "type": "document"
+   },
+   "options": {},
+   "expected": {
+    "carve": "{=\\{=x \\{=x \\{=x \\{=x \\{=x \\{=x {^a^} \\{=x \\{=x \\{=x {^a \\{^a \\{=x \\{=x \\{=x \\{=x \\{=x \\{=x z=}\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-9039",
+   "clauses": [
+    "C2-W-088"
+   ],
+   "why": "C2-W-088: Compare it with the tree and report each construct it holds that the tree does not, including nested constructs at different offsets.",
+   "summary": "a bracket that no round asks for stays bare in a run of brackets (carve#8702)",
+   "kind": "write",
+   "tree": {
+    "astVersion": "3.0",
+    "children": [
+     {
+      "children": [
+       {
+        "type": "text",
+        "value": "[[^[[[^[[[^[[[^[[[^[*/}^[x]"
+       }
+      ],
+      "type": "paragraph"
+     }
+    ],
+    "type": "document"
+   },
+   "options": {},
+   "expected": {
+    "carve": "\\[\\[^\\[[\\[^\\[[\\[^\\[[\\[^\\[[\\[^\\[*/}^\\[x]\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-9040",
+   "clauses": [
+    "C2-W-088"
+   ],
+   "why": "C2-W-088: For every kind reported in a leaf block, escape every potential opener of that kind in that block",
+   "summary": "the kind of a reported bracket takes the caret label at the end of the same link (carve-js#6839)",
+   "kind": "format",
+   "input": "[\\[x[^](u)\n",
+   "options": {},
+   "expected": {
+    "carve": "[\\[x\\[^](u)\n"
+   },
+   "from": []
+  },
+  {
+   "id": "CC-9041",
+   "clauses": [
+    "C2-W-088"
+   ],
+   "why": "C2-W-088: For every kind reported in a leaf block, escape every potential opener of that kind in that block",
+   "summary": "the kind of a reported bracket takes the caret label of another link in the block (carve-js#6839)",
+   "kind": "format",
+   "input": "[\\[x](u) [y[^](u)\n",
+   "options": {},
+   "expected": {
+    "carve": "[\\[x](u) [y\\[^](u)\n"
+   },
+   "from": []
+  },
+  {
+   "id": "CC-8989",
+   "clauses": [
+    "C2-W-088"
+   ],
+   "why": "C2-W-088: Compare it with the tree and report each construct it holds that the tree does not, including nested constructs at different offsets.",
+   "summary": "the rounds of one paragraph leave a brace bare that the other paragraph has asked for (carve#8709)",
+   "kind": "write",
+   "tree": {
+    "astVersion": "3.0",
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "children": [
+           {
+            "type": "text",
+            "value": "{=x {_u {=x {^a {^a {=x {=x {=x {=x {=x {=x {=x {=x {=x z"
+           }
+          ],
+          "type": "highlight"
+         }
+        ],
+        "type": "paragraph"
+       },
+       {
+        "children": [
+         {
+          "children": [
+           {
+            "type": "text",
+            "value": "{^a {^a {^a {^a {^a {^a {^a {=x {^a {^a {^a {^a {^a {^a z"
+           }
+          ],
+          "type": "superscript"
+         }
+        ],
+        "type": "paragraph"
+       }
+      ],
+      "type": "block_quote"
+     }
+    ],
+    "type": "document"
+   },
+   "options": {},
+   "expected": {
+    "carve": "> {=\\{=x {_u \\{=x {^a \\{^a \\{=x \\{=x \\{=x \\{=x \\{=x \\{=x \\{=x \\{=x \\{=x z=}\n>\n> {^\\{^a \\{^a \\{^a \\{^a \\{^a \\{^a \\{^a \\{=x \\{^a \\{^a \\{^a \\{^a \\{^a \\{^a z^}\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-9042",
+   "clauses": [
+    "C2-W-088"
+   ],
+   "why": "C2-W-088: Compare it with the tree and report each construct it holds that the tree does not, including nested constructs at different offsets.",
+   "summary": "the first of two braces before a letter stays bare between braces that take the backslash (carve#8709)",
+   "kind": "write",
+   "tree": {
+    "astVersion": "3.0",
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "{=x {t {t {=x {=x {=x {=x {=x {=x "
+         },
+         {
+          "children": [
+           {
+            "type": "text",
+            "value": "a"
+           }
+          ],
+          "type": "strong"
+         },
+         {
+          "type": "text",
+          "value": " {=x {=x {=x z"
+         }
+        ],
+        "type": "highlight"
+       }
+      ],
+      "type": "paragraph"
+     }
+    ],
+    "type": "document"
+   },
+   "options": {},
+   "expected": {
+    "carve": "{=\\{=x {t \\{t \\{=x \\{=x \\{=x \\{=x \\{=x \\{=x *a* \\{=x \\{=x \\{=x z=}\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-9043",
+   "clauses": [
+    "C2-W-088"
+   ],
+   "why": "C2-W-088: Compare it with the tree and report each construct it holds that the tree does not, including nested constructs at different offsets.",
+   "summary": "the first of two superscript braces stays bare between braces that take the backslash (carve#8709)",
+   "kind": "write",
+   "tree": {
+    "astVersion": "3.0",
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "type": "text",
+          "value": "{=x {=x {=x {=x {=x {=x "
+         },
+         {
+          "children": [
+           {
+            "type": "text",
+            "value": "a"
+           }
+          ],
+          "type": "superscript"
+         },
+         {
+          "type": "text",
+          "value": " {=x {=x {=x {^a {^a {=x {=x {=x {=x {=x {=x z"
+         }
+        ],
+        "type": "highlight"
+       }
+      ],
+      "type": "paragraph"
+     }
+    ],
+    "type": "document"
+   },
+   "options": {},
+   "expected": {
+    "carve": "{=\\{=x \\{=x \\{=x \\{=x \\{=x \\{=x {^a^} \\{=x \\{=x \\{=x {^a \\{^a \\{=x \\{=x \\{=x \\{=x \\{=x \\{=x z=}\n",
+    "diagnostics": [],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-9017",
+   "clauses": [
+    "C2-W-088",
+    "C2-B-067",
+    "C2-W-117"
+   ],
+   "why": "C2-W-088: In text written by this procedure, a backslash it does not place is a defect, and so is a missing one",
+   "summary": "the text of a description list that no term opens keeps its escapes (carve#8716)",
+   "kind": "write",
+   "tree": {
+    "type": "document",
+    "astVersion": "3.0",
+    "children": [
+     {
+      "type": "definition_list",
+      "children": [
+       {
+        "type": "definition_term",
+        "children": [
+         {
+          "type": "text",
+          "value": ""
+         }
+        ]
+       },
+       {
+        "type": "definition_description",
+        "children": [
+         {
+          "type": "paragraph",
+          "children": [
+           {
+            "type": "text",
+            "value": "*b*"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "options": {},
+   "expected": {
+    "carve": ": \\*b*\n",
+    "diagnostics": [
+     {
+      "code": "structure-unspellable",
+      "path": "/children/0",
+      "channel": "render-loss"
+     },
+     {
+      "code": "structure-unspellable",
+      "path": "/children/0/children/0",
+      "channel": "render-loss"
+     }
+    ],
+    "diagnosticsComplete": true,
+    "diagnosticsOrdered": true
+   },
+   "from": []
   }
  ]
 }

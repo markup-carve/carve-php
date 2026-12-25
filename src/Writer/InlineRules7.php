@@ -318,14 +318,14 @@ trait InlineRules7
             $this->noteDepth === 0 && !isset($this->caseEightLinks[$path]) && !isset($this->w->caseEightLinks[$path])
             && !$this->keyIsContent($node)
             && $this->leadsWithCaretText($children)
-            && str_starts_with($this->w->repairTrace?->decode($inner)['source'] ?? $inner, Atom::CARET)
+            && ($this->w->repairTrace?->startsWithCaret($inner) ?? str_starts_with($inner, Atom::CARET))
         ) {
             $inner = '\\' . $inner;
         }
 
         $key = $this->read->string($node, 'key');
         if (in_array($this->read->string($node, 'refForm'), Position::CONTENT_KEYS, true) && $key !== null) {
-            $inner = $this->keySpelled($inner, $key, $children);
+            $inner = $this->keySpelled($inner, $key, $node);
         }
 
         $tail = $this->target($node, $this->read->str($node, 'href'), $c, $path);
@@ -422,13 +422,17 @@ trait InlineRules7
      *
      * @param string $inner
      * @param string $key
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param \MarkupCarve\Carve\Ast\Node $link
      */
-    private function keySpelled(string $inner, string $key, array $children): string
+    private function keySpelled(string $inner, string $key, Node $link): string
     {
         $trace = $this->w->repairTrace;
-        $plain = $trace?->decode($inner)['source'] ?? $inner;
-        $like = Chars::fold($plain) === $key ? null : $this->labelLike($plain, $key, $children);
+        $plain = $trace?->source($inner) ?? $inner;
+        $like = $this->w->text->collapsedReads->label(
+            $link,
+            $plain,
+            fn (): ?string => Chars::fold($plain) === $key ? null : $this->labelLike($plain, $key, $this->read->childList($link)),
+        );
         if ($like === null) {
             return $inner;
         }
@@ -472,15 +476,6 @@ trait InlineRules7
     }
 
     /**
-     * Drops the kept `collapsedShape()` results, so each outer write starts without those of the last.
-     */
-    public function forgetCollapsedReads(): void
-    {
-        $this->collapsedReads = [];
-        $this->collapsedBytes = 0;
-    }
-
-    /**
      * The shape of the children of `[$candidate][]` read inside its brackets, with no definitions, where it reads as one
      * link with the key `$key`; null otherwise.
      *
@@ -489,23 +484,15 @@ trait InlineRules7
      */
     private function collapsedShape(string $candidate, string $key): ?string
     {
-        $memo = $key . "\0" . $candidate;
-        if (array_key_exists($memo, $this->collapsedReads)) {
-            return $this->collapsedReads[$memo];
-        }
-        $source = '[' . $candidate . '][]';
-        $read = InlineRunner::parse($source, self::lineSpans($source), new InlineContext());
-        $link = count($read) === 1 ? $read[0] : null;
-        $shape = $link !== null && $link->type === 'link' && ($link->f['key'] ?? null) === $key
-            ? self::shape($link->children ?? [])
-            : null;
-        $this->collapsedBytes += strlen($memo) + strlen($shape ?? '');
-        if ($this->collapsedBytes > self::COLLAPSED_BYTES) {
-            $this->collapsedReads = [];
-            $this->collapsedBytes = strlen($memo) + strlen($shape ?? '');
-        }
+        return $this->w->text->collapsedReads->shape($key, $candidate, static function () use ($candidate, $key): ?string {
+            $source = '[' . $candidate . '][]';
+            $read = InlineRunner::parse($source, self::lineSpans($source), new InlineContext());
+            $link = count($read) === 1 ? $read[0] : null;
 
-        return $this->collapsedReads[$memo] = $shape;
+            return $link !== null && $link->type === 'link' && ($link->f['key'] ?? null) === $key
+                ? self::shape($link->children ?? [])
+                : null;
+        });
     }
 
     /**

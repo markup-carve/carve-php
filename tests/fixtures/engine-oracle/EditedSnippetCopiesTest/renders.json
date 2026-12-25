@@ -36,7 +36,7 @@
         []
     ],
     "inline span edited": [
-        "<template data-carve-snippets>{$x}: Hello</template>\n<p>Say <span lang=\"de\">Hello</span> and <span data-carve-snippet=\"2:inline:$x\">Hello</span>.</p>",
+        "<template data-carve-snippets>{$x}: Hello</template>\n<p>Say <span lang=\"de\" data-carve-snippet=\"1:inline:$x\">Hello</span> and <span data-carve-snippet=\"2:inline:$x\">Hello</span>.</p>",
         []
     ],
     "include holding a use, edited": [

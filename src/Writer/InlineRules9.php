@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -14,6 +15,7 @@ use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Inline\QuoteRule;
 
 /**
  * @internal
@@ -73,6 +75,33 @@ trait InlineRules9
     }
 
     /**
+     * C2-I-104: what a quote at `$at` sees behind it, as `QuoteRule` reads it.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     */
+    private function quoteNeighbor(array $nodes, int $at): int
+    {
+        for ($k = $at + 1; isset($nodes[$k]); $k++) {
+            $node = $nodes[$k];
+            if ($node instanceof Comment || ($node instanceof ReadonlyText && $node->value === '')) {
+                continue;
+            }
+            if ($node instanceof ReadonlyText) {
+                return Chars::at($node->value, 0);
+            }
+
+            return match ($this->read->kind($node)) {
+                NodeType::SoftBreak, NodeType::HardBreak, NodeType::NonBreakingSpace => 0x20,
+                NodeType::SmartPunctuation => Chars::at($this->read->str($node, 'source'), 0),
+                default => QuoteRule::NODE,
+            };
+        }
+
+        return -1;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
@@ -94,17 +123,19 @@ trait InlineRules9
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
      *
      * @return string
      */
-    private function autolink(Node $node, string $path): string
+    private function autolink(Node $node, string $path, Context $c): string
     {
-        $href = $this->read->str($node, 'href');
+        $supplied = $this->read->str($node, 'href');
+        $href = $this->pipedValue($node, $path, $c, $supplied, 'href');
         if (!$this->read->has($node, 'text')) {
             return '<' . $href . '>';
         }
         $text = $this->read->str($node, 'text');
-        if ($href !== 'mailto:' . $text) {
+        if ($supplied !== 'mailto:' . $text) {
             $this->w->lose($path, 'autolink', 'text');
         }
 
@@ -149,14 +180,16 @@ trait InlineRules9
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
      *
      * @return string
      */
-    private function comment(Node $node, string $path, Context $c): string
+    private function comment(Node $node, string $path, Context $c, int $next): string
     {
         $braced = $this->read->string($node, 'form') === Position::COMMENT_FORM;
         // A line comment outside a cell writes its line feeds as spaces below, so it reads back as a comment.
         $value = $braced || $c->inCell ? $this->cellValue($node, $path, $c, $this->read->value($node)) : $this->read->value($node);
+        $value = $this->pipedValue($node, $path, $c, $value, 'value');
         if ($braced) {
             if ($value === '') {
                 return Marks::COMMENT_OPEN . Marks::COMMENT_CLOSE;
@@ -186,7 +219,12 @@ trait InlineRules9
         $led = $c->last === 32 && str_ends_with($path, '/0');
         $lead = $led || $c->last === -1 || $c->last === 10 ? '' : ' ';
 
-        return $lead . ($kept === '' ? Shape::LINE_COMMENT : Shape::LINE_COMMENT . ' ' . str_replace("\n", ' ', $kept));
+        $written = $lead . ($kept === '' ? Shape::LINE_COMMENT : Shape::LINE_COMMENT . ' ' . str_replace("\n", ' ', $kept));
+
+        $behind = $next === -1 ? $this->visibleNext : $next;
+
+        // C2-W-022: no blank ends a line.
+        return $behind === 10 || $behind === -1 ? rtrim($written, " \t") : $written;
     }
 
     /**
@@ -198,7 +236,7 @@ trait InlineRules9
      */
     private function criticComment(Node $node, string $path, Context $c): string
     {
-        $value = $this->cellValue($node, $path, $c, $this->read->value($node));
+        $value = $this->pipedValue($node, $path, $c, $this->cellValue($node, $path, $c, $this->read->value($node)), 'value');
         if ($value === '') {
             // C2-W-116, C2-I-063: `{##}` reads back as text.
             $this->w->lose($path, 'critic_comment', null);
@@ -207,6 +245,19 @@ trait InlineRules9
         }
 
         return Marks::EDITORIAL_OPEN . $value . Marks::EDITORIAL_CLOSE;
+    }
+
+    /**
+     * The verbatim value of a cell with the pipes of `ValuePipes`; the field is lost where one takes a backslash.
+     */
+    private function pipedValue(Node $node, string $path, Context $c, string $value, string $field): string
+    {
+        $spelled = $c->valuePipes->in($value);
+        if ($spelled !== $value) {
+            $this->w->lose($path, Kinds::name($node), $field);
+        }
+
+        return $spelled;
     }
 
     /**
@@ -250,21 +301,35 @@ trait InlineRules9
         }
         if (!str_contains($name, Position::QUALIFIED_NAME_SEPARATOR)) {
             if ($text !== null) {
-                return $text;
+                return $this->placedSource($text, $c);
             }
             $c->last = Atom::OPEN_CODE;
-            $this->loseCommentBeforeCloser($node, $path, $c->bareBreaks);
+            $this->loseCommentBeforeCloser($node, $path, $c->bareBreaks || $c->hardLines);
 
             return Atom::COLON . $name . $this->bracketed(Atom::EXTENSION_TAIL, $node, $path, $c, false);
         }
         if ($text !== null) {
             // C2-X-023, C2-X-049
             if (ExtensionSource::readsBack($node, $text, $this->w->extensions, $this->w, $path)) {
-                return $text;
+                $placed = $this->placedSource($text, $c);
+                if (
+                    $placed === $text || !$node instanceof InlineExtension
+                    || (new CellSource($this->w))->readsBack($node, $placed, $path)
+                ) {
+                    return $placed;
+                }
             }
         }
 
         return null;
+    }
+
+    /**
+     * C2-W-098: in a cell each pipe outside a code span takes a backslash.
+     */
+    private function placedSource(string $text, Context $c): string
+    {
+        return $c->inCell && str_contains($text, '|') ? ValuePipes::Splitting->in($text) : $text;
     }
 
     /**

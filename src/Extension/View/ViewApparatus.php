@@ -7,14 +7,14 @@ namespace MarkupCarve\Carve\Extension\View;
 use Closure;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\ChildListRewriter;
+use MarkupCarve\Carve\Ast\ChildSlot;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Directive;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
-use MarkupCarve\Carve\Ast\Node\InlineExtension;
-use MarkupCarve\Carve\Ast\Node\Span;
-use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 
@@ -28,9 +28,12 @@ final readonly class ViewApparatus
 {
     private ViewEdit $edit;
 
-    public function __construct()
+    private ChildListRewriter $withoutIds;
+
+    public function __construct(private CoreFallback $fallback = new CoreFallback())
     {
         $this->edit = new ViewEdit();
+        $this->withoutIds = new ChildListRewriter($this->idless(...));
     }
 
     /**
@@ -99,7 +102,7 @@ final readonly class ViewApparatus
         return new BlockExtension(
             [],
             $name,
-            (new CoreFallback())->of($this->edit->copies([$authored]), BlockContent::class),
+            $this->fallback->of($this->edit->copies([$authored]), BlockContent::class),
             '1',
             slots: new NodeSlots(['body' => $body]),
             pos: $authored->pos,
@@ -107,68 +110,59 @@ final readonly class ViewApparatus
     }
 
     /**
-     * A copy of `$nodes` in which every extension node is its fallback, so it can stand in a qualified fallback.
+     * C2-X-022: a copy of the blocks as core content, so it can stand in a qualified fallback.
      *
-     * @param list<object> $nodes
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $nodes
      *
      * @return list<\MarkupCarve\Carve\Ast\BlockContent>
      */
     public function coreBlocks(array $nodes): array
     {
-        $out = [];
-        foreach ($this->edit->nodes($nodes) as $node) {
-            if ($node instanceof BlockExtension) {
-                array_push($out, ...$this->edit->copies($node->fallback));
-
-                continue;
-            }
-            if ($node instanceof InlineExtension) {
-                array_push($out, ...$this->coreInlines([$node]));
-
-                continue;
-            }
-            $out[] = ViewRewrite::below($this->edit->copies([$node])[0], $this->core(...), false, false);
-        }
-
-        return $this->edit->blocks($out);
+        return $this->fallback->of($this->edit->copies($nodes), BlockContent::class);
     }
 
     /**
-     * C2-X-022: core content of the same role; an extension node gives its fallback, or its children as a span.
+     * C2-X-022: a copy of the inlines as core content.
      *
-     * @param list<object> $nodes
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
     public function coreInlines(array $nodes): array
     {
-        $out = [];
-        foreach ($this->edit->nodes($nodes) as $node) {
-            if ($node instanceof InlineExtension && str_contains($node->name, '.')) {
-                array_push($out, ...$this->edit->copies($node->fallback ?? []));
-
-                continue;
-            }
-            if ($node instanceof InlineExtension) {
-                $out[] = new Span($this->coreInlines($node->children), new Attributes(classes: ['ext-' . $node->name]));
-
-                continue;
-            }
-            $out[] = ViewRewrite::below($this->edit->copies([$node])[0], $this->core(...), false, false);
-        }
-
-        return $this->edit->inlines($out);
+        return $this->fallback->of($this->edit->copies($nodes), InlineContent::class);
     }
 
     /**
-     * @return list<object>|null
+     * Content that is written again elsewhere, without its authored ids: a second node with one fails the transform
+     * (C2-X-055).
+     *
+     * @template T of \MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent
+     *
+     * @param list<T> $nodes
+     * @param class-string<T> $role
+     *
+     * @return list<T>
      */
-    private function core(Node $node): ?array
+    public function withoutIds(array $nodes, string $role): array
     {
-        if ($node instanceof BlockExtension || $node instanceof InlineExtension) {
-            return $node instanceof BlockExtension ? $this->coreBlocks([$node]) : $this->coreInlines([$node]);
+        return $this->withoutIds->list($nodes, ChildSlot::Children, $role);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function idless(array $nodes): array
+    {
+        $out = [];
+        foreach ($nodes as $node) {
+            $attrs = $node instanceof Attributed ? $node->attributes() : null;
+            $out[] = $node instanceof Attributed && $attrs?->id !== null
+                ? $node->withAttrs($this->edit->attributes(null, $attrs->classes ?? [], $attrs->keyValues ?? [])) : $node;
         }
 
-        return null;
+        return $out;
     }
 }

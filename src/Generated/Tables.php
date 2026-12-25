@@ -338,7 +338,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => '8fac917ff856f4ebcbfd4fbde4637c48a4e540d1',
+        'commit' => 'aa773678b72a5cefa1d8a915529a65c212d15df3',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -452,6 +452,44 @@ final class Tables
         'carve.toc' => false,
         'carve.tocPlacement' => false,
         'carve.wiki' => false,
+    ];
+
+    /** extensions.json: least items of each required slot (C2-X-038) @var array<string, array<string, int>> */
+    public const EXTENSION_REQUIRED_SLOTS = [
+        'carve.codeGroup' => [
+            'panels' => 1,
+        ],
+        'carve.colorSwatch' => [
+            'value' => 0,
+        ],
+        'carve.details' => [
+            'body' => 0,
+        ],
+        'carve.glossary' => [
+            'body' => 0,
+        ],
+        'carve.index' => [
+            'body' => 0,
+        ],
+        'carve.listTable' => [
+            'rows' => 1,
+        ],
+        'carve.spoilerBlock' => [
+            'body' => 0,
+        ],
+        'carve.tab' => [
+            'body' => 0,
+        ],
+        'carve.tabs' => [
+            'tabs' => 1,
+        ],
+        'carve.toc' => [
+            'list' => 0,
+        ],
+        'carve.tocPlacement' => [
+            'body' => 0,
+            'list' => 0,
+        ],
     ];
 
     /** C2-B-046 C2-B-048 task-states.json: box character to mark */

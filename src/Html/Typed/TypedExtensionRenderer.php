@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
@@ -68,12 +69,11 @@ final class TypedExtensionRenderer implements HostServices
         }
         $fallback = $node->fallback;
         $attrs = $this->inline->attrsOf($node->attrs);
-        // An attribute that the writer drops (an event handler) leaves no carrier behind.
-        if ($this->aw->build([], null, $attrs, $node->lang, dir: $node->dir?->value) !== '') {
+        if ($this->aw->hasWrapper($attrs, $node->lang, $node->dir?->value)) {
             $line = $this->r->line($node->pos);
-            $open = '<div' . $this->aw->build([], null, $attrs, $node->lang, sourceLine: $line, dir: $node->dir?->value) . '>';
+            $written = $this->aw->build([], null, $attrs, $node->lang, sourceLine: $line, dir: $node->dir?->value);
 
-            return $this->r->container($open, '</div>', $this->r->blocks($fallback, $depth + 1), $depth);
+            return $this->r->container('<div' . $written . '>', '</div>', $this->r->blocks($fallback, $depth + 1), $depth);
         }
         $blocks = $this->r->blocks($fallback, $depth);
 
@@ -129,7 +129,7 @@ final class TypedExtensionRenderer implements HostServices
         }
         $attrs = $this->inline->attrsOf($node->attrs);
         $content = $this->inline->inlines($node->fallback ?? $node->children, true);
-        if (($attrs === null || $attrs->isEmpty()) && $node->lang === null && $node->dir === null) {
+        if (!$this->aw->hasWrapper($attrs, $node->lang, $node->dir?->value)) {
             return $content;
         }
 
@@ -254,7 +254,7 @@ final class TypedExtensionRenderer implements HostServices
      */
     private function inlines(array $nodes): string
     {
-        return $this->inline->inlines(array_values(array_filter($nodes, static fn (object $n): bool => $n instanceof InlineContent)));
+        return $this->inline->placedInlines(array_values(array_filter($nodes, static fn (object $n): bool => $n instanceof InlineContent)));
     }
 
     /**
@@ -316,7 +316,7 @@ final class TypedExtensionRenderer implements HostServices
             is_string($lang) ? $lang : null,
             $style,
             $line,
-            is_string($dir) ? $dir : null,
+            $dir instanceof Dir ? $dir->value : null,
         );
 
         $attributes = [];

@@ -97,7 +97,7 @@ trait ScannerDelimiters
         $this->delims = true;
         if ($this->capTracking) {
             // The pairing pass sees other open entries; the decision uses those open when the scan read it.
-            $capDepth = $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes;
+            $capDepth = $this->openEntries();
             if (!$this->trackCapDelimiter($token[1], $token[2], $token[3], $token[4], $token[5])) {
                 $token[self::CAP_DEPTH] = $capDepth;
             }
@@ -105,20 +105,6 @@ trait ScannerDelimiters
                 $this->capText = false;
 
                 return $token[3];
-            }
-        }
-        if ($token[1] === self::OPENER) {
-            $this->openBraces[] = [$token[4], $token[2]];
-        } elseif ($token[1] === self::CLOSER) {
-            for ($i = count($this->openBraces) - 1; $i >= 0; $i--) {
-                if ($this->openBraces[$i][0] === $token[4]) {
-                    // Pops, not a slice: a copy of the stack at each closer made deep nesting quadratic.
-                    for ($drop = count($this->openBraces) - $i; $drop > 0; $drop--) {
-                        array_pop($this->openBraces);
-                    }
-
-                    break;
-                }
             }
         }
 
@@ -185,11 +171,13 @@ trait ScannerDelimiters
      */
     private function openCapDelimiter(string $kind, int $end): bool
     {
-        if ($this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes >= Tables::INLINE_DEPTH) {
+        if ($this->atDepthCap()) {
+            $this->reading?->refuseDelimiter();
+
             return false;
         }
         $this->capDelims[] = [$kind, $this->capPoison['*'], $this->capPoison['/'], $end];
-        $this->passOwn?->drop();
+        $this->reading?->delimiter(count($this->capDelims));
 
         return true;
     }

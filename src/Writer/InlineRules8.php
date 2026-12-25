@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Generated\Tables;
@@ -15,6 +14,7 @@ use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Inline\QuoteRule;
 
 /**
  * @internal
@@ -52,34 +52,9 @@ trait InlineRules8
         if ($collapsed && $key !== null) {
             $spelled = $this->collapsedAlt($spelled, $alt, $key);
         }
-        $spelled = $c->inCell ? self::cellPipes($spelled) : $this->protectAltLines($spelled);
+        $spelled = (new AltLines())->escaped($spelled, $c->inCell);
 
         return '![' . $spelled . ']' . $this->target($node, $this->read->str($node, 'src'), $c, $path);
-    }
-
-    /**
-     * C2-W-097: only interior lines stand alone between the image brackets.
-     * A table cell joins lines and escapes its own pipes instead.
-     */
-    private function protectAltLines(string $alt): string
-    {
-        if (!str_contains($alt, "\n")) {
-            return $alt;
-        }
-        $lines = explode("\n", $alt);
-        $last = count($lines) - 1;
-        for ($i = 1; $i < $last; $i++) {
-            $line = $lines[$i];
-            $end = strlen($line);
-            if (
-                LineShapes::isThematic($line, 0, $end)
-                || (str_starts_with($line, Shape::PIPE) && TableBuilder::split($line, 0, $end) !== null)
-            ) {
-                $lines[$i] = '\\' . $line;
-            }
-        }
-
-        return implode("\n", $lines);
     }
 
     /**
@@ -103,23 +78,6 @@ trait InlineRules8
         }
 
         return $spelled;
-    }
-
-    /**
-     * C2-W-098, C2-B-224: in a cell every pipe of spelled alt text takes a backslash; the cell reads `\|` as a pipe
-     * before the alt source, so the spelling reads back. A pipe behind an escaped backslash is bare and takes one too.
-     *
-     * @param string $text
-     *
-     * @return string
-     */
-    private static function cellPipes(string $text): string
-    {
-        return (string)preg_replace_callback(
-            '/(\\\\*)' . Shape::PIPE_PATTERN . '/',
-            static fn (array $m): string => $m[1] . (strlen($m[1]) % 2 === 0 ? Atom::ESCAPE . Shape::PIPE : Shape::PIPE),
-            $text,
-        );
     }
 
     /**
@@ -408,10 +366,6 @@ trait InlineRules8
         $value = $this->cellValue($node, $path, $c, $this->read->value($node), true);
         $spelling = $prefix . $this->w->text->codeSpan($value);
         if ($c->inLineBlock && !$c->inCell && str_contains($value, "\n")) {
-            if ($node->type() === NodeType::Code || $node->type() === NodeType::Math) {
-                $c->hasStanzaSpanBreak = true;
-            }
-
             return $spelling;
         }
         $break = strpos($spelling, "\n");
@@ -741,7 +695,7 @@ trait InlineRules8
      */
     private function quoteKind(string $source, int $before): string
     {
-        $opens = Chars::isSpace($before) || isset(Atom::QUOTE_AFTER[$before]);
+        $opens = QuoteRule::opens($before, $this->quoteNext);
         $next = $this->visibleNext;
 
         return match (true) {

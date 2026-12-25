@@ -185,16 +185,27 @@ final class Markers
         $m->content = $content;
         $m->box = $k + $n;
         // C2-B-046: the box stands directly after the required spaces, two behind `A.` (C2-B-040).
-        $b = $k + $spaces;
-        if ($b + 4 < $le && $s[$b] === '[' && $s[$b + 2] === ']' && $s[$b + 3] === ' ' && isset(Tables::TASK_MARKS[$s[$b + 1]])) {
-            $after = $b + 4 + strspn($s, " \t", $b + 4, $le - $b - 4);
-            if ($after < $le) {
-                $m->task = Tables::TASK_MARKS[$s[$b + 1]];
-                $m->content = $after;
-            }
+        $m->taskAt = $k + $spaces;
+        $m->task = self::taskAt($s, $m->taskAt, $le);
+        if ($m->task !== null) {
+            $after = $m->taskAt + 4;
+            $m->content = $after + strspn($s, " \t", $after, $le - $after);
         }
 
         return $m;
+    }
+
+    /**
+     * C2-B-046: a box needs its own space and nonblank content.
+     */
+    public static function taskAt(string $s, int $b, int $le): ?string
+    {
+        if ($b + 4 >= $le || $s[$b] !== '[' || $s[$b + 2] !== ']' || $s[$b + 3] !== ' ') {
+            return null;
+        }
+        $after = $b + 4;
+
+        return $after + strspn($s, " \t", $after, $le - $after) < $le ? Tables::TASK_MARKS[$s[$b + 1]] ?? null : null;
     }
 
     /**

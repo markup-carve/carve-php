@@ -6,14 +6,16 @@ namespace MarkupCarve\Carve\Html;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\NodeRenderer;
+use MarkupCarve\Carve\Html\Typed\Diff\DiffStepKind;
+use MarkupCarve\Carve\Html\Typed\Diff\LinkNoteMarks;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
-use MarkupCarve\Carve\Snippet\Expander;
 use UnexpectedValueException;
 
 /**
@@ -29,6 +31,7 @@ use UnexpectedValueException;
 final class DiffRenderer
 {
     use DiffRendererBlocks;
+    use DiffRendererInlines;
 
     private DiffMarkup $markup;
 
@@ -68,6 +71,11 @@ final class DiffRenderer
     private DiffFragmentTargets $nextTargets;
 
     /**
+     * @var \MarkupCarve\Carve\Html\Typed\Diff\LinkNoteMarks|null Set while the text of a changed link renders.
+     */
+    private ?LinkNoteMarks $linkNotes = null;
+
+    /**
      * Hold both render views and the options for this diff call.
      *
      * @phpstan-param DiffNode $next
@@ -100,18 +108,22 @@ final class DiffRenderer
      * @param \MarkupCarve\Carve\Node $before
      * @param \MarkupCarve\Carve\Node $after
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\EngineOptions|null $opts The same options, as the engine reads them.
      */
-    public static function render(Node $before, Node $after, array $options): string
+    public static function render(Node $before, Node $after, array $options, ?EngineOptions $opts = null): string
     {
-        $old = self::readView($before, $options, $oldView);
-        $next = self::readView($after, $options, $nextView);
+        $opts ??= EngineOptions::from($options, ['parse', 'resolve', 'render']);
+        $oldView = Engine::diffView($before, clone $opts)->doc;
+        $nextRender = Engine::diffView($after, clone $opts);
+        $nextView = $nextRender->doc;
+        $old = self::readView($oldView);
+        $next = self::readView($nextView);
         if (($options['profile'] ?? RenderProfile::Full->value) !== RenderProfile::Full->value) {
-            $opts = EngineOptions::from($options, ['parse', 'resolve', 'render']);
             $old = (new DiffProfileView($opts))->of($oldView);
             $next = (new DiffProfileView($opts))->of($nextView);
         }
         if (self::equal($old, $next)) {
-            return Engine::render($after, $options);
+            return $nextRender->html(clone $opts);
         }
         $diff = new self($old, $next, $options, $oldView, $nextView);
         $html = $diff->documentSteps($old['children'] ?? [], $next['children'] ?? []);
@@ -120,38 +132,18 @@ final class DiffRenderer
             $html .= ($html === '' ? '' : "\n") . $notes;
         }
 
-        return $diff->reconcile($html, Engine::render($after, $options));
+        return $diff->reconcile($html, $nextRender->html(clone $opts));
     }
 
     /**
      * Read the resolved view and validate the recursive slots consumed by the diff.
      *
-     * @param-out \MarkupCarve\Carve\Node $view
-     *
      * @phpstan-return DiffNode
-     *
-     * @param \MarkupCarve\Carve\Node $source
-     * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Node|null $view Set to the view itself, without its origins.
      *
      * @return array<mixed>
      */
-    private static function readView(Node $source, array $options, ?Node &$view = null): array
+    private static function readView(Node $view): array
     {
-        $view = Engine::renderView($source, $options);
-        // The render view's `origin` is not an interchange field, and HTML never reads it.
-        $pending = [$view];
-        while ($pending !== []) {
-            $node = array_pop($pending);
-            unset($node->f['origin']);
-            Expander::eachList($node, static function (iterable $nodes) use (&$pending): void {
-                foreach ($nodes as $child) {
-                    if ($child instanceof Node) {
-                        $pending[] = $child;
-                    }
-                }
-            });
-        }
         $value = json_decode(Engine::encodeTree($view), true, 512, JSON_THROW_ON_ERROR);
         self::validateNode($value);
 
@@ -439,14 +431,7 @@ final class DiffRenderer
      */
     private function inlineFragment(array $node, bool $deleted = false, bool $oldLive = false): string
     {
-        if ($node['type'] === 'soft_break') {
-            return "\n";
-        }
-        if ($node['type'] === 'text' && ($this->options['profile'] ?? RenderProfile::Full->value) === RenderProfile::Full->value) {
-            return Escape::text($node['value'] ?? '');
-        }
-
-        return $this->markup->inside($this->fragment(['type' => 'paragraph', 'children' => [$node]], $deleted, $oldLive));
+        return $this->inlineHtml($node, $deleted, $oldLive)->html;
     }
 
     /**
@@ -514,12 +499,19 @@ final class DiffRenderer
         if ($a['type'] === 'text') {
             return $this->textDiff($a['value'] ?? '', $b['value'] ?? '');
         }
-        if (isset($a['children'], $b['children'])) {
-            return $this->markup->withInside($this->inlineFragment($b), $this->inlineSteps($a['children'], $b['children']));
+        // Its body stands in the endnotes; its place writes a note mark alone.
+        if ($a['type'] === NodeType::InlineFootnote->value && $b['type'] === $a['type']) {
+            return $this->sameInline($a, $b);
+        }
+        $slots = ['children' => true];
+        if (!isset($a['children'], $b['children']) || !self::equal(array_diff_key($a, $slots), array_diff_key($b, $slots))) {
+            return $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
+        }
+        if ($b['type'] === NodeType::Link->value) {
+            return $this->pairedLink($a, $b);
         }
 
-        return $this->markup->mark('old', $this->inlineFragment($a, true))
-            . $this->markup->mark('new', $this->inlineFragment($b));
+        return $this->markup->withInside($this->inlineFragment($b), $this->inlineSteps($a['children'], $b['children']));
     }
 
     /**
@@ -534,16 +526,13 @@ final class DiffRenderer
         foreach (self::align($a, $b) as $step) {
             $kind = $step['kind'];
             if ($kind === 'old' && isset($step['old'])) {
-                $out .= $this->markup->mark('old', $this->inlineFragment($step['old'], true));
+                $out .= $this->markedInline(DiffStepKind::Old, $step['old']);
             } elseif ($kind === 'new' && isset($step['next'])) {
-                $out .= $this->markup->mark('new', $this->inlineFragment($step['next']));
+                $out .= $this->markedInline(DiffStepKind::New, $step['next']);
             } elseif ($kind === 'pair' && isset($step['old'], $step['next'])) {
                 $out .= $this->pairedInline($step['old'], $step['next']);
             } elseif (isset($step['old'], $step['next'])) {
-                $after = $this->inlineFragment($step['next']);
-                $live = $this->inlineFragment($step['old'], false, true);
-                $out .= $this->markup->inert($live) === $this->markup->inert($after) ? $after
-                    : $this->markup->mark('old', $this->inlineFragment($step['old'], true)) . $this->markup->mark('new', $after);
+                $out .= $this->sameInline($step['old'], $step['next']);
             }
         }
 
@@ -638,25 +627,25 @@ final class DiffRenderer
 
     private function diffNotes(): string
     {
-        $before = $this->noteSection($this->old);
-        $after = $this->noteSection($this->next);
+        $before = $this->noteSection(true);
+        $after = $this->noteSection(false);
 
-        return $before === $after ? $after : $this->markup->replaced($this->markup->inert($this->noteSection($this->old, true)), $after);
+        return $before === $after ? $after : $this->markup->replaced($this->markup->inert($this->noteSection(true, true)), $after);
     }
 
     /**
      * noteSection diff rendering step.
-     *
-     * @phpstan-param DiffNode $doc
-     *
-     * @param array<mixed> $doc
-     * @param bool $deleted
      */
-    private function noteSection(array $doc, bool $deleted = false): string
+    private function noteSection(bool $old, bool $deleted = false): string
     {
+        $doc = $old ? $this->old : $this->next;
         $wire = ($this->options['profile'] ?? RenderProfile::Full->value) === RenderProfile::Full->value
             ? $doc : DiffTaskLabels::strip($doc);
-        $html = Engine::render($wire, $deleted ? $this->oldOptions() : $this->options);
+        $html = Engine::render(
+            $wire,
+            $deleted ? $this->oldOptions() : $this->options,
+            fragment: $old ? $this->oldTargets : $this->nextTargets,
+        );
         $start = strrpos($html, '<section role="doc-endnotes"');
         if ($start === false) {
             return '';
@@ -675,20 +664,20 @@ final class DiffRenderer
 
     private function reconcile(string $html, string $canonical): string
     {
-        $expected = self::identityValues($canonical);
-        $actual = self::identityValues($html);
+        $actual = $this->identityValues($html);
+        $values = [];
+        foreach ($this->identityValues($canonical) as $name => $expected) {
+            $values[$name] = (new LiveValues($expected))->over($actual[$name]);
+        }
         $seen = array_fill_keys(self::LIVE_NAMES, 0);
 
-        return self::mapLiveTags($html, static function (string $tag) use ($expected, $actual, &$seen): string {
-            return preg_replace_callback(self::LIVE_ATTRIBUTE, static function (array $match) use ($expected, $actual, &$seen): string {
+        return $this->mapLiveTags($html, static function (string $tag) use ($values, &$seen): string {
+            return preg_replace_callback(self::LIVE_ATTRIBUTE, static function (array $match) use ($values, &$seen): string {
                 $name = strtolower($match[2]);
                 $index = $seen[$name]++;
-                if (count($expected[$name]) !== count($actual[$name])) {
-                    return $match[0];
-                }
                 $quote = str_contains($match[0], '="') ? '"' : (str_contains($match[0], "='") ? "'" : '');
 
-                return $match[1] . $match[2] . '=' . $quote . $expected[$name][$index] . $quote;
+                return $match[1] . $match[2] . '=' . $quote . $values[$name][$index] . $quote;
             }, $tag) ?? $tag;
         });
     }
@@ -696,10 +685,10 @@ final class DiffRenderer
     /**
      * @return array<string, list<string>>
      */
-    private static function identityValues(string $html): array
+    private function identityValues(string $html): array
     {
         $values = array_fill_keys(self::LIVE_NAMES, []);
-        self::mapLiveTags($html, static function (string $tag) use (&$values): string {
+        $this->mapLiveTags($html, static function (string $tag) use (&$values): string {
             preg_match_all(self::LIVE_ATTRIBUTE, $tag, $matches, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
             foreach ($matches as $match) {
                 $values[strtolower($match[2])][] = $match[3] ?? $match[4] ?? $match[5] ?? '';
@@ -711,7 +700,7 @@ final class DiffRenderer
         return $values;
     }
 
-    private static function mapLiveTags(string $html, Closure $visit): string
+    private function mapLiveTags(string $html, Closure $visit): string
     {
         $hidden = [];
 

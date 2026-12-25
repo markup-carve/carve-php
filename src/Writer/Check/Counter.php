@@ -53,7 +53,7 @@ final class Counter
         $scanner = new Scanner(new Content($source, $spans), new InlineContext(), 0);
         $tokens = $scanner->scan();
         // These shapes need the scanner's later note or image passes. Keep their tree decision.
-        if ($scanner->noteUnclosed || $scanner->altPercents !== null) {
+        if ($scanner->noteUnclosed || $scanner->altImages?->isUnsettled() === true) {
             return null;
         }
         $items = Delimiters::run($scanner, $tokens, 0);

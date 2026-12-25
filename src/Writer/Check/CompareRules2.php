@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
@@ -57,17 +59,24 @@ trait CompareRules2
      */
     public static function textsBelow(Node $node, bool $written = false): array
     {
+        // One list for the whole subtree: a list per level copies the texts of a deep nest once for each level.
         $texts = [];
-        foreach ($written ? $node->writtenInlines() : $node->children() as $child) {
-            array_push($texts, ...($child->kind === NodeType::Text ? [$child] : self::textsBelow($child, $written)));
+        $pending = [$node];
+        while (($next = array_pop($pending)) !== null) {
+            if ($next->kind === NodeType::Text && $next !== $node) {
+                $texts[] = $next;
+
+                continue;
+            }
+            array_push($pending, ...array_reverse($written ? $next->writtenInlines() : $next->children()));
         }
 
         return $texts;
     }
 
     /**
-     * C2-W-026, C2-W-092: a line inside the content of `e` that has the shape of a block opener may have opened a
-     * block and so ended `e`. The first such line takes the escape of its opener.
+     * C2-W-026, C2-W-092: each line inside the content of `e` that would end `e` takes the escape of its opener. The
+     * parse shows only the first: its block hides the openers behind it (C2-W-088).
      */
     public function escapeContentLine(Node $e): bool
     {
@@ -75,48 +84,32 @@ trait CompareRules2
             return false;
         }
         $nodes = $e->children();
+        $asked = false;
         foreach ($nodes as $at => $node) {
-            if ($node->hasChildren() && $this->escapeContentLine($node)) {
-                return true;
-            }
-            $next = $nodes[$at + 1] ?? null;
-            if (
-                !$node->isBreak() || $next?->kind !== NodeType::Text || !self::hasOpenerShape($nodes, $at + 1)
-                || !$this->opensBlockAlone($nodes, $at + 1)
-            ) {
-                continue;
-            }
-            if ($this->escapeLeadingOpener(self::leadingTexts($nodes, $at + 1))) {
-                return true;
+            $asked = ($node->hasChildren() && $this->escapeContentLine($node)) || $asked;
+            if ($node->isBreak() && $this->endsContent($nodes, $at + 1)) {
+                $asked = $this->escapeLeadingOpener(self::leadingTexts($nodes, $at + 1)) || $asked;
             }
         }
 
-        return false;
+        return $asked;
     }
 
     /**
-     * Whether the line that starts at `nodes[from]`, written alone, opens a block: its parse is no single paragraph.
+     * Whether the line at `nodes[from]` ends the node that holds it: it interrupts a paragraph, or a line comment takes
+     * the closer of the node.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param int $from
      */
-    private function opensBlockAlone(array $nodes, int $from): bool
+    private function endsContent(array $nodes, int $from): bool
     {
-        $end = $from;
-        $nodesCount = count($nodes);
-        while ($end < $nodesCount && !$nodes[$end]->isBreak()) {
-            $end++;
+        $first = $nodes[$from] ?? null;
+        if ($first?->kind !== NodeType::Text || !self::hasOpenerShape($nodes, $from)) {
+            return false;
         }
-        $line = $this->c->w->spell->inlines($this->c->w, array_slice($nodes, $from, $end - $from), $this->c->flags);
-        $known = $this->c->w->shared->lineOpens[$line] ?? null;
-        if ($known !== null) {
-            return $known;
-        }
-        $blocks = self::parseChunk($this->c->w, $line)->children();
-        $opens = count($blocks) !== 1 || $blocks[0]->kind !== NodeType::Paragraph;
-        $this->c->w->shared->lineOpens[$line] = $opens;
 
-        return $opens;
+        return str_starts_with($first->value ?? '', Shape::LINE_COMMENT) || $this->interruptsInContainer($nodes, $from);
     }
 
     /**
@@ -128,12 +121,9 @@ trait CompareRules2
         $plain = $w->plainParse();
         $cacheable = $plain && strlen($source) <= 8192;
         $cache = $w->shared->parseCache;
-        $known = $cacheable && array_key_exists($source, $cache->trees);
-        if ($known) {
-            $cached = $cache->trees[$source];
-            if ($cached !== null) {
-                return $cached;
-            }
+        $known = $cacheable && isset($cache->sources[$source]);
+        if ($known && $cache->sources[$source]) {
+            return $cache->trees[$source] ??= $w->parsedTree($source, true);
         }
         $charge = $w->passMemoState()->noteCharge($source, $cacheable);
         if (!$known) {
@@ -143,25 +133,20 @@ trait CompareRules2
         // A longer source that one of the last rounds wrote again is counted as a parse, but its tree is reused.
         $recent = $plain && !$cacheable && strlen($source) <= 65536 ? $cache->recentTree($source) : null;
         if ($recent !== null) {
-            return $recent;
+            return Node::view($recent, $w->compare->prints());
         }
         $parsed = $w->parsedTree($source, $cacheable);
         if ($cacheable) {
             $cache->remember($source, $parsed, $known);
         } elseif ($plain && strlen($source) <= 65536) {
-            $cache->rememberRecent($source, $parsed);
+            $tree = $parsed->readonly();
+            if ($tree instanceof Document) {
+                $cache->rememberRecent($source, $tree);
+            }
         }
         $w->passMemoState()->keepCharged($charge, $cacheable);
 
         return $parsed;
-    }
-
-    /**
-     * The tree `parseChunk` makes for a short source, uncounted, where a replayed pass stands in for that parse.
-     */
-    public static function sourceTree(WriterState $w, string $source): Node
-    {
-        return $w->parsedTree($source, true);
     }
 
     /**
@@ -275,16 +260,17 @@ trait CompareRules2
 
     private function isCaretPair(Node $node): bool
     {
-        return $this->c->caretPairs[spl_object_id($node)] ??= self::holdsCaretPair($node);
+        return $this->c->caretPairs[spl_object_id($node)] ??= self::holdsCaretPair($this->c->w, $node);
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      */
-    private static function anyCaretPair(array $nodes): bool
+    private static function anyCaretPair(WriterState $w, array $nodes): bool
     {
         foreach ($nodes as $node) {
-            if (self::holdsCaretPair($node)) {
+            if (self::holdsCaretPair($w, $node)) {
                 return true;
             }
         }
@@ -401,10 +387,10 @@ trait CompareRules2
      * Whether `node` or a node below it is link or span text starting with a caret, which a pending `^[` lets form.
      * One inside an inline footnote opens nothing there (C2-I-089), so it does not count.
      */
-    public static function holdsCaretPair(Node $node): bool
+    public static function holdsCaretPair(WriterState $w, Node $node): bool
     {
-        return (self::leadingCaret($node) && (new PendingNotePair($node))->forms())
-            || ($node->kind !== NodeType::InlineFootnote && self::anyCaretPair($node->children()));
+        return (self::leadingCaret($node) && ($w->anyCaret || (new PendingNotePair($w, $node))->forms()))
+            || ($node->kind !== NodeType::InlineFootnote && self::anyCaretPair($w, $node->children()));
     }
 
     /**

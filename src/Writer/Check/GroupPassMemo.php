@@ -6,8 +6,9 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 /**
  * C2-W-088, C2-W-133: a group's Stage B pass reads only the group's blocks, whether it is the first written and the
- * document-wide scope of the write. Without a layout or an authored source, a later group with the same blocks and the
- * same first flag takes the earlier pass's lines, losses and charges instead of running again.
+ * document-wide scope of the write. A later group with the same blocks and the same first flag, and with the same layout
+ * and authored source where the write has them, takes the earlier pass's lines, losses and charges instead of running
+ * again.
  *
  * Only small groups far below the parse limit are kept: the passes size their batches by the limit left, so a pass
  * whose work comes near it may run otherwise in another place.
@@ -22,21 +23,22 @@ final class GroupPassMemo
     private const MAX_GROUP_BYTES = 1024;
 
     /**
-     * @var int The headroom below the limit both the kept pass and its replay must leave.
-     */
-    private const HEADROOM = 2_000_000;
-
-    /**
-     * @var array<string, \MarkupCarve\Carve\Writer\Check\GroupPassRecord>
+     * The kept passes by the outline their losses hold for: equal prints can have their text split in other places.
+     *
+     * @var array<string, array<string, \MarkupCarve\Carve\Writer\Check\GroupPassRecord>>
      */
     private array $records = [];
 
     /**
      * @param bool $enabled
      * @param bool $readsSources Whether the tree may hold core readings (`CoreSources`).
+     * @param \MarkupCarve\Carve\Writer\Check\RoundGroupPasses|null $round The passes a lint round of this write takes.
      */
-    public function __construct(private readonly bool $enabled, private readonly bool $readsSources)
-    {
+    public function __construct(
+        private readonly bool $enabled,
+        private readonly bool $readsSources,
+        public readonly ?RoundGroupPasses $round = null,
+    ) {
     }
 
     /**
@@ -46,13 +48,14 @@ final class GroupPassMemo
      * @param bool $first Whether the group is written first.
      * @param int $index The index of the group's first block.
      * @param int $bytes The length of the group's bare form.
+     * @param string|null $source The `GroupSource::print()` of the group, null where it has none to compare.
      */
-    public function key(array $group, bool $first, int $index, int $bytes): ?string
+    public function key(array $group, bool $first, int $index, int $bytes, ?string $source): ?string
     {
-        if (!$this->enabled || $bytes > self::MAX_GROUP_BYTES) {
+        if ($source === null || !$this->takes($bytes)) {
             return null;
         }
-        $key = ($first ? 'f' : 'n') . ($index === 0 ? '0' : '1');
+        $key = ($first ? 'f' : 'n') . ($index === 0 ? '0' : '1') . $source;
         foreach ($group as $node) {
             $key .= "\0" . $node->print() . ($this->readsSources ? $this->suppliedKinds($node) : '');
         }
@@ -77,23 +80,30 @@ final class GroupPassMemo
     }
 
     /**
-     * Gives `w` the result of the kept pass of `key`; false where none is kept or its charges would leave too little.
+     * Whether the pass of a group whose bare form has `$bytes` bytes may be kept.
+     */
+    public function takes(int $bytes): bool
+    {
+        return $this->enabled && $bytes <= self::MAX_GROUP_BYTES;
+    }
+
+    /**
+     * Gives `w` the result of the kept pass of `key` and returns it; null where none is kept or its charges would leave
+     * too little.
      *
      * @param string|null $key
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    public function replay(?string $key, WriterState $w, array $group): bool
+    public function replay(?string $key, WriterState $w, array $group): ?GroupPassRecord
     {
-        $record = $key === null ? null : $this->records[$key] ?? null;
-        if ($record === null || !$this->roomy($w->shared->chars + $record->chars, $w->shared->rewritten + $record->rewritten, $w)) {
-            return false;
+        $records = $this->records[$key ?? ''] ?? [];
+        $shape = $records === [] || isset($records['']) ? null : new GroupShape($group);
+        $record = $records[$shape->outline ?? ''] ?? null;
+        if ($record === null || !$w->shared->roomy($record->chars, $record->rewritten)) {
+            return null;
         }
-        if ($record->losses !== []) {
-            $shape = new GroupShape($group);
-            if ($shape->outline !== $record->outline) {
-                return false;
-            }
+        if ($shape !== null) {
             foreach ($record->losses as [$place, $field]) {
                 $w->lose($shape->node($place), $field);
             }
@@ -102,8 +112,9 @@ final class GroupPassMemo
         $w->blankFirst = $record->blankFirst;
         $w->shared->chars += $record->chars;
         $w->shared->rewritten += $record->rewritten;
+        $w->lintChecked = $record->lintChecked;
 
-        return true;
+        return $record;
     }
 
     /**
@@ -115,12 +126,13 @@ final class GroupPassMemo
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param int $chars
      * @param int $rewritten
+     * @param list<string>|null $authored
      */
-    public function record(?string $key, WriterState $w, array $group, int $chars, int $rewritten): void
+    public function record(?string $key, WriterState $w, array $group, int $chars, int $rewritten, ?array $authored): void
     {
         if (
             $key === null || count($w->lost) !== count($w->lossLog) || $w->refused() || $w->exhausted()
-            || !$this->roomy($w->shared->chars, $w->shared->rewritten, $w)
+            || !$w->shared->roomy()
         ) {
             return;
         }
@@ -129,18 +141,14 @@ final class GroupPassMemo
         if ($losses === null) {
             return;
         }
-        $this->records[$key] = new GroupPassRecord(
+        $this->records[$key][$shape->outline ?? ''] = new GroupPassRecord(
             $w->lines,
             $w->blankFirst,
             $losses,
-            $shape->outline ?? '',
             $w->shared->chars - $chars,
             $w->shared->rewritten - $rewritten,
+            $w->lintChecked,
+            $authored,
         );
-    }
-
-    private function roomy(int $chars, int $rewritten, WriterState $w): bool
-    {
-        return max($chars, $rewritten) + self::HEADROOM <= $w->shared->limit;
     }
 }

@@ -376,6 +376,11 @@ final class PlanModel
 
             return true;
         }
+        if ($type === NodeType::HardBreak && ($flags & 1) !== 0) {
+            $this->leaf->undecide('continuation row');
+
+            return true;
+        }
         if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
             $this->leaf->pushString($part, PlanLeaf::ATOM, $path, $type);
 

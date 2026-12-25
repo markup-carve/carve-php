@@ -61,6 +61,6 @@ final class BudgetTableParser implements BlockContinueParserWithInlinesInterface
 
     public function parseInlines(InlineParserEngineInterface $inlineParser): void
     {
-        $this->table->parseInlines($inlineParser);
+        $this->table->parseInlines(new TrailingFormFeeds(true, $inlineParser));
     }
 }

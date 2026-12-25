@@ -278,7 +278,7 @@ final class InlineRenderer
         }
         $key = $node->f['key'] ?? null;
         $href = $node->f['href'] ?? null;
-        if (!is_string($href) || (is_string($key) && !isset($this->state->linkDefs[$key]) && !$profile->allowsBlockType('heading'))) {
+        if (!is_string($href) || (is_string($key) && $this->definition($node) === null && !$profile->allowsBlockType('heading'))) {
             return false;
         }
 
@@ -721,7 +721,7 @@ final class InlineRenderer
         $href = $node->f['href'] ?? null;
         // C2-H-177: a reference to a degraded heading writes as unresolved, without changing resolution.
         if (
-            is_string($key) && $this->profile !== null && !isset($this->state->linkDefs[$key])
+            is_string($key) && $this->profile !== null && $this->definition($node) === null
             && !$this->profile->allowsBlockType('heading')
         ) {
             return $this->unresolved($node, $attrs, $lang, $depth);
@@ -729,7 +729,7 @@ final class InlineRenderer
         if ($this->linkDepth > 0) {
             return $this->inlines($node->children ?? [], $depth + 1, true);
         }
-        $def = is_string($key) ? $this->state->linkDefs[$key] ?? null : null;
+        $def = $this->definition($node);
         $lang = self::definitionLanguage($lang, $def, $attrs);
         if ($this->o->profile === RenderProfile::Comment && !UrlPolicy::passes(PlainText::str($href), $this->o)) {
             $this->destination(PlainText::str($href));
@@ -850,6 +850,16 @@ final class InlineRenderer
         }
 
         return $out;
+    }
+
+    /**
+     * The definition that a reference resolves to: the first file that defines the key decides (C2-N-054).
+     */
+    private function definition(Node $node): ?Node
+    {
+        $key = $node->f['key'] ?? null;
+
+        return $node->linkDefinition ?? (is_string($key) ? $this->state->linkDefs[$key] ?? null : null);
     }
 
     private static function definitionText(Node $def): string
@@ -1036,7 +1046,7 @@ final class InlineRenderer
         if (is_string($key) && !is_string($src)) {
             return $this->unresolved($node, $attrs, $lang, 0);
         }
-        $def = is_string($key) ? $this->state->linkDefs[$key] ?? null : null;
+        $def = $this->definition($node);
         $lang = self::definitionLanguage($lang, $def, $attrs);
         $merged = self::mergeDefinition($attrs, $def);
         $tooltip = $def === null ? $node->f['tooltip'] ?? null : $def->f['tooltip'] ?? null;
@@ -1283,14 +1293,11 @@ final class InlineRenderer
                 $this->log->loss('extension-fallback-rendered', 'warning', ['name' => $name]);
             }
             $fallback = $node->f['fallback'] ?? null;
-            $wrapped = $attrs !== null && !$attrs->isEmpty() || $lang !== null || isset($node->f['dir']);
+            $dir = AttrWriter::dirOf($node);
+            $wrapped = $this->aw->hasWrapper($attrs, $lang, $dir);
             $content = $this->inlines(PlainText::nodes(is_array($fallback) ? $fallback : $node->children), $depth + 1, true, $wrapped);
-            if (!$wrapped) {
-                return $content;
-            }
 
-            return '<span' . $this->aw->build([], null, $attrs, $lang, dir: AttrWriter::dirOf($node)) . '>'
-                . $content . '</span>';
+            return $wrapped ? '<span' . $this->aw->build([], null, $attrs, $lang, dir: $dir) . '>' . $content . '</span>' : $content;
         }
 
         return '<span' . $this->aw->build([], null, $attrs, $lang, ['ext-' . $name], dir: AttrWriter::dirOf($node)) . '>'

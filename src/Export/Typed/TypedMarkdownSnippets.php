@@ -100,13 +100,7 @@ final class TypedMarkdownSnippets
 
     private int $depth;
 
-    private int $limit;
-
-    private int $left;
-
-    private int $budget;
-
-    private int $total = 0;
+    private TypedSnippetBudget $budget;
 
     private TypedMarkdownCopy $copier;
 
@@ -159,9 +153,7 @@ final class TypedMarkdownSnippets
     {
         $limits = Expander::$testLimits ?? [];
         $this->depth = $limits['snippetDepth'] ?? Expander::DEPTH;
-        $this->limit = $limits['snippetNodes'] ?? Expander::NODES;
-        $this->budget = Expander::budgetFor($doc->srcByteLength ?? 0);
-        $this->left = $this->budget;
+        $this->budget = new TypedSnippetBudget($limits['snippetNodes'] ?? Expander::NODES, Expander::budgetFor($doc->srcByteLength ?? 0));
         $this->captions = new TypedCaptionUses();
         $this->standIns = new TypedStandIns();
         $this->copyFiles = new TypedCopyFiles($doc);
@@ -196,7 +188,7 @@ final class TypedMarkdownSnippets
      */
     public function withinHalfBudgets(): bool
     {
-        return $this->total * 2 <= $this->limit && $this->left * 2 >= $this->budget;
+        return $this->budget->isHalfLeft();
     }
 
     /**
@@ -408,12 +400,15 @@ final class TypedMarkdownSnippets
             return new Span($node->name === 'index' ? [] : $this->inlines($node->children));
         }
         $children = $this->inlines($node->children);
-        $fallback = $node->fallback === null ? null : $this->inlines($node->fallback);
-        $node = $children === $node->children ? $node : $node->withChildren($children);
-        $node = $fallback === $node->fallback ? $node : $node->withFallback($fallback);
         $slots = $this->slots($node->slots);
+        $fallback = $node->fallback;
+        if ($fallback !== null) {
+            $fallback = $this->copier->inFallback(fn () => $this->inlines($fallback));
+        }
+        $node = $children === $node->children ? $node : $node->withChildren($children);
+        $node = $slots === $node->slots ? $node : $node->withSlots($slots);
 
-        return $slots === $node->slots ? $node : $node->withSlots($slots);
+        return $fallback === $node->fallback ? $node : $node->withFallback($fallback);
     }
 
     private function titled(Div|Admonition|Directive $node): Div|Admonition|Directive
@@ -448,12 +443,12 @@ final class TypedMarkdownSnippets
             return $this->claimedFence($node) ?? new Div($this->blocks($node->fallback !== [] ? $node->fallback : $node->children));
         }
         $children = $this->blocks($node->children);
-        $fallback = $this->blocks($node->fallback);
-        $node = $children === $node->children ? $node : $node->withChildren($children);
-        $node = $fallback === $node->fallback ? $node : $node->withFallback($fallback);
         $slots = $this->slots($node->slots);
+        $fallback = $this->copier->inFallback(fn () => $this->blocks($node->fallback));
+        $node = $children === $node->children ? $node : $node->withChildren($children);
+        $node = $slots === $node->slots ? $node : $node->withSlots($slots);
 
-        return $slots === $node->slots ? $node : $node->withSlots($slots);
+        return $fallback === $node->fallback ? $node : $node->withFallback($fallback);
     }
 
     /**
@@ -682,8 +677,6 @@ final class TypedMarkdownSnippets
     /**
      * The expanded copy of the definition a use names and the attributes of its wrapper, or null for a use that is
      * unresolved, closes a cycle, passes the depth limit or does not fit the budgets (C2-N-093, C2-N-094).
-     *
-     * @return \MarkupCarve\Carve\Export\Typed\TypedSnippetCopy|null
      */
     private function copy(SnippetUse $use): ?TypedSnippetCopy
     {
@@ -694,20 +687,14 @@ final class TypedMarkdownSnippets
 
             return null;
         }
-        $this->copier->reset();
-        $this->copier->scope($this->scopes[$use->name] ?? []);
-        $copy = [];
-        foreach ($definition->children as $child) {
-            $copy[] = $this->copier->inline($child);
-        }
         $attrs = $definition->attrs === null ? null : new Attributes(null, $definition->attrs->classes, $definition->attrs->keyValues);
         $inline = $use->mode !== SnippetMode::Block;
-        $carrier = $inline && $attrs === null && $this->roundtrip && !(count($copy) === 1 && $this->rendersAsOne($copy[0]));
+        $carrier = $inline && $attrs === null && $this->roundtrip
+            && !(count($definition->children) === 1 && $this->rendersAsOne($definition->children[0]));
         $wraps = !$inline || $attrs !== null || $carrier;
-        $count = $this->copier->count + ($wraps ? 1 : 0);
-        $wrapper = $inline ? 'span' : 'paragraph';
-        $bytes = $this->copier->bytes + ($wraps ? strlen($wrapper) + $this->copier->attrsBytes($attrs) : 0);
-        if (!$this->admits($count, $bytes)) {
+        $bytes = $wraps ? strlen($inline ? 'span' : 'paragraph') + $this->copier->attrsBytes($attrs) : 0;
+        $copy = $this->admittedCopy($definition, $wraps ? 1 : 0, $bytes);
+        if ($copy === null) {
             $this->refused++;
             $this->refusal = 'snippet-budget';
 
@@ -728,6 +715,26 @@ final class TypedMarkdownSnippets
         }
 
         return new TypedSnippetCopy($children, $attrs, $origin, $carrier, $n);
+    }
+
+    /**
+     * The copy of a definition, charged with the nodes and bytes of its wrapper, or null where it does not fit.
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    private function admittedCopy(SnippetDefinition $definition, int $nodes, int $bytes): ?array
+    {
+        // A claim costs less in a slot than as the core content of a fallback.
+        $key = ($this->copier->isInFallback() ? 'fallback ' : '') . $definition->name;
+        if ($this->budget->refuses($key, $nodes, $bytes)) {
+            return null;
+        }
+        $this->copier->reset();
+        $this->copier->scope($this->scopes[$definition->name] ?? []);
+        $copy = $this->copier->inlines($definition->children);
+        $this->budget->costs[$key] = [$this->copier->count, $this->copier->bytes];
+
+        return $this->budget->admits($this->copier->count + $nodes, $this->copier->bytes + $bytes) ? $copy : null;
     }
 
     /**
@@ -773,24 +780,6 @@ final class TypedMarkdownSnippets
                 return false;
             }
         }
-
-        return true;
-    }
-
-    /**
-     * Expander::admits(): the node limit, then the derived-text budget of the render (C2-N-094, C2-H-201).
-     */
-    private function admits(int $count, int $bytes): bool
-    {
-        if ($this->total + $count > $this->limit) {
-            return false;
-        }
-        $cost = Expander::NODE_COST * $count + $bytes;
-        if ($cost > $this->left) {
-            return false;
-        }
-        $this->total += $count;
-        $this->left -= $cost;
 
         return true;
     }

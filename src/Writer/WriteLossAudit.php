@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Lint\EntryOrder as SourceOrder;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -82,21 +83,23 @@ trait WriteLossAudit
      *
      * @param array<mixed> $blocks
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
      * @return string
      */
-    public function writeBlocks(array $blocks, array $options = []): string
+    public function writeBlocks(array $blocks, array $options = [], ?Layout $layout = null): string
     {
-        return $this->writeBlocksWithDiagnostics($blocks, $options)->source;
+        return $this->writeBlocksWithDiagnostics($blocks, $options, $layout)->source;
     }
 
     /**
      * @param array<mixed> $blocks
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
-    public function writeBlocksWithDiagnostics(array $blocks, array $options = []): WriteResult
+    public function writeBlocksWithDiagnostics(array $blocks, array $options = [], ?Layout $layout = null): WriteResult
     {
         $document = [
             'type' => NodeType::Document,
@@ -104,7 +107,7 @@ trait WriteLossAudit
             'children' => (new Kinds())->blocks(array_values($blocks)),
         ];
 
-        $result = $this->writeWithDiagnostics($document, null, $options);
+        $result = $this->writeWithDiagnostics($document, $layout, $options);
 
         return $blocks === [] ? new WriteResult('', $result->diagnostics) : $result;
     }
@@ -184,7 +187,8 @@ trait WriteLossAudit
         $parsed = $this->compare->readWithLayout($source, $options, false);
         HeapPages::release();
         // C2-W-103: formatting keeps parse findings even when the canonical source closes an open construct.
-        $parseDiagnostics = array_values(array_filter(
+        // They stand in the order of C2-W-164, before the losses of the writer.
+        $parseDiagnostics = (new SourceOrder())->sort(array_filter(
             $parsed->diagnostics,
             fn (Diagnostic $entry): bool => $entry->code->value !== 'include-no-resolver',
         ));
@@ -198,7 +202,6 @@ trait WriteLossAudit
             }
             $tree = $shared->document($tree);
         }
-        $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
         $writeLayout = $layout ?? $parsed->layout;
         $tickPaths = str_contains($source, '\\`') ? $this->wrappedHeadingLinkTickPaths($tree) : [];
         // The read-back parser may need the same memory as the initial parse.

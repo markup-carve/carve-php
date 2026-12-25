@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use LogicException;
 use MarkupCarve\Carve\Writer\CellPairFragments;
 use MarkupCarve\Carve\Writer\CompareSession;
+use MarkupCarve\Carve\Writer\DivNames;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 
@@ -64,6 +65,17 @@ final class WriterState
      * @var array<string, mixed> The parse options (extensions).
      */
     public array $options = [];
+
+    private ?DivNames $divNames = null;
+
+    public function divNames(): DivNames
+    {
+        $extensions = $this->options['extensions'] ?? null;
+
+        return $this->divNames ??= new DivNames(
+            is_array($extensions) ? array_filter($extensions, static fn ($item): bool => is_object($item) || is_string($item)) : [],
+        );
+    }
 
     /**
      * @var array<int, list<int>> The escapes placed so far, ascending offsets by text node id.
@@ -135,10 +147,20 @@ final class WriterState
      */
     public array $group = [];
 
+    /**
+     * What `BareBreaks` found in a group.
+     *
+     * @var array{list<\MarkupCarve\Carve\Writer\Check\Node>, array<int, true>}|null
+     */
+    public ?array $bareBreaks = null;
+
     // C2-W-125 case five: the group holds link text, and its bare brackets took their backslash.
     public bool $sawLink = false;
 
     public bool $linkFallback = false;
+
+    // The lines of the last pass still hold the backslashes that `pruneGroupEscapes` tests.
+    public bool $pruneDue = false;
 
     /**
      * Links whose leading caret stays bare behind a text note closer (C2-W-125 case eight).
@@ -242,6 +264,11 @@ final class WriterState
      * C2-I-089: whether a failed fallback goes on beside a bare `^[`, after every other form lost a node.
      */
     public bool $noteRounds = false;
+
+    /**
+     * C2-W-125 case eight: whether every link or span text that starts with a caret counts as one that a note lets form.
+     */
+    public bool $anyCaret = false;
 
     /**
      * C2-W-088 Stage B (carve#6579): the group takes the bare, verify and fallback procedure.

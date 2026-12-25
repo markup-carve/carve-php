@@ -85,44 +85,15 @@ trait HubImporterBodies
     }
 
     /**
-     * carve-js#5935: math glued to a code span has no spelling, so the import keeps 0.1's braced comment between them.
-     *
-     * @param array<mixed> $nodes
-     *
-     * @return array<mixed>
-     */
-    private static function separateMathFromCode(array $nodes): array
-    {
-        $result = [];
-        $previous = null;
-        foreach ($nodes as $node) {
-            if (is_array($node) && is_array($node['children'] ?? null)) {
-                $node['children'] = self::separateMathFromCode($node['children']);
-            }
-            if (is_array($node) && ($node['type'] ?? null) === 'code' && ($previous['type'] ?? null) === 'math') {
-                $result[] = ['type' => 'comment', 'form' => 'braced', 'value' => ''];
-            }
-            $result[] = $node;
-            $previous = is_array($node) ? $node : null;
-        }
-
-        return $result;
-    }
-
-    /**
      * @param array<mixed> $children
      * @param \MarkupCarve\Carve\Option\ImportFormat $format
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
-     * @param bool $math
      *
      * @return array<mixed>
      */
-    private static function fillBodies(array $children, ImportFormat $format, Sink $sink, bool $math): array
+    private static function fillBodies(array $children, ImportFormat $format, Sink $sink): array
     {
         $children = self::commentEmptyBodies($children, $format === ImportFormat::Djot ? self::DJOT_EMPTY_BODIES : self::EMPTY_BODIES);
-        if ($math) {
-            $children = self::separateMathFromCode($children);
-        }
 
         return $sink->djotSpaceMarker === null ? $children : DjotCommentSpaces::restore($children, $sink->djotSpaceMarker);
     }

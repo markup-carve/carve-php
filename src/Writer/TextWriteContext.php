@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutEncoding;
+use WeakMap;
 
 /**
  * Per-call text escape records and read-back caches.
@@ -88,6 +89,13 @@ final class TextWriteContext extends Text
 
     public readonly TrimmedTrees $trimmedTrees;
 
+    public readonly CollapsedReads $collapsedReads;
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, false> The memo of `CodeAcrossCloser`.
+     */
+    public readonly WeakMap $tickNodes;
+
     /**
      * Position-free keys of the nodes the write memos read.
      */
@@ -101,6 +109,8 @@ final class TextWriteContext extends Text
     private array $imageSpellings = [];
 
     private int $imageSpellingBytes = 0;
+
+    private bool $otherAltForm = false;
 
     /**
      * @var array<string, string>
@@ -156,6 +166,19 @@ final class TextWriteContext extends Text
         return $spelled;
     }
 
+    /**
+     * An alt text did not read back in the form of C2-W-097 and got another one.
+     */
+    public function noteOtherAltForm(): void
+    {
+        $this->otherAltForm = true;
+    }
+
+    public function wroteOtherAltForm(): bool
+    {
+        return $this->otherAltForm;
+    }
+
     public function altReadback(): AltReadbackCache
     {
         return $this->altReadback ??= new AltReadbackCache();
@@ -169,6 +192,8 @@ final class TextWriteContext extends Text
         $this->tableReadbacks = new TableReadbacks();
         $this->blockListScans = new BlockListScans();
         $this->trimmedTrees = new TrimmedTrees();
+        $this->collapsedReads = new CollapsedReads();
+        $this->tickNodes = new WeakMap();
     }
 
     private ?Inline $inline = null;
@@ -276,6 +301,13 @@ final class TextWriteContext extends Text
      * Whether the first write is of a supplied tree, which C2-W-124 reads back only where an escape is left undecided.
      */
     public bool $suppliedTree = false;
+
+    /**
+     * C2-W-090: the escapes of the leaves that read back with those of joined signs alone, and as another leaf without.
+     *
+     * @var array<string, array<int, true>>
+     */
+    public array $signEscapes = [];
 
     /**
      * Whether a conservative write leaves a sigil glued to a node bare, the first retry of an undecided write.

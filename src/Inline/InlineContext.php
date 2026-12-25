@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
+use function count;
 use function is_string;
 use function strlen;
 
@@ -32,6 +33,13 @@ final class InlineContext implements InlineLeaves
      * @var array<string, true>
      */
     public array $linkKeys = [];
+
+    /**
+     * The length of the longest link key, and how many keys it was taken from.
+     */
+    private int $longestLinkKey = 0;
+
+    private int $measuredLinkKeys = 0;
 
     /**
      * Folded footnote definition keys.
@@ -189,6 +197,7 @@ final class InlineContext implements InlineLeaves
     public function scope(array $linkKeys, array $abbreviations): void
     {
         $this->linkKeys = [];
+        $this->measuredLinkKeys = -1;
         foreach (array_keys($linkKeys) as $key) {
             $this->linkKeys[Chars::fold((string)$key)] = true;
         }
@@ -207,7 +216,16 @@ final class InlineContext implements InlineLeaves
     public function scopeFolded(array $linkKeys, array $abbreviations): void
     {
         $this->linkKeys = $linkKeys;
+        $this->measuredLinkKeys = -1;
         $this->abbreviations = $abbreviations;
+    }
+
+    /**
+     * C2-I-074: what the scans of a content share about its `%%`, or null for one that holds none.
+     */
+    public function altImages(string $text): ?AltImages
+    {
+        return str_contains($text, '%%') ? new AltImages($text, $this->linkKeys !== []) : null;
     }
 
     /**
@@ -229,5 +247,31 @@ final class InlineContext implements InlineLeaves
                 $this->abbreviations[$key] = is_string($expansion) ? $expansion : '';
             }
         }
+    }
+
+    /**
+     * Whether the text between two offsets may be a defined link key, by its length alone. Folding changes only white
+     * space (C2-I-079), and an escaped pipe of a cell takes two bytes (C2-B-224).
+     */
+    public function mayHoldLinkKey(string $text, int $start, int $end): bool
+    {
+        if ($end - $start <= 64) {
+            return $this->linkKeys !== [];
+        }
+        $count = count($this->linkKeys);
+        if ($count !== $this->measuredLinkKeys) {
+            $this->measuredLinkKeys = $count;
+            $lengths = array_map(static fn (int|string $key): int => strlen((string)$key), array_keys($this->linkKeys));
+            $this->longestLinkKey = max([0, ...$lengths]);
+        }
+        $most = 2 * $this->longestLinkKey;
+        $length = 2 * $most + 64;
+        if ($end - $start <= $length) {
+            return true;
+        }
+        $blanks = substr_count($text, ' ', $start, $length) + substr_count($text, "\n", $start, $length)
+            + substr_count($text, "\t", $start, $length);
+
+        return $length - $blanks <= $most;
     }
 }

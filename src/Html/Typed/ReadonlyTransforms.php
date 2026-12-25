@@ -28,12 +28,14 @@ use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ReplayedViewTransform;
+use MarkupCarve\Carve\Extension\View\CoreFallback;
 use MarkupCarve\Carve\Extension\View\ScopedViewTransform;
 use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Include\IncludeReplay;
+use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -227,7 +229,7 @@ final class ReadonlyTransforms
         $views = new ReadonlyRenderView();
         if ($view === null) {
             $json = $views->of($doc, $options, $host, !$uses);
-            $view = $json === null ? null : (new RenderView($json))->tree();
+            $view = $this->decodedView($json, $uses ? $views->encoded : null);
             if ($view !== null && $views->encoded !== null) {
                 $views->expansion?->carriers?->along($views->encoded, $view);
             }
@@ -251,6 +253,18 @@ final class ReadonlyTransforms
         $ownLines = $this->ownLinesOf($origin?->ownLines, $view, $doc);
 
         return $this->changed($final, $view, $entries, $suppressed, $origin?->source, $ownLines, $expansion);
+    }
+
+    /**
+     * The transform view of a tree with snippet uses is encoded without transient origins.
+     */
+    private function decodedView(?string $json, ?Document $expanded): ?Document
+    {
+        if ($json === null) {
+            return null;
+        }
+
+        return $expanded === null ? (new RenderView($json))->tree() : TreeReader::document($json, expanded: new TreeDepth($expanded));
     }
 
     /**
@@ -523,7 +537,6 @@ final class ReadonlyTransforms
         $beforeIds = null;
         $this->unexpanded = new TypedUnexpandedSnippets($view);
         $this->snippetNodes = false;
-        $follow = $carriers?->follower();
         foreach ($transforms as $i => $transform) {
             try {
                 $changed = $this->run($i, $transform, $view);
@@ -531,7 +544,7 @@ final class ReadonlyTransforms
                     continue;
                 }
                 $beforeIds ??= $this->authoredIds($view);
-                $afterIds = $this->authoredIds($changed, $follow);
+                $afterIds = $this->authoredIds($changed, $carriers?->follower());
                 $snippetNodes = $this->walkedSnippetNodes;
                 foreach ($afterIds as $id => $count) {
                     if ($count > 1 && $count > ($beforeIds[$id] ?? 0)) {
@@ -539,7 +552,8 @@ final class ReadonlyTransforms
                     }
                 }
                 $json = TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($changed));
-                TreeReader::check($json, $this->readerOptions());
+                TreeReader::check($json, $this->readerOptions(), $this->usesExpanded ? new TreeDepth($view) : null);
+                $carriers?->follow($view, $changed);
                 $view = $changed;
                 $changedView = true;
                 $beforeIds = $afterIds;
@@ -579,17 +593,18 @@ final class ReadonlyTransforms
     private function run(int $at, DocumentTransform $transform, Document $view): Document
     {
         $this->ran = true;
+        $run = (new CoreFallback())->inRender($transform->transform, $this->opts);
         try {
             $result = match (true) {
-                $transform->transform instanceof ScopedViewTransform => $transform->transform->transformIn(
+                $run instanceof ScopedViewTransform => $run->transformIn(
                     $view,
                     // C2-N-053: a scoped transform looks a key up in the file of its use (EXT-153).
                     new TypedIncludeScope($view),
                     new ViewTypography($this->opts->smartTypography, $this->opts->quotes),
                 ),
-                $transform->transform instanceof EngineViewTransform
-                    => $transform->transform->checked($view, $this->readerOptions(), $this->source, $this->adopt(...)),
-                default => $transform->transform->transform($view),
+                $run instanceof EngineViewTransform
+                    => $run->checked($view, $this->readerOptions(), $this->source, $this->adopt(...)),
+                default => $run->transform($view),
             };
         } catch (Throwable $thrown) {
             $this->replayed[$at] = new DocumentTransform($transform->name, new ReplayedViewTransform($view, $thrown));

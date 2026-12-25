@@ -142,10 +142,11 @@ final class TreeReader
      *
      * @param string $json
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Json\TreeDepth|null $expanded
      */
-    public static function document(string $json, array $options = []): Document
+    public static function document(string $json, array $options = [], ?TreeDepth $expanded = null): Document
     {
-        $root = self::check($json, $options);
+        $root = self::check($json, $options, $expanded);
         // Expansions never add up to more bytes than the JSON holds, so a short text keeps them all.
         if (strlen($json) > DecodedExpansions::MIN_BUDGET) {
             (new DecodedExpansions())->limit($root);
@@ -412,12 +413,13 @@ final class TreeReader
      *
      * @param string $json
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Json\TreeDepth|null $expanded
      *
      * @throws \MarkupCarve\Carve\Json\CarveTreeError
      *
      * @return \stdClass The checked document object, envelope declarations lifted into it.
      */
-    public static function check(string $json, array $options = []): stdClass
+    public static function check(string $json, array $options = [], ?TreeDepth $expanded = null): stdClass
     {
         try {
             $value = json_decode($json, false, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
@@ -433,7 +435,7 @@ final class TreeReader
 
         // Decoded JSON holds no invalid UTF-8, and TreeNumbers refused every number binary64 does not keep, so a tree
         // is built from it directly.
-        return self::checked($value, $options);
+        return self::checked($value, $options, expanded: $expanded);
     }
 
     /**
@@ -443,8 +445,9 @@ final class TreeReader
      *
      * @param \MarkupCarve\Carve\Node $tree
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Node|null $before
      */
-    public static function checkTreeOf(Node $tree, array $options = []): void
+    public static function checkTreeOf(Node $tree, array $options = [], ?Node $before = null): void
     {
         $encoded = (new TreeEncoder())->encode($tree, null);
         $plain = true;
@@ -455,25 +458,39 @@ final class TreeReader
         });
         $json = $plain ? json_encode($encoded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : false;
         unset($encoded);
-        self::check($json === false ? TreeEncoder::json($tree, null) : $json, $options);
+        self::check($json === false ? TreeEncoder::json($tree, null) : $json, $options, $before === null ? null : new TreeDepth($before));
     }
 
     /**
      * @param mixed $decoded
      * @param array<string, mixed> $options
      * @param bool $fast
+     * @param \MarkupCarve\Carve\Json\TreeDepth|null $expanded
+     *
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      *
      * @return \stdClass The document node.
      */
-    private static function checked(mixed $decoded, array $options, bool $fast = true): stdClass
+    private static function checked(mixed $decoded, array $options, bool $fast = true, ?TreeDepth $expanded = null): stdClass
     {
         self::checkSchema($decoded, $fast);
         [$root, $envelope] = self::checkedDocument($decoded);
         self::checkIdentityDeclarations($root, $envelope);
         $declared = self::declarations($root, $envelope, $options);
-        $standardTabs = self::hasStandardTabs($declared, $options);
-        if (self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs)) {
+        $standardTabs = self::knowsTabs($options);
+        $expanded ??= new TreeDepth();
+        $requiredSlots = new RequiredSlots();
+        $extensions = $options['extensions'] ?? null;
+        foreach (is_array($extensions) ? $extensions : [] as $extension) {
+            if ($extension instanceof ExtensionDefinition) {
+                $requiredSlots->register($extension);
+            }
+        }
+        if (self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs, $requiredSlots, $expanded)) {
             self::checkNodeIds($root, $declared, $envelope ? '/document' : '');
+        }
+        if (!$expanded->retained()) {
+            throw new CarveTreeError('', TreeErrorReason::TooDeep, 'depth');
         }
         if (array_key_exists('annotations', $options)) {
             AnnotationRangeCheck::check($root, $options['annotations'], $declared);
@@ -524,6 +541,10 @@ final class TreeReader
             $failure = new SchemaFailure($decoded, $schema);
             $error = $failure->error($first);
             $pointer = self::schemaPointer($error);
+            $extension = $failure->missingSlot($pointer, $error);
+            if ($extension !== null) {
+                throw new CarveTreeError($extension, TreeErrorReason::InvalidExtension, $error);
+            }
 
             throw new CarveTreeError($pointer, $failure->reason($pointer, $error), $error);
         }
@@ -565,14 +586,12 @@ final class TreeReader
     }
 
     /**
-     * @param array<string, \stdClass> $declared
+     * C2-X-046: a reader knows `carve.tabs` only where the caller registers it.
+     *
      * @param array<string, mixed> $options
      */
-    private static function hasStandardTabs(array $declared, array $options): bool
+    private static function knowsTabs(array $options): bool
     {
-        if (isset($declared['carve.tabs'])) {
-            return true;
-        }
         $extensions = $options['extensions'] ?? [];
         foreach (is_array($extensions) ? $extensions : [] as $extension) {
             if ($extension === 'carve.tabs' || ($extension instanceof ExtensionDefinition && $extension->name === 'carve.tabs')) {

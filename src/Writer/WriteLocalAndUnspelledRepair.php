@@ -268,10 +268,11 @@ trait WriteLocalAndUnspelledRepair
         ?string &$pairPrint,
     ): bool {
         $pairsOnly = $localEscapes !== [] && $result->diagnostics === []
-            && $this->onlyPairEscapes($tree, $localEscapes, $pairEscapes, $result->source)
+            && ($this->onlySignEscapes($localEscapes, $result->source)
+            || ($this->onlyPairEscapes($tree, $localEscapes, $pairEscapes, $result->source)
             && ($parsed === null || !$this->mayTakeBare($tree, $localEscapes, $parsed))
             // C2-W-146 reads the pairs of a whole run of text and soft breaks, as lint does on the written source.
-            && Text::treePairOpeners($tree, []) == $localEscapes;
+            && Text::treePairOpeners($tree, []) == $localEscapes));
         $pairPrint = null;
         if ($pairsOnly) {
             $pairPrint = $wanted ??= $this->trimmedPrint($tree, $layout, $options);
@@ -388,15 +389,14 @@ trait WriteLocalAndUnspelledRepair
         $refused = false;
         $verifiedSource = null;
         $checked = true;
-        $layoutIndex = $this->layoutIndex($layout);
-        $verbatimIndex = $this->layoutIndex($this->verbatimLayout);
+        [$layoutIndex, $verbatimIndex] = [$this->layoutIndex($layout), $this->layoutIndex($this->verbatimLayout)];
         $authored = $this->authoredSource($layout);
         $sourceBytes = $authored !== null ? strlen($authored) : 0;
         $blockSpans = $this->authoredSpans($children, $ranges, $layout, $parseOptions);
         $planWhy = $this->passesPlanWhy($tree, $layout, $options, $children, $nodes, $authored);
         $charged = 0;
         $rewritten = 0;
-        $groupMemo = $this->groupPassMemo($plainWrite && $authored === null);
+        $groupMemo = $this->groupPassMemo(isset($options['extensions']), $plainWrite && $authored === null, $scope);
         foreach ($ranges as [$first, $last, $start, $end]) {
             if (isset($settled[$first])) {
                 $checked = false;
@@ -433,7 +433,8 @@ trait WriteLocalAndUnspelledRepair
                 $w,
                 $document,
                 $groupNodes,
-                [$first, $end - $start, !$written && !$guarded],
+                $this->groupSource([$layout, $this->verbatimLayout], [$layoutIndex, $verbatimIndex], [$first, $last], $authored, $span),
+                [$first, substr($bare, $start, $end - $start), !$written && !$guarded],
                 $authored,
                 $span,
                 $recoverGroups,

@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Writer;
 
 use Generator;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\CriticComment;
 use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableRow;
@@ -34,7 +36,8 @@ trait TableWriterRules3
     ];
 
     /**
-     * C2-B-169: a backtick of a quoted title can pair with one in a later cell, so a written line splits otherwise.
+     * C2-B-169: whether a written line splits otherwise: at a pipe in a verbatim value, or as a backtick of a quoted title
+     * pairs with one in a later cell.
      *
      * @param array<array<string>> $lines
      */
@@ -42,7 +45,7 @@ trait TableWriterRules3
     {
         foreach ($lines as $segments) {
             $line = Shape::PIPE . implode(Shape::PIPE, $segments) . Shape::PIPE;
-            if (str_contains($line, Atom::TICK) && count(TableBuilder::split($line, 0, strlen($line))['seps'] ?? []) !== count($segments)) {
+            if (count(TableBuilder::split($line, 0, strlen($line))['seps'] ?? []) !== count($segments)) {
                 return true;
             }
         }
@@ -67,6 +70,46 @@ trait TableWriterRules3
         }
 
         return false;
+    }
+
+    /**
+     * Whether a comment or an autolink of the row holds a pipe.
+     */
+    private function verbatimPipes(Node $node): bool
+    {
+        $value = match (true) {
+            $node instanceof Comment, $node instanceof CriticComment => $node->value,
+            $node instanceof Autolink => $node->href,
+            default => '',
+        };
+        if (str_contains($value, Shape::PIPE)) {
+            return true;
+        }
+        foreach ($this->w->read->childList($node) as $child) {
+            if ($this->verbatimPipes($child)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The forms of a row that the line of its first form splits otherwise: the backticks of its titles escaped or not,
+     * and which pipes of its verbatim values are, from the least to the most.
+     *
+     * @return list<array{bool, \MarkupCarve\Carve\Writer\ValuePipes}>
+     */
+    private function escapedForms(Node $row): array
+    {
+        $titles = $this->titleTicks($row);
+        $forms = $titles ? [[true, ValuePipes::Bare]] : [];
+        if (!$this->verbatimPipes($row)) {
+            return $forms;
+        }
+
+        // Where no form keeps the row, the one with fewer backslashes stands.
+        return [...$forms, [$titles, ValuePipes::Splitting], [$titles, ValuePipes::All], [$titles, ValuePipes::Splitting]];
     }
 
     /**
@@ -225,10 +268,17 @@ trait TableWriterRules3
         $visibleContent = $this->w->repairTrace?->decode($content)['source'] ?? $content;
         $this->loseLeadingBlank($visibleContent, $blocks, $path);
 
-        $inlines = $this->w->read->childList($blocks[0] ?? null);
-        $terminalHardBreak = (end($inlines) ?: null) instanceof HardBreak;
+        // Without a line feed, a backslash or a comment the cell holds no break.
+        if (strpbrk($content, "\n\\%") === false) {
+            return [$prefix, $this->escapedLead([[$content]])];
+        }
+        $block = $blocks[0] ?? null;
+        $written = new CellLines($this->w->read, $this->w);
+        if ($block !== null) {
+            $written->lose($block, $path . '/children/0');
+        }
 
-        return [$prefix, $this->escapedLead($this->fragments($content, $lines, $path, $terminalHardBreak, $blocks))];
+        return [$prefix, $this->escapedLead($written->fragments($content, $lines, $block))];
     }
 
     /**
@@ -537,6 +587,7 @@ trait TableWriterRules3
         $c->writerState = $this->w;
         $c->inCell = true;
         $c->tickedTitles = $this->tickedTitles;
+        $c->valuePipes = $this->valuePipes;
         $c->cellKind = $kind;
         $c->blockLines = false;
         $c->counts = Inline::counts($inlines);
@@ -551,61 +602,5 @@ trait TableWriterRules3
         $this->w->smartRun = $outer;
 
         return $content;
-    }
-
-    /**
-     * The fragments of a cell by continuation line (C2-L-020); without wraps a line break has no spelling (C2-W-067).
-     *
-     * @param string $content
-     * @param array<array{0: int, 1: int}> $lines The continuation line and the covered column of each wrap.
-     * @param string $path
-     * @param bool $terminalHardBreak
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
-     *
-     * @return array<int, array<int, string>> By line and covered column.
-     */
-    private function fragments(string $content, array $lines, string $path, bool $terminalHardBreak, array $blocks): array
-    {
-        if ($lines !== []) {
-            // C2-B-184: the fragments join column by column, so the content holds them by covered column, then line.
-            usort($lines, static fn (array $x, array $y): int => [$x[1], $x[0]] <=> [$y[1], $y[0]]);
-            $fragments = [];
-            $first = $blocks[0] ?? null;
-            $lone = $first instanceof Node && count($this->w->read->childList($first)) === 1;
-            foreach (explode("\n", $this->breaksInFragments($content, $terminalHardBreak, $lone)) as $k => $fragment) {
-                [$line, $col] = $k === 0 ? [0, 0] : ($lines[$k - 1] ?? [$k, 0]);
-                $fragments[$line][$col] = $fragment;
-            }
-
-            return $fragments;
-        }
-        if (str_contains($content, "\n")) {
-            if (!$terminalHardBreak || !str_ends_with($content, "\\\n") || substr_count($content, "\n") !== 1) {
-                $this->loseLineFeed($blocks, $path);
-            }
-            $content = str_replace("\n", ' ', $content);
-        }
-
-        return [[$content]];
-    }
-
-    /**
-     * C2-I-102: a hard break ends the line of its fragment, so the line break of the wrap behind it adds no line, and a
-     * hard break that ends the cell is its backslash before the closing pad (C2-W-067). A cell holding only a hard break
-     * has no first line to break from, so it is written joined.
-     *
-     * @param string $content
-     * @param bool $terminalHardBreak
-     * @param bool $lone Whether the hard break is the cell's only inline.
-     *
-     * @return string
-     */
-    private function breaksInFragments(string $content, bool $terminalHardBreak, bool $lone): string
-    {
-        if ($terminalHardBreak && str_ends_with($content, "\\\n")) {
-            $content = $lone ? '\\ ' : substr($content, 0, -1) . ' ';
-        }
-
-        return str_replace("\\\n\n", "\\\n", $content);
     }
 }

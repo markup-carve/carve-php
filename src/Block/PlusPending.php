@@ -25,6 +25,8 @@ final class PlusPending
 
     public int $base = 0;
 
+    public bool $acceptsTask = false;
+
     public int $content = 0;
 
     public function __construct(

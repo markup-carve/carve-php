@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
-use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Layout\SourceFormat;
 
@@ -16,45 +16,6 @@ use MarkupCarve\Carve\Layout\SourceFormat;
 trait TableWriterRules4
 {
     use BareFenceRuns;
-
-    /**
-     * C2-W-067, C2-W-117: the first node in the cell whose line feed has no spelling loses it: a text its value, a break
-     * itself.
-     *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
-     * @param string $path
-     *
-     * @return void
-     */
-    private function loseLineFeed(array $blocks, string $path): void
-    {
-        $stack = [];
-        for ($at = count($blocks) - 1; $at >= 0; $at--) {
-            $stack[] = [$blocks[$at] ?? null, $path . '/children/' . $at];
-        }
-        while ($stack !== []) {
-            [$node, $at] = array_pop($stack);
-            if (!$node instanceof Node) {
-                continue;
-            }
-            $type = $this->w->read->kind($node);
-            if ($type === NodeType::Text && str_contains($this->w->read->value($node), "\n")) {
-                $this->w->lose($at, 'text', 'value');
-
-                return;
-            }
-            if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
-                $this->w->lose($at, $type->value, null);
-
-                return;
-            }
-            $children = $this->w->read->childList($node);
-            for ($k = count($children) - 1; $k >= 0; $k--) {
-                $stack[] = [$children[$k] ?? null, $at . '/children/' . $k];
-            }
-        }
-        $this->w->lose($path, 'table_cell', 'children');
-    }
 
     /**
      * C2-L-020: the wraps of a cell, as split points of its text nodes; returns the continuation line and the covered
@@ -90,8 +51,8 @@ trait TableWriterRules4
             }
             $target = $this->nodeAt($cell, $path, $wrap->path);
             if ($target !== null && !$target instanceof ReadonlyText) {
-                // C2-L-021: a wrap at the start of a node other than text, which stands first in the cell's content or
-                // behind text that ends in the joining space.
+                // C2-L-021: a wrap at the start of a node other than text, which stands first in the cell's content,
+                // behind text that ends in the joining space or behind a hard break.
                 if ($wrap->offset !== 0 || isset($starts[$wrap->path]) || !$this->startsFragment($cell, $path, $wrap->path)) {
                     return [];
                 }
@@ -156,7 +117,8 @@ trait TableWriterRules4
         }
         $before = $this->w->read->childList($this->w->read->childList($cell)[0] ?? null)[$index - 1] ?? null;
 
-        return $before instanceof ReadonlyText && str_ends_with($this->w->read->value($before), ' ');
+        return $before instanceof HardBreak
+            || ($before instanceof ReadonlyText && str_ends_with($this->w->read->value($before), ' '));
     }
 
     /**

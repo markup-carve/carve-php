@@ -72,15 +72,15 @@ trait PassesStageBLosses
         }
         $paths = $slots->lazyPaths();
         $changed = false;
+        $trials = 0;
         foreach ($paths as $index => $path) {
-            $lines = $slots->keepLazyLines($path, $this->w->lines);
-            $changed = $changed || $lines !== $this->w->lines;
-            $this->w->lines = $lines;
+            $changed = $slots->keepLazyLines($path, $this->w->lines) || $changed;
             // C2-W-133: the last trial takes all remaining paragraphs.
-            if (!$changed || ($index + 1 < count($paths) && $index + 1 >= self::MAX_LAZY_TRIALS)) {
+            if (!$changed || ($index + 1 < count($paths) && $trials + 1 >= self::MAX_LAZY_TRIALS)) {
                 continue;
             }
             $changed = false;
+            $trials++;
             if ($this->stageBReadsBack($group, $first)) {
                 return true;
             }

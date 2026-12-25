@@ -25,4 +25,12 @@ final class Escape
     {
         return ($this->node->value ?? '')[$this->at] === Atom::TICK;
     }
+
+    /**
+     * The character behind the escaped one, or an empty string at the end of the text.
+     */
+    public function behind(): string
+    {
+        return substr($this->node->value ?? '', $this->at + 1, 1);
+    }
 }

@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\Mention;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -199,6 +200,32 @@ trait InlineRules4
     }
 
     /**
+     * The first character of the node behind `$at`. The reader takes a CR at the line end, and a backslash before it
+     * would then stand before the line feed, so such a CR counts as punctuation.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     */
+    private function firstBehind(array $nodes, int $at, Context $c, int $next): ?int
+    {
+        $following = $nodes[$at + 1] ?? null;
+        if ($following === null) {
+            return null;
+        }
+        $first = $this->first($following, $c);
+        if ($first !== ord("\r") || !$following instanceof Text) {
+            return $first;
+        }
+        $behind = ltrim(substr($following->value, 1), " \t");
+        $beyond = $nodes[$at + 2] ?? null;
+        $endsLine = $behind === '' ? $beyond instanceof SoftBreak || ($beyond === null && $next < 0) : $behind[0] === "\n";
+
+        return $endsLine ? ord(Marks::LBRACE) : $first;
+    }
+
+    /**
      * A ruby has no opener in Carve. The text of its first base, or the first annotation parenthesis when that base
      * is empty, is the right neighbor of the node before it.
      *
@@ -229,7 +256,6 @@ trait InlineRules4
         foreach ($this->read->childList($node) as $child) {
             $first = $this->first($child, $c);
             if ($first >= 0) {
-                // The reader takes a CR at the line end, and the backslash would then stand before the line feed.
                 return $first === ord("\r") ? ord(Marks::LBRACE) : $first;
             }
         }
@@ -355,7 +381,7 @@ trait InlineRules4
         }
         if ($out === null) {
             $this->w->lose($path, $name, null);
-            $out = $this->lostContent($node, $type, $path, $c, $next);
+            $out = $this->lostContent($node, $path, $c, $next);
         } else {
             $out .= $this->attributeBlock($node, $type, $path, $c);
         }
@@ -365,19 +391,15 @@ trait InlineRules4
     }
 
     /**
-     * C2-A-175: the content of a node with no spelling. The report of an extension that has a source form covers its
-     * attributes (C2-X-049); those of another stand behind its fallback.
+     * C2-A-175, C2-X-028: the content of a node with no spelling. The report of an extension covers its attributes.
      */
-    private function lostContent(Node $node, ?NodeType $type, string $path, Context $c, int $next): string
+    private function lostContent(Node $node, string $path, Context $c, int $next): string
     {
-        $block = $type === NodeType::InlineExtension && $this->read->inlineSourceText($node) === null
-            ? $this->attributeBlock($node, $type, $path, $c) : '';
         $this->lastVisible = null;
-        $content = $this->children($node, $path, $c, $block === '' ? $next : 0x7B, 'fallback');
-        $this->replaced = $block === '' ? $node : null;
+        $content = $this->children($node, $path, $c, $next, 'fallback');
+        $this->replaced = $node;
 
-        // Behind no content the block would belong to the node before.
-        return $content === '' ? '' : $content . $block;
+        return $content;
     }
 
     /**

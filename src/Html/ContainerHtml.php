@@ -333,11 +333,13 @@ trait ContainerHtml
     }
 
     /**
+     * C2-H-043: text that a renderer places never leads a line of a line block, as the text of an element does not.
+     *
      * @param array<\MarkupCarve\Carve\Node> $nodes
      */
     private function hostInlines(array $nodes): string
     {
-        return $this->inline->inlines($nodes, 0);
+        return $this->inline->inlines($nodes, 0, insideElement: true);
     }
 
     /**
@@ -438,8 +440,8 @@ trait ContainerHtml
             return $html;
         }
         $fallback = PlainText::nodes($node->f['fallback'] ?? []);
-        // An attribute that the writer drops (an event handler) leaves no carrier behind.
-        if ($this->attrs($node, block: false) !== '') {
+        $lang = $node->f['lang'] ?? null;
+        if ($this->aw->hasWrapper($node->attrs(), is_string($lang) ? $lang : null, AttrWriter::dirOf($node))) {
             return $this->container('<div' . $this->attrs($node) . '>', '</div>', $this->blocks($fallback, $depth + 1), $depth);
         }
         $blocks = $this->blocks($fallback, $depth);

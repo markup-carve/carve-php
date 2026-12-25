@@ -232,8 +232,14 @@ trait WriteBareEscapeChecks
         if ($starts === []) {
             return $source;
         }
+        $images = [];
+        if (str_contains($source, '![')) {
+            $ranges = new ImageRanges($this->nodeRead);
+            $images = $ranges->of($this->compare->read($source, $options));
+            $starts = $ranges->outside($starts, $images);
+        }
         // C2-W-088: the brackets of that text took their backslashes only as the partners of the caret pair.
-        $bare = $this->bareNoteBrackets($source, $starts, ['[', ']', '^']);
+        $bare = $this->bareNoteBrackets($source, $starts, ['[', ']', '^'], $images);
         if ($bare !== $pruned && $readsBack($bare)) {
             return $bare;
         }
@@ -241,7 +247,7 @@ trait WriteBareEscapeChecks
             return $pruned;
         }
         // C2-W-125 case five keeps the caret's backslash where the link would not form without it.
-        $brackets = $this->bareNoteBrackets($source, $starts, ['[', ']']);
+        $brackets = $this->bareNoteBrackets($source, $starts, ['[', ']'], $images);
 
         return $brackets !== $source && $brackets !== $bare && $readsBack($brackets) ? $brackets : $source;
     }
@@ -514,12 +520,8 @@ trait WriteBareEscapeChecks
      */
     private function bracketKindLeaves(string $source, array $options): array
     {
-        $bare = (string)preg_replace_callback(
-            '/\\\\(.)/s',
-            fn (array $m): string => Text::isPunct($m[1]) ? $m[1] : $m[0],
-            $source,
-        );
-        $bareLeaves = $this->leafBlocks($this->compare->read($bare, $options));
+        $openers = new BracketOpeners($this->nodeRead, $source);
+        $bareLeaves = $this->leafBlocks($this->compare->read($openers->bare(), $options));
         $leaves = $this->leafBlocks($this->compare->withForms($this->compare->read($source, $options)));
         $found = [];
         $prints = [];
@@ -528,7 +530,11 @@ trait WriteBareEscapeChecks
             $protected += $this->imageEscapes($leaf, $source);
             $range = $this->nodeRead->offsets($leaf) ?? [-1, -1];
             $other = $bareLeaves[$index] ?? null;
-            $reported = count($bareLeaves) !== count($leaves) || $other === null || $this->moreBracketNodes($other, $leaf, $bare);
+            $reported = true;
+            if (count($bareLeaves) === count($leaves) && $other !== null) {
+                [$escapes, $reported] = $openers->reported($leaf, $other);
+                $protected += $escapes;
+            }
             $found[] = [$range[0], $range[1], $reported];
             $prints[] = TreeEquality::fingerprint($this->compare->form($leaf));
         }
@@ -578,35 +584,6 @@ trait WriteBareEscapeChecks
         }
 
         return $leaves;
-    }
-
-    /**
-     * Whether `$bare` holds more nodes of a type that opens on a bracket of `$text` (`[`, `^[`, `![`) than `$tree`.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $bare
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param string $text
-     */
-    private function moreBracketNodes(Node $bare, Node $tree, string $text): bool
-    {
-        $counts = [];
-        foreach ($this->descendants($bare) as $node) {
-            $start = $this->nodeRead->offsets($node)[0] ?? -1;
-            $opens = $start >= 0 && (($text[$start] ?? '') === Atom::OPEN
-                || (($text[$start + 1] ?? '') === Atom::OPEN && in_array($text[$start] ?? '', ['!', Atom::CARET], true)));
-            if ($opens) {
-                $type = Kinds::name($node);
-                $counts[$type] = ($counts[$type] ?? 0) + 1;
-            }
-        }
-        foreach ($this->descendants($tree) as $node) {
-            $type = Kinds::name($node);
-            if (isset($counts[$type])) {
-                $counts[$type]--;
-            }
-        }
-
-        return array_filter($counts, fn (int $count): bool => $count > 0) !== [];
     }
 
     /**
@@ -720,8 +697,9 @@ trait WriteBareEscapeChecks
      * @param string $source
      * @param array<int> $starts The offsets of the `[` before an escaped caret.
      * @param array<string> $chars The escaped characters whose backslash is taken out.
+     * @param array<int, array{int, \MarkupCarve\Carve\Ast\Node\Image}> $images The images of the source, which keep theirs.
      */
-    private function bareNoteBrackets(string $source, array $starts, array $chars): string
+    private function bareNoteBrackets(string $source, array $starts, array $chars, array $images): string
     {
         $bare = '';
         $from = 0;
@@ -733,6 +711,11 @@ trait WriteBareEscapeChecks
             }
             $depth = 0;
             for ($at = $start; $at < $n && $source[$at] !== "\n"; $at++) {
+                if (isset($images[$at])) {
+                    $at = $images[$at][0] - 1;
+
+                    continue;
+                }
                 $ch = $source[$at];
                 if ($ch === Atom::ESCAPE && in_array($source[$at + 1] ?? '', $chars, true)) {
                     $bare .= substr($source, $from, $at - $from);

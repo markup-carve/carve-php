@@ -135,11 +135,11 @@ final class TypedCopyCarriers
     /**
      * A transform's `with...()` copy of a copy's element keeps its position object, and with it the carriers, as the
      * engine's node map keeps the layout of the node a copy shares its position with (C2-X-054). The closure takes each
-     * node of a changed view; null where no element has a position.
+     * node of a changed view.
      *
-     * @return (\Closure(object): void)|null
+     * @return \Closure(object): void
      */
-    public function follower(): ?Closure
+    public function follower(): Closure
     {
         /** @var \WeakMap<\MarkupCarve\Carve\Ast\Value\Position, array<class-string, string>> $held */
         $held = new WeakMap();
@@ -149,18 +149,30 @@ final class TypedCopyCarriers
                 $held[$pos] = [$node::class => $carriers] + ($held[$pos] ?? []);
             }
         }
-        if (count($held) === 0) {
-            return null;
-        }
         $holders = $this->holders;
+        $placed = count($held) > 0;
 
-        return function (object $node) use ($held, $holders): void {
-            $pos = isset($holders[$node]) ? null : $this->positionOf($node);
+        return function (object $node) use ($held, $placed, $holders): void {
+            $pos = !$placed || isset($holders[$node]) ? null : $this->positionOf($node);
             $carriers = $pos === null ? null : $held[$pos][$node::class] ?? null;
             if ($carriers !== null) {
                 $holders[$node] = $carriers;
             }
         };
+    }
+
+    /**
+     * An edited copy without a position, as an inline one, is followed by its place. The visitor of `follower()` has to
+     * have seen the changed view.
+     */
+    public function follow(Node $view, Node $changed): void
+    {
+        $carries = fn (Node $node): bool => isset($this->holders[$node]) || isset($this->marks[$node]);
+        foreach ((new EditedCopies($view, $changed))->pairs($carries) as $from => $to) {
+            if (!isset($this->holders[$to])) {
+                $this->carry($from, $to);
+            }
+        }
     }
 
     private function positionOf(object $node): ?Position

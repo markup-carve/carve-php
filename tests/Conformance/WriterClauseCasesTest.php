@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WrittenSource;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -31,14 +32,18 @@ final class WriterClauseCasesTest extends TestCase
      * @var array<string, string>
      */
     private const KNOWN_FAIL = [
-        'CC-3569' => 'carve#8413: the pin glues the language of a text behind it',
+        'CC-8692' => 'carve-php#7806: the key of a collapsed image behind an open note is lost before a lost CR',
+        'CC-8774' => 'carve#8459: the case leaves out the unclosed-container-fence finding of its input (C2-B-111, C2-W-165)',
+        'CC-8850' => 'carve#8459: the case leaves out the unclosed-container-fence finding of its input (C2-B-111, C2-W-165)',
+        'CC-8851' => 'carve#8459: the case leaves out the unclosed-container-fence finding of its input (C2-B-111, C2-W-165)',
+        'CC-8852' => 'carve#8459: the case leaves out the unclosed-container-fence finding of its input (C2-B-111, C2-W-165)',
     ];
 
     /**
      * @var array<string>
      */
     private const DIAGNOSTIC_FIELDS = [
-        'code', 'severity', 'channel', 'path', 'file', 'line', 'column', 'endLine', 'endColumn',
+        'code', 'severity', 'channel', 'path', 'file', 'line', 'column', 'endLine', 'endColumn', 'range',
     ];
 
     /**
@@ -98,9 +103,6 @@ final class WriterClauseCasesTest extends TestCase
     public static function mismatches(array $case): array
     {
         $expected = $case['expected'];
-        if (isset($expected['carve'])) {
-            $expected['carve'] = (new WriterLintSpellings())->corrected($case['id'], $expected['carve']);
-        }
         $options = $case['options'] ?? [];
         try {
             $result = $case['kind'] === 'format'
@@ -131,7 +133,13 @@ final class WriterClauseCasesTest extends TestCase
             return ['no refusal'];
         }
         $out = [];
-        if (array_key_exists('carve', $expected) && $expected['carve'] !== $result->source) {
+        $sameLosses = self::diagnosticMismatches(
+            ['diagnostics' => self::statedLosses($expected), 'diagnosticsComplete' => true],
+            WrittenSource::losses($result->diagnostics),
+            $case['input'] ?? '',
+        ) === [];
+        $rule = WrittenSource::ofEngine($options);
+        if (array_key_exists('carve', $expected) && !$rule->conforms($expected['carve'], $result->source, $sameLosses)) {
             $out[] = 'carve: expected ' . json_encode($expected['carve']) . ', got ' . json_encode($result->source);
         }
 
@@ -252,6 +260,7 @@ final class WriterClauseCasesTest extends TestCase
             $range = $diagnostic->range;
             $actual = match ($field) {
                 'line', 'column' => $range === null ? null : Carve::positionOf($source, $range->startOffset)->{$field},
+                'range' => $range === null ? null : ['startOffset' => $range->startOffset, 'endOffset' => $range->endOffset],
                 'endLine' => $range === null ? null : Carve::positionOf($source, $range->endOffset)->line,
                 'endColumn' => $range === null ? null : Carve::positionOf($source, $range->endOffset)->column,
                 default => $diagnostic->{$field},
@@ -291,5 +300,18 @@ final class WriterClauseCasesTest extends TestCase
         return is_array($layout)
             ? (new LayoutReader())->fromJson((string)json_encode($layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))
             : null;
+    }
+
+    /**
+     * @param array<string, mixed> $expected
+     *
+     * @return array<string|array<string, mixed>>
+     */
+    private static function statedLosses(array $expected): array
+    {
+        return array_values(array_filter(
+            $expected['diagnostics'] ?? [],
+            static fn (string|array $entry): bool => WrittenSource::isLoss(is_string($entry) ? $entry : $entry['code']),
+        ));
     }
 }

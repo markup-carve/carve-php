@@ -431,6 +431,61 @@ final class BlocksInlineTest extends TestCase
         );
     }
 
+    /**
+     * C2-X-035, C2-X-074: a value that is no color keeps the language and the direction of its node.
+     */
+    #[DataProvider('colorFallbacks')]
+    public function testColorFallbackKeepsLanguageAndDirection(string $source, string $expected): void
+    {
+        $this->assertSame($expected, self::html($source, ColorSwatch::bundle()));
+    }
+
+    /**
+     * C2-X-035: the field `dir` of a supplied node reaches the span as well, alone and beside a language.
+     */
+    public function testColorFallbackKeepsASuppliedDirection(): void
+    {
+        $options = Opts::of(['extensions' => [ColorSwatch::bundle()]]);
+        $tree = (string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'extensions' => [['name' => 'carve.colorSwatch', 'version' => '1', 'required' => false, 'slots' => ['value']]],
+            'children' => array_map(static fn (array $fields): array => [
+                'type' => 'paragraph',
+                'children' => [
+                    [
+                        'type' => 'inline_extension',
+                        'name' => 'carve.colorSwatch',
+                        'version' => '1',
+                        'children' => [],
+                        'props' => ['value' => 'nope'],
+                        'slots' => ['value' => [['type' => 'text', 'value' => 'nope']]],
+                        'fallback' => [['type' => 'text', 'value' => 'nope']],
+                    ] + $fields,
+                ],
+            ], [['dir' => 'rtl'], ['lang' => 'de', 'dir' => 'rtl']]),
+        ]);
+
+        $this->assertSame(
+            "<p><span dir=\"rtl\">nope</span></p>\n<p><span lang=\"de\" dir=\"rtl\">nope</span></p>",
+            Carve::render(Carve::decodeTree($tree, $options), $options),
+        );
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function colorFallbacks(): array
+    {
+        return [
+            'language' => [':color[nope]{:fr}', '<p><span lang="fr">nope</span></p>'],
+            'empty language' => [':color[nope]{:}', '<p><span lang="">nope</span></p>'],
+            'direction' => [':color[nope]{dir=rtl}', '<p><span dir="rtl">nope</span></p>'],
+            'language and class' => [':color[nope]{.k :fr}', '<p><span class="k" lang="fr">nope</span></p>'],
+            'none' => [':color[nope]{}', '<p>nope</p>'],
+        ];
+    }
+
     public function testDocumentTransforms(): void
     {
         $defaults = Transforms::defaultAttributes(

@@ -313,6 +313,36 @@ final class RepairTrace
     }
 
     /**
+     * The `source` of `decode()` alone, without the positions of its markers.
+     */
+    public function source(string $marked): string
+    {
+        if ($this->marker === '' || !str_contains($marked, $this->marker)) {
+            return $marked;
+        }
+
+        return preg_replace('/' . preg_quote($this->marker, '/') . '[tnesf][0-9]+\x02/', '', $marked) ?? $this->decode($marked)['source'];
+    }
+
+    /**
+     * Whether the source of the marked text starts with a caret; the text behind the first character is not read.
+     */
+    public function startsWithCaret(string $marked): bool
+    {
+        $at = 0;
+        $width = strlen($this->marker);
+        while ($width > 0 && substr_compare($marked, $this->marker, $at, $width) === 0) {
+            $token = $this->markerAt($marked, $at);
+            if ($token === null) {
+                break;
+            }
+            $at += strlen($token);
+        }
+
+        return ($marked[$at] ?? '') === Atom::CARET;
+    }
+
+    /**
      * @return array{
      *     source: string,
      *     text: array<int, int>,

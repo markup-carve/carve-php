@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Conformance;
 
+use Composer\InstalledVersions;
+
 /**
  * Shared import fixtures carve-php fails at the pinned spec commit, per manifest format, taken from a real run.
  * Each list stays a subset of the manifest's `expectedFails.php` and only shrinks.
@@ -134,7 +136,6 @@ final class ImportFixtureKnownFails
             'test-gfm-029f6d3147' => true,
             'test-gfm-0c1707573f' => true,
             'test-gfm-0d25ea518f' => true,
-            'test-gfm-114dbf74b5' => true,
             'test-gfm-18fd32c0bf' => true,
             'test-gfm-1b4c0ac375' => true,
             'test-gfm-1d59c845a5' => true,
@@ -170,9 +171,7 @@ final class ImportFixtureKnownFails
             'test-gfm-8506440778' => true,
             'test-gfm-8ae3e9a8d6' => true,
             'test-gfm-8d903ae5a5' => true,
-            'test-gfm-8dfdff64a8' => true,
             'test-gfm-8f4199723a' => true,
-            'test-gfm-92d48992b6' => true,
             'test-gfm-99ec75d8eb' => true,
             'test-gfm-9c83971cf8' => true,
             'test-gfm-9e8afaf9cc' => true,
@@ -183,7 +182,6 @@ final class ImportFixtureKnownFails
             'test-gfm-bb0a2770d7' => true,
             'test-gfm-ca056edbe9' => true,
             'test-gfm-cbac89bb84' => true,
-            'test-gfm-cbb0415f00' => true,
             'test-gfm-d2de17737a' => true,
             'test-gfm-ddcce7cd77' => true,
             'test-gfm-e2a4a33598' => true,
@@ -191,7 +189,6 @@ final class ImportFixtureKnownFails
             'test-gfm-e83c50a799' => true,
             'test-gfm-e97103bfa0' => true,
             'test-gfm-ebb381e9fc' => true,
-            'test-gfm-edfd8d8f05' => true,
             'test-gfm-f84b587fc5' => true,
             'test-gfm-f9f1ad40ca' => true,
             'test-gfm-fa3fb96a29' => true,
@@ -210,4 +207,23 @@ final class ImportFixtureKnownFails
             'ticket-carve-rs-5381' => true,
         ],
     ];
+
+    /**
+     * GFM fixtures that only fail below league/commonmark 2.11.2, which reads a one-column table without a pipe.
+     *
+     * @var array<string, true>
+     */
+    public const GFM_BELOW_COMMONMARK_2_11_2 = [
+        'test-gfm-114dbf74b5' => true,
+        'test-gfm-8dfdff64a8' => true,
+        'test-gfm-92d48992b6' => true,
+        'test-gfm-cbb0415f00' => true,
+    ];
+
+    public static function has(string $format, string $id): bool
+    {
+        return isset(self::BY_FORMAT[$format][$id])
+            || (isset(self::GFM_BELOW_COMMONMARK_2_11_2[$id])
+                && version_compare((string)InstalledVersions::getVersion('league/commonmark'), '2.11.2', '<'));
+    }
 }

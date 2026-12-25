@@ -13,6 +13,8 @@ SOURCE = "tests/Conformance/ImportFixtureKnownFails.php"
 LEGACY_SOURCE = "tests/Conformance/ImportFixturesTest.php"
 PATTERN = re.compile(r"^\s*'([^']+)' => true,$", re.MULTILINE)
 FORMAT = re.compile(r"^        '([^']+)' => (?:\[\]|\[(.*?)^        \]),$", re.MULTILINE | re.DOTALL)
+# GFM fixtures that only fail with an older league/commonmark still count.
+CONDITIONAL = re.compile(r"GFM_BELOW_COMMONMARK_2_11_2 = \[(.*?)^    \];", re.MULTILINE | re.DOTALL)
 # A pull request is measured against the branch it targets, not main (typed-api lags main's fixture fixes).
 BASE = "origin/" + (os.environ.get("GITHUB_BASE_REF") or "main")
 
@@ -21,6 +23,8 @@ def failure_ids(source: str) -> dict[str, set[str]]:
     lists = {name: set(PATTERN.findall(body or "")) for name, body in FORMAT.findall(source)}
     if not lists:
         raise SystemExit("import fixture known-fail list is missing")
+    for body in CONDITIONAL.findall(source):
+        lists.setdefault("gfm", set()).update(PATTERN.findall(body))
     return lists
 
 

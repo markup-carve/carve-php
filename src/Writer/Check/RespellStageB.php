@@ -265,18 +265,23 @@ trait RespellStageB
      */
     private function escapeNestedOpeningBrace(Node $root): bool
     {
+        $texts = [];
+        $closers = [];
         $pending = [$root];
         while (($node = array_pop($pending)) !== null) {
             if ($this->keepsLabelBare($node)) {
                 continue;
             }
-            if (isset(Compare::CLOSING_MARKS[$node->type]) && $this->c->compare()->escapeOpeningBrace($node)) {
-                return true;
+            $closer = Compare::CLOSING_MARKS[$node->type] ?? null;
+            $text = $closer === null ? null : Compare::lastText($node);
+            if ($text !== null) {
+                $texts[] = $text;
+                $closers[] = $closer;
             }
             array_push($pending, ...array_reverse($node->children()));
         }
 
-        return false;
+        return $this->c->compare()->escapeStream(new BraceStream($root, $texts, $closers));
     }
 
     /**
@@ -361,14 +366,18 @@ trait RespellStageB
         if (!isset(Compare::CLOSING_MARKS[$root->type])) {
             return false;
         }
-        foreach (array_reverse($this->textsIn($root->children())) as $text) {
+        $texts = array_reverse($this->textsIn($root->children()));
+        if ($this->c->rescueRound) {
+            return $this->c->compare()->escapeStream(new BraceStream($root, $texts, null));
+        }
+        foreach ($texts as $text) {
             $value = $text->value ?? '';
             for (
                 $at = strrpos($value, Marks::LBRACE);
                 $at !== false;
                 $at = $at > 0 ? strrpos(substr($value, 0, $at), Marks::LBRACE) : false
             ) {
-                if (($this->c->rescueRound || $this->braceOpens($value, $at)) && $this->c->compare()->escapeAt($text, $at)) {
+                if ($this->braceOpens($value, $at) && $this->c->compare()->escapeAt($text, $at)) {
                     return $this->bareRow();
                 }
             }
@@ -573,7 +582,8 @@ trait RespellStageB
             }
 
             // Past another node, only a brace this round already escaped reads on into both: one overlapping stretch.
-            return $crossed ? $this->c->compare()->isEscaped($node, $brace) : $this->c->compare()->escapeAt($node, $brace);
+            // One with a backslash from an earlier round read on into nothing.
+            return $crossed ? $this->c->escapesNow($node, $brace) : $this->c->compare()->escapeAt($node, $brace);
         }
 
         return false;

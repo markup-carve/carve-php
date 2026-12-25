@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * C2-X-023, C2-X-027, C2-X-049: whether the source form of an extension node's record reads back as the node. This is
@@ -43,11 +44,14 @@ final class ExtensionSource
      */
     public static function divParts(string $written): array
     {
-        $run = strspn($written, Shape::COLON);
-        $end = (int)strpos($written, "\n");
+        // The class form of a hard-break block has an attribute line (`ClaimedDivSpelling`).
+        $from = str_starts_with($written, Shape::COLON) ? 0 : (int)strpos($written, "\n") + 1;
+        $run = strspn($written, Shape::COLON, $from);
+        $end = (int)strpos($written, "\n", $from);
         $body = substr($written, $end + 1, -$run - 1);
+        $quote = strpos(substr($written, 0, $end), Position::OUTPUT_QUOTE, $from);
 
-        return [$end > $run ? substr($written, $run + 2, $end - $run - 3) : '', $body === "\n" ? '' : $body];
+        return [$quote === false ? '' : substr($written, $quote + 1, $end - $quote - 2), $body === "\n" ? '' : $body];
     }
 
     /**
@@ -98,7 +102,7 @@ final class ExtensionSource
             $cacheKey = '';
         }
 
-        $result = self::checkReadBack($fields, $text, BraceBlock::of($node), $extensions, $state, $path);
+        $result = self::checkReadBack($node, $fields, $text, $extensions, $state, $path);
         if ($cacheKey !== '') {
             $state->rememberExtensionReadBack($cacheKey, $result);
         }
@@ -134,9 +138,9 @@ final class ExtensionSource
     }
 
     /**
+     * @param \MarkupCarve\Carve\Ast\Node $typed
      * @param array<string, mixed> $node The array form of the node.
      * @param string $text
-     * @param string $block The attribute block of the node, which the text of a leaf holds already.
      * @param array<mixed> $extensions
      * @param \MarkupCarve\Carve\Writer\State|null $state
      * @param string $path
@@ -144,9 +148,9 @@ final class ExtensionSource
      * @return bool
      */
     private static function checkReadBack(
+        Node $typed,
         array $node,
         string $text,
-        string $block,
         array $extensions,
         ?State $state,
         string $path,
@@ -154,22 +158,21 @@ final class ExtensionSource
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         $form = self::str($source, 'form');
         $keys = $state === null ? [] : $state->labels;
-        $defined = $state?->abbreviationLines($text) ?? '';
-        $probe = self::withDefinitions($text, $keys, $state) . $defined;
-        $state?->chargeRepair($path, 'extension-core', $probe);
-        $core = self::parse($probe, [], $state);
+        $definitions = self::withDefinitions($text, $keys, $state) . ($state?->abbreviationLines($text) ?? '');
+        $record = new RecordRead($form, (new NodeRead())->classes($typed), $definitions);
+        $probe = $record->source;
+        [$core, $forms] = $record->read($state, $path);
         $claimed = $form === 'inline' ? self::onlyInline($core) : self::only($core);
-        if ($claimed === null || !self::isClaimed($claimed, $source, $keys)) {
+        if ($claimed === null || !self::isClaimed($claimed, $source, $keys, $forms)) {
             return false;
         }
         $registered = array_filter($extensions, static fn ($extension): bool => is_object($extension) || is_string($extension));
         if (!(new RegisteredMatchers($registered))->has(self::str($node, 'name'))) {
             return true;
         }
-        // C2-X-024: the node takes the language of the block, so a transform that reads it is asked with that block.
-        if (isset($node['lang']) && $form !== 'leaf') {
-            $text = $form === 'inline' ? $text . $block : $block . "\n" . $text;
-            $probe = self::withDefinitions($text, $keys, $state) . $defined;
+        $written = (new WrittenSource($typed, $keys))->text($form, $text);
+        if ($written !== $text) {
+            $probe = self::withDefinitions($written, $keys, $state) . ($state?->abbreviationLines($written) ?? '');
         }
         $state?->chargeRepair($path, 'extension-registered', $probe);
         $extended = self::parse($probe, $extensions, $state);
@@ -182,10 +185,11 @@ final class ExtensionSource
      * @param array<mixed> $node
      * @param array<mixed> $source
      * @param array<string, true> $keys
+     * @param \MarkupCarve\Carve\Layout\Layout|null $forms
      *
      * @return bool
      */
-    private static function isClaimed(array $node, array $source, array $keys): bool
+    private static function isClaimed(array $node, array $source, array $keys, ?Layout $forms = null): bool
     {
         $name = self::str($source, 'name');
         $body = self::str($source, 'body');
@@ -194,7 +198,7 @@ final class ExtensionSource
         return match (self::str($source, 'form')) {
             'fence' => ($node['type'] ?? null) === NodeType::CodeBlock && ($node['syntax'] ?? '') === $name
                 && ($node['value'] ?? '') === $body,
-            'div' => self::divName($node) === $name && self::isCanonicalDiv($node, self::str($source, 'title'), $body, $keys),
+            'div' => self::divName($node) === $name && self::isCanonicalDiv($node, self::str($source, 'title'), $body, $keys, $forms),
             'inline' => ($node['type'] ?? null) === NodeType::InlineExtension && ($node['name'] ?? '') === $name
                 && self::inlineBody($name, $children, $keys) === $body,
             'leaf' => ($node['type'] ?? null) === NodeType::LeafExtension && ($node['name'] ?? '') === $name
@@ -210,20 +214,25 @@ final class ExtensionSource
      * @param string $title
      * @param string $body
      * @param array<string, true> $keys
+     * @param \MarkupCarve\Carve\Layout\Layout|null $forms
      *
      * @return bool
      */
-    private static function isCanonicalDiv(array $node, string $title, string $body, array $keys): bool
+    private static function isCanonicalDiv(array $node, string $title, string $body, array $keys, ?Layout $forms): bool
     {
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
+        $classes = (new ClaimedDivSpelling())->classes(
+            is_array($attrs['classes'] ?? null) ? array_filter($attrs['classes'], is_string(...)) : [],
+            $title !== '' || isset($node['groupLabel']),
+        );
+        $core = ['type' => NodeType::Div, 'children' => $children] + ($classes === [] ? [] : ['attrs' => ['classes' => $classes]]);
         if ($title === '' || self::isPlainTitle($title)) {
-            $core = ['type' => NodeType::Div, 'children' => $children];
-
-            return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys]))[1] === $body;
+            return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys], $forms))[1] === $body;
         }
-        $core = ['type' => NodeType::Div, 'title' => $node['title'] ?? [], 'children' => $children];
+        $core += ['title' => $node['title'] ?? []];
 
-        return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys])) === [$title, $body];
+        return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys], $forms)) === [$title, $body];
     }
 
     /**
@@ -313,7 +322,7 @@ final class ExtensionSource
      *
      * @return string
      */
-    private static function withDefinitions(string $text, array $keys, ?State $state): string
+    public static function withDefinitions(string $text, array $keys, ?State $state): string
     {
         if ($keys === [] || !str_contains($text, Atom::OPEN)) {
             return $text;

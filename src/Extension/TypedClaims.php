@@ -50,7 +50,9 @@ use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Resolve\TypedPlainText;
+use MarkupCarve\Carve\Writer\ClaimedDivSpelling;
 use MarkupCarve\Carve\Writer\ExtensionSource;
+use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use WeakMap;
@@ -106,6 +108,10 @@ final class TypedClaims
     private array $refused = [];
 
     private ?FallbackLowering $lowering = null;
+
+    private readonly ClaimLines $claimLines;
+
+    private readonly UnclaimedOpeners $openers;
 
     /**
      * The core nodes of refused claims, as found and as kept, which the rewriter does not enter again.
@@ -168,6 +174,8 @@ final class TypedClaims
         $this->moves = new ClaimMoves();
         $this->kept = new WeakMap();
         $this->slotItems = new WeakMap();
+        $this->claimLines = new ClaimLines();
+        $this->openers = new UnclaimedOpeners($definitions, $sourceNames);
         $types = ['div' => Div::class, 'fence' => CodeBlock::class, 'inline' => InlineExtension::class, 'leaf' => LeafExtension::class];
         foreach ($definitions as $definition) {
             $type = $types[$definition->matcher?->form->value ?? ''] ?? null;
@@ -623,13 +631,17 @@ final class TypedClaims
             $text = count($title) === 1 && $first instanceof Text ? $first->value : '';
             if (!ExtensionSource::isPlainTitle($text)) {
                 $core = new Div($this->blocksOf($div), title: $title);
-                [$spelled, $body] = ExtensionSource::divParts($this->written([$core]));
+                $written = $this->written([$core]);
+                if ($div instanceof Div) {
+                    $this->claimLines->noteInner($div, $written);
+                }
+                [$spelled, $body] = ExtensionSource::divParts($written);
 
                 return new BlockExtensionSource(BlockExtensionForm::Div, $name, $body, $spelled, $this->groupLabelOf($div));
             }
         }
         if ($div instanceof Div) {
-            [, $body] = ExtensionSource::divParts($this->written([new Div($div->children, title: $title)]));
+            $body = $this->claimLines->bodyOf($div) ?? $this->writtenBody($div, $title);
         } else {
             $body = $this->writtenChildren($div);
         }
@@ -662,13 +674,34 @@ final class TypedClaims
     }
 
     /**
+     * The body of `$div` written alone; a nest of claimed divs inside it is read from the same lines.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Div $div
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent>|null $title
+     */
+    private function writtenBody(Div $div, ?array $title): string
+    {
+        $classes = (new ClaimedDivSpelling())->classes($div->attributes()->classes ?? [], $title !== null || $div->groupLabel !== null);
+        $written = $this->written([
+            new Div($div->children, title: $title, attrs: $classes === [] ? null : new Attributes(classes: $classes)),
+        ]);
+        $this->claimLines->noteInner($div, $written);
+
+        return ExtensionSource::divParts($written)[1];
+    }
+
+    /**
      * The writer's spelling of the `children` of any node, as the engine writes them: inline children are refused.
      */
     private function writtenChildren(Node $node): string
     {
         $children = (new ReadonlyInput(positions: false))->subtree($node)['children'] ?? [];
 
-        return Writer::writeBlocks(is_array($children) ? $children : [], ['linkKeys' => $this->linkKeys]);
+        return Writer::writeBlocks(
+            is_array($children) ? $children : [],
+            ['linkKeys' => $this->linkKeys],
+            $this->openers->layout((new NodeRead())->childList($node)),
+        );
     }
 
     /**
@@ -704,7 +737,11 @@ final class TypedClaims
         $tree = (new ReadonlyInput(positions: false))->tree(new Document(array_values($blocks), AstVersion::CURRENT));
         $children = $tree['children'] ?? [];
 
-        return Writer::writeBlocks(is_array($children) ? $children : [], ['linkKeys' => $this->linkKeys]);
+        return Writer::writeBlocks(
+            is_array($children) ? $children : [],
+            ['linkKeys' => $this->linkKeys],
+            $this->openers->layout($blocks),
+        );
     }
 
     /**
