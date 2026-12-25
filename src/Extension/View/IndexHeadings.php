@@ -98,7 +98,7 @@ final class IndexHeadings
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $blocks
+     * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $blocks
      */
     private function collected(array $blocks): IndexHeadingText
     {

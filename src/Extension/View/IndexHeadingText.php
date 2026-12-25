@@ -62,9 +62,11 @@ final class IndexHeadingText
      */
     public function targets(): array
     {
-        return array_map(
-            static fn (array $found): IndexTarget => new IndexTarget('#' . $found['id'], certain: $found['certain']),
-            $this->ids,
-        );
+        $targets = [];
+        foreach ($this->ids as $text => ['id' => $id, 'certain' => $certain]) {
+            $targets[$text] = new IndexTarget('#' . $id, certain: $certain);
+        }
+
+        return $targets;
     }
 }
