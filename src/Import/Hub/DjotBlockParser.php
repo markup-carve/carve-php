@@ -322,7 +322,7 @@ final class DjotBlockParser extends BlockParser
             $lineMap = $map;
             $start = 0;
         }
-        $quote = (new DjotQuoteColumns($this->sourceLines, $this->opensBlock))->shift($lines, $start, $lineMap);
+        $quote = (new DjotQuoteColumns($this->sourceLines, $this->opensBlock, new DjotOpenRun($this->djotLists)))->shift($lines, $start, $lineMap);
         if ($quote === null) {
             $consumed = parent::tryParseBlockQuote($parent, $lines, $start, $lineMap);
         } else {
@@ -718,7 +718,7 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * @var array{int, int}|null The start line and line count of a refused attribute run.
+     * @var array{int, int, bool}|null The start line and line count of a refused attribute run, and whether a dedent refused it.
      */
     private ?array $refusedLines = null;
 

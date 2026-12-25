@@ -269,7 +269,7 @@ final class DjotAttributeLines
     }
 
     /**
-     * The column of the line's innermost list or description marker (null without one), the text after its markers,
+     * The column of the line's innermost list, description or note marker (null without one), the text after its markers,
      * and that text's column.
      *
      * @return array{int|null, string, int}
@@ -280,7 +280,7 @@ final class DjotAttributeLines
         $text = ltrim($line, " \t");
         $marker = null;
         while (true) {
-            $item = preg_match('/^:[ \t]+/', $text, $match) === 1 ? ['content' => substr($text, strlen($match[0]))]
+            $item = preg_match('/^(?::|\[\^[^\]]+\]:)[ \t]+/', $text, $match) === 1 ? ['content' => substr($text, strlen($match[0]))]
                 : $this->listParser->parseListItemMarker($text);
             $content = $item['content'] ?? '';
             if ($content === '') {

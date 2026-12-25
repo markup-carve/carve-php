@@ -761,7 +761,7 @@ trait DjotBlockDefinitions
         }
         $run = DjotAttributeRun::at($lines, $start);
         if (!$run->taken) {
-            $this->refusedLines = $run->lines > 0 ? [$start, $run->lines] : null;
+            $this->refusedLines = $run->lines > 0 ? [$start, $run->lines, $run->dedented] : null;
 
             return null;
         }
@@ -782,7 +782,12 @@ trait DjotBlockDefinitions
     protected function tryParseParagraph(Node $parent, array $lines, int $start, ?array $lineMap = null, ?string $firstLine = null): int
     {
         if ($this->refusedLines !== null && $this->refusedLines[0] === $start) {
-            $this->djotInline->withoutAttributesInLines($this->refusedLines[1]);
+            [, $count, $dedented] = $this->refusedLines;
+            $this->djotInline->withoutAttributesInLines($count);
+            // djot.js goes on with the source line from its start, the markers of its containers included.
+            if ($dedented) {
+                $lines[$start + $count] = $this->sourceLines[$this->sourceIndex($start + $count)] ?? $lines[$start + $count];
+            }
         }
         $this->refusedLines = null;
 
