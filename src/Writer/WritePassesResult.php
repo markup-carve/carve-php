@@ -88,7 +88,15 @@ trait WritePassesResult
             $losses = [];
         }
         $this->slotsRecovered = true;
-        [$repaired, $lost, $refused, $authored, $verified] = $this->passesRepair($tree, $layout, $options, $losses, null, $form, $localForm);
+        [$repaired, $lost, $refused, $authored, $verified] = $this->passesRepair(
+            $tree,
+            $layout,
+            $options,
+            $losses,
+            null,
+            $form,
+            $localForm,
+        );
         if (!$lost) {
             return $repaired;
         }

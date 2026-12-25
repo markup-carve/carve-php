@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WrittenSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -187,7 +188,9 @@ final class ImportFixturesTest extends TestCase
                 $out[] = 'tree differs: got ' . json_encode($tree);
             }
         }
-        if (isset($expected['carve']) && $expected['carve'] !== $result->source) {
+        // C2-W-166: other backslashes conform only where the call reported exactly the stated losses.
+        $sameLosses = $this->lossMismatches(['lossesComplete' => true] + $expected, $result->diagnostics) === [];
+        if (isset($expected['carve']) && !WrittenSource::ofEngine()->conforms($expected['carve'], $result->source, $sameLosses)) {
             $out[] = 'carve differs: got ' . json_encode($result->source);
         }
 

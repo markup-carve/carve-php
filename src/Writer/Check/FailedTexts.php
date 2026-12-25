@@ -32,13 +32,14 @@ final class FailedTexts
     public function of(array $group, array $read): array
     {
         $texts = [];
-        $pending = $this->pairs($group, count($read) === count($group) ? $read : []);
+        $pending = $this->pairs($group, $read);
         while (($pair = array_pop($pending)) !== null) {
             [$node, $parsed] = $pair;
             $slots = $parsed?->type === $node->type ? $this->slots($parsed) : [];
             foreach ($this->slots($node) as $name => $children) {
                 $found = $slots[$name] ?? null;
-                if ($name === 'children' && !Compare::isInlineParent($node) && count($found ?? []) === count($children)) {
+                if ($name === 'children' && !Compare::isInlineParent($node)) {
+                    // Paired by place: matching equal blocks in order would lose a repeated one.
                     array_push($pending, ...$this->pairs($children, $found ?? []));
                 } elseif ($found === null || !$this->sameSlot($node, $name, $children, $found)) {
                     array_push($texts, ...$this->textsBelow($children));
@@ -47,6 +48,32 @@ final class FailedTexts
         }
 
         return $texts;
+    }
+
+    /**
+     * Those of `$texts` that stand inside a link or image of `$group` with a reference form.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $texts
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    public function insideReferences(array $group, array $texts): array
+    {
+        $inside = [];
+        while (($node = array_pop($group)) !== null) {
+            if ($node->field('refForm') !== null) {
+                $below = $this->textsBelow([$node]);
+                $inside += array_fill_keys(array_map(spl_object_id(...), $below), true);
+
+                continue;
+            }
+            foreach ($node->slotLists() as $children) {
+                array_push($group, ...$children);
+            }
+        }
+
+        return array_values(array_filter($texts, static fn (Node $text): bool => isset($inside[spl_object_id($text)])));
     }
 
     /**

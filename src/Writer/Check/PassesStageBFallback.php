@@ -173,32 +173,58 @@ trait PassesStageBFallback
     {
         $saved = $this->save();
         $this->restoreKeepingLosses($plain->candidate);
-        foreach ((new FailedTexts($this->w))->of($group, $plain->candidate->parsed?->children() ?? []) as $text) {
+        $lead = $first && !$this->w->blankFirst;
+        $failed = new FailedTexts($this->w);
+        $texts = $failed->of($group, $plain->candidate->parsed?->children() ?? []);
+        // A reference that broke takes other leaves with it, so its texts come first.
+        $references = $failed->insideReferences($group, $texts);
+        $result = 'failed';
+        if ($references !== [] && count($references) < count($texts)) {
+            $result = $this->verifyPlain($group, $lead, $references, $plain->forms);
+            $texts = $result === 'failed' ? (new FailedTexts($this->w))->of($group, $this->w->parsed?->children() ?? []) : [];
+        }
+        if ($result === 'failed') {
+            $result = $this->verifyPlain($group, $lead, $texts, $plain->forms);
+        }
+        // The bulk candidate asked for its forms beside marks that are escaped now, so they come last.
+        if ($result === 'failed' && array_diff_key($this->byId($plain->earlier), $this->byId($plain->forms)) !== []) {
+            $result = $this->verifyPlain($group, $lead, [], $plain->earlier);
+        }
+        if ($result === 'failed') {
+            $this->restore($saved);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Adds the escapes of `$texts` and the braced `$forms`, and verifies the group.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $lead
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $texts
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $forms
+     *
+     * @return 'kept'|'refused'|'failed'
+     */
+    private function verifyPlain(array $group, bool $lead, array $texts, array $forms): string
+    {
+        foreach ($texts as $text) {
             $this->escapePunctuation($text);
         }
-        $lead = $first && !$this->w->blankFirst;
-        // The bulk candidate asked for its forms beside marks that are escaped now, so they come second.
-        $rounds = [$plain->forms];
-        if (array_diff_key($this->byId($plain->earlier), $this->byId($plain->forms)) !== []) {
-            $rounds[] = $plain->earlier;
+        foreach ($forms as $node) {
+            $this->w->roundState()->setForm($node);
         }
-        foreach ($rounds as $forms) {
-            foreach ($forms as $node) {
-                $this->w->roundState()->setForm($node);
-            }
-            $this->rewrite($group);
-            if (!$this->withinBudget($group)) {
-                return 'refused';
-            }
-            if ($this->stageBReadsBack($group, $lead) || $this->losesOnlyLineEnds($group)) {
-                $this->finishStageBLint($group, $lead);
-
-                return 'kept';
-            }
+        $this->rewrite($group);
+        if (!$this->withinBudget($group)) {
+            return 'refused';
         }
-        $this->restore($saved);
+        if (!$this->stageBReadsBack($group, $lead) && !$this->losesOnlyLineEnds($group)) {
+            return 'failed';
+        }
+        $this->finishStageBLint($group, $lead);
 
-        return 'failed';
+        return 'kept';
     }
 
     /**
