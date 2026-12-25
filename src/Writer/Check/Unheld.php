@@ -324,14 +324,31 @@ final class Unheld
             if ($spelled === '') {
                 continue;
             }
-            $start = strpos($spelling, $spelled, $at);
-            if ($start === false) {
+            $end = $this->endOfLines($spelling, $spelled, $at);
+            if ($end === null) {
                 return array_slice($children, 0, $k);
             }
-            $at = $start + strlen($spelled);
+            $at = $end;
         }
 
         return $children;
+    }
+
+    /**
+     * Where the lines of `$spelled` end in `$spelling`, one behind the other from `$at`: the prefix of a container stands
+     * before each later line. Null where one is missing.
+     */
+    private function endOfLines(string $spelling, string $spelled, int $at): ?int
+    {
+        foreach (explode("\n", $spelled) as $line) {
+            $start = strpos($spelling, $line, $at);
+            if ($start === false) {
+                return null;
+            }
+            $at = $start + strlen($line);
+        }
+
+        return $at;
     }
 
     /**
