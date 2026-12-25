@@ -28,7 +28,6 @@ use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\HeadingShift;
-use MarkupCarve\Carve\Html\LossPlaces;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Inline\InlineContext;
@@ -165,7 +164,6 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
      * @param bool $parseEntries Whether the caller reads the parse channel.
      * @param \MarkupCarve\Carve\EngineReplay|null $replay The readonly render of `Carve` refused this input.
-     * @param bool $located Whether the caller reads where a loss is, not only that there is one.
      *
      * @return \MarkupCarve\Carve\RenderResult
      */
@@ -175,16 +173,8 @@ trait ParseOperations
         ?PhpRender $host = null,
         bool $parseEntries = true,
         ?EngineReplay $replay = null,
-        bool $located = true,
     ): RenderResult {
-        if (!is_string($input) || $replay !== null || !$located) {
-            return self::renderDetailed($input, [], $options, $host, parseEntries: $parseEntries, replay: $replay);
-        }
-        $opts = self::renderOptions($options, $host);
-        $places = new LossPlaces($opts);
-        $result = self::renderDetailedWith($input, self::registeredTransforms($opts->extensions), $opts, parseEntries: $parseEntries);
-
-        return $places->of($result, $input, $parseEntries, static fn (): EngineOptions => self::renderOptions($options, $host));
+        return self::renderDetailed($input, [], $options, $host, parseEntries: $parseEntries, replay: $replay);
     }
 
     /**

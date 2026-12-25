@@ -47,7 +47,10 @@ trait HeadingAndCodeHtml
         $structural = $this->headingPolicy->structural($structural, $level);
         $line = $this->line($node);
         $dir = AttrWriter::dirOf($node);
+        $previous = $this->log->currentNode;
+        $this->log->currentNode = $node;
         $attr = $this->aw->build($structural, $id, $attrs, $lang, style: ['align' => true], sourceLine: $line, dir: $dir);
+        $this->log->currentNode = $previous;
 
         return $this->state->pad($depth) . '<' . $tag . $attr . '>'
             . $this->inline->leaf($node->children ?? [], $depth + 1) . '</' . $tag . '>';

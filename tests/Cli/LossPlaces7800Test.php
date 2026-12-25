@@ -44,6 +44,27 @@ final class LossPlaces7800Test extends TestCase
                 "[[a](javascript:x)]{data-marker=x}\n",
                 ['/children/0/children/0 20 33', '/children/0/children/0/children/0/href 5 17'],
             ],
+            'attributes before the losses of the content, at every depth' => [
+                "{data-marker=x}\n> {data-marker=x}\n> - [[a]{data-marker=x}]{data-marker=x}\n",
+                [
+                    '/children/0 1 14',
+                    '/children/0/children/0 19 32',
+                    '/children/0/children/0/children/0/children/0/children/0 59 72',
+                    '/children/0/children/0/children/0/children/0/children/0/children/0 43 56',
+                ],
+            ],
+            'term, description, row and cell' => [
+                "{data-marker=x}\n: [a]{data-marker=x}\n\n  {data-marker=x}\n  b\n\n"
+                    . "| a |{data-marker=x} [b]{data-marker=x} |{data-marker=x}\n",
+                [
+                    '/children/0 1 14',
+                    '/children/0/children/1 22 35',
+                    '/children/1 41 54',
+                    '/children/2/children/0/children/0 103 116',
+                    '/children/2/children/0/children/0/children/1 67 80',
+                    '/children/2/children/0/children/0/children/1/children/0/children/0 86 99',
+                ],
+            ],
             'beside a parse entry' => ["{{ none.crv }}\n\n{data-marker=x}\n= H\n", ['/children/0 0 14', '/children/1 17 30']],
         ];
     }
@@ -63,6 +84,15 @@ final class LossPlaces7800Test extends TestCase
             $report = $this->report($source, $flags);
             self::assertSame($expected, array_map(self::place(...), $report));
         }
+    }
+
+    public function testARenderWithALossRunsOnce(): void
+    {
+        // The readonly renderer took a second render of a source with a loss.
+        $script = 'require $argv[1]; MarkupCarve\Carve\Engine::renderWithDiagnostics("{data-marker=x}\n= H\n");'
+            . ' echo (int)class_exists("MarkupCarve\Carve\Html\Typed\ReadonlyHtml", false);';
+        $autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
+        self::assertSame('0', shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script) . ' ' . escapeshellarg($autoload)));
     }
 
     public function testAnIncludeResolverIsAskedOnce(): void
@@ -96,7 +126,7 @@ final class LossPlaces7800Test extends TestCase
     {
         $source = str_repeat("{{ a.crv }}\n\n", 101);
         $options = ['includes' => ['resolver' => static fn (array $request): array => ['error' => 'not-found']]];
-        $before = Engine::renderWithDiagnostics($source, $options, parseEntries: false, located: false);
+        $before = Engine::renderWithDiagnostics($source, $options, parseEntries: false);
         $after = Engine::renderWithDiagnostics($source, $options, parseEntries: false);
         self::assertSame($before->suppressedDiagnostics, $after->suppressedDiagnostics);
         self::assertSame($this->losses($before->diagnostics), $this->losses($after->diagnostics));

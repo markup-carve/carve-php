@@ -46,7 +46,7 @@ final class ColdRenderCommand
         }
         if (!str_contains($source, '{{')) {
             try {
-                $result = Engine::renderWithDiagnostics($source, parseEntries: false, located: false);
+                $result = Engine::renderWithDiagnostics($source, parseEntries: false);
             } catch (CarveInputError|CarveOptionError) {
                 return null;
             }
@@ -74,7 +74,7 @@ final class ColdRenderCommand
         $this->resolver = ArrayFileResolver::closure($root);
         $options = ['includes' => ['resolver' => $this->resolve(...), 'file' => $id]];
         try {
-            $result = Engine::renderWithDiagnostics($source, $options, parseEntries: false, located: false);
+            $result = Engine::renderWithDiagnostics($source, $options, parseEntries: false);
         } catch (CarveInputError|CarveOptionError) {
             return null;
         }

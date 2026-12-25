@@ -492,7 +492,10 @@ trait BlockHtml
             return '';
         }
 
-        return $this->aw->build(
+        // A loss names the item, row or paragraph that holds the attribute, not the block being written.
+        $previous = $this->log->currentNode;
+        $this->log->currentNode = $node;
+        $html = $this->aw->build(
             $structural,
             null,
             $attrs instanceof Attrs ? $attrs : null,
@@ -505,6 +508,9 @@ trait BlockHtml
             AttrWriter::dirOf($node),
             $element,
         );
+        $this->log->currentNode = $previous;
+
+        return $html;
     }
 
     /**
