@@ -39,27 +39,6 @@ final class PlacedLines
     }
 
     /**
-     * Whether the source of `$node` holds a blank line, which ends the block there. A code span has none (C2-W-016).
-     */
-    public static function holdsBlankLine(Node $node): bool
-    {
-        if (
-            $node->value !== null && $node->kind !== NodeType::Text && $node->kind !== NodeType::Code
-            && preg_match(self::BLANK_LINE, $node->value) === 1
-        ) {
-            return true;
-        }
-
-        foreach (Compare::isInlineParent($node) ? $node->children() : [] as $child) {
-            if (self::holdsBlankLine($child)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
      * The parts of the lines of `$blocks` that `$source` holds from `$from` to `$to`, each with its first byte and the one
      * behind it.
      *
@@ -78,11 +57,11 @@ final class PlacedLines
         $misses = 0;
         foreach ($this->treeLines($blocks) as [$nodes, $slot, $behindPart, $beforePart]) {
             $written = $this->w->spell->inlines($this->w, $nodes, $slot === 'cell' ? Spell::IN_CELL : 0);
-            $spelled = self::withoutBlankEnds($slot === 'title' ? Blocks::titleQuotes($written) : $written, $behindPart, $beforePart);
+            $spelled = $this->withoutBlankEnds($slot === 'title' ? Blocks::titleQuotes($written) : $written, $behindPart, $beforePart);
             if ($spelled === '') {
                 continue;
             }
-            $found = self::findSpelled($region, $spelled, $cursor, $beforePart ? null : self::BEHIND[$slot]);
+            $found = $this->findSpelled($region, $spelled, $cursor, $beforePart ? null : self::BEHIND[$slot]);
             if ($found !== null) {
                 $placed[] = [$nodes, $from + $found[0], $from + $found[1]];
                 $cursor = $found[1];
@@ -120,8 +99,8 @@ final class PlacedLines
                 $lines[] = [$title, 'title', false, false];
             }
             if (Compare::isInlineParent($node)) {
-                foreach (self::brokenLines($node->children()) as $line) {
-                    array_push($lines, ...self::lineParts($line, $slot));
+                foreach ($this->brokenLines($node->children()) as $line) {
+                    array_push($lines, ...$this->lineParts($line, $slot));
                 }
             } else {
                 $below = $node->kind === NodeType::TableCell ? 'cell' : $slot;
@@ -143,7 +122,7 @@ final class PlacedLines
      *
      * @return non-empty-list<list<\MarkupCarve\Carve\Writer\Check\Node>>
      */
-    private static function brokenLines(array $nodes): array
+    private function brokenLines(array $nodes): array
     {
         $lines = [];
         $line = [];
@@ -169,7 +148,7 @@ final class PlacedLines
      *
      * @return list<array{list<\MarkupCarve\Carve\Writer\Check\Node>, string, bool, bool}>
      */
-    private static function lineParts(array $line, string $slot): array
+    private function lineParts(array $line, string $slot): array
     {
         $parts = [];
         $part = [];
@@ -177,7 +156,7 @@ final class PlacedLines
         $pending = array_reverse($line);
         while ($pending !== []) {
             $node = array_pop($pending);
-            if ($node !== null && !self::holdsBlankLine($node)) {
+            if ($node !== null && !$node->holdsBlankLine()) {
                 $part[] = $node;
 
                 continue;
@@ -207,7 +186,7 @@ final class PlacedLines
     /**
      * `$line` without the blanks around it, which the source or its parse may not hold (C2-B-027), beside no other part.
      */
-    private static function withoutBlankEnds(string $line, bool $behindPart, bool $beforePart): string
+    private function withoutBlankEnds(string $line, bool $behindPart, bool $beforePart): string
     {
         $line = $behindPart ? $line : ltrim($line, " \t");
 
@@ -220,12 +199,12 @@ final class PlacedLines
      *
      * @return array{int, int}|null
      */
-    private static function findSpelled(string $region, string $spelled, int $cursor, ?string $behind): ?array
+    private function findSpelled(string $region, string $spelled, int $cursor, ?string $behind): ?array
     {
         $lines = [];
         $all = explode("\n", $spelled);
         foreach ($all as $at => $line) {
-            $line = self::withoutBlankEnds($line, $at === 0, $at === count($all) - 1);
+            $line = $this->withoutBlankEnds($line, $at === 0, $at === count($all) - 1);
             if ($line !== '') {
                 $lines[] = $line;
             }
@@ -233,7 +212,7 @@ final class PlacedLines
         $start = null;
         $end = $cursor;
         foreach ($lines as $at => $line) {
-            $found = self::findLine($region, $line, $end, $at === count($lines) - 1 ? $behind : self::BEHIND['line']);
+            $found = $this->findLine($region, $line, $end, $at === count($lines) - 1 ? $behind : self::BEHIND['line']);
             if ($found === null) {
                 return null;
             }
@@ -244,7 +223,7 @@ final class PlacedLines
         return $start === null ? null : [$start, $end];
     }
 
-    private static function findLine(string $source, string $line, int $cursor, ?string $behind): ?int
+    private function findLine(string $source, string $line, int $cursor, ?string $behind): ?int
     {
         for ($at = strpos($source, $line, $cursor); $at !== false; $at = strpos($source, $line, $at + 1)) {
             if ($behind === null || preg_match($behind, $source, offset: $at + strlen($line)) === 1) {

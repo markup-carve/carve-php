@@ -344,7 +344,7 @@ trait CompareRules7
             return;
         }
         foreach ($es as $e) {
-            if (self::isInlineParent($e) && PlacedLines::holdsBlankLine($e)) {
+            if (self::isInlineParent($e) && $e->holdsBlankLine()) {
                 $this->c->settlesByText = true;
                 (new PlacedComparison($this->c))->compare($es, $as, $forms);
 

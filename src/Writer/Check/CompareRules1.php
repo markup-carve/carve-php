@@ -524,7 +524,7 @@ trait CompareRules1
         // C2-W-069: a pair braced for its content or place has no bare form; asking for one would only restart the rounds.
         if ($node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong) {
             // Braces do not close a pair over a blank line either.
-            return !$this->c->w->isBracedAnyway($node) && !PlacedLines::holdsBlankLine($node);
+            return !$this->c->w->isBracedAnyway($node) && !$node->holdsBlankLine();
         }
         if ($node->kind === NodeType::Comment) {
             return true;
