@@ -68,6 +68,13 @@ final class WriterState
 
     private ?DivNames $divNames = null;
 
+    private ?BlockSources $blockSources = null;
+
+    public function blockSources(): BlockSources
+    {
+        return $this->blockSources ??= new BlockSources($this);
+    }
+
     public function divNames(): DivNames
     {
         $extensions = $this->options['extensions'] ?? null;

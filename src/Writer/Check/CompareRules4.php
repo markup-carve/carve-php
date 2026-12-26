@@ -183,7 +183,7 @@ trait CompareRules4
     public static function writerEqual(WriterState $w, Node $expected, Node $actual, ?bool $crEnds = null): bool
     {
         if (
-            self::treesEqual($expected, $actual) || self::sourceCoreEquivalent($expected, $actual)
+            self::treesEqual($expected, $actual) || $w->blockSources()->readBack($expected, $actual)
             || (new BlankCrLines())->readBack($w, $expected, $actual, $crEnds)
         ) {
             return true;

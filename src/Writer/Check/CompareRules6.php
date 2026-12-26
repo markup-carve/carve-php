@@ -234,9 +234,6 @@ trait CompareRules6
 
     private function compareInline(Node $e, Node $a): void
     {
-        if (self::sourceCoreEquivalent($e, $a)) {
-            return;
-        }
         if ($e->field('key') !== null && $this->hasOtherForm($e)) {
             $this->compareRaw($e, $a);
 
@@ -250,15 +247,6 @@ trait CompareRules6
         $this->c->flags = $this->contentFlags($e);
         $this->compareInlines($e->children(), $a->children(), $e);
         $this->c->flags = $outer;
-    }
-
-    /**
-     * carve-js `sourceCoreEquivalent` (write-extension-source.ts). Extension source forms are not ported yet, so no
-     * node is equivalent through them.
-     */
-    private static function sourceCoreEquivalent(Node $e, Node $a): bool
-    {
-        return false;
     }
 
     /**
@@ -473,7 +461,7 @@ trait CompareRules6
      */
     public function compareBlock(Node $e, Node $a, bool $absorbed = false): bool
     {
-        if ($this->c->w->isLost($e) || self::sourceCoreEquivalent($e, $a)) {
+        if ($this->c->w->isLost($e) || $this->c->w->blockSources()->readBack($e, $a)) {
             return true;
         }
         if ($e->type !== $a->type) {
