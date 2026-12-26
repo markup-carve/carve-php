@@ -97,8 +97,8 @@ final class LostBreakText8742Test extends TestCase
 
         yield 'a soft break that starts a description' => [
             new DefinitionList([$k, $entry(new Paragraph([$soft, $c])), $term($a)]),
-            ":: k\n:\n  \\*c*\n:: \\*a*\n",
-            ['/0/1', '/0/2'],
+            ":: k\n: \\*c*\n:: \\*a*\n",
+            ['/0/1/0/0'],
         ];
 
         yield 'an empty description behind another one' => [
@@ -109,10 +109,10 @@ final class LostBreakText8742Test extends TestCase
 
         $quote = new DefinitionDescription([new BlockQuote([new Paragraph([$a])])]);
 
-        yield 'a bare marker that a quote takes' => [
+        yield 'a soft break that starts a description behind a quote' => [
             new DefinitionList([$k, $quote, $entry(new Paragraph([$soft, $c])), $b]),
-            ":: k\n: > \\*a*\n:\n  \\*c*\n: \\*b*\n",
-            ['/0/2'],
+            ":: k\n: > \\*a*\n: \\*c*\n: \\*b*\n",
+            ['/0/2/0/0'],
         ];
 
         yield 'a quote behind a lost term' => [
@@ -152,8 +152,8 @@ final class LostBreakText8742Test extends TestCase
 
         yield 'a heading without content before a soft break' => [
             new DefinitionList([$k, new DefinitionDescription([new Heading([$soft], 1), new Paragraph([$soft, $c])])]),
-            ":: k\n:\n  \\*c*\n",
-            ['/0/1', '/0/1/0'],
+            ":: k\n: \\*c*\n",
+            ['/0/1/0', '/0/1/1/0'],
         ];
 
         yield 'soft breaks at the end of a description' => [
