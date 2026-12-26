@@ -21,7 +21,6 @@ use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\TableCell;
-use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 
@@ -95,13 +94,9 @@ final class LiveConstructs
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param (\Closure(array<\MarkupCarve\Carve\Ast\Node>): void)|null $list Sees the children of each node.
-     * @param (\Closure(string, string): void)|null $value Sees each text, joined with those next to it, and each value, with
-     *     the letters before it.
      * @param array<string> $copied Takes the source that the writer copies for a node, where no node above it has one.
-     *
-     * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
      */
-    public function in(Document $tree, ?Closure $list = null, ?Closure $value = null, array &$copied = []): array
+    public function in(Document $tree, ?Closure $list = null, array &$copied = []): LiveWalk
     {
         $walker = new NodeWalker($tree);
         $read = new NodeRead();
@@ -118,28 +113,31 @@ final class LiveConstructs
             if ($place->inCell && ($node instanceof HardBreak || $node instanceof SoftBreak)) {
                 $place->splitAbove();
             }
-            foreach ($this->of($place, $range, $pos !== null) as $construct) {
+            $own = $this->of($place, $range, $pos !== null);
+            foreach ($own as $construct) {
                 $found[] = $construct;
                 $starts[] = $letters->count();
             }
-            if ($value !== null) {
-                $value($node instanceof Text ? $place->run : $read->value($node), $letters->before($letters->count()));
-            }
-            $letters->enter($place);
+            $letters->enter($place, $own);
             $isCopied = $place->isCopied || $this->addCopied($place, $last, $copied);
             $inCell = $place->inCell || $node instanceof TableCell;
-            $children = $walker->children($node);
-            if ($list !== null) {
-                $list($children);
+            $below = [];
+            foreach ($walker->slots($node) as $path => $children) {
+                if ($list !== null) {
+                    $list($children);
+                }
+                $slot = $path === 'children' || $children === [] ? null : $letters->order()->addSlot();
+                $runs = $letters->runs($children);
+                foreach ($children as $at => $child) {
+                    $below[] = new LivePlace($child, $range, $place, $isCopied, $inCell, $runs[$at] ?? '', $slot);
+                }
             }
-            $runs = $value === null ? [] : $letters->runs($children);
-            foreach (array_reverse($children, true) as $at => $child) {
-                $pending[] = new LivePlace($child, $range, $place, $isCopied, $inCell, $runs[$at] ?? '');
-            }
+            array_push($pending, ...array_reverse($below));
         }
         $letters->leave(null);
+        $letters->order()->settle();
 
-        return array_map(
+        $placed = array_map(
             static fn (LiveConstruct $construct, int $start): LiveConstruct => $construct->withLetters(
                 $letters->behind($start),
                 $letters->trail($construct->place),
@@ -147,6 +145,8 @@ final class LiveConstructs
             $found,
             $starts,
         );
+
+        return new LiveWalk($placed, $letters->order());
     }
 
     /**
