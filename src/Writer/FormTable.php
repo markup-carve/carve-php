@@ -31,49 +31,21 @@ final readonly class FormTable
     }
 
     /**
-     * The table, read from a source, without the marks of its spans in the rows where `$tree` leaves these out.
-     */
-    public function like(self $tree, NodeRead $read): self
-    {
-        $rows = $this->rows;
-        foreach ($rows as $at => $row) {
-            $rows[$at] = $row->withoutMarks($read, count(($tree->rows[$at] ?? $row)->cells));
-        }
-
-        return new self($this->table, $rows);
-    }
-
-    /**
-     * The rows that a span starts in or reaches into, by index.
-     *
-     * @return array<int, true>
-     */
-    public function spanned(NodeRead $read): array
-    {
-        $spanned = [];
-        $end = 0;
-        foreach ($this->rows as $at => $row) {
-            if ($at < $end || $row->hasSpan($read)) {
-                $spanned[$at] = true;
-            }
-            $end = max($end, $at + $row->height($read));
-        }
-
-        return $spanned;
-    }
-
-    /**
-     * A table of the rows `$indexes` alone, in their order.
+     * A table of the rows `$indexes` alone, in their order. Each row that marks a row span stands below a row of empty cells,
+     * so the marks do not depend on the rows left out.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param array<int> $indexes
+     *
+     * @return array{self, array<int, int|null>} The table and the index of each of its rows, null for an added one.
      */
-    public function only(NodeRead $read, array $indexes): self
+    public function only(NodeRead $read, array $indexes): array
     {
         $wanted = array_flip($indexes);
         $at = 0;
         $groups = [];
         $rows = [];
+        $places = [];
         foreach ($read->childList($this->table) as $group) {
             $kept = [];
             foreach ($read->childList($group) as $row) {
@@ -81,8 +53,16 @@ final readonly class FormTable
                     continue;
                 }
                 if (isset($wanted[$at])) {
-                    $kept[] = $row;
-                    $rows[] = $this->rows[$at];
+                    $alone = $this->rows[$at]->alone($read);
+                    if ($alone->marksRowSpan()) {
+                        $above = $alone->above();
+                        $kept[] = $above->row;
+                        $rows[] = $above;
+                        $places[] = null;
+                    }
+                    $kept[] = $alone->row;
+                    $rows[] = $alone;
+                    $places[] = $at;
                 }
                 $at++;
             }
@@ -91,7 +71,7 @@ final readonly class FormTable
             }
         }
 
-        return new self(new Table($groups, $this->table->columns), $rows);
+        return [new self(new Table($groups, $this->table->columns), $rows), $places];
     }
 
     /**

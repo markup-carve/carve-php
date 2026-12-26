@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableBody;
@@ -75,7 +76,9 @@ final class JoinedRows
                 isset($read[$at]) && !$plain[$at]->equals($read[$at], $this->prints)
                 && $cells !== [] && count($cells) <= count($forms[$at]->cells)
             ) {
-                $forms[$at] = $forms[$at]->withCells(array_pad($cells, count($forms[$at]->cells), []), $joined[$at]->line);
+                // The marks behind a cell that is taken in stand in other columns.
+                $row = $forms[$at]->isBare($this->read) ? $joined[$at]->row : $forms[$at]->row;
+                $forms[$at] = new FormRow($row, $forms[$at]->path, array_pad($cells, count($forms[$at]->cells), []), $joined[$at]->line);
             }
         }
 
@@ -92,8 +95,8 @@ final class JoinedRows
     private function joined(array $rows): array
     {
         $keys = $this->keys($rows);
-        $pipe = BlockSpelling::PIPE;
         $lines = [];
+        $above = [];
         foreach ($rows as $at => $row) {
             $forms = $row->cells;
             $sources = [];
@@ -102,18 +105,32 @@ final class JoinedRows
             }
             $rows[$at] = $row->withCells($forms);
             if ($sources !== [] && !in_array(null, $sources, true)) {
-                $lines[$at] = $pipe . ' ' . implode(' ' . $pipe . ' ', $sources) . ' ' . $pipe;
+                $lines[$at] = $this->line($sources);
+                // A row span needs a row above its mark.
+                $above[$at] = in_array(BlockSpelling::ROWSPAN, $sources, true)
+                    ? $this->line(array_fill(0, count($sources), 'x')) . "\n" : '';
             }
         }
-        $tables = $lines === [] ? [] : ($this->parse)(implode("\n\n", $lines) . "\n" . $this->tail);
+        $sources = array_map(static fn (string $line, string $row): string => $row . $line, $lines, $above);
+        $tables = $lines === [] ? [] : ($this->parse)(implode("\n\n", $sources) . "\n" . $this->tail);
         $joined = [];
         foreach (array_keys($lines) as $place => $at) {
-            if (count($tables) === count($lines) && count($tables[$place]->rows) === 1) {
-                $joined[$at] = $tables[$place]->rows[0]->withCells($tables[$place]->rows[0]->cells, $lines[$at]);
+            $read = count($tables) === count($lines) ? $tables[$place]->rows : [];
+            if (count($read) === ($above[$at] === '' ? 1 : 2)) {
+                $row = $read[count($read) - 1];
+                $joined[$at] = $row->withCells($row->cells, $lines[$at]);
             }
         }
 
         return [$rows, $joined];
+    }
+
+    /**
+     * @param array<string|null> $sources
+     */
+    private function line(array $sources): string
+    {
+        return BlockSpelling::PIPE . ' ' . implode(' ' . BlockSpelling::PIPE . ' ', $sources) . ' ' . BlockSpelling::PIPE;
     }
 
     /**
@@ -130,6 +147,13 @@ final class JoinedRows
         foreach ($rows as $at => $row) {
             $keys[$at] = [];
             foreach ($row->cells as $cell => $items) {
+                $mark = $row->mark($cell);
+                if ($mark !== null) {
+                    $keys[$at][$cell] = $mark->value;
+                    $this->cells[$mark->value] = [[], $mark === TableCellSpan::Colspan ? BlockSpelling::COLSPAN : BlockSpelling::ROWSPAN];
+
+                    continue;
+                }
                 $key = $items === [] ? '' : $this->prints->of($this->prints->paragraph($items));
                 $keys[$at][$cell] = $key;
                 if (!isset($this->cells[$key])) {

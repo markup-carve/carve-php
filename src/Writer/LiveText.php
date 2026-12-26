@@ -33,7 +33,7 @@ final readonly class LiveText
         }
         $source = $this->safest(new LiveTree($tree, $written->diagnostics), $written->source);
 
-        return $source === $written->source ? $written : new WriteResult($source, $written->diagnostics);
+        return (new StandingNodes(new NodeRead()))->without($tree, new WriteResult($source, $written->diagnostics));
     }
 
     /**

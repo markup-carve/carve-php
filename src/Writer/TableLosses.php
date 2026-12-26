@@ -29,11 +29,24 @@ final class TableLosses
      */
     private array $rows = [];
 
+    /**
+     * The paths of the reports of the first write.
+     *
+     * @var array<string, true>
+     */
+    private array $named = [];
+
+    /**
+     * What the source does not hold, by table, row and cell.
+     *
+     * @var array<int, array<int, array<int, array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic>>>>
+     */
+    private array $lost = [];
+
     public function __construct(
         private readonly CellPrints $prints,
         private readonly FlatTables $flat,
         private readonly MissingContent $missing,
-        private readonly NodeRead $nodes,
         private readonly bool $refused,
         private readonly LossEntry $entries = new LossEntry(),
     ) {
@@ -64,8 +77,9 @@ final class TableLosses
             }
         }
         $kept = [];
+        $this->named = array_fill_keys(array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $entries), true);
         foreach ($entries as $entry) {
-            if (!$this->isSettled($entry, $known, $repaired, $settled)) {
+            if (!$this->isSettled($entry, $known, $read, $settled)) {
                 $kept[] = $entry;
             }
         }
@@ -86,10 +100,10 @@ final class TableLosses
      *
      * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $entry
      * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> $known
-     * @param array<int, array<int, \MarkupCarve\Carve\Writer\RepairedRow>> $repaired
+     * @param array<int, \MarkupCarve\Carve\Writer\FormTable> $read The tables of the source.
      * @param array<string, true> $settled The paths of the tables with new rows whose every row reads back.
      */
-    private function isSettled(Diagnostic $entry, array $known, array $repaired, array $settled): bool
+    private function isSettled(Diagnostic $entry, array $known, array $read, array $settled): bool
     {
         $path = (string)$entry->path;
         if (
@@ -108,14 +122,83 @@ final class TableLosses
             return $this->isIn($path, $settled);
         }
         [$table, $index, $cell] = $row;
-        $form = ($repaired[$table][$index] ?? null)?->form;
-        if ($form === null) {
+        $form = $read[$table]->rows[$index] ?? null;
+        $wanted = $this->flat->tables[$table]->rows[$index];
+        if ($form === null || count($read[$table]->rows) !== count($this->flat->tables[$table]->rows)) {
             return false;
         }
-        $wanted = $this->flat->tables[$table]->rows[$index];
 
-        return $cell === null ? $wanted->equals($form, $this->prints)
-            : $this->prints->same($wanted->cells[$cell] ?? [], $form->cells[$cell] ?? []);
+        if ($cell === null) {
+            return $wanted->equals($form, $this->prints);
+        }
+        if (!isset($form->cells[$cell]) || $wanted->mark($cell) !== $form->mark($cell)) {
+            return false;
+        }
+
+        if ($this->prints->same($wanted->cells[$cell] ?? [], $form->cells[$cell])) {
+            return true;
+        }
+        if (!$this->isWhole($path, $wanted, $form, $cell)) {
+            return false;
+        }
+        $this->lost[$table][$index][$cell] ??= $this->lostIn($wanted, $form, $cell, $table);
+
+        return $this->isHeld($path, $this->lost[$table][$index][$cell]);
+    }
+
+    /**
+     * Whether a value of the cell reads back in a node of its own: a longer text can hold it after a lost comment.
+     */
+    private function isWhole(string $path, FormRow $wanted, FormRow $read, int $cell): bool
+    {
+        if (preg_match('~/children/\d+/children/0/children/(\d+)/value$~D', $path, $match) !== 1) {
+            return true;
+        }
+        $item = array_values($wanted->cells[$cell])[(int)$match[1]] ?? null;
+        foreach ($read->cells[$cell] as $back) {
+            if ($item !== null && $this->prints->same([$item], [$back])) {
+                return true;
+            }
+        }
+
+        return $item === null;
+    }
+
+    /**
+     * What a cell of the source does not hold, by path.
+     *
+     * @return array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function lostIn(FormRow $wanted, FormRow $read, int $cell, int $table): array
+    {
+        $alone = '/children/' . $table;
+        $supplied = $this->flat->path($alone);
+        $named = [];
+        foreach (array_keys($this->named) as $path) {
+            if (str_starts_with((string)$path, $supplied . '/')) {
+                $named[$alone . substr((string)$path, strlen($supplied))] = true;
+            }
+        }
+
+        return $this->flat->located($this->missing->of($wanted->cells[$cell] ?? [], $read->cells[$cell] ?? [], $named));
+    }
+
+    /**
+     * Whether the source holds the node at `$path` and all in it, while its cell lost `$lost`.
+     *
+     * @param string $path
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> $lost
+     */
+    private function isHeld(string $path, array $lost): bool
+    {
+        foreach (array_keys($lost) as $other) {
+            if (str_starts_with($other . '/', $path . '/') || str_starts_with($path . '/', $other . '/')) {
+                return false;
+            }
+        }
+
+        // A cell that takes in more than its content does not read back itself.
+        return $lost !== [];
     }
 
     /**
@@ -210,11 +293,16 @@ final class TableLosses
     {
         $found = [];
         foreach ($table->differing($read, $this->prints) as $index) {
-            // Behind a lost span the cells stand in other columns.
-            if ($this->isMoved($table, $read, $index)) {
-                continue;
-            }
             foreach ($table->rows[$index]->cells as $cell => $items) {
+                if (isset($named[$table->rows[$index]->path . '/children/' . $cell . '/header'])) {
+                    continue;
+                }
+                $node = $table->rows[$index]->row->children[$cell] ?? null;
+                if ($node !== null && isset($read->rows[$index]) && $table->rows[$index]->lacksMark($cell, $read->rows[$index])) {
+                    $found[] = $this->entries->field($node, $table->rows[$index]->path . '/children/' . $cell, 'span');
+
+                    continue;
+                }
                 $back = ($read->rows[$index] ?? null)?->cells[$cell] ?? [];
                 if ($this->prints->same($items, $back)) {
                     continue;
@@ -255,12 +343,6 @@ final class TableLosses
 
         return $cell === null ? [$path => true]
             : [$path => true, $node => true, $this->flat->path($this->flat->tables[$table]->rows[$index]->contentPath($cell)) => true];
-    }
-
-    private function isMoved(FormTable $table, FormTable $read, int $index): bool
-    {
-        return count($table->rows[$index]->cells) !== count($read->rows[$index]->cells ?? [])
-            && $table->rows[$index]->hasSpan($this->nodes);
     }
 
     /**

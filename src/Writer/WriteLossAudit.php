@@ -315,6 +315,7 @@ trait WriteLossAudit
         }
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $expected = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options));
+        $expected = $expected instanceof Document ? $this->asRead($expected, $read, $written->diagnostics) : $expected;
         $this->unreadBlocks($expected, $read, '', $lost, $below, $w, !$structure);
         $this->unreadReferenceKeys($expected, $read, '', $lost, $w);
 

@@ -39,6 +39,8 @@ final class SuppliedScan
 
     private bool $feedsCellLine = false;
 
+    private bool $hasSpans = false;
+
     private readonly EmptyBodies $bodies;
 
     /**
@@ -105,6 +107,14 @@ final class SuppliedScan
         return $this->feedsCellLine;
     }
 
+    /**
+     * Whether a cell has a span count above one.
+     */
+    public function hasSpans(): bool
+    {
+        return $this->hasSpans;
+    }
+
     private function node(Node $node): void
     {
         if ($this->inCell && str_contains($this->read->value($node), "\n")) {
@@ -125,6 +135,7 @@ final class SuppliedScan
             || (($node instanceof InlineExtension || $node instanceof BlockExtension) && $node->source !== null);
         $this->hasUnhosted = $this->hasUnhosted || isset($node->data) || isset($node->metadata)
             || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null));
+        $this->hasSpans = $this->hasSpans || ($node instanceof TableCell && ($node->colspan > 1 || $node->rowspan > 1));
         $outer = $this->inLine;
         $this->inLine = $outer || $node instanceof Line;
         $inCell = $this->inCell;

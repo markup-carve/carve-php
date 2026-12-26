@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
@@ -52,12 +53,56 @@ final readonly class BlockSources
 
     public function readBack(Node $expected, Node $actual): bool
     {
+        if (!$expected->readonly() instanceof BlockExtension) {
+            return $this->holdsReadBack($expected, $actual);
+        }
         if (!$this->sameBlock($expected, $actual)) {
             return false;
         }
         [$caption, $read] = [$this->caption($expected), $this->caption($actual)];
 
         return $caption === null || $read === null ? $caption === $read : Compare::treesEqual($caption, $read);
+    }
+
+    /**
+     * Whether two containers differ only in the extensions in them.
+     */
+    private function holdsReadBack(Node $expected, Node $actual): bool
+    {
+        $blocks = $expected->children();
+        $read = $actual->children();
+        if ($expected->kind !== $actual->kind || count($blocks) !== count($read) || !$this->holdsExtension($blocks)) {
+            return false;
+        }
+        $apart = ['pos' => true, 'children' => true];
+        if (!TreeEquality::equal(array_diff_key($expected->toArray(), $apart), array_diff_key($actual->toArray(), $apart))) {
+            return false;
+        }
+        $inner = !$this->hard && $this->isHardDiv($expected) ? new self($this->w, true, $this->lowered) : $this;
+        foreach ($blocks as $at => $block) {
+            if (!Compare::treesEqual($block, $read[$at]) && !$inner->readBack($block, $read[$at])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $blocks
+     */
+    private function holdsExtension(array $blocks): bool
+    {
+        foreach ($blocks as $block) {
+            if (
+                $block->readonly() instanceof BlockExtension
+                || (!$block->readonly() instanceof InlineContent && $this->holdsExtension($block->children()))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

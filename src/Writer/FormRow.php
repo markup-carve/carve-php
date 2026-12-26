@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Generated\WriterBlocks as BlockSpelling;
 
 /**
  * A table row with the content of its cells in their `CellForms`.
@@ -15,11 +18,11 @@ use MarkupCarve\Carve\Ast\Node\TableRow;
 final readonly class FormRow
 {
     /**
-     * The fields of a cell that its source writes beside the content.
+     * The fields of a cell that its source writes beside the content and the marks of a span.
      *
      * @var array<string>
      */
-    private const MARKS = ['align', 'valign', 'span', 'colspan', 'rowspan', 'attrs'];
+    private const MARKS = ['align', 'valign', 'attrs'];
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\TableRow $row
@@ -40,6 +43,24 @@ final readonly class FormRow
     }
 
     /**
+     * The span that a cell only marks, null for a cell of its own.
+     */
+    public function mark(int $cell): ?TableCellSpan
+    {
+        $node = $this->row->children[$cell] ?? null;
+
+        return $node instanceof TableCell ? $node->span : null;
+    }
+
+    /**
+     * Whether a cell is a mark that `$read` does not hold there.
+     */
+    public function lacksMark(int $cell, self $read): bool
+    {
+        return $this->mark($cell) !== null && $this->mark($cell) !== $read->mark($cell);
+    }
+
+    /**
      * @param array<int, array<\MarkupCarve\Carve\Writer\CellItem>> $cells
      * @param string|null $line
      */
@@ -49,7 +70,7 @@ final readonly class FormRow
     }
 
     /**
-     * Whether the line of the row is its cells between bare pipes.
+     * Whether the line of the row is its cells and span marks between bare pipes.
      */
     public function isBare(NodeRead $read): bool
     {
@@ -65,13 +86,10 @@ final readonly class FormRow
         return true;
     }
 
-    /**
-     * Whether a cell of the row spans columns or rows, or is the mark of such a span.
-     */
-    public function hasSpan(NodeRead $read): bool
+    public function marksRowSpan(): bool
     {
-        foreach ($read->childList($this->row) as $cell) {
-            if ($read->hasAny($cell, ['span', 'colspan', 'rowspan'])) {
+        foreach (array_keys($this->row->children) as $at) {
+            if ($this->mark($at) === TableCellSpan::Rowspan) {
                 return true;
             }
         }
@@ -80,34 +98,26 @@ final readonly class FormRow
     }
 
     /**
-     * The number of rows that the tallest cell of the row reaches over.
+     * The row without the counts of the row spans that start in it.
      */
-    public function height(NodeRead $read): int
+    public function alone(NodeRead $read): self
     {
-        $height = 1;
+        $cells = [];
         foreach ($read->childList($this->row) as $cell) {
-            $height = max($height, $read->int($cell, 'rowspan') ?? 1);
+            $cells[] = $cell instanceof TableCell && $cell->rowspan !== null ? $cell->withRowspan(null) : $cell;
         }
 
-        return $height;
+        return new self($read->withChildren($this->row, $cells), $this->path, $this->cells, $this->line);
     }
 
     /**
-     * The row without the cells that mark a span, where `$count` cells are left then.
+     * A row of as many empty cells.
      */
-    public function withoutMarks(NodeRead $read, int $count): self
+    public function above(): self
     {
-        if (count($this->cells) <= $count) {
-            return $this;
-        }
-        $cells = [];
-        foreach ($read->childList($this->row) as $at => $cell) {
-            if (isset($this->cells[$at]) && !$read->has($cell, 'span')) {
-                $cells[] = $this->cells[$at];
-            }
-        }
+        $cells = array_map(static fn (): TableCell => new TableCell([], false), $this->row->children);
 
-        return count($cells) === $count ? $this->withCells($cells) : $this;
+        return new self(new TableRow($cells), '', array_fill(0, count($cells), []));
     }
 
     /**
@@ -119,7 +129,7 @@ final readonly class FormRow
             return false;
         }
         foreach ($this->cells as $at => $cell) {
-            if (!$prints->same($cell, $other->cells[$at] ?? [])) {
+            if ($this->mark($at) !== $other->mark($at) || !$prints->same($cell, $other->cells[$at] ?? [])) {
                 return false;
             }
         }
@@ -127,11 +137,45 @@ final readonly class FormRow
         return true;
     }
 
+    /**
+     * Whether two rows have the same cells where a span mark that joins nothing counts as the text it reads as.
+     */
+    public function spells(self $other, CellPrints $prints): bool
+    {
+        if (count($this->cells) !== count($other->cells)) {
+            return false;
+        }
+        foreach ($this->cells as $at => $cell) {
+            $mark = $this->markText($at);
+            if ($mark !== $other->markText($at) || ($mark === null && !$prints->same($cell, $other->cells[$at] ?? []))) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The source of a cell that is a span mark or the text of one.
+     */
+    private function markText(int $cell): ?string
+    {
+        $mark = $this->mark($cell);
+        if ($mark !== null) {
+            return $mark === TableCellSpan::Colspan ? BlockSpelling::COLSPAN : BlockSpelling::ROWSPAN;
+        }
+        $items = array_values($this->cells[$cell] ?? []);
+        $node = count($items) === 1 ? $items[0]->node : null;
+        $isMark = $node instanceof Text && in_array($node->value, [BlockSpelling::COLSPAN, BlockSpelling::ROWSPAN], true);
+
+        return $isMark ? $node->value : null;
+    }
+
     public function node(NodeRead $read, CellPrints $prints): TableRow
     {
         $cells = $read->childList($this->row);
         foreach ($this->cells as $at => $items) {
-            if (($cells[$at] ?? null) instanceof TableCell) {
+            if (($cells[$at] ?? null) instanceof TableCell && $this->mark($at) === null) {
                 $cells[$at] = $read->withChildren($cells[$at], [$prints->paragraph($items)]);
             }
         }

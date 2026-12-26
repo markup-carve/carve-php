@@ -486,9 +486,9 @@ final class TableShape
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
-     * @param \MarkupCarve\Carve\Writer\SpanMarks $spans
+     * @param \MarkupCarve\Carve\Writer\SpanMarks|null $spans
      */
-    public function writtenWidth(Node $node, string $path, SpanMarks $spans): int
+    public function writtenWidth(Node $node, string $path, ?SpanMarks $spans): int
     {
         $width = 0;
         foreach ($this->read->childList($node) as $g => $group) {
@@ -499,7 +499,7 @@ final class TableShape
                 if (!$row instanceof TableRow) {
                     continue;
                 }
-                $cells = $spans->rows[$path . '/children/' . $g . '/children/' . $r]
+                $cells = $spans?->rows[$path . '/children/' . $g . '/children/' . $r]
                     ?? $this->read->childList($row);
                 $width = max($width, count($cells));
             }
