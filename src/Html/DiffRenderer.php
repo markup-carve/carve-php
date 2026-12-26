@@ -79,7 +79,7 @@ final class DiffRenderer
     /**
      * @phpstan-var DiffNode|null
      *
-     * @var array<mixed>|null The node around the ones that render, where the profile writes it as plain text.
+     * @var array<string, array|bool|int|string|null>|null The node around the ones that render, where the profile writes it as plain text.
      */
     private ?array $plain = null;
 
