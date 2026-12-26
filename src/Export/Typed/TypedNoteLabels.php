@@ -290,10 +290,10 @@ final class TypedNoteLabels
         }
         if ($node instanceof BlockExtension) {
             if ($this->listTables?->rows($node) !== null) {
-                return [...$this->listTables->caption($node), ...$node->slots->items['rows'] ?? []];
+                return [...(new TypedListTableTitle())->caption($node), ...$node->slots->items['rows'] ?? []];
             }
 
-            return $node->fallback !== [] ? $node->fallback : $node->children;
+            return [...(new TypedListTableTitle())->caption($node), ...$node->fallback !== [] ? $node->fallback : $node->children];
         }
         try {
             return $this->childrenOf($node)[1];

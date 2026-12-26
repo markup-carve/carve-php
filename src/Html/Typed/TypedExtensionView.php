@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Export\Typed\TypedListTableTitle;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Resolve\NumberedSlots;
 use WeakMap;
@@ -50,8 +51,9 @@ final class TypedExtensionView
 
     /**
      * @param array<string, \MarkupCarve\Carve\Extension\NodeRenderer> $rendered The registered renderers by name and version.
+     * @param bool $captions Walk the caption of a claimed list table with its fallback, which does not hold it.
      */
-    public function __construct(private readonly array $rendered)
+    public function __construct(private readonly array $rendered, private readonly bool $captions = false)
     {
         $this->slotKids = new WeakMap();
     }
@@ -68,7 +70,9 @@ final class TypedExtensionView
     {
         $caption = $node instanceof BlockExtension ? $this->captionedFence($node)?->caption : null;
         if ($caption === null && !isset($this->slotKids[$node]) && $this->renderer($node) === null) {
-            return $node->fallback ?? [];
+            $title = $this->captions && $node instanceof BlockExtension ? (new TypedListTableTitle())->caption($node) : [];
+
+            return [...$title, ...$node->fallback ?? []];
         }
         $out = $node->children;
         $items = $node->slots->items ?? [];
