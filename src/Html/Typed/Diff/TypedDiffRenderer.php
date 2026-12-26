@@ -11,16 +11,19 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
@@ -28,6 +31,7 @@ use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Html\Typed\TypedNotes;
+use MarkupCarve\Carve\Html\Typed\TypedProfile;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Option\RenderProfile;
 
@@ -66,6 +70,15 @@ final class TypedDiffRenderer
     private ?LinkNoteMarks $linkNotes = null;
 
     /**
+     * Holds each node that renders inside one the profile writes as plain text.
+     *
+     * @var \MarkupCarve\Carve\Ast\Node\Link|\MarkupCarve\Carve\Ast\Node\Span|null
+     */
+    private Link|Span|null $plain = null;
+
+    private readonly TypedProfile $profile;
+
+    /**
      * @var array<int, \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer> The renderers without heading sections, old first.
      */
     private array $inner = [];
@@ -95,6 +108,7 @@ final class TypedDiffRenderer
         private readonly TypedDiffView $nextView,
     ) {
         $this->markup = $markup;
+        $this->profile = new TypedProfile($nextHtml->o->profile);
         $this->keys = new DiffNodeKeys();
         $keys = $this->keys;
         $this->nodes = new DiffAlignment($keys->identity(...), $keys->compatible(...));
@@ -345,7 +359,7 @@ final class TypedDiffRenderer
     private function inlineHtml(Node|string|null $item, bool $deleted = false, bool $oldLive = false): InlineHtml
     {
         $node = $this->node($item);
-        if ($node instanceof SoftBreak) {
+        if ($node instanceof SoftBreak && $this->plain === null) {
             return new InlineHtml("\n");
         }
         if ($node instanceof Text && $this->fullProfile()) {
@@ -355,7 +369,8 @@ final class TypedDiffRenderer
             throw new UnsupportedNode();
         }
 
-        $inline = $this->linkNotes === null ? $node : new Link([$node], LinkNoteMarks::HREF);
+        $inline = $this->plain === null ? $node : $this->plain->withChildren([$node]);
+        $inline = $this->linkNotes === null ? $inline : new Link([$inline], LinkNoteMarks::HREF);
         $html = $this->markup->paragraphText($this->fragment(new Paragraph([$inline]), $deleted, $oldLive));
 
         return $this->linkNotes?->split($html) ?? new InlineHtml($html);
@@ -415,11 +430,59 @@ final class TypedDiffRenderer
         if ($left === null || $right === null || !$this->keys->sameBesideChildren($a, $b)) {
             return $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
         }
+        if ($this->writesPlainText($b)) {
+            return $this->pairedPlainText($a, $b, $left, $right);
+        }
         if ($a instanceof Link && $b instanceof Link) {
             return $this->pairedLink($a, $b);
         }
 
         return $this->markup->withInside($this->inlineHtml($b)->html, $this->inlineSteps($left, $right));
+    }
+
+    /**
+     * C2-H-165: a node outside the profile writes no element, and neither does a node in it.
+     */
+    private function writesPlainText(Node $node): bool
+    {
+        if ($this->plain !== null || ($node instanceof InlineContent && !$this->profile->allowsInline($node))) {
+            return true;
+        }
+
+        // C2-H-081: link text unwraps a link, whatever its destination.
+        return $node instanceof Link && $node->href !== null && $this->linkNotes === null
+            && $this->profile->writesAsText($node->href, $this->nextHtml->o);
+    }
+
+    /**
+     * C2-H-165: there is no element to hold the marks, so the text is marked where it stands.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $a
+     * @param \MarkupCarve\Carve\Ast\Node $b
+     * @param list<\MarkupCarve\Carve\Ast\Node> $left
+     * @param list<\MarkupCarve\Carve\Ast\Node> $right
+     */
+    private function pairedPlainText(Node $a, Node $b, array $left, array $right): string
+    {
+        // A changed definition can refuse the new destination alone.
+        if (!$this->writesPlainText($a)) {
+            return $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
+        }
+        // A citation group holds no inline nodes, and an extension with a fallback writes that and not its children.
+        if ($b instanceof CitationGroup || ($b instanceof InlineExtension && $b->fallback !== null)) {
+            return $this->sameInline(new DiffStep(DiffStepKind::Same, $a, $b));
+        }
+        // An index entry in a refused link gives no text.
+        if ($this->inlineHtml($b)->html === '' && $this->inlineHtml($a, true)->html === '') {
+            return '';
+        }
+        $outer = $this->plain;
+        $this->plain ??= $b instanceof Link ? new Link([], $b->href) : new Span([]);
+        try {
+            return $this->inlineSteps($left, $right);
+        } finally {
+            $this->plain = $outer;
+        }
     }
 
     /**
