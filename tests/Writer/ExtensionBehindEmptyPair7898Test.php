@@ -1,0 +1,232 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Options;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C2-X-023: the source of an extension that is written is not reported, and its block stays, whatever is lost beside it.
+ */
+final class ExtensionBehindEmptyPair7898Test extends TestCase
+{
+    /**
+     * @var string
+     */
+    private const DIV = '{"form":"div","name":"foo","body":"q\n"}';
+
+    /**
+     * @return iterable<string, array{string, string, list<string>}> The inline content in front, its text and its loss.
+     */
+    public static function fronts(): iterable
+    {
+        yield 'small caps' => ['{"type":"small_caps","children":[]}', '', ['structure-unspellable /0']];
+        yield 'nested small caps' => [
+            '{"type":"small_caps","children":[{"type":"small_caps","children":[]}]}',
+            '',
+            ['structure-unspellable /0', 'structure-unspellable /0/children/0'],
+        ];
+
+        yield 'a tab and small caps' => [
+            '{"type":"text","value":"\t"},{"type":"small_caps","children":[]}',
+            "  \t",
+            ['field-unspellable /0/value', 'structure-unspellable /1'],
+        ];
+    }
+
+    /**
+     * @param string $inline
+     * @param string $line
+     * @param list<string> $lost
+     */
+    #[DataProvider('fronts')]
+    public function testKeepsTheBlockOfTheNextItem(string $inline, string $line, array $lost): void
+    {
+        $front = '{"type":"paragraph","children":[' . $inline . ']}';
+        $losses = static fn (string $path): array => array_map(
+            static fn (string $loss): string => str_replace(' ', ' ' . $path . '/children', $loss),
+            $lost,
+        );
+        $this->assertWritten(
+            "- a\n\n{$line}\n- ::: foo\n  q\n  :::\n",
+            ['field-unspellable /children/0/spacing', ...$losses('/children/0/children/0/children/1')],
+            '{"type":"list","marker":{"kind":"bullet","char":"-"},"spacing":"tight","children":['
+                . '{"type":"list_item","children":[' . self::text('a') . ',' . $front . ']},'
+                . '{"type":"list_item","children":[' . self::extension(self::DIV) . ']}]}',
+        );
+        $this->assertWritten(
+            ":: t\n: a\n\n{$line}\n: ::: foo\n  q\n  :::\n",
+            $losses('/children/0/children/1/children/1'),
+            '{"type":"definition_list","children":[{"type":"definition_term","children":[{"type":"text","value":"t"}]},'
+                . '{"type":"definition_description","children":[' . self::text('a') . ',' . $front . ']},'
+                . '{"type":"definition_description","children":[' . self::extension(self::DIV) . ']}]}',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string, string}> The extension, and its text.
+     */
+    public static function extensions(): iterable
+    {
+        yield 'a div' => [self::extension(self::DIV), "::: foo\nq\n:::\n"];
+        yield 'a div with a title' => [
+            self::extension('{"form":"div","name":"foo","body":"q\n","title":"T u"}'),
+            "::: foo \"T u\"\nq\n:::\n",
+        ];
+
+        yield 'a div with a label' => [
+            self::extension('{"form":"div","name":"foo","body":"q\n","groupLabel":"L"}'),
+            "::: foo [L]\nq\n:::\n",
+        ];
+
+        yield 'an id' => [self::extension(self::DIV, ',"attrs":{"id":"i"}'), "{#i}\n::: foo\nq\n:::\n"];
+        yield 'a language' => [self::extension(self::DIV, ',"lang":"fr"'), "{:fr}\n::: foo\nq\n:::\n"];
+        yield 'a fence' => [self::extension('{"form":"fence","name":"foo","body":"q\n"}'), "```foo\nq\n```\n"];
+        yield 'a div with hard breaks' => [
+            self::extension('{"form":"div","name":"foo","body":"a %% c\nb\n"}', ',"attrs":{"classes":["hardbreaks"]}'),
+            "{.hardbreaks}\n::: foo\na %% c\nb\n:::\n",
+        ];
+
+        yield 'a div whose fallback has a caption' => [
+            self::extension(
+                self::DIV,
+                '',
+                '{"type":"code_block","value":"q\n","caption":{"type":"caption","children":[' . self::text('c') . ']}}',
+            ),
+            "::: foo\nq\n:::\n",
+        ];
+
+        yield 'a fence with a longer fence in it' => [
+            self::extension('{"form":"fence","name":"foo","body":"````\nx```\n"}'),
+            "`````foo\n````\nx```\n`````\n",
+        ];
+
+        yield 'a leaf' => [self::extension('{"form":"leaf","name":"foo","body":"q"}'), "::foo[q]\n"];
+    }
+
+    #[DataProvider('extensions')]
+    public function testReportsNoSourceThatIsWritten(string $extension, string $text): void
+    {
+        $front = '{"type":"paragraph","children":[{"type":"small_caps","children":[]}]}';
+        $this->assertWritten("a\n\n\n\n" . $text, ['structure-unspellable /children/1/children/0'], self::text('a'), $front, $extension);
+    }
+
+    public function testStillWritesTheFallbackOfARefusedSource(): void
+    {
+        $front = '{"type":"paragraph","children":[{"type":"small_caps","children":[]}]}';
+        $refused = self::extension('{"form":"div","name":"foo","body":"a\n\n\n\nb\n"}', '', self::text('f'));
+        $this->assertWritten(
+            "a\n\n\n\nf\n",
+            ['structure-unspellable /children/1/children/0', 'structure-unspellable /children/2'],
+            self::text('a'),
+            $front,
+            $refused,
+        );
+    }
+
+    public function testComparesAFenceWhoseCaptionNeedsARepair(): void
+    {
+        $caption = '{"type":"caption","children":[' . self::text('*f*') . ']}';
+        $fallback = '{"type":"code_block","value":"q\n","syntax":"foo","caption":' . $caption . '}';
+        $this->assertWritten(
+            "```foo\nq\n```\n^ \\*f*\n",
+            [],
+            self::extension('{"form":"fence","name":"foo","body":"q\n"}', '', $fallback),
+        );
+    }
+
+    public function testReadsTheSourceBesideTheMatchersOfOtherExtensions(): void
+    {
+        $claims = new ExtensionDefinition(
+            'other.claim',
+            '1',
+            [],
+            matcher: new Matcher(BlockExtensionForm::Fence, 'foo'),
+            transform: static function (Claim $claim): ?BlockExtension {
+                $fence = $claim->typedNode();
+
+                return $fence instanceof CodeBlock && $fence->lang === null ? new BlockExtension([], 'other.claim', [$fence], '1') : null;
+            },
+        );
+        $front = '{"type":"paragraph","children":[{"type":"small_caps","children":[]}]}';
+        $fence = self::extension('{"form":"fence","name":"foo","body":"q\n"}', ',"lang":"fr"');
+        $div = self::extension('{"form":"div","name":"bar","body":"```foo\nq\n```\n"}');
+        foreach (["{:fr}\n```foo\nq\n```\n" => $fence, "::: bar\n```foo\nq\n```\n:::\n" => $div] as $text => $extension) {
+            $tree = self::tree(self::text('a'), $front, $extension);
+            $written = Carve::writeWithDiagnostics($tree, new Options(extensions: [$claims]));
+            $this->assertSame("a\n\n\n\n" . $text, $written->source);
+            $this->assertCount(1, $written->diagnostics);
+        }
+    }
+
+    public function testReadsTheSourceBesideAMatcherThatLooksAtTheColumn(): void
+    {
+        $claims = new ExtensionDefinition(
+            'other.claim',
+            '1',
+            [],
+            matcher: new Matcher(BlockExtensionForm::Fence, 'foo'),
+            transform: static function (Claim $claim): ?BlockExtension {
+                $fence = $claim->typedNode();
+
+                return $fence instanceof CodeBlock && $fence->pos?->startColumn === 1
+                    ? new BlockExtension([], 'other.claim', [$fence], '1')
+                    : null;
+            },
+        );
+        $div = self::extension('{"form":"div","name":"bar","body":"```foo\nq\n```\n"}');
+        $list = '{"type":"list","marker":{"kind":"bullet","char":"-"},"spacing":"tight","children":['
+            . '{"type":"list_item","children":[' . self::text('a') . ','
+            . '{"type":"paragraph","children":[{"type":"small_caps","children":[]}]}]},'
+            . '{"type":"list_item","children":[' . $div . ']}]}';
+        $written = Carve::writeWithDiagnostics(self::tree($list), new Options(extensions: [$claims]));
+        $this->assertSame("- a\n\n\n- ::: bar\n  ```foo\n  q\n  ```\n  :::\n", $written->source);
+        $this->assertCount(2, $written->diagnostics);
+    }
+
+    private static function text(string $value): string
+    {
+        return '{"type":"paragraph","children":[{"type":"text","value":"' . $value . '"}]}';
+    }
+
+    private static function extension(string $source, string $fields = '', string $fallback = ''): string
+    {
+        return '{"type":"block_extension","name":"x.y","version":"1","children":[],"fallback":[' . $fallback . '],"source":'
+            . $source . $fields . '}';
+    }
+
+    /**
+     * @param string $source
+     * @param list<string> $losses
+     * @param string ...$blocks
+     */
+    private function assertWritten(string $source, array $losses, string ...$blocks): void
+    {
+        $written = Carve::writeWithDiagnostics(self::tree(...$blocks));
+        $this->assertSame($source, $written->source);
+        $this->assertSame($losses, array_map(
+            static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+            $written->diagnostics,
+        ));
+    }
+
+    private static function tree(string ...$blocks): Document
+    {
+        $json = '{"type":"document","astVersion":"3.0","extensions":[{"name":"x.y","version":"1","required":false,"slots":[]}],'
+            . '"children":[' . implode(',', $blocks) . ']}';
+
+        return Carve::decodeTree(str_replace(["\n", "\t"], ['\n', '\t'], $json));
+    }
+}

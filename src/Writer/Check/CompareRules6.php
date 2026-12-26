@@ -234,9 +234,6 @@ trait CompareRules6
 
     private function compareInline(Node $e, Node $a): void
     {
-        if (self::sourceCoreEquivalent($e, $a)) {
-            return;
-        }
         if ($e->field('key') !== null && $this->hasOtherForm($e)) {
             $this->compareRaw($e, $a);
 
@@ -250,15 +247,6 @@ trait CompareRules6
         $this->c->flags = $this->contentFlags($e);
         $this->compareInlines($e->children(), $a->children(), $e);
         $this->c->flags = $outer;
-    }
-
-    /**
-     * carve-js `sourceCoreEquivalent` (write-extension-source.ts). Extension source forms are not ported yet, so no
-     * node is equivalent through them.
-     */
-    private static function sourceCoreEquivalent(Node $e, Node $a): bool
-    {
-        return false;
     }
 
     /**
@@ -469,11 +457,31 @@ trait CompareRules6
     }
 
     /**
+     * C2-X-082: the caption of a claimed fence is compared as that of a code block. Returns false where the fences differ.
+     */
+    private function compareClaimedFence(Node $e, Node $a): bool
+    {
+        $sources = new BlockSources($this->c->w);
+        $caption = $e->kind === NodeType::BlockExtension ? $sources->caption($e) : null;
+        if ($caption === null || !$sources->sameBlock($e, $a)) {
+            return false;
+        }
+        $parsed = ($a->slot('caption') ?? [])[0] ?? null;
+        if ($parsed === null) {
+            $this->c->losses[] = [$caption, null];
+        } else {
+            $this->compareBlock($caption, $parsed);
+        }
+
+        return true;
+    }
+
+    /**
      * Compares one block with its parse. Returns false where the blocks behind it cannot be compared.
      */
     public function compareBlock(Node $e, Node $a, bool $absorbed = false): bool
     {
-        if ($this->c->w->isLost($e) || self::sourceCoreEquivalent($e, $a)) {
+        if ($this->c->w->isLost($e) || $this->compareClaimedFence($e, $a) || (new BlockSources($this->c->w))->readBack($e, $a)) {
             return true;
         }
         if ($e->type !== $a->type) {

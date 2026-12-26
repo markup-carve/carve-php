@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Writer\CompareSession;
 use MarkupCarve\Carve\Writer\DivNames;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\TextWriteContext;
+use WeakMap;
 
 /**
  * What the comparison and the rounds read and change of the writer (the fields of carve-js `Writer` in write-state.ts
@@ -67,6 +68,12 @@ final class WriterState
     public array $options = [];
 
     private ?DivNames $divNames = null;
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Writer\Check\Node, list<string>> The prints of the core block of each extension
+     *   (`BlockSources`).
+     */
+    public WeakMap $extensionCores;
 
     public function divNames(): DivNames
     {
@@ -308,6 +315,7 @@ final class WriterState
     public function __construct(public Spell $spell, ?TextWriteContext $text = null, ?CompareSession $compare = null)
     {
         $this->shared = new Shared();
+        $this->extensionCores = new WeakMap();
         $this->text = $text ?? new TextWriteContext();
         $this->compare = $compare ?? new CompareSession($this->text);
     }
