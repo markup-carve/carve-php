@@ -23,12 +23,18 @@ final class Fixer
     private const MAX_PASSES = 10;
 
     /**
-     * Attempts that each hold back one edit per added finding. After them every edit of the blamed rule is held back,
-     * the harmless ones too, which bounds the lint runs on a document with many such edits.
+     * Attempts that each hold back one edit per added finding. After them the number doubles, which bounds the lint runs.
      *
      * @var int
      */
     private const MAX_SINGLE_EXCLUSIONS = 20;
+
+    /**
+     * Runs that each may keep the labels of more references. After them every label is kept.
+     *
+     * @var int
+     */
+    private const MAX_LABEL_ROUNDS = 10;
 
     /**
      * Rules that may leave a finding beside a fixed one: their edits do not depend on each other.
@@ -60,7 +66,19 @@ final class Fixer
      */
     private array $excluded = [];
 
+    /**
+     * The labels this attempt leaves alone.
+     */
+    private FixKeptText $kept;
+
+    /**
+     * The one rule this attempt applies.
+     */
+    private ?string $only = null;
+
     private readonly TypedOptions $typed;
+
+    private readonly TypedOptions $includes;
 
     /**
      * @param array<string, mixed> $options
@@ -68,6 +86,9 @@ final class Fixer
     private function __construct(private readonly array $options)
     {
         $this->typed = (new CliOptions($options, CliOptions::LINT))->options;
+        $parse = array_intersect_key($options, ['includes' => true, 'extensions' => true, 'headingIds' => true]);
+        $this->includes = (new CliOptions($parse, CliOptions::PARSE))->options;
+        $this->kept = new FixKeptText();
         $this->readCatalog();
     }
 
@@ -80,16 +101,14 @@ final class Fixer
     {
         $counts = [];
         $fixer = new self($options);
-        $findings = new FixFindings($source, $fixer->typed);
+        $findings = new FixFindings($source, $fixer->typed, $fixer->includes);
+        // A plus fix rewrites a whole block, so it runs before the fixes that must keep the labels in it.
+        if ($findings->has('plus-attach')) {
+            $findings = $fixer->step($findings, $counts, 'plus-attach')->findings;
+        }
         for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
-            $run = $fixer->quietRun($findings);
-            if ($run->findings->source === $findings->source) {
-                break;
-            }
+            $run = $fixer->step($findings, $counts);
             $findings = $run->findings;
-            foreach ($run->counts() as $code => $count) {
-                $counts[$code] = ($counts[$code] ?? 0) + $count;
-            }
             if (!$run->withheld) {
                 break;
             }
@@ -99,48 +118,97 @@ final class Fixer
     }
 
     /**
-     * The fixes that add no finding. A fix that adds one, such as a label that no longer matches its definition, is held
-     * back, and with it every other edit of a rule that then still reports: a label can stand in several places.
+     * @param \MarkupCarve\Carve\Cli\FixFindings $findings
+     * @param array<string, int> $counts
+     * @param string|null $only
+     */
+    private function step(FixFindings $findings, array &$counts, ?string $only = null): FixRun
+    {
+        $this->only = $only;
+        $run = $this->quietRun($findings);
+        if ($run->findings->source === $findings->source) {
+            return $run->withWithheld(false);
+        }
+        foreach ($run->counts() as $code => $count) {
+            $counts[$code] = ($counts[$code] ?? 0) + $count;
+        }
+
+        return $run;
+    }
+
+    /**
+     * The fixes that add no finding and keep each reference. A fix in the label of a reference that would be lost is held
+     * back, and so is one that adds a finding, with every other edit of a rule that then still reports.
      */
     private function quietRun(FixFindings $original): FixRun
     {
         $this->excluded = [];
-        $attempt = 0;
+        $this->kept = new FixKeptText();
+        $labels = null;
+        $attempt = $rounds = 0;
         while (true) {
             $run = $this->run($original);
             if ($run->applied === []) {
                 return $run;
             }
+            $lost = $this->lostUses($original, $run);
+            if ($lost !== []) {
+                $labels ??= new FixKeptLabels($original->references());
+                if ($rounds++ < self::MAX_LABEL_ROUNDS ? $labels->add($lost) : $labels->addAll()) {
+                    $this->kept = $labels->text($original->source);
+
+                    continue;
+                }
+            }
             $added = $run->findings->addedSites($original, $this->allowedCodes($original, $run));
-            if ($added === null && $this->excluded === []) {
-                return $run;
+            // A run that ends at the limit may repeat one edit that leaves its own finding, as in `~{~`.
+            $ended = count($run->maps) < self::MAX_PASSES;
+            if ($added === null && $lost === [] && $this->excluded === [] && $ended) {
+                return $run->withWithheld($run->kept === null || !$run->kept->isEmpty() && $run->applies('plus-attach'));
             }
             if ($this->excludeIncomplete($run)) {
                 continue;
             }
-            if ($added === null) {
-                return new FixRun($run->findings, $run->applied, true);
+            if ($added === null && $lost === []) {
+                return $run->withWithheld(true);
             }
-            if (!$this->excludeCause($added, $run, $attempt++ >= self::MAX_SINGLE_EXCLUSIONS)) {
-                return new FixRun($original, []);
+            $sites = array_map(static fn (FixLostUse $use): FixSite => $run->findings->site($use->at), $lost);
+            if (!$this->excludeCause([...$sites, ...$added ?? []], $run, 2 ** max(0, $attempt++ - self::MAX_SINGLE_EXCLUSIONS))) {
+                return new FixRun($original, [], [], $this->kept);
             }
         }
     }
 
+    /**
+     * @return list<\MarkupCarve\Carve\Cli\FixLostUse>
+     */
+    private function lostUses(FixFindings $original, FixRun $run): array
+    {
+        $before = $original->references();
+
+        return $before->uses === []
+            ? []
+            : (new FixReferenceCheck($before, $run->findings->references(), $run->maps))->lost(strlen($run->findings->source));
+    }
+
     private function run(FixFindings $findings): FixRun
     {
-        $applied = [];
+        $applied = $maps = [];
+        $kept = $this->kept;
         while (true) {
-            $selected = self::nonconflicting($this->edits($findings));
+            $selected = $kept === null ? [] : self::nonconflicting($this->edits($findings, $kept));
             $next = $findings->source;
             foreach (array_reverse($selected) as $edit) {
                 $next = substr_replace($next, $edit->text, $edit->start, $edit->end - $edit->start);
             }
-            if ($next === $findings->source) {
-                return new FixRun($findings, $applied);
+            if (count($maps) === self::MAX_PASSES || $kept === null || $next === $findings->source) {
+                return new FixRun($findings, $applied, $maps, $kept);
             }
             array_push($applied, ...$selected);
-            $findings = new FixFindings($next, $this->typed);
+            $map = new FixMap($findings->source, $selected);
+            $maps[] = $map;
+            $kept = $kept->moved($map);
+            $findings = new FixFindings($next, $this->typed, $this->includes);
         }
     }
 
@@ -175,7 +243,7 @@ final class Fixer
     {
         $before = count($this->excluded);
         foreach ($run->applied as $edit) {
-            if (!isset(self::PARTIAL_RULES[$edit->code]) && $run->findings->has($edit->code)) {
+            if (!isset(self::PARTIAL_RULES[$edit->code]) && $this->reports($run, $edit->code)) {
                 $this->excluded[$edit->site->key] = true;
             }
         }
@@ -183,20 +251,27 @@ final class Fixer
         return count($this->excluded) > $before;
     }
 
+    private function reports(FixRun $run, string $code): bool
+    {
+        return $run->findings->hasOutside($code, $run->kept ?? new FixKeptText());
+    }
+
     /**
-     * Holds back the last edit at or before each added finding, or every edit of its rule.
+     * Holds back the last edits at or before each site.
      *
      * @param list<\MarkupCarve\Carve\Cli\FixSite> $added
      * @param \MarkupCarve\Carve\Cli\FixRun $run
-     * @param bool $wholeRule
+     * @param int $count Edits held back for each site.
      */
-    private function excludeCause(array $added, FixRun $run, bool $wholeRule): bool
+    private function excludeCause(array $added, FixRun $run, int $count): bool
     {
         $before = count($this->excluded);
-        $edits = array_values(array_filter($run->applied, static fn (FixEdit $edit): bool => $edit->code !== ''));
+        $edits = array_values(array_filter(
+            $run->applied,
+            fn (FixEdit $edit): bool => $edit->code !== '' && !isset($this->excluded[$edit->site->key]),
+        ));
         usort($edits, static fn (FixEdit $a, FixEdit $b): int => [$b->site->line, $b->site->column] <=> [$a->site->line, $a->site->column]);
         usort($added, static fn (FixSite $a, FixSite $b): int => [$b->line, $b->column] <=> [$a->line, $a->column]);
-        $rules = [];
         $at = 0;
         $previous = null;
         foreach ($added as $site) {
@@ -204,18 +279,11 @@ final class Fixer
                 continue;
             }
             $previous = $site;
-            while (isset($edits[$at]) && ($edits[$at]->site->isAfter($site) || isset($this->excluded[$edits[$at]->site->key]))) {
+            while (isset($edits[$at]) && $edits[$at]->site->isAfter($site)) {
                 $at++;
             }
-            if (!isset($edits[$at])) {
-                break;
-            }
-            $this->excluded[$edits[$at]->site->key] = true;
-            $rules[$edits[$at]->code] = true;
-        }
-        foreach ($wholeRule ? $edits : [] as $edit) {
-            if (isset($rules[$edit->code])) {
-                $this->excluded[$edit->site->key] = true;
+            for ($end = $at + $count; isset($edits[$at]) && $at < $end; $at++) {
+                $this->excluded[$edits[$at]->site->key] = true;
             }
         }
 
@@ -225,7 +293,7 @@ final class Fixer
     /**
      * @return list<\MarkupCarve\Carve\Cli\FixEdit>
      */
-    private function edits(FixFindings $findings): array
+    private function edits(FixFindings $findings, FixKeptText $kept): array
     {
         $edits = [];
         $headings = [];
@@ -244,7 +312,7 @@ final class Fixer
             $group = $code . ':' . $findings->site($entry->range->startOffset)->line;
             $ordinals[$group] = ($ordinals[$group] ?? -1) + 1;
             $site = $findings->site($entry->range->startOffset, $group . ':' . $ordinals[$group]);
-            if (isset($this->excluded[$site->key])) {
+            if (isset($this->excluded[$site->key]) || !$this->mayFix($entry, $kept)) {
                 continue;
             }
             if ($edit === null) {
@@ -257,6 +325,17 @@ final class Fixer
 
         // The edits of a heading hold only together, so they wait for a pass without other edits to conflict with.
         return $edits === [] && $headings !== [] ? $this->headingEdits($findings->source, $headings) : $edits;
+    }
+
+    private function mayFix(Diagnostic $entry, FixKeptText $kept): bool
+    {
+        $rule = $entry->code->value;
+        if ($this->only !== null && $rule !== $this->only) {
+            return false;
+        }
+
+        // An id line above the heading changes no label.
+        return $rule === 'snippet-in-heading-id' || $entry->range === null || !$kept->meets($rule, $entry->range);
     }
 
     /**

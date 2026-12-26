@@ -204,7 +204,7 @@ trait WriteStructuralRecovery
     {
         $core = $this->withCoreSources($tree, $options);
         $scan = new SuppliedScan($this->nodeRead, $core);
-        if (!$scan->mayHoldEmptyBody()) {
+        if (!$scan->mayHoldBlankBody()) {
             return $this->writeAsScanned($scan, $core, $layout, $options, $readsSupplied);
         }
         $bodies = new EmptyBodies($this->nodeRead);
@@ -222,7 +222,7 @@ trait WriteStructuralRecovery
     }
 
     /**
-     * The write of `$filled`, in which `$bodies` put a comment in each body without content (C2-W-057).
+     * The write of `$filled`, which `$bodies` made, with its losses at the paths of the supplied tree.
      *
      * @param \MarkupCarve\Carve\Writer\EmptyBodies $bodies
      * @param \MarkupCarve\Carve\Ast\Node\Document $filled
@@ -242,7 +242,9 @@ trait WriteStructuralRecovery
             $layout->nodes,
         ))));
 
-        return $this->writeAsScanned(new SuppliedScan($this->nodeRead, $filled), $filled, $moved, $options, $readsSupplied);
+        return $bodies->located(
+            $this->writeAsScanned(new SuppliedScan($this->nodeRead, $filled), $filled, $moved, $options, $readsSupplied),
+        );
     }
 
     /**

@@ -621,7 +621,8 @@ final class TypedDiffRenderer
         }
         $left = $this->children($old);
         if ($next instanceof Paragraph || $next instanceof Heading || $next instanceof CellParagraph) {
-            if ($left === null) {
+            // C2-H-019: a paragraph that writes nothing has no element for the marks.
+            if ($left === null || $after === '') {
                 return $this->markup->replaced($before, $after);
             }
             if (str_starts_with($after, '<figure') || str_starts_with($after, '<img')) {

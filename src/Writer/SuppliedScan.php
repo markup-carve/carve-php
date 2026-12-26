@@ -32,7 +32,7 @@ final class SuppliedScan
 
     private bool $hasSplitTexts = false;
 
-    private bool $mayHoldEmptyBody = false;
+    private bool $mayHoldBlankBody = false;
 
     private bool $endsLineBlank = false;
 
@@ -74,11 +74,11 @@ final class SuppliedScan
     }
 
     /**
-     * Whether a node may be one that `EmptyBodies` fills, also once the source of an extension gives way.
+     * Whether a node may be one that `EmptyBodies` changes, also once the source of an extension gives way.
      */
-    public function mayHoldEmptyBody(): bool
+    public function mayHoldBlankBody(): bool
     {
-        return $this->mayHoldEmptyBody;
+        return $this->mayHoldBlankBody;
     }
 
     /**
@@ -102,7 +102,7 @@ final class SuppliedScan
             || ($node instanceof InlineExtension || $node instanceof BlockExtension
             ? $node->source === null : $node instanceof SmallCaps || isset($node->children) && $node->children === []
                 && $this->read->writesNothing($node));
-        $this->mayHoldEmptyBody = $this->mayHoldEmptyBody || $this->bodies->isEmpty($node)
+        $this->mayHoldBlankBody = $this->mayHoldBlankBody || $this->bodies->mayChange($node)
             || (($node instanceof InlineExtension || $node instanceof BlockExtension) && $node->source !== null);
         $this->hasUnhosted = $this->hasUnhosted || isset($node->data) || isset($node->metadata)
             || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null));
