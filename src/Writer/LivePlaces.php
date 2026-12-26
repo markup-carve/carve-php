@@ -59,7 +59,7 @@ final class LivePlaces
                 }
                 $seen[$shared] = true;
             }
-            $found = $construct->hasOwnRange ? $this->ofHost($construct, $construct->range)
+            $found = $construct->hasOwnRange ? $this->ofHost($construct, $construct->range, $tree)
                 : array_slice($this->inRow($construct->range)[$construct->key] ?? [], $tree->count($construct->key));
             foreach ($found as $at) {
                 $places[$at] = true;
@@ -121,10 +121,11 @@ final class LivePlaces
     /**
      * @param \MarkupCarve\Carve\Writer\LiveConstruct $construct
      * @param array{int, int} $range
+     * @param \MarkupCarve\Carve\Writer\LiveTree $tree
      *
      * @return array<int>
      */
-    private function ofHost(LiveConstruct $construct, array $range): array
+    private function ofHost(LiveConstruct $construct, array $range, LiveTree $tree): array
     {
         if ($construct->part === LivePart::Attribute) {
             return $this->hostAttributes($range)[$construct->key] ?? [];
@@ -137,13 +138,26 @@ final class LivePlaces
             $at = $this->opener($text);
         } elseif ($construct->type === NodeType::Image && $this->mark === LinkMark::Bang) {
             $at = 0;
-        } elseif ($this->mark === LinkMark::Close) {
-            $at = max(strrpos($text, ']('), strrpos($text, ']['));
         } else {
-            $at = strpos($text, '[');
+            $at = $this->bracket($text, $tree);
         }
 
         return $at === false ? [] : [$start + $at];
+    }
+
+    /**
+     * The bracket of a link that takes the backslash. The brackets of a copied source stay, so there it is the one behind
+     * them.
+     */
+    private function bracket(string $text, LiveTree $tree): int|false
+    {
+        $close = max(strrpos($text, ']('), strrpos($text, ']['));
+        $open = $close === false ? false : strrpos(substr($text, 0, $close), '[');
+        if ($open !== false && $tree->isCopiedTail(substr($text, $open, (int)$close + 1 - $open))) {
+            return (int)$close + 1;
+        }
+
+        return $this->mark === LinkMark::Close ? $close : strpos($text, '[');
     }
 
     /**
@@ -224,6 +238,41 @@ final class LivePlaces
         }
 
         return $this->inRows[$known] = $places;
+    }
+
+    /**
+     * The attributes, raw formats and targets that the source can read as, each with its place, in the order of the source.
+     *
+     * @return array<array{string, int}>
+     */
+    public function spelledKeys(): array
+    {
+        $found = [];
+        foreach ($this->attributeBlocks(0, strlen($this->source)) as [$at, , $keys]) {
+            foreach ($keys as $key) {
+                $found[] = [$key, $at];
+            }
+        }
+        preg_match_all('/[`{]=([^}\s]+)/', $this->source, $formats, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        foreach ($formats as [[, $at], [$format]]) {
+            $found[] = ['raw ' . $format, $at];
+        }
+        preg_match_all('/(?:\]\(|<)([^)>\s]*)/', $this->source, $targets, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        foreach ($targets as [[, $at], [$target]]) {
+            array_push($found, ['target ' . $target, $at], ['image ' . $target, $at]);
+        }
+        usort($found, $this->byPlace(...));
+
+        return $found;
+    }
+
+    /**
+     * @param array{string, int} $a
+     * @param array{string, int} $b
+     */
+    private function byPlace(array $a, array $b): int
+    {
+        return $a[1] <=> $b[1];
     }
 
     /**
