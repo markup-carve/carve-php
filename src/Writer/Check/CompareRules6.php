@@ -457,11 +457,30 @@ trait CompareRules6
     }
 
     /**
+     * C2-X-082: the caption of a claimed fence is compared as that of a code block. Returns false where the fences differ.
+     */
+    private function compareClaimedFence(Node $e, Node $a): bool
+    {
+        $caption = $e->kind === NodeType::BlockExtension ? (new KindSlots())->caption($e) : null;
+        if ($caption === null || !BlockSources::sameBlock($this->c->w, $e, $a)) {
+            return false;
+        }
+        $parsed = ($a->slot('caption') ?? [])[0] ?? null;
+        if ($parsed === null) {
+            $this->c->losses[] = [$caption, null];
+        } else {
+            $this->compareBlock($caption, $parsed);
+        }
+
+        return true;
+    }
+
+    /**
      * Compares one block with its parse. Returns false where the blocks behind it cannot be compared.
      */
     public function compareBlock(Node $e, Node $a, bool $absorbed = false): bool
     {
-        if ($this->c->w->isLost($e) || $this->c->w->blockSources()->readBack($e, $a)) {
+        if ($this->c->w->isLost($e) || $this->compareClaimedFence($e, $a) || BlockSources::readBack($this->c->w, $e, $a)) {
             return true;
         }
         if ($e->type !== $a->type) {

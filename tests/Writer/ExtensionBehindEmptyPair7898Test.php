@@ -109,6 +109,17 @@ final class ExtensionBehindEmptyPair7898Test extends TestCase
         );
     }
 
+    public function testComparesAFenceWhoseCaptionNeedsARepair(): void
+    {
+        $caption = '{"type":"caption","children":[' . self::text('*f*') . ']}';
+        $fallback = '{"type":"code_block","value":"q\n","syntax":"foo","caption":' . $caption . '}';
+        $this->assertWritten(
+            "```foo\nq\n```\n^ \\*f*\n",
+            [],
+            self::extension('{"form":"fence","name":"foo","body":"q\n"}', '', $fallback),
+        );
+    }
+
     private static function text(string $value): string
     {
         return '{"type":"paragraph","children":[{"type":"text","value":"' . $value . '"}]}';
