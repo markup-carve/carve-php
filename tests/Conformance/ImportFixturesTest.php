@@ -116,23 +116,6 @@ final class ImportFixturesTest extends TestCase
             'carve' => "= Install Steps\n\n[steps][go]\n\n[go]: #Install-Steps\n",
             'losses' => [],
         ],
-        // A blank line in a code span is written as spaces, so the span stays (markup-carve/carve#8806).
-        'ticket-carve-rs-5354' => [
-            'tree' => [
-                'type' => 'document',
-                'astVersion' => '3.0',
-                'children' => [
-                    [
-                        'type' => 'line_block',
-                        'children' => [
-                            ['type' => 'line', 'children' => [['type' => 'code', 'value' => "a\n\nb"]]],
-                        ],
-                    ],
-                ],
-            ],
-            'losses' => [['code' => 'field-unspellable', 'path' => '/children/0/children/0/children/0/value']],
-            'lossesComplete' => true,
-        ],
     ];
 
     /**

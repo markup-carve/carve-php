@@ -24,7 +24,7 @@ use MarkupCarve\Carve\Include\ResolverBridge;
  */
 final class OptionArrays
 {
-    /** @return array{resolver: Closure, file?: string, depth?: int, bytes?: int, maxDiagnostics?: int} */
+    /** @return array{resolver: Closure, file?: string, depth?: int, bytes?: int, count?: int, maxDiagnostics?: int} */
     public function includes(Includes $includes): array
     {
         $out = ['resolver' => (new ResolverBridge())->arrayClosure($includes->resolver)];
@@ -36,6 +36,9 @@ final class OptionArrays
         }
         if ($includes->bytes !== null) {
             $out['bytes'] = $includes->bytes;
+        }
+        if ($includes->count !== null) {
+            $out['count'] = $includes->count;
         }
         if ($includes->maxDiagnostics !== null) {
             $out['maxDiagnostics'] = $includes->maxDiagnostics;

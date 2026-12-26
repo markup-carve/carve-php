@@ -30,6 +30,11 @@ final class Expander
 {
     private int $bytes = 0;
 
+    /**
+     * C2-N-067: the includes tested so far, refused ones too.
+     */
+    private int $tested = 0;
+
     private Node $root;
 
     /**
@@ -108,6 +113,7 @@ final class Expander
      */
     private function one(Node $node, ?string $from, int $depth, array $ancestors): void
     {
+        $this->tested++;
         $cause = $this->before($node, $depth);
         if ($cause !== null) {
             $this->failure($cause, $node, $from);
@@ -404,11 +410,16 @@ final class Expander
         if ($depth >= $this->options->includeDepth) {
             return 'include-depth';
         }
-        if ($this->bytes >= $this->options->includeBytes) {
-            return 'include-budget';
-        }
 
-        return null;
+        return $this->bytes >= $this->options->includeBytes || $this->countSpent() ? 'include-budget' : null;
+    }
+
+    /**
+     * C2-N-067: whether the current include is past the count cap, with the size cap not reached before it.
+     */
+    private function countSpent(): bool
+    {
+        return $this->tested > $this->options->includeCount && $this->bytes < $this->options->includeBytes;
     }
 
     /**
@@ -425,7 +436,10 @@ final class Expander
 
     private function failure(string $code, Node $node, ?string $from): void
     {
-        $message = Message::fill($code, ['path' => self::shownPath($node)] + $this->failureSlots($code, $node));
+        $slots = ['path' => self::shownPath($node)];
+        $message = $code === 'include-budget' && $this->countSpent()
+            ? Message::fill($code, $slots + ['limit' => $this->options->includeCount], 1)
+            : Message::fill($code, $slots + $this->failureSlots($code, $node));
         $this->findings->add($code, $node, $node->file, message: $message);
     }
 

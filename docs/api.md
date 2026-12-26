@@ -143,7 +143,7 @@ Fields: `string $name`, `string $value`.
 
 Class. Include resolver and limits; the legacy validator preserves the normative refusal paths.
 
-Fields: `IncludeResolver|Closure $resolver`, `?string $file`, `?int $depth`, `?int $bytes`, `?int $maxDiagnostics`.
+Fields: `IncludeResolver|Closure $resolver`, `?string $file`, `?int $depth`, `?int $bytes`, `?int $maxDiagnostics`, `?int $count`.
 
 ### `MarkupCarve\Carve\Option\Labels`
 
