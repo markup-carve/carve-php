@@ -184,6 +184,107 @@ final class TableLossEscapes8844Test extends TestCase
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private static function lossy(): array
+    {
+        return self::comment('line', 'a ');
+    }
+
+    public function testAnEmptyCellHidesNoEscape(): void
+    {
+        $note = [self::text('`c` ^[n]')];
+        $table = self::table([$note, [], $note], [[self::text('q')], [self::lossy()], [self::text('p')]]);
+        $result = (new Writer())->writeWithDiagnostics(self::document($table));
+        self::assertSame('| \`c\` ^\[n] | | \`c\` ^\[n] |' . "\n| q | %% a | p |\n", $result->source);
+        self::assertSame([self::ROWS . '1/children/1/children/0/children/0/value'], self::paths($result->diagnostics));
+    }
+
+    public function testACommentBelowTheRowsStays(): void
+    {
+        $note = [self::text('`c` ^[n]')];
+        $table = self::table([$note, $note], [[self::text('q')], [self::lossy()]]);
+        $table['children'][] = self::comment('line', 'after');
+        $result = (new Writer())->writeWithDiagnostics(self::document($table));
+        self::assertSame('| \`c\` ^\[n] | \`c\` ^\[n] |' . "\n| q | %% a |\n%% after\n", $result->source);
+    }
+
+    public function testARowOverTwoLinesIsWrittenAgainInAQuotedList(): void
+    {
+        $note = self::text('`c` ^[n]');
+        $table = self::table(
+            [[self::text('q')], [self::lossy()]],
+            [[$note, ['type' => 'hard_break'], self::text('b')], [$note]],
+        );
+        $item = ['type' => 'list_item', 'children' => [$table]];
+        $list = ['type' => 'list', 'marker' => ['kind' => 'bullet', 'char' => '-'], 'spacing' => 'tight', 'children' => [$item]];
+        $quote = ['type' => 'block_quote', 'children' => [$list]];
+        $result = (new Writer())->writeWithDiagnostics(self::document($quote));
+        self::assertSame("> - | q | %% a |\n>   " . '| \`c\` ^\[n]\ | \`c\` ^\[n] |' . "\n>   + b | |\n", $result->source);
+        self::assertCount(1, $result->diagnostics);
+    }
+
+    public function testTheSecondOfTwoCodeSpansIsReportedAlone(): void
+    {
+        $result = (new Writer())->writeWithDiagnostics(self::document(self::table([[self::code('a'), self::code('b')]])));
+        self::assertSame("| `ab` |\n", $result->source);
+        self::assertSame([self::ROWS . '0/children/0/children/0/children/1'], self::paths($result->diagnostics));
+    }
+
+    public function testASpanInAnotherRowKeepsNoRowFromBeingWrittenAgain(): void
+    {
+        $note = [self::text('`c` ^[n]')];
+        $table = self::table([[self::link()], [self::code('x|y')], $note], [$note, [self::text('_u_')], $note]);
+        $spanning = [
+
+            'type' => 'table_cell',
+            'header' => false,
+            'colspan' => 2,
+            'children' => [
+                ['type' => 'cell_paragraph', 'children' => [self::text('q')]],
+            ],
+        ];
+        $mark = ['type' => 'table_cell', 'header' => false, 'span' => 'colspan', 'children' => []];
+        $last = [
+
+            'type' => 'table_cell',
+            'header' => false,
+            'children' => [
+                ['type' => 'cell_paragraph', 'children' => [self::text('w')]],
+            ],
+        ];
+        $table['children'][0]['children'][] = ['type' => 'table_row', 'children' => [$spanning, $mark, $last]];
+        $result = (new Writer())->writeWithDiagnostics(self::document($table));
+        self::assertStringContainsString("\n" . '| \`c\` ^\[n] | \_u_ | \`c\` ^\[n] |' . "\n| q | < | w |\n", $result->source);
+    }
+
+    public function testTheRowsBelowATallCellKeepItsMark(): void
+    {
+        $note = [self::text('`c` ^[n]')];
+        $table = self::table([$note, $note], [$note], [$note], [$note, [self::link()]]);
+        $table['children'][0]['children'][0]['children'][0]['rowspan'] = 3;
+        $result = (new Writer())->writeWithDiagnostics(self::document($table));
+        $cell = '\`c\` ^\[n]';
+        self::assertStringStartsWith("| {$cell} | {$cell} |\n| ^ | {$cell} |\n| ^ | {$cell} |\n| {$cell} |", $result->source);
+    }
+
+    public function testTheBlanksInFrontOfASoftBreakAreDropped(): void
+    {
+        $table = self::table([[self::text('a '), ['type' => 'soft_break'], self::text('b')], [self::text('c')]]);
+        $result = (new Writer())->writeWithDiagnostics(self::document($table));
+        self::assertSame("| a b | c |\n", $result->source);
+        self::assertSame([self::ROWS . '0/children/0/children/0/children/1'], self::paths($result->diagnostics));
+    }
+
+    public function testAnAlignedTableStaysAligned(): void
+    {
+        $note = [self::text('`c` ^[n]')];
+        $table = self::table([$note, $note], [[self::text('q')], [self::lossy()]]);
+        $result = (new Writer())->writeWithDiagnostics(self::document($table), null, ['alignTables' => true]);
+        self::assertSame('| \`c\` ^\[n] | \`c\` ^\[n] |' . "\n| q           | %% a        |\n", $result->source);
+    }
+
+    /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
      * @return array<string|null>

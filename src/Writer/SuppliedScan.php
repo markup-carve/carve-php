@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 
@@ -36,12 +37,19 @@ final class SuppliedScan
 
     private bool $endsLineBlank = false;
 
+    private bool $feedsCellLine = false;
+
     private readonly EmptyBodies $bodies;
 
     /**
      * Whether the walk stands in a line of a line block.
      */
     private bool $inLine = false;
+
+    /**
+     * Whether the walk stands in a table cell.
+     */
+    private bool $inCell = false;
 
     public function __construct(private readonly NodeRead $read, Document $tree)
     {
@@ -89,8 +97,19 @@ final class SuppliedScan
         return $this->endsLineBlank;
     }
 
+    /**
+     * Whether an inline value in a table cell holds a line feed (`CellLineFeeds`).
+     */
+    public function feedsCellLine(): bool
+    {
+        return $this->feedsCellLine;
+    }
+
     private function node(Node $node): void
     {
+        if ($this->inCell && str_contains($this->read->value($node), "\n")) {
+            $this->feedsCellLine = true;
+        }
         if ($node instanceof Text) {
             $this->mayOmit = $this->mayOmit || $node->value === '';
             $this->hasUnhosted = $this->hasUnhosted || $node->attrs !== null || $node->lang !== null || $node->dir !== null
@@ -108,8 +127,11 @@ final class SuppliedScan
             || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null));
         $outer = $this->inLine;
         $this->inLine = $outer || $node instanceof Line;
+        $inCell = $this->inCell;
+        $this->inCell = $inCell || $node instanceof TableCell;
         $this->below($node);
         $this->inLine = $outer;
+        $this->inCell = $inCell;
     }
 
     private function below(Node $node): void
