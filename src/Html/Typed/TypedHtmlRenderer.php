@@ -759,7 +759,7 @@ final class TypedHtmlRenderer
      */
     public function expanded(array $nodes): array
     {
-        foreach ($nodes as $node) {
+        foreach ($this->includesExpanded ? $nodes : [] as $node) {
             if ($this->flattens($node)) {
                 $nodes = $this->includes->flatten($nodes);
 

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Directive;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
@@ -142,11 +143,13 @@ final class TypedNoteRenderer
      */
     private function noteBlocks(array $children, int $depth, string $back): array
     {
-        $visible = array_values(array_filter($this->inline->snippets?->paragraphs($children) ?? $children, $this->r->visible(...)));
+        // C2-N-075: the blocks of an expanded include stand in its place.
+        $visible = array_values(array_filter($this->r->expanded($children), $this->r->visible(...)));
         $last = $this->host($visible);
         $hosted = $last instanceof Paragraph && $this->r->writesParagraph($last);
-        // A block the profile degrades is written as paragraphs, so the last of them takes the backlinks.
-        $degraded = $last !== null && !$hosted && $this->r->degrade?->degrades($last) === true;
+        // A block the profile degrades and an unexpanded include (C2-H-133) are written as paragraphs, so the last of
+        // them takes the backlinks.
+        $degraded = $last !== null && !$hosted && ($last instanceof IncludeNode || $this->r->degrade?->degrades($last) === true);
         $lines = [];
         foreach ($visible as $block) {
             $html = match (true) {

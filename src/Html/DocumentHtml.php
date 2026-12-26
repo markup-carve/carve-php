@@ -116,7 +116,7 @@ trait DocumentHtml
      *
      * @return \Generator<\MarkupCarve\Carve\Node>
      */
-    private function documentBlocks(array $nodes): Generator
+    public function documentBlocks(array $nodes): Generator
     {
         foreach ($nodes as $node) {
             if (

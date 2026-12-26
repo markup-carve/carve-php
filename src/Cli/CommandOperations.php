@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Include\TypedDependencies;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -244,48 +245,69 @@ trait CommandOperations
             throw new InputError($display . ': not UTF-8', 'input-unreadable');
         }
         $options = $parsed['options'] + self::includes($parsed, $file);
-        $dependencies = [];
-        $includeOptions = $options['includes'] ?? null;
-        if (
-            isset($parsed['values']['report-includes']) && is_array($includeOptions)
-            && is_callable($includeOptions['resolver'] ?? null)
-        ) {
-            $resolver = $includeOptions['resolver'];
-            $topFile = $includeOptions['file'] ?? null;
-            $includeOptions['resolver'] = static function (array $request) use ($resolver, $topFile, &$dependencies): array {
-                $result = $resolver($request);
-                $entry = ['path' => $request['path']];
-                if (isset($request['from']) && $request['from'] !== $topFile) {
-                    $entry['from'] = $request['from'];
-                }
-                if (isset($result['text'])) {
-                    $entry['file'] = $result['id'] ?? $request['path'];
-                }
-                $entry['read'] = isset($result['text']);
-                $dependencies[] = $entry;
-
-                return $result;
-            };
-            $options['includes'] = $includeOptions;
-        }
         $json = (bool)($parsed['values']['json'] ?? false);
         $handler = self::ONE_HANDLERS[$parsed['command']] ?? 'oneRender';
 
-        return self::{$handler}($parsed, $file, $display, $source, $options, $dependencies, $json, $out, $err);
+        [$status, $record] = self::{$handler}($parsed, $file, $display, $source, $options, $json, $out, $err);
+
+        return [
+            $status, $record,
+            isset($parsed['values']['report-includes']) ? self::includeReport($parsed, $display, $source, $options) : null,
+        ];
+    }
+
+    /**
+     * C2-T-022: the include report of one file, the includes of its tree (C2-N-083).
+     *
+     * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @param string $display
+     * @param string $source
+     * @param array<string, mixed> $options
+     *
+     * @return array{file: string, dependencies: list<array{path: string, from?: string, file?: string, read: bool}>}
+     */
+    private static function includeReport(array $parsed, string $display, string $source, array $options): array
+    {
+        $tree = ($parsed['values']['from-ast'] ?? false)
+            ? self::typedTree($source, $options)
+            : self::exportInput($source, self::treeOptions($options))[0];
+        $dependencies = [];
+        foreach ((new TypedDependencies())->of($tree, null) as $include) {
+            $entry = ['path' => $include->path];
+            if ($include->from !== null) {
+                $entry['from'] = $include->from;
+            }
+            if ($include->file !== null) {
+                $entry['file'] = $include->file;
+            }
+            $dependencies[] = $entry + ['read' => $include->read];
+        }
+
+        return ['file' => $display, 'dependencies' => $dependencies];
+    }
+
+    /**
+     * The options that decide the tree of a source, its includes and the heading ids that name their sections.
+     *
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>
+     */
+    private static function treeOptions(array $options): array
+    {
+        return array_intersect_key($options, ['includes' => true, 'extensions' => true, 'headingIds' => true]);
     }
 
     /**
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @phpstan-param list<array<string, mixed>> $dependencies
      *
-     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     * @phpstan-return array{int, array<string, mixed>|null}
      *
      * @param array<string, mixed> $parsed
      * @param string $file
      * @param string $display
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<string, mixed> $dependencies
      * @param bool $json
      * @param resource $out
      * @param resource $err
@@ -298,7 +320,6 @@ trait CommandOperations
         string $display,
         string $source,
         array $options,
-        array &$dependencies,
         bool $json,
         $out,
         $err,
@@ -319,21 +340,19 @@ trait CommandOperations
             fwrite($err, 'carve[' . $diagnostic->code->value . ']: ' . $diagnostic->message . "\n");
         }
 
-        return [0, null, null];
+        return [0, null];
     }
 
     /**
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @phpstan-param list<array<string, mixed>> $dependencies
      *
-     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     * @phpstan-return array{int, array<string, mixed>|null}
      *
      * @param array<string, mixed> $parsed
      * @param string $file
      * @param string $display
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<string, mixed> $dependencies
      * @param bool $json
      * @param resource $out
      * @param resource $err
@@ -348,7 +367,6 @@ trait CommandOperations
         string $display,
         string $source,
         array $options,
-        array &$dependencies,
         bool $json,
         $out,
         $err,
@@ -370,24 +388,19 @@ trait CommandOperations
         }
         fwrite($out, $encoded . "\n");
 
-        return [
-            0, null, isset($parsed['values']['report-includes'])
-            ? ['file' => $display, 'dependencies' => $dependencies] : null,
-        ];
+        return [0, null];
     }
 
     /**
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @phpstan-param list<array<string, mixed>> $dependencies
      *
-     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     * @phpstan-return array{int, array<string, mixed>|null}
      *
      * @param array<string, mixed> $parsed
      * @param string $file
      * @param string $display
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<string, mixed> $dependencies
      * @param bool $json
      * @param resource $out
      * @param resource $err
@@ -400,7 +413,6 @@ trait CommandOperations
         string $display,
         string $source,
         array $options,
-        array &$dependencies,
         bool $json,
         $out,
         $err,
@@ -412,22 +424,19 @@ trait CommandOperations
 
         return [
             0, self::report([$display, $source, self::root($parsed, $file)], $entries, $json, $out),
-            isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
         ];
     }
 
     /**
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @phpstan-param list<array<string, mixed>> $dependencies
      *
-     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     * @phpstan-return array{int, array<string, mixed>|null}
      *
      * @param array<string, mixed> $parsed
      * @param string $file
      * @param string $display
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<string, mixed> $dependencies
      * @param bool $json
      * @param resource $out
      * @param resource $err
@@ -440,26 +449,23 @@ trait CommandOperations
         string $display,
         string $source,
         array $options,
-        array &$dependencies,
         bool $json,
         $out,
         $err,
     ): array {
-        return [self::format($parsed, $file, $display, $source, $out), null, null];
+        return [self::format($parsed, $file, $display, $source, $out), null];
     }
 
     /**
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @phpstan-param list<array<string, mixed>> $dependencies
      *
-     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     * @phpstan-return array{int, array<string, mixed>|null}
      *
      * @param array<string, mixed> $parsed
      * @param string $file
      * @param string $display
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<string, mixed> $dependencies
      * @param bool $json
      * @param resource $out
      * @param resource $err
@@ -472,26 +478,23 @@ trait CommandOperations
         string $display,
         string $source,
         array $options,
-        array &$dependencies,
         bool $json,
         $out,
         $err,
     ): array {
-        return [self::flatten($source, $options, $display, $parsed, $out, $err), null, null];
+        return [self::flatten($source, $options, $display, $parsed, $out, $err), null];
     }
 
     /**
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @phpstan-param list<array<string, mixed>> $dependencies
      *
-     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     * @phpstan-return array{int, array<string, mixed>|null}
      *
      * @param array<string, mixed> $parsed
      * @param string $file
      * @param string $display
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<string, mixed> $dependencies
      * @param bool $json
      * @param resource $out
      * @param resource $err
@@ -504,26 +507,23 @@ trait CommandOperations
         string $display,
         string $source,
         array $options,
-        array &$dependencies,
         bool $json,
         $out,
         $err,
     ): array {
-        return [...self::lintFile($parsed, $file, $display, $source, $options, $out, $err), null];
+        return self::lintFile($parsed, $file, $display, $source, $options, $out, $err);
     }
 
     /**
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @phpstan-param list<array<string, mixed>> $dependencies
      *
-     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     * @phpstan-return array{int, array<string, mixed>|null}
      *
      * @param array<string, mixed> $parsed
      * @param string $file
      * @param string $display
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<string, mixed> $dependencies
      * @param bool $json
      * @param resource $out
      * @param resource $err
@@ -538,7 +538,6 @@ trait CommandOperations
         string $display,
         string $source,
         array $options,
-        array &$dependencies,
         bool $json,
         $out,
         $err,
@@ -556,22 +555,20 @@ trait CommandOperations
         $input = ($parsed['values']['from-ast'] ?? false) ? self::typedTree($source, $options) : $source;
 
         return $to !== 'html'
-            ? self::oneExport($parsed, $file, $display, $source, $options, $dependencies, $input, $out, $err)
-            : self::oneHtml($parsed, $file, $display, $source, $options, $dependencies, $input, $out, $err);
+            ? self::oneExport($parsed, $file, $display, $source, $options, $input, $out, $err)
+            : self::oneHtml($parsed, $file, $display, $source, $options, $input, $out, $err);
     }
 
     /**
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @phpstan-param list<array<string, mixed>> $dependencies
      *
-     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     * @phpstan-return array{int, array<string, mixed>|null}
      *
      * @param array<string, mixed> $parsed
      * @param string $file
      * @param string $display
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<string, mixed> $dependencies
      * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
      * @param resource $out
      * @param resource $err
@@ -587,7 +584,6 @@ trait CommandOperations
         string $display,
         string $source,
         array $options,
-        array &$dependencies,
         Document|string $input,
         $out,
         $err,
@@ -601,8 +597,7 @@ trait CommandOperations
         }
         Options::from(array_diff_key($options, ['allowLosses' => true]), CliOptions::RENDER);
         // The export resolves with the heading ids of this parse (C2-H-022), as `render` does.
-        $parseOptions = array_intersect_key($options, ['includes' => true, 'extensions' => true, 'headingIds' => true]);
-        [$tree, $hasParseEntries] = self::exportInput($input, $parseOptions);
+        [$tree, $hasParseEntries] = self::exportInput($input, self::treeOptions($options));
         /** @var string $exportTarget */
         $exportTarget = $parsed['values']['to'] ?? 'html';
         $exporter = match ($exportTarget) {
@@ -629,7 +624,6 @@ trait CommandOperations
             $display,
             $source,
             $options,
-            $dependencies,
             $hasParseEntries,
             $export,
             $out,

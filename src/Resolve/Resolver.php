@@ -175,6 +175,8 @@ final class Resolver
      */
     private array $body = [];
 
+    private BodyNoteRanges $noteRanges;
+
     /**
      * @var array<int, int>
      */
@@ -329,7 +331,8 @@ final class Resolver
                 $r->duplicateSnippets();
             }
             $r->prepare();
-            $r->body = Walk::bodyRanges($doc, $r->pos, $r->end, $r->nodes);
+            $r->noteRanges = new BodyNoteRanges($r->nodes, $r->end);
+            $r->body = Walk::bodyRanges($doc, $r->pos, $r->end, $r->noteRanges);
             $r->numberFootnotes();
             $r->headingIds();
             $r->captions();

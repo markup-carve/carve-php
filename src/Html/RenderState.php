@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Resolve\BodyNoteRanges;
 use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
@@ -302,9 +303,10 @@ final class RenderState
             // C2-H-158: with no section to place, the directive is a plain `<div class="footnotes">`.
             $this->placingDirective = null;
         }
-        $body = Walk::bodyRanges($doc, $this->pos, $this->end, $this->nodes);
-        $this->allAdmonitionIds($body);
-        $this->allRefs($body);
+        $notes = new BodyNoteRanges($this->nodes, $this->end);
+        $body = Walk::bodyRanges($doc, $this->pos, $this->end, $notes);
+        $this->allAdmonitionIds($body, $notes);
+        $this->allRefs($body, $notes);
         $this->nodes = [];
         $this->end = [];
         $this->pos = [];
@@ -374,10 +376,11 @@ final class RenderState
      * The body first, then the notes in number order (C2-H-088).
      *
      * @param array<array{0: int, 1: int}> $body
+     * @param \MarkupCarve\Carve\Resolve\BodyNoteRanges $notes
      *
      * @return void
      */
-    private function allRefs(array $body): void
+    private function allRefs(array $body, BodyNoteRanges $notes): void
     {
         foreach ($body as [$from, $to]) {
             $this->refs($from, $to);
@@ -385,7 +388,9 @@ final class RenderState
         foreach ($this->notes as $note) {
             $at = $this->pos[spl_object_id($note)] ?? null;
             if ($at !== null) {
-                $this->refs($at + 1, $this->end[$at]);
+                foreach ($notes->ofNote($at, $this->end[$at]) as [$from, $to]) {
+                    $this->refs($from, $to);
+                }
             }
         }
     }
@@ -394,10 +399,11 @@ final class RenderState
      * The body first, then the footnote bodies in number order (C2-H-156).
      *
      * @param array<array{0: int, 1: int}> $body
+     * @param \MarkupCarve\Carve\Resolve\BodyNoteRanges $notes
      *
      * @return void
      */
-    private function allAdmonitionIds(array $body): void
+    private function allAdmonitionIds(array $body, BodyNoteRanges $notes): void
     {
         foreach ($body as [$from, $to]) {
             $this->admonitionIds($from, $to);
@@ -405,7 +411,9 @@ final class RenderState
         foreach ($this->notes as $note) {
             $at = $note->type === 'footnote' ? $this->pos[spl_object_id($note)] ?? null : null;
             if ($at !== null) {
-                $this->admonitionIds($at, $this->end[$at]);
+                foreach ($notes->ofNote($at, $this->end[$at]) as [$from, $to]) {
+                    $this->admonitionIds($from, $to);
+                }
             }
         }
     }

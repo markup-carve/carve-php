@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 
@@ -122,12 +123,22 @@ final class NoteRenderer
      */
     private function blocks(array $children, int $depth, string $back): array
     {
+        // C2-N-075: the blocks of an expanded include stand in its place.
+        foreach ($children as $child) {
+            if ($child->kind === NodeType::IncludeNode) {
+                $children = iterator_to_array($this->r->documentBlocks($children), false);
+
+                break;
+            }
+        }
         $visible = $this->r->visibleOf($children);
         $last = $this->host($visible, $depth + 1);
         $endsWithParagraph = $last !== null && $this->r->writesParagraph($last);
         $profile = $this->r->profile;
-        // A block the profile degrades is written as paragraphs, so the last of them takes the backlinks.
-        $degraded = $last !== null && !$endsWithParagraph && $profile !== null && !$profile->allowsBlock($last, $depth + 1);
+        // A block the profile degrades and an unexpanded include (C2-H-133) are written as paragraphs, so the last of
+        // them takes the backlinks.
+        $degraded = $last !== null && !$endsWithParagraph
+            && ($last->kind === NodeType::IncludeNode || $profile !== null && !$profile->allowsBlock($last, $depth + 1));
         $hosted = $endsWithParagraph;
         $lines = [];
         foreach ($visible as $block) {
