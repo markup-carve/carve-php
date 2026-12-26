@@ -8,13 +8,11 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\EngineOptions as Options;
-use MarkupCarve\Carve\Json\TreeDecoder;
-use MarkupCarve\Carve\Resolve\Resolver;
+use MarkupCarve\Carve\Resolve\GfmAnchors;
 
 /**
- * Rewrites local fragments to the one heading id they match without regard to case, and sets each heading's
- * `generatedId` when the check resolved the tree.
+ * Rewrites local fragments to the id of the heading they name by its GitHub anchor or in another case, and sets each
+ * heading's `generatedId` when the check resolved the tree.
  *
  * @internal
  */
@@ -27,48 +25,23 @@ final class HeadingFragmentRewrite
      */
     private const DESTINATIONS = ['link' => 'href', 'image' => 'src', 'link_reference_definition' => 'href'];
 
-    /**
-     * The resolved `generatedId` of each heading, in the pre-order the walk visits them.
-     *
-     * @var array<string|null>
-     */
-    private array $generated = [];
-
     private int $heading = 0;
 
     /**
      * @param array<string, string> $definitions The local destination of each link definition by its key.
      * @param array<string, true> $ids
-     * @param array<string, string|null> $aliases
-     * @param string|null $tree The imported document as tree JSON, when the check resolves it.
-     * @param list<string>|null $generated Heading ids already known from a plain tree.
+     * @param array<string, string|null> $aliases The one id by its lower case; null where several differ in case only,
+     *     which stay as written (carve#3323).
+     * @param array<string, string> $anchors The heading ids by GitHub anchor (carve#8811).
+     * @param array<string|null> $generated The `generatedId` of each heading in tree order, where the check resolved it.
      */
     public function __construct(
         private readonly array $definitions,
         private readonly array $ids,
         private readonly array $aliases,
-        ?string $tree = null,
-        ?array $generated = null,
+        private readonly array $anchors,
+        private readonly array $generated = [],
     ) {
-        if ($generated !== null) {
-            $this->generated = $generated;
-
-            return;
-        }
-        $doc = $tree === null ? null : TreeDecoder::json($tree);
-        if ($doc === null) {
-            return;
-        }
-        Resolver::resolve($doc, null, Options::from([], ['parse', 'resolve']));
-        $pending = [$doc];
-        while ($pending !== []) {
-            $node = array_pop($pending);
-            if ($node->type === 'heading') {
-                $id = $node->f['generatedId'] ?? null;
-                $this->generated[] = is_string($id) ? $id : null;
-            }
-            array_push($pending, ...array_reverse($node->children ?? []));
-        }
     }
 
     /**
@@ -94,7 +67,8 @@ final class HeadingFragmentRewrite
             $own = $type === 'link_reference_definition' || ($key === null && $field === 'href');
             $replacement = is_string($href) && ($own || is_string($key) && $this->follows($key, $href)) ? $this->replacement($href) : null;
             if ($replacement !== null) {
-                $node[$field] = '#' . $replacement;
+                [$target, $reason] = $replacement;
+                $node[$field] = '#' . $target;
             }
             // A reference use follows its definition, which reports the destination.
             if ($replacement !== null && $own) {
@@ -104,8 +78,7 @@ final class HeadingFragmentRewrite
                     ),
                     Severity::Hint,
                     Channel::Parse,
-                    'Rewrote link fragment ' . rawurldecode($href) . ' to #' . $replacement
-                        . ', the one heading id it matches without regard to case.',
+                    'Rewrote link fragment ' . rawurldecode($href) . ' to #' . $target . ', ' . $reason . '.',
                     $nodePath,
                 );
             }
@@ -129,7 +102,12 @@ final class HeadingFragmentRewrite
         return isset($this->definitions[$key]) && $this->definitions[$key] === $href;
     }
 
-    private function replacement(string $href): ?string
+    /**
+     * The id of the heading a destination names without being its id, and why; null where it stays.
+     *
+     * @return array{string, string}|null
+     */
+    private function replacement(string $href): ?array
     {
         if (!str_starts_with($href, '#')) {
             return null;
@@ -142,8 +120,31 @@ final class HeadingFragmentRewrite
         if (preg_match('//u', $fragment) !== 1 || isset($this->ids[$fragment])) {
             return null;
         }
-        $replacement = $this->aliases[function_exists('mb_strtolower') ? mb_strtolower($fragment, 'UTF-8') : strtolower($fragment)] ?? null;
+        $key = function_exists('mb_strtolower') ? mb_strtolower($fragment, 'UTF-8') : strtolower($fragment);
+        $alias = $this->aliases[$key] ?? null;
+        if ($alias === null && array_key_exists($key, $this->aliases)) {
+            return null;
+        }
+        $id = $this->anchors[(new GfmAnchors())->normal($fragment)] ?? $alias;
+        if ($id === null || $id === $fragment) {
+            return null;
+        }
 
-        return $replacement !== $fragment ? $replacement : null;
+        $reason = $id === $alias ? 'the one heading id it matches without regard to case' : 'the id of the heading with that GitHub anchor';
+
+        return [$this->encoded($id), $reason];
+    }
+
+    /**
+     * An id as a destination writes it: printable non-ASCII stays, the rest is percent-encoded as in carve-js.
+     */
+    private function encoded(string $id): string
+    {
+        if (preg_match('/[^A-Za-z0-9_-]/', $id) !== 1) {
+            return $id;
+        }
+        preg_match_all('/[^A-Za-z0-9\-_.!~*\'()\x{80}-\x{10FFFF}]|[\p{Z}\p{Cc}]/u', $id, $matches);
+
+        return strtr($id, array_combine($matches[0], array_map(rawurlencode(...), $matches[0])));
     }
 }

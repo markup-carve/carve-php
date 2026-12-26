@@ -12,10 +12,11 @@ use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Resolve\GfmAnchors;
 use MarkupCarve\Carve\Resolve\Slug;
 
 /**
- * The single-file form of the directory importer's unique heading-fragment case repair.
+ * The heading fragments of a single-file GFM import.
  *
  * @internal
  */
@@ -47,7 +48,11 @@ final class HeadingFragmentFixup
             return $children;
         }
         if ($simple !== null) {
-            $rewrite = new HeadingFragmentRewrite($definitions, [$simple => true], [self::lower($simple) => $simple]);
+            $id = Slug::of($simple, HeadingIds::KeepCase);
+            $github = new GfmAnchors();
+            $anchor = $github->normal($github->of($simple));
+            $anchors = $anchor === '' ? [] : [$anchor => $id];
+            $rewrite = new HeadingFragmentRewrite($definitions, [$id => true], [self::lower($id) => $id], $anchors);
         } else {
             $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children];
             $read = $document;
@@ -55,13 +60,14 @@ final class HeadingFragmentFixup
             $plainTargets = (new PlainHeadingTargets())->of($typed);
             if ($plainTargets !== null) {
                 [$ids, $aliases, $generated] = $plainTargets;
-                $rewrite = new HeadingFragmentRewrite($definitions, $ids, $aliases, generated: $generated);
             } else {
                 [$ids, $aliases] = HeadingTargets::fromHtml(Carve::render($typed, new Options(rawHtml: true)));
                 // carve-js resolves the tree for this check, which leaves each heading's `generatedId` on the imported tree.
                 $tree = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, DeepJson::DEPTH);
-                $rewrite = new HeadingFragmentRewrite($definitions, $ids, $aliases, $tree === false ? null : $tree);
+                $generated = $tree === false ? [] : (new ResolvedHeadingIds())->of($tree);
             }
+            $anchors = (new HeadingAnchors($typed, $generated))->ids();
+            $rewrite = new HeadingFragmentRewrite($definitions, $ids, $aliases, $anchors, $generated);
         }
         $rewrite->walk($children, '/children', $diagnostics);
 
@@ -69,7 +75,7 @@ final class HeadingFragmentFixup
     }
 
     /**
-     * A plain single heading has no competing generated or raw target. Its slug needs no render pass.
+     * The text of a plain single heading, which has no competing generated or raw target: its slug needs no render pass.
      *
      * @param array<mixed> $nodes
      * @param bool $hasHeading
@@ -117,7 +123,7 @@ final class HeadingFragmentFixup
             }
         }
 
-        return $plain === null || $complex ? null : Slug::of($plain, HeadingIds::KeepCase);
+        return $complex ? null : $plain;
     }
 
     /**
