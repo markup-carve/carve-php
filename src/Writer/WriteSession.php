@@ -203,6 +203,11 @@ final class WriteSession
     private bool $lossReported = false;
 
     /**
+     * Whether a tree of this write holds a block extension with a source.
+     */
+    private bool $hasBlockSources = false;
+
+    /**
      * C2-W-134: `image-alt-unknown` is not among them.
      *
      * @var array<string, true>

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -548,8 +549,7 @@ trait WriteGroupReadback
     }
 
     /**
-     * Whether a supplied tree compares with its read-back by C2-A-161: a 2.0 document without the rewrites the writer
-     * may spell (carve-js `holdsRewrites`) or a span count it spells with marks (C2-W-145).
+     * Whether a supplied tree compares with its read-back by C2-A-161.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      */
@@ -574,6 +574,7 @@ trait WriteGroupReadback
             if ($node instanceof Node && $this->incomparable($node)) {
                 return false;
             }
+            $this->hasBlockSources = $this->hasBlockSources || $node instanceof BlockExtension;
             foreach ($this->nodeRead->fields($node) as $value) {
                 if ($value instanceof Node || is_array($value)) {
                     $pending[] = $value;
@@ -585,8 +586,8 @@ trait WriteGroupReadback
     }
 
     /**
-     * Whether a node of the tree keeps `comparableShape()` from holding: an extension the read-back cannot match, or a
-     * field only a supplied tree carries.
+     * Whether a node of the tree keeps `comparableShape()` from holding: an extension that is written as its fallback,
+     * or a field without a spelling.
      */
     private function incomparable(Node $node): bool
     {
@@ -596,8 +597,7 @@ trait WriteGroupReadback
                     $this->nodeRead->name($node) === null
                     || (str_contains($this->nodeRead->name($node) ?: '', Position::QUALIFIED_NAME_SEPARATOR)
                         && !$this->readsRegistered($node))
-            )) || $type === NodeType::BlockExtension || $this->nodeRead->has($node, 'data')
-            || $this->nodeRead->has($node, 'colspan') || $this->nodeRead->has($node, 'rowspan');
+            )) || ($node instanceof BlockExtension && $node->source === null) || $this->nodeRead->has($node, 'data');
     }
 
     /**
@@ -649,11 +649,12 @@ trait WriteGroupReadback
         HeapPages::release();
         $readTree = $this->compare->unpositioned($source, $options);
         if ($tree instanceof Document) {
-            $expected = new Document($tree->children, AstVersion::CURRENT);
+            $expected = new Document($this->asRead($tree, $readTree)->children, AstVersion::CURRENT);
             $actual = new Document($readTree->children, AstVersion::CURRENT);
 
             $same = $this->compare->fingerprint($expected) === $this->compare->fingerprint($actual);
-            $this->readBackAs = $same ? [$tree, $source] : $this->readBackAs;
+            // A core block that stands for an extension proves nothing about the title escapes of a claimed fence.
+            $this->readBackAs = $same && !$this->hasBlockSources ? [$tree, $source] : $this->readBackAs;
 
             return $same;
         }
@@ -668,6 +669,18 @@ trait WriteGroupReadback
         }
 
         return true;
+    }
+
+    /**
+     * The tree with the core block that the read-back holds for each block extension (C2-X-023).
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node $read
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     */
+    private function asRead(Document $tree, Node $read, array $entries = []): Document
+    {
+        return $this->hasBlockSources ? (new ReadExtensions($this->nodeRead))->in($tree, $read, $entries) : $tree;
     }
 
     /**

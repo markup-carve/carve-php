@@ -126,11 +126,18 @@ final class SpanMarksWalk
         $this->out = [];
         $this->column = 0;
         $changed = false;
+        $isOpen = false;
         $children = $read->childList($row);
         $cells = array_values($children);
         $keys = array_keys($children);
         foreach ($cells as $n => $cell) {
-            $changed = $this->takePending($cell) || $changed;
+            // A `<` with no cell before it joins nothing.
+            if ($read->span($cell) === 'colspan' && $isOpen) {
+                $this->cover($this->column);
+            }
+            $isMarked = $this->takePending($cell);
+            $changed = $isMarked || $changed;
+            $isOpen = $read->span($cell) === null || ($isOpen && !$isMarked && $read->span($cell) === 'colspan');
             $at = $path . '/children/' . $keys[$n];
             $this->out[] = [$cell, $at];
             if ($read->span($cell) === 'rowspan' && isset($this->pending[$this->column])) {
@@ -139,6 +146,9 @@ final class SpanMarksWalk
             $colspan = $read->colspan($cell) ?? 1;
             $missing = $this->addColumns($cells, $n, $colspan, $at);
             $changed = $changed || $missing > 0;
+            for ($covered = 1; $covered <= $missing; $covered++) {
+                $this->cover($this->column + $covered);
+            }
             $rowspan = $read->rowspan($cell) ?? 1;
             if ($rowspan > 1) {
                 $this->pending[$this->column] = [$at, $rowspan - 1, $colspan];
@@ -218,6 +228,17 @@ final class SpanMarksWalk
         }
 
         return $added;
+    }
+
+    /**
+     * Ends a row span from above in a column that a cell of this row covers: a `^` below that cell joins nothing.
+     */
+    private function cover(int $column): void
+    {
+        if (($this->pending[$column][1] ?? 0) > 0) {
+            $this->addUnspelled($this->pending[$column][0]);
+            $this->pending[$column][1] = 0;
+        }
     }
 
     private function addUnspelled(string $at): void

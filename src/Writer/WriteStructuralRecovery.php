@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Layout\Layout;
@@ -117,23 +118,40 @@ trait WriteStructuralRecovery
             : $this->writeHosted($tree, $layout, $options, $readsSupplied);
         $supplied = $written->diagnostics === [] || $this->parsedSource !== null ? null : (new WriterInput())->node($tree);
         if ($supplied instanceof Document) {
-            $parse = fn (string $source): Document => $this->compare->positioned($source, $options);
-            $written = (new IndependentLosses($this->nodeRead))->with(
-                $supplied,
-                $written,
-                fn (Document $spelled): WriteResult => $this->writeHosted($spelled, null, $options, $readsSupplied),
-                $parse,
-            );
-            $written = (new TableRepair(
-                $this->nodeRead,
-                fn (Document $tables, Layout $layout): WriteResult => $this->writeHosted($tables, $layout, $options, $readsSupplied),
-                $parse,
-                ($options['alignTables'] ?? false) === true,
-            ))->with($supplied, $written);
+            $spans = new SpelledSpans($this->nodeRead, $supplied);
+            $marked = $spans->tree();
+            $written = $marked === null ? $this->withNamedLosses($supplied, $written, $options, $readsSupplied)
+                : $spans->located($this->withNamedLosses($marked, $spans->placed($written), $options, $readsSupplied));
         }
         $bare = $this->inNoteForms($written->source, $options);
 
         return $bare === $written->source ? $written : new WriteResult($bare, $written->diagnostics);
+    }
+
+    /**
+     * The write of `$tree` with the losses and the table rows that another loss hides.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function withNamedLosses(Document $tree, WriteResult $written, array $options, bool $readsSupplied): WriteResult
+    {
+        $parse = fn (string $source): Document => $this->compare->positioned($source, $options);
+        $written = (new IndependentLosses($this->nodeRead))->with(
+            $tree,
+            $written,
+            fn (Document $spelled): WriteResult => $this->writeHosted($spelled, null, $options, $readsSupplied),
+            $parse,
+        );
+
+        return (new TableRepair(
+            $this->nodeRead,
+            fn (Document $tables, Layout $layout): WriteResult => $this->writeHosted($tables, $layout, $options, $readsSupplied),
+            $parse,
+            ($options['alignTables'] ?? false) === true,
+        ))->with($tree, $written);
     }
 
     /**
@@ -238,6 +256,18 @@ trait WriteStructuralRecovery
     }
 
     /**
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param \Closure(string): ?string $path The place of a node in the written tree.
+     */
+    private function placedLayout(?Layout $layout, Closure $path): ?Layout
+    {
+        return $layout?->withNodes(array_values(array_filter(array_map(
+            fn (LayoutNode $entry): ?LayoutNode => $this->remappedEntry($entry, $path),
+            $layout->nodes,
+        ))));
+    }
+
+    /**
      * The write of `$filled`, which `$bodies` made, with its losses at the paths of the supplied tree.
      *
      * @param \MarkupCarve\Carve\Writer\EmptyBodies $bodies
@@ -253,10 +283,7 @@ trait WriteStructuralRecovery
         array $options,
         bool $readsSupplied,
     ): WriteResult {
-        $moved = $layout?->withNodes(array_values(array_filter(array_map(
-            fn (LayoutNode $entry): ?LayoutNode => $this->remappedEntry($entry, $bodies->filledPath(...)),
-            $layout->nodes,
-        ))));
+        $moved = $this->placedLayout($layout, $bodies->filledPath(...));
 
         return $bodies->located(
             $this->writeAsScanned(new SuppliedScan($this->nodeRead, $filled), $filled, $moved, $options, $readsSupplied),
@@ -271,6 +298,31 @@ trait WriteStructuralRecovery
      * @param bool $readsSupplied
      */
     private function writeAsScanned(
+        SuppliedScan $scan,
+        Document $tree,
+        ?Layout $layout,
+        array $options,
+        bool $readsSupplied,
+    ): WriteResult {
+        $spans = $scan->hasSpans() ? new SpelledSpans($this->nodeRead, $tree) : null;
+        $marked = $spans?->tree();
+        if ($spans !== null && $marked !== null) {
+            return $spans->located(
+                $this->writeWithSpans($scan, $marked, $this->placedLayout($layout, $spans->writtenPath(...)), $options, $readsSupplied),
+            );
+        }
+
+        return $this->writeWithSpans($scan, $tree, $layout, $options, $readsSupplied);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\SuppliedScan $scan
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeWithSpans(
         SuppliedScan $scan,
         Document $tree,
         ?Layout $layout,
@@ -382,7 +434,7 @@ trait WriteStructuralRecovery
             $comments = (new LineBlockComments($this->nodeRead))->in($tree);
             $kept = $fallbacks->omitting($comments ?: $omitted->in($tree));
             if ($kept !== null) {
-                $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
+                $moved = $this->placedLayout($layout, $fallbacks->splicedPath(...));
                 $written = $fallbacks->restored($this->writeOmitting($kept, $moved, $options, $readsSupplied, $spliced));
                 $written = $omitted->withSlotLosses($tree, (new LineBlockLosses($this->nodeRead, $written))->withoutKept($tree));
 
@@ -429,7 +481,7 @@ trait WriteStructuralRecovery
         $left = (new LineBlockComments($this->nodeRead))->in($spliced);
         foreach (array_keys(array_filter($comments)) as $path) {
             if (!array_key_exists((string)$fallbacks->splicedPath($path), $left)) {
-                $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
+                $moved = $this->placedLayout($layout, $fallbacks->splicedPath(...));
 
                 return $fallbacks->restored($this->writeOmitting($spliced, $moved, $options, $readsSupplied, true));
             }
@@ -487,7 +539,7 @@ trait WriteStructuralRecovery
             $fallbacks = new SplicedFallbacks($this->nodeRead, $tree);
             $spliced = $fallbacks->without($written->diagnostics ?? $this->misplaced($tree, $layout, $options));
             if ($spliced !== null) {
-                $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
+                $moved = $this->placedLayout($layout, $fallbacks->splicedPath(...));
 
                 return $fallbacks->restored($this->writeOmitting($spliced, $moved, $options, $readsSupplied, true));
             }
@@ -521,7 +573,7 @@ trait WriteStructuralRecovery
             return $written;
         }
         $this->sourceRounds++;
-        $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
+        $moved = $this->placedLayout($layout, $fallbacks->splicedPath(...));
 
         return $fallbacks->restored($this->writeOmitting($spliced, $moved, $options, $readsSupplied, true));
     }
@@ -551,22 +603,6 @@ trait WriteStructuralRecovery
         } finally {
             $this->sourceRounds = $rounds;
         }
-    }
-
-    /**
-     * The record with the paths of the spliced tree, without the entries of the replaced extensions.
-     */
-    private function movedLayout(Layout $layout, SplicedFallbacks $fallbacks): Layout
-    {
-        $nodes = [];
-        foreach ($layout->nodes as $entry) {
-            $moved = $this->remappedEntry($entry, $fallbacks->splicedPath(...));
-            if ($moved !== null) {
-                $nodes[] = $moved;
-            }
-        }
-
-        return $layout->withNodes($nodes);
     }
 
     /**
