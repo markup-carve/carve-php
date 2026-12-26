@@ -247,6 +247,11 @@ final class TypedExpander
         }
         $builder->expansion = $expansion;
         $this->walk($expansion->children, $inner);
+        if ($expansion->outside !== [] && $expansion->outsideOrigin !== null) {
+            $this->walk($expansion->outside, $inner->withOrigin($expansion->outsideOrigin));
+            array_push($expansion->children, ...$expansion->outside);
+            $expansion->outside = [];
+        }
     }
 
     /**
@@ -466,6 +471,8 @@ final class TypedExpander
             $expansion->children[] = $child;
         }
         if ($whole !== null) {
+            $this->register($whole);
+            $expansion->outsideOrigin = $whole->findings->origin;
             $this->outsideDefinitions($expansion, $whole, $offset, strlen($selected));
         }
     }
@@ -490,7 +497,7 @@ final class TypedExpander
                 $child->leaves = $whole->leaves();
             }
             $this->scopeDefinition($expansion->scope, $child, $whole);
-            $expansion->children[] = $child;
+            $expansion->outside[] = $child;
             $this->findings->adoptIds(new TypedIdSpan($whole->findings, $start, $frame->end ?? $start));
         }
     }

@@ -50,4 +50,12 @@ final readonly class TypedIncludeSite
             $this->scope->inner(),
         );
     }
+
+    /**
+     * This site for the blocks that another parse of the same file read.
+     */
+    public function withOrigin(TypedFindingOrigin $origin): self
+    {
+        return new self($this->from, $this->depth, $this->ancestors, $origin, $this->scope);
+    }
 }
