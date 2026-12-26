@@ -9,18 +9,22 @@ namespace MarkupCarve\Carve\Writer;
  *
  * @internal
  */
-final class CodeValue
+final readonly class CodeValue
 {
+    public function __construct(private string $value)
+    {
+    }
+
     /**
-     * `$value` with a space in place of each line feed of its blank lines. The first line stands behind the opening run
+     * The value with a space in place of each line feed of its blank lines. The first line stands behind the opening run
      * and the last one before the closing run, so neither is blank.
      */
-    public static function joined(string $value): string
+    public function joined(): string
     {
-        if (preg_match('/\n[ \t]*\r?\n/', $value) !== 1) {
-            return $value;
+        if (preg_match('/\n[ \t]*\r?\n/', $this->value) !== 1) {
+            return $this->value;
         }
-        $lines = explode("\n", $value);
+        $lines = explode("\n", $this->value);
         $last = count($lines) - 1;
         $joined = $lines[0];
         $behindBlank = false;

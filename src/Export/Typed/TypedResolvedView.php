@@ -7,8 +7,10 @@ namespace MarkupCarve\Carve\Export\Typed;
 use MarkupCarve\Carve\Ast\DistinctNodes;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
 use MarkupCarve\Carve\Html\Typed\TypedResultWriter;
 use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
@@ -30,6 +32,11 @@ final class TypedResolvedView
     public TypedStandIns $standIns;
 
     public readonly Document $document;
+
+    /**
+     * The file of each reference in a snippet copy (C2-N-092), null where the document uses no snippet.
+     */
+    public readonly ?TypedCopyFiles $copyFiles;
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $doc
@@ -73,9 +80,14 @@ final class TypedResolvedView
         $writer = new TypedResultWriter($resolution);
         $written = $writer->document($view);
         $this->document = $export ? (new TypedExportColumns())->of($written) : $written;
+        $this->copyFiles = $files;
         if ($this->document !== $view && !$this->standIns->isEmpty()) {
             foreach ($writer->replaced($this->document, $view) as $v => $r) {
                 $this->standIns->carry($v, $r);
+                $files?->carry($v, $r);
+                if ($v instanceof IncludeNode && $r instanceof IncludeNode) {
+                    $files?->rebuilt($v, $r);
+                }
             }
         }
     }

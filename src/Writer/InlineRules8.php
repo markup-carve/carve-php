@@ -389,15 +389,18 @@ trait InlineRules8
     }
 
     /**
-     * The value of `$node` as it is written, which is reported where a blank line is joined.
+     * The value of `$node` as it is written, which is reported where a blank line is joined. `$run` is the value of the
+     * run of code spans that starts with it.
      */
-    private function codeValue(Code $node, string $path, Context $c): string
+    private function codeValue(Code $node, string $path, Context $c, ?string $run = null): string
     {
-        $value = CodeValue::joined($node->value);
-        if ($value !== $node->value) {
-            // C2-W-124: in a line block a line feed that stays loses the whole span.
-            $isLost = $c->inLineBlock && !$c->inCell && str_contains($value, "\n");
-            $this->w->lose($path, NodeType::Code->value, $isLost ? null : 'value');
+        $value = (new CodeValue($node->value))->joined();
+        // C2-W-124: in a line block a line feed that stays loses the whole span.
+        $isLost = $c->inLineBlock && !$c->inCell && str_contains($run ?? $value, "\n");
+        if ($isLost && $node->value !== ($run ?? $value)) {
+            $this->w->lose($path, NodeType::Code->value, null);
+        } elseif ($value !== $node->value && !$this->w->lostAt($path)) {
+            $this->w->lose($path, NodeType::Code->value, 'value');
         }
 
         return $value;

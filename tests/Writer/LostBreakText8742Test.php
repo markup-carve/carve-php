@@ -85,14 +85,14 @@ final class LostBreakText8742Test extends TestCase
 
         yield 'a description of a soft break' => [
             new DefinitionList([$k, $entry(new Paragraph([$soft])), $term($a)]),
-            ":: k\n:\n:: \\*a*\n",
-            ['/0/1', '/0/1/0/0', '/0/2'],
+            ":: k\n: %%\n:: \\*a*\n",
+            ['/0/1', '/0/1/0/0'],
         ];
 
         yield 'an empty description' => [
             new DefinitionList([$k, $entry(new Paragraph([new Text('')])), $term($a)]),
-            ":: k\n:\n:: \\*a*\n",
-            ['/0/1', '/0/2'],
+            ":: k\n: %%\n:: \\*a*\n",
+            ['/0/1', '/0/1/0'],
         ];
 
         yield 'a soft break that starts a description' => [
@@ -101,9 +101,9 @@ final class LostBreakText8742Test extends TestCase
             ['/0/1', '/0/2'],
         ];
 
-        yield 'a bare marker that the paragraph above takes' => [
+        yield 'an empty description behind another one' => [
             new DefinitionList([$k, $b, $entry(new Paragraph([$soft])), $term($c), $b]),
-            ":: k\n: \\*b*\n:\n:: \\*c*\n: \\*b*\n",
+            ":: k\n: \\*b*\n: %%\n:: \\*c*\n: \\*b*\n",
             ['/0/2', '/0/2/0/0'],
         ];
 
@@ -139,14 +139,14 @@ final class LostBreakText8742Test extends TestCase
             ['/0/1/0'],
         ];
 
-        yield 'a heading without content below the paragraph that takes a marker' => [
+        yield 'a heading without content above an empty description' => [
             new DefinitionList([
                 $k,
                 new DefinitionDescription([new Paragraph([$c]), new Heading([$soft], 1)]),
                 $entry(new Paragraph([$soft])),
                 $term($a),
             ]),
-            ":: k\n: \\*c*\n:\n:: \\*a*\n",
+            ":: k\n: \\*c*\n: %%\n:: \\*a*\n",
             ['/0/1/1', '/0/2', '/0/2/0/0'],
         ];
 
@@ -158,8 +158,8 @@ final class LostBreakText8742Test extends TestCase
 
         yield 'soft breaks at the end of a description' => [
             new DefinitionList([$k, $entry(new Paragraph([$soft, $soft])), $term($a)]),
-            ":: k\n:\n:: \\*a*\n",
-            ['/0/1', '/0/1/0/0', '/0/1/0/1', '/0/2'],
+            ":: k\n: %%\n:: \\*a*\n",
+            ['/0/1', '/0/1/0/0', '/0/1/0/1'],
         ];
 
         yield 'a first term that starts with the break' => [
@@ -168,8 +168,8 @@ final class LostBreakText8742Test extends TestCase
             ['/0'],
         ];
 
-        yield 'a first term of a soft break' => [new DefinitionList([$term($soft), $b]), ": \\*b*\n", ['/0', '/0/0']];
-        yield 'an empty first term' => [new DefinitionList([$term(new Text('')), $k, $b]), ":: k\n: \\*b*\n", ['/0/0']];
+        yield 'a first term of a soft break' => [new DefinitionList([$term($soft), $b]), ":: %%\n: \\*b*\n", ['/0/0']];
+        yield 'an empty first term' => [new DefinitionList([$term(new Text('')), $k, $b]), ":: %%\n:: k\n: \\*b*\n", ['/0/0']];
     }
 
     /**
@@ -199,8 +199,8 @@ final class LostBreakText8742Test extends TestCase
         $list = new DefinitionList([new DefinitionTerm([new Text('k')]), $empty, ...array_fill(0, $count, $b)]);
         $written = Carve::writeWithDiagnostics(new Document([new BlockQuote([$list])]));
 
-        self::assertSame("> :: k\n> :\n" . str_repeat("> : \\*b*\n", $count), $written->source);
-        self::assertCount($count + 2, $written->diagnostics);
+        self::assertSame("> :: k\n> : %%\n" . str_repeat("> : \\*b*\n", $count), $written->source);
+        self::assertCount(2, $written->diagnostics);
     }
 
     private static function line(Text|HardBreak|SmallCaps ...$children): LineBlock

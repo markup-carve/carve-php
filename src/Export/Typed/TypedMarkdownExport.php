@@ -29,6 +29,7 @@ use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\ExportText;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Html\HeadingShift;
+use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\ParseOrigin;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -80,7 +81,8 @@ final class TypedMarkdownExport
     public function export(Document $doc, ?ParseOrigin $origin): ExportResult
     {
         $view = $origin === null ? new TypedResolvedView($doc, $this->o, TypedSources::resolvedHeadingIds($doc)) : null;
-        $output = $view === null ? $this->write($doc, $origin) : $this->write($view->document, null, $view->standIns);
+        $output = $view === null
+            ? $this->write($doc, $origin) : $this->write($view->document, null, $view->standIns, $view->copyFiles);
 
         return $this->run->losses->finish($this->doc, $output, $this->o, $doc);
     }
@@ -89,9 +91,14 @@ final class TypedMarkdownExport
      * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param \MarkupCarve\Carve\Json\ParseOrigin|null $origin
      * @param \MarkupCarve\Carve\Export\Typed\TypedStandIns|null $standIns Set where `$doc` has its uses expanded.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedCopyFiles|null $copyFiles The file of each reference in a snippet copy.
      */
-    private function write(Document $doc, ?ParseOrigin $origin, ?TypedStandIns $standIns = null): string
-    {
+    private function write(
+        Document $doc,
+        ?ParseOrigin $origin,
+        ?TypedStandIns $standIns = null,
+        ?TypedCopyFiles $copyFiles = null,
+    ): string {
         $expanded = $standIns !== null;
         $this->start($doc, $standIns);
         $scan = new TypedMarkdownScan($this->run, $this->leaves);
@@ -107,10 +114,10 @@ final class TypedMarkdownExport
                 // The headings take new ids, and every reference to them resolves again (ExportHeadingIds).
                 $resolved = new TypedResolvedView($doc, $this->o, $origin?->headingIds);
 
-                return $this->write($resolved->document, null, $resolved->standIns);
+                return $this->write($resolved->document, null, $resolved->standIns, $resolved->copyFiles);
             }
 
-            return $this->write($view, $origin, $snippets->standIns());
+            return $this->write($view, $origin, $snippets->standIns(), $snippets->copyFiles());
         }
         if ($expanded || $this->run->nodes->extensions) {
             $refs = new TypedMarkdownCopyRefs($doc, $this->o);
@@ -124,8 +131,17 @@ final class TypedMarkdownExport
                 Message::fill(HeadingShift::CODE, ['shift' => $this->o->headingShift]),
             );
         }
+        if ($scan->numbered && $scan->slotted !== []) {
+            $this->run->rowCaptionNumbers = $this->listTables->rowCaptionNumbers($doc, $scan->slotted);
+        }
+        if ($scan->includes) {
+            $this->run->notes = new TypedNoteLabels($doc, $this->run->nodes, $this->listTables, $copyFiles);
+            foreach ($this->run->notes->definitions as $note) {
+                $this->run->reservedNoteKeys[$note->key] = true;
+            }
+        }
         $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes, $this->listTables, $this->exporters, $this->profile);
-        $slugs->collect($doc, $scan);
+        $slugs->collect($doc, $scan, $this->run->notes);
         $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
         $body = rtrim((string)preg_replace('/^\n+/', '', $written));
         $head = $this->frontmatter($doc);
@@ -148,7 +164,7 @@ final class TypedMarkdownExport
         $this->inline = new TypedMarkdownInlines($this->run, $this->leaves, $this->exporters);
         $this->carriers = new TypedMarkdownCarriers($this->o->roundtrip);
         $this->flattened = new TypedMarkdownFlattened($this, $this->inline, $this->run, $this->carriers);
-        $this->listTables = new TypedMarkdownListTable($this->run->losses);
+        $this->listTables = new TypedMarkdownListTable($this->run->losses, $this->run->nodes);
         $this->tables = new TypedMarkdownTables($this, $this->inline, $this->flattened, $this->run, $this->listTables);
     }
 
