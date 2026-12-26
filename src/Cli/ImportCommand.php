@@ -132,19 +132,8 @@ final class ImportCommand
             ) {
                 return self::fail($err, 'usage', 'directory import requires --from gfm --directory SOURCE --output TARGET', 2);
             }
-            try {
-                $counts = DirectoryImport::run($directory, $output);
-            } catch (RuntimeException $e) {
-                return self::fail($err, 'input-invalid', $e->getMessage(), 2);
-            }
-            fwrite(
-                $out,
-                $counts['files'] . ' file(s) converted; ' . $counts['assets'] . ' asset(s) copied; '
-                    . $counts['review'] . ' file(s) need review; ' . $counts['skipped'] . ' entry(s) skipped. Report: '
-                    . $counts['report'] . "\n",
-            );
 
-            return 0;
+            return self::importDirectory($directory, $output, $report, $out, $err);
         }
         $file = $files[0] ?? '-';
         $html = $file === '-' ? StdinReader::read($in) : @file_get_contents($file);
@@ -165,6 +154,36 @@ final class ImportCommand
         }
 
         return self::finish($result, $options, $display, [$format, $html], $output, $report, $out, $err);
+    }
+
+    /**
+     * @param string $source
+     * @param string $output
+     * @param string|null $report
+     * @param resource $out
+     * @param resource $err
+     */
+    private static function importDirectory(string $source, string $output, ?string $report, $out, $err): int
+    {
+        $losses = $report === null ? null : new ImportLossReport();
+        try {
+            if ($report !== null && $report !== '-') {
+                DirectoryImport::refuseReportInside($output, $report);
+            }
+            $counts = DirectoryImport::run($source, $output, $losses);
+        } catch (UsageError $e) {
+            return self::fail($err, 'usage', $e->getMessage(), 2);
+        } catch (RuntimeException $e) {
+            return self::fail($err, 'input-invalid', $e->getMessage(), 2);
+        }
+        fwrite(
+            $out,
+            $counts['files'] . ' file(s) converted; ' . $counts['assets'] . ' asset(s) copied; '
+                . $counts['review'] . ' file(s) need review; ' . $counts['skipped'] . ' entry(s) skipped. Report: '
+                . $counts['report'] . "\n",
+        );
+
+        return self::saveReport($losses, $report, $err);
     }
 
     /**
@@ -304,42 +323,24 @@ final class ImportCommand
         if ($report === null) {
             return 0;
         }
-        $entries = [];
-        $position = ['offset' => 0, 'line' => 1, 'column' => 1];
-        foreach ($result->diagnostics as $entry) {
-            if ($entry->channel === Channel::ImportAssessment) {
-                continue;
-            }
-            $data = $entry->jsonSerialize();
-            $at = self::placed($entry, $input);
-            if ($at !== null) {
-                [$data['line'], $data['column']] = Command::location($input[1], $at, $position);
-            }
-            $entries[] = $data;
-        }
-        $record = ['files' => [['file' => $display, 'diagnostics' => $entries, 'suppressed' => $result->suppressedDiagnostics]]];
-        $json = json_encode($record, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
-        if ($report === '-') {
-            fwrite($err, $json);
-        } elseif (@file_put_contents($report, $json) === false) {
-            return self::fail($err, 'output-unwritable', $report . ': cannot be written', 2);
-        }
+        $losses = new ImportLossReport();
+        $losses->add($display, $result, ...$input);
 
-        return 0;
+        return self::saveReport($losses, $report, $err);
     }
 
     /**
-     * The entry's start offset where it points into the input. The hub's other offsets point into the HTML it built; an
-     * entry it reports at an input line carries that line (carve#7238).
-     *
-     * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $entry
-     * @param array{\MarkupCarve\Carve\Option\ImportFormat, string} $input
+     * @param \MarkupCarve\Carve\Cli\ImportLossReport|null $losses
+     * @param string|null $path
+     * @param resource $err
      */
-    private static function placed(Diagnostic $entry, array $input): ?int
+    private static function saveReport(?ImportLossReport $losses, ?string $path, $err): int
     {
-        $placed = $input[0] === ImportFormat::Html || $input[0] === ImportFormat::Bbcode || $entry->sourceLine !== null;
+        if ($losses === null || $path === null || $losses->write($path, $err)) {
+            return 0;
+        }
 
-        return $placed ? $entry->range?->startOffset : null;
+        return self::fail($err, 'output-unwritable', $path . ': cannot be written', 2);
     }
 
     /**
@@ -356,7 +357,7 @@ final class ImportCommand
                 continue;
             }
             $where = $display;
-            $at = self::placed($entry, $input);
+            $at = ImportLossReport::placed($entry, $input[0]);
             if ($at !== null) {
                 [$line, $column] = Command::location($input[1], $at, $position);
                 $where .= ':' . $line . ':' . $column;
