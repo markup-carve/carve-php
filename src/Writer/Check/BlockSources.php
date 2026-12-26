@@ -48,54 +48,47 @@ final class BlockSources
         if (!self::isNamed($read, $source['name'] ?? null)) {
             return false;
         }
-        $core = $w->extensionCores[$expected] ??= self::core($w, $source, self::classes($expected->field('attrs')));
+        $cores = $w->extensionCores[$expected] ??= self::cores($w, $source, self::classes($expected->field('attrs')));
 
-        return $core !== '' && $core === self::print($read);
+        return in_array(self::print($read), $cores, true);
     }
 
     /**
-     * The print of the core block that `$source` reads back as, empty where it reads as something else.
+     * The prints of the core block that `$source` reads back as. A registered matcher may claim the whole source, or a block in
+     * it, only at its place or with its attributes, so the reading with the matchers and the one without them both count.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param array<mixed> $source
      * @param list<string> $classes
+     *
+     * @return list<string>
      */
-    private static function core(WriterState $w, array $source, array $classes): string
+    private static function cores(WriterState $w, array $source, array $classes): array
     {
         $spelling = self::spelling($source, $classes);
         if ($spelling === null) {
-            return '';
+            return [];
         }
-        $core = self::soleBlock(Compare::parseChunk($w, $spelling));
-        if (($core['type'] ?? null) === NodeType::BlockExtension) {
-            $core = self::soleBlock(self::unclaimed($w, $spelling));
+        $registered = $w->options;
+        $readings = [$registered];
+        if (($registered['extensions'] ?? []) !== []) {
+            $readings[] = ['extensions' => []] + $registered;
         }
-
-        return self::isNamed($core, $source['name'] ?? null) ? self::print($core) : '';
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    private static function soleBlock(Node $document): array
-    {
-        $blocks = $document->children();
-
-        return count($blocks) === 1 ? $blocks[0]->toArray() : [];
-    }
-
-    /**
-     * `Compare::parseChunk()` without the registered matchers: one claims the bare source, but may decline it with its attributes.
-     */
-    private static function unclaimed(WriterState $w, string $spelling): Node
-    {
-        $options = $w->options;
-        unset($w->options['extensions']);
+        $cores = [];
         try {
-            return Compare::parseChunk($w, $spelling);
+            foreach ($readings as $options) {
+                $w->options = $options;
+                $blocks = Compare::parseChunk($w, $spelling)->children();
+                $core = count($blocks) === 1 ? $blocks[0]->toArray() : [];
+                if (self::isNamed($core, $source['name'] ?? null)) {
+                    $cores[] = self::print($core);
+                }
+            }
         } finally {
-            $w->options = $options;
+            $w->options = $registered;
         }
+
+        return $cores;
     }
 
     /**

@@ -171,6 +171,31 @@ final class ExtensionBehindEmptyPair7898Test extends TestCase
         }
     }
 
+    public function testReadsTheSourceBesideAMatcherThatLooksAtTheColumn(): void
+    {
+        $claims = new ExtensionDefinition(
+            'other.claim',
+            '1',
+            [],
+            matcher: new Matcher(BlockExtensionForm::Fence, 'foo'),
+            transform: static function (Claim $claim): ?BlockExtension {
+                $fence = $claim->typedNode();
+
+                return $fence instanceof CodeBlock && $fence->pos?->startColumn === 1
+                    ? new BlockExtension([], 'other.claim', [$fence], '1')
+                    : null;
+            },
+        );
+        $div = self::extension('{"form":"div","name":"bar","body":"```foo\nq\n```\n"}');
+        $list = '{"type":"list","marker":{"kind":"bullet","char":"-"},"spacing":"tight","children":['
+            . '{"type":"list_item","children":[' . self::text('a') . ','
+            . '{"type":"paragraph","children":[{"type":"small_caps","children":[]}]}]},'
+            . '{"type":"list_item","children":[' . $div . ']}]}';
+        $written = Carve::writeWithDiagnostics(self::tree($list), new Options(extensions: [$claims]));
+        $this->assertSame("- a\n\n\n- ::: bar\n  ```foo\n  q\n  ```\n  :::\n", $written->source);
+        $this->assertCount(2, $written->diagnostics);
+    }
+
     private static function text(string $value): string
     {
         return '{"type":"paragraph","children":[{"type":"text","value":"' . $value . '"}]}';
