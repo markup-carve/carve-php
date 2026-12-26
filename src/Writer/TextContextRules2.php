@@ -377,7 +377,7 @@ trait TextContextRules2
         // A node behind the text may supply the closer, or keep the brace from forming; the read-back decides.
         $later = Text::laterSpanText($span, $next);
         // C2-I-036: behind a node a brace may open its attribute block; a bare `/` or `*` opener behind may close.
-        if ($i === 0 && $span[2] && $this->escapedBehindNode($next, $later, $span[5])) {
+        if ($i === 0 && $span[2] && $this->escapedBehindNode($next, $later, array_slice($span[5], $span[6], 1))) {
             return true;
         }
         // A later node of the brace's mark takes the closer it spells; the span's own closer of that mark stays free.

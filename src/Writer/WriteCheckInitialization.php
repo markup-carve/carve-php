@@ -42,7 +42,7 @@ trait WriteCheckInitialization
             $node = $this->nodeRead->with($this->nodeRead->without($node, 'decorative'), ['alt' => '']);
         }
 
-        return $this->nodeRead->withEachNode($node, $this->spelledDecorative(...), self::NON_NODE_FIELDS)
+        return $this->nodeRead->withEachNode($node, $this->text->keepingBlanks($this->spelledDecorative(...)), self::NON_NODE_FIELDS)
             ?? ($spelled ? $node : null);
     }
 
@@ -64,12 +64,11 @@ trait WriteCheckInitialization
                 $spelled = true;
             }
         }
-        if ($spelled) {
-            $node = $this->nodeRead->withKeyValues($node, $pairs);
-        }
+        $node = $spelled ? $this->nodeRead->withKeyValues($node, $pairs) : $node;
         $skip = $this->nodeRead->is($node, NodeType::IncludeNode) ? [...self::NON_NODE_FIELDS, 'children'] : self::NON_NODE_FIELDS;
+        $copied = $this->text->keepingBlanks($this->spelledAttributeValues(...));
 
-        return $this->nodeRead->withEachNode($node, $this->spelledAttributeValues(...), $skip) ?? ($spelled ? $node : null);
+        return $this->nodeRead->withEachNode($node, $copied, $skip) ?? ($spelled ? $node : null);
     }
 
     /**

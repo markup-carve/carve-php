@@ -98,8 +98,8 @@ final class RepeatedLossyGroupsTest extends TestCase
             $tree = $table->withChildren([$table->children[0], $first, $second]);
             $paths = array_map(static fn ($entry): ?string => $entry->path, Carve::writeWithDiagnostics($tree)->diagnostics);
 
-            self::assertContains("/children/{$at}/children/1", $paths);
-            self::assertNotContains('/children/' . (3 - $at) . '/children/1', $paths);
+            self::assertContains("/children/{$at}/children/1/metadata", $paths);
+            self::assertNotContains('/children/' . (3 - $at) . '/children/1/metadata', $paths);
         }
     }
 

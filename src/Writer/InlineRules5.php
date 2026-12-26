@@ -665,7 +665,7 @@ trait InlineRules5
         $last = count($children) - 1;
         foreach ($children as $k => $child) {
             if ($child instanceof ReadonlyText) {
-                $c->spanTexts[$path . '/' . $k] = [$mark, $k < $last, $k > 0, $braced, $next, array_slice($children, $k + 1)];
+                $c->spanTexts[$path . '/' . $k] = [$mark, $k < $last, $k > 0, $braced, $next, $children, $k + 1];
             }
         }
     }
