@@ -84,7 +84,9 @@ trait InlineRules3
             default => '',
         };
 
-        return $prefix . $this->w->text->codeSpan($this->read->value($node))
+        $value = $this->read->value($node);
+
+        return $prefix . $this->w->text->codeSpan($type === NodeType::Code ? (new CodeValue($value))->joined() : $value)
             . ($type === NodeType::RawInline ? Position::RAW_SUFFIX . ($this->read->str($node, 'format')) . '}' : '');
     }
 
@@ -774,19 +776,20 @@ trait InlineRules3
         $value = '';
         $end = $at;
         $last = null;
-        while (($span = $nodes[$end] ?? null) instanceof Node) {
-            if (!$span instanceof Code) {
-                break;
-            }
+        while (($span = $nodes[$end] ?? null) instanceof Code) {
             if ($end > $at) {
                 $this->w->lose($path . '/' . $end, NodeType::Code->value, null);
             }
-            $value .= $this->read->str($span, 'value');
+            $value .= $span->value;
             $last = $span;
             $end++;
             if (BraceBlock::of($span) !== '') {
                 break;
             }
+        }
+        $value = (new CodeValue($value))->joined();
+        if ($nodes[$at] instanceof Code) {
+            $this->codeValue($nodes[$at], $path . '/' . $at, $c, $value);
         }
         $out = $this->w->text->codeSpan($value) . ($last === null ? '' : BraceBlock::of($last, ['pipes' => $c->inCell]));
         $this->moved($c, $out);

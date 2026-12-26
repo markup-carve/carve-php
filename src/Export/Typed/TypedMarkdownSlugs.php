@@ -52,7 +52,7 @@ use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Html\Typed\TypedNotes;
-use Normalizer;
+use MarkupCarve\Carve\Resolve\GfmAnchors;
 
 /**
  * The GFM slugs of a readonly document's headings (Markdown::headingSlugs()) and the plain text they are made of
@@ -110,13 +110,14 @@ final class TypedMarkdownSlugs
      * The GFM slug of each heading with an id, with GFM's numbering of repeats in written order: the notes stand behind
      * the body. An id used twice belongs to the first heading of the source (C2-H-024).
      */
-    public function collect(Document $doc, TypedMarkdownScan $scan): void
+    public function collect(Document $doc, TypedMarkdownScan $scan, ?TypedNoteLabels $labels): void
     {
-        foreach ($scan->headingInNote ? (new TypedNotes($doc))->notes : [] as $note) {
+        $this->used = $labels->referenced ?? [];
+        foreach ($labels === null && $scan->headingInNote ? (new TypedNotes($doc))->notes : [] as $note) {
             $this->used[spl_object_id($note)] = true;
         }
         $this->headings($doc->children, 'body');
-        if ($scan->headingInNote && $this->captioned !== [] && $this->addCaptionNotes($doc, $scan)) {
+        if ($labels === null && $scan->headingInNote && $this->captioned !== [] && $this->addCaptionNotes($doc, $scan)) {
             $this->source = [];
             $this->written = ['body' => [], 'notes' => []];
             $this->headings($doc->children, 'body');
@@ -141,10 +142,6 @@ final class TypedMarkdownSlugs
      */
     private function addCaptionNotes(Document $doc, TypedMarkdownScan $scan): bool
     {
-        $definitions = [];
-        foreach ($scan->definitions as $note) {
-            $definitions[$note->key] = $note;
-        }
         $before = count($this->used);
         $pending = [];
         foreach ($this->captioned as $table) {
@@ -152,7 +149,7 @@ final class TypedMarkdownSlugs
         }
         while ($pending !== []) {
             foreach ($scan->noteKeys($doc, array_pop($pending), $this->listTables) as $key) {
-                $note = $definitions[$key] ?? null;
+                $note = $scan->definitions[$key] ?? null;
                 if ($note !== null && !isset($this->used[spl_object_id($note)])) {
                     $this->used[spl_object_id($note)] = true;
                     $pending[] = $note;
@@ -266,24 +263,17 @@ final class TypedMarkdownSlugs
     }
 
     /**
-     * The anchor of each heading by its object id. A repeat counts up until the anchor is free, as in 0.1.
+     * The anchor of each heading by its object id.
      *
      * @return array<int, string>
      */
     private function anchors(): array
     {
         $anchors = [];
-        $taken = [];
-        $counts = [];
+        $given = new GfmAnchors();
         foreach ($this->written as $headings) {
             foreach ($headings as $heading) {
-                $base = $this->slug($heading->children);
-                $anchor = $base;
-                while (isset($taken[$anchor])) {
-                    $counts[$base] = ($counts[$base] ?? 0) + 1;
-                    $anchor = $base . '-' . $counts[$base];
-                }
-                $taken[$anchor] = true;
+                $anchor = $given->next($this->slug($heading->children));
                 $anchors[spl_object_id($heading)] ??= $anchor;
             }
         }
@@ -296,11 +286,7 @@ final class TypedMarkdownSlugs
      */
     private function slug(array $children): string
     {
-        $text = $this->plain($children, true);
-        $normal = Normalizer::normalize($text, Normalizer::FORM_C);
-        $text = (string)preg_replace('/^[ \t\n]+|[ \t\n]+$/u', '', is_string($normal) && $normal !== '' ? $normal : $text);
-
-        return str_replace(' ', '-', (string)preg_replace('/[^\p{L}\p{M}\p{N}\p{Pc} -]/u', '', mb_strtolower($text, 'UTF-8')));
+        return (new GfmAnchors())->of((string)preg_replace('/^[ \t\n]+|[ \t\n]+$/u', '', $this->plain($children, true)));
     }
 
     /**

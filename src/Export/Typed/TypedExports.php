@@ -36,12 +36,12 @@ final class TypedExports
         $view = $origin === null && !$direct ? new TypedResolvedView($tree, $o, TypedSources::resolvedHeadingIds($tree)) : null;
         $doc = $view->document ?? $tree;
         $run = new TypedTextExport($o, $target);
-        $output = $run->export($doc, $view?->standIns, $origin?->headingIds);
+        $output = $run->export($doc, $view?->standIns, $origin?->headingIds, $view?->copyFiles);
         if ($run->abbreviations()) {
             // A definition's line depends on whether the occurrences after it wrote its expansion, so a document with
             // one runs twice, the first time only to learn that.
             $run = new TypedTextExport($o, $target, $run->expanded());
-            $output = $run->export($doc, $view?->standIns, $origin?->headingIds);
+            $output = $run->export($doc, $view?->standIns, $origin?->headingIds, $view?->copyFiles);
         }
         $result = $run->losses()->finish($run->document(), $output, $o, $tree);
 

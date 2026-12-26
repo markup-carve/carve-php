@@ -20,7 +20,7 @@ final class StanzaPrefix8338Test extends TestCase
             [
                 "<blockquote><div class=\"line-block\" data-carve-line-block=\"\"><p><code>x</code><code>a\n\nb</code></p>"
                     . '</div></blockquote>',
-                "> ::: |\n> `xa\n>\n> b`\n> :::\n",
+                "> ::: |\n> `xa  b`\n> :::\n",
                 '/children/0/children/0/children/0/children/1',
             ],
             [
@@ -37,15 +37,16 @@ final class StanzaPrefix8338Test extends TestCase
             [
                 "<blockquote><ul><li><div class=\"line-block\" data-carve-line-block=\"\"><p><code>a\n\nb</code></p></div>"
                     . '</li></ul></blockquote>',
-                "> - ::: |\n>   `a\n>\n>   b`\n>   :::\n",
-                '/children/0/children/0/children/0/children/0/children/0/children/0',
+                "> - ::: |\n>   `a  b`\n>   :::\n",
+                '/children/0/children/0/children/0/children/0/children/0/children/0/value',
             ],
         ];
         foreach ($cases as [$html, $source, $path]) {
             $result = Carve::importDocument($html);
             self::assertSame($source, $result->source);
             self::assertCount(1, $result->diagnostics);
-            self::assertSame('structure-unspellable', $result->diagnostics[0]->code->value);
+            $code = str_ends_with($path, '/value') ? 'field-unspellable' : 'structure-unspellable';
+            self::assertSame($code, $result->diagnostics[0]->code->value);
             self::assertSame($path, $result->diagnostics[0]->path);
         }
     }
