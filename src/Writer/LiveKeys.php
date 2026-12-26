@@ -35,7 +35,7 @@ final readonly class LiveKeys
         $names = $classes === [] ? [] : (array)preg_split('/\s+/', implode(' ', $classes));
         $keys = array_map(static fn ($class): string => '.' . $class, $names);
         if ($id !== null) {
-            $keys[] = '#' . $id;
+            $keys[] = $this->verbatim('#', $id);
         }
         foreach ($pairs as [$key, $value]) {
             $keys[] = $this->verbatim($key . '=', $value);
