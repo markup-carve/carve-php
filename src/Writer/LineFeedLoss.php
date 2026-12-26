@@ -20,13 +20,17 @@ final readonly class LineFeedLoss
     /**
      * C2-W-117: outside a cell a line feed in text reads back as a soft break, so the value does not survive.
      *
+     * @param string $value
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next The byte behind the text, -1 for none.
+     *
      * @return string The blank line in front of the text: the first text of a document that would open a block stands
      *   below one (C2-W-005).
      */
-    public function report(string $value, Context $c): string
+    public function report(string $value, Context $c, int $next): string
     {
-        $opens = $value[0] === "\n" && $c->lineStart && $c->last === -1 && in_array($c->owner, ['top', 'quote'], true)
-            && $this->opensBlockBare($value, $c->owner);
+        $opens = $value[0] === "\n" && $c->lineStart && $c->last === -1 && in_array($c->owner, ['top', 'quote', 'div'], true)
+            && $this->opensBlockBare($value . ($next < 0 ? '' : chr($next)), $c->owner);
         $this->w->lose($c->textPath, 'text', $opens ? null : 'value');
 
         return $opens && $c->textPath === '/children/0/children/0' ? "\n" : '';

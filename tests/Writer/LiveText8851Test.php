@@ -106,6 +106,27 @@ final class LiveText8851Test extends TestCase
         $this->assertSame([$source, [$loss]], $this->write([$this->text("\n" . $value)]));
     }
 
+    public function testTheContentBehindALostLineFeedTellsWhetherTheTextOpensABlock(): void
+    {
+        $path = '/children/0/children/0';
+
+        $this->assertSame(
+            ["\n>`c`\n", ["field-unspellable $path/value"]],
+            $this->write([$this->text("\n>"), $this->code('c')]),
+        );
+        $this->assertSame(
+            ["\n\n\\- `c`\n", ["structure-unspellable $path"]],
+            $this->write([$this->text("\n- "), $this->code('c')]),
+        );
+    }
+
+    public function testATextBehindALostLineFeedKeepsItsEscapes(): void
+    {
+        [$source] = $this->write([$this->text("\n- h"), ['type' => 'soft_break'], $this->text('- h')]);
+
+        $this->assertSame("\n\n\\- h\n\\- h\n", $source);
+    }
+
     /**
      * @param array<array<string, mixed>> ...$paragraphs
      *

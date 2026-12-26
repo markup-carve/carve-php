@@ -63,7 +63,7 @@ trait InlineRules5
         if ($c->lineStart) {
             $this->reportLeadingValueLoss($value, $c, $next);
         }
-        $blank = $c->inCell || !str_contains($value, "\n") ? '' : (new LineFeedLoss($this->w))->report($value, $c);
+        $blank = $c->inCell || !str_contains($value, "\n") ? '' : (new LineFeedLoss($this->w))->report($value, $c, $next);
         $value = $this->trimLineEnd($value, $c, $next);
         $length = strlen($value);
         $prefix = ($before !== null || $c->last === Atom::CLOSE_CODE) && !isset($c->markTexts[$c->textPath])

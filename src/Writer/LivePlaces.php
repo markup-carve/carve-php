@@ -261,9 +261,18 @@ final class LivePlaces
         foreach ($targets as [[, $at], [$target]]) {
             array_push($found, ['target ' . $target, $at], ['image ' . $target, $at]);
         }
-        usort($found, static fn (array $a, array $b): int => $a[1] <=> $b[1]);
+        usort($found, $this->byPlace(...));
 
         return $found;
+    }
+
+    /**
+     * @param array{string, int} $a
+     * @param array{string, int} $b
+     */
+    private function byPlace(array $a, array $b): int
+    {
+        return $a[1] <=> $b[1];
     }
 
     /**
