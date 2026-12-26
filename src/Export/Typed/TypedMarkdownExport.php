@@ -30,7 +30,6 @@ use MarkupCarve\Carve\Export\ExportText;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
-use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\ParseOrigin;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -76,11 +75,16 @@ final class TypedMarkdownExport
     }
 
     /**
-     * The export and its losses. Without the parse `$doc` came from, the export resolves the tree again.
+     * The export and its losses. Without the parse `$doc` came from, or with a view its parse left
+     * unresolved, the export resolves the tree again.
      */
     public function export(Document $doc, ?ParseOrigin $origin): ExportResult
     {
-        $view = $origin === null ? new TypedResolvedView($doc, $this->o, TypedSources::resolvedHeadingIds($doc)) : null;
+        $view = null;
+        if ($origin === null || (new TypedUnresolvedView())->in($doc)) {
+            $ids = $origin->headingIds ?? TypedSources::resolvedHeadingIds($doc);
+            $view = new TypedResolvedView($doc, $this->o, $ids, target: ExportTarget::Markdown);
+        }
         $output = $view === null
             ? $this->write($doc, $origin) : $this->write($view->document, null, $view->standIns, $view->copyFiles);
 
@@ -112,7 +116,7 @@ final class TypedMarkdownExport
             $view = $snippets->expand($doc);
             if ($snippets->headingCopies) {
                 // The headings take new ids, and every reference to them resolves again (ExportHeadingIds).
-                $resolved = new TypedResolvedView($doc, $this->o, $origin?->headingIds);
+                $resolved = new TypedResolvedView($doc, $this->o, $origin?->headingIds, target: ExportTarget::Markdown);
 
                 return $this->write($resolved->document, null, $resolved->standIns, $resolved->copyFiles);
             }
@@ -357,10 +361,9 @@ final class TypedMarkdownExport
     {
         $table = $this->listTables->extensionTable($node);
         if ($table !== null) {
-            $props = $node->props === null ? null : DeepJson::decode($node->props->json, true);
-            $label = is_array($props) && is_string($props['label'] ?? null)
-                ? MarkdownSyntax::strongLine(MarkdownSyntax::escapeText($props['label'])) : '';
-            $this->writeText($run, $label . $this->tables->table($table));
+            $label = (new TypedListTableTitle())->label($node);
+            $line = $label === null ? '' : MarkdownSyntax::strongLine(MarkdownSyntax::escapeText($label));
+            $this->writeText($run, $line . $this->tables->table($table));
 
             return;
         }

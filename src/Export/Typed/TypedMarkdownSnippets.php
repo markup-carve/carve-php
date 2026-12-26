@@ -264,7 +264,9 @@ final class TypedMarkdownSnippets
             $node instanceof Admonition, $node instanceof Directive, $node instanceof Footnote, $node instanceof Section,
             $node instanceof DefinitionList, $node instanceof DefinitionDescription, $node instanceof Table,
             $node instanceof TableHead, $node instanceof TableBody, $node instanceof TableFoot, $node instanceof TableRow,
-            $node instanceof TableCell, $node instanceof FigureGroup, $node instanceof BlockExtension => $node->children,
+            $node instanceof TableCell, $node instanceof FigureGroup => $node->children,
+            // The slots hold the blocks of the fallback again (C2-X-032).
+            $node instanceof BlockExtension => [...$node->children, ...$node->fallback],
             default => [],
         };
     }
@@ -556,7 +558,8 @@ final class TypedMarkdownSnippets
             $node = $children === $node->children ? $node : $node->withChildren($children);
 
             $node = $this->captions->fallback($node, $this->caption(...));
-            if ($node !== $authored) {
+            // A walk in strip mode only looks for targets; its includes are not those of the expanded tree.
+            if ($node !== $authored && !$this->strip) {
                 $this->copyFiles->rebuilt($authored, $node);
             }
 

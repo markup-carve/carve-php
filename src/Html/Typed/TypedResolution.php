@@ -38,6 +38,11 @@ final class TypedResolution
     public array $notes = [];
 
     /**
+     * Whether the references outside the walked view of the extension nodes are resolved too.
+     */
+    public bool $bothViews = false;
+
+    /**
      * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, int|string|\MarkupCarve\Carve\Html\Typed\TypedReference>|null $results
      *   The results of a changed view; null reads those the parse wrote into the nodes.
      * @param bool $parseIds The `parseIds` option keeps the parse's heading ids.
@@ -109,7 +114,7 @@ final class TypedResolution
      */
     public function unwalked(BlockExtension|InlineExtension $node): array
     {
-        if ($this->visited === null || $node->fallback === null) {
+        if ($this->visited === null || $this->bothViews || $node->fallback === null) {
             return [];
         }
 
@@ -184,7 +189,11 @@ final class TypedResolution
 
     public function headingId(Heading $heading): ?string
     {
-        return $this->held($heading) || $this->parseIds ? $heading->generatedId : $this->string($heading);
+        if ($this->held($heading)) {
+            return $heading->generatedId;
+        }
+
+        return ($this->parseIds ? $heading->generatedId : null) ?? $this->string($heading);
     }
 
     public function captionNumber(CaptionNumber $mark): ?int

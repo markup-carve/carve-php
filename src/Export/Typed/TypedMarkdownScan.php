@@ -135,7 +135,7 @@ final class TypedMarkdownScan
 
     /**
      * The nodes below an extension, which TypedChildren does not know, in the order Exporter::eachNode() walks them:
-     * its children, then its fallback; null for any other kind. Slots are not walked, as eachNode() does not enter them.
+     * the caption of a list table, its children, then its fallback; null for any other kind. No other slot is walked.
      *
      * @return array<object>|null
      */
@@ -163,7 +163,9 @@ final class TypedMarkdownScan
         // Markdown::mayAutolink(): an inline extension's fallback is no child of the walk.
         $this->run->autolinkCandidates = $this->run->autolinkCandidates || $node instanceof InlineExtension;
 
-        return [...$node->children, ...$node->fallback ?? []];
+        $caption = $node instanceof BlockExtension ? (new TypedListTableTitle())->caption($node) : [];
+
+        return [...$caption, ...$node->children, ...$node->fallback ?? []];
     }
 
     private function heading(Heading $node, bool $inNote, int $headingShift): void

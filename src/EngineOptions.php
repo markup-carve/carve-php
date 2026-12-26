@@ -48,6 +48,11 @@ final class EngineOptions
      */
     public bool $parseIds = false;
 
+    /**
+     * With `parseIds`, the value under which a heading without an id gets one; null leaves it without.
+     */
+    public ?HeadingIds $missingIds = null;
+
     public RenderMode $mode = RenderMode::Interactive;
 
     public RenderProfile $profile = RenderProfile::Full;
