@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\Bbcode\BbcodeImporter;
 use MarkupCarve\Carve\Import\HtmlImporter;
@@ -153,7 +152,7 @@ final class ImportCommand
             return self::fail($err, 'import-tree-invalid', $display . ': ' . $e->getMessage(), 1);
         }
 
-        return self::finish($result, $options, $display, [$format, $html], $output, $report, $out, $err);
+        return self::finish(new ImportedFile($display, $result, $format, $html), $options, $output, $report, $out, $err);
     }
 
     /**
@@ -264,11 +263,8 @@ final class ImportCommand
     }
 
     /**
-     * @param \MarkupCarve\Carve\Import\ImportResult $result
+     * @param \MarkupCarve\Carve\Cli\ImportedFile $file
      * @param array<string, mixed> $options
-     * @param string $display
-     * @param array{\MarkupCarve\Carve\Option\ImportFormat, string} $input The format and the input, for the
-     *   line and column of an entry with a range.
      * @param string|null $output
      * @param string|null $report
      * @param resource $out
@@ -277,51 +273,48 @@ final class ImportCommand
      * @return int
      */
     private static function finish(
-        ImportResult $result,
+        ImportedFile $file,
         array $options,
-        string $display,
-        array $input,
         ?string $output,
         ?string $report,
         $out,
         $err,
     ): int {
+        $result = $file->result;
         $losses = HtmlImporter::sourceRefusals($result->diagnostics);
         if (($options['strictLosses'] ?? false) && HtmlImporter::lossFlags($result)->unallowed) {
-            self::fail($err, 'render-loss', $display . ': import reported a loss', 1);
-            self::writeDiagnostics($result, $display, $input, $err);
+            self::fail($err, 'render-loss', $file->name . ': import reported a loss', 1);
+            self::writeDiagnostics($file, $err);
 
-            return max(1, self::writeReport($result, $display, $input, $report, $err));
+            return max(1, self::writeReport($file, $report, $err));
         }
         if ($losses !== [] || HtmlImporter::lossFlags($result)->refusesSource) {
             $named = array_map(static fn (Diagnostic $d): string => $d->code->value . ' at ' . ($d->path ?: '/'), $losses);
             $reason = $named === [] ? 'a writer-refused loss was suppressed' : implode(', ', $named);
-            self::fail($err, 'writer-refused', $display . ': ' . $reason, 1);
-            self::writeDiagnostics($result, $display, $input, $err);
+            self::fail($err, 'writer-refused', $file->name . ': ' . $reason, 1);
+            self::writeDiagnostics($file, $err);
 
-            return max(1, self::writeReport($result, $display, $input, $report, $err));
+            return max(1, self::writeReport($file, $report, $err));
         }
         // C2-T-019: a diagnostic line, so `carve[...]:` stays the failure line of C2-T-039.
-        self::writeDiagnostics($result, $display, $input, $err);
+        self::writeDiagnostics($file, $err);
         $status = self::writeProduct($result->source, $output, $out, $err);
 
-        return max($status, self::writeReport($result, $display, $input, $report, $err));
+        return max($status, self::writeReport($file, $report, $err));
     }
 
     /**
-     * @param \MarkupCarve\Carve\Import\ImportResult $result
-     * @param string $display
-     * @param array{\MarkupCarve\Carve\Option\ImportFormat, string} $input
+     * @param \MarkupCarve\Carve\Cli\ImportedFile $file
      * @param string|null $report
      * @param resource $err
      */
-    private static function writeReport(ImportResult $result, string $display, array $input, ?string $report, $err): int
+    private static function writeReport(ImportedFile $file, ?string $report, $err): int
     {
         if ($report === null) {
             return 0;
         }
         $losses = new ImportLossReport($report, $err);
-        $losses->add($display, $result, ...$input);
+        $losses->add($file);
         try {
             $losses->write();
         } catch (OutputError $e) {
@@ -332,24 +325,13 @@ final class ImportCommand
     }
 
     /**
-     * @param \MarkupCarve\Carve\Import\ImportResult $result
-     * @param string $display
-     * @param array{\MarkupCarve\Carve\Option\ImportFormat, string} $input
+     * @param \MarkupCarve\Carve\Cli\ImportedFile $file
      * @param resource $err
      */
-    private static function writeDiagnostics(ImportResult $result, string $display, array $input, $err): void
+    private static function writeDiagnostics(ImportedFile $file, $err): void
     {
-        $position = ['offset' => 0, 'line' => 1, 'column' => 1];
-        foreach ($result->diagnostics as $entry) {
-            if ($entry->channel === Channel::ImportAssessment) {
-                continue;
-            }
-            $where = $display;
-            $at = ImportLossReport::placed($entry, $input[0]);
-            if ($at !== null) {
-                [$line, $column] = Command::location($input[1], $at, $position);
-                $where .= ':' . $line . ':' . $column;
-            }
+        foreach ($file->losses() as [$entry, $at]) {
+            $where = $file->name . ($at === null ? '' : ':' . $at[0] . ':' . $at[1]);
             fwrite($err, $where . ': ' . $entry->severity->value . ' ' . $entry->code->value . ' ' . $entry->message . "\n");
         }
     }

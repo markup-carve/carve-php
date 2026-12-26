@@ -215,7 +215,7 @@ final class DirectoryImport
             if (file_put_contents($target, $result->source) === false || !chmod($target, (0666 & ~umask()) & $mode)) {
                 throw new RuntimeException("cannot write $dest");
             }
-            $losses?->add($display . '/' . $path, $result, ImportFormat::Gfm, $input);
+            $losses?->add(new ImportedFile($display . '/' . $path, $result, ImportFormat::Gfm, $input));
             $files[] = [
                 'source' => $path,
                 'output' => $dest,
