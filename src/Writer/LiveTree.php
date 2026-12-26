@@ -68,6 +68,11 @@ final class LiveTree
     private array $quoted = [];
 
     /**
+     * @var array<string, true> The last letters up to the end of each code span of the tree.
+     */
+    private array $codeEnds = [];
+
+    /**
      * Whether a text or value holds a div fence.
      */
     private bool $isFenced = false;
@@ -185,6 +190,9 @@ final class LiveTree
             $this->hasFootnote = $this->hasFootnote || $construct->type === NodeType::Footnote;
             $this->contexts[$construct->contextKey()] = true;
             $this->nodeTrails[$construct->trailKey()] = true;
+            if ($construct->part === LivePart::Code) {
+                $this->codeEnds[$construct->trail] = true;
+            }
             if ($construct->place->isSplit()) {
                 $this->split[$construct->key] = true;
             }
@@ -421,7 +429,8 @@ final class LiveTree
         }
 
         return match ($construct->part) {
-            LivePart::Code => isset($this->quoted[$construct->key]),
+            // A span that ends where one of the tree ends is that one, or one that the writer joined.
+            LivePart::Code => isset($this->quoted[$construct->key]) && !isset($this->codeEnds[$construct->trail]),
             LivePart::Node => match ($construct->type) {
                 NodeType::Div => $this->isFenced,
                 NodeType::DefinitionTerm => $this->count($construct->key) === 0,

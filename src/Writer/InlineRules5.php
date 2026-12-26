@@ -48,39 +48,6 @@ trait InlineRules5
     }
 
     /**
-     * C2-W-117: outside a cell a line feed in text reads back as a soft break, so the value does not survive.
-     *
-     * @return string The blank line in front of the text: the first text of a document that would open a block stands
-     *   below one (C2-W-005).
-     */
-    private function reportLineFeed(string $value, Context $c): string
-    {
-        if ($c->inCell || !str_contains($value, "\n")) {
-            return '';
-        }
-        $opens = $value[0] === "\n" && $c->lineStart && $c->last === -1 && in_array($c->owner, ['top', 'quote'], true)
-            && $this->opensBlockBare($value, $c->owner);
-        $this->w->lose($c->textPath, 'text', $opens ? null : 'value');
-
-        return $opens && $c->textPath === '/children/0/children/0' ? "\n" : '';
-    }
-
-    /**
-     * C2-W-088: whether the bare text reads as another block, so that the node is lost. A table, a rule and a comment
-     * lose the value alone, and a quote holds no definitions.
-     */
-    private function opensBlockBare(string $value, string $owner): bool
-    {
-        $type = ((new ReadbackParse())->tree($value . "\n")->children[0] ?? null)?->type();
-
-        return match ($type) {
-            null, NodeType::Paragraph, NodeType::Table, NodeType::ThematicBreak, NodeType::Comment => false,
-            NodeType::Footnote, NodeType::LinkReferenceDefinition => $owner === 'top',
-            default => true,
-        };
-    }
-
-    /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param \MarkupCarve\Carve\Writer\Context $c
@@ -96,7 +63,7 @@ trait InlineRules5
         if ($c->lineStart) {
             $this->reportLeadingValueLoss($value, $c, $next);
         }
-        $blank = $this->reportLineFeed($value, $c);
+        $blank = $c->inCell || !str_contains($value, "\n") ? '' : (new LineFeedLoss($this->w))->report($value, $c);
         $value = $this->trimLineEnd($value, $c, $next);
         $length = strlen($value);
         $prefix = ($before !== null || $c->last === Atom::CLOSE_CODE) && !isset($c->markTexts[$c->textPath])

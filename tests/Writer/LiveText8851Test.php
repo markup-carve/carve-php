@@ -50,6 +50,15 @@ final class LiveText8851Test extends TestCase
         $this->assertSame("`ab`{.k}\n\n`z`{.k} {.k}\n", $other[0]);
     }
 
+    public function testAJoinedSpanStaysCodeWhereAnotherTextSpellsIt(): void
+    {
+        $text = [$this->text('`ab`')];
+        $joined = [$this->code('a'), $this->code('b')];
+
+        $this->assertSame("\\`ab\\`\n\n`ab`\n", $this->write($text, $joined)[0]);
+        $this->assertSame("`ab`\n\n\\`ab\\`\n", $this->write($joined, $text)[0]);
+    }
+
     public function testTheTextBeforeALinkTakesTheBackslash(): void
     {
         $link = ['type' => 'link', 'href' => 'u', 'children' => [$this->text('q')]];
