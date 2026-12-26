@@ -113,7 +113,7 @@ final class LiveTree
         $this->keys = new LiveKeys();
         $this->constructs = new LiveConstructs($this->keys);
         $copied = [];
-        $this->order = $this->add($tree, $copied);
+        $this->order = $this->add($tree, $copied, new LiveLosses($tree, $diagnostics));
         $targets = $copied === [] ? [] : $this->targets($tree);
         foreach ($copied as $source) {
             $this->addSource($source, $targets);
@@ -169,10 +169,11 @@ final class LiveTree
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<string> $copied Takes the sources that the writer copies for nodes of `$tree`.
+     * @param \MarkupCarve\Carve\Writer\LiveLosses|null $losses
      */
-    private function add(Document $tree, array &$copied = []): LiveOrder
+    private function add(Document $tree, array &$copied = [], ?LiveLosses $losses = null): LiveOrder
     {
-        $walk = $this->constructs->in($tree, $this->quote(...), $copied);
+        $walk = $this->constructs->in($tree, $this->quote(...), $copied, $losses);
         foreach ($walk->constructs as $construct) {
             $this->counts[$construct->key] = $this->count($construct->key) + 1;
             $this->typed[$construct->typedKey()] = true;

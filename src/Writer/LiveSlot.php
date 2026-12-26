@@ -20,6 +20,13 @@ final class LiveSlot
 
     private int $last = 0;
 
+    /**
+     * @param bool $isReported Whether the write names a loss at the slot or around it. Only such a slot can be lost.
+     */
+    public function __construct(public readonly bool $isReported)
+    {
+    }
+
     public function enter(int $letters, int $marks): void
     {
         if ($this->start < 0) {

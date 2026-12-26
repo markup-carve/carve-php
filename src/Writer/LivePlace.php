@@ -26,6 +26,9 @@ final class LivePlace
      * @param bool $inCell
      * @param string $run The text of the run of texts that the node starts.
      * @param \MarkupCarve\Carve\Writer\LiveSlot|null $slot The slot that the node stands in, unless it is one of the children.
+     * @param bool $isReported Whether the write names a loss of the node or of one above it.
+     * @param bool $isInline Whether a cell or a caption holds the node. The writer spells the slots of a block in it as its text.
+     * @param bool $isBlank Whether the node is an empty code or math span that no other one joins. What stands behind it is text.
      */
     public function __construct(
         public readonly Node $node,
@@ -35,6 +38,9 @@ final class LivePlace
         public readonly bool $inCell = false,
         public readonly string $run = '',
         public readonly ?LiveSlot $slot = null,
+        public readonly bool $isReported = false,
+        public readonly bool $isInline = false,
+        public readonly bool $isBlank = false,
     ) {
     }
 

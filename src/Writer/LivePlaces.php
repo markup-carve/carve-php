@@ -201,7 +201,10 @@ final class LivePlaces
         }
         foreach ($blocks as [$at, , $keys]) {
             foreach ($keys as $key) {
-                $places[$key] ??= [$at];
+                // What starts a block is its own; the block at its end belongs to its last inline node.
+                if ($at === $range[0] || !isset($places[$key])) {
+                    $places[$key] = [$at];
+                }
             }
         }
 

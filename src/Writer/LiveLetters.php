@@ -92,15 +92,33 @@ final class LiveLetters
         if (!$node instanceof InlineContent) {
             $this->mark($constructs);
         }
-        $isText = $node instanceof Text;
-        $shown = $isText ? $node->value : $this->shown($node);
-        // A run of texts goes on behind a node that shows nothing.
-        $run = $isText ? $place->run : $shown;
-        if ($run !== '') {
-            $this->read($run);
+        $this->tail = substr($this->tail . $this->show($place, $constructs), -self::CONTEXT);
+    }
+
+    /**
+     * Adds what the node at `$place` shows, and gives its letters.
+     *
+     * @param \MarkupCarve\Carve\Writer\LivePlace $place
+     * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs The constructs of the node.
+     */
+    private function show(LivePlace $place, array $constructs): string
+    {
+        $node = $place->node;
+        if ($node instanceof Text) {
+            if ($place->run !== '') {
+                $this->read($place->run);
+            }
+
+            return $this->add($node->value);
         }
+        $shown = $this->shown($node);
+        if (!$node instanceof CitationGroup) {
+            return $shown === '' ? '' : $this->addValue($shown);
+        }
+        $this->read($shown);
+
         // The writer copies the source of a citation, so what it spells is no text.
-        $this->add($shown, $node instanceof CitationGroup ? $constructs[0] ?? null : null);
+        return $this->add($shown, $constructs[0] ?? null);
     }
 
     /**
@@ -144,9 +162,36 @@ final class LiveLetters
     {
         foreach ($constructs as $construct) {
             if ($construct->part->isSpellable()) {
-                $this->order->mark($construct->spelledKey(), $construct);
+                $isText = $construct->part === LivePart::Attribute && $construct->place->isBlank;
+                $this->order->mark($construct->spelledKey(), $isText ? null : $construct);
             }
         }
+    }
+
+    /**
+     * Adds the value of a node. It keeps all its letters: the writer joins values, and then they spell something else.
+     */
+    private function addValue(string $value): string
+    {
+        $letters = '';
+        $from = 0;
+        foreach ($this->spelledIn($value) as [$at, , $keys]) {
+            $letters .= $this->addLetters(substr($value, $from, max(0, $at - $from)));
+            foreach ($keys as $key) {
+                $this->order->mark($key);
+            }
+            $from = max($from, $at);
+        }
+
+        return $letters . $this->addLetters(substr($value, $from));
+    }
+
+    /**
+     * @return array<array{int, int, array<string>}> The start, the end and the keys of what `$value` spells.
+     */
+    private function spelledIn(string $value): array
+    {
+        return preg_match('/[<{]|\]\(|`=/', $value) === 1 ? (new LivePlaces($value, LinkMark::Open))->spelledKeys() : [];
     }
 
     /**
@@ -157,34 +202,36 @@ final class LiveLetters
         $this->run = null;
         $this->added = 0;
         $this->spelled = [];
-        if (!preg_match('/[<{]|\]\(|`=/', $value)) {
+        $value = str_replace(self::SPELLED, ' ', $value);
+        $spelled = $this->spelledIn($value);
+        if ($spelled === []) {
             return;
         }
         $run = '';
         $from = 0;
-        $value = str_replace(self::SPELLED, ' ', $value);
-        foreach ((new LivePlaces($value, LinkMark::Open))->spelledKeys() as [$at, $end, $keys]) {
-            if ($at < $from) {
-                $keys = [...(array)array_pop($this->spelled), ...$keys];
-            } else {
+        $groups = [];
+        $group = 0;
+        foreach ($spelled as [$at, $end, $keys]) {
+            if ($at >= $from) {
                 $run .= substr($value, $from, $at - $from) . str_pad(self::SPELLED, $end - $at);
                 $from = $end;
+                $groups[++$group] = [];
             }
-            $this->spelled[] = $keys;
+            foreach ($keys as $key) {
+                $groups[$group][] = $key;
+            }
         }
         $this->run = $run . substr($value, $from);
-        $this->spelled = array_reverse($this->spelled);
+        $this->spelled = array_reverse($groups);
     }
 
     /**
      * Adds `$value`, the next part of the run. What it spells belongs to `$owner`, or to the text.
      */
-    private function add(string $value, ?LiveConstruct $owner = null): void
+    private function add(string $value, ?LiveConstruct $owner = null): string
     {
         if ($this->run === null) {
-            $this->addLetters($value);
-
-            return;
+            return $this->addLetters($value);
         }
         foreach (explode(self::SPELLED, substr($this->run, $this->added, strlen($value))) as $index => $part) {
             foreach ($index === 0 ? [] : (array)array_pop($this->spelled) as $key) {
@@ -193,15 +240,23 @@ final class LiveLetters
             $this->addLetters($part);
         }
         $this->added += strlen($value);
+
+        return $this->lettersOf($value);
     }
 
-    private function addLetters(string $value): void
+    private function addLetters(string $value): string
     {
-        $letters = (string)preg_replace('/[^\p{L}\p{N}]+/u', '', $value);
+        $letters = $this->lettersOf($value);
         if ($letters !== '') {
             $this->order->add($letters);
-            $this->tail = substr($this->tail . $letters, -self::CONTEXT);
         }
+
+        return $letters;
+    }
+
+    private function lettersOf(string $value): string
+    {
+        return (string)preg_replace('/[^\p{L}\p{N}]+/u', '', $value);
     }
 
     /**
@@ -219,12 +274,21 @@ final class LiveLetters
             if ($node instanceof Text) {
                 $first ??= $at;
                 $runs[$first] = ($runs[$first] ?? '') . $node->value;
-            } elseif (!$node instanceof Comment && ($node->children ?? null) !== []) {
+            } elseif (!$this->showsNothing($node)) {
                 $first = null;
             }
         }
 
         return $runs;
+    }
+
+    private function showsNothing(Node $node): bool
+    {
+        if ($node instanceof Comment || ($node->children ?? null) !== []) {
+            return $node instanceof Comment;
+        }
+
+        return ($node->source ?? null) === null && ($node->fallback ?? []) === [];
     }
 
     private function shown(Node $node): string
