@@ -29,14 +29,15 @@ trait DiffRendererInlines
      */
     private function inlineHtml(array $node, bool $deleted = false, bool $oldLive = false): InlineHtml
     {
-        if ($node['type'] === NodeType::SoftBreak->value) {
+        if ($node['type'] === NodeType::SoftBreak->value && $this->plain === null) {
             return new InlineHtml("\n");
         }
         $profile = $this->options['profile'] ?? RenderProfile::Full->value;
         if ($node['type'] === NodeType::Text->value && $profile === RenderProfile::Full->value) {
             return new InlineHtml(Escape::text($node['value'] ?? ''));
         }
-        $inline = $this->linkNotes === null ? $node : ['type' => 'link', 'href' => LinkNoteMarks::HREF, 'children' => [$node]];
+        $inline = $this->plain === null ? $node : ['children' => [$node]] + $this->plain;
+        $inline = $this->linkNotes === null ? $inline : ['type' => 'link', 'href' => LinkNoteMarks::HREF, 'children' => [$inline]];
         $html = $this->markup->paragraphText($this->fragment(['type' => 'paragraph', 'children' => [$inline]], $deleted, $oldLive));
 
         return $this->linkNotes?->split($html) ?? new InlineHtml($html);
@@ -54,6 +55,58 @@ trait DiffRendererInlines
         $this->linkNotes?->add($kind, $inline->notes);
 
         return $this->markup->mark($kind === DiffStepKind::Old ? 'old' : 'new', $inline->html);
+    }
+
+    /**
+     * C2-H-165: a node outside the profile writes no element, and neither does a node in it.
+     *
+     * @phpstan-param DiffNode $node
+     *
+     * @param array<string, array|bool|int|string|null> $node
+     */
+    private function writesPlainText(array $node): bool
+    {
+        $profile = $this->engineOptions->profile;
+        if ($this->plain !== null || !Profile::admitsInlineType($profile->value, $node['type'])) {
+            return true;
+        }
+
+        // C2-H-081: link text unwraps a link, whatever its destination.
+        return $profile === RenderProfile::Comment && $node['type'] === NodeType::Link->value
+            && isset($node['href']) && $this->linkNotes === null
+            && !UrlPolicy::passes($node['href'], $this->engineOptions);
+    }
+
+    /**
+     * C2-H-165: there is no element to hold the marks, so the text is marked where it stands.
+     *
+     * @phpstan-param DiffNode $a
+     * @phpstan-param DiffNode $b
+     *
+     * @param array<string, array|bool|int|string|null> $a
+     * @param array<string, array|bool|int|string|null> $b
+     */
+    private function pairedPlainText(array $a, array $b): string
+    {
+        // A changed definition can refuse the new destination alone.
+        if (!$this->writesPlainText($a)) {
+            return $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
+        }
+        // A citation group holds no inline nodes, and an extension with a fallback writes that and not its children.
+        if ($b['type'] === NodeType::CitationGroup->value || isset($b['fallback'])) {
+            return $this->sameInline($a, $b);
+        }
+        // An index entry in a refused link gives no text.
+        if ($this->inlineFragment($b) === '' && $this->inlineFragment($a, true) === '') {
+            return '';
+        }
+        $outer = $this->plain;
+        $this->plain ??= $b;
+        try {
+            return $this->inlineSteps($a['children'] ?? [], $b['children'] ?? []);
+        } finally {
+            $this->plain = $outer;
+        }
     }
 
     /**

@@ -260,6 +260,10 @@ assert(Carve::render('{{ intro.crv }}', $options) === '<p>Included <strong>text<
 assert(Carve::includeDependencies('{{ intro.crv }}', $options)[0]->file === 'db:intro.crv');
 ```
 
+`Includes` also takes limits a host can lower and not raise: `depth` (16 levels), `bytes` (8,388,608 bytes of included
+text) and `count` (1,000 includes per expansion, refused ones too). Past `bytes` or `count` an include stays unexpanded
+and reports `include-budget`.
+
 ## Exports: Markdown, plain text and ANSI
 
 `Export\MarkdownExporter`, `Export\PlainTextExporter` and `Export\AnsiExporter` write a tree as Markdown (CommonMark

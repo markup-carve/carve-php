@@ -708,6 +708,26 @@ final class Node
     }
 
     /**
+     * Whether the source holds a blank line, which ends the block there. A code span has none (C2-W-016).
+     */
+    public function holdsBlankLine(): bool
+    {
+        if (
+            $this->value !== null && $this->kind !== NodeType::Text && $this->kind !== NodeType::Code
+            && preg_match(PlacedLines::BLANK_LINE, $this->value) === 1
+        ) {
+            return true;
+        }
+        foreach (Compare::isInlineParent($this) ? $this->children() : [] as $child) {
+            if ($child->holdsBlankLine()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The array node of a written node, or the array form of a read-back (positions included).
      *
      * @return array<string, mixed>

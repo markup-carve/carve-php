@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\QuoteRule;
+use MarkupCarve\Carve\Writer\Check\PlacedLines;
 
 /**
  * @internal
@@ -194,8 +195,11 @@ trait InlineRules9
             if ($value === '') {
                 return Marks::COMMENT_OPEN . Marks::COMMENT_CLOSE;
             }
-            // C2-W-005, C2-A-074: where a padded line reads as a block opener, the value stands glued to the marks.
-            if ($this->laterLineOpens($value, ' ' . Marks::COMMENT_CLOSE, $c)) {
+            if (!$c->inCell && !$c->inLineBlock && preg_match(PlacedLines::BLANK_LINE, $value) === 1) {
+                // C2-W-124: a blank line ends the paragraph, so the comment itself does not read back.
+                $this->w->lose($path, 'comment', null);
+            } elseif ($this->laterLineOpens($value, ' ' . Marks::COMMENT_CLOSE, $c)) {
+                // C2-W-005, C2-A-074: where a padded line reads as a block opener, the value stands glued to the marks.
                 $glued = !str_starts_with($value, ' ') && !str_ends_with($value, ' ');
                 if (!$glued || $this->laterLineOpens($value, Marks::COMMENT_CLOSE, $c)) {
                     $this->w->lose($path, 'comment', 'value');

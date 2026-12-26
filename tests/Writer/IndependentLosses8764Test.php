@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
-use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Math;
@@ -41,9 +40,9 @@ final class IndependentLosses8764Test extends TestCase
     }
 
     #[DataProvider('changedValues')]
-    public function testCellInANestedQuoteIsReportedBesideTheCodeSpans(string $value): void
+    public function testCellInANestedQuoteIsReportedBesideTheMathSpans(string $value): void
     {
-        $tree = new Document([new BlockQuote([$this->code(), new BlockQuote([$this->code(), $this->table($value)])])]);
+        $tree = new Document([new BlockQuote([$this->math(), new BlockQuote([$this->math(), $this->table($value)])])]);
         self::assertSame([
             'structure-unspellable /children/0/children/0/children/0',
             'structure-unspellable /children/0/children/1/children/0/children/0',
@@ -57,7 +56,7 @@ final class IndependentLosses8764Test extends TestCase
         self::assertSame([
             'structure-unspellable /children/0/children/0/children/0',
             'field-unspellable /children/0/children/1' . self::CELL,
-        ], $this->losses(new Document([new BlockQuote([$this->code(), $this->table($value)])])));
+        ], $this->losses(new Document([new BlockQuote([$this->math(), $this->table($value)])])));
     }
 
     public function testTextWithNulIsReportedBesideAnotherText(): void
@@ -74,41 +73,41 @@ final class IndependentLosses8764Test extends TestCase
         self::assertSame([
             'field-unspellable /children/0/children/0/value',
             'structure-unspellable /children/1/children/0',
-        ], $this->losses(new Document([$this->paragraph("b\0c"), $this->code()])));
+        ], $this->losses(new Document([$this->paragraph("b\0c"), $this->math()])));
     }
 
-    public function testBlockThatACodeSpanTakesInKeepsItsReport(): void
+    public function testBlockThatAMathSpanTakesInKeepsItsReport(): void
     {
-        $tree = new Document([new BlockQuote([$this->code("a\n\n```\n\nb"), $this->table('b c'), $this->paragraph('p')])]);
+        $tree = new Document([new BlockQuote([$this->math("a\n\n```\n\nb"), $this->table('b c'), $this->paragraph('p')])]);
         $found = $this->losses($tree);
         self::assertContains('structure-unspellable /children/0/children/0/children/0', $found);
         self::assertContains('structure-unspellable /children/0/children/1', $found);
         self::assertContains('structure-unspellable /children/0/children/2', $found);
     }
 
-    public function testBreakThatACodeSpanTakesInKeepsItsReport(): void
+    public function testBreakThatAMathSpanTakesInKeepsItsReport(): void
     {
-        $inner = new BlockQuote([$this->code("a\n\n```\n\nb"), new ThematicBreak()]);
-        $found = $this->losses(new Document([new BlockQuote([$this->code(), $inner])]));
+        $inner = new BlockQuote([$this->math("a\n\n```\n\nb"), new ThematicBreak()]);
+        $found = $this->losses(new Document([new BlockQuote([$this->math(), $inner])]));
         self::assertContains('structure-unspellable /children/0/children/1/children/1', $found);
     }
 
-    public function testCodeSpanWithTheWordOfTheSecondWriteIsNoLoss(): void
+    public function testMathSpanWithTheWordOfTheSecondWriteIsNoLoss(): void
     {
-        $inner = new BlockQuote([$this->code(), $this->code('x')]);
-        self::assertCount(2, $this->losses(new Document([new BlockQuote([$this->code(), $inner])])));
+        $inner = new BlockQuote([$this->math(), $this->math('x')]);
+        self::assertCount(2, $this->losses(new Document([new BlockQuote([$this->math(), $inner])])));
     }
 
     public function testBlockIsNotTakenForOneWithAnotherTarget(): void
     {
         $link = new Paragraph([new Link([new Text('l')], 'b')]);
-        $found = $this->losses(new Document([$this->code("a\n\n[l](a)\n\n```\n\nb"), $link]));
+        $found = $this->losses(new Document([$this->math("a\n\n[l](a)\n\n```\n\nb"), $link]));
         self::assertContains('structure-unspellable /children/1', $found);
     }
 
     public function testNodeThatOnlyTheWriteWithoutTheSpanLosesIsNoLoss(): void
     {
-        $math = [new Math(false, 'q`'), new Code("a`b``c\n\nb"), new Math(false, 'goo`d')];
+        $math = [new Math(false, 'q`'), new Math(false, "a`b``c\n\nb"), new Math(false, 'goo`d')];
         self::assertNotContains('structure-unspellable /children/0/children/2', $this->losses(new Document([new Paragraph($math)])));
     }
 
@@ -117,7 +116,7 @@ final class IndependentLosses8764Test extends TestCase
      */
     public function testLoneCarriageReturnIsNoLoss(): void
     {
-        $tree = new Document([$this->code(), new BlockQuote([$this->table("x\ry\nz"), $this->paragraph("b\rc")])]);
+        $tree = new Document([$this->math(), new BlockQuote([$this->table("x\ry\nz"), $this->paragraph("b\rc")])]);
         self::assertSame(['structure-unspellable /children/0/children/0'], $this->losses($tree));
         self::assertSame([], $this->losses(new Document([$this->paragraph("b\rc")])));
     }
@@ -132,9 +131,9 @@ final class IndependentLosses8764Test extends TestCase
         return array_values(array_map(static fn ($entry): string => $entry->code->value . ' ' . $entry->path, $entries));
     }
 
-    private function code(string $value = "a\n\nb"): Paragraph
+    private function math(string $value = "a\n\nb"): Paragraph
     {
-        return new Paragraph([new Code($value)]);
+        return new Paragraph([new Math(false, $value)]);
     }
 
     private function paragraph(string $value): Paragraph

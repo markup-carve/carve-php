@@ -43,6 +43,12 @@ trait PassesStageBFallback
         StageBChoices $choices,
     ): void {
         $w = $this->w;
+        // C2-W-124: a node over a blank line never reads back, so its group is settled where every text of it does.
+        if ($verified->settlesByText && $verified->changes() === 0) {
+            $this->reportStageBLosses($group, $verified->losses, $verified, $lossStart);
+
+            return;
+        }
         if ($this->settleNoteForm($document, $group, $first && !$w->blankFirst)) {
             return;
         }
