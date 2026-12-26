@@ -283,6 +283,17 @@ final class ExtensionBehindEmptyPair7898Test extends TestCase
         yield 'same inline' => ["a :foo[b]{.k}\n", "a :foo[b]{.k}\n", false, true];
         yield 'other inline body' => ["a :foo[b]\n", "a :foo[c]\n", false, false];
         yield 'other inline class' => ["a :foo[b]{.k}\n", "a :foo[b]{.l}\n", false, false];
+        yield 'claimed inline in another one' => ["a :xyz[:foo[b]]\n", "a :xyz[:foo[b]]\n", false, true];
+        yield 'other inline in another one' => ["a :xyz[:foo[b]]\n", "a :xyz[:foo[c]]\n", false, false];
+        yield 'inline extension in a caption' => [$foo('', "^ :xyz[t]\n"), $foo('', "^ :xyz[t]\n"), false, true];
+        yield 'other inline extension in a caption' => [$foo('', "^ :xyz[t]\n"), $foo('', "^ :xyz[u]\n"), false, false];
+        yield 'comment and hard break in an inline' => [
+            "{.hardbreaks}\n:::: box\na :foo[aa %% end\nb]\n::::\n",
+            "{.hardbreaks}\n:::: box\na :foo[aa %% end\nb]\n::::\n",
+            false,
+            true,
+        ];
+
         yield 'hard break in a plain div' => ["a\nb\n", "a\\\nb\n", false, false];
         yield 'hard break in a hard-break div' => ["a\nb\n", "a\\\nb\n", true, true];
     }

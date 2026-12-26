@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\Directive;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\LeafExtension;
+use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -37,8 +38,9 @@ final readonly class BlockSources
     /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param bool $hard Whether the blocks stand in a div with hard breaks, which holds for the divs in it too (C2-A-068).
+     * @param bool $lowered Whether the nodes stand in a fallback, which has a span for an inline extension (C2-X-022).
      */
-    public function __construct(private WriterState $w, private bool $hard = false)
+    public function __construct(private WriterState $w, private bool $hard = false, private bool $lowered = false)
     {
     }
 
@@ -50,6 +52,18 @@ final readonly class BlockSources
         [$caption, $read] = [$this->caption($expected), $this->caption($actual)];
 
         return $caption === null || $read === null ? $caption === $read : Compare::treesEqual($caption, $read);
+    }
+
+    /**
+     * Whether the claimed block `$actual` holds the caption of its core block.
+     */
+    private function holdsCaption(Node $actual, Node $core): bool
+    {
+        [$caption, $read] = [$this->caption($core), $this->caption($actual)];
+
+        return $caption === null || $read === null
+            ? $caption === $read
+            : (new self($this->w, $this->hard, true))->sameNode($caption, $read);
     }
 
     /**
@@ -161,22 +175,35 @@ final readonly class BlockSources
         }
         $claimed = $actual->readonly();
         if ($claimed instanceof BlockExtension) {
-            return $claimed->source !== null && $this->readBack($actual, $core)
+            return $claimed->source !== null && $this->sameBlock($actual, $core)
+                && $this->holdsCaption($actual, $core)
                 && $this->sameHost($actual, $core, $core->readonly() instanceof Div ? $claimed->source->name : null);
         }
-        if ($claimed instanceof InlineExtension && $core->readonly() instanceof InlineExtension) {
-            return $claimed->source !== null && $this->isInlineCore($claimed->source, $core) && $this->sameHost($actual, $core);
+        if ($claimed instanceof InlineExtension && $claimed->source !== null && $core->readonly() instanceof InlineExtension) {
+            return $this->isInlineCore($claimed->source, $core) && $this->sameHost($actual, $core);
         }
         if (!$this->hard && in_array(RecordRead::HARD_BREAKS, (new NodeRead())->classes($core->readonly()), true)) {
-            return (new self($this->w, true))->sameNode($core, $actual, $apart);
+            return (new self($this->w, true, $this->lowered))->sameNode($core, $actual, $apart);
         }
-        $fields = array_diff_key($core->fieldMap(), $apart);
+        $inline = $core->readonly();
+        if ($this->lowered && $inline instanceof InlineExtension && $claimed instanceof Span) {
+            return $this->sameHost($core, $actual, 'ext-' . $inline->name) && $this->sameLists($core, $actual, ['pos' => true]);
+        }
+
+        return TreeEquality::equal(array_diff_key($core->fieldMap(), $apart), array_diff_key($actual->fieldMap(), $apart))
+            && $this->sameLists($core, $actual, $apart);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Node $core
+     * @param \MarkupCarve\Carve\Writer\Check\Node $actual
+     * @param array<string, true> $apart
+     */
+    private function sameLists(Node $core, Node $actual, array $apart): bool
+    {
         $slots = array_diff_key($core->slotLists(), $apart);
         $read = array_diff_key($actual->slotLists(), $apart);
-        if (
-            array_keys($slots) !== array_keys($read)
-            || !TreeEquality::equal($fields, array_diff_key($actual->fieldMap(), $apart))
-        ) {
+        if (array_keys($slots) !== array_keys($read)) {
             return false;
         }
         foreach ($slots as $name => $nodes) {
@@ -194,15 +221,15 @@ final readonly class BlockSources
     }
 
     /**
-     * Whether a claimed node has the attributes, the language and the direction of its core node. The core div has the name of
-     * the extension as its first class.
+     * Whether two nodes have the same attributes, language and direction, where `$other` has `$name` as a class before those
+     * of `$node`.
      */
-    private function sameHost(Node $claimed, Node $core, ?string $name = null): bool
+    private function sameHost(Node $node, Node $other, ?string $name = null): bool
     {
-        $classes = (new NodeRead())->classes($claimed->readonly());
+        $classes = (new NodeRead())->classes($node->readonly());
 
-        return $this->host($claimed, $name === null ? $classes : [$name, ...$classes])
-            === $this->host($core, (new NodeRead())->classes($core->readonly()));
+        return $this->host($node, $name === null ? $classes : [$name, ...$classes])
+            === $this->host($other, (new NodeRead())->classes($other->readonly()));
     }
 
     /**
@@ -219,7 +246,12 @@ final readonly class BlockSources
 
     private function isInlineCore(InlineExtensionSource $source, Node $core): bool
     {
-        $blocks = $this->blocks(":{$source->name}[{$source->body}]\n", false);
+        $text = ":{$source->name}[{$source->body}]\n";
+        // A line comment would take the backslash that the record gives a hard break, so the breaks come from a div here too.
+        $blocks = $this->blocks($this->hard ? "::: \\\n" . preg_replace('/(?<!\\\\)\\\\\n/', "\n", $text) . ":::\n" : $text, false);
+        if ($this->hard && count($blocks) === 1) {
+            $blocks = $blocks[0]->children();
+        }
         $inlines = count($blocks) === 1 ? $blocks[0]->children() : [];
 
         return count($inlines) === 1 && $inlines[0]->readonly() instanceof InlineExtension
