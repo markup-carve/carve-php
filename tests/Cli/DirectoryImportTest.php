@@ -127,6 +127,28 @@ final class DirectoryImportTest extends TestCase
         self::assertSame([], $report['review']);
     }
 
+    public function testChecksALinkWithoutAPathAgainstItsOwnFile(): void
+    {
+        $source = "# Home\n\n[a](#Home) [b](?q#Home) [c](#Absent) [d](a%2Emd#Home)\n\n<a href=\"#Home\">raw</a>\n";
+        file_put_contents($this->root . '/src/a.md', $source);
+        file_put_contents($this->root . '/src/b.md', "# Home\n\n[a](#Home)\n");
+        [$status, $out, $err] = self::call([
+            '--from', 'gfm', '--directory', $this->root . '/src', '--output', $this->root . '/dst',
+        ]);
+        self::assertSame(0, $status, $err);
+        self::assertStringContainsString('1 file(s) need review', $out);
+        $report = json_decode((string)file_get_contents($this->root . '/dst/migration-report.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(['a.md'], $report['review']);
+        self::assertSame([
+            ['target' => '#Home', 'status' => 'valid'],
+            ['target' => '?q#Home', 'status' => 'valid'],
+            ['target' => '#Absent', 'status' => 'unresolved', 'reason' => 'fragment missing from target'],
+            ['target' => 'a%2Emd#Home', 'status' => 'unresolved', 'reason' => 'encoded extension needs manual rewrite'],
+            ['target' => '#Home', 'status' => 'valid'],
+        ], $report['files'][0]['links']);
+        self::assertSame([['target' => '#Home', 'status' => 'valid']], $report['files'][1]['links']);
+    }
+
     /**
      * @return array<string, array{string}>
      */
