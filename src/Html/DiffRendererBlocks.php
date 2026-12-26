@@ -98,6 +98,10 @@ trait DiffRendererBlocks
             in_array($next['type'], [NodeType::Paragraph->value, NodeType::Heading->value, NodeType::CellParagraph->value], true)
             && isset($old['children'], $next['children'])
         ) {
+            // C2-H-019: a paragraph that writes nothing has no element for the marks.
+            if ($after === '') {
+                return $this->markup->replaced($before, $after);
+            }
             if (str_starts_with($after, '<figure') || str_starts_with($after, '<img')) {
                 return self::equal($old['children'], $next['children'])
                     ? $this->captionDiff($after, $old, $next) : $this->markup->replaced($before, $after);
@@ -675,6 +679,13 @@ trait DiffRendererBlocks
     private function pairedDefinition(array $a, array $b, string $before, string $after): string
     {
         if ($b['type'] === 'definition_description') {
+            $text = $this->loneParagraph($a);
+            $emptied = $this->loneParagraph($b);
+            // C2-H-221: the text of a lone paragraph stands in the description itself, and so do its marks.
+            if ($text !== null && $emptied !== null && $this->markup->inside($after) === '') {
+                return $this->markup->withInside($after, $this->inlineSteps($text, $emptied));
+            }
+
             return $this->descriptionLayout($this->nestedItem($a['children'] ?? [], $b['children'] ?? [], $after, false));
         }
         $left = $a['type'] === 'definition_term' ? ($a['children'] ?? []) : ($a['children'][0]['children'] ?? null);
@@ -683,6 +694,25 @@ trait DiffRendererBlocks
         return $left !== null && $right !== null && !str_contains($after, '<p')
             ? $this->markup->withInside($after, $this->inlineSteps($left, $right))
             : $this->markup->pairInside($before, $after);
+    }
+
+    /**
+     * The inline nodes of a description that is one paragraph without a caption.
+     *
+     * @phpstan-param DiffNode $description
+     *
+     * @phpstan-return list<DiffNode>|null
+     *
+     * @param array<string, Json> $description
+     *
+     * @return list<array<string, Json>>|null
+     */
+    private function loneParagraph(array $description): ?array
+    {
+        $children = $description['children'] ?? [];
+        $lone = count($children) === 1 && $children[0]['type'] === NodeType::Paragraph->value && !isset($children[0]['caption']);
+
+        return $lone ? ($children[0]['children'] ?? null) : null;
     }
 
     private function descriptionLayout(string $html): string
