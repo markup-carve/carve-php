@@ -46,8 +46,10 @@ final readonly class AttributeSpelling
     public function changedFields(Node $node): array
     {
         $attrs = $node->attrs ?? null;
-        $lost = $attrs !== null && $this->breaksLine($attrs) ? ['attrs'] : [];
-        if (!$this->isTag($node->lang ?? null)) {
+        $lost = ($attrs instanceof Attributes || $attrs instanceof SnippetDefinitionAttrs) && $this->breaksLine($attrs)
+            ? ['attrs'] : [];
+        $language = $node->lang ?? null;
+        if (is_string($language) && !$this->isTag($language)) {
             $lost[] = 'lang';
         }
 
@@ -60,6 +62,9 @@ final readonly class AttributeSpelling
     public function splitsClass(Node $node): bool
     {
         $attrs = $node->attrs ?? null;
+        if (!$attrs instanceof Attributes && !$attrs instanceof SnippetDefinitionAttrs) {
+            return false;
+        }
         foreach ($attrs->classes ?? [] as $class) {
             if ($class === '' || strpbrk($class, self::CLASS_BREAKS) !== false) {
                 return $this->isHost($node);

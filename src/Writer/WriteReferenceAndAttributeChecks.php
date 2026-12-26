@@ -635,8 +635,12 @@ trait WriteReferenceAndAttributeChecks
             if (!isset($sourceNodes[$node]) || isset($lostNodes[$node])) {
                 continue;
             }
-            $inFallback = str_starts_with($field, '/fallback/');
-            if ($inFallback ? !$sourceNodes[$node] || !str_starts_with($field, '/fallback/0/caption/') : !$isValue && str_starts_with($field, '/children/')) {
+            if (str_starts_with($field, '/fallback/')) {
+                $isWritten = $sourceNodes[$node] && str_starts_with($field, '/fallback/0/caption/');
+            } else {
+                $isWritten = $isValue || !str_starts_with($field, '/children/');
+            }
+            if (!$isWritten) {
                 return true;
             }
         }

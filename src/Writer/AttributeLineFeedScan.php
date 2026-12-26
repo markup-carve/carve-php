@@ -97,7 +97,7 @@ final class AttributeLineFeedScan
         if ($attrs !== null || isset($node->lang)) {
             $this->fields($node);
         }
-        if ($attrs !== null) {
+        if ($attrs instanceof Attributes || $attrs instanceof SnippetDefinitionAttrs) {
             $this->keyValues($attrs);
         }
         $include = $node instanceof IncludeNode;
