@@ -26,10 +26,8 @@ final class TableRepair
 
     /**
      * The definitions of the tree, which the cells may refer to.
-     *
-     * @var array<\MarkupCarve\Carve\Ast\Node>
      */
-    private array $definitions = [];
+    private CellDefinitions $definitions;
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
@@ -47,6 +45,7 @@ final class TableRepair
         private readonly bool $aligned,
     ) {
         $this->prints = new CellPrints();
+        $this->definitions = new CellDefinitions($read, []);
     }
 
     /**
@@ -62,15 +61,21 @@ final class TableRepair
         if ($list->tables === []) {
             return $written;
         }
-        $flat = new FlatTables($this->read, $list->tables);
+        $flat = new FlatTables($this->read, $list->tables, $written->diagnostics);
         $read = $this->tables($written->source);
         if (count($read) !== count($flat->tables)) {
             return $written;
         }
-        $failed = $this->differing($flat->tables, $read);
+        // The padding follows the shortest spelling of the rows, so an aligned table with a lost field is written again too.
+        $strict = $this->aligned ? new FlatTables($this->read, $list->tables, []) : $flat;
+        $failed = $this->differing($strict->tables, $read);
         $refused = $this->isRefused($written->diagnostics);
+        $frames = new TableFrames($this->read, $this->prints, array_values($list->tables), array_keys($list->tables));
         if ($failed === [] && !$refused) {
-            return $written;
+            $lost = $frames->missing($read, $written->diagnostics);
+
+            return $lost === [] ? $written
+                : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$lost]));
         }
         // The rows of a table that reads back with more or fewer of them have no place of their own.
         $whole = array_filter(
@@ -78,17 +83,17 @@ final class TableRepair
             static fn (int $at): bool => count($flat->tables[$at]->rows) === count($read[$at]->rows),
             ARRAY_FILTER_USE_KEY,
         );
-        $this->definitions = $list->definitions;
+        $this->definitions = new CellDefinitions($this->read, $list->definitions);
         $missing = new MissingContent($this->read, $this->prints);
         $repaired = $this->better(
-            $this->repaired(array_intersect_key($flat->tables, $whole), $read, $whole),
+            $this->repaired(array_intersect_key($flat->tables, $whole), $read, $whole, $missing),
             $flat->tables,
             $read,
             $missing,
         );
         [$source, $repaired, $now] = $this->placed($written->source, $flat->tables, $read, $whole, $repaired);
 
-        $losses = new TableLosses($this->prints, $flat, $missing, $refused);
+        $losses = new TableLosses($this->prints, $flat, $frames, $missing, $refused);
 
         return new WriteResult($source, $losses->with($tree, $written->diagnostics, $whole, $repaired, $now));
     }
@@ -171,10 +176,11 @@ final class TableRepair
      * @param array<int, \MarkupCarve\Carve\Writer\FormTable> $tables
      * @param array<int, \MarkupCarve\Carve\Writer\FormTable> $read The tables of the first write.
      * @param array<int, array<int>> $failed
+     * @param \MarkupCarve\Carve\Writer\MissingContent $missing
      *
      * @return array<int, array<int, \MarkupCarve\Carve\Writer\RepairedRow>>
      */
-    private function repaired(array $tables, array $read, array $failed): array
+    private function repaired(array $tables, array $read, array $failed, MissingContent $missing): array
     {
         $joined = new JoinedRows(
             $this->read,
@@ -193,9 +199,13 @@ final class TableRepair
             }
         }
         $forms = array_filter($forms);
-        foreach ($this->written($tables, $forms, $spelled) as $at => $found) {
-            $rows[$at] = ($rows[$at] ?? []) + $found;
+        $escapable = $forms;
+        foreach ($this->aligned ? [] : $this->escaped($tables, $forms, $joined) as $at => $lost) {
+            $escapable[$at] = array_diff_key($forms[$at], $lost);
+            // Where all the escapes give back no more than the first write, a write of the row alone does not either.
+            $forms[$at] = array_diff_key($forms[$at], array_diff_key($lost, $this->gaining($lost, $tables[$at], $read[$at], $missing)));
         }
+        $rows = $this->withRows($rows, $this->written($tables, array_filter($escapable), $spelled));
         $open = [];
         foreach ($forms as $at => $table) {
             $open[$at] = array_keys(array_diff_key($table, $rows[$at] ?? []));
@@ -205,14 +215,70 @@ final class TableRepair
             return $rows;
         }
         $forms = $this->formed($tables, $open, $this->readRows(...));
+        foreach ($this->aligned ? [] : $forms as $at => $table) {
+            $forms[$at] = $this->gaining($table, $tables[$at], $read[$at], $missing);
+        }
+        $forms = array_filter($forms);
         foreach ($forms as $at => $table) {
             $spelled[$at] = array_replace($spelled[$at] ?? [], $table);
         }
-        foreach ($this->written($tables, $forms, $spelled) as $at => $found) {
+
+        return $this->withRows($rows, $this->written($tables, $forms, $spelled));
+    }
+
+    /**
+     * @param array<int, array<int, \MarkupCarve\Carve\Writer\RepairedRow>> $rows
+     * @param array<int, array<int, \MarkupCarve\Carve\Writer\RepairedRow>> $more
+     *
+     * @return array<int, array<int, \MarkupCarve\Carve\Writer\RepairedRow>>
+     */
+    private function withRows(array $rows, array $more): array
+    {
+        foreach ($more as $at => $found) {
             $rows[$at] = ($rows[$at] ?? []) + $found;
         }
 
         return $rows;
+    }
+
+    /**
+     * Those of `$forms` that give back more of their rows of `$table` than the first write.
+     *
+     * @param array<int, \MarkupCarve\Carve\Writer\FormRow> $forms
+     * @param \MarkupCarve\Carve\Writer\FormTable $table
+     * @param \MarkupCarve\Carve\Writer\FormTable $read The table of the first write.
+     * @param \MarkupCarve\Carve\Writer\MissingContent $missing
+     *
+     * @return array<int, \MarkupCarve\Carve\Writer\FormRow>
+     */
+    private function gaining(array $forms, FormTable $table, FormTable $read, MissingContent $missing): array
+    {
+        foreach ($forms as $index => $form) {
+            if (!$this->isBetter($table->rows[$index], $form, $read->rows[$index], $missing)) {
+                unset($forms[$index]);
+            }
+        }
+
+        return $forms;
+    }
+
+    /**
+     * The rows of `$forms` that no escape gives back, as they read with every escape.
+     *
+     * @param array<int, \MarkupCarve\Carve\Writer\FormTable> $tables
+     * @param array<int, array<int, \MarkupCarve\Carve\Writer\FormRow>> $forms
+     * @param \MarkupCarve\Carve\Writer\JoinedRows $joined
+     *
+     * @return array<int, array<int, \MarkupCarve\Carve\Writer\FormRow>>
+     */
+    private function escaped(array $tables, array $forms, JoinedRows $joined): array
+    {
+        $spelled = [];
+        foreach ($forms as $at => $rows) {
+            $spelled[$at] = $tables[$at]->withRows($rows);
+        }
+
+        return $this->formed($spelled, array_map(array_keys(...), $forms), $joined->lost(...));
     }
 
     /**
@@ -367,22 +433,26 @@ final class TableRepair
      */
     private function better(array $repaired, array $tables, array $read, MissingContent $missing): array
     {
-        // An aligned row that loses as much as before still has the new padding.
-        $limit = $this->aligned ? 1 : 0;
         foreach ($repaired as $at => $rows) {
             foreach ($rows as $index => $row) {
-                $wanted = $tables[$at]->rows[$index];
-                $before = $read[$at]->rows[$index] ?? null;
-                if (
-                    !$wanted->equals($row->form, $this->prints) && $before !== null
-                    && $this->lost($wanted, $row->form, $missing) - $this->lost($wanted, $before, $missing) >= $limit
-                ) {
+                if (!$this->isBetter($tables[$at]->rows[$index], $row->form, $read[$at]->rows[$index] ?? null, $missing)) {
                     unset($repaired[$at][$index]);
                 }
             }
         }
 
         return array_filter($repaired);
+    }
+
+    private function isBetter(FormRow $wanted, FormRow $form, ?FormRow $before, MissingContent $missing): bool
+    {
+        if ($before === null || $wanted->equals($form, $this->prints)) {
+            return true;
+        }
+        // An aligned row that loses as much as before still has the new padding.
+        $limit = $this->aligned ? 1 : 0;
+
+        return $this->lost($wanted, $form, $missing) - $this->lost($wanted, $before, $missing) < $limit;
     }
 
     private function lost(FormRow $wanted, FormRow $read, MissingContent $missing): int
@@ -396,7 +466,7 @@ final class TableRepair
     }
 
     /**
-     * `$rows`, each as its own source reads, written one by one, since a loss in one hides the escapes
+     * `$rows`, each as its own source reads, written in a table of its own, since a loss in one hides the escapes
      * of the others. Cells that a row takes in are left empty.
      *
      * @param array<int, \MarkupCarve\Carve\Writer\FormRow> $rows
@@ -405,14 +475,21 @@ final class TableRepair
      */
     private function readRows(array $rows): array
     {
-        foreach ($rows as $at => $row) {
+        $tables = [];
+        $last = [];
+        foreach ($rows as $row) {
             $columns = array_fill(0, max(1, count($row->cells)), new TableColumn());
             $alone = $row->alone($this->read);
             $nodes = $alone->marksRowSpan() ? [$alone->above()->row, $alone->node($this->read, $this->prints)]
                 : [$alone->node($this->read, $this->prints)];
-            $back = ($this->alone([new Table([new TableBody($nodes)], $columns)])[1][0] ?? null)?->rows[count($nodes) - 1]->cells ?? [];
-            if ($back !== [] && count($back) <= count($row->cells)) {
-                $rows[$at] = $row->withCells(array_pad($back, count($row->cells), []));
+            $tables[] = new Table([new TableBody($nodes)], $columns);
+            $last[] = count($nodes) - 1;
+        }
+        [, $read] = $this->alone($tables);
+        foreach (array_keys($rows) as $place => $at) {
+            $back = ($read[$place] ?? null)?->rows[$last[$place]] ?? null;
+            if ($back !== null && $back->cells !== [] && count($back->cells) <= count($rows[$at]->cells)) {
+                $rows[$at] = $rows[$at]->withCells(array_pad($back->cells, count($rows[$at]->cells), []));
             }
         }
 
@@ -431,7 +508,7 @@ final class TableRepair
             static fn (int $at): LayoutNode => new LayoutNode('/children/' . $at, sourceFormat: SourceFormat::Pipe),
             array_keys(array_values($tables)),
         ));
-        $source = ($this->write)($this->read->document(array_values([...$tables, ...$this->definitions])), $layout)->source;
+        $source = ($this->write)($this->read->document(array_values([...$tables, ...$this->definitions->for($tables)])), $layout)->source;
 
         return [$source, $this->tables($source)];
     }

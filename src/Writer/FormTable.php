@@ -71,7 +71,7 @@ final readonly class FormTable
             }
         }
 
-        return [new self(new Table($groups, $this->table->columns), $rows), $places];
+        return [new self(new Table($groups, $this->columns($rows)), $rows), $places];
     }
 
     /**
@@ -93,7 +93,22 @@ final readonly class FormTable
             }
         }
 
-        return new Table($groups, $this->table->columns);
+        return new Table($groups, $this->columns($this->rows));
+    }
+
+    /**
+     * The columns that `$rows` reach. No source holds a column behind them, so its loss would keep each escape from being
+     * found.
+     *
+     * @param array<int, \MarkupCarve\Carve\Writer\FormRow> $rows
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node\TableColumn>
+     */
+    private function columns(array $rows): array
+    {
+        $width = $rows === [] ? 0 : max(array_map(static fn (FormRow $row): int => count($row->cells), $rows));
+
+        return array_slice($this->table->columns, 0, $width);
     }
 
     /**

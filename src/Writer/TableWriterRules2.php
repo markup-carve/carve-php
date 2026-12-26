@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Json\TreeDecoder;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\TableGrid;
@@ -401,7 +402,9 @@ trait TableWriterRules2
         // C2-B-169, C2-W-088: a bare run of a cell that pairs with a run of a later cell reads as a code span, whose
         // opener reports the backtick kind of that cell, as the first read-back round would. A cell found again is
         // left to the rounds.
-        $ticked = $this->w->repairTrace === null && $this->tickedCells($row) >= 2;
+        // A line without backticks and pipes in its cells splits at its own pipes alone.
+        $mayPair = $continued !== [] || strpbrk(implode('', $first), Atom::TICK . Shape::PIPE) !== false;
+        $ticked = $mayPair && $this->w->repairTrace === null && $this->tickedCells($row) >= 2;
         while ($ticked) {
             $cells = self::cellsPairedAcross([$first, ...self::continuedSegments($first, $continued, $height)]);
             if ($cells === [] || array_intersect_key($cells, $this->tickedCells) !== [] || !$this->plainTicks($row, $path, $cells)) {
@@ -414,7 +417,7 @@ trait TableWriterRules2
             [$first, $continued, $height] = $this->cellLines($row, $path, $head, $bodyHeader, $below, $start, [$cells, $first, $continued]);
         }
         $this->tickedCells = [];
-        foreach ($this->escapedForms($row) as $form) {
+        foreach ($mayPair ? $this->escapedForms($row) : [] as $form) {
             if (!self::splitsOtherwise([$first, ...self::continuedSegments($first, $continued, $height)])) {
                 break;
             }
@@ -489,7 +492,8 @@ trait TableWriterRules2
             [$prefix, $fragments] = $this->cell($cell, $at, $head, $bodyHeader, $below, $covers);
             $this->tickedRow = false;
             $text = $fragments[0][0] ?? '';
-            $first[] = $text === '' ? $prefix . ' ' : $prefix . ' ' . $text . ' ';
+            // C2-B-171: blanks alone are padding, which a second write would not give again.
+            $first[] = trim($text, " \t") === '' ? $prefix . ' ' : $prefix . ' ' . $text . ' ';
             if (count($fragments) > 1) {
                 $continued[$index] = $fragments;
                 $height = max($height, max(array_keys($fragments)) + 1);
