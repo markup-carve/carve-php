@@ -491,7 +491,7 @@ row of the specification's
 
 ### Markdown, GFM and Djot import
 
-- **Per-node fidelity rows only for GFM** (C2-M-080). 0.1 returned a fidelity record for each imported node, including
+- **No per-node fidelity rows outside GFM** (C2-M-080). 0.1 returned a fidelity record for each imported node, including
   preserved paragraphs. In 0.2 a GFM import returns them as `import-assessment` entries (see the
   [guide](README.md#format-write-and-import)); the diagnostics of a Markdown or Djot import list losses only.
 - **Canonical source spelling.** The importer writes what `Carve::format()` writes, so several spellings changed while
