@@ -43,21 +43,6 @@ final class LiveTree
     private array $contexts = [];
 
     /**
-     * @var array<string, int> How often the texts spell each attribute, raw format and target.
-     */
-    private array $spelled = [];
-
-    /**
-     * @var array<string, true> The last letters before each construct of a node.
-     */
-    private array $nodeTrails = [];
-
-    /**
-     * @var array<string, true> The last letters before each attribute, raw format and target that a text spells.
-     */
-    private array $textTrails = [];
-
-    /**
      * @var array<string, true> The last brackets of the copied sources that end with one.
      */
     private array $copiedTails = [];
@@ -108,6 +93,8 @@ final class LiveTree
 
     private readonly LiveConstructs $constructs;
 
+    private readonly LiveOrder $order;
+
     private readonly LiveKeys $keys;
 
     /**
@@ -125,7 +112,8 @@ final class LiveTree
         $this->lost = implode("\n", $lost);
         $this->keys = new LiveKeys();
         $this->constructs = new LiveConstructs($this->keys);
-        $copied = $this->add($tree);
+        $copied = [];
+        $this->order = $this->add($tree, $copied);
         $targets = $copied === [] ? [] : $this->targets($tree);
         foreach ($copied as $source) {
             $this->addSource($source, $targets);
@@ -179,17 +167,17 @@ final class LiveTree
     }
 
     /**
-     * @return array<string> The sources that the writer copies for nodes of `$tree`.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array<string> $copied Takes the sources that the writer copies for nodes of `$tree`.
      */
-    private function add(Document $tree): array
+    private function add(Document $tree, array &$copied = []): LiveOrder
     {
-        $copied = [];
-        foreach ($this->constructs->in($tree, $this->quote(...), $this->spell(...), $copied) as $construct) {
+        $walk = $this->constructs->in($tree, $this->quote(...), $copied);
+        foreach ($walk->constructs as $construct) {
             $this->counts[$construct->key] = $this->count($construct->key) + 1;
             $this->typed[$construct->typedKey()] = true;
             $this->hasFootnote = $this->hasFootnote || $construct->type === NodeType::Footnote;
             $this->contexts[$construct->contextKey()] = true;
-            $this->nodeTrails[$construct->trailKey()] = true;
             if ($construct->part === LivePart::Code) {
                 $this->codeEnds[$construct->trail] = true;
             }
@@ -198,7 +186,7 @@ final class LiveTree
             }
         }
 
-        return $copied;
+        return $walk->order;
     }
 
     /**
@@ -234,21 +222,6 @@ final class LiveTree
     }
 
     /**
-     * Notes what `$value`, which stands behind the letters `$before`, can read as.
-     */
-    private function spell(string $value, string $before): void
-    {
-        $letters = new LiveLetters();
-        $from = 0;
-        foreach ((new LivePlaces($value, LinkMark::Open))->spelledKeys() as [$key, $at]) {
-            $this->spelled[$key] = ($this->spelled[$key] ?? 0) + 1;
-            $before = $letters->last($before . $letters->of(substr($value, $from, $at - $from)));
-            $this->textTrails[$before . ' ' . $key] = true;
-            $from = $at;
-        }
-    }
-
-    /**
      * Whether a copied source ends with the brackets `$tail`.
      */
     public function isCopiedTail(string $tail): bool
@@ -267,13 +240,9 @@ final class LiveTree
     public function read(string $source): LiveReading
     {
         $byKey = [];
-        $inTexts = [];
-        $spell = static function (string $value) use (&$inTexts): void {
-            foreach ((new LivePlaces($value, LinkMark::Open))->spelledKeys() as [$key]) {
-                $inTexts[$key] = ($inTexts[$key] ?? 0) + 1;
-            }
-        };
-        foreach ($this->constructs->in((new ReadbackParse())->tree($source, true), value: $spell) as $construct) {
+        $walk = $this->constructs->in((new ReadbackParse())->tree($source, true));
+        $orders = new LiveOrderPair($this->order, $walk->order);
+        foreach ($walk->constructs as $construct) {
             if (!$this->isReferenceTarget($construct)) {
                 $byKey[$construct->key][] = $construct;
             }
@@ -285,7 +254,7 @@ final class LiveTree
         }
         $live = [];
         foreach ($byKey as $key => $same) {
-            foreach ($this->surplus((string)$key, $same, $inTexts) as $construct) {
+            foreach ($this->surplus((string)$key, $same, $orders) as $construct) {
                 if ($this->comesFromText($construct) && ($construct->isActive || !$this->isReported($construct, $source))) {
                     $live[] = $construct;
                 }
@@ -356,17 +325,18 @@ final class LiveTree
     /**
      * @param string $key
      * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $same
-     * @param array<string, int> $inTexts How often the texts of the source spell each key.
+     * @param \MarkupCarve\Carve\Writer\LiveOrderPair $orders
      *
      * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
      */
-    private function surplus(string $key, array $same, array $inTexts): array
+    private function surplus(string $key, array $same, LiveOrderPair $orders): array
     {
         $wanted = $this->allowed($key);
         if ($wanted === 0) {
             return $same;
         }
-        $spelled = $this->spelledOf($same, $inTexts);
+        // The node of the tree that holds the same one can be lost.
+        $spelled = array_filter($same, $orders->isAtText(...));
         if (count($same) <= $wanted || $spelled !== []) {
             return $spelled;
         }
@@ -380,33 +350,6 @@ final class LiveTree
         $known = array_filter($same, fn (LiveConstruct $construct): bool => isset($this->contexts[$construct->contextKey()]));
 
         return array_slice([...$known, ...array_diff_key($same, $known)], $wanted);
-    }
-
-    /**
-     * The constructs of `$same` that a text of the tree spells, where the texts of the source spell fewer: the node of the
-     * tree that holds the same one can be lost. The letters before a construct tell which it is.
-     *
-     * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $same
-     * @param array<string, int> $inTexts
-     *
-     * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
-     */
-    private function spelledOf(array $same, array $inTexts): array
-    {
-        $first = $same[array_key_first($same) ?? 0] ?? null;
-        $spelling = $first?->spelledKey() ?? '';
-        $lacking = ($this->spelled[$spelling] ?? 0) - ($inTexts[$spelling] ?? 0);
-        if ($lacking <= 0) {
-            return [];
-        }
-        $unknown = array_filter($same, fn (LiveConstruct $construct): bool => !isset($this->nodeTrails[$construct->trailKey()]));
-        $spelled = array_filter(
-            $unknown,
-            fn (LiveConstruct $construct): bool => isset($this->textTrails[$construct->trail . ' ' . $spelling]),
-        );
-
-        // A lost raw node leaves its format in the text, so other letters lead to the next one.
-        return $spelled !== [] || $first?->part !== LivePart::Raw ? $spelled : array_slice($unknown, -$lacking);
     }
 
     /**

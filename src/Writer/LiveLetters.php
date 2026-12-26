@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Mention;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Tag;
@@ -27,10 +28,21 @@ final class LiveLetters
      */
     private const CONTEXT = 8;
 
-    private string $letters = '';
+    /**
+     * @var string
+     */
+    private const SPELLED = "\x01";
+
+    private readonly LiveOrder $order;
 
     /**
-     * @var array<array{\MarkupCarve\Carve\Writer\LivePlace, int}> The nodes on the way to the last one, each with its start.
+     * The last letters.
+     */
+    private string $tail = '';
+
+    /**
+     * @var array<array{\MarkupCarve\Carve\Writer\LivePlace, string, array<\MarkupCarve\Carve\Writer\LiveConstruct>}> The nodes on
+     *     the way to the last one, each with the letters before it and its constructs.
      */
     private array $open = [];
 
@@ -39,11 +51,56 @@ final class LiveLetters
      */
     private array $trails = [];
 
-    public function enter(LivePlace $place): void
+    /**
+     * The last run of texts, with a sign in the place of each construct that it spells: read as markup it has
+     * no letters. Null where the texts can spell none.
+     */
+    private ?string $run = null;
+
+    /**
+     * How much of the run is added.
+     */
+    private int $added = 0;
+
+    /**
+     * @var array<array<string>> The keys of the constructs that the run spells, the next one last.
+     */
+    private array $spelled = [];
+
+    public function __construct()
+    {
+        $this->order = new LiveOrder();
+    }
+
+    public function order(): LiveOrder
+    {
+        return $this->order;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\LivePlace $place
+     * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs The constructs of the node.
+     */
+    public function enter(LivePlace $place, array $constructs): void
     {
         $this->leave($place->above);
-        $this->open[] = [$place, strlen($this->letters)];
-        $this->letters .= $this->of($this->shown($place->node));
+        if ($place->slot !== null) {
+            $this->order->enterSlot($place->slot);
+        }
+        $this->open[] = [$place, $this->tail, $constructs];
+        $node = $place->node;
+        if (!$node instanceof InlineContent) {
+            $this->mark($constructs);
+        }
+        $isText = $node instanceof Text;
+        $shown = $isText ? $node->value : $this->shown($node);
+        // A run of texts goes on behind a node that shows nothing.
+        $run = $isText ? $place->run : $shown;
+        if ($run !== '') {
+            $this->read($run);
+        }
+        // The writer copies the source of a citation, so what it spells is no text.
+        $this->add($shown, $node instanceof CitationGroup ? $constructs[0] ?? null : null);
     }
 
     /**
@@ -53,9 +110,15 @@ final class LiveLetters
     {
         for ($last = end($this->open); $last !== false && $last[0] !== $above; $last = end($this->open)) {
             array_pop($this->open);
-            [$place, $start] = $last;
-            $end = $place->node instanceof InlineContent ? strlen($this->letters) : $start;
-            $this->trails[spl_object_id($place)] = $this->before($end);
+            [$place, $before, $constructs] = $last;
+            $isInline = $place->node instanceof InlineContent;
+            $this->trails[spl_object_id($place)] = $isInline ? $this->tail : $before;
+            if ($isInline) {
+                $this->mark($constructs);
+            }
+            if ($place->slot !== null) {
+                $this->order->leaveSlot($place->slot);
+            }
         }
     }
 
@@ -66,30 +129,79 @@ final class LiveLetters
 
     public function count(): int
     {
-        return strlen($this->letters);
-    }
-
-    public function before(int $end): string
-    {
-        return $this->last(substr($this->letters, max(0, $end - self::CONTEXT), min($end, self::CONTEXT)));
+        return $this->order->count();
     }
 
     public function behind(int $start): string
     {
-        return substr($this->letters, $start, self::CONTEXT);
-    }
-
-    public function last(string $letters): string
-    {
-        return substr($letters, -self::CONTEXT);
+        return substr($this->order->textOf($start, $start + self::CONTEXT), 0, self::CONTEXT);
     }
 
     /**
-     * The letters and digits of `$value`.
+     * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs
      */
-    public function of(string $value): string
+    private function mark(array $constructs): void
     {
-        return (string)preg_replace('/[^\p{L}\p{N}]+/u', '', $value);
+        foreach ($constructs as $construct) {
+            if ($construct->part->isSpellable()) {
+                $this->order->mark($construct->spelledKey(), $construct);
+            }
+        }
+    }
+
+    /**
+     * Reads what `$value`, which starts here, spells.
+     */
+    private function read(string $value): void
+    {
+        $this->run = null;
+        $this->added = 0;
+        $this->spelled = [];
+        if (!preg_match('/[<{]|\]\(|`=/', $value)) {
+            return;
+        }
+        $run = '';
+        $from = 0;
+        $value = str_replace(self::SPELLED, ' ', $value);
+        foreach ((new LivePlaces($value, LinkMark::Open))->spelledKeys() as [$at, $end, $keys]) {
+            if ($at < $from) {
+                $keys = [...(array)array_pop($this->spelled), ...$keys];
+            } else {
+                $run .= substr($value, $from, $at - $from) . str_pad(self::SPELLED, $end - $at);
+                $from = $end;
+            }
+            $this->spelled[] = $keys;
+        }
+        $this->run = $run . substr($value, $from);
+        $this->spelled = array_reverse($this->spelled);
+    }
+
+    /**
+     * Adds `$value`, the next part of the run. What it spells belongs to `$owner`, or to the text.
+     */
+    private function add(string $value, ?LiveConstruct $owner = null): void
+    {
+        if ($this->run === null) {
+            $this->addLetters($value);
+
+            return;
+        }
+        foreach (explode(self::SPELLED, substr($this->run, $this->added, strlen($value))) as $index => $part) {
+            foreach ($index === 0 ? [] : (array)array_pop($this->spelled) as $key) {
+                $this->order->mark($key, $owner);
+            }
+            $this->addLetters($part);
+        }
+        $this->added += strlen($value);
+    }
+
+    private function addLetters(string $value): void
+    {
+        $letters = (string)preg_replace('/[^\p{L}\p{N}]+/u', '', $value);
+        if ($letters !== '') {
+            $this->order->add($letters);
+            $this->tail = substr($this->tail . $letters, -self::CONTEXT);
+        }
     }
 
     /**
@@ -120,6 +232,7 @@ final class LiveLetters
         return match (true) {
             $node instanceof Comment => '',
             $node instanceof CitationGroup => $node->raw,
+            $node instanceof Image => (string)$node->alt,
             $node instanceof Mention => $node->target,
             $node instanceof Tag, $node instanceof Symbol => $node->name,
             default => (new NodeRead())->value($node),

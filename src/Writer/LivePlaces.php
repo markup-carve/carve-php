@@ -128,7 +128,11 @@ final class LivePlaces
     private function ofHost(LiveConstruct $construct, array $range, LiveTree $tree): array
     {
         if ($construct->part === LivePart::Attribute) {
-            return $this->hostAttributes($range)[$construct->key] ?? [];
+            $places = $this->hostAttributes($range)[$construct->key] ?? [];
+
+            // The first of several in the source, which stands last here, can be the attribute of the tree: a next round
+            // takes it if it is not.
+            return $tree->count($construct->key) > 0 && count($places) > 1 ? array_slice($places, 0, -1) : $places;
         }
         [$start, $end] = $range;
         $text = substr($this->source, $start, $end - $start);
@@ -241,38 +245,27 @@ final class LivePlaces
     }
 
     /**
-     * The attributes, raw formats and targets that the source can read as, each with its place, in the order of the source.
+     * The attributes, raw formats and targets that the source can read as, in the order of the source.
      *
-     * @return array<array{string, int}>
+     * @return array<array{int, int, array<string>}> The start, the end and the keys of each.
      */
     public function spelledKeys(): array
     {
         $found = [];
-        foreach ($this->attributeBlocks(0, strlen($this->source)) as [$at, , $keys]) {
-            foreach ($keys as $key) {
-                $found[] = [$key, $at];
-            }
+        foreach ($this->attributeBlocks(0, strlen($this->source)) as [$at, $end, $keys]) {
+            $found[$at][] = [$at, $end, $keys];
         }
         preg_match_all('/[`{]=([^}\s]+)/', $this->source, $formats, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
-        foreach ($formats as [[, $at], [$format]]) {
-            $found[] = ['raw ' . $format, $at];
+        foreach ($formats as [[$text, $at], [$format]]) {
+            $found[$at][] = [$at, $at + strlen($text), ['raw ' . $format]];
         }
         preg_match_all('/(?:\]\(|<)([^)>\s]*)/', $this->source, $targets, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
-        foreach ($targets as [[, $at], [$target]]) {
-            array_push($found, ['target ' . $target, $at], ['image ' . $target, $at]);
+        foreach ($targets as [[$text, $at], [$target]]) {
+            $found[$at][] = [$at, $at + strlen($text), ['target ' . $target, 'image ' . $target]];
         }
-        usort($found, $this->byPlace(...));
+        ksort($found);
 
-        return $found;
-    }
-
-    /**
-     * @param array{string, int} $a
-     * @param array{string, int} $b
-     */
-    private function byPlace(array $a, array $b): int
-    {
-        return $a[1] <=> $b[1];
+        return array_merge(...$found);
     }
 
     /**

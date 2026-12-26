@@ -16,4 +16,12 @@ enum LivePart
     case Code;
     case Target;
     case Node;
+
+    /**
+     * Whether a text can spell the construct with nothing else in it.
+     */
+    public function isSpellable(): bool
+    {
+        return $this === self::Attribute || $this === self::Raw || $this === self::Target;
+    }
 }

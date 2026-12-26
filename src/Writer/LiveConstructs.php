@@ -21,7 +21,6 @@ use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\TableCell;
-use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 
@@ -95,13 +94,9 @@ final class LiveConstructs
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param (\Closure(array<\MarkupCarve\Carve\Ast\Node>): void)|null $list Sees the children of each node.
-     * @param (\Closure(string, string): void)|null $value Sees each text, joined with those next to it, and each value, with
-     *     the letters before it.
      * @param array<string> $copied Takes the source that the writer copies for a node, where no node above it has one.
-     *
-     * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
      */
-    public function in(Document $tree, ?Closure $list = null, ?Closure $value = null, array &$copied = []): array
+    public function in(Document $tree, ?Closure $list = null, array &$copied = []): LiveWalk
     {
         $walker = new NodeWalker($tree);
         $read = new NodeRead();
@@ -118,28 +113,34 @@ final class LiveConstructs
             if ($place->inCell && ($node instanceof HardBreak || $node instanceof SoftBreak)) {
                 $place->splitAbove();
             }
-            foreach ($this->of($place, $range, $pos !== null) as $construct) {
+            $own = $this->of($place, $range, $pos !== null);
+            foreach ($own as $construct) {
                 $found[] = $construct;
                 $starts[] = $letters->count();
             }
-            if ($value !== null) {
-                $value($node instanceof Text ? $place->run : $read->value($node), $letters->before($letters->count()));
-            }
-            $letters->enter($place);
+            $letters->enter($place, $own);
             $isCopied = $place->isCopied || $this->addCopied($place, $last, $copied);
             $inCell = $place->inCell || $node instanceof TableCell;
-            $children = $walker->children($node);
-            if ($list !== null) {
-                $list($children);
+            $below = [];
+            /** @var array<\MarkupCarve\Carve\Ast\Node> $title */
+            $title = $node->title ?? [];
+            foreach ($this->slots($walker->children($node), $read->childList($node), $title) as $name => $children) {
+                if ($list !== null) {
+                    $list($children);
+                }
+                // The writer can spell a slot of an extension as its children.
+                $isJoined = $name === 'children' || $node instanceof InlineExtension || $node instanceof BlockExtension;
+                $slot = $isJoined ? null : $letters->order()->addSlot();
+                $runs = $letters->runs($children);
+                foreach ($children as $at => $child) {
+                    $below[] = new LivePlace($child, $range, $place, $isCopied, $inCell, $runs[$at] ?? '', $slot);
+                }
             }
-            $runs = $value === null ? [] : $letters->runs($children);
-            foreach (array_reverse($children, true) as $at => $child) {
-                $pending[] = new LivePlace($child, $range, $place, $isCopied, $inCell, $runs[$at] ?? '');
-            }
+            array_push($pending, ...array_reverse($below));
         }
         $letters->leave(null);
 
-        return array_map(
+        $placed = array_map(
             static fn (LiveConstruct $construct, int $start): LiveConstruct => $construct->withLetters(
                 $letters->behind($start),
                 $letters->trail($construct->place),
@@ -147,6 +148,8 @@ final class LiveConstructs
             $found,
             $starts,
         );
+
+        return new LiveWalk($placed, $letters->order());
     }
 
     /**
@@ -169,6 +172,32 @@ final class LiveConstructs
         $copied[] = $last !== null && $before !== null && $before->above === $place->above ? array_pop($copied) . $source : $source;
 
         return true;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node> $below The nodes in all slots of a node.
+     * @param array<\MarkupCarve\Carve\Ast\Node> $children
+     * @param array<\MarkupCarve\Carve\Ast\Node> $title
+     *
+     * @return array<string, array<\MarkupCarve\Carve\Ast\Node>> The same nodes as children, as a title and as the rest.
+     */
+    private function slots(array $below, array $children, array $title): array
+    {
+        if (count($below) === count($children)) {
+            return ['children' => $below];
+        }
+        $names = [];
+        foreach (['children' => $children, 'title' => $title] as $name => $listed) {
+            foreach ($listed as $child) {
+                $names[spl_object_id($child)] = $name;
+            }
+        }
+        $slots = [];
+        foreach ($below as $child) {
+            $slots[$names[spl_object_id($child)] ?? 'rest'][] = $child;
+        }
+
+        return $slots;
     }
 
     /**

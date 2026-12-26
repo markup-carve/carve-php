@@ -49,9 +49,12 @@ final readonly class LiveConstruct
         return $this->context . ' ' . $this->key;
     }
 
-    public function trailKey(): string
+    /**
+     * What tells the construct from the others of its tree. Equal ones of one node stand in the same place.
+     */
+    public function id(): string
     {
-        return $this->trail . ' ' . $this->key;
+        return spl_object_id($this->place) . ' ' . $this->key;
     }
 
     /**
