@@ -90,6 +90,7 @@ final class TableLosses
                 $kept[] = $entry;
             }
         }
+        $kept = $this->withoutHeldColumns($kept, $read);
         $named = $this->paths($kept);
         $added = [];
         // A refused write names nothing but the refusal.
@@ -102,6 +103,26 @@ final class TableLosses
         $found = $this->unnamed([...$kept, ...array_values($added)], $read, $known);
 
         return $this->completed($tree, $values, $kept, $read, $added, array_values($found));
+    }
+
+    /**
+     * `$entries` without the lost columns that the source holds: a round that failed on another loss can name them.
+     *
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     * @param array<int, \MarkupCarve\Carve\Writer\FormTable> $read The tables of the source.
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    public function withoutHeldColumns(array $entries, array $read): array
+    {
+        return array_values(array_filter($entries, function (Diagnostic $entry) use ($read): bool {
+            if ($entry->code->value !== 'field-unspellable' || !str_ends_with((string)$entry->path, '/columns')) {
+                return true;
+            }
+            $at = $this->frames->indexOf(substr((string)$entry->path, 0, -strlen('/columns')));
+
+            return $at === null || !isset($read[$at]) || !$this->frames->holdsColumns((string)$entry->path, $at, $read[$at]->table);
+        }));
     }
 
     /**

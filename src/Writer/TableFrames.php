@@ -72,6 +72,44 @@ final class TableFrames
     }
 
     /**
+     * The index of the supplied table at `$path`.
+     */
+    public function indexOf(string $path): ?int
+    {
+        $at = array_search($path, $this->paths, true);
+
+        return $at === false ? null : $at;
+    }
+
+    /**
+     * Whether `$read` holds the columns at `$path` of the table `$at`. Where it joins two groups with rows, the report of
+     * the columns can be the only one, so it stays.
+     */
+    public function holdsColumns(string $path, int $at, Table $read): bool
+    {
+        return $this->rowGroups($this->tables[$at]) === $this->rowGroups($read) && $this->isHeld($path, $at, $read);
+    }
+
+    /**
+     * The number of groups of `$table` that have a row.
+     */
+    private function rowGroups(Table $table): int
+    {
+        $count = 0;
+        foreach ($table->children as $group) {
+            foreach ($group instanceof Comment ? [] : $this->read->childList($group) as $row) {
+                if ($row instanceof TableRow) {
+                    $count++;
+
+                    break;
+                }
+            }
+        }
+
+        return $count;
+    }
+
+    /**
      * The comments, their last blanks, the empty groups and the captions that the tables of the source lack and that no
      * report names.
      *
