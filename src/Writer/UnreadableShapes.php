@@ -27,7 +27,7 @@ use MarkupCarve\Carve\Ast\NodeType;
  *
  * @internal
  */
-final class UnreadableShapes
+final readonly class UnreadableShapes
 {
     /**
      * @var array<string, true> The blocks that hold blocks, whose children are always written in their place.
@@ -83,7 +83,7 @@ final class UnreadableShapes
     /**
      * Whether `$document` holds a shape that no parse gives.
      */
-    public static function in(Document $document): bool
+    public function in(Document $document): bool
     {
         $pending = [];
         foreach ($document->children as $block) {
@@ -91,16 +91,16 @@ final class UnreadableShapes
         }
         while ($pending !== []) {
             [$node, $inLine] = array_pop($pending);
-            if (self::isBlankLeaf($node)) {
+            if ($this->isBlankLeaf($node)) {
                 return true;
             }
             $type = $node->type()->value;
-            if (!isset(self::BLOCKS[$type]) && !self::holdsInlines($type)) {
+            if (!isset(self::BLOCKS[$type]) && !$this->holdsInlines($type)) {
                 continue;
             }
             $children = array_values($node->children ?? []);
             $inLine = $inLine || $node instanceof Line;
-            if (self::holdsUnreadable($node, $children, $inLine)) {
+            if ($this->holdsUnreadable($node, $children, $inLine)) {
                 return true;
             }
             foreach ($children as $child) {
@@ -111,7 +111,7 @@ final class UnreadableShapes
         return false;
     }
 
-    private static function holdsInlines(string $type): bool
+    private function holdsInlines(string $type): bool
     {
         return isset(self::TRIMMED[$type]) || isset(self::INLINES[$type]);
     }
@@ -119,7 +119,7 @@ final class UnreadableShapes
     /**
      * An inline value holds no blank line, which ends the paragraph around it.
      */
-    private static function isBlankLeaf(Node $node): bool
+    private function isBlankLeaf(Node $node): bool
     {
         return ($node instanceof Code || $node instanceof LiteralInline || $node instanceof Math)
             && preg_match('/\n[ \t]*\r?\n/', $node->value) === 1;
@@ -130,21 +130,25 @@ final class UnreadableShapes
      * @param list<\MarkupCarve\Carve\Ast\Node> $children
      * @param bool $inLine Whether `$node` stands in a line of a line block or is one.
      */
-    private static function holdsUnreadable(Node $node, array $children, bool $inLine): bool
+    private function holdsUnreadable(Node $node, array $children, bool $inLine): bool
     {
         $type = $node->type()->value;
-        if (!self::holdsInlines($type)) {
+        if (!$this->holdsInlines($type)) {
             // A description needs a term above it.
             return $node instanceof DefinitionList && ($children[0] ?? null) instanceof DefinitionDescription;
         }
-        if (isset(self::TRIMMED[$type]) && self::trimsEdge($node, $children)) {
+        if (isset(self::TRIMMED[$type]) && $this->trimsEdge($node, $children)) {
             return true;
         }
         $last = count($children) - 1;
+        $end = $last;
+        while ($node instanceof Line && $end > 0 && $this->isBlankText($children[$end])) {
+            $end--;
+        }
         foreach ($children as $at => $child) {
             if (
-                ($at < $last && self::neverFollows($node, $child, $children[$at + 1]))
-                || ($inLine && self::breaksLine($child, $node instanceof Line && $at === $last))
+                ($at < $last && $this->neverFollows($node, $child, $children[$at + 1]))
+                || ($inLine && $this->breaksLine($child, $node instanceof Line && $at >= $end))
             ) {
                 return true;
             }
@@ -160,7 +164,7 @@ final class UnreadableShapes
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param list<\MarkupCarve\Carve\Ast\Node> $children
      */
-    private static function trimsEdge(Node $node, array $children): bool
+    private function trimsEdge(Node $node, array $children): bool
     {
         $first = $children[0] ?? null;
         if ($first instanceof SoftBreak || ($children[count($children) - 1] ?? null) instanceof SoftBreak) {
@@ -168,22 +172,22 @@ final class UnreadableShapes
         }
         if ($first instanceof Text) {
             // A line keeps its blanks, and so does a cell of a delimited table.
-            return !$node instanceof Line && !$node instanceof CellParagraph && !self::isBlankText($first)
+            return !$node instanceof Line && !$node instanceof CellParagraph && !$this->isBlankText($first)
                 && (str_starts_with($first->value, ' ') || str_starts_with($first->value, "\t"));
         }
 
-        return $node instanceof Paragraph && self::isLineComment($first);
+        return $node instanceof Paragraph && $this->isLineComment($first);
     }
 
     /**
      * Two soft breaks make a blank line, two bare code spans join, and a line comment runs to the end of its line. The
      * next line of a table cell can follow its comment at once.
      */
-    private static function neverFollows(Node $parent, Node $node, Node $next): bool
+    private function neverFollows(Node $parent, Node $node, Node $next): bool
     {
-        if (self::isLineComment($node)) {
+        if ($this->isLineComment($node)) {
             return isset(self::TRIMMED[$parent->type()->value]) && !$parent instanceof CellParagraph
-                && !$next instanceof SoftBreak && !$next instanceof HardBreak && !self::isBlankText($next);
+                && !$next instanceof SoftBreak && !$next instanceof HardBreak && !$this->isBlankText($next);
         }
         if ($node instanceof Code) {
             return $next instanceof Code && $node->attrs === null;
@@ -195,7 +199,7 @@ final class UnreadableShapes
     /**
      * A line of a line block holds no line end, and a hard break only at its end.
      */
-    private static function breaksLine(Node $node, bool $last): bool
+    private function breaksLine(Node $node, bool $last): bool
     {
         if ($node instanceof Code || $node instanceof Math) {
             return str_contains($node->value, "\n") && preg_match(self::STANZA_FENCE, $node->value) !== 1;
@@ -207,12 +211,12 @@ final class UnreadableShapes
     /**
      * A text that a trimmed line end can leave out, so what stands beside it can meet.
      */
-    private static function isBlankText(Node $node): bool
+    private function isBlankText(Node $node): bool
     {
         return $node instanceof Text && trim($node->value, " \t\r") === '';
     }
 
-    private static function isLineComment(?Node $node): bool
+    private function isLineComment(?Node $node): bool
     {
         return $node instanceof Comment && $node->form === CommentForm::Line;
     }

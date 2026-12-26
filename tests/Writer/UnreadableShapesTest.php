@@ -78,7 +78,7 @@ final class UnreadableShapesTest extends TestCase
     #[DataProvider('readable')]
     public function testParsedTreeHoldsNoSuchShape(string $source): void
     {
-        $this->assertFalse(UnreadableShapes::in((new CarveEngine())->parse($source)));
+        $this->assertFalse((new UnreadableShapes())->in((new CarveEngine())->parse($source)));
     }
 
     /**
@@ -95,9 +95,14 @@ final class UnreadableShapesTest extends TestCase
 
     public function testBlankThatTheWriterLeavesOutHidesNoLineEnd(): void
     {
-        $tree = self::tree(self::paragraph(self::text('a'), self::COMMENT, self::text(' '), self::SOFT, self::text('b')));
-        $this->assertFalse(self::holds($tree));
-        $this->assertSame([], Writer::writeWithDiagnostics($tree)->diagnostics);
+        $blocks = [
+            self::paragraph(self::text('a'), self::COMMENT, self::text(' '), self::SOFT, self::text('b')),
+            self::line(self::text('a'), self::HARD, self::text(' ')),
+        ];
+        foreach ($blocks as $block) {
+            $this->assertFalse(self::holds(self::tree($block)));
+            $this->assertSame([], Writer::writeWithDiagnostics(self::tree($block))->diagnostics);
+        }
     }
 
     /**
@@ -122,7 +127,7 @@ final class UnreadableShapesTest extends TestCase
         $document = (new WriterInput())->node($tree);
         self::assertInstanceOf(Document::class, $document);
 
-        return UnreadableShapes::in($document);
+        return (new UnreadableShapes())->in($document);
     }
 
     /**

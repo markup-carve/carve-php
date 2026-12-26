@@ -619,7 +619,7 @@ trait WriteStructuralRecovery
     {
         $first = $this->endsLineBlank && $this->parsedSource === null && !$this->legacyRecovery && !$this->noteRetry;
 
-        return $first && $tree instanceof Document && UnreadableShapes::in($tree)
+        return $first && $tree instanceof Document && (new UnreadableShapes())->in($tree)
             ? $this->writeTrimmed($tree, $layout, $options, $readsSupplied) : null;
     }
 
@@ -656,9 +656,12 @@ trait WriteStructuralRecovery
     {
         $outer = $this->notesToRetry;
         $this->notesToRetry = false;
-        $written = $this->structurallyRecovered($tree, $layout, $options, $readsSupplied);
-        $toRetry = $this->notesToRetry;
-        $this->notesToRetry = $outer || $toRetry;
+        try {
+            $written = $this->structurallyRecovered($tree, $layout, $options, $readsSupplied);
+        } finally {
+            $toRetry = $this->notesToRetry;
+            $this->notesToRetry = $outer || $toRetry;
+        }
         if (
             !$toRetry || $written->diagnostics === [] || $this->legacyRecovery || $this->noteRetry
             || preg_match(self::NOTE_AND_PAIR[0], $written->source) !== 1
@@ -694,7 +697,7 @@ trait WriteStructuralRecovery
         $written = $this->writeOnceWithDiagnostics($tree, $layout, $options, $readsSupplied);
         if (
             $this->legacyRecovery || !$this->onlyStructuralLoss($written)
-            || ($tree instanceof Document && UnreadableShapes::in($tree))
+            || ($tree instanceof Document && (new UnreadableShapes())->in($tree))
         ) {
             return $written;
         }
