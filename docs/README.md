@@ -522,6 +522,11 @@ The transform and the renderers may also be objects: a transform implements `Cla
 the same contracts the closures above follow. Both work on readonly nodes only; a transform returns null to leave the
 core node in place.
 
+A transform may keep the claimed node in the node it makes, as a child or in a slot: that node stays core, while the
+nodes in it are claimed as usual. An inline extension, a leaf extension or a code block that a transform builds is
+claimed too. If that never ends, the claimed node stays core and the parse reports `extension-transform-failed` with
+the name of the extension; the limit is 32 claims, one in the result of the other.
+
 A renderer returns structured output, never HTML (C2-X-034, C2-X-083). The classes are in `Extension\Output`:
 `Element` (a name, a list of `Attribute` pairs whose value is a string or `true`, and children), `Text`, `Fragment`,
 `Content` (tree nodes the core renders) and `Raw`. The host checks the whole output before it writes any of it

@@ -19,8 +19,9 @@ use MarkupCarve\Carve\Generated\Tables;
 use WeakMap;
 
 /**
- * `extension-fallback-rendered` for each refused claim (C2-X-050), at its core node where the claim pass left it: the
- * engine refuses a claim inside a claimed node in that node's slots, never in a fallback, which holds copies.
+ * `extension-fallback-rendered`, or `extension-transform-failed` for an endless one, for each refused claim (C2-X-050),
+ * at its core node where the claim pass left it: the engine refuses a claim inside a claimed node in that node's slots,
+ * never in a fallback, which holds copies.
  *
  * @internal
  */
@@ -37,18 +38,20 @@ final class RefusedClaimReport
     public function entries(array $refused, Node $claimed, Document $before): array
     {
         $located = $this->ordered($this->located($refused, $claimed, $before), $claimed);
-        $code = DiagnosticCode::ExtensionFallbackRendered;
-        [$severity, $channel] = Tables::DIAGNOSTICS[$code->value];
         $chains = new IncludeChains($claimed, $before);
         $out = [];
         foreach ($located as $place) {
+            $endless = $place->claim->endless;
+            $code = $endless ? DiagnosticCode::ExtensionTransformFailed : DiagnosticCode::ExtensionFallbackRendered;
+            [$severity, $channel] = Tables::DIAGNOSTICS[$code->value];
             $pos = property_exists($place->claim->node, 'pos') ? $place->claim->node->pos : null;
             $file = $pos instanceof Position ? $pos->file : null;
             $out[] = (new TypedDiagnostic(
                 $code,
                 Severity::from($severity),
                 Channel::from($channel),
-                'Invalid transform of ' . $place->claim->name . '; the core source node was retained',
+                $endless ? EndlessClaim::message($place->claim->name)
+                    : 'Invalid transform of ' . $place->claim->name . '; the core source node was retained',
                 $place->path,
                 $pos instanceof Position ? new ByteRange($pos->startOffset, $pos->endOffset) : null,
                 $file,
