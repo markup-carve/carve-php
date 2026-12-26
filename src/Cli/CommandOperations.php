@@ -224,6 +224,13 @@ trait CommandOperations
     }
 
     /**
+     * The options that decide the tree of a source, its includes and the heading ids that name their sections.
+     *
+     * @var array<string, true>
+     */
+    private const TREE_OPTIONS = ['includes' => true, 'extensions' => true, 'headingIds' => true];
+
+    /**
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      * @param string $file
      * @param resource $in
@@ -250,52 +257,14 @@ trait CommandOperations
 
         [$status, $record] = self::{$handler}($parsed, $file, $display, $source, $options, $json, $out, $err);
 
-        return [
-            $status, $record,
-            isset($parsed['values']['report-includes']) ? self::includeReport($parsed, $display, $source, $options) : null,
-        ];
-    }
-
-    /**
-     * C2-T-022: the include report of one file, the includes of its tree (C2-N-083).
-     *
-     * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @param string $display
-     * @param string $source
-     * @param array<string, mixed> $options
-     *
-     * @return array{file: string, dependencies: list<array{path: string, from?: string, file?: string, read: bool}>}
-     */
-    private static function includeReport(array $parsed, string $display, string $source, array $options): array
-    {
+        if (!isset($parsed['values']['report-includes'])) {
+            return [$status, $record, null];
+        }
         $tree = ($parsed['values']['from-ast'] ?? false)
             ? self::typedTree($source, $options)
-            : self::exportInput($source, self::treeOptions($options))[0];
-        $dependencies = [];
-        foreach ((new TypedDependencies())->of($tree, null) as $include) {
-            $entry = ['path' => $include->path];
-            if ($include->from !== null) {
-                $entry['from'] = $include->from;
-            }
-            if ($include->file !== null) {
-                $entry['file'] = $include->file;
-            }
-            $dependencies[] = $entry + ['read' => $include->read];
-        }
+            : self::exportInput($source, array_intersect_key($options, self::TREE_OPTIONS))[0];
 
-        return ['file' => $display, 'dependencies' => $dependencies];
-    }
-
-    /**
-     * The options that decide the tree of a source, its includes and the heading ids that name their sections.
-     *
-     * @param array<string, mixed> $options
-     *
-     * @return array<string, mixed>
-     */
-    private static function treeOptions(array $options): array
-    {
-        return array_intersect_key($options, ['includes' => true, 'extensions' => true, 'headingIds' => true]);
+        return [$status, $record, (new TypedDependencies())->report($tree, $display)];
     }
 
     /**
@@ -597,7 +566,7 @@ trait CommandOperations
         }
         Options::from(array_diff_key($options, ['allowLosses' => true]), CliOptions::RENDER);
         // The export resolves with the heading ids of this parse (C2-H-022), as `render` does.
-        [$tree, $hasParseEntries] = self::exportInput($input, self::treeOptions($options));
+        [$tree, $hasParseEntries] = self::exportInput($input, array_intersect_key($options, self::TREE_OPTIONS));
         /** @var string $exportTarget */
         $exportTarget = $parsed['values']['to'] ?? 'html';
         $exporter = match ($exportTarget) {

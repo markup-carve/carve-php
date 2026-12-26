@@ -154,25 +154,4 @@ final class TypedPlainText
         /** @var array<\MarkupCarve\Carve\Ast\Node> */
         return is_array($children) ? $children : [];
     }
-
-    /**
-     * The node count and the text bytes of inline content.
-     *
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
-     *
-     * @return array{0: int, 1: int}
-     */
-    public function sizeOf(array $nodes): array
-    {
-        $count = 0;
-        $bytes = 0;
-        while ($nodes !== []) {
-            $node = array_pop($nodes);
-            $count++;
-            $bytes += $node instanceof Text ? strlen($node->value) : 0;
-            array_push($nodes, ...$this->children($node));
-        }
-
-        return [$count, $bytes];
-    }
 }
