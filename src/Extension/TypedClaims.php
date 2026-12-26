@@ -115,7 +115,7 @@ final class TypedClaims
     private readonly UnclaimedOpeners $openers;
 
     /**
-     * The core nodes of refused claims, as found and as kept, which the rewriter does not enter again in that place.
+     * The core nodes refused in the innermost result, as found and as kept, which the rewriter does not enter again.
      *
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true>
      */
@@ -330,7 +330,6 @@ final class TypedClaims
             if ($matcher === null || $transform === null || !$this->matches($node, $matcher->form->value, $matcher->name)) {
                 continue;
             }
-            unset($this->kept[$node]);
             $source = $this->source($node, $matcher->form, $matcher->name);
             $unresolved = new UnresolvedClaim($node);
             $unresolved->nameCopies($this->sourceNames);
@@ -390,7 +389,8 @@ final class TypedClaims
      */
     private function rewriteResult(BlockExtension|InlineExtension $extension, TypedClaimResult $result): Node
     {
-        $places = $this->places;
+        [$places, $kept] = [$this->places, $this->kept];
+        $this->kept = new WeakMap();
         $refused = count($this->refused);
         $given = count($this->given);
         $moves = $this->moves->count();
@@ -406,6 +406,7 @@ final class TypedClaims
             });
         } finally {
             $this->places = $places;
+            $this->kept = $kept;
         }
         if ($rewritten !== null) {
             return $rewritten;

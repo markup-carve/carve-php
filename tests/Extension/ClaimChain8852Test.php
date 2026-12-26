@@ -264,6 +264,41 @@ final class ClaimChain8852Test extends TestCase
         $this->assertSame('o.x(foo(b  o.k(keep(c))))', self::shape($out->slots->items['s'][0] ?? $out));
     }
 
+    public function testARefusedNodeIsReadOnceWhereAnEarlierResultHoldsItToo(): void
+    {
+        $inline = InlineExtensionForm::Inline;
+        $children = static function (Claim $claim): array {
+            $node = $claim->typedNode();
+            assert($node instanceof InlineExtension);
+
+            return $node->children;
+        };
+        $calls = 0;
+        $extensions = [
+            self::inline('o.o', 'out', static fn (InlineExtension $node): array => [
+                new InlineExtension($node->children, 'wrap'),
+                ...$node->children,
+            ]),
+            new ExtensionDefinition('o.w', '1', matcher: new Matcher($inline, 'wrap'), slots: ['s'], transform: static fn (
+                Claim $claim,
+            ): InlineExtension => new InlineExtension([], 'o.w', '1', fallback: [], slots: new NodeSlots(['s' => $children($claim)]))),
+            new ExtensionDefinition(
+                'o.x',
+                '1',
+                matcher: new Matcher($inline, 'foo'),
+                parent: new ParentSlot('o.w', 's'),
+                transform: static fn (Claim $claim): InlineExtension => new InlineExtension($children($claim), 'o.x', '1', fallback: []),
+            ),
+            self::inline('o.b', 'bad', static function () use (&$calls): array {
+                $calls++;
+
+                return [];
+            }),
+        ];
+        Carve::parse("a :out[:foo[b :bad[c]]]\n", new Options(extensions: $extensions));
+        $this->assertSame(2, $calls);
+    }
+
     public function testNestedEndlessClaimsCallTheirTransformsABoundedNumberOfTimes(): void
     {
         $calls = 0;
