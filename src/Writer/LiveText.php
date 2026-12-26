@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\NodeType;
+
+/**
+ * C2-W-088, C2-W-112: where the writer joins, drops or moves a node, the text behind it can read back as a construct that
+ * the tree does not hold. Such a construct takes a backslash. Only a write with a loss is read here.
+ *
+ * @internal
+ */
+final readonly class LiveText
+{
+    /**
+     * Each round reads the whole source once, so the cost stays linear.
+     *
+     * @var int
+     */
+    private const ROUNDS = 8;
+
+    /**
+     * `$written` with a source where no text or value reads back as a construct that `$tree` does not hold. A write
+     * without a loss reads back as its tree and stays as it is.
+     */
+    public function escaped(Document $tree, WriteResult $written): WriteResult
+    {
+        if ($written->diagnostics === []) {
+            return $written;
+        }
+        $source = $this->safest(new LiveTree($tree, $written->diagnostics), $written->source);
+
+        return $source === $written->source ? $written : new WriteResult($source, $written->diagnostics);
+    }
+
+    /**
+     * An escaped construct can uncover another one, so a round that gains nothing is followed by one more.
+     */
+    private function safest(LiveTree $tree, string $source): string
+    {
+        $reading = $tree->read($source);
+        $best = $reading;
+        $idle = 0;
+        for ($round = 0; $round < self::ROUNDS && $idle < 2 && $best->live !== []; $round++) {
+            $reading = $this->next($tree, $reading);
+            if ($reading === null) {
+                break;
+            }
+            $idle++;
+            if ($reading->isSaferThan($best)) {
+                $best = $reading;
+                $idle = 0;
+            }
+        }
+
+        if ($best->activeConstructs() !== []) {
+            $source = (new LivePlaces($best->source, LinkMark::Open))->blanket($best->activeConstructs());
+            $reading = $source === null ? $best : $tree->read($source);
+            $best = $reading->isSaferThan($best) ? $reading : $best;
+        }
+
+        return $best->source;
+    }
+
+    /**
+     * The safest of the ways to escape `$reading`, or null where nothing in it takes a backslash.
+     */
+    private function next(LiveTree $tree, LiveReading $reading): ?LiveReading
+    {
+        $active = $reading->activeConstructs();
+        $hasImage = array_filter($reading->live, static fn (LiveConstruct $construct): bool => $construct->type === NodeType::Image) !== [];
+        $marks = $hasImage ? LinkMark::cases() : [LinkMark::Open, LinkMark::Close];
+        $best = null;
+        foreach (count($active) === count($reading->live) ? [$active] : [$reading->live, $active] as $chosen) {
+            foreach ($marks as $mark) {
+                $source = (new LivePlaces($reading->source, $mark))->escaped($chosen, $tree);
+                $next = $source === null ? null : $tree->read($source);
+                if ($next !== null && ($best === null || $next->isSaferThan($best))) {
+                    $best = $next;
+                }
+            }
+        }
+
+        return $best;
+    }
+}

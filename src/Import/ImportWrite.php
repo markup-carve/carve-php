@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Writer\HeapPages;
 use MarkupCarve\Carve\Writer\Kinds;
+use MarkupCarve\Carve\Writer\LiveText;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 use MarkupCarve\Carve\Writer\WriteSession;
 
@@ -106,7 +107,7 @@ final class ImportWrite
         }
         $parked = new JsonPark($json);
         $session = new WriteSession(new TextWriteContext(importing: true));
-        $written = $session->writeWithDiagnostics($writerTree, readsSupplied: $this->readsSupplied);
+        $written = (new LiveText())->escaped($writerTree, $session->writeWithDiagnostics($writerTree, readsSupplied: $this->readsSupplied));
         unset($writerTree);
         $this->json = $parked->take();
         $this->tree = $tree;

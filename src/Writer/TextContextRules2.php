@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
@@ -368,6 +369,15 @@ trait TextContextRules2
     }
 
     /**
+     * @param string $value
+     * @param array{string, bool, bool, bool, int, array<\MarkupCarve\Carve\Ast\Node>, int} $span
+     */
+    private function isRawBehindCode(string $value, array $span): bool
+    {
+        return ($span[5][$span[6] - 2] ?? null) instanceof Code && $this->isRawSuffix($value, 0);
+    }
+
+    /**
      * C2-W-088: a `{` in the text of a span is bare only where it opens nothing: no mark, brace or quote behind it, no
      * node before it to take an attribute block (C2-I-036), and no `}` or node behind it in the span, so that the rest
      * of the text with the span's closer reads as no attribute block either.
@@ -392,7 +402,10 @@ trait TextContextRules2
         // A node behind the text may supply the closer, or keep the brace from forming; the read-back decides.
         $later = Text::laterSpanText($span, $next);
         // C2-I-036: behind a node a brace may open its attribute block; a bare `/` or `*` opener behind may close.
-        if ($i === 0 && $span[2] && $this->escapedBehindNode($next, $later, array_slice($span[5], $span[6], 1))) {
+        if (
+            $i === 0 && $span[2]
+            && ($this->isRawBehindCode($value, $span) || $this->escapedBehindNode($next, $later, array_slice($span[5], $span[6], 1)))
+        ) {
             return true;
         }
         // A later node of the brace's mark takes the closer it spells; the span's own closer of that mark stays free.

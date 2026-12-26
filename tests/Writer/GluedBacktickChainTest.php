@@ -29,7 +29,7 @@ final class GluedBacktickChainTest extends TestCase
         return [
             'two code spans then raw inline' => [
                 [$paragraph([$code('a'), $code('b'), $raw])],
-                "`ab``r`{=html}\n",
+                "`ab``r`\\{=html}\n",
                 ['structure-unspellable /children/0/children/0', 'structure-unspellable /children/0/children/1'],
             ],
             'math, code, raw inline' => [
