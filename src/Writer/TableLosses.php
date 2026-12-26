@@ -23,6 +23,11 @@ final class TableLosses
     private const CONTENT = '~/(?:children|fallback|columns|value)(?:/\d+)?$~D';
 
     /**
+     * @var string
+     */
+    private const LEFT_OUT = '~/(?:alt|dir)$~D';
+
+    /**
      * The table and index of each row by its path in the supplied tree.
      *
      * @var array<string, array{int, int}>
@@ -60,6 +65,7 @@ final class TableLosses
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Writer\CellValues $values
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries The reports of the first write.
      * @param array<int, array<int>> $failed The rows that the first write did not give back, by table.
      * @param array<int, array<int, \MarkupCarve\Carve\Writer\RepairedRow>> $repaired The new rows by table and index.
@@ -67,7 +73,7 @@ final class TableLosses
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public function with(Node $tree, array $entries, array $failed, array $repaired, array $read): array
+    public function with(Node $tree, CellValues $values, array $entries, array $failed, array $repaired, array $read): array
     {
         $known = $this->flat->losses();
         $failed = array_map(array_flip(...), $failed);
@@ -78,24 +84,139 @@ final class TableLosses
             }
         }
         $kept = [];
-        $this->named = array_fill_keys(array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $entries), true);
+        $this->named = $this->paths($entries);
         foreach ($entries as $entry) {
             if (!$this->isSettled($entry, $known, $read, $settled)) {
                 $kept[] = $entry;
             }
         }
-        $named = array_fill_keys(array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $kept), true);
+        $named = $this->paths($kept);
+        $added = [];
         // A refused write names nothing but the refusal.
         foreach ($known as $path => $entry) {
             $row = $this->rowAt($path);
             if ($row !== null && !isset($named[$path]) && ($this->refused || isset($failed[$row[0]][$row[1]]))) {
-                $kept[] = $entry;
+                $added[$path] = $entry;
+            }
+        }
+        $found = $this->unnamed([...$kept, ...array_values($added)], $read, $known);
+
+        return $this->completed($tree, $values, $kept, $read, $added, array_values($found));
+    }
+
+    /**
+     * `$kept` with what the source lacks beside the content of the rows that differ.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Writer\CellValues $values
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $kept
+     * @param array<int, \MarkupCarve\Carve\Writer\FormTable> $read The tables of the source.
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> $added What the rows that differ cannot spell, by path.
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $found What else those rows lack.
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    public function completed(
+        Node $tree,
+        CellValues $values,
+        array $kept,
+        array $read,
+        array $added = [],
+        array $found = [],
+    ): array {
+        $known = $this->flat->losses();
+        $reported = [...$kept, ...$found];
+        $named = $this->paths($reported);
+        // The content of a node that `CellForms` unwraps is still there.
+        $gone = $this->paths(array_filter(
+            $reported,
+            static fn (Diagnostic $entry): bool => $entry->code->value === 'structure-unspellable' && !isset($known[(string)$entry->path]),
+        ));
+        foreach (array_diff_key($known, $added, $named) as $path => $entry) {
+            $back = $this->cellAt($path, $read);
+            if ($back !== null && !$this->isIn($path, $gone) && $values->isLost($path, $back)) {
+                $added[$path] = $entry;
+            }
+        }
+        foreach (array_keys($added) as $path) {
+            if (preg_match(self::LEFT_OUT, $path) === 1 && $this->isIn($path, $gone)) {
+                unset($added[$path]);
+            }
+        }
+        $all = [...$kept, ...array_values($added), ...$found];
+        $lost = $this->frames->missing($read, $all);
+
+        return $this->ordered($tree, [...$all, ...$lost]);
+    }
+
+    /**
+     * `$entries` in document order, with the direction of a node behind its other values.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function ordered(Node $tree, array $entries): array
+    {
+        $named = $this->paths($entries);
+        $first = [];
+        foreach ($entries as $at => $entry) {
+            $node = preg_replace('~/(?:alt|value)$~D', '', (string)$entry->path);
+            if ($node !== $entry->path && isset($named[$node . '/dir'])) {
+                $first[$at] = $entry;
             }
         }
 
-        $kept = [...$kept, ...$this->unnamed($kept, $read, $known)];
+        return EntryOrder::sort($tree, [...$first, ...array_diff_key($entries, $first)]);
+    }
 
-        return EntryOrder::sort($tree, [...$kept, ...$this->frames->missing($read, $kept)]);
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     *
+     * @return array<string, true>
+     */
+    private function paths(array $entries): array
+    {
+        return array_fill_keys(array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $entries), true);
+    }
+
+    /**
+     * The cell of the source in the place of the supplied one that `$path` stands in.
+     *
+     * @param string $path
+     * @param array<int, \MarkupCarve\Carve\Writer\FormTable> $read
+     */
+    private function cellAt(string $path, array $read): ?Node
+    {
+        [$table, $index, $cell] = $this->rowAt($path) ?? [0, 0, null];
+        $row = $cell === null ? null : $read[$table]->rows[$index] ?? null;
+
+        return $row?->row->children[$cell] ?? null;
+    }
+
+    /**
+     * `$failed` with the rows that hold a field which `CellForms` leaves out.
+     *
+     * @param array<int, array<int>> $failed The indexes of rows by table.
+     *
+     * @return array<int, array<int>>
+     */
+    public function withLossyRows(array $failed): array
+    {
+        foreach (array_keys($this->flat->losses()) as $path) {
+            $row = preg_match(self::LEFT_OUT, $path) === 1 ? $this->rowAt($path) : null;
+            if ($row !== null && !in_array($row[1], $failed[$row[0]] ?? [], true)) {
+                $failed[$row[0]][] = $row[1];
+            }
+        }
+        ksort($failed);
+
+        foreach (array_keys($failed) as $table) {
+            sort($failed[$table]);
+        }
+
+        return $failed;
     }
 
     /**

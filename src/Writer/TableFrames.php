@@ -72,7 +72,8 @@ final class TableFrames
     }
 
     /**
-     * The comments, empty groups and captions that the tables of the source lack and that no report names.
+     * The comments, their last blanks, the empty groups and the captions that the tables of the source lack and that no
+     * report names.
      *
      * @param array<int, \MarkupCarve\Carve\Writer\FormTable> $read The tables of the source.
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $kept
@@ -93,12 +94,33 @@ final class TableFrames
         $named = $this->withAncestors($kept);
         $whole = array_fill_keys(array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $kept), true);
 
-        return array_values(array_filter($lost, function (Diagnostic $entry) use ($named, $whole): bool {
+        $tables = array_flip($this->paths);
+
+        return array_values(array_filter($lost, function (Diagnostic $entry) use ($named, $whole, $tables): bool {
             $path = (string)$entry->path;
+            // The comment is there, so the loss of its group says nothing about its blank.
+            if ($entry->code->value === 'field-unspellable') {
+                return !isset($named[$path]) && !$this->standsIn($this->tablePath($path, $tables), $whole);
+            }
 
             // A report of the node, of a part of it or of what it stands in is enough.
             return !isset($named[$path]) && !$this->standsIn($path, $whole);
         }));
+    }
+
+    /**
+     * The path of the innermost table that `$path` stands in.
+     *
+     * @param string $path
+     * @param array<string, int> $tables
+     */
+    private function tablePath(string $path, array $tables): string
+    {
+        while ($path !== '' && !isset($tables[$path])) {
+            $path = substr($path, 0, (int)strrpos($path, '/'));
+        }
+
+        return $path;
     }
 
     /**
@@ -150,6 +172,9 @@ final class TableFrames
             $print = $this->sign($part);
             if (($held[$print] ?? 0) > 0) {
                 $held[$print]--;
+                if ($part instanceof Comment && $part->value !== rtrim($part->value, " \t")) {
+                    $lost[] = $this->entries->field($part, $at, 'value');
+                }
             } else {
                 $lost[] = $this->entries->node($part, $at);
             }
@@ -186,7 +211,7 @@ final class TableFrames
     }
 
     /**
-     * A line comment ends without blanks, which its own report names.
+     * A line comment ends without blanks, which `lacking()` reports at its value.
      */
     private function sign(Node $part): string
     {

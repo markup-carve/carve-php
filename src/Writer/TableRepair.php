@@ -71,11 +71,13 @@ final class TableRepair
         $failed = $this->differing($strict->tables, $read);
         $refused = $this->isRefused($written->diagnostics);
         $frames = new TableFrames($this->read, $this->prints, array_values($list->tables), array_keys($list->tables));
+        $missing = new MissingContent($this->read, $this->prints);
+        $losses = new TableLosses($this->prints, $flat, $frames, $missing, $refused);
+        $values = new CellValues($this->read, $tree);
+        $differing = $failed;
+        $failed = $this->aligned ? $losses->withLossyRows($failed) : $failed;
         if ($failed === [] && !$refused) {
-            $lost = $frames->missing($read, $written->diagnostics);
-
-            return $lost === [] ? $written
-                : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$lost]));
+            return new WriteResult($written->source, $losses->completed($tree, $values, $written->diagnostics, $read));
         }
         // The rows of a table that reads back with more or fewer of them have no place of their own.
         $whole = array_filter(
@@ -84,7 +86,6 @@ final class TableRepair
             ARRAY_FILTER_USE_KEY,
         );
         $this->definitions = new CellDefinitions($this->read, $list->definitions);
-        $missing = new MissingContent($this->read, $this->prints);
         $repaired = $this->better(
             $this->repaired(array_intersect_key($flat->tables, $whole), $read, $whole, $missing),
             $flat->tables,
@@ -93,9 +94,9 @@ final class TableRepair
         );
         [$source, $repaired, $now] = $this->placed($written->source, $flat->tables, $read, $whole, $repaired);
 
-        $losses = new TableLosses($this->prints, $flat, $frames, $missing, $refused);
+        $differing = array_intersect_key($differing, $whole);
 
-        return new WriteResult($source, $losses->with($tree, $written->diagnostics, $whole, $repaired, $now));
+        return new WriteResult($source, $losses->with($tree, $values, $written->diagnostics, $differing, $repaired, $now));
     }
 
     /**

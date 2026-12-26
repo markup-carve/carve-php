@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\LiteralInline;
 use MarkupCarve\Carve\Ast\Node\Math;
@@ -235,6 +236,10 @@ final class CellForms
         if ($node instanceof Text) {
             return $this->text($node, $path);
         }
+        if ($node instanceof HardBreak) {
+            return $this->hardBreak($node, $path);
+        }
+        $node = $this->undirected($node, $path);
         if (
             $node instanceof Code || $node instanceof Math || $node instanceof LiteralInline || $node instanceof RawInline
             || $node instanceof Comment
@@ -244,7 +249,22 @@ final class CellForms
             return $value === $node->value ? $node : $this->read->withValue($node, $value);
         }
 
-        return $node instanceof HardBreak ? $this->hardBreak($node, $path) : $this->wrapper($node, $path);
+        return $this->wrapper($node, $path);
+    }
+
+    /**
+     * `$node` without a direction, which no source holds. An atom with an earlier lost field has the report of that one.
+     */
+    private function undirected(Node $node, string $path): Node
+    {
+        if (!$this->read->has($node, 'dir')) {
+            return $node;
+        }
+        if (!isset(Inline::NO_HOSTS[$node->type()->value]) || !$this->read->hasAny($node, ['attrs', 'lang'])) {
+            $this->lose($path . '/dir', $this->entries->field($node, $path, 'dir'));
+        }
+
+        return $this->read->without($node, 'dir');
     }
 
     private function hardBreak(HardBreak $break, string $path): HardBreak
@@ -298,6 +318,10 @@ final class CellForms
                 $changes[$field] = $forms;
             }
         }
+        if ($node instanceof Image && str_contains($node->alt ?? '', "\n")) {
+            $this->lose($path . '/alt', $this->entries->field($node, $path, 'alt'));
+            $changes['alt'] = str_replace("\n", ' ', (string)$node->alt);
+        }
         $pairs = $this->read->attrKeyValues($node);
         $spelled = [];
         foreach ($pairs as [$key, $value]) {
@@ -326,10 +350,10 @@ final class CellForms
                 $item->node instanceof Code && $before?->node instanceof Code
                 && !$this->read->hasAny($before->node, self::TEXT_FIELDS)
             ) {
-                // C2-W-112: the source holds the second span in the first.
+                // C2-W-112: the source holds the second span in the first, which ends with the attributes of the second.
                 $path = (string)array_key_first($item->origins);
                 $this->lose($path, $this->entries->node($item->node, $path));
-                $code = $this->read->withValue($before->node, $before->node->value . $item->node->value);
+                $code = $this->read->withValue($item->node, $before->node->value . $item->node->value);
                 $joined[$last] = new CellItem($code, $before->origins, $this->lost);
             } else {
                 $joined[++$last] = $item;
