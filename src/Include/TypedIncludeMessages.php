@@ -16,13 +16,23 @@ use function is_array;
  */
 final readonly class TypedIncludeMessages
 {
-    public function __construct(private int $depthLimit, private int $byteLimit)
+    public function __construct(private int $depthLimit, private int $byteLimit, private int $countLimit)
     {
     }
 
     public function failure(DiagnosticCode $code, IncludeNode $node): string
     {
         return Message::fill($code->value, ['path' => $this->shownPath($node->path)] + $this->slots($code, $node));
+    }
+
+    /**
+     * The message of `include-budget` for an include past the count cap (C2-N-067).
+     */
+    public function countSpent(IncludeNode $node): string
+    {
+        $slots = ['path' => $this->shownPath($node->path), 'limit' => $this->countLimit];
+
+        return Message::fill(DiagnosticCode::IncludeBudget->value, $slots, 1);
     }
 
     private function shownPath(string $path): string

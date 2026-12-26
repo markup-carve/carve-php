@@ -180,6 +180,8 @@ final class EngineOptions
 
     public int $includeBytes = Tables::INCLUDE_BYTES;
 
+    public int $includeCount = Tables::INCLUDE_COUNT;
+
     public int $includeDiagnostics = Tables::INCLUDE_DIAGNOSTICS;
 
     public SoftBreak $softBreak = SoftBreak::Newline;

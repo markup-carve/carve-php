@@ -21,6 +21,7 @@ final readonly class Includes
      * @param int|null $depth
      * @param int|null $bytes
      * @param int|null $maxDiagnostics
+     * @param int|null $count How many includes one expansion tests, refused ones too (C2-N-067).
      */
     public function __construct(
         public IncludeResolver|Closure $resolver,
@@ -28,6 +29,7 @@ final readonly class Includes
         public ?int $depth = null,
         public ?int $bytes = null,
         public ?int $maxDiagnostics = null,
+        public ?int $count = null,
     ) {
         LegacyOptions::from(['includes' => (new OptionArrays())->includes($this)]);
     }
