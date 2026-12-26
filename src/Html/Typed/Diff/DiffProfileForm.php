@@ -34,6 +34,7 @@ use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\CarveRenderError;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Html\Typed\TypedDegrade;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
@@ -72,7 +73,7 @@ final class DiffProfileForm
     private bool $linked = false;
 
     /**
-     * Whether an inline node outside the profile was found, which is a loss.
+     * Whether an inline node was found whose loss counts for `strictLosses` (C2-H-204).
      */
     private bool $lost = false;
 
@@ -95,7 +96,7 @@ final class DiffProfileForm
         }
         $out = $this->renderer->renderLogged($doc, $view->includes, resolution: $view->resolution)
             ?? throw new UnsupportedNode();
-        if ($strict && $this->renderer->o->strictLosses && $out->losses !== []) {
+        if ($strict && $this->renderer->failsOn($out->losses)) {
             throw new CarveRenderError();
         }
         $degrade = $this->renderer->degrade;
@@ -127,7 +128,9 @@ final class DiffProfileForm
     {
         $inline = $this->inline || $slot === ChildSlot::Title || $slot === ChildSlot::Short;
         $written = $inline ? $this->degrade->withoutComments($nodes, $this->nested) : $nodes;
-        $this->lost = $this->lost || $written !== $nodes;
+        if ($written !== $nodes) {
+            $this->lose(DiagnosticCode::ProfileConstructDegraded);
+        }
         $out = [];
         foreach ($written as $node) {
             $parts = $inline ? $this->inlineParts($node) : $this->blockParts($node);
@@ -160,6 +163,11 @@ final class DiffProfileForm
         return $node instanceof BlockContent && $this->degrade->degrades($node) ? $this->degrade->nodes($node) : null;
     }
 
+    private function lose(DiagnosticCode $code): void
+    {
+        $this->lost = $this->lost || !isset($this->renderer->o->allowLosses[$code->value]);
+    }
+
     /**
      * What stands for an inline node the profile writes as text; null for one it writes as itself.
      *
@@ -174,7 +182,7 @@ final class DiffProfileForm
         if (!$refused && $this->degrade->admits($node)) {
             return null;
         }
-        $this->lost = true;
+        $this->lose($refused ? DiagnosticCode::DestinationDenied : DiagnosticCode::ProfileConstructDegraded);
         $parts = [];
         $text = '';
         foreach ($refused ? [$node] : $this->leaves($node) as $leaf) {

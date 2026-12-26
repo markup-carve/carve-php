@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\CarveRenderError;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Json\DeepJson;
@@ -46,7 +47,7 @@ final class DiffProfileView
     private RenderState $state;
 
     /**
-     * Whether an inline node outside the profile was found, which is a loss.
+     * Whether an inline node was found whose loss counts for `strictLosses` (C2-H-204).
      */
     private bool $lost = false;
 
@@ -172,7 +173,7 @@ final class DiffProfileView
         foreach ($this->withoutComments($nodes, $nested) as $node) {
             $refused = !$linked && $this->refuses($node);
             if ($refused || ($node->type !== NodeType::Comment->value && !$this->profile->allowsInline($node))) {
-                $this->lost = true;
+                $this->lose($refused ? DiagnosticCode::DestinationDenied : DiagnosticCode::ProfileConstructDegraded);
                 array_push($out, ...$this->texts($refused ? [$node] : $this->leaves($node)));
 
                 continue;
@@ -208,12 +209,17 @@ final class DiffProfileView
         if ($comment === null || !$written || $this->profile->allowsInline($comment)) {
             return $nodes;
         }
-        $this->lost = true;
+        $this->lose(DiagnosticCode::ProfileConstructDegraded);
 
         return array_filter(
             InlineRenderer::dropCommentLineBreaks($nodes, $nested, $this->profile),
             static fn (Node $node): bool => $node->type !== NodeType::Comment->value,
         );
+    }
+
+    private function lose(DiagnosticCode $code): void
+    {
+        $this->lost = $this->lost || !isset($this->opts->allowLosses[$code->value]);
     }
 
     /**

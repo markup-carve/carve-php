@@ -298,7 +298,7 @@ final class TypedDiffRenderer
     {
         $out = $renderer->renderLogged($doc, $view->includes, resolution: $view->resolution, targets: $view->document)
             ?? throw new UnsupportedNode();
-        if ($renderer->o->strictLosses && $out->losses !== []) {
+        if ($renderer->failsOn($out->losses)) {
             throw new CarveRenderError();
         }
 

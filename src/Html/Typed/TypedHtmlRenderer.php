@@ -344,6 +344,16 @@ final class TypedHtmlRenderer
     }
 
     /**
+     * C2-H-130: whether one of the losses of a render makes it throw under `strictLosses`.
+     *
+     * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses
+     */
+    public function failsOn(array $losses): bool
+    {
+        return $this->o->strictLosses && (new TypedRenderLosses($this->o, []))->counted($losses) !== [];
+    }
+
+    /**
      * A soft break as this renderer writes it.
      */
     public function softBreak(): string

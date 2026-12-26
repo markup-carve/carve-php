@@ -6,11 +6,14 @@ namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveRenderError;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Html\DiffRenderer;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -30,6 +33,38 @@ final class DiffProfileEqual8835Test extends TestCase
         self::assertSame($next, Carve::render($before, new Options(profile: RenderProfile::Comment)));
         foreach (self::diffs($before, $after, RenderProfile::Comment) as $path => $html) {
             self::assertSame($next, $html, $path);
+        }
+    }
+
+    #[TestWith(['article', '`r`{=html} ', DiagnosticCode::ProfileConstructDegraded])]
+    #[TestWith(['minimal', '$`m` ', DiagnosticCode::ProfileConstructDegraded])]
+    #[TestWith(['minimal', '{# c #}', DiagnosticCode::ProfileConstructDegraded])]
+    #[TestWith(['comment', '[x](javascript:1) ', DiagnosticCode::DestinationDenied])]
+    public function testThrowsOnlyForALossThatIsNotAllowed(string $profile, string $lost, DiagnosticCode $code): void
+    {
+        $other = $code === DiagnosticCode::DestinationDenied ? DiagnosticCode::ProfileConstructDegraded : DiagnosticCode::DestinationDenied;
+        [$old, $next] = [Carve::parse($lost . 'a'), Carve::parse($lost . 'b')];
+        foreach ([[], [Name::Citations]] as $extensions) {
+            $options = static fn (DiagnosticCode $allowed): Options => new Options(
+                profile: RenderProfile::from($profile),
+                strictLosses: true,
+                allowLosses: [$allowed],
+                extensions: $extensions,
+            );
+            self::assertStringContainsString(
+                '<del class="carve-diff">a</del><ins class="carve-diff">b</ins>',
+                Carve::renderDiff($old, $next, $options($code)),
+            );
+            self::assertSame(Carve::render($lost . 'b', $options($code)), Carve::renderDiff($next, $next, $options($code)));
+            // The loss of the old tree alone throws as well.
+            foreach ([$next, Carve::parse('b')] as $after) {
+                try {
+                    Carve::renderDiff($old, $after, $options($other));
+                    self::fail('A loss that is not allowed must throw.');
+                } catch (CarveRenderError) {
+                    self::addToAssertionCount(1);
+                }
+            }
         }
     }
 
