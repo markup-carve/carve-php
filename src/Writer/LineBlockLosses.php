@@ -74,21 +74,32 @@ final class LineBlockLosses
         }
     }
 
-    public function with(Node $tree): WriteResult
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Ast\Node $readback What the source reads back as.
+     */
+    public function with(Node $tree, Node $readback): WriteResult
     {
-        foreach ($this->blocks($tree, '') as [$block, $path]) {
+        $blocks = $this->blocks($tree, '');
+        $crossedBlocks = [];
+        foreach ($blocks as $index => [$block, $path]) {
+            $before = count($this->crossed);
             foreach ($block->children as $at => $line) {
                 if ($line instanceof Line) {
                     $this->startLine($path . '/children/' . $at . '/children');
                     $this->inlines($this->read->childList($line), $this->line, false);
                 }
             }
+            if (count($this->crossed) > $before) {
+                $crossedBlocks[] = $index;
+            }
         }
         $found = array_values(array_filter(
             $this->written->diagnostics,
             fn (Diagnostic $entry): bool => !isset($this->kept[(string)$entry->path]),
         ));
-        foreach (array_diff_key($this->crossed, $this->lost) as $path => $kind) {
+        $unread = $crossedBlocks === [] ? [] : $this->unread($blocks, $crossedBlocks, $this->blocks($readback, ''));
+        foreach (array_diff_key($this->crossed + $unread, $this->lost) as $path => $kind) {
             $found[] = new Diagnostic(
                 new RecordCode('structure-unspellable'),
                 Severity::Warning,
@@ -99,6 +110,30 @@ final class LineBlockLosses
         }
 
         return $found === $this->written->diagnostics ? $this->written : new WriteResult($this->written->source, $found);
+    }
+
+    /**
+     * The kinds of the nodes that a loss beside them hides, by path.
+     *
+     * @param list<array{\MarkupCarve\Carve\Ast\Node\LineBlock, string}> $blocks
+     * @param list<int> $indexes The blocks with a mark over the end of a line.
+     * @param list<array{\MarkupCarve\Carve\Ast\Node\LineBlock, string}> $back The line blocks of the read-back.
+     *
+     * @return array<string, string>
+     */
+    private function unread(array $blocks, array $indexes, array $back): array
+    {
+        if (count($blocks) !== count($back)) {
+            return [];
+        }
+        $unread = new UnreadLineNodes($this->read, $this->written->diagnostics);
+        $found = [];
+        foreach ($indexes as $index) {
+            [$block, $path] = $blocks[$index];
+            $found += array_map(Kinds::name(...), $unread->in($block, $path, $back[$index][0], $this->crossed));
+        }
+
+        return $found;
     }
 
     /**

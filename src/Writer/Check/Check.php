@@ -64,6 +64,11 @@ final class Check
     public bool $misaligned = false;
 
     /**
+     * C2-W-124: the blocks hold a lost node that other blocks are read from, so the texts alone tell what to repair.
+     */
+    public bool $settlesByText = false;
+
+    /**
      * @var list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> What no change repairs.
      */
     public array $losses = [];
@@ -331,6 +336,18 @@ final class Check
         }
 
         return $this->placedAt[spl_object_id($node)][$at] ?? null;
+    }
+
+    /**
+     * Removes the escapes from the one at `$from` on and returns them.
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    public function takeEscapes(int $from): array
+    {
+        $this->indexed = min($this->indexed, $from);
+
+        return array_splice($this->escapes, $from);
     }
 
     /**

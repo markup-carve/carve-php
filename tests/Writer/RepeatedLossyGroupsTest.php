@@ -67,7 +67,7 @@ final class RepeatedLossyGroupsTest extends TestCase
         $tree = '{"type":"document","astVersion":"3.0","children":[' . implode(',', array_fill(0, 3, $paragraph)) . ']}';
         $written = Carve::writeWithDiagnostics(Carve::decodeTree($tree));
 
-        self::assertSame(implode("\n", array_fill(0, 3, "^\\[^][]*\$`b\n\nc`\\{*\n")), $written->source);
+        self::assertSame(implode("\n", array_fill(0, 3, "^\\[^]\\[]*\$`b\n\nc`\\{*\n")), $written->source);
         self::assertSame(
             ['/children/0/children/1/children/0', '/children/1/children/1/children/0', '/children/2/children/1/children/0'],
             array_map(static fn ($entry): ?string => $entry->path, $written->diagnostics),
