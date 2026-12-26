@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 
 /**
@@ -33,6 +36,16 @@ trait NodeReadTables
     public function span(?Node $cell): ?string
     {
         return $this->stringOf($cell->span ?? null);
+    }
+
+    /**
+     * Whether a cell holds one text and nothing else.
+     */
+    public function isTextCell(Node $cell): bool
+    {
+        $block = $cell instanceof TableCell && count($cell->children) === 1 ? $cell->children[0] : null;
+
+        return $block instanceof CellParagraph && count($block->children) === 1 && $block->children[0] instanceof Text;
     }
 
     public function colspan(?Node $cell): ?int

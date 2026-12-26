@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -571,12 +573,19 @@ trait WriteGroupReadback
         }
         $pending = [$tree];
         while (($node = array_pop($pending)) !== null) {
-            if ($node instanceof Node && $this->incomparable($node)) {
-                return false;
+            if ($node instanceof Node) {
+                if ($this->incomparable($node)) {
+                    return false;
+                }
+                $this->hasBlockSources = $this->hasBlockSources || $node instanceof BlockExtension;
             }
-            $this->hasBlockSources = $this->hasBlockSources || $node instanceof BlockExtension;
-            foreach ($this->nodeRead->fields($node) as $value) {
-                if ($value instanceof Node || is_array($value)) {
+            foreach ($node instanceof Node ? $this->nodeRead->walkedValues($node) : $node as $value) {
+                if ($value instanceof Text) {
+                    // A text has no nodes below it.
+                    if ($value->data !== null) {
+                        return false;
+                    }
+                } elseif ($value instanceof Node || is_array($value)) {
                     $pending[] = $value;
                 }
             }
@@ -591,13 +600,9 @@ trait WriteGroupReadback
      */
     private function incomparable(Node $node): bool
     {
-        $type = $this->nodeRead->kind($node);
-
-        return ($type === NodeType::InlineExtension && (
-                    $this->nodeRead->name($node) === null
-                    || (str_contains($this->nodeRead->name($node) ?: '', Position::QUALIFIED_NAME_SEPARATOR)
-                        && !$this->readsRegistered($node))
-            )) || ($node instanceof BlockExtension && $node->source === null) || $this->nodeRead->has($node, 'data');
+        return ($node instanceof InlineExtension && str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR)
+                && !$this->readsRegistered($node))
+            || ($node instanceof BlockExtension && $node->source === null) || isset($node->data);
     }
 
     /**
@@ -652,7 +657,8 @@ trait WriteGroupReadback
             $expected = new Document($this->asRead($tree, $readTree)->children, AstVersion::CURRENT);
             $actual = new Document($readTree->children, AstVersion::CURRENT);
 
-            $same = $this->compare->fingerprint($expected) === $this->compare->fingerprint($actual);
+            $same = $this->compare->prints()->proven($actual, $expected)
+                || $this->compare->fingerprint($expected) === $this->compare->fingerprint($actual);
             // A core block that stands for an extension proves nothing about the title escapes of a claimed fence.
             $this->readBackAs = $same && !$this->hasBlockSources ? [$tree, $source] : $this->readBackAs;
 

@@ -7,9 +7,13 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Citation;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Line;
+use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
@@ -115,23 +119,38 @@ final class SuppliedScan
         return $this->hasSpans;
     }
 
+    private function text(Text $text): void
+    {
+        $this->feedsCellLine = $this->feedsCellLine || ($this->inCell && str_contains($text->value, "\n"));
+        $this->mayOmit = $this->mayOmit || $text->value === '';
+        $this->hasUnhosted = $this->hasUnhosted || $text->attrs !== null || $text->lang !== null || $text->dir !== null
+            || $text->data !== null;
+    }
+
+    /**
+     * Whether `$node` is of a kind that `EmptyBodies` changes.
+     */
+    private function isBody(Node $node): bool
+    {
+        return $node instanceof ListItem || $node instanceof DefinitionTerm || $node instanceof DefinitionDescription
+            || $node instanceof Footnote;
+    }
+
     private function node(Node $node): void
     {
-        if ($this->inCell && str_contains($this->read->value($node), "\n")) {
-            $this->feedsCellLine = true;
-        }
         if ($node instanceof Text) {
-            $this->mayOmit = $this->mayOmit || $node->value === '';
-            $this->hasUnhosted = $this->hasUnhosted || $node->attrs !== null || $node->lang !== null || $node->dir !== null
-                || $node->data !== null;
+            $this->text($node);
 
             return;
+        }
+        if ($this->inCell && str_contains($this->read->value($node), "\n")) {
+            $this->feedsCellLine = true;
         }
         $this->mayOmit = $this->mayOmit || ($this->inLine && $this->read->isLineComment($node))
             || ($node instanceof InlineExtension || $node instanceof BlockExtension
             ? $node->source === null : $node instanceof SmallCaps || isset($node->children) && $node->children === []
                 && $this->read->writesNothing($node));
-        $this->mayHoldBlankBody = $this->mayHoldBlankBody || $this->bodies->mayChange($node)
+        $this->mayHoldBlankBody = $this->mayHoldBlankBody || ($this->isBody($node) && $this->bodies->mayChange($node))
             || (($node instanceof InlineExtension || $node instanceof BlockExtension) && $node->source !== null);
         $this->hasUnhosted = $this->hasUnhosted || isset($node->data) || isset($node->metadata)
             || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null));
@@ -170,11 +189,18 @@ final class SuppliedScan
         $behindText = false;
         $blank = false;
         foreach ($values as $value) {
-            $isText = $value instanceof Text;
+            if ($value instanceof Text) {
+                $last = $value->value[-1] ?? '';
+                $blank = $last === ' ' || $last === "\t";
+                $this->hasSplitTexts = $this->hasSplitTexts || $behindText;
+                $behindText = true;
+                $this->text($value);
+
+                continue;
+            }
             $this->endsLineBlank = $this->endsLineBlank || ($blank && $value instanceof SoftBreak);
-            $blank = $isText && (str_ends_with($value->value, ' ') || str_ends_with($value->value, "\t"));
-            $this->hasSplitTexts = $this->hasSplitTexts || ($isText && $behindText);
-            $behindText = $isText;
+            $blank = false;
+            $behindText = false;
             if ($value instanceof Node) {
                 $this->node($value);
             } elseif (is_array($value)) {

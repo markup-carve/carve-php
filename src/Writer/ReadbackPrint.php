@@ -134,6 +134,18 @@ final class ReadbackPrint
     }
 
     /**
+     * `proven()` of two trees but for fields of `$b`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $a
+     * @param \MarkupCarve\Carve\Ast\Node $b
+     * @param array<string, bool> $lost True at the path of each such field, false at the paths that lead to one.
+     */
+    public function provenBeside(Node $a, Node $b, array $lost): bool
+    {
+        return $this->sameBeside($a, $b, $lost, '', false);
+    }
+
+    /**
      * The array forms the prints hash, which the steps that still walk arrays read a read-back node's fields in.
      */
     public function arrays(): ReadonlyInput
@@ -349,7 +361,83 @@ final class ReadbackPrint
         }
         [, $order, $omitEmpty] = $this->order($a, $spanMarks);
         foreach ($order as $name => $_) {
-            if ($name !== 'type' && !$this->sameField($a, $b, $name, isset($omitEmpty[$name]), $spanMarks)) {
+            if ($name === 'type') {
+                continue;
+            }
+            // Most fields are unset or plain values, which need no form.
+            $left = $a->{$name};
+            $right = $b->{$name};
+            if ($left === null || $right === null || is_scalar($left) || is_scalar($right)) {
+                if ($left !== $right) {
+                    return false;
+                }
+            } elseif (!$this->sameField($a, $b, $name, isset($omitEmpty[$name]), $spanMarks)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $a
+     * @param \MarkupCarve\Carve\Ast\Node $b
+     * @param array<string, bool> $lost
+     * @param string $path
+     * @param bool $spanMarks
+     */
+    private function sameBeside(Node $a, Node $b, array $lost, string $path, bool $spanMarks): bool
+    {
+        if ($a::class !== $b::class || isset($a->key) !== isset($b->key) || $a instanceof Abbreviation) {
+            return false;
+        }
+        if ($a instanceof Table && $b instanceof Table) {
+            $spanMarks = $this->hasSpanMarks($a);
+            if ($spanMarks !== $this->hasSpanMarks($b)) {
+                return false;
+            }
+        }
+        [, $order, $omitEmpty] = $this->order($a, $spanMarks);
+        foreach (array_keys($order) as $name) {
+            $isLost = $lost[$path . '/' . $name] ?? null;
+            if ($name === 'type' || $isLost === true) {
+                continue;
+            }
+            $same = $a->{$name} === $b->{$name} || ($isLost === null
+                ? $this->sameField($a, $b, $name, isset($omitEmpty[$name]), $spanMarks)
+                : $this->sameItemsBeside($a, $b, $name, $lost, $path . '/' . $name, $spanMarks));
+            if (!$same) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $a
+     * @param \MarkupCarve\Carve\Ast\Node $b
+     * @param string $name
+     * @param array<string, bool> $lost
+     * @param string $path
+     * @param bool $spanMarks
+     */
+    private function sameItemsBeside(Node $a, Node $b, string $name, array $lost, string $path, bool $spanMarks): bool
+    {
+        $left = $a->{$name};
+        $right = $b->{$name};
+        if (!is_array($left) || !is_array($right) || count($left) !== count($right) || !$this->nodeList($left)) {
+            return false;
+        }
+        foreach ($left as $at => $item) {
+            $other = $right[$at] ?? null;
+            if (!$item instanceof Node || !$other instanceof Node) {
+                return false;
+            }
+            $below = $path . '/' . $at;
+            $same = isset($lost[$below]) ? $this->sameBeside($item, $other, $lost, $below, $spanMarks)
+                : $this->sameNode($item, $other, $spanMarks);
+            if (!$same) {
                 return false;
             }
         }
@@ -361,9 +449,6 @@ final class ReadbackPrint
     {
         $left = $a->{$name};
         $right = $b->{$name};
-        if ($left === null || $right === null || is_string($left) || is_string($right)) {
-            return $left === $right;
-        }
         if ($left instanceof Node || $right instanceof Node) {
             return $left instanceof Node && $right instanceof Node && !$omitEmpty && $this->sameNode($left, $right, $spanMarks);
         }
