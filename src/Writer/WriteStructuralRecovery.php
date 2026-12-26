@@ -54,6 +54,11 @@ trait WriteStructuralRecovery
     private bool $endsLineBlank = false;
 
     /**
+     * Whether a value in a table cell of the supplied tree may hold a line feed.
+     */
+    private bool $feedsCellLine = false;
+
+    /**
      * The core readings of the write in progress, where its tree declares an extension.
      */
     private ?CoreSources $coreSources = null;
@@ -112,22 +117,19 @@ trait WriteStructuralRecovery
             : $this->writeHosted($tree, $layout, $options, $readsSupplied);
         $supplied = $written->diagnostics === [] || $this->parsedSource !== null ? null : (new WriterInput())->node($tree);
         if ($supplied instanceof Document) {
-            $independent = fn (Document $other, WriteResult $result): WriteResult => (new IndependentLosses($this->nodeRead))->with(
-                $other,
-                $result,
-                fn (Document $spelled): WriteResult => $this->writeHosted($spelled, null, $options, $readsSupplied),
-                fn (string $source): Document => $this->compare->positioned($source, $options),
-            );
-            $written = (new CellEdgeBreaks($this->nodeRead))->with(
+            $parse = fn (string $source): Document => $this->compare->positioned($source, $options);
+            $written = (new IndependentLosses($this->nodeRead))->with(
                 $supplied,
-                $layout,
                 $written,
-                fn (Document $other, ?Layout $moved): WriteResult => $independent(
-                    $other,
-                    $this->writeHosted($other, $moved, $options, $readsSupplied),
-                ),
-                fn (Document $other, string $source): bool => $this->readsBackAsTree($other, $source, $options),
-            ) ?? $independent($supplied, $written);
+                fn (Document $spelled): WriteResult => $this->writeHosted($spelled, null, $options, $readsSupplied),
+                $parse,
+            );
+            $written = (new TableRepair(
+                $this->nodeRead,
+                fn (Document $tables, Layout $layout): WriteResult => $this->writeHosted($tables, $layout, $options, $readsSupplied),
+                $parse,
+                ($options['alignTables'] ?? false) === true,
+            ))->with($supplied, $written);
         }
         $bare = $this->inNoteForms($written->source, $options);
 
@@ -172,6 +174,7 @@ trait WriteStructuralRecovery
             $this->mayOmit = false;
             $this->splitTexts = false;
             $this->endsLineBlank = false;
+            $this->feedsCellLine = false;
             $this->coreSources = null;
             $this->sourceRounds = 0;
         }
@@ -277,6 +280,7 @@ trait WriteStructuralRecovery
         $this->mayOmit = $scan->mayOmit();
         $this->splitTexts = $scan->hasSplitTexts();
         $this->endsLineBlank = $scan->endsLineBlank();
+        $this->feedsCellLine = $scan->feedsCellLine();
         $this->unhosted = $scan->hasUnhosted();
 
         return $this->unhosted

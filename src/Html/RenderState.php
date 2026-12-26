@@ -277,7 +277,7 @@ final class RenderState
         ?Facts $facts = null,
         ?string $source = null,
     ) {
-        $this->walkView = new WalkView($o->rendered);
+        $this->walkView = new WalkView($o->rendered, $o->profile);
         $this->silenced = new WeakMap();
         if ($o->sourceLines) {
             $this->sourceLines = new SourceLineState($doc, $source);

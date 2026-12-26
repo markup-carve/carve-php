@@ -54,6 +54,7 @@ final class WriteSession
     use WriteTextFieldShape;
     use WriteWrappedLinkTicks;
     use WriteStructuralRecovery;
+    use WriteRespelledSlots;
 
     public readonly TextWriteContext $text;
 

@@ -35,7 +35,7 @@ final readonly class TypedListTableTitle
         return is_array($props) && is_string($props['label'] ?? null) ? $props['label'] : null;
     }
 
-    private function isListTable(BlockExtension $node): bool
+    public function isListTable(BlockExtension $node): bool
     {
         return $node->name === 'carve.listTable' && $node->version === '1';
     }

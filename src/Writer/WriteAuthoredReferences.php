@@ -65,21 +65,9 @@ trait WriteAuthoredReferences
 
             return new WriteResult($written->source, EntryOrder::sort($tree, [...$rootLost->losses, ...$written->diagnostics]));
         }
-        $leadBreaks = false;
-        $flat = FlatSlots::of($this->nodeRead, $tree, $leadBreaks, $layout, $this->text);
-        if ($flat !== null) {
-            $flatTree = $this->nodeRead->withChildren($tree, $flat->children);
-            $written = $this->writeWithDiagnostics($flatTree, $flat->layout($layout), $options, $readsSupplied);
-
-            return new WriteResult($written->source, EntryOrder::sort($tree, $flat->losses($written->diagnostics)));
-        }
-        $lead = $leadBreaks ? new CaptionLeadBreaks($this->nodeRead) : null;
-        $leadChildren = $lead?->children($tree);
-        if ($lead !== null && $leadChildren !== null) {
-            $leadTree = $this->nodeRead->withChildren($tree, $leadChildren);
-            $written = $this->writeWithDiagnostics($leadTree, $lead->layout($layout), $options, $readsSupplied);
-
-            return new WriteResult($written->source, EntryOrder::sort($tree, $lead->losses($written->diagnostics)));
+        $respelled = $this->writeRespelled($tree, $layout, $options, $readsSupplied);
+        if ($respelled !== null) {
+            return $respelled;
         }
 
         // A write nested in another, as of an extension body, keeps its own group check.
