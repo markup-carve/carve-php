@@ -83,6 +83,11 @@ final class Check
      */
     public bool $spanMarks = false;
 
+    /**
+     * Whether the blocks stand in a div with hard breaks (`BlockSources`).
+     */
+    public bool $hardDiv = false;
+
     public ?Node $owner = null;
 
     /**

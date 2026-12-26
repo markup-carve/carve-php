@@ -580,6 +580,7 @@ trait InlineRules5
         $children = $this->read->childList($node);
         if ($this->read->holdNothing($children)) {
             $this->w->lose($path, $type->value, null);
+            (new HeldExtensions($this->read))->lose($this->w, $node, $path);
 
             return '';
         }

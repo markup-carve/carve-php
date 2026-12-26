@@ -20,7 +20,7 @@ final readonly class RecordRead
     /**
      * @var string
      */
-    private const HARD_BREAKS = 'hardbreaks';
+    public const HARD_BREAKS = 'hardbreaks';
 
     public string $source;
 

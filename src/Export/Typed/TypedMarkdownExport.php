@@ -81,12 +81,13 @@ final class TypedMarkdownExport
     public function export(Document $doc, ?ParseOrigin $origin): ExportResult
     {
         $view = null;
-        if ($origin === null || (new TypedUnresolvedView())->in($doc)) {
+        $parsed = $origin === null ? null : (new TypedParsedView())->of($doc);
+        if ($parsed === null) {
             $ids = $origin->headingIds ?? TypedSources::resolvedHeadingIds($doc);
             $view = new TypedResolvedView($doc, $this->o, $ids, target: ExportTarget::Markdown);
         }
         $output = $view === null
-            ? $this->write($doc, $origin) : $this->write($view->document, null, $view->standIns, $view->copyFiles);
+            ? $this->write($parsed, $origin) : $this->write($view->document, null, $view->standIns, $view->copyFiles);
 
         return $this->run->losses->finish($this->doc, $output, $this->o, $doc);
     }

@@ -231,7 +231,7 @@ trait WriteStructuralRecovery
             return $this->writeScanned($sourceless, $layout, $options, $readsSupplied);
         }
 
-        return $filled === null ? $written : $bodies->withLosses($tree, $written);
+        return $filled === null && !$bodies->hasEmptyNotes() ? $written : $bodies->withLosses($tree, $written);
     }
 
     /**

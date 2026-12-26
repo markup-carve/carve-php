@@ -5,16 +5,21 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\LiteralInline;
 use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Ruby;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -92,7 +97,48 @@ final class IndependentLosses
         $kept = $this->uncovered($kept, $this->unheld($tree, $control === null ? [] : $control->diagnostics, $source));
         $kept = $this->uncovered($kept, array_map($this->lostText(...), array_keys($this->texts)));
 
+        array_push($kept, ...$this->marksInLines($tree, $kept));
+
         return new WriteResult($written->source, EntryOrder::sort($tree, $kept));
+    }
+
+    /**
+     * C2-A-069: the losses that `$kept` lacks of the marks around the spans in a line block, whose two ends stand in different
+     * lines. A line block in a caption or a cell is written as its text.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $kept
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function marksInLines(Document $tree, array $kept): array
+    {
+        $named = $this->structural($kept);
+        $losses = [];
+        foreach (array_keys($this->spans) as $path) {
+            // CC-8310: math is reported alone.
+            if ($this->nodeAt($tree, $path) instanceof Math) {
+                continue;
+            }
+            $marks = [];
+            $isInLine = false;
+            while (($path = substr($path, 0, (int)strrpos($path, '/'))) !== '') {
+                $node = $this->nodeAt($tree, $path);
+                if ($node instanceof Caption || $node instanceof TableCell) {
+                    $isInLine = false;
+
+                    break;
+                }
+                $isInLine = $isInLine || $node instanceof Line;
+                if (!$isInLine && $node instanceof InlineContent && !$node instanceof SmallCaps && !$node instanceof Ruby) {
+                    $marks[$path] = $node;
+                }
+            }
+            $found = $isInLine ? array_diff_key($marks, $named, $losses) : [];
+            $losses += array_combine(array_keys($found), array_map($this->lostNode(...), array_keys($found), $found));
+        }
+
+        return array_values($losses);
     }
 
     /**

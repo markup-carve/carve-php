@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Resolve\ListTableCaption;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Resolve\WalkView;
@@ -549,6 +550,7 @@ final class Profile
         $out = match (true) {
             $node->type === 'table' => [$this->tableText($node)],
             $node->type === 'definition_list' => $this->definitionTexts($node),
+            (new ListTableCaption())->of($node) !== [] => [Escape::text($this->plainOf($node))],
             // C2-H-165: a block extension gives the blocks of its fallback.
             $node->type === 'block_extension' => $this->blockList(PlainText::nodes($node->f['fallback'] ?? [])),
             isset(self::HOLDS_BLOCKS[$node->type]) => $this->blockList($node->children ?? []),
@@ -627,7 +629,7 @@ final class Profile
             return $this->blockInlineText($kids);
         }
         if (isset(self::TITLED_BLOCKS[$type])) {
-            return $this->titledText($node, $kids);
+            return $this->titledText($node->titleNodes(), $kids);
         }
 
         return match ($type) {
@@ -637,7 +639,7 @@ final class Profile
             'table' => implode(' ', $this->tableRows($node)),
             'thematic_break' => '---',
             'code_block', 'raw_block' => rtrim($node->value(), "\n"),
-            'block_extension' => $this->joined(PlainText::nodes($node->f['fallback'] ?? [])),
+            'block_extension' => $this->titledText((new ListTableCaption())->of($node), PlainText::nodes($node->f['fallback'] ?? [])),
             'include' => HtmlRenderer::includeText($node),
             default => $this->joined($kids),
         };
@@ -646,14 +648,14 @@ final class Profile
     /**
      * The title and body of a block whose source opener carries a title.
      *
-     * @param \MarkupCarve\Carve\Node $node
+     * @param array<\MarkupCarve\Carve\Node> $title
      * @param array<\MarkupCarve\Carve\Node> $kids
      *
      * @return string
      */
-    private function titledText(Node $node, array $kids): string
+    private function titledText(array $title, array $kids): string
     {
-        $parts = [$this->blockInlineText($node->titleNodes()), $this->joined($kids)];
+        $parts = [$this->blockInlineText($title), $this->joined($kids)];
 
         return implode(' ', array_filter($parts, static fn (string $part): bool => $part !== ''));
     }

@@ -441,6 +441,9 @@ final class FlatSlots
         foreach ($type === NodeType::SmallCaps ? $this->nodeRead->childList($node) : [] as $at => $child) {
             $this->loseBlank($child, $path . '/children/' . $at);
         }
+        foreach ($type === NodeType::SmallCaps ? [] : (new HeldExtensions($this->nodeRead))->in($node, $path) as $below => $held) {
+            $this->lose($held, $below);
+        }
     }
 
     /**
