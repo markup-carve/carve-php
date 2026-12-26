@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Cli;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Options as TypedOptions;
+use MarkupCarve\Carve\PreparedLint;
 
 /**
  * A source of the fix pass and the lint findings in it. A finding of an included file is not counted: its range is
@@ -31,10 +32,20 @@ final class FixFindings
      */
     private ?array $lineStarts = null;
 
-    public function __construct(public readonly string $source, TypedOptions $options)
+    private readonly PreparedLint $prepared;
+
+    private ?FixReferences $references = null;
+
+    /**
+     * @param string $source
+     * @param \MarkupCarve\Carve\Options $options
+     * @param \MarkupCarve\Carve\Options $includes The parse options of a source with includes.
+     */
+    public function __construct(public readonly string $source, TypedOptions $options, private readonly TypedOptions $includes)
     {
+        $this->prepared = Carve::prepareLint($source, $options);
         $this->entries = array_values(array_filter(
-            Carve::lint($source, $options),
+            Carve::lint($this->prepared),
             static fn (Diagnostic $entry): bool => $entry->file === null,
         ));
     }
@@ -42,6 +53,30 @@ final class FixFindings
     public function has(string $code): bool
     {
         return isset($this->counts()[$code]);
+    }
+
+    /**
+     * Whether a finding of the rule stands outside the text that no fix may touch.
+     */
+    public function hasOutside(string $code, FixKeptText $kept): bool
+    {
+        foreach ($this->has($code) ? $this->entries : [] as $entry) {
+            if ($entry->code->value === $code && ($entry->range === null || !$kept->meets($code, $entry->range))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function references(): FixReferences
+    {
+        return $this->references ??= new FixReferences(
+            $this->includes->includes !== null && str_contains($this->source, '{{ ')
+                ? Carve::parse($this->source, $this->includes)
+                : $this->prepared->document(),
+            $this->source,
+        );
     }
 
     /**
