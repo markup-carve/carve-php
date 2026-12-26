@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 
@@ -31,13 +32,6 @@ use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
  */
 final class LiveConstructs
 {
-    /**
-     * How many bytes of letters tell two equal constructs apart.
-     *
-     * @var int
-     */
-    private const CONTEXT = 8;
-
     /**
      * Types that give no construct of their own: text, breaks, the parts of a construct, and what the parse derives.
      *
@@ -57,7 +51,6 @@ final class LiveConstructs
         'line' => true,
         'list' => true,
         'definition_list' => true,
-        'definition_term' => true,
         'table_head' => true,
         'table_body' => true,
         'table_foot' => true,
@@ -102,17 +95,19 @@ final class LiveConstructs
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param (\Closure(array<\MarkupCarve\Carve\Ast\Node>): void)|null $list Sees the children of each node.
+     * @param (\Closure(string, string): void)|null $value Sees each text, joined with those next to it, and each value, with
+     *     the letters before it.
      * @param array<string> $copied Takes the source that the writer copies for a node, where no node above it has one.
      *
      * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
      */
-    public function in(Document $tree, ?Closure $list = null, array &$copied = []): array
+    public function in(Document $tree, ?Closure $list = null, ?Closure $value = null, array &$copied = []): array
     {
         $walker = new NodeWalker($tree);
         $read = new NodeRead();
         $found = [];
         $starts = [];
-        $letters = '';
+        $letters = new LiveLetters();
         $pending = [new LivePlace($tree)];
         $last = null;
         while ($pending !== []) {
@@ -125,36 +120,55 @@ final class LiveConstructs
             }
             foreach ($this->of($place, $range, $pos !== null) as $construct) {
                 $found[] = $construct;
-                $starts[] = strlen($letters);
+                $starts[] = $letters->count();
             }
-            $letters .= preg_replace('/[^\p{L}\p{N}]+/u', '', $read->value($node));
-            $source = $place->isCopied ? null : $this->copiedSource($node);
-            if ($source !== null) {
-                $isInline = !$node instanceof BlockExtension;
-                // The sources of inline neighbors read as one.
-                $copied[] = $isInline && $last !== null && $last->above === $place->above ? array_pop($copied) . $source : $source;
-                $last = $isInline ? $place : null;
-            } elseif (!$place->isCopied) {
-                $last = null;
+            if ($value !== null) {
+                $value($node instanceof Text ? $place->run : $read->value($node), $letters->before($letters->count()));
             }
-            $isCopied = $place->isCopied || $source !== null;
+            $letters->enter($place);
+            $isCopied = $place->isCopied || $this->addCopied($place, $last, $copied);
             $inCell = $place->inCell || $node instanceof TableCell;
             $children = $walker->children($node);
             if ($list !== null) {
                 $list($children);
             }
-            foreach (array_reverse($children) as $child) {
-                $pending[] = new LivePlace($child, $range, $place, $isCopied, $inCell);
+            $runs = $value === null ? [] : $letters->runs($children);
+            foreach (array_reverse($children, true) as $at => $child) {
+                $pending[] = new LivePlace($child, $range, $place, $isCopied, $inCell, $runs[$at] ?? '');
             }
         }
+        $letters->leave(null);
 
         return array_map(
-            static fn (LiveConstruct $construct, int $start): LiveConstruct => $construct->withContext(
-                substr($letters, $start, self::CONTEXT),
+            static fn (LiveConstruct $construct, int $start): LiveConstruct => $construct->withLetters(
+                $letters->behind($start),
+                $letters->trail($construct->place),
             ),
             $found,
             $starts,
         );
+    }
+
+    /**
+     * Adds the source that the writer copies for the node at `$place`, if it has one. The sources of inline neighbors read
+     * as one.
+     *
+     * @param \MarkupCarve\Carve\Writer\LivePlace $place
+     * @param \MarkupCarve\Carve\Writer\LivePlace|null $last The place of the inline node that gave the last source, if no
+     *     other node follows it.
+     * @param array<string> $copied
+     */
+    private function addCopied(LivePlace $place, ?LivePlace &$last, array &$copied): bool
+    {
+        $source = $this->copiedSource($place->node);
+        $before = $last;
+        $last = $source === null || $place->node instanceof BlockExtension ? null : $place;
+        if ($source === null) {
+            return false;
+        }
+        $copied[] = $last !== null && $before !== null && $before->above === $place->above ? array_pop($copied) . $source : $source;
+
+        return true;
     }
 
     /**

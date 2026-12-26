@@ -24,6 +24,7 @@ final class LivePlace
      * @param self|null $above
      * @param bool $isCopied Whether the writer copies the source of a node above.
      * @param bool $inCell
+     * @param string $run The text of the run of texts that the node starts.
      */
     public function __construct(
         public readonly Node $node,
@@ -31,6 +32,7 @@ final class LivePlace
         public readonly ?self $above = null,
         public readonly bool $isCopied = false,
         public readonly bool $inCell = false,
+        public readonly string $run = '',
     ) {
     }
 
