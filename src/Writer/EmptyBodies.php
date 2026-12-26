@@ -35,14 +35,19 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 /**
  * C2-W-057: an item, a description or a term without content is written as its marker and an empty line comment. The
  * comment stands in for the content before the write, so the read-back compares the list around it as it is written. The
- * blank blocks that open any other body are taken out before the write, so its first content takes the place behind the
- * marker (C2-W-117).
+ * blank blocks and line breaks that open any other body are taken out before the write, so its first content takes the
+ * place behind the marker (C2-W-117).
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class EmptyBodies
 {
+    /**
+     * @var string The line breaks that open a text, with the blanks in front of them.
+     */
+    private const OPENING_BREAKS = '/^[ \t\n]*\n/';
+
     /**
      * @var array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> The loss of each empty body and of each block that is taken
      * out, and of what they held, by path.
@@ -53,6 +58,12 @@ final class EmptyBodies
      * @var array<\MarkupCarve\Carve\Diagnostics\Diagnostic> The losses of the fields in them.
      */
     private array $lostFields = [];
+
+    /**
+     * @var array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> The loss of the value of each text that lost a line break, by
+     * the path of the value.
+     */
+    private array $lostValues = [];
 
     /**
      * @var array<string, true> The paths of the comments, which the supplied tree does not have.
@@ -128,7 +139,8 @@ final class EmptyBodies
 
     /**
      * How many bare blocks stand before the first content of the item or description `$node`, and before the first content of
-     * each section or extension that gives that content. Empty where there are none, or where the body is empty.
+     * each section or extension that gives that content. Empty where there are none and no line break opens the content, or
+     * where the body is empty.
      *
      * @return list<int>
      */
@@ -149,7 +161,62 @@ final class EmptyBodies
             $blocks = $this->unwrapped($first);
         } while ($blocks !== null);
 
-        return $first !== null && array_sum($counts) > 0 ? $counts : [];
+        return $first !== null && (array_sum($counts) > 0 || $this->startsWithBreak($first)) ? $counts : [];
+    }
+
+    private function startsWithBreak(BlockContent $block): bool
+    {
+        return ($block instanceof Paragraph || $block instanceof Heading) && $this->opensWithBreak($block->children);
+    }
+
+    /**
+     * Whether a line break stands before the first content of the inline nodes, or opens it.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    private function opensWithBreak(array $nodes): bool
+    {
+        $hasBreak = false;
+        foreach ($nodes as $node) {
+            if (!$this->areBlank([$node])) {
+                return $hasBreak || ($node instanceof Text
+                    ? preg_match(self::OPENING_BREAKS, $node->value) === 1 : $this->opensWithBreak($this->inner($node) ?? []));
+            }
+            $hasBreak = $hasBreak || $this->breaksLine($node);
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the blank `$node` starts a line.
+     */
+    private function breaksLine(InlineContent $node): bool
+    {
+        if ($node instanceof Text) {
+            return str_contains($node->value, "\n");
+        }
+        foreach ($this->inner($node) ?? [] as $child) {
+            if ($this->breaksLine($child)) {
+                return true;
+            }
+        }
+
+        return $node instanceof SoftBreak;
+    }
+
+    /**
+     * The inline content that the writer writes in the place of `$node`, null where it has a form of its own.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    private function inner(InlineContent $node): ?array
+    {
+        return match (true) {
+            $node instanceof SmallCaps => $node->children,
+            $node instanceof InlineExtension && !$this->read->spellsExtension($node) => $node->fallback ?? $node->children,
+            default => null,
+        };
     }
 
     /**
@@ -184,6 +251,7 @@ final class EmptyBodies
     {
         $this->lost = [];
         $this->lostFields = [];
+        $this->lostValues = [];
         $this->comments = [];
         $this->cuts = new LeadCuts();
         $copy = $this->changed($tree, '', $this->fill(...));
@@ -222,11 +290,13 @@ final class EmptyBodies
             $path = (string)$entry->path;
             $isLost = $entry->code->value === 'structure-unspellable' && isset($this->lost[$path]);
 
-            return !$isLost && !isset($this->comments[(string)preg_replace('~/value$~D', '', $path)]);
+            return !$isLost && !isset($this->lostValues[$path]) && !isset($this->comments[(string)preg_replace('~/value$~D', '', $path)]);
         };
         $kept = array_filter($written->diagnostics, $isKept);
 
-        return new WriteResult($written->source, EntryOrder::sort($tree, [...array_values($this->lost), ...$this->lostFields, ...$kept]));
+        $lost = [...array_values($this->lost), ...$this->lostFields, ...$kept, ...array_values($this->lostValues)];
+
+        return new WriteResult($written->source, EntryOrder::sort($tree, $lost));
     }
 
     /**
@@ -268,7 +338,10 @@ final class EmptyBodies
         $after = new self($this->read);
         $after->filled($copy);
 
-        return array_diff_key($after->comments + $after->cuts->removed(), $before->comments + $before->cuts->removed()) !== [];
+        // A comment and a block that is taken out can have the same path.
+        return array_diff_key($after->comments, $before->comments) !== []
+            || array_diff_key($after->cuts->removed(), $before->cuts->removed()) !== []
+            || array_diff_key($after->lostValues, $before->lostValues) !== [];
     }
 
     private function fill(Node $node, string $path): ?Node
@@ -316,9 +389,83 @@ final class EmptyBodies
         $this->cuts->add($list, $count);
         if ($counts !== []) {
             $kept[0] = $this->withoutLeads($kept[0], $list . '/' . $count, $counts);
+        } elseif (($kept[0] instanceof Paragraph || $kept[0] instanceof Heading) && $this->startsWithBreak($kept[0])) {
+            $inline = $this->withoutBreaks($kept[0]->children, $list . '/' . $count . '/children', false);
+            $kept[0] = $this->read->withChildren($kept[0], $inline);
         }
 
         return $this->read->with($node, [$field => $kept]);
+    }
+
+    /**
+     * The inline nodes at `$list` without the line breaks that open them, and without the blank nodes in front of those.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param string $list
+     * @param bool $inCaps
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function withoutBreaks(array $nodes, string $list, bool $inCaps): array
+    {
+        $content = 0;
+        while ($this->areBlank([$nodes[$content]])) {
+            $content++;
+        }
+        $first = $nodes[$content];
+        $count = $content;
+        $kept = $this->nodesOf($nodes);
+        if (!$this->opensWithBreak([$first])) {
+            while ($count > 0 && !$this->breaksLine($nodes[$count - 1])) {
+                $count--;
+            }
+        } elseif ($first instanceof Text) {
+            $this->loseValue($list . '/' . $content);
+            $kept[$content] = $this->read->with($first, ['value' => preg_replace(self::OPENING_BREAKS, '', $first->value)]);
+        } elseif ($first instanceof SmallCaps || $first instanceof InlineExtension) {
+            $field = $first instanceof InlineExtension && $first->fallback !== null ? 'fallback' : 'children';
+            $below = $list . '/' . $content . '/' . $field;
+            $inner = $this->withoutBreaks($this->inner($first) ?? [], $below, $first instanceof SmallCaps);
+            $kept[$content] = $this->read->with($first, [$field => $inner]);
+        }
+        $taken = array_slice($kept, 0, $count);
+        $this->loseInline($taken, $list, true, $inCaps);
+        $this->loseValues(array_slice($nodes, 0, $count), $list);
+        foreach ($taken as $at => $node) {
+            array_push($this->lostFields, ...$this->fieldLosses($node, $list . '/' . $at));
+        }
+        $this->cuts->add($list, $count);
+
+        return array_slice($kept, $count);
+    }
+
+    /**
+     * Loses the values of the texts with a line feed in the blank `$nodes`.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param string $path
+     */
+    private function loseValues(array $nodes, string $path): void
+    {
+        foreach ($nodes as $at => $node) {
+            $below = $path . '/' . $at;
+            if ($node instanceof Text && $this->breaksLine($node)) {
+                $this->loseValue($below);
+            }
+            $field = $node instanceof InlineExtension && $node->fallback !== null ? 'fallback' : 'children';
+            $this->loseValues($this->inner($node) ?? [], $below . '/' . $field);
+        }
+    }
+
+    private function loseValue(string $path): void
+    {
+        $this->lostValues[$path . '/value'] = new Diagnostic(
+            new RecordCode('field-unspellable'),
+            Severity::Warning,
+            Channel::RenderLoss,
+            'Carve source cannot spell the field value of a text node here',
+            $path . '/value',
+        );
     }
 
     /**
