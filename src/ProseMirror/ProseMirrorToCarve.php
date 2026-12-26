@@ -23,7 +23,7 @@ use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Writer\CarveWriteError;
-use MarkupCarve\Carve\Writer\LiveText;
+use MarkupCarve\Carve\Writer\StrayCode;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
 use TypeError;
@@ -384,7 +384,10 @@ final class ProseMirrorToCarve
             }
         }
 
-        return (new LiveText())->escaped($document, Writer::writeWithDiagnostics($document, null, $format, $readback));
+        return (new StrayCode())->without(
+            $document,
+            static fn (Document $written): WriteResult => Writer::writeWithDiagnostics($written, null, $format, $readback),
+        );
     }
 
     /**

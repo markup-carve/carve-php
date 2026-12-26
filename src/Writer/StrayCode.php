@@ -1,0 +1,278 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use Closure;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
+
+/**
+ * C2-W-088: a loss ends the escape rounds of a block, and the backticks of its texts keep the escapes of the last round.
+ * Two of them can form a span. Such a block is written again with a backslash at every backtick of its texts.
+ *
+ * @internal
+ */
+final readonly class StrayCode
+{
+    /**
+     * @var int
+     */
+    private const FIRST_PRIVATE = 0xE100;
+
+    private WrittenLeaves $leaves;
+
+    private NodeRead $read;
+
+    public function __construct()
+    {
+        $this->leaves = new WrittenLeaves();
+        $this->read = new NodeRead();
+    }
+
+    /**
+     * The write of `$tree` with its live text escaped (`LiveText`). Where it reads as a span the tree does not hold, the
+     * leaves with one are written with every backtick of their texts escaped, if that gives fewer such spans and loses no
+     * more nodes.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\Document): \MarkupCarve\Carve\Writer\WriteResult $write
+     */
+    public function without(Document $tree, Closure $write): WriteResult
+    {
+        $live = new LiveText();
+        $first = $live->escaped($tree, $write($tree));
+        if ($first->diagnostics === [] || !str_contains($first->source, Atom::TICK)) {
+            return $first;
+        }
+        $leaves = $this->leaves->in($tree);
+        $this->addLostTexts($tree, $leaves, $first->diagnostics);
+        [$count, $strayed] = $this->straysOf($leaves, $first);
+        $texts = '';
+        foreach (array_intersect_key($leaves, $strayed) as $leaf) {
+            $texts .= $leaf->text();
+        }
+        if (!str_contains($texts, Atom::TICK)) {
+            return $first;
+        }
+        $marks = $this->unusedCharacters($first->source . $texts);
+        $copy = $this->leaves->with($tree, $strayed, fn (string $value): string => $this->marked($value, $marks));
+        $written = $live->escaped($copy, $write($copy));
+        $source = str_replace($marks, [Atom::ESCAPE . Atom::TICK, Atom::ESCAPE . Atom::ESCAPE], $written->source);
+        $second = new WriteResult($source, $written->diagnostics);
+
+        return $this->otherLosses($second) <= $this->otherLosses($first) && $this->straysOf($leaves, $second)[0] < $count
+            ? $second : $first;
+    }
+
+    /**
+     * How many spans `$written` reads as that the tree does not hold, and the paths of the leaves with one.
+     *
+     * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     *
+     * @return array{int, array<string, true>}
+     */
+    private function straysOf(array $leaves, WriteResult $written): array
+    {
+        $read = array_values($this->leaves->in((new ReadbackParse())->tree($written->source, true)));
+        $strayed = [];
+        if (count($leaves) !== count($read)) {
+            // A loss can split a leaf or join two; then the leaves with a loss stand for those with a stray span.
+            foreach ($written->diagnostics as $entry) {
+                $path = $this->leafPath($leaves, (string)$entry->path);
+                if ($path !== null) {
+                    $strayed[$path] = true;
+                }
+            }
+
+            return [$this->strays($this->joined($leaves), $this->joined($read), $written->source), $strayed];
+        }
+        $count = 0;
+        $at = 0;
+        foreach ($leaves as $path => $leaf) {
+            $found = $this->strays($leaf, $read[$at++], $written->source);
+            $count += $found;
+            if ($found > 0) {
+                $strayed[$path] = true;
+            }
+        }
+
+        return [$count, $strayed];
+    }
+
+    /**
+     * All of `$leaves` as one.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
+     */
+    private function joined(array $leaves): WrittenLeaf
+    {
+        $all = new WrittenLeaf();
+        foreach ($leaves as $leaf) {
+            array_push($all->spans, ...$leaf->spans);
+            array_push($all->lost, ...$leaf->lost);
+            $all->kept .= $leaf->kept . "\n";
+        }
+
+        return $all;
+    }
+
+    /**
+     * How many spans of the leaf `$read` of `$source` neither `$held` nor a report of its texts holds.
+     */
+    private function strays(WrittenLeaf $held, WrittenLeaf $read, string $source): int
+    {
+        $left = [];
+        foreach ($held->spans as $span) {
+            $key = $span->type()->value . ' ' . $this->read->value($span);
+            $left[$key] = ($left[$key] ?? 0) + 1;
+        }
+        $count = 0;
+        foreach ($read->spans as $span) {
+            $key = $span->type()->value . ' ' . $this->read->value($span);
+            $left[$key] = ($left[$key] ?? 0) - 1;
+            if ($left[$key] < 0 && !$this->isLost($span, $held, $source)) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * Whether `$span` stands in a reported text of `$held`, and in no other.
+     */
+    private function isLost(Node $span, WrittenLeaf $held, string $source): bool
+    {
+        $pos = $held->lost === [] ? null : $this->read->pos($span);
+        if ($pos === null) {
+            return false;
+        }
+        $written = $this->unescaped(substr($source, $pos->startOffset, $pos->endOffset - $pos->startOffset));
+
+        return !str_contains($held->kept, $written)
+            && array_filter($held->lost, static fn (string $text): bool => str_contains($text, $written)) !== [];
+    }
+
+    /**
+     * The path of the leaf that holds the node or field at `$path`.
+     *
+     * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
+     * @param string $path
+     */
+    private function leafPath(array $leaves, string $path): ?string
+    {
+        $prefix = '';
+        foreach (array_slice(explode('/', $path), 1, -1) as $step) {
+            $prefix .= '/' . $step;
+            if (isset($leaves[$prefix])) {
+                return $prefix;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Adds each text that `$diagnostics` report to its leaf. A text that lost a line feed keeps its escapes.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     */
+    private function addLostTexts(Document $tree, array $leaves, array $diagnostics): void
+    {
+        $reported = [];
+        $lossy = [];
+        foreach ($diagnostics as $entry) {
+            $path = (string)$entry->path;
+            $leaf = str_ends_with($path, '/value') ? $this->leafPath($leaves, $path) : null;
+            $node = $leaf === null ? null : $this->textAt($tree, $path);
+            if ($leaf !== null && $node !== null && !str_contains($node->value, "\n")) {
+                $leaves[$leaf]->lost[] = $this->unescaped($node->value);
+                $reported[spl_object_id($node)] = true;
+                $lossy[$leaf] = $leaves[$leaf];
+            }
+        }
+        foreach ($lossy as $leaf) {
+            foreach ($leaf->texts as $text) {
+                $leaf->kept .= isset($reported[spl_object_id($text)]) ? '' : $this->unescaped($text->value);
+            }
+        }
+    }
+
+    /**
+     * The text whose value stands at `$path`.
+     */
+    private function textAt(Document $tree, string $path): ?Text
+    {
+        $at = $tree;
+        foreach (array_slice(explode('/', $path), 1, -1) as $step) {
+            $at = is_array($at) ? $at[$step] ?? null : (is_object($at) ? $at->{$step} ?? null : null);
+        }
+
+        return $at instanceof Text ? $at : null;
+    }
+
+    /**
+     * `$value` without the backslashes and blanks that its spelling can add.
+     */
+    private function unescaped(string $value): string
+    {
+        return (string)preg_replace('/[\\\\\s]+/', '', $value);
+    }
+
+    /**
+     * @return array{string, string} Two characters that `$source` does not hold.
+     */
+    private function unusedCharacters(string $source): array
+    {
+        $unused = [];
+        for ($code = self::FIRST_PRIVATE; !isset($unused[1]); $code++) {
+            $character = (string)mb_chr($code, 'UTF-8');
+            if (!str_contains($source, $character)) {
+                $unused[] = $character;
+            }
+        }
+
+        return [$unused[0], $unused[1]];
+    }
+
+    /**
+     * `$value` with the first of `$marks` for every backtick. A character that is no markup leaves the escapes of the
+     * other characters as they are without a span. The second mark stands for a backslash before a backtick, which is
+     * written as two.
+     *
+     * @param string $value
+     * @param array{string, string} $marks
+     */
+    private function marked(string $value, array $marks): string
+    {
+        // Possessive: a run before another character is read once.
+        $parts = (array)preg_split('/(\\\\++)(?:(?=`|$)|(*SKIP)(*F))/D', $value, -1, PREG_SPLIT_DELIM_CAPTURE);
+        $marked = '';
+        foreach ($parts as $at => $part) {
+            $marked .= $at % 2 === 1 ? str_repeat($marks[1], strlen((string)$part)) : $part;
+        }
+
+        return str_replace(Atom::TICK, $marks[0], $marked);
+    }
+
+    /**
+     * The reports of nodes and of fields other than a value, which an escape must not add to.
+     */
+    private function otherLosses(WriteResult $written): int
+    {
+        return count(array_filter(
+            $written->diagnostics,
+            static fn (Diagnostic $entry): bool => $entry->knownCode() === DiagnosticCode::StructureUnspellable
+                || !str_ends_with((string)$entry->path, '/value'),
+        ));
+    }
+}

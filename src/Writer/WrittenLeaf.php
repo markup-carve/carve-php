@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+/**
+ * The inline content of a block, or its title.
+ *
+ * @internal
+ */
+final class WrittenLeaf
+{
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\Node\Text> The texts that can take an escape. The label of a collapsed or shortcut
+     *   reference is its key.
+     */
+    public array $texts = [];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\Node> The code, math, literal and raw spans.
+     */
+    public array $spans = [];
+
+    /**
+     * @var array<string> The spelling of each text that the write reports. It keeps the escapes of the reported openers.
+     */
+    public array $lost = [];
+
+    /**
+     * The spelling of the other texts, where one is reported.
+     */
+    public string $kept = '';
+
+    public function text(): string
+    {
+        $text = '';
+        foreach ($this->texts as $node) {
+            $text .= $node->value;
+        }
+
+        return $text;
+    }
+}
