@@ -39,7 +39,7 @@ trait ScannerFrames
         if ($kind === self::F_FOOTNOTE) {
             $this->openNote($ts);
         } elseif ($kind === self::F_IMAGE) {
-            $this->altImages?->openImage();
+            $this->altImages?->openImage($ts);
         } elseif ($kind === self::F_EXTENSION) {
             $this->reading?->openExtension(count($this->frames));
         }

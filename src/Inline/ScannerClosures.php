@@ -31,6 +31,9 @@ trait ScannerClosures
     {
         $this->altImages?->closeBracket(count($this->frames) - 1);
         if ($this->frames === []) {
+            // It may close a bracket that a later scan leaves open.
+            $this->reading?->close($i, -1);
+
             return -1;
         }
         $frame = new BracketFrame(...array_pop($this->frames));

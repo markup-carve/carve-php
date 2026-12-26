@@ -90,7 +90,9 @@ final class AltImages
     private array $kept = [];
 
     /**
-     * @var array<int, true> Those of them that some scan kept in a label.
+     * Those of them that some scan kept in a label. In parts they stay: a later read may save the scan that shows it.
+     *
+     * @var array<int, true>
      */
     private array $inLabels = [];
 
@@ -124,6 +126,18 @@ final class AltImages
     private int $keptInFront = -1;
 
     /**
+     * How many of the open images opened in front of the loose one, and the first that opened behind it.
+     */
+    private int $covering = 0;
+
+    private int $behind = PHP_INT_MAX;
+
+    /**
+     * From where on a kept `%%` may still stand in an image that the scan did not read to its end.
+     */
+    private int $openFrom = PHP_INT_MAX;
+
+    /**
      * For a note that is read ahead of a scan: the `%%` that scan cut a label at, and whether it kept or cut any.
      *
      * @var array<int, true>
@@ -137,21 +151,26 @@ final class AltImages
     private ClosedLines $lines;
 
     /**
-     * Once the content is read in parts: the line starts of the current scan, and those of the last scan that reached
-     * the end of the content.
+     * Once the content is read in parts: what the scans tell of the line starts outside every note.
      */
-    private ?OpenLines $starts = null;
-
-    private ?OpenLines $record = null;
+    private ?LineRecords $starts = null;
 
     /**
-     * The last `%%` settled behind that scan, and the last one the current scan cut a label at, or -1.
+     * The last `%%` settled since the brackets of the notes were last read, or -1.
      */
-    private int $settledSince = -1;
+    public int $settledNow = -1;
 
-    private int $cutTo = -1;
+    /**
+     * The last `%%` that the read took as a comment though it is not settled, or -1: another front may keep it.
+     */
+    public int $unsureTo = -1;
 
     public bool $inParts = false;
+
+    /**
+     * Whether a part may end inside a note that stays open.
+     */
+    public bool $partsInNotes = true;
 
     /**
      * The last `%%` that `hidesBrackets()` looked behind, and what it found: many labels may be cut at the same one.
@@ -173,7 +192,10 @@ final class AltImages
     {
         $this->caretFrom = PHP_INT_MAX;
         $this->kept = [];
-        $this->inLabels = [];
+        if (!$this->inParts) {
+            $this->inLabels = [];
+        }
+        $this->unsureTo = -1;
     }
 
     /**
@@ -185,12 +207,12 @@ final class AltImages
         $this->open = $mark->openImages ?? 0;
         $this->keptInFront = $mark->lastKept ?? -1;
         $this->loose = -1;
+        $this->openFrom = PHP_INT_MAX;
         $this->closing = false;
         $this->numbers = [];
         $this->cut = [];
-        $this->cutTo = -1;
         $this->lines = new ClosedLines();
-        $this->starts = $this->inParts ? new OpenLines() : null;
+        $this->starts?->startScan();
     }
 
     /**
@@ -234,47 +256,53 @@ final class AltImages
      */
     public function isUndecided(): bool
     {
-        return $this->open > 0 && $this->loose >= 0;
+        return $this->loose >= 0 && $this->covering > 0;
     }
 
     /**
-     * A line starts at an offset outside every note and delimiter, inside that many open brackets and entries.
+     * Whether the first `%%` that no image covers is a comment whatever follows, since no image opener in front of it is
+     * open. The images that opened behind it do not count.
      */
-    public function startLine(int $at, int $brackets, int $entries): void
+    public function settlesLoose(): bool
     {
-        if ($at > $this->cutTo) {
-            $this->starts?->start($at, $brackets, $entries);
+        return $this->loose >= 0 && $this->covering === 0 && $this->texts === null;
+    }
+
+    /**
+     * A line starts outside every note.
+     */
+    public function startLine(LineStart $line): void
+    {
+        $this->starts?->startLine($line);
+    }
+
+    /**
+     * The last scan ended at an offset, and its notes are settled.
+     *
+     * @param int $end
+     * @param int $peak
+     * @param array<int, int> $formed
+     */
+    public function finishScan(int $end, int $peak, array $formed): void
+    {
+        if ($this->texts === null) {
+            $this->starts?->finishScan($end, $end === strlen($this->text), $peak, $formed);
         }
     }
 
     /**
-     * The scan reached the end of the content, and its open notes are no question to later ones.
+     * Whether an earlier scan tells that no image which is open at a line start forms over the first `%%` that no image
+     * covers so far.
      */
-    public function finishScan(int $peak): void
+    public function staysLoose(int $at): bool
     {
-        if ($this->starts === null || $this->texts !== null) {
-            return;
+        $from = $this->texts === null ? $this->starts?->formsFrom($at) : null;
+        if ($from === null || $from < $this->loose) {
+            return false;
         }
-        $this->starts->finish($peak);
-        $this->record = $this->starts;
-        $this->settledSince = -1;
-    }
+        $this->openFrom = $from;
 
-    /**
-     * Whether the last scan that reached the end tells what follows a line start.
-     */
-    public function knows(int $at): bool
-    {
-        return $this->record !== null && $this->record->has($at);
-    }
-
-    /**
-     * Whether the images that are open at such a line start, with room for that many more entries, never close.
-     */
-    public function staysOpen(int $at, int $room): bool
-    {
-        return $this->record !== null && $this->texts === null && $at > $this->settledSince && $at > $this->cutTo
-            && $this->record->staysOpen($at, $room);
+        return true;
     }
 
     /**
@@ -287,12 +315,24 @@ final class AltImages
         }
         // One in the label behind the alt text is not covered.
         $last = array_key_last($this->numbers) ?? -1;
-        $this->loose = $last > $close ? $last : -1;
+        if ($last > $close) {
+            $this->loosen($last);
+        } else {
+            $this->loose = -1;
+        }
+    }
+
+    private function loosen(int $at): void
+    {
+        $this->loose = $at;
+        $this->covering = $this->open;
+        $this->behind = PHP_INT_MAX;
     }
 
     public function readInParts(): void
     {
         $this->inParts = true;
+        $this->starts = new LineRecords();
         $this->startPart();
     }
 
@@ -323,6 +363,18 @@ final class AltImages
     }
 
     /**
+     * Each `%%` of the settled part that no scan kept is a comment, also where a read of the whole content cannot tell.
+     */
+    public function settleRest(int $from, int $to): void
+    {
+        for ($at = strpos($this->text, '%%', $from); $at !== false && $at < $to; $at = strpos($this->text, '%%', $at + 2)) {
+            if (!isset($this->kept[$at])) {
+                $this->comment($at);
+            }
+        }
+    }
+
+    /**
      * Whether a settled comment stands in the part in front of an offset.
      */
     public function settledBefore(int $at): bool
@@ -350,6 +402,14 @@ final class AltImages
     }
 
     /**
+     * The first scan of the read did not come to an offset, so the notes behind it may read a caret pair in another way.
+     */
+    public function doubtFrom(int $at): void
+    {
+        $this->caretFrom = min($this->caretFrom, $at);
+    }
+
+    /**
      * Every note so far closed in the first scan. Without an open `%%` in front, what they hold is settled.
      */
     public function leaveNotes(): void
@@ -364,8 +424,11 @@ final class AltImages
         $this->lines->closeNote();
     }
 
-    public function openImage(): void
+    public function openImage(int $start): void
     {
+        if ($this->open === $this->covering) {
+            $this->behind = $start;
+        }
         $this->open++;
     }
 
@@ -375,6 +438,10 @@ final class AltImages
     public function closeImage(int $start): void
     {
         $this->open--;
+        if ($this->open <= $this->covering) {
+            $this->covering = $this->open;
+            $this->behind = PHP_INT_MAX;
+        }
         $this->closing = $this->lastKept() > $start;
     }
 
@@ -426,7 +493,7 @@ final class AltImages
         }
         $this->forgetStartsAt($at);
         $this->cut[$at] = true;
-        $this->cutTo = max($this->cutTo, $at);
+        $this->starts?->cut($at);
         if (!isset($this->comments[$at])) {
             // The label may end on a later line.
             $this->lines->forget();
@@ -450,7 +517,7 @@ final class AltImages
         $this->numbers[$at] ??= $number;
         $this->kept[$at] = true;
         if ($this->loose < 0) {
-            $this->loose = $at;
+            $this->loosen($at);
         }
     }
 
@@ -528,9 +595,11 @@ final class AltImages
      */
     private function forgetStartsAt(int $at): void
     {
-        if ($this->starts !== null && !isset($this->comments[$at])) {
-            $this->starts = new OpenLines();
+        if (isset($this->comments[$at])) {
+            return;
         }
+        $this->unsureTo = max($this->unsureTo, $at);
+        $this->starts?->forgetScan();
     }
 
     /**
@@ -561,7 +630,7 @@ final class AltImages
      */
     public function settle(Scanner $last): bool
     {
-        $misread = $this->misread($last->formed);
+        $misread = $this->misread($last);
         if ($misread === []) {
             return false;
         }
@@ -612,15 +681,17 @@ final class AltImages
     }
 
     /**
-     * The `%%` the read kept outside every image of its last scan, in source order.
-     *
-     * @param array<int, int> $formed The closing bracket of each image, by its `!`, in the order of the brackets.
+     * The `%%` the read kept outside every image of its last scan, in source order, without those that an image may cover
+     * behind the end of the scan.
      *
      * @return list<int>
      */
-    private function misread(array $formed): array
+    private function misread(Scanner $last): array
     {
         krsort($this->kept);
+        $formed = $last->formed;
+        $isOpen = $last->end < strlen($this->text) && $this->covering === 0;
+        $from = $isOpen ? min($this->openFrom, $this->behind) : $this->openFrom;
         $outside = [];
         $outermost = PHP_INT_MAX;
         $close = end($formed);
@@ -628,7 +699,7 @@ final class AltImages
             for (; $close !== false && $close > $at; $close = prev($formed)) {
                 $outermost = min($outermost, (int)key($formed));
             }
-            if ($at < $outermost) {
+            if ($at < $outermost && $at < $from) {
                 $outside[] = $at;
             }
         }
@@ -723,6 +794,7 @@ final class AltImages
     private function comment(int $at): void
     {
         $this->comments[$at] = true;
-        $this->settledSince = max($this->settledSince, $at);
+        $this->settledNow = max($this->settledNow, $at);
+        $this->starts?->settle($at);
     }
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Inline;
 
 /**
- * The state of a scan at the end of a part (C2-I-074): no note is open and no open image may cover a `%%` in front. The
+ * The state of a scan at the end of a part (C2-I-074): no note is open that may close and no open image may cover a `%%` in front. The
  * next part goes on from it. The tokens in front are not kept, since a last read of the whole content builds them.
  *
  * @internal
@@ -22,6 +22,8 @@ final class ScanMark
      * @param int $textStart
      * @param int $openImages
      * @param int $lastKept The last `%%` read as text, or -1.
+     * @param array<array{0: int, 1: int}> $textNoteFloors
+     * @param int $textNotes How many notes that are text count as open entries.
      */
     public function __construct(
         public readonly int $at = 0,
@@ -33,6 +35,8 @@ final class ScanMark
         public readonly int $textStart = 0,
         public readonly int $openImages = 0,
         public readonly int $lastKept = -1,
+        public readonly array $textNoteFloors = [],
+        public readonly int $textNotes = 0,
     ) {
     }
 }

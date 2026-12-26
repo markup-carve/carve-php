@@ -43,44 +43,66 @@ final class NotePasses
 
     public TextNotes $texts;
 
-    private readonly NoteRecord $record;
+    /**
+     * Whether the last pass left nothing to change.
+     */
+    public bool $isSettled = false;
 
     /**
      * @param \MarkupCarve\Carve\Inline\ReadBudget $budget What the notes of the content may read on their own.
+     * @param \MarkupCarve\Carve\Inline\NoteRecord $record
      */
-    public function __construct(private readonly ReadBudget $budget)
+    public function __construct(private readonly ReadBudget $budget, private readonly NoteRecord $record)
     {
         $this->texts = new TextNotes();
-        $this->record = new NoteRecord();
     }
 
     /**
-     * Reads with one scanner after the other until the notes settle. Returns the last scanner and its tokens, or null
-     * where a scan ran past the end of the part.
+     * Reads with one scanner after the other until the notes settle. A scan may read on past the end of the part, which
+     * then ends there. Returns the last scanner and its tokens, or null where one ran on to the end of the content.
      *
-     * @param \Closure(): \MarkupCarve\Carve\Inline\Scanner $scanner
+     * @param \Closure(int): \MarkupCarve\Carve\Inline\Scanner $scanner Gives a scanner that reads at least to an offset.
      * @param int $end The end of the part.
      *
      * @return array{\MarkupCarve\Carve\Inline\Scanner, \MarkupCarve\Carve\Inline\TokenList}|null
      */
     public function run(Closure $scanner, int $end): ?array
     {
-        $open = $scanner()->withCaretsOpen();
+        $open = $scanner($end)->withCaretsOpen();
         $open->scan();
-        if ($open->end !== $end) {
-            return null;
+        if ($open->end === $open->n && $open->reading !== null) {
+            $this->record->finishOpened($open->reading);
         }
+        $end = $this->endBehind($open, $end);
         $this->candidates = $open->noteStates;
         $pass = 0;
-        do {
-            $last = $scanner()->withNotes($this);
+        while ($end !== null) {
+            $last = $scanner($end)->withNotes($this);
             $tokens = new TokenList($last->scan());
-            if ($last->end !== $end) {
+            $end = $this->endBehind($last, $end);
+            $this->isSettled = !$this->narrow($last);
+            if ($end !== null && ($this->isSettled || ++$pass >= self::MAX_PASSES)) {
+                return [$last, $tokens];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The end of the part behind a scan that was to read to an offset, or null where it ran on to the end of the content.
+     */
+    private function endBehind(Scanner $scanner, int $end): ?int
+    {
+        if ($scanner->end > $end) {
+            if ($scanner->end === $scanner->n) {
                 return null;
             }
-        } while (++$pass < self::MAX_PASSES && $this->narrow($last));
+            // The notes there are found ahead of the scan (`findHidden()`).
+            $scanner->altImages?->doubtFrom($end);
+        }
 
-        return [$last, $tokens];
+        return $scanner->end;
     }
 
     public function mayClose(int $start): bool
