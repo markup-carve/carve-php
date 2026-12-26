@@ -481,7 +481,7 @@ trait CompareRules5
      */
     private function resumeBehind(array $es, array $as, Cursor $at): bool
     {
-        return $this->resync($es, $as, $at) || $this->stepOverLostText($es, $as, $at) || $this->stepOverCommentedBreak($es, $as, $at)
+        return $this->stepOverLostText($es, $as, $at) || $this->resync($es, $as, $at) || $this->stepOverCommentedBreak($es, $as, $at)
             || $this->resyncNextConstructLine($es, $as, $at);
     }
 

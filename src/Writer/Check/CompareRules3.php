@@ -598,7 +598,9 @@ trait CompareRules3
             return $this->parseEndsInText($es, $as, $at, $owner);
         }
         if ($a->kind !== NodeType::Text) {
-            return $this->skipConstruct($e, $es, $a, $at, $owner);
+            // Blanks form no break, so they were lost in front of it (C2-W-117).
+            return !($a->isBreak() && $at->vi === 0 && trim($e->value ?? '', " \t") === '')
+                && $this->skipConstruct($e, $es, $a, $at, $owner);
         }
         if (!$this->matchCharacters($e, $a, $at, $es, $owner)) {
             return false;

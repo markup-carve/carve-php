@@ -263,6 +263,36 @@ final class TableRowLimit8807Test extends TestCase
         yield 'a soft break alone' => [[$soft], "|   | y |\n", 1];
         yield 'a soft break at the end' => [[self::text('a'), $soft], "| a  | y |\n", 1];
         yield 'a soft break in front of a text' => [[$soft, self::text('x')], "|  x | y |\n", 1];
+
+        $hard = ['type' => 'hard_break'];
+        $ruby = static fn (array $base): array => [
+
+            'type' => 'ruby',
+            'pairs' => [
+                ['type' => 'ruby_pair', 'base' => $base, 'annotation' => []],
+            ],
+        ];
+
+        yield 'a soft break in front of a hard break' => [
+            [$soft, $hard, self::text('[z](u) *b*')],
+            "|  \\ | y |\n+ \\[z](u) \\*b* | |\n",
+            1,
+        ];
+
+        yield 'two soft breaks in front of a hard break' => [
+            [$soft, $soft, $hard, self::text('`c` *b*')],
+            "|   \\ | y |\n+ \\`c` \\*b* | |\n",
+            2,
+        ];
+
+        yield 'a blank and a soft break that start a ruby base' => [
+            [$hard, $ruby([self::text("\t"), ['type' => 'small_caps', 'children' => [$soft]]]), self::text('*x*')],
+            "| \\ | y |\n+ ()\\*x* | |\n",
+            4,
+        ];
+
+        yield 'a soft break that starts the ruby of a cell' => [[$ruby([$soft, self::text('b')])], "|  b() | y |\n", 2];
+        yield 'a blank that starts the ruby of a cell' => [[$ruby([self::text(' b')])], "|  b() | y |\n", 2];
     }
 
     /**
