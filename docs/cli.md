@@ -16,6 +16,7 @@ vendor/bin/carve migrate-ast FILE...        a stored 1.x, draft or 2.x AST JSON 
 vendor/bin/carve import --from=html|markdown|gfm|djot|bbcode [--raw-html] [--math] [--list-table] [--adapter=NAME] FILE...
 vendor/bin/carve import --from gfm --directory SRC --output DST
 vendor/bin/carve merge [--json | --keep-layout] BASE OURS THEIRS   three-way merge of three files
+vendor/bin/carve git diff|merge ...         drivers that Git calls (see the README)
 ```
 
 `carve merge` merges three source files through `Carve::mergeTree()` (C2-T-065). A clean merge writes canonical
@@ -48,10 +49,13 @@ its clauses, a fix hint and up to eight `line:column` positions (C2-T-062). It d
 cannot be combined with `--json` or `--fix`. Every switch `--NAME` also takes the form `--no-NAME`, which turns it off (`--no-sections`, `--no-smart-typography`,
 `--no-raw-html`); the last of the two wins. Common flags: `--json`, `--includes`/`--no-includes`, `--include-root=DIR`, `--report-includes FILE` for the include record, `--rules=JSON` and `--platforms=JSON`.
 
-`ast` takes `--positions`, `--envelope` and `--view parsed|render`. `render` also takes `--id-prefix PREFIX`, `--soft-break newline|space|br` and `--heading-shift N` (also with `--to markdown`); `render` and `import` take `--allow-loss CODE`
+`ast` takes `--positions`, `--envelope` and `--view parsed|render`. `render` also takes `--id-prefix PREFIX`, `--soft-break newline|space|br` and `--heading-shift N` (also with `--to markdown`), and the switches and values of these [library options](options.md):
+`--labels JSON`, `--mode interactive|static`, `--profile full|article|comment|minimal`, `--roundtrip`, `--sections`,
+`--smart-typography`, `--social JSON`, `--source-lines`, `--symbols JSON` and `--url-policy JSON`. `render` and `import`
+take `--report-losses FILE`, which writes the losses as JSON (`-` is standard error), `--allow-loss CODE`
 (repeatable) and `--max-render-losses N`. With `--to markdown`, `plain` or `ansi`, `--allow-loss` also takes the export's own
-loss codes, such as `list-style-dropped` and `table-span-flattened`; `--to html` and `import` refuse them. `lint` also takes `--heading-ids=off|keep-case|lower|ascii|ascii-lower|ascii-strict|ascii-strict-lower`
-and `--upgrade`. This enables rules whose [catalog](../spec/data/lint-rules.json) default is `upgrade`.
+loss codes, such as `list-style-dropped` and `table-span-flattened`; `--to html` and `import` refuse them. `lint` also takes `--heading-ids=off|keep-case|lower|ascii|ascii-lower|ascii-strict|ascii-strict-lower`,
+`--ignore FILE`, which leaves out the findings of that file, and `--upgrade`. `--upgrade` enables rules whose [catalog](../spec/data/lint-rules.json) default is `upgrade`.
 A frontmatter declaration below 0.2 also enables them. Explicit `--rules` settings take precedence (C2-W-156).
 For example, `carve lint --upgrade` reports `deprecated-bare-underline` for `_x_`. Djot rules stay off unless
 selected by id, for example with `--rules='{"djot-emphasis-underscore":"on"}'`.
@@ -66,8 +70,9 @@ An unknown name, or options for an extension the list does not name, is a usage 
 line based on the heading's authored text and updates direct links and cross-references to the old id. It leaves the
 heading alone when the new id is taken, another heading's id could shift, or a reference cannot be safely rewritten.
 
-Exit codes: `0` done; `1` a lint finding, a file that `fmt --check` would change, or a write loss of `fmt`; `2` a
-usage or input error. `import` never fails on a loss by default: it writes the nearest source, prints each loss
+Exit codes: `0` done; `1` a lint finding other than a hint, a file that `fmt --check` or `fmt --diff` would change, or
+a write loss of `fmt`; `2` a usage or input error. With `--strict`, `lint`, `fix` and `render` exit `1` on any reported
+entry, hints included. `import` never fails on a loss by default: it writes the nearest source, prints each loss
 (`field-unspellable`, `structure-unspellable`, `image-alt-unknown` and the importer's own) on standard error and exits
 `0`. Only a `writer-refused` loss, a block group the writer stopped, fails the file with `carve[writer-refused]` and
 status `1`. Pass `--strict-losses` to fail on any loss with `carve[render-loss]` (C2-T-034).

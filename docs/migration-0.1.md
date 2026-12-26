@@ -35,7 +35,7 @@ and `PhpImport` (the [typed API guide](migration.md) lists every call). `Options
 | `SmartTypographyMode` | option `smartTypography` (on by default); locale quotes through `Extension\SmartQuotes` |
 | `$converter->getWarnings()`, `hasWarnings()`, `clearWarnings()` | `parseWithDiagnostics()->diagnostics`, `renderWithDiagnostics()->diagnostics`; reference findings such as an undefined `[text][missing]` come only from `Carve::lint()` (`unresolved-reference-link`, C2-W-107, C2-W-113, C2-T-025) |
 | `getProfileViolations()`, `hasProfileViolations()` | `renderWithDiagnostics()`, the entries of channel `render-loss` |
-| `$converter->setRenderers([...])` | gone: a renderer belongs to its `ExtensionDefinition`; option `renderers` is reserved |
+| `$converter->setRenderers([...])` | gone: a renderer belongs to its `ExtensionDefinition`; option `renderers` (`Option\Renderers`) replaces the renderer of a registered extension by its claim name |
 | `$converter->on($event, $listener)`, `RenderEvent` | gone: no render events; use an extension renderer or walk the tree |
 | `$converter->off($event, $listener)` | No event registry in 0.2; remove the extension renderer or transform from the host configuration |
 | `$converter->addOutputTransformer($fn)` | gone: post-process the HTML string |
@@ -43,7 +43,7 @@ and `PhpImport` (the [typed API guide](migration.md) lists every call). `Options
 | `$converter->tryRenderHtmlStreaming($source, $sink)` | gone: 0.2 has no streaming renderer; call `Carve::render($source, $options)` and pass the HTML on (markup-carve/carve#7842) |
 | `getRenderer()`, `getHtmlRenderer()`, `getParser()`, `getHeadingIdTracker()` | gone: internal in 0.2 |
 | `$converter->createEditorSession($source)` | `Carve::createEditorSession($source, $options)`; edit ranges remain UTF-8 byte offsets |
-| `$converter->supportsIncrementalParagraphReuse()` | `Carve::supportsIncrementalParagraphReuse()` |
+| `$converter->supportsIncrementalParagraphReuse()` | gone: drop the check |
 | `parseWithNodeIdentity()`, `parseWithProvenance()` | gone |
 | `Renderer\HtmlRenderer` | `Carve::render()`; the HTML renderer is internal in 0.2 |
 | `Renderer\CarveRenderer` | `Carve::format()` for source, `Carve::write()` for a tree |
@@ -179,13 +179,13 @@ line as text. `[r]: /u ` and an indented `/v` on the next line define `/u/v`.
 
 | 0.1 | 0.2 |
 |---|---|
-| `Node\Document`, `Node\Block\*`, `Node\Inline\*`, `NodeType` | one `Node` class: `$node->type` is the schema type, other fields are in `$node->f` |
+| `Node\Document`, `Node\Block\*`, `Node\Inline\*`, `NodeType` | one readonly class per node kind under `Ast\Node`: `$node->type()` is the `Ast\NodeType`, other fields are named properties |
 | exporting the AST | `Carve::encodeTree()`, `Carve::encodeEnvelope()`, `Carve::decodeTree()`, `Carve::validateTree()` |
 | `Ast\AstCodec` | the same calls: `Carve::encodeTree()`, `Carve::encodeEnvelope()`, `Carve::decodeTree()` |
 | `AstCodec::register()`, `decodeImporterTree()`, `schema()` | No codec registry in 0.2; use declared extension nodes and `Carve::decodeTree()` against the published schema |
-| `AstCodec::canonicalizeBlockImages()`, `isApplicationType()` | No direct method; use the 0.2 schema's image nodes and inspect the node `type` |
+| `AstCodec::canonicalizeBlockImages()`, `isApplicationType()` | No direct method; use the 0.2 schema's image nodes and inspect `$node->type()` |
 | `AstCodec::encodeJson($tree, $flags)` | `Carve::encodeTree($tree)` emits canonical JSON; decode it and call `json_encode()` with flags if alternate JSON formatting is needed |
-| `Ast\AnnotationRanges::create()/read()` | Keep annotation ranges in a host sidecar and pass them as the `annotations` option to `Carve::decodeTree()` or `validateTree()`; `encodeTree()` encodes the document only |
+| `Ast\AnnotationRanges::create()/read()` | Keep annotation ranges in a host sidecar and pass them as the `annotations` argument to `Carve::decodeTree()` or `validateTree()`; `encodeTree()` encodes the document only |
 | `Ast\Provenance::create()/read()` | No multi-source provenance counterpart in 0.2 (C2-A-196); retain the 0.1 record in host storage if needed |
 | `Ast\AstPatch` | `Carve::diffTree($a, $b)` and `Carve::applyPatch($tree, $patch)`; a bad patch throws `Json\CarvePatchError` |
 | `AstMerge::merge()` | `Carve::mergeTree($base, $ours, $theirs)`: a `Merge\MergeResult` with a merged tree without positions, or typed `MergeConflict`s and no tree (C2-T-063, C2-T-064) |
@@ -196,7 +196,7 @@ line as text. `[r]: /u ` and an indented `/v` on the next line define `/u/v`.
 
 ## Extensions
 
-The 0.2 extension host is provisional (see the [guide](README.md#extensions-provisional)).
+The 0.2 extension host is frozen as of 0.2.1 (see the [guide](README.md#extensions)).
 
 | 0.1 | 0.2 |
 |---|---|
@@ -244,13 +244,13 @@ A script that called `carve -w doc.crv` to see warnings now gets exit `2`; use `
 
 | 0.1 | 0.2 |
 |---|---|
-| `-h`, `-V` | `--help`, `--version`; the short forms are gone |
+| `-h`, `-V` | `--help`, `--version`; the short forms still work |
 | `--html` | `carve render` (the default command) |
 | `--markdown`, `--md` | `carve render --to markdown` |
 | `--plain`, `--plain-text` | `carve render --to plain` |
 | `--ansi` | `carve render --to ansi` |
 | `--carve` | `carve fmt` |
-| `--json`, `--ast` | `carve ast` (also `--tree`); `render --json` is refused in 0.2 so a 0.1 AST call cannot silently render HTML |
+| `--json`, `--ast` | `carve ast`; `render --json` is refused in 0.2 so a 0.1 AST call cannot silently render HTML |
 | `--from-json` | `--from-ast` (on `render` and `fmt`); `ast` reads Carve source |
 | `-w`, `--warnings` | `render` prints its render losses on standard error without a flag; `carve diagnostics FILE` lists the parse diagnostics |
 | `--strict` | `--strict` stays: exit `1` when the render reports a diagnostic; `--strict-losses` also withholds the output on a loss |
@@ -264,14 +264,14 @@ A script that called `carve -w doc.crv` to see warnings now gets exit `2`; use `
 | `lint --extension NAME` | `lint --extensions '["NAME"]'`, names from the [catalog](extensions.md) |
 | `carve migrate --from FORMAT FILE` | `carve import --from markdown\|gfm\|djot\|bbcode\|html FILE` |
 | `carve migrate --report FILE`, `--check-loss`, `--mode`, `--djot-php` | gone: `import` prints each diagnostic as `carve[CODE]:` on standard error; `--strict-losses` fails the run on a loss |
-| `carve merge base ours theirs` | `carve merge [--json] BASE OURS THEIRS` (C2-T-065) |
+| `carve merge base ours theirs` | `carve merge [--json \| --keep-layout] BASE OURS THEIRS` (C2-T-065) |
 | `carve trace FILE` | gone |
 
 `carve trace` and `carve migrate` are not commands in 0.2: the word is read as a file name and the run fails with
 `input-unreadable`.
 
-New in 0.2: the commands `ast`, `diagnostics`, `fix`, `flatten`, `migrate-ast` and `import`, `format` as an alias of
-`fmt`, and `--no-NAME` for every switch. `fmt` adds `--diff`, `--normalize` and `--from-ast`; `lint` and `fix` add
+New in 0.2: the commands `ast`, `diagnostics`, `fix`, `flatten`, `migrate-ast` and `import`, and `--no-NAME` for
+every switch. `fmt` adds `--diff`, `--normalize` and `--from-ast`; `lint` and `fix` add
 `--rules`, `--platforms`, `--upgrade` and `--ignore`; `render` adds `--to`, `--profile`, `--url-policy`,
 `--heading-ids`, `--heading-shift`, `--soft-break`, `--sections`, `--source-lines`, `--labels`, `--social` and
 `--symbols`; `render`, `ast`, `lint` and `fmt` take `--extensions` and `--extension-options`. The
@@ -309,7 +309,7 @@ row of the specification's
   is an image with alt `a{% ] %}b` in 0.2.
 - **An indented reference definition is text** (C2-B-081). Outside a container, a definition starts at column 0. With
   two spaces before `[a]: https://e.com/@mark`, 0.1 read a definition; 0.2 reads text, and
-  `lint($source, new Options(platforms: [Platform::Github]))` reports `platform-mention-token` at 1:22.
+  `Carve::lint($source)` reports `definition-in-container` for the line.
 - **A definition-shaped lazy line below an item column stays item text** (C2-B-024). After `- - a`, a footnote, link or
   abbreviation definition indented by one space was registered in 0.1; in 0.2 it continues the open paragraph, and a
   later reference to it stays unresolved.
@@ -449,9 +449,10 @@ row of the specification's
   as `a` in 0.1 and imports as a `:::` div holding `a` in 0.2. A heading with `id="Methods"` and no roundtrip marker
   imports with an authored `{#Methods}`. The HTML of a `::: note` admonition imports as the shorthand `::: note`.
 - **Container labels are literal** (C2-A-187, C2-W-117). 0.1 folded whitespace in a `<p class="div-label">` into
-  spaces. In 0.2 a tab stays in `groupLabel`, and a label with a line feed is left out of the source and reported as
-  `field-unspellable`. For `<div><p class="div-label">a  b` LF `c</p><p>body</p></div>`, 0.1 wrote the first block
-  and 0.2 writes the second:
+  spaces. In 0.2 a tab stays in `groupLabel`. Up to 0.2.3 a label with a line feed is left out of the source and
+  reported as `field-unspellable`; later versions fold the line feed into a space, as 0.1 did. For
+  `<div><p class="div-label">a  b` LF `c</p><p>body</p></div>`, 0.1 and versions after 0.2.3 write the first block
+  and 0.2.0 to 0.2.3 write the second:
 
   ```
   ::: [a b c]
@@ -490,8 +491,9 @@ row of the specification's
 
 ### Markdown, GFM and Djot import
 
-- **No per-node fidelity rows** (C2-M-080). 0.1 returned a fidelity record for each imported node, including preserved
-  paragraphs. 0.2 `ImportResult` diagnostics list losses only.
+- **Per-node fidelity rows only for GFM** (C2-M-080). 0.1 returned a fidelity record for each imported node, including
+  preserved paragraphs. In 0.2 a GFM import returns them as `import-assessment` entries (see the
+  [guide](README.md#format-write-and-import)); the diagnostics of a Markdown or Djot import list losses only.
 - **Canonical source spelling.** The importer writes what `Carve::format()` writes, so several spellings changed while
   the HTML stayed the same (C2-B-024, C2-B-053, C2-W-024, C2-W-028, C2-W-044): a table after text in a list item, a
   bullet change in a quote, an ordered list's start and content column, a lazy heading-shaped line, lazy

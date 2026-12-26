@@ -20,7 +20,7 @@ final class MarkdownExporter implements OutputWriter
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree A tree of `Carve::parse()` or `Carve::decodeTree()`; it is not
      *   changed.
-     * @param \MarkupCarve\Carve\Options|null $options `smartTypography`, `strictLosses`, `maxLosses` (C2-H-205),
+     * @param \MarkupCarve\Carve\Options|null $options `smartTypography`, `strictLosses`, `maxLosses` (C2-H-205), `allowLosses`,
      *   `urlPolicy`, `extensions`, `profile`, `headingShift` (C2-H-209), `social` (C2-H-126: a resolved mention or tag is
      *   written as a link), `roundtrip` (default false; carries flattened colon-fence containers in `<!-- carve: ... -->`
      *   comments).
