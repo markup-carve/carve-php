@@ -113,7 +113,7 @@ final class CommentOpeners
 
                 continue;
             }
-            if ($node?->kind === NodeType::Ruby) {
+            if ($node->kind === NodeType::Ruby) {
                 $pending[] = null;
             }
             array_push($pending, ...array_reverse($unmarked));
