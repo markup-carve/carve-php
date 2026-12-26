@@ -6,10 +6,15 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\CriticComment;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\LineBlock;
+use MarkupCarve\Carve\Ast\Node\LiteralInline;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
@@ -267,13 +272,28 @@ final class LineBlockLosses
             return $this->ruby($node, $path, $marked);
         }
         $this->afterBlank = false;
-        $breaks = $this->inlines($this->read->childList($node), $path . '/children', true);
+        $breaks = $this->inlines($this->read->childList($node), $path . '/children', true) || $this->isBrokenSpan($node);
         $this->afterBlank = $node instanceof NonBreakingSpace;
         if ($breaks) {
             $this->crossed[$path] = Kinds::name($node);
         }
 
         return $breaks;
+    }
+
+    /**
+     * Whether `$node` is written as one span with a line feed in it. CC-8310: math is reported alone.
+     */
+    private function isBrokenSpan(Node $node): bool
+    {
+        $value = match (true) {
+            $node instanceof Code => (new CodeValue($node->value))->joined(),
+            $node instanceof LiteralInline, $node instanceof RawInline,
+            $node instanceof CriticComment, $node instanceof Comment => $node->value,
+            default => '',
+        };
+
+        return str_contains($value, "\n");
     }
 
     private function ruby(Ruby $node, string $path, bool $marked): bool
