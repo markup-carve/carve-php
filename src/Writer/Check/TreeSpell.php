@@ -72,7 +72,7 @@ final class TreeSpell implements Spell
             && (($flags & self::IN_CELL) === 0 || !str_contains($node->value ?? '', "\n"))
             && array_diff(array_keys($node->fieldMap()), ['type', 'value', 'pos']) === []
         ) {
-            return $w->shared->codeSpells[$node] ??= Inline::codeSpan(CodeValue::joined($node->value ?? ''));
+            return $w->shared->codeSpells[$node] ??= Inline::codeSpan((new CodeValue($node->value ?? ''))->joined());
         }
         $key = self::inlineKey($w, $node, $flags);
         if (isset($w->shared->inlineSpells[$key])) {

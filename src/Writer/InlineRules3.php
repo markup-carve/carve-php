@@ -86,7 +86,7 @@ trait InlineRules3
 
         $value = $this->read->value($node);
 
-        return $prefix . $this->w->text->codeSpan($type === NodeType::Code ? CodeValue::joined($value) : $value)
+        return $prefix . $this->w->text->codeSpan($type === NodeType::Code ? (new CodeValue($value))->joined() : $value)
             . ($type === NodeType::RawInline ? Position::RAW_SUFFIX . ($this->read->str($node, 'format')) . '}' : '');
     }
 
@@ -787,7 +787,7 @@ trait InlineRules3
                 break;
             }
         }
-        $value = CodeValue::joined($value);
+        $value = (new CodeValue($value))->joined();
         if ($nodes[$at] instanceof Code) {
             $this->codeValue($nodes[$at], $path . '/' . $at, $c, $value);
         }

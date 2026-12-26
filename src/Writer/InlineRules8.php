@@ -394,7 +394,7 @@ trait InlineRules8
      */
     private function codeValue(Code $node, string $path, Context $c, ?string $run = null): string
     {
-        $value = CodeValue::joined($node->value);
+        $value = (new CodeValue($node->value))->joined();
         // C2-W-124: in a line block a line feed that stays loses the whole span.
         $isLost = $c->inLineBlock && !$c->inCell && str_contains($run ?? $value, "\n");
         if ($isLost && $node->value !== ($run ?? $value)) {
