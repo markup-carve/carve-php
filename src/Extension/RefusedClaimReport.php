@@ -19,7 +19,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use WeakMap;
 
 /**
- * `extension-fallback-rendered`, or `extension-transform-failed` for an endless one, for each refused claim (C2-X-050),
+ * `extension-fallback-rendered`, or `extension-transform-failed` for a failed transform, for each refused claim (C2-X-050),
  * at its core node where the claim pass left it: the engine refuses a claim inside a claimed node in that node's slots,
  * never in a fallback, which holds copies.
  *
@@ -41,8 +41,8 @@ final class RefusedClaimReport
         $chains = new IncludeChains($claimed, $before);
         $out = [];
         foreach ($located as $place) {
-            $endless = $place->claim->endless;
-            $code = $endless ? DiagnosticCode::ExtensionTransformFailed : DiagnosticCode::ExtensionFallbackRendered;
+            $failure = $place->claim->failure;
+            $code = $failure === null ? DiagnosticCode::ExtensionFallbackRendered : DiagnosticCode::ExtensionTransformFailed;
             [$severity, $channel] = Tables::DIAGNOSTICS[$code->value];
             $pos = property_exists($place->claim->node, 'pos') ? $place->claim->node->pos : null;
             $file = $pos instanceof Position ? $pos->file : null;
@@ -50,8 +50,7 @@ final class RefusedClaimReport
                 $code,
                 Severity::from($severity),
                 Channel::from($channel),
-                $endless ? EndlessClaim::message($place->claim->name)
-                    : 'Invalid transform of ' . $place->claim->name . '; the core source node was retained',
+                RefusedClaim::message($place->claim->name, $failure),
                 $place->path,
                 $pos instanceof Position ? new ByteRange($pos->startOffset, $pos->endOffset) : null,
                 $file,

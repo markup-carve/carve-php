@@ -95,14 +95,28 @@ final class TypedClaimRefusalsTest extends TestCase
 
     public function testDivSourceOfANodeWithInlineChildrenIsRefusedAsTheEngineRefusesIt(): void
     {
-        $box = $this->box(static function (Div $div, Claim $claim): BlockExtension {
-            $claim->divSourceOf($div->children[0], 'x');
+        $refused = null;
+        $box = $this->box(static function (Div $div, Claim $claim) use (&$refused): BlockExtension {
+            try {
+                $claim->divSourceOf($div->children[0], 'x');
+            } catch (CarveTreeError $error) {
+                $refused = $error;
+
+                throw $error;
+            }
 
             return new BlockExtension([], 'test.box', $div->children, '1');
         });
 
-        $this->expectException(CarveTreeError::class);
-        Carve::parse("::: box\npara\n:::\n", $box);
+        $result = Carve::parseWithDiagnostics("::: box\npara\n:::\n", $box);
+
+        self::assertInstanceOf(CarveTreeError::class, $refused);
+        self::assertInstanceOf(Div::class, $result->tree->children[0]);
+        self::assertCount(1, $result->diagnostics);
+        self::assertSame(
+            'The extension test.box transform failed: ' . $refused->getMessage() . '; the core source node was retained',
+            $result->diagnostics[0]->message,
+        );
     }
 
     public function testARegisteredRendererResolvesTheSlotsAndNotTheFallback(): void
