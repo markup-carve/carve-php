@@ -4,8 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -86,6 +94,25 @@ final class ExtensionBehindEmptyPair7898Test extends TestCase
         yield 'an id' => [self::extension(self::DIV, ',"attrs":{"id":"i"}'), "{#i}\n::: foo\nq\n:::\n"];
         yield 'a language' => [self::extension(self::DIV, ',"lang":"fr"'), "{:fr}\n::: foo\nq\n:::\n"];
         yield 'a fence' => [self::extension('{"form":"fence","name":"foo","body":"q\n"}'), "```foo\nq\n```\n"];
+        yield 'a div with hard breaks' => [
+            self::extension('{"form":"div","name":"foo","body":"a %% c\nb\n"}', ',"attrs":{"classes":["hardbreaks"]}'),
+            "{.hardbreaks}\n::: foo\na %% c\nb\n:::\n",
+        ];
+
+        yield 'a div whose fallback has a caption' => [
+            self::extension(
+                self::DIV,
+                '',
+                '{"type":"code_block","value":"q\n","caption":{"type":"caption","children":[' . self::text('c') . ']}}',
+            ),
+            "::: foo\nq\n:::\n",
+        ];
+
+        yield 'a fence with a longer fence in it' => [
+            self::extension('{"form":"fence","name":"foo","body":"````\nx```\n"}'),
+            "`````foo\n````\nx```\n`````\n",
+        ];
+
         yield 'a leaf' => [self::extension('{"form":"leaf","name":"foo","body":"q"}'), "::foo[q]\n"];
     }
 
@@ -120,6 +147,26 @@ final class ExtensionBehindEmptyPair7898Test extends TestCase
         );
     }
 
+    public function testReadsTheSourceWithoutTheMatchersOfOtherExtensions(): void
+    {
+        $claims = new ExtensionDefinition(
+            'other.claim',
+            '1',
+            [],
+            matcher: new Matcher(BlockExtensionForm::Fence, 'foo'),
+            transform: static function (Claim $claim): ?BlockExtension {
+                $fence = $claim->typedNode();
+
+                return $fence instanceof CodeBlock && $fence->lang === null ? new BlockExtension([], 'other.claim', [$fence], '1') : null;
+            },
+        );
+        $front = '{"type":"paragraph","children":[{"type":"small_caps","children":[]}]}';
+        $fence = self::extension('{"form":"fence","name":"foo","body":"q\n"}', ',"lang":"fr"');
+        $written = Carve::writeWithDiagnostics(self::tree(self::text('a'), $front, $fence), new Options(extensions: [$claims]));
+        $this->assertSame("a\n\n\n\n{:fr}\n```foo\nq\n```\n", $written->source);
+        $this->assertCount(1, $written->diagnostics);
+    }
+
     private static function text(string $value): string
     {
         return '{"type":"paragraph","children":[{"type":"text","value":"' . $value . '"}]}';
@@ -138,13 +185,19 @@ final class ExtensionBehindEmptyPair7898Test extends TestCase
      */
     private function assertWritten(string $source, array $losses, string ...$blocks): void
     {
-        $json = '{"type":"document","astVersion":"3.0","extensions":[{"name":"x.y","version":"1","required":false,"slots":[]}],'
-            . '"children":[' . implode(',', $blocks) . ']}';
-        $written = Carve::writeWithDiagnostics(Carve::decodeTree(str_replace(["\n", "\t"], ['\n', '\t'], $json)));
+        $written = Carve::writeWithDiagnostics(self::tree(...$blocks));
         $this->assertSame($source, $written->source);
         $this->assertSame($losses, array_map(
             static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
             $written->diagnostics,
         ));
+    }
+
+    private static function tree(string ...$blocks): Document
+    {
+        $json = '{"type":"document","astVersion":"3.0","extensions":[{"name":"x.y","version":"1","required":false,"slots":[]}],'
+            . '"children":[' . implode(',', $blocks) . ']}';
+
+        return Carve::decodeTree(str_replace(["\n", "\t"], ['\n', '\t'], $json));
     }
 }

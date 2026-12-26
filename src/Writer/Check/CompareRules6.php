@@ -461,7 +461,7 @@ trait CompareRules6
      */
     private function compareClaimedFence(Node $e, Node $a): bool
     {
-        $caption = $e->kind === NodeType::BlockExtension ? (new KindSlots())->caption($e) : null;
+        $caption = $e->kind === NodeType::BlockExtension ? BlockSources::caption($e) : null;
         if ($caption === null || !BlockSources::sameBlock($this->c->w, $e, $a)) {
             return false;
         }
