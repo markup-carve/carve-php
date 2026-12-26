@@ -168,6 +168,33 @@ final class TableRowLimit8807Test extends TestCase
         self::assertCount(101, $result->diagnostics);
     }
 
+    public function testARubyInSmallCapsAndAFallbackCount(): void
+    {
+        $ruby = [
+
+            'type' => 'ruby',
+            'pairs' => [
+                ['type' => 'ruby_pair', 'base' => self::breaks(200), 'annotation' => [self::text('r')]],
+            ],
+        ];
+        $extension = ['type' => 'inline_extension', 'name' => 'org.example.k', 'version' => '1', 'children' => []];
+        $source = ['form' => 'inline', 'name' => 'k', 'body' => ']x['];
+        $nodes = [
+            ['type' => 'small_caps', 'children' => [$ruby]],
+            [...$extension, 'fallback' => self::breaks(200)],
+            [...$extension, 'fallback' => self::breaks(200), 'source' => $source],
+        ];
+        foreach ($nodes as $node) {
+            self::assertSame(0, self::written(self::table([[$node], ...self::blank(200)]))[0]);
+        }
+    }
+
+    public function testASpanMarkBehindAJoinedBreakIsEscaped(): void
+    {
+        $row = [[['type' => 'hard_break'], self::text('^')], ...self::blank(10_001)];
+        self::assertStringStartsWith('|  \\^ |', (new Writer())->writeWithDiagnostics(self::table($row))->source);
+    }
+
     public function testMemoryDoesNotGrowWithTheSquareOfTheBreaksInAMark(): void
     {
         $strong = ['type' => 'strong', 'children' => self::breaks(4000)];
@@ -289,6 +316,13 @@ final class TableRowLimit8807Test extends TestCase
             [$hard, $ruby([self::text("\t"), ['type' => 'small_caps', 'children' => [$soft]]]), self::text('*x*')],
             "| \\ | y |\n+ ()\\*x* | |\n",
             4,
+        ];
+
+        yield 'a soft break in front of a span mark' => [[$soft, self::text('^')], "|  \\^ | y |\n", 1];
+        yield 'a hard break and a soft break in front of quotes' => [
+            [self::text('a'), $hard, $soft, self::text("'q' *x*")],
+            "| a\\ | y |\n+ \\'q\\' \\*x* | |\n",
+            1,
         ];
 
         yield 'a soft break that starts the ruby of a cell' => [[$ruby([$soft, self::text('b')])], "|  b() | y |\n", 2];

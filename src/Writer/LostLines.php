@@ -298,6 +298,7 @@ final class LostLines
     {
         $changed = [];
         $removed = [];
+        $blanks = [];
         foreach ($nodes as $at => $node) {
             if ($node instanceof SmallCaps) {
                 $content = $this->trimmed($this->read->childList($node), $path . '/' . $at . '/children', $starts, $inCell);
@@ -313,18 +314,19 @@ final class LostLines
                     continue;
                 }
                 $this->lost[] = [$path . '/' . $at, $node, 'value'];
+                $blanks[$at] = substr($node->value, 0, strlen($node->value) - strlen($kept));
                 if ($kept === '') {
-                    $removed[$at] = $inCell ? '' : $node->value;
+                    $removed[] = $at;
                 } else {
                     $changed[$at] = $this->read->withValue($node, $kept);
                 }
             }
         }
         if ($removed !== []) {
-            $this->removed[$path] = array_keys($removed);
+            $this->removed[$path] = $removed;
         }
 
-        return $changed === [] && $removed === [] ? null : $this->without(array_replace($nodes, $changed), $removed);
+        return $changed === [] && $removed === [] ? null : $this->without(array_replace($nodes, $changed), $removed, $blanks);
     }
 
     private function keepsBlanks(Text $text): bool
@@ -339,18 +341,19 @@ final class LostLines
 
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
-     * @param array<int, string> $removed The blanks to write in front of the next node, by the index of their text.
+     * @param list<int> $removed The indexes of the texts left out.
+     * @param array<int, string> $blanks The blanks to write in front of the next node that stays, by the index of their text.
      *
      * @return list<\MarkupCarve\Carve\Ast\Node>
      */
-    private function without(array $nodes, array $removed): array
+    private function without(array $nodes, array $removed, array $blanks): array
     {
         $kept = [];
         $blank = '';
+        $gone = array_fill_keys($removed, true);
         foreach ($nodes as $at => $node) {
-            if (isset($removed[$at])) {
-                $blank .= $removed[$at];
-
+            $blank .= $blanks[$at] ?? '';
+            if (isset($gone[$at])) {
                 continue;
             }
             if ($blank !== '') {
