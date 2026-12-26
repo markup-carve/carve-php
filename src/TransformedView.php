@@ -76,6 +76,7 @@ final readonly class TransformedView
                 $path,
                 $loss->range,
                 $loss->file,
+                includedBy: $loss->includedBy,
             );
         }
 

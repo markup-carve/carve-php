@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\IncludeChains;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\EngineOptions as Options;
@@ -111,6 +112,7 @@ final class TypedExportLosses
             if ($authored !== null && $authored !== $doc) {
                 $paths->addAll($this->paths($authored));
             }
+            $chains = $authored === null ? new IncludeChains($doc) : new IncludeChains($authored, $doc);
             foreach ($this->losses as [$code, $severity, $message, $node]) {
                 // C2-H-204: an allowed loss is left out of the record.
                 if (isset($options->allowLosses[$code])) {
@@ -128,6 +130,7 @@ final class TypedExportLosses
                     $node === null ? '' : $paths[$node] ?? null,
                     $pos === null ? null : new ByteRange($pos->startOffset, $pos->endOffset),
                     $pos?->file,
+                    includedBy: $chains->of($node, $pos?->file),
                 );
             }
         }

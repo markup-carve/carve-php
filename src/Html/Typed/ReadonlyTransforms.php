@@ -340,12 +340,12 @@ final class ReadonlyTransforms
         $first = [...$expansion, ...$this->unexpanded->losses ?? []];
         $out = $first === [] ? $out : new TypedRendered($out->html, array_values([...$first, ...$out->losses]), $out->authored);
 
-        return $this->result($final, $out, $entries, $suppressed, $source, $shifted);
+        return $this->result($final, $out, $entries, $suppressed, $source, $view);
     }
 
     /**
      * C2-X-055: the findings finish against the transformed view, which holds no node of the parse, so a parse entry
-     * keeps its range and loses its node path and include chain.
+     * keeps its range and loses its node path and include chain. A render loss keeps the chain (C2-T-020).
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
@@ -364,7 +364,7 @@ final class ReadonlyTransforms
             $d->range,
             $d->file,
             $d->foreignType,
-            null,
+            $d->channel === Channel::RenderLoss ? $d->includedBy : null,
             $d->sourceLine,
             $d->fidelity,
             $d->confidence,
@@ -394,8 +394,8 @@ final class ReadonlyTransforms
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param int $suppressed
      * @param string|null $source
-     * @param \MarkupCarve\Carve\Ast\Node\Document|null $shifted The view before the transforms, where the
-     *   heading shift's loss is located.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $view The view before the transforms, where the heading shift's
+     *   loss is located.
      *
      * @return \MarkupCarve\Carve\RenderResult
      */
@@ -405,17 +405,17 @@ final class ReadonlyTransforms
         array $entries,
         int $suppressed,
         ?string $source,
-        ?Document $shifted = null,
+        Document $view,
     ): RenderResult {
-        $losses = new TypedRenderLosses($this->opts, $out->losses);
+        $losses = new TypedRenderLosses($this->opts, $out->losses, $view);
         $counted = $losses->counted($out->losses);
         $located = $this->copies === null
             ? $losses->diagnostics($doc, $counted, $source)
             : $this->copies->located($losses, $doc, $counted, $source);
         foreach ($counted as $i => $loss) {
             // The engine names the heading the shift raised in the view before the transforms.
-            if ($shifted !== null && $loss->code === HeadingShift::CODE) {
-                $located[$i] = $losses->diagnostics($shifted, [$loss], $source)[0];
+            if ($this->opts->headingShift !== 0 && $loss->code === HeadingShift::CODE) {
+                $located[$i] = $losses->diagnostics($view, [$loss], $source)[0];
             }
         }
         array_push($entries, ...$located);
