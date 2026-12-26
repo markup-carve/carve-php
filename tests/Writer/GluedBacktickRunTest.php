@@ -46,7 +46,7 @@ final class GluedBacktickRunTest extends TestCase
             ],
             'code then raw inline' => [
                 [$paragraph([$code, $raw])],
-                "`c``<b>`{=html}\n",
+                "`c``<b>`\\{=html}\n",
                 ['structure-unspellable /children/0/children/0'],
             ],
             'math in emphasis in a line block' => [

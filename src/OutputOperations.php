@@ -34,6 +34,8 @@ use MarkupCarve\Carve\Option\PhpRender;
 use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use MarkupCarve\Carve\Writer\LiveText;
+use MarkupCarve\Carve\Writer\ReadbackParse;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
 use function array_key_exists;
@@ -276,7 +278,10 @@ trait OutputOperations
     ): WriteResult {
         $input = $options instanceof TypedOptions ? (new OptionsConverter($options))->toFormatArray() : self::normalize($options);
 
-        return Writer::formatWithDiagnostics($source, $input, (new LayoutDecoder())->record($layout));
+        $written = Writer::formatWithDiagnostics($source, $input, (new LayoutDecoder())->record($layout));
+
+        return Writer::refusing($written->diagnostics) === [] ? $written
+            : (new LiveText())->escaped((new ReadbackParse())->tree($source), $written);
     }
 
     /**

@@ -46,7 +46,7 @@ final class GluedSigilBesideLossTest extends TestCase
         $result = Carve::writeWithDiagnostics(WriterTree::document($tree));
 
         $this->assertSame(['structure-unspellable'], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
-        $this->assertSame($spelled . ' `q``<b>`{=html}', explode("\n", $result->source)[0]);
+        $this->assertSame($spelled . ' `q``<b>`\{=html}', explode("\n", $result->source)[0]);
     }
 
     /**

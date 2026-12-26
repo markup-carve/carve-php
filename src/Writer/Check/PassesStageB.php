@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Writer\NodeRead;
 
 /**
  * C2-W-088 Stage B (carve#6579): one bare comparison, one complete candidate with the C2-W-125 table rows, one verify
@@ -415,7 +416,9 @@ trait PassesStageB
         if (!str_contains($check->source ?? '', Shape::LINE_COMMENT)) {
             return;
         }
-        foreach (self::groupNodes($group) as $node) {
+        $nodes = self::groupNodes($group);
+        $behindBlanks = (new CommentOpeners(new NodeRead()))->behindBlanks($group, $nodes);
+        foreach ($nodes as $node) {
             if ($node->kind !== NodeType::Text) {
                 continue;
             }
@@ -425,7 +428,9 @@ trait PassesStageB
                 $at !== false;
                 $at = strpos($value, Shape::LINE_COMMENT, $at + strlen(Shape::LINE_COMMENT))
             ) {
-                if ($at > 0 && ($value[$at - 1] === ' ' || $value[$at - 1] === "\t") && !$this->escapedAt($value, $at)) {
+                $blank = $at === 0 ? isset($behindBlanks[spl_object_id($node)])
+                    : ($value[$at - 1] === ' ' || $value[$at - 1] === "\t") && !$this->escapedAt($value, $at);
+                if ($blank) {
                     $check->escapes[] = new Escape($node, $at);
                 }
             }
