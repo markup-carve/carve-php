@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Diagnostics;
 
-use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Snippet\Placement;
@@ -62,6 +61,7 @@ final class Findings
             return [];
         }
         $paths = self::paths($doc);
+        $sites = new NodeIncludeChains();
         $chains = null;
         $out = [];
         foreach ($this->notes as [$code, $node, $file, $start, $end, $message]) {
@@ -74,8 +74,12 @@ final class Findings
             $path = $node === null ? '' : ($paths[$node] ?? null);
             $includedBy = null;
             if ($file !== null && $node !== null) {
-                $chains ??= self::chains($doc);
+                $chains ??= $sites->of($doc);
                 $includedBy = $chains[$node] ?? null;
+                // C2-T-020: a loss keeps its include sites where a transform rebuilt its node or took it out of the view.
+                if ($includedBy === null && $channel === Channel::RenderLoss->value) {
+                    $includedBy = $sites->kept($doc, $node);
+                }
             }
             $out[] = new Diagnostic(
                 new RecordCode(
@@ -92,46 +96,6 @@ final class Findings
         }
 
         return $out;
-    }
-
-    /**
-     * C2-T-020: the include sites from the top-level document inward of every node inside an expanded include.
-     *
-     * @param \MarkupCarve\Carve\Node $doc
-     *
-     * @return \SplObjectStorage<\MarkupCarve\Carve\Node, array<\MarkupCarve\Carve\Diagnostics\IncludeSite>>
-     */
-    public static function chains(Node $doc): SplObjectStorage
-    {
-        /** @var \SplObjectStorage<\MarkupCarve\Carve\Node, array<\MarkupCarve\Carve\Diagnostics\IncludeSite>> $chains */
-        $chains = new SplObjectStorage();
-        $stack = [[$doc, []]];
-        while ($stack !== []) {
-            [$node, $chain] = array_pop($stack);
-            if ($chain !== []) {
-                $chains[$node] = $chain;
-            }
-            $inner = $chain;
-            if ($node->kind === NodeType::IncludeNode) {
-                $inner[] = self::site($node->file, $node->start, $node->end);
-            }
-            foreach ($node->children ?? [] as $child) {
-                $stack[] = [$child, $inner];
-            }
-            foreach ($node->f as $value) {
-                if ($value instanceof Node) {
-                    $stack[] = [$value, $chain];
-                } elseif (is_array($value) && $value !== [] && array_is_list($value)) {
-                    foreach ($value as $item) {
-                        if ($item instanceof Node) {
-                            $stack[] = [$item, $chain];
-                        }
-                    }
-                }
-            }
-        }
-
-        return $chains;
     }
 
     /**

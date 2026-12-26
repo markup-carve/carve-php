@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Diagnostics\IncludeChains;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
@@ -49,8 +50,10 @@ final class TypedRenderLosses
     /**
      * @param \MarkupCarve\Carve\EngineOptions $o
      * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses Every loss of the render, those `allowLosses` names included.
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $before The tree before the document transforms, which may
+     *   have moved a node out of its include.
      */
-    public function __construct(private readonly Options $o, array $losses)
+    public function __construct(private readonly Options $o, array $losses, private readonly ?Document $before = null)
     {
         $this->fallbacks = new WeakMap();
         foreach ($losses as $loss) {
@@ -114,6 +117,7 @@ final class TypedRenderLosses
         $denied = new DeniedRanges($authored ?? $doc);
         $out = [];
         $ranges = new RenderLossRange();
+        $chains = new IncludeChains(...array_values(array_filter([$this->before, $authored, $doc])));
         foreach ($losses as $loss) {
             $node = $loss->at;
             $path = $node === null ? '' : ($paths[$node] ?? null);
@@ -132,6 +136,7 @@ final class TypedRenderLosses
                 $path,
                 (new OffsetRange())($start, $end),
                 $file,
+                includedBy: $chains->of($node, $file),
             );
         }
 
