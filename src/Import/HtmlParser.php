@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use Dom\Attr;
 use Dom\Comment;
 use Dom\DocumentType;
 use Dom\Element;
@@ -11,6 +12,7 @@ use Dom\HTMLDocument;
 use Dom\HTMLElement;
 use Dom\Node as NativeNode;
 use Dom\Text;
+use DOMAttr;
 use DOMComment;
 use DOMDocument;
 use DOMDocumentType;
@@ -92,9 +94,22 @@ final class HtmlParser
             return null;
         }
         $body = HTMLDocument::createFromString($html, LIBXML_NOERROR)->body;
+
+        return $body === null ? [] : self::attributes($body);
+    }
+
+    /**
+     * The attributes in source order. A `foreach` over them starts at the first one again for each step.
+     *
+     * @return array<string, string>
+     */
+    public static function attributes(DOMElement|Element $element): array
+    {
         $attributes = [];
-        foreach ($body === null ? [] : $body->attributes as $attribute) {
-            $attributes[$attribute->name] = $attribute->value;
+        $attribute = $element->attributes->item(0);
+        while ($attribute instanceof Attr || $attribute instanceof DOMAttr) {
+            $attributes[$attribute->name] = (string)$attribute->value;
+            $attribute = $attribute->nextSibling;
         }
 
         return $attributes;
@@ -109,11 +124,18 @@ final class HtmlParser
     public static function parse(string $html, bool $legacy = false): HtmlNode
     {
         $document = self::isDocument($html);
-        if (!$legacy && self::html5()) {
-            return $document ? self::html5Document($html) : self::html5Fragment($html);
+        if ($legacy || !self::html5()) {
+            return (new self())->legacy($html, $document);
+        }
+        $wide = new WideTags($html);
+        if ($wide->html !== null) {
+            $root = self::html5Tree($wide->html, $document);
+            if ($wide->restore($root)) {
+                return $root;
+            }
         }
 
-        return (new self())->legacy($html, $document);
+        return self::html5Tree($html, $document);
     }
 
     private function imageTagAsImg(string $html): string
@@ -121,22 +143,17 @@ final class HtmlParser
         return (new HtmlImageTableTokens())->normalize($html);
     }
 
-    private static function html5Document(string $html): HtmlNode
+    private static function html5Tree(string $html, bool $document): HtmlNode
     {
-        $doc = HTMLDocument::createFromString((new self())->imageTagAsImg($html), LIBXML_NOERROR);
+        $html = (new self())->imageTagAsImg($html);
+        if ($document) {
+            $source = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+        } else {
+            $source = HTMLDocument::createEmpty()->createElement('body');
+            $source->innerHTML = $html;
+        }
         $root = new HtmlNode(HtmlNode::ROOT);
-        self::copy($doc, $root);
-
-        return $root;
-    }
-
-    private static function html5Fragment(string $html): HtmlNode
-    {
-        $doc = HTMLDocument::createEmpty();
-        $body = $doc->createElement('body');
-        $body->innerHTML = (new self())->imageTagAsImg($html);
-        $root = new HtmlNode(HtmlNode::ROOT);
-        self::copy($body, $root);
+        self::copy($source, $root);
 
         return $root;
     }
@@ -172,10 +189,7 @@ final class HtmlParser
     private static function node(NativeNode $child): ?HtmlNode
     {
         if ($child instanceof Element) {
-            $attrs = [];
-            foreach ($child->attributes as $attribute) {
-                $attrs[$attribute->name] = $attribute->value;
-            }
+            $attrs = self::attributes($child);
             $foreign = $child->namespaceURI !== self::XHTML;
 
             return new HtmlNode(HtmlNode::ELEMENT, $foreign ? $child->localName : strtolower($child->localName), $attrs, $foreign);
@@ -199,7 +213,7 @@ final class HtmlParser
      */
     private static function templateContent(string $inner): array
     {
-        $holder = self::html5Fragment($inner);
+        $holder = self::html5Tree($inner, false);
         foreach ($holder->children as $child) {
             $child->parent = null;
         }
@@ -710,10 +724,7 @@ final class HtmlParser
     private function legacyNode(DOMNode $child): ?HtmlNode
     {
         if ($child instanceof DOMElement) {
-            $attrs = [];
-            foreach ($child->attributes as $attribute) {
-                $attrs[strtolower($attribute->name)] = (string)$attribute->value;
-            }
+            $attrs = array_change_key_case(self::attributes($child));
 
             $name = strtolower($child->localName ?? $child->tagName);
 
