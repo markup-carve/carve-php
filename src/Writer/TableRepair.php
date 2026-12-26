@@ -67,7 +67,6 @@ final class TableRepair
         if (count($read) !== count($flat->tables)) {
             return $written;
         }
-        $read = $this->like($read, $flat->tables);
         $failed = $this->differing($flat->tables, $read);
         $refused = $this->isRefused($written->diagnostics);
         if ($failed === [] && !$refused) {
@@ -89,7 +88,7 @@ final class TableRepair
         );
         [$source, $repaired, $now] = $this->placed($written->source, $flat->tables, $read, $whole, $repaired);
 
-        $losses = new TableLosses($this->prints, $flat, $missing, $this->read, $refused);
+        $losses = new TableLosses($this->prints, $flat, $missing, $refused);
 
         return new WriteResult($source, $losses->with($tree, $written->diagnostics, $whole, $repaired, $now));
     }
@@ -125,7 +124,7 @@ final class TableRepair
         $rows = new RowSources($source);
         for ($round = 0; $repaired !== [] && $round < 2; $round++) {
             [$with, $repaired] = $rows->with($read, $repaired);
-            $now = $this->like($this->tables($with), $tables);
+            $now = $this->tables($with);
             $broken = $this->broken($tables, $failed, $repaired, $now);
             if ($broken === []) {
                 return [$with, $repaired, $now];
@@ -148,23 +147,6 @@ final class TableRepair
         }
 
         return $tables;
-    }
-
-    /**
-     * The tables `$read` with the cells of `$tables`: a source marks each place of a span, a tree need not.
-     *
-     * @param array<int, \MarkupCarve\Carve\Writer\FormTable> $read
-     * @param array<int, \MarkupCarve\Carve\Writer\FormTable> $tables
-     *
-     * @return array<int, \MarkupCarve\Carve\Writer\FormTable>
-     */
-    private function like(array $read, array $tables): array
-    {
-        foreach ($read as $at => $table) {
-            $read[$at] = isset($tables[$at]) ? $table->like($tables[$at], $this->read) : $table;
-        }
-
-        return $read;
     }
 
     /**
@@ -201,6 +183,7 @@ final class TableRepair
             $this->tables(...),
         );
         $forms = $this->formed($tables, $failed, $joined->forms(...));
+        $spelled = $forms;
         $rows = [];
         if (!$this->aligned) {
             $forms = $this->changed($forms, $read);
@@ -210,7 +193,7 @@ final class TableRepair
             }
         }
         $forms = array_filter($forms);
-        foreach ($this->written($tables, $forms) as $at => $found) {
+        foreach ($this->written($tables, $forms, $spelled) as $at => $found) {
             $rows[$at] = ($rows[$at] ?? []) + $found;
         }
         $open = [];
@@ -221,7 +204,11 @@ final class TableRepair
         if ($open === []) {
             return $rows;
         }
-        foreach ($this->written($tables, $this->formed($tables, $open, $this->readRows(...))) as $at => $found) {
+        $forms = $this->formed($tables, $open, $this->readRows(...));
+        foreach ($forms as $at => $table) {
+            $spelled[$at] = array_replace($spelled[$at] ?? [], $table);
+        }
+        foreach ($this->written($tables, $forms, $spelled) as $at => $found) {
             $rows[$at] = ($rows[$at] ?? []) + $found;
         }
 
@@ -240,13 +227,27 @@ final class TableRepair
     {
         foreach ($forms as $at => $table) {
             foreach ($table as $index => $form) {
-                if ($form->equals($read[$at]->rows[$index], $this->prints)) {
+                if ($this->isGivenBack($form, $read[$at]->rows[$index])) {
                     unset($forms[$at][$index]);
                 }
             }
         }
 
         return $forms;
+    }
+
+    /**
+     * Whether `$read` is `$form`, or has a mark that joins nothing as its text. A text that reads as a mark needs an escape.
+     */
+    private function isGivenBack(FormRow $form, FormRow $read): bool
+    {
+        foreach (array_keys($form->cells) as $cell) {
+            if ($read->lacksMark($cell, $form)) {
+                return false;
+            }
+        }
+
+        return $form->spells($read, $this->prints);
     }
 
     /**
@@ -261,9 +262,8 @@ final class TableRepair
     {
         $rows = [];
         foreach ($forms as $at => $table) {
-            $spanned = $tables[$at]->spanned($this->read);
             foreach ($table as $index => $form) {
-                if ($form->line !== null && !isset($spanned[$index]) && $form->isBare($this->read)) {
+                if ($form->line !== null && $tables[$at]->rows[$index]->isBare($this->read)) {
                     $rows[$at][$index] = new RepairedRow($form, [$form->line]);
                 }
             }
@@ -305,10 +305,11 @@ final class TableRepair
      *
      * @param array<int, \MarkupCarve\Carve\Writer\FormTable> $tables
      * @param array<int, array<int, \MarkupCarve\Carve\Writer\FormRow>> $forms
+     * @param array<int, array<int, \MarkupCarve\Carve\Writer\FormRow>> $spelled What every failed row can hold.
      *
      * @return array<int, array<int, \MarkupCarve\Carve\Writer\RepairedRow>>
      */
-    private function written(array $tables, array $forms): array
+    private function written(array $tables, array $forms, array $spelled): array
     {
         if ($forms === []) {
             return [];
@@ -316,15 +317,14 @@ final class TableRepair
         $parts = [];
         foreach ($forms as $at => $rows) {
             ksort($rows);
-            $table = $tables[$at]->withRows($rows);
-            $spans = array_intersect_key($rows, $table->spanned($this->read));
-            if ($this->aligned || $spans !== []) {
-                // A span reaches into other rows, and the padding is that of every row.
+            // A row with a loss makes the escape rounds of the table fail.
+            $table = $tables[$at]->withRows($rows + ($spelled[$at] ?? []));
+            if ($this->aligned) {
+                // The padding is that of every row.
                 $parts[] = [$at, array_keys($table->rows), $table];
-                $rows = $this->aligned ? [] : array_diff_key($rows, $spans);
-            }
-            if ($rows !== []) {
-                $parts[] = [$at, array_keys($rows), $table->only($this->read, array_keys($rows))];
+            } else {
+                [$only, $indexes] = $table->only($this->read, array_keys($rows));
+                $parts[] = [$at, $indexes, $only];
             }
         }
         $nodes = [];
@@ -339,9 +339,12 @@ final class TableRepair
             if ($back === null) {
                 continue;
             }
-            $differing = array_flip($table->differing($back->like($table, $this->read), $this->prints));
+            $differing = array_flip($table->differing($back, $this->prints));
             $lines = $places->of($back);
             foreach ($indexes as $row => $index) {
+                if ($index === null) {
+                    continue;
+                }
                 $isWanted = isset($forms[$at][$index]) || ($this->aligned && $differing === []);
                 if ($isWanted && isset($lines[$row]) && !isset($differing[$row])) {
                     $found[$at][$index] = new RepairedRow($table->rows[$row], $places->lines($lines[$row]));
@@ -386,7 +389,7 @@ final class TableRepair
     {
         $lost = 0;
         foreach ($wanted->cells as $at => $items) {
-            $lost += count($missing->of($items, $read->cells[$at] ?? []));
+            $lost += count($missing->of($items, $read->cells[$at] ?? [])) + (int)$wanted->lacksMark($at, $read);
         }
 
         return $lost;
@@ -404,8 +407,10 @@ final class TableRepair
     {
         foreach ($rows as $at => $row) {
             $columns = array_fill(0, max(1, count($row->cells)), new TableColumn());
-            $table = new Table([new TableBody([$row->node($this->read, $this->prints)])], $columns);
-            $back = ($this->alone([$table])[1][0] ?? null)?->rows[0]->cells ?? [];
+            $alone = $row->alone($this->read);
+            $nodes = $alone->marksRowSpan() ? [$alone->above()->row, $alone->node($this->read, $this->prints)]
+                : [$alone->node($this->read, $this->prints)];
+            $back = ($this->alone([new Table([new TableBody($nodes)], $columns)])[1][0] ?? null)?->rows[count($nodes) - 1]->cells ?? [];
             if ($back !== [] && count($back) <= count($row->cells)) {
                 $rows[$at] = $row->withCells(array_pad($back, count($row->cells), []));
             }
@@ -450,8 +455,11 @@ final class TableRepair
         foreach ($repaired as $at => $table) {
             $rows = array_map(static fn (RepairedRow $row): FormRow => $row->form, $table);
             $open = array_diff($failed[$at] ?? [], array_keys($rows));
-            if (array_diff($tables[$at]->withRows($rows)->differing($read[$at], $this->prints), $open) !== []) {
-                $broken[$at] = true;
+            $wanted = $tables[$at]->withRows($rows);
+            foreach (array_diff($wanted->differing($read[$at], $this->prints), $open) as $index) {
+                if (!isset($read[$at]->rows[$index]) || !$wanted->rows[$index]->spells($read[$at]->rows[$index], $this->prints)) {
+                    $broken[$at] = true;
+                }
             }
         }
 
