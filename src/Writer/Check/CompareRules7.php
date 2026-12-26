@@ -337,6 +337,30 @@ trait CompareRules7
     public function compareBlocks(array $es, array $as, Node $owner, bool $absorbed = false): void
     {
         $es = (new ReadForms())->read($this->c->w, $es);
+        $forms = count($this->c->forms);
+        $losses = count($this->c->losses);
+        $this->compareRead($es, $as, $owner, $absorbed);
+        if (count($this->c->losses) === $losses) {
+            return;
+        }
+        foreach ($es as $e) {
+            if (self::isInlineParent($e) && $e->holdsBlankLine()) {
+                $this->c->settlesByText = true;
+                (new PlacedComparison($this->c))->compare($es, $as, $forms);
+
+                return;
+            }
+        }
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     * @param bool $absorbed
+     */
+    private function compareRead(array $es, array $as, Node $owner, bool $absorbed): void
+    {
         $before = $this->c->changes();
         $skipped = 0;
         if (!$this->compareInOrder($es, $as, $absorbed, $skipped)) {

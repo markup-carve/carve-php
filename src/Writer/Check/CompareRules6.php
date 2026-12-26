@@ -471,7 +471,7 @@ trait CompareRules6
     /**
      * Compares one block with its parse. Returns false where the blocks behind it cannot be compared.
      */
-    private function compareBlock(Node $e, Node $a, bool $absorbed = false): bool
+    public function compareBlock(Node $e, Node $a, bool $absorbed = false): bool
     {
         if ($this->c->w->isLost($e) || self::sourceCoreEquivalent($e, $a)) {
             return true;
