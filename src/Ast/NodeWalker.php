@@ -77,34 +77,23 @@ final readonly class NodeWalker
      */
     public function children(Node $node): array
     {
-        return array_merge(...array_values($this->slots($node)));
-    }
-
-    /**
-     * The direct child nodes of a node by the path of their slot, in slot order.
-     *
-     * @return array<string, list<\MarkupCarve\Carve\Ast\Node>>
-     */
-    public function slots(Node $node): array
-    {
-        $slots = [];
+        $nodes = [];
         $metadata = isset($node->metadata);
         foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $path) {
             if (!$metadata && str_starts_with($path, 'metadata.')) {
                 continue;
             }
-            $nodes = [];
             if ($path === 'slots.*' && ($node instanceof BlockExtension || $node instanceof InlineExtension)) {
                 foreach ($this->extensionSlotNodes($node, false) as $inside) {
                     $nodes[] = $inside;
                 }
-            } else {
-                $this->collectAt($node, explode('.', $path), $nodes, false);
+
+                continue;
             }
-            $slots[$path] = $nodes;
+            $this->collectAt($node, explode('.', $path), $nodes, false);
         }
 
-        return $slots;
+        return $nodes;
     }
 
     /**

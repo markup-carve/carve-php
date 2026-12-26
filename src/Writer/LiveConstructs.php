@@ -122,12 +122,14 @@ final class LiveConstructs
             $isCopied = $place->isCopied || $this->addCopied($place, $last, $copied);
             $inCell = $place->inCell || $node instanceof TableCell;
             $below = [];
-            foreach ($walker->slots($node) as $path => $children) {
+            /** @var array<\MarkupCarve\Carve\Ast\Node> $title */
+            $title = $node->title ?? [];
+            foreach ($this->slots($walker->children($node), $read->childList($node), $title) as $name => $children) {
                 if ($list !== null) {
                     $list($children);
                 }
                 // The writer can spell a slot of an extension as its children.
-                $isJoined = $path === 'children' || $node instanceof InlineExtension || $node instanceof BlockExtension;
+                $isJoined = $name === 'children' || $node instanceof InlineExtension || $node instanceof BlockExtension;
                 $slot = $isJoined ? null : $letters->order()->addSlot();
                 $runs = $letters->runs($children);
                 foreach ($children as $at => $child) {
@@ -170,6 +172,32 @@ final class LiveConstructs
         $copied[] = $last !== null && $before !== null && $before->above === $place->above ? array_pop($copied) . $source : $source;
 
         return true;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node> $below The nodes in all slots of a node.
+     * @param array<\MarkupCarve\Carve\Ast\Node> $children
+     * @param array<\MarkupCarve\Carve\Ast\Node> $title
+     *
+     * @return array<string, array<\MarkupCarve\Carve\Ast\Node>> The same nodes as children, as a title and as the rest.
+     */
+    private function slots(array $below, array $children, array $title): array
+    {
+        if (count($below) === count($children)) {
+            return ['children' => $below];
+        }
+        $names = [];
+        foreach (['children' => $children, 'title' => $title] as $name => $listed) {
+            foreach ($listed as $child) {
+                $names[spl_object_id($child)] = $name;
+            }
+        }
+        $slots = [];
+        foreach ($below as $child) {
+            $slots[$names[spl_object_id($child)] ?? 'rest'][] = $child;
+        }
+
+        return $slots;
     }
 
     /**
