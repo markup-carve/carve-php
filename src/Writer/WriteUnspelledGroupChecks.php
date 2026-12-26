@@ -738,7 +738,9 @@ trait WriteUnspelledGroupChecks
             $w->passes()->restoreLostQuotes($group, $lead);
         }
         $lines = $this->recoverOrEscape($w, $group, $lead, $authored, $span);
-        if ($this->noteRetry && $lines === null && $w->lost !== [] && !$w->refused() && !$w->exhausted()) {
+        $unread = $lines === null && $w->lost !== [] && !$w->refused() && !$w->exhausted();
+        $this->notesToRetry = $this->notesToRetry || ($unread && $w->passes()->mayRetryNotes($group));
+        if ($this->noteRetry && $unread) {
             $spent = max($w->shared->chars - $chars, $w->shared->rewritten - $rewritten);
             if ($fresh->passes()->pendingNoteRetry($document, $group, $lead, $spent)) {
                 $w = $fresh;

@@ -62,6 +62,16 @@ trait PassesStageBNotes
     }
 
     /**
+     * Whether `pendingNoteRetry()` or `spellNoteBrackets()` can do something for a group that lost a node.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     */
+    public function mayRetryNotes(array $group): bool
+    {
+        return $this->holdsCaretLabel($group) || $this->pendingNoteTexts($group, true) !== [];
+    }
+
+    /**
      * Tries the forms of case eight on the leaf blocks of a group whose bulk candidate did not read back: first with
      * every text `^[` before a caret pair bare, then with only the nearest one, as the bare parse reports the others.
      * True where the group is settled, else it is as before.

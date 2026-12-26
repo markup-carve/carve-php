@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 
@@ -32,6 +33,8 @@ final class SuppliedScan
     private bool $hasSplitTexts = false;
 
     private bool $mayHoldEmptyBody = false;
+
+    private bool $endsLineBlank = false;
 
     private readonly EmptyBodies $bodies;
 
@@ -76,6 +79,14 @@ final class SuppliedScan
     public function mayHoldEmptyBody(): bool
     {
         return $this->mayHoldEmptyBody;
+    }
+
+    /**
+     * Whether a text that ends in a blank stands before a soft break or last, so that `TrimmedTrees` may change it.
+     */
+    public function endsLineBlank(): bool
+    {
+        return $this->endsLineBlank;
     }
 
     private function node(Node $node): void
@@ -124,8 +135,11 @@ final class SuppliedScan
     private function list(array $values): void
     {
         $behindText = false;
+        $blank = false;
         foreach ($values as $value) {
             $isText = $value instanceof Text;
+            $this->endsLineBlank = $this->endsLineBlank || ($blank && $value instanceof SoftBreak);
+            $blank = $isText && (str_ends_with($value->value, ' ') || str_ends_with($value->value, "\t"));
             $this->hasSplitTexts = $this->hasSplitTexts || ($isText && $behindText);
             $behindText = $isText;
             if ($value instanceof Node) {
@@ -134,5 +148,6 @@ final class SuppliedScan
                 $this->list($value);
             }
         }
+        $this->endsLineBlank = $this->endsLineBlank || $blank;
     }
 }
