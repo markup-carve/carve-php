@@ -30,7 +30,7 @@ final class DirectoryImport
     /**
      * @return array{files: int, assets: int, review: int, skipped: int, report: string}
      */
-    public static function run(string $source, string $output): array
+    public static function run(string $source, string $output, ?ImportLossReport $losses = null): array
     {
         $root = realpath($source);
         if ($root === false || !is_dir($root)) {
@@ -58,7 +58,7 @@ final class DirectoryImport
         }
         $stage = $shell . '/out';
         try {
-            [$files, $assets, $skipped] = self::convert($root, $stage, $entries);
+            [$files, $assets, $skipped] = self::convert($root, $stage, $entries, rtrim($source, '/'), $losses);
             $review = self::checkLinks($stage, $files, $assets);
             $report = [
                 'schemaVersion' => 1,
@@ -72,6 +72,8 @@ final class DirectoryImport
             if (file_put_contents($stage . '/migration-report.json', $reportJson . "\n") === false) {
                 throw new RuntimeException('cannot write migration report');
             }
+            // Before the output exists, so that no report path can replace a converted file.
+            $losses?->write();
             $claimed = PHP_OS_FAMILY !== 'Windows';
             if ($claimed && !@mkdir($final)) {
                 throw new RuntimeException("output appeared during conversion: $final");
@@ -152,12 +154,14 @@ final class DirectoryImport
      * @param string $root
      * @param string $stage
      * @param list<\MarkupCarve\Carve\Cli\DirectoryEntry> $entries
+     * @param string $display The source directory as the loss report names it.
+     * @param \MarkupCarve\Carve\Cli\ImportLossReport|null $losses
      *
      * @throws \RuntimeException
      *
      * @return array{0: list<array{source: string, output: string, diagnostics: array<mixed>}>, 1: list<string>, 2: list<string>}
      */
-    private static function convert(string $root, string $stage, array $entries): array
+    private static function convert(string $root, string $stage, array $entries, string $display, ?ImportLossReport $losses): array
     {
         $files = $assets = $skipped = [];
         $used = ['migration-report.json' => true];
@@ -211,6 +215,7 @@ final class DirectoryImport
             if (file_put_contents($target, $result->source) === false || !chmod($target, (0666 & ~umask()) & $mode)) {
                 throw new RuntimeException("cannot write $dest");
             }
+            $losses?->add(new ImportedFile($display . '/' . $path, $result, ImportFormat::Gfm, $input));
             $files[] = [
                 'source' => $path,
                 'output' => $dest,

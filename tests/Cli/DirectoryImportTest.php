@@ -231,4 +231,89 @@ final class DirectoryImportTest extends TestCase
         self::assertSame(2, $status);
         self::assertStringContainsString('output', $err);
     }
+
+    /**
+     * @return array<string>
+     */
+    private function lossyTree(string $report): array
+    {
+        mkdir($this->root . '/src/sub');
+        file_put_contents($this->root . '/src/a.md', "[a](b \"t\nu\")\n");
+        file_put_contents($this->root . '/src/b.md', "fine\n");
+        file_put_contents($this->root . '/src/sub/c.markdown', "![x](y \"q\nr\")\n");
+
+        return ['--from', 'gfm', '--directory', $this->root . '/src/', '--output', $this->root . '/dst', '--report-losses', $report];
+    }
+
+    /**
+     * @return string The report, from what an import of each file alone reports.
+     */
+    private function singleReports(): string
+    {
+        $files = [];
+        foreach (['a.md', 'b.md', 'sub/c.markdown'] as $name) {
+            $report = $this->root . '/' . basename($name) . '.json';
+            [$status] = self::call(['--from', 'gfm', $this->root . '/src/' . $name, '--report-losses', $report]);
+            self::assertSame(0, $status);
+            $files[] = substr(rtrim((string)file_get_contents($report)), strlen('{"files":['), -2);
+        }
+
+        return '{"files":[' . implode(',', $files) . "]}\n";
+    }
+
+    public function testReportsTheLossesOfEveryFile(): void
+    {
+        $path = $this->root . '/losses.json';
+        [$status, , $err] = self::call($this->lossyTree($path));
+        self::assertSame(0, $status, $err);
+        self::assertSame('', $err);
+        $json = (string)file_get_contents($path);
+        self::assertSame($this->singleReports(), $json);
+        $report = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame([1, 0, 1], array_map(static fn (array $file): int => count($file['diagnostics']), $report['files']));
+        self::assertSame('import-whitespace-normalized', $report['files'][2]['diagnostics'][0]['code']);
+    }
+
+    public function testReportsTheLossesOnStandardError(): void
+    {
+        [$status, , $err] = self::call($this->lossyTree('-'));
+        self::assertSame(0, $status);
+        self::assertSame($this->singleReports(), $err);
+    }
+
+    /**
+     * @return array<string, array<string>>
+     */
+    public static function unwritableReports(): array
+    {
+        return [
+            'a missing directory' => ['%s/missing/losses.json'],
+            'inside the output' => ['%s/dst/a.crv'],
+            'inside the output, as a URI' => ['file://%s/dst/a.crv'],
+            'an empty path' => [''],
+        ];
+    }
+
+    #[DataProvider('unwritableReports')]
+    public function testPublishesNothingWhenTheLossReportCannotBeWritten(string $path): void
+    {
+        $path = str_replace('%s', $this->root, $path);
+        [$status, $out, $err] = self::call($this->lossyTree($path));
+        self::assertSame(2, $status);
+        self::assertSame('', $out);
+        self::assertSame('carve[output-unwritable]: ' . $path . ": cannot be written\n", $err);
+        self::assertSame(['.', '..', 'src'], scandir($this->root));
+    }
+
+    public function testFailsWhenStandardErrorTakesNoLossReport(): void
+    {
+        $args = $this->lossyTree('-');
+        $in = fopen('php://memory', 'r');
+        $out = fopen('php://memory', 'r+');
+        $err = fopen('php://memory', 'r');
+        self::assertNotFalse($in);
+        self::assertNotFalse($out);
+        self::assertNotFalse($err);
+        self::assertSame(2, @Command::main(['import', ...$args], $in, $out, $err));
+    }
 }
