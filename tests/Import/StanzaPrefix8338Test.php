@@ -28,6 +28,7 @@ final class StanzaPrefix8338Test extends TestCase
                     . '</div></blockquote>',
                 "> ::: |\n> /`a\n> %% c\n> b`/\n> :::\n",
                 '/children/0/children/0/children/0/children/0/children/0',
+                ['/children/0/children/0/children/0/children/0'],
             ],
             [
                 "<ul><li><div class=\"line-block\" data-carve-line-block=\"\"><p><code>a\n%% c\nb</code></p></div></li></ul>",
@@ -41,13 +42,15 @@ final class StanzaPrefix8338Test extends TestCase
                 '/children/0/children/0/children/0/children/0/children/0/children/0/value',
             ],
         ];
-        foreach ($cases as [$html, $source, $path]) {
+        foreach ($cases as $case) {
+            [$html, $source, $path] = $case;
+            $marks = $case[3] ?? [];
             $result = Carve::importDocument($html);
             self::assertSame($source, $result->source);
-            self::assertCount(1, $result->diagnostics);
             $code = str_ends_with($path, '/value') ? 'field-unspellable' : 'structure-unspellable';
-            self::assertSame($code, $result->diagnostics[0]->code->value);
-            self::assertSame($path, $result->diagnostics[0]->path);
+            $expected = [...array_map(static fn (string $mark): array => ['structure-unspellable', $mark], $marks), [$code, $path]];
+            $reported = array_map(static fn ($loss): array => [$loss->code->value, $loss->path], $result->diagnostics);
+            self::assertSame($expected, $reported);
         }
     }
 }
