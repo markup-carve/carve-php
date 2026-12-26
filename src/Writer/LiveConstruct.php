@@ -22,6 +22,7 @@ final readonly class LiveConstruct
      * @param bool $hasOwnRange
      * @param \MarkupCarve\Carve\Writer\LivePlace $place
      * @param string $context The first letters at and behind the node, which tell equal constructs apart.
+     * @param string $trail The last letters up to where the attributes of the node stand. They lead to the same place in the tree.
      */
     public function __construct(
         public string $key,
@@ -32,17 +33,31 @@ final readonly class LiveConstruct
         public bool $hasOwnRange,
         public LivePlace $place,
         public string $context = '',
+        public string $trail = '',
     ) {
     }
 
-    public function withContext(string $context): self
+    public function withLetters(string $context, string $trail): self
     {
-        return new self($this->key, $this->part, $this->isActive, $this->type, $this->range, $this->hasOwnRange, $this->place, $context);
+        return new self($this->key, $this->part, $this->isActive, $this->type, $this->range, $this->hasOwnRange, $this->place, $context, $trail);
     }
 
     public function contextKey(): string
     {
         return $this->context . ' ' . $this->key;
+    }
+
+    public function trailKey(): string
+    {
+        return $this->trail . ' ' . $this->key;
+    }
+
+    /**
+     * The key without the value of a raw node, of which a text only spells the format.
+     */
+    public function spelledKey(): string
+    {
+        return $this->part === LivePart::Raw ? implode(' ', array_slice(explode(' ', $this->key, 3), 0, 2)) : $this->key;
     }
 
     public function typedKey(): string
