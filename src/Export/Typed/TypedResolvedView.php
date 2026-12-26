@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
 use MarkupCarve\Carve\Html\Typed\TypedResultWriter;
 use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
@@ -44,9 +45,15 @@ final class TypedResolvedView
      * @param \MarkupCarve\Carve\Option\HeadingIds|null $parsed The value a parse resolved the tree with.
      * @param bool $export Expand the snippet uses and resolve with the heading ids of the tree's parse, as an export
      *   does (C2-H-022, C2-H-131); the editor bridge keeps the authored uses and resolves with `$o` as given.
+     * @param \MarkupCarve\Carve\Export\ExportTarget|null $target The target whose exporters may read the view.
      */
-    public function __construct(Document $doc, Options $o, ?HeadingIds $parsed = null, bool $export = true)
-    {
+    public function __construct(
+        Document $doc,
+        Options $o,
+        ?HeadingIds $parsed = null,
+        bool $export = true,
+        ?ExportTarget $target = null,
+    ) {
         $this->standIns = new TypedStandIns();
         $view = $doc;
         $files = null;
@@ -61,11 +68,16 @@ final class TypedResolvedView
         $resolve = $o;
         if ($export) {
             $resolve = clone $o;
-            $ids = (new TypedExportHeadingIds($o->smartTypography ? $o->quotes : null))->of($doc, $parsed);
+            // An export writes the fallback of an extension node, whatever renders it, unless the node has an exporter
+            // for the target, which reads the view of the renderer (C2-X-032).
+            $resolve->rendered = $target === null ? [] : (new TypedExporters($o, $target))->rendered();
+            $kept = new TypedExportHeadingIds($o->smartTypography ? $o->quotes : null);
+            $ids = $kept->of($doc, $parsed);
+            $resolve->missingIds = $kept->missing;
             $resolve->parseIds = $ids === null;
             $resolve->headingIds = $ids ?? $o->headingIds;
         }
-        $resolver = new TypedViewResolver($resolve, expandUses: $export, copyFiles: $files, export: $export);
+        $resolver = new TypedViewResolver($resolve, expandUses: $export, copyFiles: $files, export: $export, captions: $export);
         try {
             $resolution = $resolver->resolve($view);
         } catch (UnsupportedNode $shared) {
@@ -76,6 +88,10 @@ final class TypedResolvedView
             }
             $view = $distinct;
             $resolution = $resolver->resolve($view);
+        }
+        if ($export && $view->extensions !== null) {
+            // The Markdown export reads the rows and the caption of a list table, which its fallback does not hold.
+            $resolver->resolveOutsideView($view);
         }
         $writer = new TypedResultWriter($resolution);
         $written = $writer->document($view);

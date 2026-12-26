@@ -145,7 +145,7 @@ final class TypedMarkdownSlugs
         $before = count($this->used);
         $pending = [];
         foreach ($this->captioned as $table) {
-            array_push($pending, ...$this->listTables->caption($table));
+            array_push($pending, ...(new TypedListTableTitle())->caption($table));
         }
         while ($pending !== []) {
             foreach ($scan->noteKeys($doc, array_pop($pending), $this->listTables) as $key) {
@@ -248,7 +248,7 @@ final class TypedMarkdownSlugs
         if ($this->profile?->allowsBlock($node) === false) {
             return;
         }
-        if ($this->listTables->caption($node) !== []) {
+        if ((new TypedListTableTitle())->caption($node) !== []) {
             $this->captioned[] = $node;
         }
         $rows = $this->listTables->rows($node);

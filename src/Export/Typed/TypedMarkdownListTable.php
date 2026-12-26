@@ -55,11 +55,6 @@ final class TypedMarkdownListTable
     private const ROWS = 'rows';
 
     /**
-     * @var string
-     */
-    private const CAPTION = 'caption';
-
-    /**
      * @var array<string, true>
      */
     private const ALIGNS = ['left' => true, 'right' => true, 'center' => true];
@@ -169,7 +164,7 @@ final class TypedMarkdownListTable
             return null;
         }
 
-        return $this->gridTable($node->slots->items[self::ROWS][0] ?? null, $node->attrs, $this->caption($node));
+        return $this->gridTable($node->slots->items[self::ROWS][0] ?? null, $node->attrs, (new TypedListTableTitle())->caption($node));
     }
 
     /**
@@ -216,17 +211,7 @@ final class TypedMarkdownListTable
      */
     public function slots(BlockExtension $node): array
     {
-        return [...$node->slots->items[self::ROWS] ?? [], ...$this->caption($node)];
-    }
-
-    /**
-     * The caption of a list-table extension, which its fallback does not hold.
-     *
-     * @return array<object>
-     */
-    public function caption(BlockExtension $node): array
-    {
-        return $node->name === self::NAME && $node->version === '1' ? $node->slots->items[self::CAPTION] ?? [] : [];
+        return [...$node->slots->items[self::ROWS] ?? [], ...(new TypedListTableTitle())->caption($node)];
     }
 
     /**

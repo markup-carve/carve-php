@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\Admonition;
@@ -131,7 +132,7 @@ final class TypedTextExport
             $expanded = $snippets->expand($doc);
             if ($snippets->headingCopies) {
                 // The headings take new ids, and every reference to them resolves again (ExportHeadingIds).
-                $resolved = new TypedResolvedView($doc, $this->o, $parsed);
+                $resolved = new TypedResolvedView($doc, $this->o, $parsed, target: $this->target);
                 [$doc, $copies, $copyFiles] = [$resolved->document, $resolved->standIns, $resolved->copyFiles];
             } else {
                 [$doc, $copies, $copyFiles] = [$expanded, $snippets->standIns(), $snippets->copyFiles()];
@@ -208,8 +209,8 @@ final class TypedTextExport
     }
 
     /**
-     * Exporter::eachNode(): every node below the document, the nodes in fields included, the named slots of an
-     * extension not.
+     * Exporter::eachNode(): every node below the document, the nodes in fields included, of the named
+     * slots of an extension only the caption of a list table.
      */
     private function scanNodes(Document $doc, TypedTextScan $scan, TypedMarkdownNodes $nodes): void
     {
@@ -226,7 +227,8 @@ final class TypedTextExport
                 NodeType::AbbreviationDef => $scan->abbreviations = true,
                 NodeType::SnippetUse => $scan->snippetUses = true,
                 NodeType::SnippetDefinition => $scan->snippetDefinitions = true,
-                NodeType::BlockExtension, NodeType::InlineExtension, NodeType::LeafExtension => $nodes->extensions = true,
+                NodeType::BlockExtension, NodeType::InlineExtension, NodeType::LeafExtension
+                    => array_push($stack, ...$this->claimed($node, $nodes)),
                 default => null,
             };
             foreach ($this->slots[$node::class] ??= $this->nodeSlots($node) as $slot) {
@@ -242,6 +244,20 @@ final class TypedTextExport
                 }
             }
         }
+    }
+
+    /**
+     * The nodes of an extension that its fallback does not hold and the export writes.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function claimed(Node $node, TypedMarkdownNodes $nodes): array
+    {
+        $nodes->extensions = true;
+
+        $caption = $node instanceof BlockExtension ? (new TypedListTableTitle())->caption($node) : [];
+
+        return array_values(array_filter($caption, static fn (InlineContent $inline): bool => $inline instanceof Node));
     }
 
     /**
@@ -356,7 +372,8 @@ final class TypedTextExport
         return match (true) {
             $node instanceof BlockExtension => $this->exporters->output(
                 $node,
-                fn (): string => $this->blocks($node->fallback !== [] ? $node->fallback : $node->children),
+                fn (): string => $this->titleLine((new TypedListTableTitle())->caption($node), (new TypedListTableTitle())->label($node))
+                    . $this->blocks($node->fallback !== [] ? $node->fallback : $node->children),
             ),
             $node instanceof LeafExtension => $node->children === [] ? '' : $this->inline->inlines($node->children) . "\n\n",
             $node instanceof AbbreviationDef => $this->abbreviationDefinition($node),

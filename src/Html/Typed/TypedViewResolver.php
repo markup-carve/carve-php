@@ -218,6 +218,7 @@ final class TypedViewResolver
      *   copy of an expanded view.
      * @param bool $export Resolve for an export, which writes every kind: a kind the readonly renderer does not write
      *   is walked through its schema slots, and the table columns are left to the export (C2-A-089).
+     * @param bool $captions Walk the caption of a claimed list table with its fallback, as the text exports write them.
      */
     public function __construct(
         private readonly Options $o,
@@ -225,9 +226,10 @@ final class TypedViewResolver
         private readonly bool $expandUses = true,
         private readonly ?TypedCopyFiles $copyFiles = null,
         private readonly bool $export = false,
+        bool $captions = false,
     ) {
         // C2-X-032: an extension node a renderer claims is walked through its view, as the renderer walks it.
-        $this->extensionView = $o->rendered === [] ? null : new TypedExtensionView($o->rendered);
+        $this->extensionView = $o->rendered === [] && !$captions ? null : new TypedExtensionView($o->rendered, $captions);
         $this->fences = $this->extensionView ?? new TypedExtensionView([]);
     }
 
@@ -563,7 +565,8 @@ final class TypedViewResolver
      */
     private function headingIds(array $ranges): void
     {
-        $mode = $this->o->headingIds;
+        $mode = $this->o->parseIds ? $this->o->missingIds ?? HeadingIds::Off : $this->o->headingIds;
+        $missing = [];
         foreach ($ranges as $block) {
             foreach ($this->headings[$block] ?? [] as $heading) {
                 if ($heading->attrs?->id !== null) {
@@ -572,11 +575,16 @@ final class TypedViewResolver
                 if ($this->o->parseIds) {
                     if ($heading->generatedId !== null) {
                         $this->taken[$heading->generatedId] = true;
+                    } else {
+                        $missing[] = $heading;
                     }
                 } elseif ($mode !== HeadingIds::Off) {
                     $this->generateId($heading, $mode);
                 }
             }
+        }
+        foreach ($mode === HeadingIds::Off ? [] : $missing as $heading) {
+            $this->generateId($heading, $mode);
         }
         $this->headingTargets($ranges);
     }

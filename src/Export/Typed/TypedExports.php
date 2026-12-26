@@ -33,7 +33,9 @@ final class TypedExports
         $o = $this->engineOptions($options, $target->value);
         $this->checkLength($origin?->source, $o);
         $direct = $origin === null && $target === ExportTarget::Plain && (new TypedPlainView())->canRead($tree);
-        $view = $origin === null && !$direct ? new TypedResolvedView($tree, $o, TypedSources::resolvedHeadingIds($tree)) : null;
+        // A parse resolves the view of an extension node that its renderer writes, not the fallback (C2-X-032).
+        $view = ($origin === null && !$direct) || (new TypedUnresolvedView())->in($tree)
+            ? new TypedResolvedView($tree, $o, $origin->headingIds ?? TypedSources::resolvedHeadingIds($tree), target: $target) : null;
         $doc = $view->document ?? $tree;
         $run = new TypedTextExport($o, $target);
         $output = $run->export($doc, $view?->standIns, $origin?->headingIds, $view?->copyFiles);
