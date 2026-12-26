@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
 
@@ -43,18 +45,13 @@ final readonly class AttributeSpelling
      */
     public function changedFields(Node $node): array
     {
-        if (!$this->isHost($node)) {
-            return [];
-        }
-        $lost = [];
-        if (str_contains($this->read->attrId($node) . implode('', $this->read->attrClasses($node)), "\n")) {
-            $lost[] = 'attrs';
-        }
-        if (!$this->isTag($this->read->lang($node))) {
+        $attrs = $node->attrs ?? null;
+        $lost = $attrs !== null && $this->breaksLine($attrs) ? ['attrs'] : [];
+        if (!$this->isTag($node->lang ?? null)) {
             $lost[] = 'lang';
         }
 
-        return $lost;
+        return $lost === [] || $this->isHost($node) ? $lost : [];
     }
 
     /**
@@ -62,11 +59,23 @@ final readonly class AttributeSpelling
      */
     public function splitsClass(Node $node): bool
     {
-        if (!$this->isHost($node)) {
-            return false;
-        }
-        foreach ($this->read->attrClasses($node) as $class) {
+        $attrs = $node->attrs ?? null;
+        foreach ($attrs->classes ?? [] as $class) {
             if ($class === '' || strpbrk($class, self::CLASS_BREAKS) !== false) {
+                return $this->isHost($node);
+            }
+        }
+
+        return false;
+    }
+
+    private function breaksLine(Attributes|SnippetDefinitionAttrs $attrs): bool
+    {
+        if ($attrs instanceof Attributes && $attrs->id !== null && str_contains($attrs->id, "\n")) {
+            return true;
+        }
+        foreach ($attrs->classes ?? [] as $class) {
+            if (str_contains($class, "\n")) {
                 return true;
             }
         }
@@ -136,6 +145,7 @@ final readonly class AttributeSpelling
      */
     private function isHost(Node $node): bool
     {
-        return !isset(Inline::NO_HOSTS[$node->type()->value]) && $this->sources?->isRegistered($node) !== true;
+        return (!isset(Inline::NO_HOSTS[$node->type()->value]) || ($node instanceof Comment && $node->form === CommentForm::Block))
+            && $this->sources?->isRegistered($node) !== true;
     }
 }

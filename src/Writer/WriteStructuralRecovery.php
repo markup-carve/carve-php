@@ -162,7 +162,7 @@ trait WriteStructuralRecovery
                 return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
             }
 
-            return (new ExtensionLosses($this->nodeRead))->settled(
+            return (new FieldReports($this->nodeRead))->settled(
                 $tree,
                 $this->writeSnippetLines($tree, $layout, $options, $readsSupplied),
             );

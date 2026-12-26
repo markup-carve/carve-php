@@ -34,21 +34,31 @@ final readonly class SourceOpener
 
         return match ($this->source['form'] ?? null) {
             'div' => ($node['groupLabel'] ?? null) === $label && ($title === null) === (($node['title'] ?? null) === null),
-            'fence' => ($node['groupLabel'] ?? null) === $label && $this->text($node['title'] ?? null) === $title,
+            'fence' => ($node['groupLabel'] ?? null) === $label && $this->fenceTitle($node) === $title,
             default => $title === null && $label === null,
         };
     }
 
     /**
-     * @param DecodedValue $title The inline nodes of a fence title.
+     * The title of a code block, whose inline nodes are text (C2-B-120). Null without a title.
+     *
+     * @param array<DecodedValue> $node
      */
-    private function text(mixed $title): ?string
+    private function fenceTitle(array $node): ?string
     {
+        $title = $node['title'] ?? null;
         if (!is_array($title)) {
             return null;
         }
-        $values = array_map(static fn (mixed $node): mixed => is_array($node) ? $node['value'] ?? '' : '', $title);
+        $text = '';
+        foreach ($title as $part) {
+            $value = is_array($part) ? $part['value'] ?? null : null;
+            if (!is_string($value)) {
+                return null;
+            }
+            $text .= $value;
+        }
 
-        return implode('', array_filter($values, is_string(...)));
+        return $text;
     }
 }

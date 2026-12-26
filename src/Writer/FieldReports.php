@@ -8,16 +8,15 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
- * C2-X-023, C2-W-117: the reports of the fields of an extension, in one order, and none where the extension itself is
- * lost, whose report covers them.
+ * C2-X-023, C2-W-117: the reports of the fields of a node, in one order, and none for an extension that is itself lost,
+ * whose report covers them.
  *
  * @internal
  */
-final readonly class ExtensionLosses
+final readonly class FieldReports
 {
     /**
      * @var string
@@ -53,30 +52,20 @@ final readonly class ExtensionLosses
         }
         $entries = $written->diagnostics;
         foreach ($fields as $path => $ranks) {
-            if ((count($ranks) < 2 && !isset($lost[$path])) || !$this->isExtension($tree, $path)) {
-                continue;
+            if (isset($lost[$path]) && $this->isExtension($tree, $path)) {
+                foreach ($ranks as $at => $rank) {
+                    unset($entries[$at]);
+                }
+            } elseif (count($ranks) > 1) {
+                $places = array_keys($ranks);
+                asort($ranks);
+                foreach (array_keys($ranks) as $nth => $at) {
+                    $entries[$places[$nth]] = $written->diagnostics[$at];
+                }
             }
-            $entries = isset($lost[$path]) ? array_diff_key($entries, $ranks) : $this->ordered($entries, $ranks);
         }
 
         return $entries === $written->diagnostics ? $written : new WriteResult($written->source, array_values($entries));
-    }
-
-    /**
-     * `$entries` with those at the keys of `$ranks` in the order of the ranks, at the places these entries have.
-     *
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
-     * @param non-empty-array<int, int> $ranks
-     *
-     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
-     */
-    private function ordered(array $entries, array $ranks): array
-    {
-        $places = array_keys($ranks);
-        asort($ranks);
-        $moved = array_map(static fn (int $at): Diagnostic => $entries[$at], array_keys($ranks));
-
-        return array_replace($entries, array_combine($places, $moved));
     }
 
     private function isExtension(Document $tree, string $path): bool

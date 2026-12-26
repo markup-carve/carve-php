@@ -600,7 +600,7 @@ trait WriteReferenceAndAttributeChecks
         foreach ($losses as $loss) {
             $path = $loss->path ?? '';
             $node = (string)preg_replace('~/(?:attrs(?:/keyValues/\d+/1)?|lang)$~D', '', $path);
-            if (isset($lostNodes[$node]) || (!str_ends_with($path, '/1') && $this->isUnwritten($node, $lostNodes))) {
+            if (isset($lostNodes[$node]) || $this->isUnwritten($path, $lostNodes, $findings->sourceNodes)) {
                 continue;
             }
             if ($this->omittedByFallback($node, $path, $lostNodes, $findings->fallbackNodes)) {
@@ -616,23 +616,29 @@ trait WriteReferenceAndAttributeChecks
     }
 
     /**
-     * C2-X-023: whether `$node` stands in a slot of an extension, or in the fallback of one that is written as its source.
-     * The caption of a claimed fence is written.
+     * C2-X-023: whether `$path` stands in a field that is not written: the fallback of an extension written as its source,
+     * except for the caption of a claimed fence, and, for a field of a node, the children and the slots too.
      *
-     * @param string $node
+     * @param string $path
      * @param array<string, true> $lostNodes
+     * @param array<string, bool> $sourceNodes
      */
-    private function isUnwritten(string $node, array $lostNodes): bool
+    private function isUnwritten(string $path, array $lostNodes, array $sourceNodes): bool
     {
-        if (str_contains($node, '/slots/')) {
+        $isValue = str_ends_with($path, '/1');
+        if (!$isValue && str_contains($path, '/slots/')) {
             return true;
         }
-        $at = strpos($node, '/fallback/');
-        while ($at !== false) {
-            if (!isset($lostNodes[substr($node, 0, $at)]) && !str_starts_with(substr($node, $at), '/fallback/0/caption')) {
+        for ($at = strrpos($path, '/'); $at !== false && $at > 0; $at = strrpos($path, '/', $at - strlen($path) - 1)) {
+            $node = substr($path, 0, $at);
+            $field = substr($path, $at);
+            if (!isset($sourceNodes[$node]) || isset($lostNodes[$node])) {
+                continue;
+            }
+            $inFallback = str_starts_with($field, '/fallback/');
+            if ($inFallback ? !$sourceNodes[$node] || !str_starts_with($field, '/fallback/0/caption/') : !$isValue && str_starts_with($field, '/children/')) {
                 return true;
             }
-            $at = strpos($node, '/fallback/', $at + 1);
         }
 
         return false;

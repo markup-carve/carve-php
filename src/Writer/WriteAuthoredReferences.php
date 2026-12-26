@@ -100,7 +100,7 @@ trait WriteAuthoredReferences
             $parsedSource = $this->parsedSource;
             $findings = $this->attributeValueFindings($tree);
             $tree = $this->attributeValuesSpelled($tree, $findings);
-            $this->lossReported = $findings->losses !== [];
+            $this->lossReported = $findings->hasKeyValueLoss();
             // C2-W-088, C2-W-075 (carve-js#5201): the rounds write every reference from the tree, so the escapes
             // outside a reference never depend on its authored spelling; the verbatim texts are taken after them.
             $verbatim = $this->verbatimTexts($tree, $layout, $options);
