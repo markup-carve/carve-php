@@ -35,11 +35,11 @@ trait DiffRendererBlocks
             return $html;
         }
         $table = $next['type'] === NodeType::Table->value;
-        // The caption of a table stands before its cells, any other behind the content.
-        $open = $table ? strpos($html, '<caption') : strrpos($html, '<figcaption');
+        // The caption of a table stands before its cells, any other last in its figure, on a line of its own.
+        $open = $table ? strpos($html, '<caption') : strrpos($html, "\n  <figcaption");
         $start = $open === false ? false : strpos($html, '>', $open);
-        $end = $start === false ? false : strpos($html, $table ? '</caption>' : '</figcaption>', $start);
-        if ($start === false || $end === false) {
+        $end = $table ? strpos($html, '</caption>') : strrpos($html, '</figcaption>');
+        if ($start === false || $end === false || $end < $start) {
             return $html;
         }
 

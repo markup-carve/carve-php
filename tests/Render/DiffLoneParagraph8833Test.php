@@ -48,6 +48,18 @@ final class DiffLoneParagraph8833Test extends TestCase
         }
     }
 
+    public function testFindsTheCaptionAroundAFigcaptionInItsOwnRawHtml(): void
+    {
+        $quote = static fn (string $word): string => "> q\n^ $word `<figure><figcaption>`{=html}in`</figcaption></figure>`{=html}";
+        foreach (self::diffs($quote('a'), $quote('b'), rawHtml: true) as $path => $html) {
+            self::assertStringContainsString(
+                "\n  <figcaption>" . self::changed('a', 'b') . " <figure><figcaption>in</figcaption></figure></figcaption>\n</figure>",
+                $html,
+                $path,
+            );
+        }
+    }
+
     public function testComparesBlocksWhenTheAttributesAloneChanged(): void
     {
         foreach (self::diffs("- {.k}\n  one", '- one') as $path => $html) {
@@ -127,17 +139,17 @@ final class DiffLoneParagraph8833Test extends TestCase
     /**
      * @return array<string, string> The change view of the readonly path and of the engine path.
      */
-    private static function diffs(string $before, string $after, RenderProfile $profile = RenderProfile::Full): array
+    private static function diffs(string $before, string $after, RenderProfile $profile = RenderProfile::Full, bool $rawHtml = false): array
     {
         $old = Carve::parse($before);
         $next = Carve::parse($after);
 
         return [
-            'readonly path' => Carve::renderDiff($old, $next, new Options(profile: $profile)),
+            'readonly path' => Carve::renderDiff($old, $next, new Options(profile: $profile, rawHtml: $rawHtml)),
             'engine path' => DiffRenderer::render(
                 TypedSources::internal($old),
                 TypedSources::internal($next),
-                ['profile' => $profile->value],
+                ['profile' => $profile->value, 'rawHtml' => $rawHtml],
             ),
         ];
     }
