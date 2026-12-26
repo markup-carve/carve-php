@@ -63,10 +63,7 @@ trait InlineRules5
         if ($c->lineStart) {
             $this->reportLeadingValueLoss($value, $c, $next);
         }
-        // C2-W-117: outside a cell a line feed in text reads back as a soft break, so the value does not survive.
-        if (!$c->inCell && str_contains($value, "\n")) {
-            $this->w->lose($c->textPath, 'text', 'value');
-        }
+        $blank = $c->inCell || !str_contains($value, "\n") ? '' : (new LineFeedLoss($this->w))->report($value, $c, $next);
         $value = $this->trimLineEnd($value, $c, $next);
         $length = strlen($value);
         $prefix = ($before !== null || $c->last === Atom::CLOSE_CODE) && !isset($c->markTexts[$c->textPath])
@@ -107,7 +104,7 @@ trait InlineRules5
         $c->nextSmart = '';
         $c->extensionNext = null;
 
-        return $prefix . $written;
+        return $blank . $prefix . $written;
     }
 
     /**

@@ -43,9 +43,34 @@ final class LiveTree
     private array $contexts = [];
 
     /**
+     * @var array<string, int> How often the texts spell each attribute, raw format and target.
+     */
+    private array $spelled = [];
+
+    /**
+     * @var array<string, true> The last letters before each construct of a node.
+     */
+    private array $nodeTrails = [];
+
+    /**
+     * @var array<string, true> The last letters before each attribute, raw format and target that a text spells.
+     */
+    private array $textTrails = [];
+
+    /**
+     * @var array<string, true> The last brackets of the copied sources that end with one.
+     */
+    private array $copiedTails = [];
+
+    /**
      * @var array<string, true> The code spans that the texts would read as.
      */
     private array $quoted = [];
+
+    /**
+     * @var array<string, true> The last letters up to the end of each code span of the tree.
+     */
+    private array $codeEnds = [];
 
     /**
      * Whether a text or value holds a div fence.
@@ -86,7 +111,7 @@ final class LiveTree
     private readonly LiveKeys $keys;
 
     /**
-     * The texts of the tree that the write reports. What they read as is part of that report.
+     * The values of the tree that the write reports. What they read as is part of that report.
      */
     private readonly string $lost;
 
@@ -141,6 +166,9 @@ final class LiveTree
         }
         $read = (new ReadbackParse())->tree($source . $definitions);
         $this->add($read);
+        if (str_ends_with($source, ']')) {
+            $this->copiedTails[substr($source, (int)strrpos($source, '['))] = true;
+        }
         // A line that reads as something else added no definition to take back.
         foreach (array_intersect_key($lent, $this->targets($read)) as $target) {
             foreach (['target' => $target, NodeType::LinkReferenceDefinition->value => mb_strtolower($target)] as $type => $value) {
@@ -156,11 +184,15 @@ final class LiveTree
     private function add(Document $tree): array
     {
         $copied = [];
-        foreach ($this->constructs->in($tree, $this->quote(...), $copied) as $construct) {
+        foreach ($this->constructs->in($tree, $this->quote(...), $this->spell(...), $copied) as $construct) {
             $this->counts[$construct->key] = $this->count($construct->key) + 1;
             $this->typed[$construct->typedKey()] = true;
             $this->hasFootnote = $this->hasFootnote || $construct->type === NodeType::Footnote;
             $this->contexts[$construct->contextKey()] = true;
+            $this->nodeTrails[$construct->trailKey()] = true;
+            if ($construct->part === LivePart::Code) {
+                $this->codeEnds[$construct->trail] = true;
+            }
             if ($construct->place->isSplit()) {
                 $this->split[$construct->key] = true;
             }
@@ -188,11 +220,7 @@ final class LiveTree
             }
         }
         $this->isFenced = $this->isFenced || str_contains($joined, Shape::DIV_FENCE);
-        if (str_contains($joined, self::CODE_FENCE)) {
-            $hasLines = str_contains($joined, "\n");
-            $this->hasCodeFenceInValue = $this->hasCodeFenceInValue || $hasLines;
-            $this->hasCodeFenceInText = $this->hasCodeFenceInText || !$hasLines;
-        }
+        $this->hasCodeFenceInText = $this->hasCodeFenceInText || str_contains($joined, self::CODE_FENCE);
         $this->isNoted = $this->isNoted || str_contains($joined, '^');
         if (!str_contains($joined, Atom::TICK)) {
             return;
@@ -203,6 +231,29 @@ final class LiveTree
                 $this->quoted[$this->keys->verbatim('code', (string)$parts[$at + 1])] = true;
             }
         }
+    }
+
+    /**
+     * Notes what `$value`, which stands behind the letters `$before`, can read as.
+     */
+    private function spell(string $value, string $before): void
+    {
+        $letters = new LiveLetters();
+        $from = 0;
+        foreach ((new LivePlaces($value, LinkMark::Open))->spelledKeys() as [$key, $at]) {
+            $this->spelled[$key] = ($this->spelled[$key] ?? 0) + 1;
+            $before = $letters->last($before . $letters->of(substr($value, $from, $at - $from)));
+            $this->textTrails[$before . ' ' . $key] = true;
+            $from = $at;
+        }
+    }
+
+    /**
+     * Whether a copied source ends with the brackets `$tail`.
+     */
+    public function isCopiedTail(string $tail): bool
+    {
+        return isset($this->copiedTails[$tail]);
     }
 
     public function count(string $key): int
@@ -216,7 +267,13 @@ final class LiveTree
     public function read(string $source): LiveReading
     {
         $byKey = [];
-        foreach ($this->constructs->in((new ReadbackParse())->tree($source, true)) as $construct) {
+        $inTexts = [];
+        $spell = static function (string $value) use (&$inTexts): void {
+            foreach ((new LivePlaces($value, LinkMark::Open))->spelledKeys() as [$key]) {
+                $inTexts[$key] = ($inTexts[$key] ?? 0) + 1;
+            }
+        };
+        foreach ($this->constructs->in((new ReadbackParse())->tree($source, true), value: $spell) as $construct) {
             if (!$this->isReferenceTarget($construct)) {
                 $byKey[$construct->key][] = $construct;
             }
@@ -228,7 +285,7 @@ final class LiveTree
         }
         $live = [];
         foreach ($byKey as $key => $same) {
-            foreach ($this->surplus((string)$key, $same) as $construct) {
+            foreach ($this->surplus((string)$key, $same, $inTexts) as $construct) {
                 if ($this->comesFromText($construct) && ($construct->isActive || !$this->isReported($construct, $source))) {
                     $live[] = $construct;
                 }
@@ -249,7 +306,7 @@ final class LiveTree
     }
 
     /**
-     * Whether an element is known: it stands in a reported text, or in the place of a node with its attributes.
+     * Whether an element is known: it stands in a reported value, or in the place of a node with its attributes.
      */
     private function isReported(LiveConstruct $construct, string $source): bool
     {
@@ -275,32 +332,43 @@ final class LiveTree
     }
 
     /**
-     * The value, or the key of a node, that `$path` reports as lost.
+     * The value or the key of a node that `$path` reports as lost. Only a text that lost the blanks at its ends has none
+     * of its escapes to keep.
      */
     private function lostText(Document $tree, string $path): string
     {
         $at = $tree;
+        $host = null;
         foreach (array_slice(explode('/', $path), 1) as $step) {
+            $host = $at;
             $at = is_array($at) ? $at[$step] ?? null : (is_object($at) ? $at->{$step} ?? null : null);
         }
         if ($at instanceof Node) {
             $at = (new NodeRead())->string($at, 'key');
         }
 
-        return is_string($at) && (!str_contains($path, '/') || preg_match('~/(?:value|\d+)$~', $path) === 1) ? $this->unescaped($at) : '';
+        $isNamed = !str_contains($path, '/') || preg_match('~/(?:value|\d+)$~', $path) === 1;
+        $keeps = $host instanceof Text && is_string($at) && (str_contains($at, "\n") || trim($at) === $at);
+
+        return is_string($at) && !$keeps && $isNamed ? $this->unescaped($at) : '';
     }
 
     /**
      * @param string $key
      * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $same
+     * @param array<string, int> $inTexts How often the texts of the source spell each key.
      *
      * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
      */
-    private function surplus(string $key, array $same): array
+    private function surplus(string $key, array $same, array $inTexts): array
     {
         $wanted = $this->allowed($key);
-        if ($wanted === 0 || count($same) <= $wanted) {
-            return $wanted === 0 ? $same : [];
+        if ($wanted === 0) {
+            return $same;
+        }
+        $spelled = $this->spelledOf($same, $inTexts);
+        if (count($same) <= $wanted || $spelled !== []) {
+            return $spelled;
         }
         // The same construct stands in the tree too: the one at another type of node is the new one, else the one before
         // other letters, else the last one.
@@ -315,6 +383,33 @@ final class LiveTree
     }
 
     /**
+     * The constructs of `$same` that a text of the tree spells, where the texts of the source spell fewer: the node of the
+     * tree that holds the same one can be lost. The letters before a construct tell which it is.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $same
+     * @param array<string, int> $inTexts
+     *
+     * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
+     */
+    private function spelledOf(array $same, array $inTexts): array
+    {
+        $first = $same[array_key_first($same) ?? 0] ?? null;
+        $spelling = $first?->spelledKey() ?? '';
+        $lacking = ($this->spelled[$spelling] ?? 0) - ($inTexts[$spelling] ?? 0);
+        if ($lacking <= 0) {
+            return [];
+        }
+        $unknown = array_filter($same, fn (LiveConstruct $construct): bool => !isset($this->nodeTrails[$construct->trailKey()]));
+        $spelled = array_filter(
+            $unknown,
+            fn (LiveConstruct $construct): bool => isset($this->textTrails[$construct->trail . ' ' . $spelling]),
+        );
+
+        // A lost raw node leaves its format in the text, so other letters lead to the next one.
+        return $spelled !== [] || $first?->part !== LivePart::Raw ? $spelled : array_slice($unknown, -$lacking);
+    }
+
+    /**
      * How many constructs of `$key` can stay. A fence in a math span gives a code block that stays; an escape gives none.
      */
     private function allowed(string $key): int
@@ -326,7 +421,8 @@ final class LiveTree
 
     /**
      * Whether a backslash can take `$construct` back. A code span with another value is mostly one that the writer joined,
-     * a div can stand at a fence of the writer, and a reference where a footnote lost its body.
+     * a div can stand at a fence of the writer, a term where the writer splits a list, and a reference where a footnote lost
+     * its body.
      */
     private function comesFromText(LiveConstruct $construct): bool
     {
@@ -335,9 +431,11 @@ final class LiveTree
         }
 
         return match ($construct->part) {
-            LivePart::Code => isset($this->quoted[$construct->key]),
+            // A span that ends where one of the tree ends is that one, or one that the writer joined.
+            LivePart::Code => isset($this->quoted[$construct->key]) && !isset($this->codeEnds[$construct->trail]),
             LivePart::Node => match ($construct->type) {
                 NodeType::Div => $this->isFenced,
+                NodeType::DefinitionTerm => $this->count($construct->key) === 0,
                 NodeType::FootnoteRef => $this->isNoted || !$this->hasFootnote,
                 default => true,
             },
