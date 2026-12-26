@@ -112,12 +112,22 @@ trait WriteStructuralRecovery
             : $this->writeHosted($tree, $layout, $options, $readsSupplied);
         $supplied = $written->diagnostics === [] || $this->parsedSource !== null ? null : (new WriterInput())->node($tree);
         if ($supplied instanceof Document) {
-            $written = (new IndependentLosses($this->nodeRead))->with(
-                $supplied,
-                $written,
-                fn (Document $other): WriteResult => $this->writeHosted($other, null, $options, $readsSupplied),
+            $independent = fn (Document $other, WriteResult $result): WriteResult => (new IndependentLosses($this->nodeRead))->with(
+                $other,
+                $result,
+                fn (Document $spelled): WriteResult => $this->writeHosted($spelled, null, $options, $readsSupplied),
                 fn (string $source): Document => $this->compare->positioned($source, $options),
             );
+            $written = (new CellEdgeBreaks($this->nodeRead))->with(
+                $supplied,
+                $layout,
+                $written,
+                fn (Document $other, ?Layout $moved): WriteResult => $independent(
+                    $other,
+                    $this->writeHosted($other, $moved, $options, $readsSupplied),
+                ),
+                fn (Document $other, string $source): bool => $this->readsBackAsTree($other, $source, $options),
+            ) ?? $independent($supplied, $written);
         }
         $bare = $this->inNoteForms($written->source, $options);
 
