@@ -475,28 +475,6 @@ trait InlineRules3
     }
 
     /**
-     * The first character written behind the node at `$at` past braced comments, `$next` at the end of the list.
-     *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
-     * @param int $at
-     * @param \MarkupCarve\Carve\Writer\Context $c
-     * @param int $next
-     *
-     * @return int
-     */
-    private function visibleNext(array $nodes, int $at, Context $c, int $next): int
-    {
-        $count = count($nodes);
-        for ($k = $at + 1; $k < $count; $k++) {
-            if (!$this->isBracedComment($nodes[$k])) {
-                return $this->first($nodes[$k], $c);
-            }
-        }
-
-        return $next;
-    }
-
-    /**
      * The first character written behind the node at `$at` past nodes written as nothing, `$next` at the end of the list.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes

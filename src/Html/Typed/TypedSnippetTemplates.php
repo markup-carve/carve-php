@@ -13,7 +13,7 @@ use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
-use MarkupCarve\Carve\Writer\LiveText;
+use MarkupCarve\Carve\Writer\StrayCode;
 use MarkupCarve\Carve\Writer\Writer;
 
 /**
@@ -82,7 +82,7 @@ final class TypedSnippetTemplates
         $this->run = [];
         $this->included = false;
         $document = new Document(array_map($this->plain(...), $run), astVersion: AstVersion::CURRENT);
-        $written = (new LiveText())->escaped($document, Writer::writeWithDiagnostics($document));
+        $written = (new StrayCode())->without($document, Writer::writeWithDiagnostics(...));
         foreach ($written->diagnostics as $entry) {
             // A field the template cannot carry degrades the authored definition as a construct in the render.
             $this->log->loss(

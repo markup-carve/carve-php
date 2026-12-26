@@ -57,8 +57,8 @@ use MarkupCarve\Carve\SourcePatch\SourcePatch;
 use MarkupCarve\Carve\SourcePatch\SourcePatcher;
 use MarkupCarve\Carve\SourcePatch\SourcePatchResult;
 use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
-use MarkupCarve\Carve\Writer\LiveText;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
+use MarkupCarve\Carve\Writer\StrayCode;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
 use function is_string;
@@ -354,9 +354,13 @@ final class Carve
      */
     public static function writeWithDiagnostics(Document $tree, ?TypedOptions $options = null, ?Layout $layout = null): WriteResult
     {
-        $written = Writer::writeWithDiagnostics($tree, self::sidecar($tree, $layout), (new OptionsConverter($options))->toFormatArray());
+        $layout = self::sidecar($tree, $layout);
+        $format = (new OptionsConverter($options))->toFormatArray();
 
-        return (new LiveText())->escaped($tree, $written);
+        return (new StrayCode())->without(
+            $tree,
+            static fn (Document $written): WriteResult => Writer::writeWithDiagnostics($written, $layout, $format),
+        );
     }
 
     /**
