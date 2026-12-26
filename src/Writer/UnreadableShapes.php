@@ -85,8 +85,9 @@ final readonly class UnreadableShapes
      */
     public function in(Document $document): bool
     {
+        $read = new NodeRead();
         $pending = [];
-        foreach ($document->children as $block) {
+        foreach ($read->childList($document) as $block) {
             $pending[] = [$block, false];
         }
         while ($pending !== []) {
@@ -98,7 +99,7 @@ final readonly class UnreadableShapes
             if (!isset(self::BLOCKS[$type]) && !$this->holdsInlines($type)) {
                 continue;
             }
-            $children = array_values($node->children ?? []);
+            $children = array_values($read->childList($node));
             $inLine = $inLine || $node instanceof Line;
             if ($this->holdsUnreadable($node, $children, $inLine)) {
                 return true;
