@@ -47,8 +47,10 @@ final class TypedCaptions
      */
     public function number(array $body, array $notes): void
     {
-        foreach ([...$body, ...$notes] as $block) {
-            $this->block($block, false, false);
+        foreach ([$body, ...array_column($notes, 'children')] as $blocks) {
+            foreach ($blocks as $block) {
+                $this->block($block, false, false);
+            }
         }
     }
 
@@ -59,7 +61,8 @@ final class TypedCaptions
      */
     private function block(TypedFrameBuilder|AstNode $item, bool $owned, bool $panel): void
     {
-        if ($item instanceof AstNode || $item->kind === Frame::SNIPPET_DEF) {
+        // A definition an include brings is numbered as a note, not where it stands (C2-H-150).
+        if ($item instanceof AstNode || $item->kind === Frame::SNIPPET_DEF || $item->kind === Frame::FOOTNOTE) {
             return;
         }
         $contents = $this->byOwner[spl_object_id($item)] ?? [];

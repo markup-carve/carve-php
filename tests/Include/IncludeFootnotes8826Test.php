@@ -4,8 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Include;
 
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Include\IncludeFailure;
+use MarkupCarve\Carve\Include\IncludeRequest;
+use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -47,8 +55,6 @@ final class IncludeFootnotes8826Test extends TestCase
         $html = self::render("L[^n]\n\n[^n]: {{ a }}\n", $files);
 
         self::assertStringContainsString("<li id=\"fn1\">\n" . $note . "\n</li>", $html);
-        // The mutable tree takes the engine renderer, which reads the same rule.
-        self::assertSame($html, self::render("L[^n]\n\n[^n]: {{ a }}\n", $files, ['headingShift' => 1, 'sourceLines' => false]));
     }
 
     public function testNotesOfNestedIncludesAreCountedOnce(): void
@@ -61,6 +67,45 @@ final class IncludeFootnotes8826Test extends TestCase
         self::assertStringContainsString('<p>B<a id="fnref3" href="#fn3"', $html);
         self::assertStringContainsString('<p>inner<a href="#fnref3" role="doc-backlink" aria-label="Back to reference">↩</a></p>', $html);
         self::assertStringNotContainsString('fnref3-2', $html);
+    }
+
+    /**
+     * C2-H-150, C2-H-023: a definition is read as a note where its number comes up, and not at all when unused.
+     */
+    public function testHeadingsAndCaptionsOfAnIncludedDefinitionAreReadWithItsNote(): void
+    {
+        $figure = "![i](u.png)\n%s^ Figure #: %s\n\n";
+        $files = [
+
+            'a' => "[^u]: ## H\n\n    " . sprintf($figure, '    ', 'u') . "[^l]: ## H\n\n    " . sprintf($figure, '    ', 'l')
+            . "A[^l]\n\n## H\n\n" . sprintf($figure, '', 'a'),
+        ];
+        foreach (["{{ a }}\n", "L[^n]\n\n[^n]: {{ a }}\n"] as $source) {
+            $html = self::render($source, $files);
+
+            self::assertStringContainsString('Figure 1: a', $html);
+            self::assertStringContainsString('Figure 2: l', $html);
+            self::assertSame(1, substr_count($html, 'id="H"'));
+            self::assertStringContainsString('<h2 id="H-2">', $html);
+            self::assertStringNotContainsString('H-3', $html);
+        }
+    }
+
+    /**
+     * C2-H-087: the tree numbers the notes as the HTML does.
+     */
+    public function testTheTreeNumbersNoNoteOfAnUnusedDefinition(): void
+    {
+        $files = ['a' => "[^u]: unused[^q]\n\n[^q]: Q\n\nA[^l]\n\n[^l]: LL\n"];
+        $tree = Carve::parse("L[^n] ^[z]\n\n[^n]: {{ a }}\n", self::options($files));
+        $numbers = [];
+        foreach ((new NodeWalker($tree))->walk() as $node) {
+            if ($node instanceof FootnoteRef) {
+                $numbers[$node->key] = $node->number;
+            }
+        }
+
+        self::assertSame(['n' => 1, 'q' => null, 'l' => 3], $numbers);
     }
 
     public function testIncludeReportListsRefusedDirectives(): void
@@ -106,15 +151,30 @@ final class IncludeFootnotes8826Test extends TestCase
     }
 
     /**
+     * The HTML without its indent, from the typed renderer and from the engine renderer, which read one rule.
+     *
      * @param string $source
      * @param array<string, string> $files
-     * @param array<string, mixed> $options
      */
-    private static function render(string $source, array $files, array $options = []): string
+    private static function render(string $source, array $files): string
     {
         $resolver = static fn (array $request): array => isset($files[$request['path']])
             ? ['text' => $files[$request['path']], 'id' => $request['path']] : ['error' => 'not-found'];
+        $html = Engine::render($source, ['includes' => ['resolver' => $resolver]]);
+        self::assertSame($html, Carve::render($source, self::options($files)));
 
-        return (string)preg_replace('/^ +/m', '', Engine::render($source, $options + ['includes' => ['resolver' => $resolver]]));
+        return (string)preg_replace('/^ +/m', '', $html);
+    }
+
+    /**
+     * @param array<string, string> $files
+     */
+    private static function options(array $files): Options
+    {
+        return new Options(includes: new Includes(
+            static fn (IncludeRequest $request): IncludeResponse => isset($files[$request->path])
+                ? new IncludeResponse($files[$request->path], $request->path)
+                : new IncludeResponse(failure: IncludeFailure::NotFound),
+        ));
     }
 }
