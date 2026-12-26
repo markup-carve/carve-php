@@ -58,15 +58,15 @@ final class UnopenedListLines8801Test extends TestCase
         );
     }
 
-    public function testBareMarkerBehindTheCommentEndsTheList(): void
+    public function testBreakThatOpensTheDescriptionBehindTheCommentKeepsTheListOpen(): void
     {
         $break = ['type' => 'soft_break'];
         $entry = $this->description('*z*');
         array_unshift($entry['children'][0]['children'], $break);
         $this->assertWritten(
             [['type' => 'definition_list', 'children' => [$this->commentedTerm(), $entry]]],
-            ":: a\n\n%% c\n:\n  \\*z*\n",
-            ['/0/0/2', '/0/0/3', '/0/1'],
+            ":: a\n\n%% c\n: \\*z*\n",
+            ['/0/0/2', '/0/0/3', '/0/1/0/0'],
         );
     }
 

@@ -10,7 +10,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-W-117: the first block that is written takes the place behind the marker of an item or a description (carve#8831).
+ * C2-W-117: the first block that is written takes the place behind the marker of an item or a description (carve#8831,
+ * carve#8838).
  */
 final class BlankLead8831Test extends TestCase
 {
@@ -140,6 +141,95 @@ final class BlankLead8831Test extends TestCase
     }
 
     /**
+     * @return iterable<string, array{string, string, list<string>}> Inline content, what is written of it, and what it reports.
+     */
+    public static function breaks(): iterable
+    {
+        $soft = '{"type":"soft_break"}';
+        $pair = '{"type":"strong","children":[]}';
+        $caps = static fn (string $content): string => self::block('small_caps', $content);
+        $a = self::text('a');
+        $newline = self::text('\n');
+
+        yield 'a soft break' => [$soft . ',' . $a, 'a', ['/0']];
+        yield 'two soft breaks' => [$soft . ',' . $soft . ',' . $a, 'a', ['/0', '/1']];
+        yield 'a line feed' => [self::text('\na'), 'a', ['/0/value']];
+        yield 'two line feeds' => [self::text(' \n\na'), 'a', ['/0/value']];
+        yield 'a text of a line feed' => [$newline . ',' . $a, 'a', ['/0/value']];
+        yield 'a soft break and a line feed' => [$soft . ',' . self::text('\na'), 'a', ['/0', '/1/value']];
+        yield 'a blank and a soft break' => [self::text(' ') . ',' . $soft . ',' . $a, 'a', ['/1']];
+        yield 'an empty pair and a soft break' => [$pair . ',' . $soft . ',' . $a, 'a', ['/0', '/1']];
+        yield 'a soft break and an empty pair' => [$soft . ',' . $pair . ',' . $a, 'a', ['/0', '/1']];
+        yield 'a soft break before a mark' => [$soft . ',' . self::block('strong', $a), '*a*', ['/0']];
+        yield 'a line feed before a text to escape' => [self::text('\n*b*'), '\*b*', ['/0/value']];
+        yield 'a soft break in small caps' => [$caps($soft . ',' . $a), 'a', ['/0']];
+        yield 'a soft break in small caps before a text' => [$caps($soft) . ',' . $a, 'a', ['/0']];
+        yield 'a line feed in small caps' => [$caps(self::text('\na')), 'a', ['/0', '/0/0/value']];
+        yield 'a line feed in an extension before a text' => [self::inline($newline) . ',' . $a, 'a', ['/0', '/0/fallback/0/value']];
+        yield 'a soft break in an extension' => [self::inline($soft . ',' . $a), 'a', ['/0', '/0/fallback/0']];
+        yield 'a soft break in an extension whose source gives way' => [
+            self::inline($soft . ',' . $a, ',"source":{"form":"inline","name":"kbd","body":"a]"}'), 'a', ['/0', '/0/fallback/0'],
+        ];
+    }
+
+    /**
+     * @param string $content
+     * @param string $written
+     * @param list<string> $lost
+     */
+    #[DataProvider('breaks')]
+    public function testTakesOutTheBreaksThatOpenTheFirstContent(string $content, string $written, array $lost): void
+    {
+        $at = static fn (string $path): array => array_map(static fn (string $below): string => $path . $below, $lost);
+        $body = self::block('paragraph', $content);
+        $this->assertWritten("- $written\n- z\n", $at('/0/0/0'), self::list([$body, self::Z]));
+        $ordered = '{"kind":"ordered","style":"1","delimiter":")","start":2}';
+        $this->assertWritten("2) $written\n3) z\n", $at('/0/0/0'), self::list([$body, self::Z], 'tight', $ordered));
+        $this->assertWritten(":: t\n: $written\n:: u\n: z\n", $at('/0/1/0'), self::block('definition_list', implode(',', [
+            self::term('t'), self::block('definition_description', $body),
+            self::term('u'), self::block('definition_description', self::Z),
+        ])));
+        $heading = '{"type":"heading","level":2,"children":[' . $content . ']}';
+        $this->assertWritten("- == $written\n- z\n", $at('/0/0/0'), self::list([$heading, self::Z]));
+        $this->assertWritten("- - $written\n- z\n", $at('/0/0/0/0/0'), self::list([self::list([$body]), self::Z]));
+        $blank = self::block('paragraph', '');
+        $this->assertWritten("- $written\n- z\n", ['/0/0/0', ...$at('/0/0/1')], self::list([$blank . ',' . $body, self::Z]));
+    }
+
+    public function testKeepsAnyOtherBreak(): void
+    {
+        $soft = '{"type":"soft_break"}';
+        $further = implode(',', [$soft, self::text('a'), $soft, self::text('b')]);
+        $this->assertWritten("- a\n  b\n", ['/0/0/0/0'], self::list([self::block('paragraph', $further)]));
+        $mark = self::block('strong', $soft . ',' . self::text('a'));
+        $this->assertWritten("- {*\n  a*}\n", [], self::list([self::block('paragraph', $mark)]));
+        $hard = '{"type":"hard_break"},' . self::text('a');
+        $this->assertWritten("- \\\n  a\n", [], self::list([self::block('paragraph', $hard)]));
+    }
+
+    public function testNamesTheFieldsOfATextThatIsLeftOut(): void
+    {
+        $content = '{"type":"text","value":"\n","attrs":{"id":"k"}},{"type":"soft_break"},' . self::text('a')
+            . ',{"type":"strong","children":[]}';
+        $this->assertWritten(
+            "- a\n  - %%\n",
+            ['/0/0/0/0/attrs', '/0/0/0/0/value', '/0/0/0/1', '/0/0/0/3', '/0/0/1/0'],
+            self::list([self::block('paragraph', $content) . ',' . self::list([''])]),
+        );
+    }
+
+    public function testCommentsABodyThatIsEmptyOnceASourceGivesWay(): void
+    {
+        $own = self::inline('', ',"source":{"form":"inline","name":"kbd","body":"a]"}');
+        $blank = self::block('paragraph', '');
+        $this->assertWritten(
+            "- %%\n- z\n",
+            ['/0/0', '/0/0/0', '/0/0/1/0'],
+            self::list([$blank . ',' . self::block('paragraph', $own), self::Z]),
+        );
+    }
+
+    /**
      * @param string $source
      * @param list<string> $lost The paths of the losses without `children`.
      * @param string $block
@@ -183,5 +273,18 @@ final class BlankLead8831Test extends TestCase
     private static function extension(string $fallback): string
     {
         return '{"type":"block_extension","name":"x.y","version":"1","children":[],"fallback":[' . $fallback . ']}';
+    }
+
+    /**
+     * @param string $value The text as it stands in JSON.
+     */
+    private static function text(string $value): string
+    {
+        return '{"type":"text","value":"' . $value . '"}';
+    }
+
+    private static function inline(string $fallback, string $source = ''): string
+    {
+        return '{"type":"inline_extension","name":"x.y","version":"1","children":[],"fallback":[' . $fallback . ']' . $source . '}';
     }
 }
