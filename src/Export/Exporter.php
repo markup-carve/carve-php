@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
+use MarkupCarve\Carve\Diagnostics\NodeIncludeChains;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
@@ -189,6 +190,7 @@ final class Exporter
         $diagnostics = [];
         if ($this->losses !== []) {
             $paths = Findings::paths($this->document);
+            $chains = null;
             foreach ($this->losses as [$code, $severity, $message, $node]) {
                 $node = $node === null ? null : (new Placement())->standIn($node);
                 $path = $node === null ? '' : ($paths[$node] ?? null);
@@ -200,6 +202,10 @@ final class Exporter
                 }
                 $severity = Severity::from($severity);
                 $range = (new OffsetRange())($start, $end);
+                $file = $node?->file;
+                if ($file !== null) {
+                    $chains ??= (new NodeIncludeChains())->of($this->document);
+                }
                 $diagnostics[] = new Diagnostic(
                     new RecordCode($code),
                     $severity,
@@ -207,7 +213,8 @@ final class Exporter
                     $message,
                     $path,
                     $range,
-                    $node?->file,
+                    $file,
+                    includedBy: $node === null || $file === null ? null : $chains[$node] ?? null,
                 );
             }
         }

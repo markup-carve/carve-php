@@ -6,13 +6,12 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
-use MarkupCarve\Carve\Diagnostics\IncludeSite;
+use MarkupCarve\Carve\Diagnostics\IncludeChains;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
 use MarkupCarve\Carve\Diagnostics\TypedNodePaths;
@@ -40,6 +39,7 @@ final class RefusedClaimReport
         $located = $this->ordered($this->located($refused, $claimed, $before), $claimed);
         $code = DiagnosticCode::ExtensionFallbackRendered;
         [$severity, $channel] = Tables::DIAGNOSTICS[$code->value];
+        $chains = new IncludeChains($claimed, $before);
         $out = [];
         foreach ($located as $place) {
             $pos = property_exists($place->claim->node, 'pos') ? $place->claim->node->pos : null;
@@ -52,7 +52,7 @@ final class RefusedClaimReport
                 $place->path,
                 $pos instanceof Position ? new ByteRange($pos->startOffset, $pos->endOffset) : null,
                 $file,
-                includedBy: $file === null ? null : $this->includeSites($place->root, $place->node),
+                includedBy: $chains->of($place->node, $file),
             ))->toPublic();
         }
 
@@ -123,33 +123,5 @@ final class RefusedClaimReport
     private function skips(Node $node, string $slot): bool
     {
         return $slot === 'fallback';
-    }
-
-    /**
-     * C2-T-020: the include sites from the top-level document inward.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $root
-     * @param \MarkupCarve\Carve\Ast\Node $target
-     *
-     * @return list<\MarkupCarve\Carve\Diagnostics\IncludeSite>|null
-     */
-    private function includeSites(Node $root, Node $target): ?array
-    {
-        $walker = new NodeWalker($root);
-        $stack = [[$root, []]];
-        while ($stack !== []) {
-            [$node, $sites] = array_pop($stack);
-            if ($node === $target) {
-                return $sites === [] ? null : $sites;
-            }
-            if ($node instanceof IncludeNode && $node->pos !== null) {
-                $sites = [...$sites, new IncludeSite($node->pos->file, new ByteRange($node->pos->startOffset, $node->pos->endOffset))];
-            }
-            foreach (array_reverse($walker->children($node)) as $child) {
-                $stack[] = [$child, $sites];
-            }
-        }
-
-        return null;
     }
 }
