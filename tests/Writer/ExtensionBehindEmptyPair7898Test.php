@@ -294,6 +294,11 @@ final class ExtensionBehindEmptyPair7898Test extends TestCase
             true,
         ];
 
+        $code = static fn (string $end): string => "{.hardbreaks}\n:::: box\na :foo[`x{$end}\ny`]\n::::\n";
+
+        yield 'backslash in the code of an inline' => [$code('\\'), $code('\\'), false, true];
+        yield 'new backslash in the code of an inline' => [$code(''), $code('\\'), false, false];
+        yield 'hardbreaks class of a paragraph' => ["{.hardbreaks}\na :foo[a\nb]\n", "{.hardbreaks}\na :foo[a\nb]\n", false, true];
         yield 'hard break in a plain div' => ["a\nb\n", "a\\\nb\n", false, false];
         yield 'hard break in a hard-break div' => ["a\nb\n", "a\\\nb\n", true, true];
     }

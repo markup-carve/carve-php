@@ -4,21 +4,27 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Directive;
 use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\LeafExtension;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\ExtensionSource;
 use MarkupCarve\Carve\Writer\NodeRead;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\RecordRead;
+use MarkupCarve\Carve\Writer\Writer;
 
 /**
  * C2-X-023: without its matcher, the source form of a block extension reads back as a core block. The comparison takes that
@@ -179,13 +185,13 @@ final readonly class BlockSources
                 && $this->holdsCaption($actual, $core)
                 && $this->sameHost($actual, $core, $core->readonly() instanceof Div ? $claimed->source->name : null);
         }
-        if ($claimed instanceof InlineExtension && $claimed->source !== null && $core->readonly() instanceof InlineExtension) {
-            return $this->isInlineCore($claimed->source, $core) && $this->sameHost($actual, $core);
+        $inline = $core->readonly();
+        if ($claimed instanceof InlineExtension && $claimed->source !== null && $inline instanceof InlineExtension) {
+            return $this->isInlineCore($claimed->source, $inline) && $this->sameHost($actual, $core);
         }
-        if (!$this->hard && in_array(RecordRead::HARD_BREAKS, (new NodeRead())->classes($core->readonly()), true)) {
+        if (!$this->hard && $this->isHardDiv($core)) {
             return (new self($this->w, true, $this->lowered))->sameNode($core, $actual, $apart);
         }
-        $inline = $core->readonly();
         if ($this->lowered && $inline instanceof InlineExtension && $claimed instanceof Span) {
             return $this->sameHost($core, $actual, 'ext-' . $inline->name) && $this->sameLists($core, $actual, ['pos' => true]);
         }
@@ -244,18 +250,23 @@ final readonly class BlockSources
         return TreeEquality::fingerprint(['attrs' => ['classes' => $classes] + $attrs] + $fields);
     }
 
-    private function isInlineCore(InlineExtensionSource $source, Node $core): bool
+    /**
+     * C2-X-026: whether `$core` spells as the recorded body, written as `TypedClaims` writes it. A reading of the body would
+     * miss the breaks and comments of its place.
+     */
+    private function isInlineCore(InlineExtensionSource $source, InlineExtension $core): bool
     {
-        $text = ":{$source->name}[{$source->body}]\n";
-        // A line comment would take the backslash that the record gives a hard break, so the breaks come from a div here too.
-        $blocks = $this->blocks($this->hard ? "::: \\\n" . preg_replace('/(?<!\\\\)\\\\\n/', "\n", $text) . ":::\n" : $text, false);
-        if ($this->hard && count($blocks) === 1) {
-            $blocks = $blocks[0]->children();
-        }
-        $inlines = count($blocks) === 1 ? $blocks[0]->children() : [];
+        $paragraph = new Paragraph([new InlineExtension($core->children, $source->name)]);
+        $tree = (new ReadonlyInput(positions: false))->tree(new Document([$paragraph], AstVersion::CURRENT));
+        $blocks = is_array($tree['children'] ?? null) ? $tree['children'] : [];
 
-        return count($inlines) === 1 && $inlines[0]->readonly() instanceof InlineExtension
-            && $this->print($inlines[0]) === $this->print($core);
+        return Writer::writeBlocks($blocks, ['linkKeys' => $this->w->linkKeys]) === ":{$source->name}[{$source->body}]\n";
+    }
+
+    public function isHardDiv(Node $node): bool
+    {
+        return $node->kind === NodeType::Div
+            && in_array(RecordRead::HARD_BREAKS, (new NodeRead())->classes($node->readonly()), true);
     }
 
     private function hasMatchers(): bool

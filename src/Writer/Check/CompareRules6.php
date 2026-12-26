@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Writer\Blocks;
-use MarkupCarve\Carve\Writer\NodeRead;
 
 /**
  * @phpstan-import-type OpenerStarts from \MarkupCarve\Carve\Writer\Check\Compare
@@ -520,7 +519,7 @@ trait CompareRules6
             $this->c->stopNode = $outerStop ?? $this->c->stopNode;
         } else {
             $hard = $this->c->hardDiv;
-            $this->c->hardDiv = $hard || in_array('hardbreaks', (new NodeRead())->classes($a->readonly()), true);
+            $this->c->hardDiv = $hard || $sources->isHardDiv($a);
             $this->compareChildren($e, $a, $absorbed);
             $this->c->hardDiv = $hard;
         }
