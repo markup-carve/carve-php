@@ -311,13 +311,18 @@ final class DjotHtmlRenderer extends HtmlRenderer
     }
 
     /**
-     * carve#7214: a `)` delimiter is part of the list kind (C2-B-037, C2-H-031); `(1)` has none in Carve.
+     * carve#7214: a `)` delimiter is part of the list kind (C2-B-037, C2-H-031); `(1)` has none in Carve, so it is
+     * written as `.` and reported (carve-js#6958).
      * carve#7472: a tight list carries its spacing, since its attributed paragraphs are written in `<p>`.
      */
     protected function renderList(ListBlock $node): string
     {
         if ($node->getListType() === ListBlock::TYPE_ORDERED && $node->getMarker() === ')') {
             $node->setAttribute('data-delim', ')');
+        }
+        if ($node->getListType() === ListBlock::TYPE_ORDERED && $node->getMarker() === '()') {
+            $style = $node->getStyle() ?? '1';
+            $this->reportLoss("Djot list delimiter ({$style}) has no counterpart in Carve", 'import-element-mapped');
         }
         if ($node->isTight()) {
             $node->setAttribute('data-carve-tight', '');
@@ -445,15 +450,13 @@ final class DjotHtmlRenderer extends HtmlRenderer
     }
 
     /**
-     * carve#7232: an unresolved Djot reference keeps its text but loses its element.
+     * carve#7232, carve-js#6958: a Djot construct that keeps its text but loses its element or its marker.
      */
-    private function reportLoss(string $message): void
+    private function reportLoss(string $message, string $code = 'structure-unspellable'): void
     {
         if ($this->sink !== null) {
             $this->sink->losses[] = new Diagnostic(
-                new RecordCode(
-                    'structure-unspellable',
-                ),
+                new RecordCode($code),
                 Severity::Warning,
                 Channel::RenderLoss,
                 $message,

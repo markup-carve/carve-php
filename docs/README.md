@@ -118,9 +118,10 @@ TOML), container directives (`:::note[Title]`) and GitHub alerts (`> [!NOTE]`) b
 frontmatter, admonitions and divs, and a Djot list keeps a start of `0`. Dollar math (`$x$` or a `$$` block) is
 literal by default for Markdown and GFM; pass `new PhpImport(ImportFormat::Gfm, math: true)` (or `ImportFormat::Markdown`) to import it as math.
 The command-line equivalent is `carve import --from gfm --math`. Generated Djot heading ids are left to the Carve
-renderer. Known losses of the 0.2 language: a loose list of one item is tight, an empty heading is
-dropped, Djot reference links become inline links, a code fence keeps only its language, and Djot smart punctuation
-keeps its glyph. A finding names its byte range in the input where the importer can locate it.
+renderer. Known losses of the 0.2 language: a loose list of one item is tight, an empty heading is dropped (Markdown
+and GFM report it as `import-structure-repaired`), a Djot list delimiter `(1)` becomes `.` (reported as
+`import-element-mapped`), Djot reference links become inline links, a code fence keeps only its language, and Djot
+smart punctuation keeps its glyph. A finding names its byte range in the input where the importer can locate it.
 
 `Carve::importDocument($bbcode, null, new PhpImport(ImportFormat::Bbcode))` imports BBCode (C2-T-076 to C2-T-079) with no extra
 package. Tags pair by name, case-insensitive; an unclosed tag or a stray closer stays literal text, and the content

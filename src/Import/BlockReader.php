@@ -351,7 +351,11 @@ final class BlockReader
     {
         return match ($node->name) {
             'p' => $this->withContent($this->paragraphElement($node), $node),
-            'h1', 'h2', 'h3', 'h4', 'h5', 'h6' => $this->withContent($this->heading($node, (int)$node->name[1]), $node),
+            'h1', 'h2', 'h3', 'h4', 'h5', 'h6' => $this->withContent(
+                $this->heading($node, (int)$node->name[1]),
+                $node,
+                $this->context->markdownEdges,
+            ),
             'hr' => [['type' => 'thematic_break'] + Attrs::of($node, $this->context)],
             'blockquote' => [['type' => 'block_quote', 'children' => $this->blocks($node)] + Attrs::of($node, $this->context)],
             'section' => $this->section($node, false),
@@ -362,19 +366,23 @@ final class BlockReader
 
     /**
      * C2-M-069: a paragraph, heading or term with no content is dropped; a drop that loses an attribute is reported.
+     * So is a Markdown or GFM heading (carve-js#6958): its author wrote a heading, where empty HTML tags carry nothing.
      *
      * @param array<string, mixed> $block
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param bool $authoredHeading Whether the block is a heading of Markdown or GFM input.
      *
      * @return array<array<string, mixed>>
      */
-    public function withContent(array $block, HtmlNode $node): array
+    public function withContent(array $block, HtmlNode $node, bool $authoredHeading = false): array
     {
         if ($block['children'] !== []) {
             return [$block];
         }
         if (isset($block['attrs']) || isset($block['lang']) || isset($block['dir'])) {
             $this->context->report($node, 'import-structure-repaired', 'Empty HTML ' . $node->name . ' with attributes dropped');
+        } elseif ($authoredHeading) {
+            $this->context->report($node, 'import-structure-repaired', 'Empty heading dropped');
         }
 
         return [];
