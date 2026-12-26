@@ -52,31 +52,62 @@ final readonly class StrayCode
         }
         $leaves = $this->leaves->in($tree);
         $this->addLostTexts($tree, $leaves, $first->diagnostics);
-        [$count, $strayed] = $this->straysOf($leaves, $first);
-        $texts = '';
-        foreach (array_intersect_key($leaves, $strayed) as $leaf) {
-            $texts .= $leaf->text();
-        }
-        if (!str_contains($texts, Atom::TICK)) {
+        $strayed = $this->straysOf($leaves, $first);
+        $second = $this->escaped($tree, $first, array_intersect_key($leaves, $strayed[1]), $write);
+        if ($second === null) {
             return $first;
         }
-        $marks = $this->unusedCharacters($first->source . $texts);
-        $copy = $this->leaves->with($tree, $strayed, fn (string $value): string => $this->marked($value, $marks));
-        $written = $live->escaped($copy, $write($copy));
-        $source = str_replace($marks, [Atom::ESCAPE . Atom::TICK, Atom::ESCAPE . Atom::ESCAPE], $written->source);
-        $second = new WriteResult($source, $written->diagnostics);
+        $left = $this->straysOf($leaves, $second);
+        if ($left[0] >= $strayed[0]) {
+            return $first;
+        }
+        // A leaf that keeps its stray spans keeps its spelling too.
+        $improved = array_filter(
+            $strayed[1],
+            static fn (?int $count, string $path): bool => $count === null || ($left[1][$path] ?? 0) < $count,
+            ARRAY_FILTER_USE_BOTH,
+        );
+        $third = count($improved) < count($strayed[1]) && !in_array(null, $left[1], true)
+            ? $this->escaped($tree, $first, array_intersect_key($leaves, $improved), $write) : null;
 
-        return $this->otherLosses($second) <= $this->otherLosses($first) && $this->straysOf($leaves, $second)[0] < $count
-            ? $second : $first;
+        return $third !== null && $this->straysOf($leaves, $third)[0] < $strayed[0] ? $third : $second;
     }
 
     /**
-     * How many spans `$written` reads as that the tree does not hold, and the paths of the leaves with one.
+     * The write of `$tree` with every backtick of the texts in `$chosen` escaped; null where they hold none, or where it
+     * loses more nodes than `$first`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $first
+     * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $chosen
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\Document): \MarkupCarve\Carve\Writer\WriteResult $write
+     */
+    private function escaped(Document $tree, WriteResult $first, array $chosen, Closure $write): ?WriteResult
+    {
+        $texts = '';
+        foreach ($chosen as $leaf) {
+            $texts .= $leaf->text();
+        }
+        if (!str_contains($texts, Atom::TICK)) {
+            return null;
+        }
+        $marks = $this->unusedCharacters($first->source . $texts);
+        $change = fn (string $value, bool $beforeTick): string => $this->marked($value, $marks, $beforeTick);
+        $copy = $this->leaves->with($tree, $chosen, $change);
+        $written = (new LiveText())->escaped($copy, $write($copy));
+        $second = new WriteResult(str_replace($marks, [Atom::TICK, Atom::ESCAPE], $written->source), $written->diagnostics);
+
+        return $this->otherLosses($second) <= $this->otherLosses($first) ? $second : null;
+    }
+
+    /**
+     * How many spans `$written` reads as that the tree does not hold, and the paths of the leaves with one. They come with
+     * their count where the leaves read are those of the tree.
      *
      * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      *
-     * @return array{int, array<string, true>}
+     * @return array{int, array<string, int|null>}
      */
     private function straysOf(array $leaves, WriteResult $written): array
     {
@@ -85,9 +116,8 @@ final readonly class StrayCode
         if (count($leaves) !== count($read)) {
             // A loss can split a leaf or join two; then the leaves with a loss stand for those with a stray span.
             foreach ($written->diagnostics as $entry) {
-                $path = $this->leafPath($leaves, (string)$entry->path);
-                if ($path !== null) {
-                    $strayed[$path] = true;
+                foreach ($this->leafPaths($leaves, (string)$entry->path) as $path) {
+                    $strayed[$path] = null;
                 }
             }
 
@@ -99,7 +129,7 @@ final readonly class StrayCode
             $found = $this->strays($leaf, $read[$at++], $written->source);
             $count += $found;
             if ($found > 0) {
-                $strayed[$path] = true;
+                $strayed[$path] = $found;
             }
         }
 
@@ -158,6 +188,24 @@ final readonly class StrayCode
 
         return !str_contains($held->kept, $written)
             && array_filter($held->lost, static fn (string $text): bool => str_contains($text, $written)) !== [];
+    }
+
+    /**
+     * The path of the leaf that holds the node or field at `$path`, or the paths of the leaves below it.
+     *
+     * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
+     * @param string $path
+     *
+     * @return array<string>
+     */
+    private function leafPaths(array $leaves, string $path): array
+    {
+        $leaf = $this->leafPath($leaves, $path);
+        if ($leaf !== null || $path === '') {
+            return $leaf === null ? [] : [$leaf];
+        }
+
+        return array_filter(array_keys($leaves), static fn (string $below): bool => str_starts_with($below, $path . '/'));
     }
 
     /**
@@ -245,23 +293,25 @@ final readonly class StrayCode
     }
 
     /**
-     * `$value` with the first of `$marks` for every backtick. A character that is no markup leaves the escapes of the
-     * other characters as they are without a span. The second mark stands for a backslash before a backtick, which is
+     * `$value` with both `$marks` for every backtick, the second for the backslash of its escape. Characters that are no
+     * markup leave the escapes of the other characters as they are without a span. A backslash before a backtick is
      * written as two.
      *
      * @param string $value
      * @param array{string, string} $marks
+     * @param bool $beforeTick Whether a backtick follows `$value`.
      */
-    private function marked(string $value, array $marks): string
+    private function marked(string $value, array $marks, bool $beforeTick): string
     {
+        $head = $beforeTick ? $value : rtrim($value, Atom::ESCAPE);
         // Possessive: a run before another character is read once.
-        $parts = (array)preg_split('/(\\\\++)(?:(?=`|$)|(*SKIP)(*F))/D', $value, -1, PREG_SPLIT_DELIM_CAPTURE);
+        $parts = (array)preg_split('/(\\\\++)(?:(?=`|$)|(*SKIP)(*F))/D', $head, -1, PREG_SPLIT_DELIM_CAPTURE);
         $marked = '';
         foreach ($parts as $at => $part) {
-            $marked .= $at % 2 === 1 ? str_repeat($marks[1], strlen((string)$part)) : $part;
+            $marked .= $at % 2 === 1 ? str_repeat($marks[1], 2 * strlen((string)$part)) : $part;
         }
 
-        return str_replace(Atom::TICK, $marks[0], $marked);
+        return str_replace(Atom::TICK, $marks[1] . $marks[0], $marked) . substr($value, strlen($head));
     }
 
     /**
