@@ -52,7 +52,7 @@ use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Html\Typed\TypedNotes;
-use Normalizer;
+use MarkupCarve\Carve\Resolve\GfmAnchors;
 
 /**
  * The GFM slugs of a readonly document's headings (Markdown::headingSlugs()) and the plain text they are made of
@@ -263,24 +263,17 @@ final class TypedMarkdownSlugs
     }
 
     /**
-     * The anchor of each heading by its object id. A repeat counts up until the anchor is free, as in 0.1.
+     * The anchor of each heading by its object id.
      *
      * @return array<int, string>
      */
     private function anchors(): array
     {
         $anchors = [];
-        $taken = [];
-        $counts = [];
+        $given = new GfmAnchors();
         foreach ($this->written as $headings) {
             foreach ($headings as $heading) {
-                $base = $this->slug($heading->children);
-                $anchor = $base;
-                while (isset($taken[$anchor])) {
-                    $counts[$base] = ($counts[$base] ?? 0) + 1;
-                    $anchor = $base . '-' . $counts[$base];
-                }
-                $taken[$anchor] = true;
+                $anchor = $given->next($this->slug($heading->children));
                 $anchors[spl_object_id($heading)] ??= $anchor;
             }
         }
@@ -293,11 +286,7 @@ final class TypedMarkdownSlugs
      */
     private function slug(array $children): string
     {
-        $text = $this->plain($children, true);
-        $normal = Normalizer::normalize($text, Normalizer::FORM_C);
-        $text = (string)preg_replace('/^[ \t\n]+|[ \t\n]+$/u', '', is_string($normal) && $normal !== '' ? $normal : $text);
-
-        return str_replace(' ', '-', (string)preg_replace('/[^\p{L}\p{M}\p{N}\p{Pc} -]/u', '', mb_strtolower($text, 'UTF-8')));
+        return (new GfmAnchors())->of((string)preg_replace('/^[ \t\n]+|[ \t\n]+$/u', '', $this->plain($children, true)));
     }
 
     /**
