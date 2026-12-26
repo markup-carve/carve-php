@@ -32,16 +32,14 @@ trait CommandOutput
 {
     /**
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @phpstan-param list<array<string, mixed>> $dependencies
      *
-     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     * @phpstan-return array{int, array<string, mixed>|null}
      *
      * @param array<string, mixed> $parsed
      * @param string $file
      * @param string $display
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<string, mixed> $dependencies
      * @param bool $hasParseEntries
      * @param \MarkupCarve\Carve\Export\ExportResult $export
      * @param resource $out
@@ -55,7 +53,6 @@ trait CommandOutput
         string $display,
         string $source,
         array $options,
-        array $dependencies,
         bool $hasParseEntries,
         ExportResult $export,
         $out,
@@ -82,22 +79,19 @@ trait CommandOutput
 
         return [
             $strictLoss || (($parsed['values']['strict'] ?? false) && ($hasParseEntries || $losses !== [])) ? 1 : 0, $record,
-            isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
         ];
     }
 
     /**
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @phpstan-param list<array<string, mixed>> $dependencies
      *
-     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     * @phpstan-return array{int, array<string, mixed>|null}
      *
      * @param array<string, mixed> $parsed
      * @param string $file
      * @param string $display
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<string, mixed> $dependencies
      * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
      * @param resource $out
      * @param resource $err
@@ -110,7 +104,6 @@ trait CommandOutput
         string $display,
         string $source,
         array $options,
-        array &$dependencies,
         Document|string $input,
         $out,
         $err,
@@ -159,7 +152,6 @@ trait CommandOutput
 
         return [
             $strictLoss || ($strict && $result->diagnostics !== []) ? 1 : 0, $record,
-            isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
         ];
     }
 

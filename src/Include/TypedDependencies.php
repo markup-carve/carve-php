@@ -41,6 +41,28 @@ final class TypedDependencies
         return $this->out;
     }
 
+    /**
+     * C2-T-022: the entry of one file in the include report.
+     *
+     * @return array{file: string, dependencies: list<array{path: string, from?: string, file?: string, read: bool}>}
+     */
+    public function report(Node $tree, string $display): array
+    {
+        $dependencies = [];
+        foreach ($this->of($tree, null) as $include) {
+            $entry = ['path' => $include->path];
+            if ($include->from !== null) {
+                $entry['from'] = $include->from;
+            }
+            if ($include->file !== null) {
+                $entry['file'] = $include->file;
+            }
+            $dependencies[] = $entry + ['read' => $include->read];
+        }
+
+        return ['file' => $display, 'dependencies' => $dependencies];
+    }
+
     private function visit(Node $node, ?string $from): void
     {
         if ($node instanceof IncludeNode) {
