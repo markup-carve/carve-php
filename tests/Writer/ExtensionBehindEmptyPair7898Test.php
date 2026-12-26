@@ -6,15 +6,23 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Writer\Check\BlockSources;
+use MarkupCarve\Carve\Writer\Check\Compare;
+use MarkupCarve\Carve\Writer\Check\Node;
+use MarkupCarve\Carve\Writer\Check\TreeSpell;
+use MarkupCarve\Carve\Writer\Check\WriterState;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -257,6 +265,57 @@ final class ExtensionBehindEmptyPair7898Test extends TestCase
             static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
             $written->diagnostics,
         ));
+    }
+
+    /**
+     * The recorded body, the body that is read, whether they stand in a hard-break div, and whether the read block is the
+     * core block of the recorded one.
+     *
+     * @return iterable<string, array{string, string, bool, bool}>
+     */
+    public static function readBodies(): iterable
+    {
+        $foo = static fn (string $above, string $below = ''): string => "{$above}```foo\nq\n```\n{$below}\n```foo\nr\n```\n";
+
+        yield 'same blocks' => [$foo("{#a .k}\n", "^ c\n"), $foo("{#a .k}\n", "^ c\n"), false, true];
+        yield 'other id' => [$foo("{#a}\n"), $foo("{#b}\n"), false, false];
+        yield 'other caption' => [$foo('', "^ c\n"), $foo('', "^ d\n"), false, false];
+        yield 'same inline' => ["a :foo[b]{.k}\n", "a :foo[b]{.k}\n", false, true];
+        yield 'other inline body' => ["a :foo[b]\n", "a :foo[c]\n", false, false];
+        yield 'other inline class' => ["a :foo[b]{.k}\n", "a :foo[b]{.l}\n", false, false];
+        yield 'hard break in a plain div' => ["a\nb\n", "a\\\nb\n", false, false];
+        yield 'hard break in a hard-break div' => ["a\nb\n", "a\\\nb\n", true, true];
+    }
+
+    /**
+     * The matchers stand behind the first line, so that the body on its own is claimed otherwise than below other text.
+     */
+    #[DataProvider('readBodies')]
+    public function testComparesWhatAMatcherClaimed(string $body, string $read, bool $hard, bool $same): void
+    {
+        $w = new WriterState(new TreeSpell());
+        $w->options = [
+
+            'extensions' => [
+                self::fences('other.claim', static fn (CodeBlock $fence): bool => $fence->value === "q\n" && $fence->pos?->startLine > 9),
+                new ExtensionDefinition(
+                    'other.inline',
+                    '1',
+                    [],
+                    matcher: new Matcher(InlineExtensionForm::Inline, 'foo'),
+                    transform: static function (Claim $claim): ?InlineExtension {
+                        $inline = $claim->typedNode();
+
+                        return $inline instanceof InlineExtension && $inline->pos?->startLine > 9
+                        ? new InlineExtension($inline->children, 'other.inline', '1', fallback: [])
+                        : null;
+                    },
+                ),
+            ],
+        ];
+        $extension = new BlockExtension([], 'x.y', [], '1', source: new BlockExtensionSource(BlockExtensionForm::Div, 'bar', $body));
+        $blocks = Compare::parseChunk($w, str_repeat("%% c\n", 9) . "\n::: bar\n{$read}:::\n")->children();
+        $this->assertSame($same, (new BlockSources($w, $hard))->readBack(Node::view($extension, null), $blocks[count($blocks) - 1]));
     }
 
     /**

@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Writer\Blocks;
+use MarkupCarve\Carve\Writer\NodeRead;
 
 /**
  * @phpstan-import-type OpenerStarts from \MarkupCarve\Carve\Writer\Check\Compare
@@ -461,7 +462,7 @@ trait CompareRules6
      */
     private function compareClaimedFence(Node $e, Node $a): bool
     {
-        $sources = new BlockSources($this->c->w);
+        $sources = new BlockSources($this->c->w, $this->c->hardDiv);
         $caption = $e->kind === NodeType::BlockExtension ? $sources->caption($e) : null;
         if ($caption === null || !$sources->sameBlock($e, $a)) {
             return false;
@@ -481,7 +482,8 @@ trait CompareRules6
      */
     public function compareBlock(Node $e, Node $a, bool $absorbed = false): bool
     {
-        if ($this->c->w->isLost($e) || $this->compareClaimedFence($e, $a) || (new BlockSources($this->c->w))->readBack($e, $a)) {
+        $sources = new BlockSources($this->c->w, $this->c->hardDiv);
+        if ($this->c->w->isLost($e) || $this->compareClaimedFence($e, $a) || $sources->readBack($e, $a)) {
             return true;
         }
         if ($e->type !== $a->type) {
@@ -517,7 +519,10 @@ trait CompareRules6
             }
             $this->c->stopNode = $outerStop ?? $this->c->stopNode;
         } else {
+            $hard = $this->c->hardDiv;
+            $this->c->hardDiv = $hard || in_array('hardbreaks', (new NodeRead())->classes($a->readonly()), true);
             $this->compareChildren($e, $a, $absorbed);
+            $this->c->hardDiv = $hard;
         }
         $this->compareSlots($e, $a);
         $this->c->spanMarks = $marks;

@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\LeafExtension;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
+use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\ExtensionSource;
 use MarkupCarve\Carve\Writer\NodeRead;
@@ -33,7 +34,11 @@ final readonly class BlockSources
      */
     private const HOST_FIELDS = ['pos' => true, 'attrs' => true, 'lang' => true, 'dir' => true, 'caption' => true];
 
-    public function __construct(private WriterState $w)
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param bool $hard Whether the blocks stand in a div with hard breaks, which holds for the divs in it too (C2-A-068).
+     */
+    public function __construct(private WriterState $w, private bool $hard = false)
     {
     }
 
@@ -61,7 +66,9 @@ final readonly class BlockSources
 
     private function isCoreOf(Node $view, BlockExtension $extension, BlockExtensionSource $source, Node $actual): bool
     {
-        $spellings = $this->spellings($source, (new NodeRead())->classes($extension));
+        $classes = (new NodeRead())->classes($extension);
+        $hard = $this->hard || in_array(RecordRead::HARD_BREAKS, $classes, true);
+        $spellings = $this->spellings($source, $classes);
         $known = $this->w->extensionCores[$view] ?? [];
         $print = $this->print($actual);
         foreach ($spellings as $at => $spelling) {
@@ -76,7 +83,7 @@ final readonly class BlockSources
         }
         foreach ($spellings as $spelling) {
             $core = $this->reading($spelling, $source->name, false);
-            if ($core !== null && $this->sameNode($core, $actual, self::HOST_FIELDS)) {
+            if ($core !== null && (new self($this->w, $hard))->sameNode($core, $actual, self::HOST_FIELDS)) {
                 return true;
             }
         }
@@ -118,17 +125,25 @@ final readonly class BlockSources
      */
     private function reading(string $spelling, string $name, bool $matchers): ?Node
     {
+        $blocks = $this->blocks($spelling, $matchers);
+
+        return count($blocks) === 1 && $this->isNamed($blocks[0], $name) ? $blocks[0] : null;
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    private function blocks(string $text, bool $matchers): array
+    {
         $registered = $this->w->options;
         if (!$matchers) {
             $this->w->options = ['extensions' => []] + $registered;
         }
         try {
-            $blocks = Compare::parseChunk($this->w, $spelling)->children();
+            return Compare::parseChunk($this->w, $text)->children();
         } finally {
             $this->w->options = $registered;
         }
-
-        return count($blocks) === 1 && $this->isNamed($blocks[0], $name) ? $blocks[0] : null;
     }
 
     /**
@@ -146,12 +161,14 @@ final readonly class BlockSources
         }
         $claimed = $actual->readonly();
         if ($claimed instanceof BlockExtension) {
-            return $claimed->source !== null && $this->isNamed($core, $claimed->source->name)
-                && $this->isCoreOf($actual, $claimed, $claimed->source, $core);
+            return $claimed->source !== null && $this->readBack($actual, $core)
+                && $this->sameHost($actual, $core, $core->readonly() instanceof Div ? $claimed->source->name : null);
         }
-        $inline = $core->readonly();
-        if ($claimed instanceof InlineExtension && $claimed->source !== null) {
-            return $inline instanceof InlineExtension && $inline->name === $claimed->source->name;
+        if ($claimed instanceof InlineExtension && $core->readonly() instanceof InlineExtension) {
+            return $claimed->source !== null && $this->isInlineCore($claimed->source, $core) && $this->sameHost($actual, $core);
+        }
+        if (!$this->hard && in_array(RecordRead::HARD_BREAKS, (new NodeRead())->classes($core->readonly()), true)) {
+            return (new self($this->w, true))->sameNode($core, $actual, $apart);
         }
         $fields = array_diff_key($core->fieldMap(), $apart);
         $slots = array_diff_key($core->slotLists(), $apart);
@@ -176,13 +193,46 @@ final readonly class BlockSources
         return true;
     }
 
+    /**
+     * Whether a claimed node has the attributes, the language and the direction of its core node. The core div has the name of
+     * the extension as its first class.
+     */
+    private function sameHost(Node $claimed, Node $core, ?string $name = null): bool
+    {
+        $classes = (new NodeRead())->classes($claimed->readonly());
+
+        return $this->host($claimed, $name === null ? $classes : [$name, ...$classes])
+            === $this->host($core, (new NodeRead())->classes($core->readonly()));
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Node $node
+     * @param array<string> $classes
+     */
+    private function host(Node $node, array $classes): string
+    {
+        $fields = array_intersect_key($node->toArray(), ['attrs' => true, 'lang' => true, 'dir' => true]);
+        $attrs = is_array($fields['attrs'] ?? null) ? $fields['attrs'] : [];
+
+        return TreeEquality::fingerprint(['attrs' => ['classes' => $classes] + $attrs] + $fields);
+    }
+
+    private function isInlineCore(InlineExtensionSource $source, Node $core): bool
+    {
+        $blocks = $this->blocks(":{$source->name}[{$source->body}]\n", false);
+        $inlines = count($blocks) === 1 ? $blocks[0]->children() : [];
+
+        return count($inlines) === 1 && $inlines[0]->readonly() instanceof InlineExtension
+            && $this->print($inlines[0]) === $this->print($core);
+    }
+
     private function hasMatchers(): bool
     {
         return ($this->w->options['extensions'] ?? []) !== [];
     }
 
     /**
-     * The source form, and for a div also the one with hard breaks, which it takes from a div around it (C2-A-068).
+     * The source form, and for a div in a div with hard breaks also the one with these breaks.
      *
      * @param \MarkupCarve\Carve\Ast\Value\BlockExtensionSource $source
      * @param array<string> $classes
@@ -197,6 +247,9 @@ final readonly class BlockSources
         }
         $form = $source->form->value;
         $own = (new RecordRead($form, $classes, $spelling))->source;
+        if (!$this->hard) {
+            return [$own];
+        }
         $inherited = (new RecordRead($form, [RecordRead::HARD_BREAKS], $spelling))->source;
 
         return $own === $inherited ? [$own] : [$own, $inherited];
