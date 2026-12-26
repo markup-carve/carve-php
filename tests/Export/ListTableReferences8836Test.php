@@ -29,9 +29,15 @@ use PHPUnit\Framework\TestCase;
  */
 final class ListTableReferences8836Test extends TestCase
 {
-    private const string TAIL = "\n[ref]: https://example.com\n\n= H\n";
+    /**
+     * @var string
+     */
+    private const TAIL = "\n[ref]: https://example.com\n\n= H\n";
 
-    private const string HEAD = "|  |  |\n| --- | --- |\n";
+    /**
+     * @var string
+     */
+    private const HEAD = "|  |  |\n| --- | --- |\n";
 
     /**
      * @return array<string, array{string, string, string}>
