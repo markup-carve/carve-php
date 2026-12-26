@@ -147,7 +147,7 @@ final class ExtensionBehindEmptyPair7898Test extends TestCase
         );
     }
 
-    public function testReadsTheSourceWithoutTheMatchersOfOtherExtensions(): void
+    public function testReadsTheSourceBesideTheMatchersOfOtherExtensions(): void
     {
         $claims = new ExtensionDefinition(
             'other.claim',
@@ -162,9 +162,13 @@ final class ExtensionBehindEmptyPair7898Test extends TestCase
         );
         $front = '{"type":"paragraph","children":[{"type":"small_caps","children":[]}]}';
         $fence = self::extension('{"form":"fence","name":"foo","body":"q\n"}', ',"lang":"fr"');
-        $written = Carve::writeWithDiagnostics(self::tree(self::text('a'), $front, $fence), new Options(extensions: [$claims]));
-        $this->assertSame("a\n\n\n\n{:fr}\n```foo\nq\n```\n", $written->source);
-        $this->assertCount(1, $written->diagnostics);
+        $div = self::extension('{"form":"div","name":"bar","body":"```foo\nq\n```\n"}');
+        foreach (["{:fr}\n```foo\nq\n```\n" => $fence, "::: bar\n```foo\nq\n```\n:::\n" => $div] as $text => $extension) {
+            $tree = self::tree(self::text('a'), $front, $extension);
+            $written = Carve::writeWithDiagnostics($tree, new Options(extensions: [$claims]));
+            $this->assertSame("a\n\n\n\n" . $text, $written->source);
+            $this->assertCount(1, $written->diagnostics);
+        }
     }
 
     private static function text(string $value): string

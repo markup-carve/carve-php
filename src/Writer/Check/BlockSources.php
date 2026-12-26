@@ -63,16 +63,31 @@ final class BlockSources
     private static function core(WriterState $w, array $source, array $classes): string
     {
         $spelling = self::spelling($source, $classes);
-        $blocks = $spelling === null ? [] : self::parsed($w, $spelling)->children();
-        $core = count($blocks) === 1 ? $blocks[0]->toArray() : [];
+        if ($spelling === null) {
+            return '';
+        }
+        $core = self::soleBlock(Compare::parseChunk($w, $spelling));
+        if (($core['type'] ?? null) === NodeType::BlockExtension) {
+            $core = self::soleBlock(self::unclaimed($w, $spelling));
+        }
 
         return self::isNamed($core, $source['name'] ?? null) ? self::print($core) : '';
     }
 
     /**
-     * `Compare::parseChunk()` without the registered matchers, which may claim the source of an extension that is not theirs.
+     * @return array<mixed>
      */
-    private static function parsed(WriterState $w, string $spelling): Node
+    private static function soleBlock(Node $document): array
+    {
+        $blocks = $document->children();
+
+        return count($blocks) === 1 ? $blocks[0]->toArray() : [];
+    }
+
+    /**
+     * `Compare::parseChunk()` without the registered matchers: one claims the bare source, but may decline it with its attributes.
+     */
+    private static function unclaimed(WriterState $w, string $spelling): Node
     {
         $options = $w->options;
         unset($w->options['extensions']);
