@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CaptionNumber;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
@@ -20,6 +21,7 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Export\MarkdownAutolinks;
 use MarkupCarve\Carve\Html\Typed\TypedChildren;
@@ -37,9 +39,9 @@ final class TypedMarkdownScan
     use TypedChildren;
 
     /**
-     * The first footnote definition of each key among the document's blocks and its expanded includes.
+     * The first footnote definition of each key among the document's blocks.
      *
-     * @var array<\MarkupCarve\Carve\Ast\Node\Footnote>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\Footnote>
      */
     public array $definitions = [];
 
@@ -59,6 +61,23 @@ final class TypedMarkdownScan
     public bool $snippetUses = false;
 
     /**
+     * Whether the document holds an expanded include.
+     */
+    public bool $includes = false;
+
+    /**
+     * Whether the document holds a numbered caption.
+     */
+    public bool $numbered = false;
+
+    /**
+     * The block extensions with named slots, such as the rows of a list table.
+     *
+     * @var array<\MarkupCarve\Carve\Ast\Node\BlockExtension>
+     */
+    public array $slotted = [];
+
+    /**
      * Whether the walk ends at the first snippet use, which the caller expands first.
      */
     public bool $stopAtSnippetUse = true;
@@ -72,11 +91,12 @@ final class TypedMarkdownScan
         foreach ($doc->children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
                 $this->leaves->linkDefs[$child->key] ??= $child;
+            } elseif ($child instanceof Footnote) {
+                $this->definitions[$child->key] ??= $child;
             } elseif ($child instanceof AbbreviationDef) {
                 $this->leaves->abbreviationDefs[$child->key] ??= $child;
             }
         }
-        $this->collectDefinitions($doc->children, []);
         $walker = new NodeWalker($doc);
         /** @var array<array{0: object, 1: bool}> $pending */
         $pending = [];
@@ -109,7 +129,7 @@ final class TypedMarkdownScan
         try {
             return $this->childrenOf($node)[1];
         } catch (UnsupportedNode $unknown) {
-            return $this->extensionKids($node) ?? ($node instanceof Node ? $walker->children($node) : throw $unknown);
+            return $this->extensionKids($node, $walker) ?? ($node instanceof Node ? $walker->children($node) : throw $unknown);
         }
     }
 
@@ -119,7 +139,7 @@ final class TypedMarkdownScan
      *
      * @return array<object>|null
      */
-    private function extensionKids(object $node): ?array
+    private function extensionKids(object $node, NodeWalker $walker): ?array
     {
         if ($node instanceof SnippetUse || $node instanceof SnippetDefinition) {
             // A definition writes nothing; its uses are expanded before the export reads the document.
@@ -136,6 +156,10 @@ final class TypedMarkdownScan
             return null;
         }
         $this->run->nodes->extensions = true;
+        if ($node instanceof BlockExtension && $node->slots !== null) {
+            $this->slotted[] = $node;
+            $this->includes = $this->includes || $this->holdsInclude($node, $walker);
+        }
         // Markdown::mayAutolink(): an inline extension's fallback is no child of the walk.
         $this->run->autolinkCandidates = $this->run->autolinkCandidates || $node instanceof InlineExtension;
 
@@ -161,32 +185,14 @@ final class TypedMarkdownScan
             if ($node->key !== null) {
                 $this->leaves->referenced[$node->key] = true;
             }
+        } elseif ($node instanceof CaptionNumber) {
+            $this->numbered = true;
+        } elseif ($node instanceof IncludeNode) {
+            $this->includes = $this->includes || $node->children !== null;
         } elseif (!$this->run->autolinkCandidates && $node instanceof InlineContent) {
             $value = $this->run->nodes->candidateText($node);
             $this->run->autolinkCandidates = $value !== null && MarkdownAutolinks::isCandidate($value);
         }
-    }
-
-    /**
-     * Exporter::footnoteDefinitions().
-     *
-     * @param array<object> $children
-     * @param array<string, true> $keys
-     *
-     * @return array<string, true>
-     */
-    private function collectDefinitions(array $children, array $keys): array
-    {
-        foreach ($children as $child) {
-            if ($child instanceof IncludeNode) {
-                $keys = $this->collectDefinitions($child->children ?? [], $keys);
-            } elseif ($child instanceof Footnote && !isset($keys[$child->key])) {
-                $keys[$child->key] = true;
-                $this->definitions[] = $child;
-            }
-        }
-
-        return $keys;
     }
 
     /**
@@ -243,5 +249,24 @@ final class TypedMarkdownScan
     {
         return $node instanceof BlockExtension && $listTables->rows($node) !== null
             ? $listTables->slots($node) : $this->kids($node, $walker);
+    }
+
+    /**
+     * Whether the named slots of an extension, such as the rows of a list table, hold an expanded include.
+     */
+    private function holdsInclude(BlockExtension $node, NodeWalker $walker): bool
+    {
+        $pending = array_merge(...array_values($node->slots->items ?? []));
+        while ($pending !== []) {
+            $child = array_pop($pending);
+            if ($child instanceof IncludeNode && $child->children !== null) {
+                return true;
+            }
+            if (!$child instanceof Text) {
+                array_push($pending, ...$walker->children($child));
+            }
+        }
+
+        return false;
     }
 }

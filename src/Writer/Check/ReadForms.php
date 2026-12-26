@@ -158,9 +158,6 @@ final class ReadForms
      */
     public function read(WriterState $w, array $blocks): array
     {
-        if ($w->lost === []) {
-            return $blocks;
-        }
         $read = [];
         foreach ($blocks as $node) {
             $marker = $node->kind === NodeType::Heading || $node->kind === NodeType::DefinitionTerm;
@@ -168,7 +165,8 @@ final class ReadForms
                 continue;
             }
             $form = $node->kind === NodeType::DefinitionList ? $this->kept($w, $node)->blocks : null;
-            array_push($read, ...($form ?? [$node]));
+            // Before a loss is recorded only a list that stays one list takes its form: the text behind it can still be a block.
+            array_push($read, ...($form === null || ($w->lost === [] && count($form) > 1) ? [$node] : $form));
         }
 
         return $read;
