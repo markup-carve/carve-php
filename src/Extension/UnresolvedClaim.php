@@ -91,6 +91,14 @@ final class UnresolvedClaim
     }
 
     /**
+     * Whether a node is one of the claimed node or of its view.
+     */
+    public function holds(Node $node): bool
+    {
+        return isset($this->known[$node]);
+    }
+
+    /**
      * The resolved node of a node in the view.
      */
     public function original(Node $node): Node

@@ -110,8 +110,9 @@ final readonly class ChildListRewriter
      * @param list<\MarkupCarve\Carve\Ast\ChildSlot> $skip Slots the rewriter neither edits nor enters.
      * @param array<string, list<string>> $slotOrder Declared slot names per extension name; the walk visits slots in
      *   this order, then any undeclared ones in stored order.
-     * @param (\Closure(\MarkupCarve\Carve\Ast\Node): bool)|null $enter Whether the rewriter enters a node the edit
-     *   returned; a node it does not enter keeps its lists as they are.
+     * @param (\Closure(\MarkupCarve\Carve\Ast\Node): (bool|\MarkupCarve\Carve\Ast\Node))|null $enter Whether the
+     *   rewriter enters a node the edit returned; a node it does not enter keeps its lists as they are. A returned node
+     *   stands in for it, and the rewriter does not enter that one.
      */
     public function __construct(
         private Closure $edit,
@@ -204,7 +205,12 @@ final readonly class ChildListRewriter
 
     private function descend(Node $node): Node
     {
-        return $this->enter === null || ($this->enter)($node) ? $this->rewrite($node) : $node;
+        $enter = $this->enter === null ? true : ($this->enter)($node);
+        if ($enter instanceof Node) {
+            return $enter;
+        }
+
+        return $enter ? $this->rewrite($node) : $node;
     }
 
     private function slots(?NodeSlots $slots, ChildSlot $slot, string $extension): ?NodeSlots
