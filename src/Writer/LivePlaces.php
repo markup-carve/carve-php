@@ -247,21 +247,21 @@ final class LivePlaces
     /**
      * The attributes, raw formats and targets that the source can read as, in the order of the source.
      *
-     * @return array<array{int, int, array<array<string>>}> The start, the end and the keys of each construct of each.
+     * @return array<array{int, int, array<string>}> The start, the end and the keys of each.
      */
     public function spelledKeys(): array
     {
         $found = [];
         foreach ($this->attributeBlocks(0, strlen($this->source)) as [$at, $end, $keys]) {
-            $found[$at][] = [$at, $end, array_chunk($keys, 1)];
+            $found[$at][] = [$at, $end, $keys];
         }
         preg_match_all('/[`{]=([^}\s]+)/', $this->source, $formats, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         foreach ($formats as [[$text, $at], [$format]]) {
-            $found[$at][] = [$at, $at + strlen($text), [['raw ' . $format]]];
+            $found[$at][] = [$at, $at + strlen($text), ['raw ' . $format]];
         }
         preg_match_all('/(?:\]\(|<)([^)>\s]*)/', $this->source, $targets, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         foreach ($targets as [[$text, $at], [$target]]) {
-            $found[$at][] = [$at, $at + strlen($text), [['target ' . $target, 'image ' . $target]]];
+            $found[$at][] = [$at, $at + strlen($text), ['target ' . $target, 'image ' . $target]];
         }
         ksort($found);
 

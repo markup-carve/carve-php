@@ -31,7 +31,7 @@ final class LiveOrderPair
     public function isAtText(LiveConstruct $construct): bool
     {
         $key = $construct->spelledKey();
-        $this->known[$key] ??= $this->tree->isSpelled($key) ? $this->compare($key, $construct->part === LivePart::Raw) : [];
+        $this->known[$key] ??= $this->tree->isSpelled($key) ? $this->compare($key, $construct->part) : [];
 
         return isset($this->known[$key][$construct->id()]);
     }
@@ -39,13 +39,13 @@ final class LiveOrderPair
     /**
      * @return array<string, true> The ids of the constructs of `$key` that stand in the place of a text.
      */
-    private function compare(string $key, bool $isRaw): array
+    private function compare(string $key, LivePart $part): array
     {
         $this->shared ??= new LiveSharedLetters($this->tree->letters(), $this->source->letters());
         $wanted = $this->shared->placesOfLeft($this->tree->of($key));
         $ids = [];
         foreach ($this->shared->placesOfRight($this->source->of($key)) as $place => $marks) {
-            $ids += $this->atTexts($wanted[$place] ?? [], $marks, $isRaw);
+            $ids += $this->atTexts($wanted[$place] ?? [], $marks, $part);
         }
 
         return $ids;
@@ -56,17 +56,17 @@ final class LiveOrderPair
      *
      * @param array<\MarkupCarve\Carve\Writer\LiveMark> $wanted
      * @param array<\MarkupCarve\Carve\Writer\LiveMark> $found
-     * @param bool $isRaw
+     * @param \MarkupCarve\Carve\Writer\LivePart $part
      *
      * @return array<string, true>
      */
-    private function atTexts(array $wanted, array $found, bool $isRaw): array
+    private function atTexts(array $wanted, array $found, LivePart $part): array
     {
-        if (!$isRaw && $this->textCount($found) >= $this->textCount($wanted)) {
+        if ($part !== LivePart::Raw && $this->textCount($found) >= $this->textCount($wanted)) {
             return [];
         }
         $extra = count($found) - count($wanted);
-        $texts = $this->withoutNodes($wanted, -$extra);
+        $texts = $this->withoutLost($wanted, $found, $part);
         $ids = [];
         foreach (array_reverse($this->withoutNodes(array_reverse($found), $extra)) as $at => $mark) {
             if ($mark->owner !== null && isset($texts[$at]) && $texts[$at]->owner === null) {
@@ -75,6 +75,45 @@ final class LiveOrderPair
         }
 
         return $ids;
+    }
+
+    /**
+     * `$wanted` without the marks that `$found` lacks.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\LiveMark> $wanted
+     * @param array<\MarkupCarve\Carve\Writer\LiveMark> $found
+     * @param \MarkupCarve\Carve\Writer\LivePart $part
+     *
+     * @return array<\MarkupCarve\Carve\Writer\LiveMark>
+     */
+    private function withoutLost(array $wanted, array $found, LivePart $part): array
+    {
+        $surplus = count($wanted) - count($found);
+        $types = [];
+        foreach ($found as $mark) {
+            $types[$mark->owner?->type->value ?? ''] = true;
+        }
+        $hosted = [];
+        foreach ($wanted as $mark) {
+            if ($surplus > 0 && $mark->owner !== null && !isset($types[$mark->owner->type->value])) {
+                $surplus--;
+            } else {
+                $hosted[] = $mark;
+            }
+        }
+        $apart = [];
+        foreach ($hosted as $index => $mark) {
+            $before = $hosted[$index - 1] ?? null;
+            // The parse joins an attribute with the same one behind it.
+            $isJoined = $part === LivePart::Attribute && $mark->owner === null && $before?->owner !== null && $before->at === $mark->at;
+            if ($surplus > 0 && $isJoined) {
+                $surplus--;
+            } else {
+                $apart[] = $mark;
+            }
+        }
+
+        return $this->withoutNodes($apart, $surplus);
     }
 
     /**

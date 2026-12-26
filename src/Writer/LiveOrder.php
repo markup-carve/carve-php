@@ -5,26 +5,21 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 /**
- * The letters of a tree with a sign for each construct, and the marks of the constructs by their keys.
+ * The letters of a tree, and between them the attributes, raw formats and targets of nodes and those that texts only spell.
  *
  * @internal
  */
 final class LiveOrder
 {
     /**
-     * The first and the number of the characters that stand for constructs.
+     * How many letters behind a slot tell it from another one.
      *
      * @var int
      */
-    private const FIRST_SIGN = 0xE000;
+    private const REST = 16;
 
     /**
-     * @var int
-     */
-    private const SIGNS = 0x1900;
-
-    /**
-     * In UTF-32, so that each letter and each sign takes four bytes.
+     * In UTF-32, so that each letter takes four bytes.
      */
     private string $letters = '';
 
@@ -33,53 +28,24 @@ final class LiveOrder
      */
     private array $marks = [];
 
+    private int $markCount = 0;
+
     /**
      * @var array<\MarkupCarve\Carve\Writer\LiveSlot> The slots beside the children of a node.
      */
     private array $slots = [];
 
     /**
-     * @var array<int, array<array{array<string>, \MarkupCarve\Carve\Writer\LiveConstruct|null}>> The keys and the owner of
-     *     each construct since the last letter, by the signs.
+     * Marks a construct of the node of `$owner`, or of a text.
      */
-    private array $waiting = [];
-
-    /**
-     * Adds a construct with one sign for its `$keys`.
-     *
-     * @param array<string> $keys
-     * @param \MarkupCarve\Carve\Writer\LiveConstruct|null $owner
-     */
-    public function mark(array $keys, ?LiveConstruct $owner = null): void
+    public function mark(string $key, ?LiveConstruct $owner = null): void
     {
-        // A target and the source of an image have one sign.
-        $name = (string)preg_replace('/^(?:target|image) /', '', $keys[0] ?? '');
-        $this->waiting[self::FIRST_SIGN + crc32($name) % self::SIGNS][] = [$keys, $owner];
+        $this->marks[$key][] = new LiveMark($this->count(), $this->markCount++, $owner);
     }
 
     public function add(string $letters): void
     {
-        if ($letters !== '') {
-            $this->settle();
-            $this->letters .= mb_convert_encoding($letters, 'UTF-32BE', 'UTF-8');
-        }
-    }
-
-    /**
-     * Writes the signs since the last letter in one order: the parse joins the attributes of a node and those behind it.
-     */
-    public function settle(): void
-    {
-        ksort($this->waiting);
-        foreach ($this->waiting as $sign => $constructs) {
-            foreach ($constructs as [$keys, $owner]) {
-                foreach ($keys as $key) {
-                    $this->marks[$key][] = new LiveMark($this->count(), $owner);
-                }
-                $this->letters .= pack('N', $sign);
-            }
-        }
-        $this->waiting = [];
+        $this->letters .= mb_convert_encoding($letters, 'UTF-32BE', 'UTF-8');
     }
 
     public function addSlot(): LiveSlot
@@ -89,14 +55,12 @@ final class LiveOrder
 
     public function enterSlot(LiveSlot $slot): void
     {
-        $this->settle();
-        $slot->enter($this->count());
+        $slot->enter($this->count(), $this->markCount);
     }
 
     public function leaveSlot(LiveSlot $slot): void
     {
-        $this->settle();
-        $slot->leave($this->count());
+        $slot->leave($this->count(), $this->markCount);
     }
 
     public function letters(): string
@@ -109,14 +73,9 @@ final class LiveOrder
         return intdiv(strlen($this->letters), 4);
     }
 
-    /**
-     * The text from `$start` up to `$end`, without the signs.
-     */
     public function textOf(int $start, int $end): string
     {
-        $part = mb_convert_encoding(substr($this->letters, 4 * $start, 4 * max(0, $end - $start)), 'UTF-8', 'UTF-32BE');
-
-        return (string)preg_replace('/[\x{E000}-\x{F8FF}]+/u', '', (string)$part);
+        return (string)mb_convert_encoding(substr($this->letters, 4 * $start, 4 * max(0, $end - $start)), 'UTF-8', 'UTF-32BE');
     }
 
     /**
@@ -148,64 +107,63 @@ final class LiveOrder
             return $this;
         }
         $order = new self();
+        $lostMarks = [];
+        $places = [];
         $from = 0;
-        foreach ($lost as [$start, $end]) {
-            $order->letters .= substr($this->letters, 4 * $from, 4 * ($start - $from));
-            $from = $end;
+        foreach ($lost as $slot) {
+            for ($index = $slot->first(); $index < $slot->last(); $index++) {
+                $lostMarks[$index] = true;
+            }
+            for ($at = $from; $at <= $slot->start(); $at++) {
+                $places[$at] = $order->count() + $at - $from;
+            }
+            $order->letters .= substr($this->letters, 4 * $from, 4 * max(0, $slot->start() - $from));
+            $from = max($from, $slot->end());
+        }
+        for ($at = $from; $at <= $this->count(); $at++) {
+            $places[$at] = $order->count() + $at - $from;
         }
         $order->letters .= substr($this->letters, 4 * $from);
         foreach ($this->marks as $key => $marks) {
-            $order->marks[$key] = $this->marksWithout($marks, $lost);
+            foreach ($marks as $mark) {
+                if (!isset($lostMarks[$mark->index])) {
+                    $order->marks[$key][] = $mark->moved($places[$mark->at] ?? 0);
+                }
+            }
         }
 
         return $order;
     }
 
     /**
-     * @return array<array{int, int}> The start and the end of each slot that `$source` lacks, in order and apart.
+     * @return array<\MarkupCarve\Carve\Writer\LiveSlot> The slots that `$source` lacks, in order.
      */
     private function lostIn(self $source): array
     {
-        $kept = [];
-        foreach ($this->slots === [] ? [] : $source->slots as $slot) {
-            $kept[$source->textOf($slot->start(), $slot->end())] = true;
-        }
-        $lost = [];
-        $last = 0;
-        $slots = $this->slots;
-        usort($slots, static fn (LiveSlot $a, LiveSlot $b): int => $a->start() <=> $b->start());
-        foreach ($slots as $slot) {
-            $start = max($slot->start(), $last);
-            if ($slot->end() > $start && !isset($kept[$this->textOf($slot->start(), $slot->end())])) {
-                $last = $slot->end();
-                $lost[] = [$start, $last];
+        $left = $this->slots;
+        $found = $source->slots;
+        // Two slots can have the same letters, so those behind them are compared too.
+        foreach ($left === [] ? [] : [self::REST, 0] as $rest) {
+            $texts = [];
+            foreach ($found as $slot) {
+                $texts[$source->slotText($slot, $rest)][] = $slot;
             }
+            foreach ($left as $index => $slot) {
+                $text = $this->slotText($slot, $rest);
+                if (($texts[$text] ?? []) !== []) {
+                    array_shift($texts[$text]);
+                    unset($left[$index]);
+                }
+            }
+            $found = array_merge(...array_values($texts));
         }
+        usort($left, static fn (LiveSlot $a, LiveSlot $b): int => $a->start() <=> $b->start());
 
-        return $lost;
+        return $left;
     }
 
-    /**
-     * @param array<\MarkupCarve\Carve\Writer\LiveMark> $marks
-     * @param array<array{int, int}> $lost
-     *
-     * @return array<\MarkupCarve\Carve\Writer\LiveMark>
-     */
-    private function marksWithout(array $marks, array $lost): array
+    private function slotText(LiveSlot $slot, int $rest): string
     {
-        $kept = [];
-        $passed = 0;
-        $next = 0;
-        foreach ($marks as $mark) {
-            while (isset($lost[$next]) && $lost[$next][1] <= $mark->at) {
-                $passed += $lost[$next][1] - $lost[$next][0];
-                $next++;
-            }
-            if (!isset($lost[$next]) || $mark->at < $lost[$next][0]) {
-                $kept[] = $mark->before($passed);
-            }
-        }
-
-        return $kept;
+        return $this->textOf($slot->start(), $slot->end()) . ' ' . $this->textOf($slot->end(), $slot->end() + $rest);
     }
 }

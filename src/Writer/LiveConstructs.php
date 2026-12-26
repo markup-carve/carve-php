@@ -126,7 +126,9 @@ final class LiveConstructs
                 if ($list !== null) {
                     $list($children);
                 }
-                $slot = $path === 'children' || $children === [] ? null : $letters->order()->addSlot();
+                // The writer can spell a slot of an extension as its children.
+                $isJoined = $path === 'children' || $node instanceof InlineExtension || $node instanceof BlockExtension;
+                $slot = $isJoined ? null : $letters->order()->addSlot();
                 $runs = $letters->runs($children);
                 foreach ($children as $at => $child) {
                     $below[] = new LivePlace($child, $range, $place, $isCopied, $inCell, $runs[$at] ?? '', $slot);
@@ -135,7 +137,6 @@ final class LiveConstructs
             array_push($pending, ...array_reverse($below));
         }
         $letters->leave(null);
-        $letters->order()->settle();
 
         $placed = array_map(
             static fn (LiveConstruct $construct, int $start): LiveConstruct => $construct->withLetters(

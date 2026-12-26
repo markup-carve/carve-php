@@ -63,7 +63,7 @@ final class LiveLetters
     private int $added = 0;
 
     /**
-     * @var array<array<array<string>>> The keys of the constructs that the run spells, the next one last.
+     * @var array<array<string>> The keys of the constructs that the run spells, the next one last.
      */
     private array $spelled = [];
 
@@ -94,10 +94,13 @@ final class LiveLetters
         }
         $isText = $node instanceof Text;
         $shown = $isText ? $node->value : $this->shown($node);
-        if (!$isText || $place->run !== '') {
-            $this->read($isText ? $place->run : $shown);
+        // A run of texts goes on behind a node that shows nothing.
+        $run = $isText ? $place->run : $shown;
+        if ($run !== '') {
+            $this->read($run);
         }
-        $this->add($shown);
+        // The writer copies the source of a citation, so what it spells is no text.
+        $this->add($shown, $node instanceof CitationGroup ? $constructs[0] ?? null : null);
     }
 
     /**
@@ -131,7 +134,7 @@ final class LiveLetters
 
     public function behind(int $start): string
     {
-        return substr($this->order->textOf($start, $start + 2 * self::CONTEXT), 0, self::CONTEXT);
+        return substr($this->order->textOf($start, $start + self::CONTEXT), 0, self::CONTEXT);
     }
 
     /**
@@ -141,7 +144,7 @@ final class LiveLetters
     {
         foreach ($constructs as $construct) {
             if ($construct->part->isSpellable()) {
-                $this->order->mark([$construct->spelledKey()], $construct);
+                $this->order->mark($construct->spelledKey(), $construct);
             }
         }
     }
@@ -174,9 +177,9 @@ final class LiveLetters
     }
 
     /**
-     * Adds `$value`, the next part of the run.
+     * Adds `$value`, the next part of the run. What it spells belongs to `$owner`, or to the text.
      */
-    private function add(string $value): void
+    private function add(string $value, ?LiveConstruct $owner = null): void
     {
         if ($this->run === null) {
             $this->addLetters($value);
@@ -184,8 +187,8 @@ final class LiveLetters
             return;
         }
         foreach (explode(self::SPELLED, substr($this->run, $this->added, strlen($value))) as $index => $part) {
-            foreach ($index === 0 ? [] : (array)array_pop($this->spelled) as $keys) {
-                $this->order->mark($keys);
+            foreach ($index === 0 ? [] : (array)array_pop($this->spelled) as $key) {
+                $this->order->mark($key, $owner);
             }
             $this->addLetters($part);
         }

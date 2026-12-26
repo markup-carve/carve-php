@@ -19,7 +19,7 @@ final class LiveSharedLetters
     private const GROUPS = [32, 16, 8, 4, 2];
 
     /**
-     * @var array<int, int> How many shared letters stand before each shared one of the left text.
+     * @var array<int, int> The shared letters of the left text; then how many of them stand before each letter and the end.
      */
     private array $left = [];
 
@@ -41,6 +41,26 @@ final class LiveSharedLetters
         foreach ($gaps as $gap) {
             $this->shareEnds($gap);
         }
+        $this->left = $this->counts($this->left, intdiv(strlen($one), 4));
+        $this->right = $this->counts($this->right, intdiv(strlen($other), 4));
+    }
+
+    /**
+     * @param array<int, int> $shared
+     * @param int $length
+     *
+     * @return array<int, int> How many shared letters stand before each letter and before the end.
+     */
+    private function counts(array $shared, int $length): array
+    {
+        $counts = [];
+        $count = 0;
+        for ($at = 0; $at <= $length; $at++) {
+            $counts[] = $count;
+            $count += $shared[$at] ?? 0;
+        }
+
+        return $counts;
     }
 
     /**
@@ -71,15 +91,9 @@ final class LiveSharedLetters
      */
     private function places(array $marks, array $shared): array
     {
-        ksort($shared);
-        $letters = array_keys($shared);
         $places = [];
-        $count = 0;
         foreach ($marks as $mark) {
-            while (isset($letters[$count]) && $letters[$count] < $mark->at) {
-                $count++;
-            }
-            $places[$count][] = $mark;
+            $places[$shared[$mark->at] ?? 0][] = $mark;
         }
 
         return $places;

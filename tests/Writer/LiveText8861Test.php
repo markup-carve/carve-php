@@ -99,6 +99,117 @@ final class LiveText8861Test extends TestCase
         );
     }
 
+    public function testTheImageBeforeTheTextThatSpellsItStaysAnImage(): void
+    {
+        $spelled = $this->text('![b](u)');
+        $first = $this->paragraph(
+            $this->code('b'),
+            $this->code('b'),
+            $this->text('{#i}'),
+            $this->code('b'),
+            $this->code('b'),
+            $this->text('{=html}'),
+            $this->text('[b](u)'),
+        );
+        $quote = [
+            'type' => 'block_quote',
+            'children' => [
+                $this->paragraph($this->image('b'), $spelled, ['attrs' => ['id' => 'i']] + $this->text('b')),
+                $this->paragraph($this->raw('bb'), $this->image('b'), $spelled),
+            ],
+        ];
+
+        $this->assertStringEndsWith("> ![b](u)!\\[b](u)b\n>\n> `bb`{=html}![b](u)!\\[b](u)\n", $this->write($first, $quote)[0]);
+    }
+
+    public function testALostTitleIsToldFromAnotherOneWithTheSameLetters(): void
+    {
+        $intro = [$this->paragraph($this->text('intro'))];
+        $div = fn (string $title): array => ['type' => 'div', 'title' => [$this->text($title)], 'children' => $intro];
+
+        $this->assertSame(
+            ":::\nintro\n:::\n\n`abcdefgh`{=html}\n\n::: \"abcdefgh\"\nintro\n:::\n",
+            $this->write($div("abcdefgh{=html}\n"), $this->paragraph($this->raw('abcdefgh')), $div('abcdefgh'))[0],
+        );
+    }
+
+    public function testALostTitleSaysNothingAboutTheImagesInFrontOfIt(): void
+    {
+        $images = $this->paragraph($this->image('b'), $this->text('![c](u)'));
+        $div = ['type' => 'div', 'title' => [$this->text("t\nt")], 'children' => [$images]];
+
+        $this->assertSame(
+            "!\\[a](u)\n\n:::\n![b](u)!\\[c](u)\n:::\n",
+            $this->write($this->paragraph($this->text('![a](u)')), $div)[0],
+        );
+    }
+
+    public function testARunOfTextsGoesOnBehindANodeThatShowsNothing(): void
+    {
+        $empty = ['type' => 'emphasis', 'children' => []];
+        $split = $this->paragraph($this->text("hey\n\n"), $empty, $this->text("{.x}\nyo"));
+
+        $this->assertStringContainsString('\\{.x}', $this->write($this->lost(), $split)[0]);
+        $this->assertStringContainsString('\\{.x}', $this->write($this->lost(), $this->paragraph($this->text("<b>\n\n{.x}\nyo")))[0]);
+    }
+
+    public function testAnAttributeStaysOnANodeWithoutLetters(): void
+    {
+        $twins = $this->paragraph($this->classed($this->text('a'), 'x'), $this->text(' {.x} '), $this->classed($this->code('!'), 'x'));
+        $spelled = $this->paragraph($this->code('!'), $this->code('?'), $this->text('{.x}{.x}'));
+
+        $this->assertStringContainsString('`!`{.x}', $this->write($twins)[0]);
+        $this->assertSame("xyz\n\n`!?`\\{.x}{.x}\n", $this->write($this->lost(), $spelled)[0]);
+    }
+
+    public function testAnIdStaysBeforeATextThatSpellsIt(): void
+    {
+        $node = ['type' => 'emphasis', 'attrs' => ['id' => 'i'], 'children' => [$this->text('b')]];
+
+        $source = $this->write($this->paragraph($this->text("\nabc"), $node, $this->text('{#i}')))[0];
+
+        $this->assertStringContainsString('{/b/}{#i}', $source);
+    }
+
+    public function testTheFallbackOfAnExtensionTakesTheBackslash(): void
+    {
+        $extension = [
+            'type' => 'inline_extension',
+            'name' => 'x.y',
+            'version' => '1',
+            'props' => ['k' => 'v'],
+            'children' => [],
+            'fallback' => [$this->code('a'), $this->code('b'), $this->text('{.x}')],
+        ];
+
+        $this->assertSame("xyz\n\n`ab`\\{.x}\n", $this->write($this->lost(), $this->paragraph($extension))[0]);
+    }
+
+    public function testACopiedCitationKeepsItsLink(): void
+    {
+        $citation = [
+            'type' => 'citation_group',
+            'raw' => '[link](u)',
+            'children' => [['type' => 'citation', 'key' => 'a', 'namespace' => 'citation']],
+        ];
+
+        $this->assertSame("xyz\n\n[link](u)\n", $this->write($this->lost(), $this->paragraph($citation))[0]);
+    }
+
+    public function testEqualParagraphsAreMatched(): void
+    {
+        $twins = $this->paragraph(
+            $this->text('click here now', 'y'),
+            $this->text(' click here '),
+            $this->code('no'),
+            $this->code('w'),
+            $this->text('{onclick=y}'),
+        );
+        $source = $this->write($this->paragraph($this->text('gone', 'y')), ...array_fill(0, 9, $twins))[0];
+
+        $this->assertSame("gone\n" . str_repeat("\nclick here now click here `now`\\{onclick=y}\n", 9), $source);
+    }
+
     /**
      * @param array<string, mixed> ...$blocks
      *
@@ -106,7 +217,8 @@ final class LiveText8861Test extends TestCase
      */
     private function write(array ...$blocks): array
     {
-        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => $blocks];
+        $extension = ['name' => 'x.y', 'version' => '1', 'required' => false, 'slots' => []];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'extensions' => [$extension], 'children' => $blocks];
         $written = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
         $losses = array_map(static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path, $written->diagnostics);
 
@@ -121,6 +233,24 @@ final class LiveText8861Test extends TestCase
     private function paragraph(array ...$children): array
     {
         return ['type' => 'paragraph', 'children' => $children];
+    }
+
+    /**
+     * A paragraph whose class is lost.
+     *
+     * @return array<string, mixed>
+     */
+    private function lost(): array
+    {
+        return $this->paragraph($this->classed($this->text('xyz'), 'x'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function image(string $alt): array
+    {
+        return ['type' => 'image', 'src' => 'u', 'alt' => $alt];
     }
 
     /**

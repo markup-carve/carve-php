@@ -5,33 +5,52 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 /**
- * The letters of a slot, as of a title: from `$start` up to `$end`. A write can lose it with its text.
+ * The letters and the marks of a slot, as of a title: from `$start` up to `$end`, and from `$first` up to `$last`. A write
+ * can lose it with its text.
  *
  * @internal
  */
 final class LiveSlot
 {
-    private ?int $start = null;
+    private int $start = -1;
 
-    private int $end = 0;
+    private int $end = -1;
 
-    public function enter(int $at): void
+    private int $first = 0;
+
+    private int $last = 0;
+
+    public function enter(int $letters, int $marks): void
     {
-        $this->start ??= $at;
+        if ($this->start < 0) {
+            $this->start = $letters;
+            $this->first = $marks;
+        }
     }
 
-    public function leave(int $at): void
+    public function leave(int $letters, int $marks): void
     {
-        $this->end = $at;
+        $this->end = $letters;
+        $this->last = $marks;
     }
 
     public function start(): int
     {
-        return $this->start ?? 0;
+        return $this->start;
     }
 
     public function end(): int
     {
         return $this->end;
+    }
+
+    public function first(): int
+    {
+        return $this->first;
+    }
+
+    public function last(): int
+    {
+        return $this->last;
     }
 }
