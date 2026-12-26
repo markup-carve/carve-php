@@ -130,19 +130,23 @@ final class LiveTree
      */
     private function addSource(string $source, array $targets): void
     {
-        preg_match_all('/\[([^\[\]]+)\]/', $source, $names);
+        preg_match_all('/\[([^\[\]^][^\[\]]*)\]/', $source, $names);
         $definitions = '';
         $lent = [];
         foreach (array_unique($names[1]) as $name) {
             if (isset($targets[$name])) {
                 $definitions .= "\n\n[" . $name . ']: ' . $targets[$name];
-                $lent[] = $this->keys->verbatim('target', $targets[$name]);
-                $lent[] = $this->keys->verbatim(NodeType::LinkReferenceDefinition->value, mb_strtolower($targets[$name]));
+                $lent[$name] = $targets[$name];
             }
         }
-        $this->add((new ReadbackParse())->tree($source . $definitions));
-        foreach ($lent as $key) {
-            $this->counts[$key] = max(0, $this->count($key) - 1);
+        $read = (new ReadbackParse())->tree($source . $definitions);
+        $this->add($read);
+        // A line that reads as something else added no definition to take back.
+        foreach (array_intersect_key($lent, $this->targets($read)) as $target) {
+            foreach (['target' => $target, NodeType::LinkReferenceDefinition->value => mb_strtolower($target)] as $type => $value) {
+                $key = $this->keys->verbatim($type, $value);
+                $this->counts[$key] = max(0, $this->count($key) - 1);
+            }
         }
     }
 

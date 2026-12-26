@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\WriteResult;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -51,6 +53,14 @@ final class LiveText8839Test extends TestCase
         $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
 
         $this->assertSame($source . "\n", $result->source);
+        $this->assertSame([], $result->diagnostics);
+    }
+
+    public function testTheCloserOfADeletedSpanEndsNoRawName(): void
+    {
+        $result = Carve::importDocument('<p><del><code>&lt;b&gt;</code>{=html</del></p>', ...Opts::import(['from' => 'html']));
+
+        $this->assertSame("{-`<b>`\\{=html-}\n", $result->source);
         $this->assertSame([], $result->diagnostics);
     }
 
@@ -181,6 +191,30 @@ final class LiveText8839Test extends TestCase
         $this->assertSame(1, substr_count(Carve::encodeTree(Carve::parse($written->source)), '"classes"'), $written->source);
     }
 
+    public function testTextInASnippetTemplateStaysText(): void
+    {
+        $definition = [
+            'type' => 'snippet_definition',
+            'name' => 's',
+            'children' => [$this->text('['), $this->code('a'), $this->code('b'), $this->text("[a](b\u{a0}c)")],
+        ];
+        $use = ['type' => 'snippet_use', 'mode' => 'inline', 'name' => 's'];
+        $html = Carve::render($this->document([$definition, $this->paragraph([$use])]), new Options(roundtrip: true));
+
+        $this->assertStringContainsString('{$s}: [`ab`[a\](b&nbsp;c)</template>', $html);
+    }
+
+    public function testDefinitionWithTheKeyOfACopiedCitationStays(): void
+    {
+        $citation = ['type' => 'citation', 'key' => 'a', 'namespace' => 'citation'];
+        $written = $this->writeBlocks([
+            $this->paragraph([['type' => 'citation_group', 'raw' => '[^a]', 'children' => [$citation]]]),
+            ['type' => 'link_reference_definition', 'namespace' => 'link', 'key' => '^a', 'href' => 'u'],
+        ]);
+
+        $this->assertSame("[^a]\n\n[ ^a]: u\n", $written->source);
+    }
+
     /**
      * @param array<array<string, mixed>> $inlines
      */
@@ -204,9 +238,15 @@ final class LiveText8839Test extends TestCase
      */
     private function writeBlocks(array $blocks): WriteResult
     {
-        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => $blocks];
+        return Carve::writeWithDiagnostics($this->document($blocks));
+    }
 
-        return Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
+    /**
+     * @param array<array<string, mixed>> $blocks
+     */
+    private function document(array $blocks): Document
+    {
+        return Carve::decodeTree(json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $blocks], JSON_THROW_ON_ERROR));
     }
 
     /**

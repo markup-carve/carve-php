@@ -374,7 +374,10 @@ trait TextContextRules2
      */
     private function isRawBehindCode(string $value, array $span): bool
     {
-        return ($span[5][$span[6] - 2] ?? null) instanceof Code && $this->isRawSuffix($value, 0);
+        // Behind the last text, the closer of a deleted span ends the name: `{=html-}`.
+        $source = $span[1] ? $value : $value . $span[0] . Marks::RBRACE;
+
+        return ($span[5][$span[6] - 2] ?? null) instanceof Code && $this->isRawSuffix($source, 0);
     }
 
     /**

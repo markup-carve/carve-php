@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use MarkupCarve\Carve\Writer\LiveText;
 use MarkupCarve\Carve\Writer\Writer;
 
 /**
@@ -243,7 +244,8 @@ trait DocumentHtml
         }
         $doc = new Node('document', $children);
         $doc->f['astVersion'] = AstVersion::CURRENT;
-        $written = Writer::writeWithDiagnostics(TypedTree::fromInternal($doc, null));
+        $document = TypedTree::fromInternal($doc, null);
+        $written = (new LiveText())->escaped($document, Writer::writeWithDiagnostics($document));
         foreach ($written->diagnostics as $entry) {
             $this->log->loss($entry->code, 'warning', [], $run[0]->file, node: $run[0]);
             $this->log->lastMessage($entry->message);
