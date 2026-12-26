@@ -35,7 +35,7 @@ name, `new Labels(extensions: ['carve.details' => 'Mehr'])`; an unqualified exte
 the HTML importer: `league/commonmark` (CommonMark 0.31 and the GFM
 extensions) and `php-collective/djot`, both optional (see the [library guide](README.md#format-write-and-import)), render HTML, which the HTML importer reads. Includes: an
 `Includes` object in the `includes` option, built from an `Include\IncludeResolver` such as
-`Include\FileResolver::forRoot($root)` (or a closure from `IncludeRequest` to `IncludeResponse`) and the lowered limits `depth`, `bytes` and `maxDiagnostics` (include failures kept, at most 100).
+`Include\FileResolver::forRoot($root)` (or a closure from `IncludeRequest` to `IncludeResponse`) and the lowered limits `depth`, `bytes`, `count` (includes per expansion, at most 1,000) and `maxDiagnostics` (include failures kept, at most 100).
 
 Extensions are passed as `ExtensionDefinition` or `ExtensionProvider` objects in the `extensions` option.
 `Extension\Tabs::bundle()` registers the standard tabs claims with their renderer; the default `TabsMode::Css` writes

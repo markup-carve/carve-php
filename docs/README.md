@@ -21,8 +21,8 @@ use MarkupCarve\Carve\Ast\Node\Text;
 $document = new Document([new Paragraph([new Text('Hello')])]);
 ```
 
-`render()` takes Carve source or a tree. Options are one array, validated against the option table of the
-specification; an unknown name or a bad value throws `CarveOptionError`.
+`render()` takes Carve source or a tree. Options are one readonly `Options` object, validated against the option
+table of the specification when it is built; a bad value throws `CarveOptionError`.
 
 ```php
 use MarkupCarve\Carve\Ast\Node\Heading;
@@ -66,6 +66,7 @@ branches on the class and its fields, never on the message.
 | `CarveInputError` | `profile` (`RenderProfile`), `limit` (bytes) |
 | `CarveOptionError` | `option`, `path`, `reason` (`OptionErrorReason`) |
 | `CarveRenderError`, `Writer\CarveWriteError` | `diagnostics` |
+| `Export\CarveExportError` | `diagnostics`, `suppressedDiagnostics` |
 | `Json\CarveTreeError` | `path`, `reason` (`Json\TreeErrorReason`) |
 | `Json\CarvePatchError` | `path`, `reason` (`Json\PatchErrorReason`) |
 | `Layout\CarveLayoutError` | `path`, `reason` (`Layout\LayoutErrorReason`) |
@@ -115,11 +116,11 @@ with the `composer require` command, and HTML import keeps working. The step in 
 content stay raw nodes, a tight list stays tight when an item holds a second block, Markdown frontmatter (YAML or
 TOML), container directives (`:::note[Title]`) and GitHub alerts (`> [!NOTE]`) become
 frontmatter, admonitions and divs, and a Djot list keeps a start of `0`. Dollar math (`$x$` or a `$$` block) is
-literal by default for Markdown and GFM; pass `['from' => 'gfm', 'math' => true]` (or `'markdown'`) to import it as math.
+literal by default for Markdown and GFM; pass `new PhpImport(ImportFormat::Gfm, math: true)` (or `ImportFormat::Markdown`) to import it as math.
 The command-line equivalent is `carve import --from gfm --math`. Generated Djot heading ids are left to the Carve
-renderer. Known losses of the 0.2 language: a loose list of one item is tight, an empty heading or link is
-dropped, reference links become inline links, a code fence keeps only its language, and Djot smart punctuation keeps
-its glyph. Findings name no byte range, as the HTML they point into is not the caller's input.
+renderer. Known losses of the 0.2 language: a loose list of one item is tight, an empty heading is
+dropped, Djot reference links become inline links, a code fence keeps only its language, and Djot smart punctuation
+keeps its glyph. A finding names its byte range in the input where the importer can locate it.
 
 `Carve::importDocument($bbcode, null, new PhpImport(ImportFormat::Bbcode))` imports BBCode (C2-T-076 to C2-T-079) with no extra
 package. Tags pair by name, case-insensitive; an unclosed tag or a stray closer stays literal text, and the content
@@ -287,7 +288,7 @@ assert((new MarkdownExporter())->export(Carve::parse("::: x\nz\n:::\n"))->codes(
 
 Options: `smartTypography` (default `true`: the glyph of smart punctuation; `false`: the characters as typed),
 `strictLosses` (throw `Export\CarveExportError` with the `diagnostics` instead of returning a result that lost
-something) and `urlPolicy` (`['deny' => [...]]` or `['allow' => [...]]`; a denied destination is written empty and
+something) and `urlPolicy` (`new UrlPolicy(deny: [...])` or `new UrlPolicy(allow: [...])`; a denied destination is written empty and
 reported). `extensions` accepts the same registrations and bundles as `parse`. A registration can use
 `withExporter(ExportTarget::Markdown, $callback)`, `ExportTarget::Plain` or `ExportTarget::Ansi` (the
 `Export\ExportTarget` enum). The callback receives the resolved readonly extension node and an `Export\ExportHost`;
@@ -297,7 +298,7 @@ the fallback for that target. A target without a callback still writes the core 
 throws `CarveOptionError`.
 
 `profile` (`full`, `article`, `comment`, or `minimal`) applies the same degradation policy to Markdown, plain text, and ANSI export.
-For ANSI, `useColors => false` retains terminal layout without SGR codes:
+For ANSI, `new AnsiExporter(useColors: false)` retains terminal layout without SGR codes:
 
 ```php
 use MarkupCarve\Carve\Carve;
@@ -310,8 +311,8 @@ $colored = Carve::writeTo('ansi', $tree);
 
 The CLI spelling is `carve render --to ansi --no-color`.
 
-HTML rendering accepts `stripAuthoredStyle => true` to omit authored `style` attributes while retaining safe
-`data-*` attributes. It applies to `Carve::render()` and `Carve::writeTo('html', ...)`:
+HTML rendering accepts `new PhpRender(stripAuthoredStyle: true)` to omit authored `style` attributes while retaining
+safe `data-*` attributes. The render calls take it as their `PhpRender` argument; `Carve::writeTo('html', ...)` has none:
 
 ```php
 use MarkupCarve\Carve\Carve;

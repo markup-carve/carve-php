@@ -8,9 +8,11 @@ Each factory returns an `Extension\Bundle`. Pass it in the `extensions` option o
 has any. `Bundle::merge(...)` combines bundles, and two claims of one name fail with `CarveOptionError` (C2-X-014).
 `$bundle->withoutRenderers()` keeps the claims and writes every fallback (C2-X-035).
 
-Every name of the catalog can also be passed as a string in `extensions`. A name with a matcher, as
-`carve.codeGroup` or `carve.fencedRender.d2`, writes its fallback without a renderer. A name marked `transform`
-(C2-X-072), as `carve.headingPermalinks` or `carve.toc`, runs its document transform with its default options.
+An `Extension\Name` case in `extensions` stands for its bundle with the default options: `Name::Tabs` is
+`Tabs::bundle()`. `Name::FencedRender` and `Name::DefaultAttributes` have required options, so pass the bundle of
+their `create([...])` instead. `Name::HeadingPermalinks` and the other [navigation](#navigation) names run their document transform
+with its default options. A string such as `'carve.tabs'` is refused with `CarveOptionError`; the catalog names are for
+the command line and for `Option\Renderers`.
 `Tabs::bundle()` registers `carve.tab` and `carve.tabs` with the tabs renderer; its `TabsMode` argument picks the
 output:
 

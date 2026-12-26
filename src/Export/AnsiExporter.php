@@ -27,7 +27,7 @@ final class AnsiExporter implements OutputWriter
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree A tree of `Carve::parse()` or `Carve::decodeTree()`; it is not
      *   changed.
-     * @param \MarkupCarve\Carve\Options|null $options `smartTypography`, `strictLosses`, `maxLosses` (C2-H-205),
+     * @param \MarkupCarve\Carve\Options|null $options `smartTypography`, `strictLosses`, `maxLosses` (C2-H-205), `allowLosses`,
      *   `urlPolicy`, `extensions`, `profile`.
      *
      * @return \MarkupCarve\Carve\Export\ExportResult
