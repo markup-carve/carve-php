@@ -23,7 +23,7 @@ use UnexpectedValueException;
  * @phpstan-type DiffNode array{
  *     type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,
  *     task?:array<string, string>,key?:string,name?:string,marker?:array{kind:string,start?:int|null},
- *     pos?:array{startOffset?:int,endOffset?:int,file?:string},diffTaskName?:string,
+ *     href?:string,fallback?:list<DiffNode>,pos?:array{startOffset?:int,endOffset?:int,file?:string},diffTaskName?:string,
  * }
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *
@@ -77,6 +77,13 @@ final class DiffRenderer
     private ?LinkNoteMarks $linkNotes = null;
 
     /**
+     * @phpstan-var DiffNode|null
+     *
+     * @var array<mixed>|null The node around the ones that render, where the profile writes it as plain text.
+     */
+    private ?array $plain = null;
+
+    /**
      * Hold both render views and the options for this diff call.
      *
      * @phpstan-param DiffNode $next
@@ -87,6 +94,7 @@ final class DiffRenderer
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Node $oldView The view `$old` was read from, whose targets its fragments keep.
      * @param \MarkupCarve\Carve\Node $nextView
+     * @param \MarkupCarve\Carve\EngineOptions $engineOptions The same options, as the engine reads them.
      */
     private function __construct(
         private array $old,
@@ -94,6 +102,7 @@ final class DiffRenderer
         private array $options,
         Node $oldView,
         Node $nextView,
+        private EngineOptions $engineOptions,
     ) {
         $this->oldTargets = new DiffFragmentTargets($oldView);
         $this->nextTargets = new DiffFragmentTargets($nextView);
@@ -126,7 +135,7 @@ final class DiffRenderer
         if (self::equal($old, $next)) {
             return $nextRender->html(clone $opts);
         }
-        $diff = new self($old, $next, $options, $oldView, $nextView);
+        $diff = new self($old, $next, $options, $oldView, $nextView, $opts);
         $html = $diff->documentSteps($old['children'] ?? [], $next['children'] ?? []);
         $notes = $diff->diffNotes();
         if ($notes !== '') {
@@ -511,6 +520,9 @@ final class DiffRenderer
         $slots = ['children' => true];
         if (!isset($a['children'], $b['children']) || !self::equal(array_diff_key($a, $slots), array_diff_key($b, $slots))) {
             return $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
+        }
+        if ($this->writesPlainText($b)) {
+            return $this->pairedPlainText($a, $b);
         }
         if ($b['type'] === NodeType::Link->value) {
             return $this->pairedLink($a, $b);
