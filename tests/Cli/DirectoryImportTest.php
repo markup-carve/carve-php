@@ -281,19 +281,39 @@ final class DirectoryImportTest extends TestCase
         self::assertSame($this->singleReports(), $err);
     }
 
-    public function testFailsWhenTheLossReportCannotBeWritten(): void
+    /**
+     * @return array<string, array<string>>
+     */
+    public static function unwritableReports(): array
     {
-        $path = $this->root . '/missing/losses.json';
-        [$status, , $err] = self::call($this->lossyTree($path));
-        self::assertSame(2, $status);
-        self::assertStringContainsString('carve[output-unwritable]: ' . $path . ': cannot be written', $err);
+        return [
+            'a missing directory' => ['%s/missing/losses.json'],
+            'inside the output' => ['%s/dst/a.crv'],
+            'inside the output, as a URI' => ['file://%s/dst/a.crv'],
+            'an empty path' => [''],
+        ];
     }
 
-    public function testRefusesALossReportInsideTheOutput(): void
+    #[DataProvider('unwritableReports')]
+    public function testPublishesNothingWhenTheLossReportCannotBeWritten(string $path): void
     {
-        [$status, , $err] = self::call($this->lossyTree($this->root . '/dst/a.crv'));
+        $path = str_replace('%s', $this->root, $path);
+        [$status, $out, $err] = self::call($this->lossyTree($path));
         self::assertSame(2, $status);
-        self::assertStringContainsString('carve[usage]: --report-losses cannot write into the --output directory', $err);
-        self::assertDirectoryDoesNotExist($this->root . '/dst');
+        self::assertSame('', $out);
+        self::assertSame('carve[output-unwritable]: ' . $path . ": cannot be written\n", $err);
+        self::assertSame(['.', '..', 'src'], scandir($this->root));
+    }
+
+    public function testFailsWhenStandardErrorTakesNoLossReport(): void
+    {
+        $args = $this->lossyTree('-');
+        $in = fopen('php://memory', 'r');
+        $out = fopen('php://memory', 'r+');
+        $err = fopen('php://memory', 'r');
+        self::assertNotFalse($in);
+        self::assertNotFalse($out);
+        self::assertNotFalse($err);
+        self::assertSame(2, @Command::main(['import', ...$args], $in, $out, $err));
     }
 }

@@ -165,14 +165,11 @@ final class ImportCommand
      */
     private static function importDirectory(string $source, string $output, ?string $report, $out, $err): int
     {
-        $losses = $report === null ? null : new ImportLossReport();
+        $losses = $report === null ? null : new ImportLossReport($report, $err);
         try {
-            if ($report !== null && $report !== '-') {
-                DirectoryImport::refuseReportInside($output, $report);
-            }
             $counts = DirectoryImport::run($source, $output, $losses);
-        } catch (UsageError $e) {
-            return self::fail($err, 'usage', $e->getMessage(), 2);
+        } catch (OutputError $e) {
+            return self::fail($err, 'output-unwritable', $e->getMessage(), 2);
         } catch (RuntimeException $e) {
             return self::fail($err, 'input-invalid', $e->getMessage(), 2);
         }
@@ -183,7 +180,7 @@ final class ImportCommand
                 . $counts['report'] . "\n",
         );
 
-        return self::saveReport($losses, $report, $err);
+        return 0;
     }
 
     /**
@@ -323,24 +320,15 @@ final class ImportCommand
         if ($report === null) {
             return 0;
         }
-        $losses = new ImportLossReport();
+        $losses = new ImportLossReport($report, $err);
         $losses->add($display, $result, ...$input);
-
-        return self::saveReport($losses, $report, $err);
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Cli\ImportLossReport|null $losses
-     * @param string|null $path
-     * @param resource $err
-     */
-    private static function saveReport(?ImportLossReport $losses, ?string $path, $err): int
-    {
-        if ($losses === null || $path === null || $losses->write($path, $err)) {
-            return 0;
+        try {
+            $losses->write();
+        } catch (OutputError $e) {
+            return self::fail($err, 'output-unwritable', $e->getMessage(), 2);
         }
 
-        return self::fail($err, 'output-unwritable', $path . ': cannot be written', 2);
+        return 0;
     }
 
     /**

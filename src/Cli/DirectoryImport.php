@@ -72,6 +72,8 @@ final class DirectoryImport
             if (file_put_contents($stage . '/migration-report.json', $reportJson . "\n") === false) {
                 throw new RuntimeException('cannot write migration report');
             }
+            // Before the output exists, so that no report path can replace a converted file.
+            $losses?->write();
             $claimed = PHP_OS_FAMILY !== 'Windows';
             if ($claimed && !@mkdir($final)) {
                 throw new RuntimeException("output appeared during conversion: $final");
@@ -96,22 +98,6 @@ final class DirectoryImport
             self::clean($shell);
 
             throw $error;
-        }
-    }
-
-    /**
-     * A report below the output could replace a converted file.
-     *
-     * @throws \MarkupCarve\Carve\Cli\UsageError
-     */
-    public static function refuseReportInside(string $output, string $report): void
-    {
-        if (file_exists($report) && !is_file($report)) {
-            // A pipe such as /dev/stdout has no path to resolve.
-            return;
-        }
-        if (str_starts_with(self::futurePath($report) . '/', self::futurePath($output) . '/')) {
-            throw new UsageError('--report-losses cannot write into the --output directory');
         }
     }
 
