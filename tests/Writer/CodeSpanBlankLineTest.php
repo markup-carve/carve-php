@@ -42,6 +42,13 @@ final class CodeSpanBlankLineTest extends TestCase
             'line feeds beside no blank line' => ["a\nb\n\nc\nd", "`a\nb  c\nd`"],
             'comment line behind it' => ["a\n\n%% x\nb", "`a  %% x\nb`"],
             'fence between two' => ["a\n\n```\n\nb", '`a  ```  b`'],
+            'joined line that reads as a row' => ["a\n|x\n\ny|\nz", "`a |x  y|\nz`"],
+            'joined line that reads as a row at the end' => ["a\n|x\n\ny|", "`a\n|x  y|`"],
+            'row without a blank line' => ["a\n|x|\nz", "`a |x|\nz`"],
+            'joined line that opens a div at the end' => ["a\n:::\n\ny", '`a :::  y`'],
+            'joined line that opens a div in front of a line' => ["a\n:::\n\ny\nz", "`a :::  y\nz`"],
+            'join that completes a row on the line before' => ["a\n|x\n||\nz", "`a\n|x || z`"],
+            'line behind a row that ends in a backtick' => ["a\ny|\n|x|\n`", "``a\ny| |x|\n` ``"],
             'backtick at both ends' => ["`\n\nb`", '`` `  b` ``'],
         ];
     }
@@ -93,6 +100,11 @@ final class CodeSpanBlankLineTest extends TestCase
                 "`a  b`\n",
                 ['structure-unspellable /children/0/children/1'],
             ],
+            'table row in a math span' => [
+                new Paragraph([new Math(false, "a\n|x|\nb")]),
+                "$`a\n|x|\nb`\n",
+                ['field-unspellable /children/0/children/0/value'],
+            ],
             'math span' => [
                 new Paragraph([new Math(false, "a\n\nb")]),
                 "$`a\n\nb`\n",
@@ -110,6 +122,29 @@ final class CodeSpanBlankLineTest extends TestCase
     public function testPlaceOfTheSpan(Node $block, string $source, array $losses): void
     {
         $this->assertSame([$source, $losses], $this->written(new Document([$block])));
+    }
+
+    /**
+     * C2-I-021: code must not become raw content through the text behind it.
+     */
+    #[DataProvider('joinedValues')]
+    public function testRawSuffixBehindTheSpanStaysText(string $value, string $span): void
+    {
+        [$source, $losses] = $this->written(new Document([new Paragraph([new Code($value), new Text('{=html} t')])]));
+
+        $this->assertSame("$span\\{=html} t\n", $source);
+        $this->assertSame(['field-unspellable /children/0/children/0/value'], $losses);
+        $back = Carve::parse($source)->children[0];
+        $this->assertInstanceOf(Paragraph::class, $back);
+        $this->assertInstanceOf(Code::class, $back->children[0]);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function joinedValues(): array
+    {
+        return ['blank line' => ["<b>\n\nx", '`<b>  x`'], 'table row' => ["<b>\n|x|\nz", "`<b> |x|\nz`"]];
     }
 
     public function testHtmlImportReportsTheValue(): void

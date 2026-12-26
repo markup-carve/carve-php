@@ -16,14 +16,17 @@ use Djot\Node\Inline\FootnoteRef;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
 use Djot\Node\Inline\RawInline;
+use Djot\Node\Inline\SoftBreak;
 use Djot\Node\Inline\Span;
 use Djot\Node\Inline\Superscript;
+use Djot\Node\Inline\Text;
 use Djot\Node\Node;
 use Djot\Renderer\HtmlRenderer;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Import\Elements;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\ReferenceKeys;
 
@@ -345,8 +348,27 @@ final class DjotHtmlRenderer extends HtmlRenderer
         ) {
             return rtrim($this->renderChildren($node), " \t") . "\n";
         }
+        // Raw spans alone in a tight item would read as blocks. The line feed keeps the library from taking the `<p>` off.
+        $lead = $this->tightItem && $node->getParent() instanceof ListItem && $this->isRawRun($node) ? "\n" : '';
 
-        return parent::renderParagraph($node);
+        return $lead . parent::renderParagraph($node);
+    }
+
+    /**
+     * Whether `$node` holds raw spans with a format Carve can name, and nothing else but blanks.
+     */
+    private function isRawRun(Paragraph $node): bool
+    {
+        $holdsRaw = false;
+        foreach ($node->getChildren() as $child) {
+            if ($child instanceof RawInline && Elements::isRawFormat($child->getFormat())) {
+                $holdsRaw = true;
+            } elseif (!$child instanceof SoftBreak && !($child instanceof Text && trim($child->getContent(), " \t\n\f\r") === '')) {
+                return false;
+            }
+        }
+
+        return $holdsRaw;
     }
 
     private function isImageRun(Paragraph $node): bool
