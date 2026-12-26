@@ -68,6 +68,11 @@ final class TypedCopyFiles
     {
         $file = $this->files[$node] ?? null;
 
-        return $file instanceof IncludeNode ? $this->placed[$file] ?? $file : $file;
+        // The expansion rebuilds an include, and the resolution may rebuild it again.
+        while ($file instanceof IncludeNode && isset($this->placed[$file])) {
+            $file = $this->placed[$file];
+        }
+
+        return $file;
     }
 }

@@ -11,9 +11,11 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\CaptionNumber;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\ListNode;
@@ -25,6 +27,7 @@ use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableColumn;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use SplObjectStorage;
 
@@ -73,9 +76,83 @@ final class TypedMarkdownListTable
      */
     private SplObjectStorage $spans;
 
-    public function __construct(private TypedExportLosses $losses)
+    /**
+     * The blocks of each flattened cell whose caption stands behind them in the line.
+     *
+     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node\TableCell, array<\MarkupCarve\Carve\Ast\Node>>
+     */
+    private SplObjectStorage $hosts;
+
+    public function __construct(private TypedExportLosses $losses, private TypedMarkdownNodes $nodes)
     {
         $this->spans = new SplObjectStorage();
+        $this->hosts = new SplObjectStorage();
+    }
+
+    /**
+     * The blocks of a cell whose captions its line holds, in source order.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    public function captionHosts(TableCell $cell): array
+    {
+        return $this->hosts->offsetExists($cell) ? $this->hosts[$cell] : [];
+    }
+
+    /**
+     * The numbers of the captions in the rows, by the `spl_object_id` of their node: the resolution numbers the captions
+     * of the fallback, which stand in the same order.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
+     * @param array<\MarkupCarve\Carve\Ast\Node\BlockExtension> $tables
+     *
+     * @return array<int, int>
+     */
+    public function rowCaptionNumbers(Document $doc, array $tables): array
+    {
+        $numbers = [];
+        $walker = new NodeWalker($doc);
+        foreach ($tables as $table) {
+            $rows = $this->rows($table);
+            $written = $rows === null ? [] : $this->captionNumbers([$rows], $walker, true);
+            $resolved = $written === [] ? [] : $this->captionNumbers($table->fallback, $walker, false);
+            foreach (count($written) === count($resolved) ? $written : [] as $at => $number) {
+                if ($resolved[$at]->n !== null) {
+                    $numbers[spl_object_id($number)] = $resolved[$at]->n;
+                }
+            }
+        }
+
+        return $numbers;
+    }
+
+    /**
+     * The caption numbers below the nodes in source order, in the rows of the list tables or in their fallback.
+     *
+     * @param array<object> $nodes
+     * @param \MarkupCarve\Carve\Ast\NodeWalker $walker
+     * @param bool $inRows
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\Node\CaptionNumber>
+     */
+    private function captionNumbers(array $nodes, NodeWalker $walker, bool $inRows): array
+    {
+        $found = [];
+        $pending = array_reverse($nodes);
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            if ($node instanceof CaptionNumber) {
+                $found[] = $node;
+            } elseif ($node instanceof BlockExtension) {
+                $rows = $inRows ? $this->rows($node) : null;
+                $fallback = $node->fallback !== [] ? $node->fallback : $node->children;
+                array_push($pending, ...array_reverse($rows !== null ? [$rows] : $fallback));
+            } elseif ($node instanceof Node && !$node instanceof Text) {
+                array_push($pending, ...array_reverse($walker->children($node)));
+            }
+        }
+
+        return $found;
     }
 
     /**
@@ -281,9 +358,17 @@ final class TypedMarkdownListTable
 
             return $cell;
         }
-        $inlines = $this->flatBlocks($blocks);
+        $hosts = [];
+        $inlines = $this->flatBlocks($blocks, $hosts);
+        if ($inlines === null || $inlines === []) {
+            return new TableCell($blocks, $header);
+        }
+        $cell = new TableCell([new CellParagraph($inlines)], $header);
+        if ($hosts !== []) {
+            $this->hosts[$cell] = $hosts;
+        }
 
-        return new TableCell($inlines !== null && $inlines !== [] ? [new CellParagraph($inlines)] : $blocks, $header);
+        return $cell;
     }
 
     /**
@@ -307,34 +392,44 @@ final class TypedMarkdownListTable
     }
 
     /**
+     * The blocks as one line of inlines, a caption behind its block.
+     *
      * @param array<object> $children
+     * @param array<\MarkupCarve\Carve\Ast\Node> $hosts Takes the blocks that have a caption.
      *
      * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>|null
      */
-    private function flatBlocks(array $children): ?array
+    private function flatBlocks(array $children, array &$hosts): ?array
     {
         $inlines = [];
         foreach ($children as $child) {
-            $part = $this->flatBlock($child);
-            if ($part === null) {
+            $caption = $this->nodes->captionOf($child);
+            if ($caption !== null && $child instanceof Node) {
+                $hosts[] = $child;
+            }
+            $block = $this->flatBlock($child, $hosts);
+            $behind = $block === null || $caption === null ? [] : $this->flatBlocks($caption->children, $hosts);
+            if ($block === null || $behind === null) {
                 return null;
             }
-            if ($part === []) {
-                continue;
+            foreach ([$block, $behind] as $part) {
+                if ($part !== [] && $inlines !== []) {
+                    $inlines[] = new Text(' ');
+                }
+                array_push($inlines, ...$part);
             }
-            if ($inlines !== []) {
-                $inlines[] = new Text(' ');
-            }
-            array_push($inlines, ...$part);
         }
 
         return $inlines;
     }
 
     /**
+     * @param object $block
+     * @param array<\MarkupCarve\Carve\Ast\Node> $hosts
+     *
      * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>|null
      */
-    private function flatBlock(object $block): ?array
+    private function flatBlock(object $block, array &$hosts): ?array
     {
         return match (true) {
             $block instanceof Paragraph, $block instanceof Heading => $block->children,
@@ -346,20 +441,23 @@ final class TypedMarkdownListTable
                     (string)preg_replace('/(?:\r\n|\r|\n)$/D', '', $block->value),
                 )),
             ],
-            $block instanceof ListNode => $this->flatList($block),
-            $block instanceof BlockQuote, $block instanceof Div, $block instanceof Section => $this->flatBlocks($block->children),
+            $block instanceof ListNode => $this->flatList($block, $hosts),
+            $block instanceof BlockQuote, $block instanceof Div, $block instanceof Section => $this->flatBlocks($block->children, $hosts),
             default => null,
         };
     }
 
     /**
+     * @param \MarkupCarve\Carve\Ast\Node\ListNode $list
+     * @param array<\MarkupCarve\Carve\Ast\Node> $hosts
+     *
      * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>|null
      */
-    private function flatList(ListNode $list): ?array
+    private function flatList(ListNode $list, array &$hosts): ?array
     {
         $out = [];
         foreach ($list->children as $index => $item) {
-            $part = $this->flatBlocks($item instanceof ListItem ? $item->children : []);
+            $part = $this->flatBlocks($item instanceof ListItem ? $item->children : [], $hosts);
             if ($part === null) {
                 return null;
             }

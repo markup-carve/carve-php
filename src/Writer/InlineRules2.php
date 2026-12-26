@@ -566,7 +566,7 @@ trait InlineRules2
         if (!in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)) {
             return null;
         }
-        $value = $this->read->value($node);
+        $value = $type === NodeType::Code ? (new CodeValue($this->read->value($node)))->joined() : $this->read->value($node);
         if (!str_contains($value, "\n")) {
             return null;
         }

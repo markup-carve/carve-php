@@ -561,7 +561,7 @@ final class TypedMarkdownInlines
             $node instanceof Tag => $this->social($node, false, $node->name, '#' . $node->name),
             $node instanceof CitationGroup => $this->escapedLiteral($node, $node->raw),
             $node instanceof NonBreakingSpace => "\u{00A0}",
-            $node instanceof CaptionNumber => $node->n === null ? '#' : (string)$node->n,
+            $node instanceof CaptionNumber => (string)($node->n ?? $this->run->rowCaptionNumbers[spl_object_id($node)] ?? '#'),
             $node instanceof CriticComment => '<span class="critic-comment">' . MarkdownSyntax::escapeText($node->value) . '</span>',
             $node instanceof Math => $this->leaves->math($node),
             default => $this->leaf($node),

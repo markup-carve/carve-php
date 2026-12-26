@@ -19,8 +19,6 @@ final class ImportFixtureKnownFails
         'html' => [
             'ticket-carve-7681' => true,
             'ticket-carve-7683' => true,
-            // carve#8806: a blank line in a code span is written as spaces.
-            'ticket-carve-rs-5354' => true,
         ],
         'bbcode' => [],
         'djot' => [],
