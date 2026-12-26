@@ -15,10 +15,5 @@ enum IndexHeadingPlace
 
     case Note;
 
-    /**
-     * In a note whose key its file already has: only the readonly resolver reads it, in file order.
-     */
-    case RepeatedNote;
-
     case Extension;
 }

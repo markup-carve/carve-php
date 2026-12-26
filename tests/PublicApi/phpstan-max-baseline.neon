@@ -25,24 +25,6 @@ parameters:
 			path: ../../src/Block/TableBuilder.php
 
 		-
-			message: '#^Anonymous function should return array but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Cli/Command.php
-
-		-
-			message: '#^Cannot access offset ''id'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: ../../src/Cli/Command.php
-
-		-
-			message: '#^Cannot access offset ''text'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
-			path: ../../src/Cli/Command.php
-
-		-
 			message: '#^Method MarkupCarve\\Carve\\Cli\\Command\:\:extensionSettings\(\) should return array\<string, array\<string, mixed\>\> but returns array\<string, array\<mixed\>\>\.$#'
 			identifier: return.type
 			count: 1
