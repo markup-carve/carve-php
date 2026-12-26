@@ -177,6 +177,7 @@ final class UnhostedFields
             return $changes === [] ? null : $this->read->with($node, $changes);
         }
         $changes = [];
+        $around = $needed;
         if ($this->isExtension($node)) {
             $this->markClaimedCaption($node, $path, $needed, $keeper);
             $needed[$path] = true;
@@ -186,7 +187,7 @@ final class UnhostedFields
                 $keeper ??= $path;
             }
         }
-        $changes += $this->stripped($node, $this->fieldsOf($node), $path, $needed, $keeper);
+        $changes += $this->stripped($node, $this->fieldsOf($node), $path, $around, $keeper);
         foreach ($this->writtenSlots($node) as $field => $value) {
             $at = $path . '/' . $field;
             [$slotNeeded, $slotKeeper] = $this->captions[$at] ?? [$needed, $keeper];
@@ -298,8 +299,8 @@ final class UnhostedFields
             return [];
         }
         $lost = $this->holdsContentData($node) ? $held : array_values(array_diff($held, ['data']));
-        // The source of an extension stands for all its fields, and the loss of one without a source covers them.
-        if ($lost !== [] && !$this->isQualified($node)) {
+        // The loss of an extension without a source covers its fields.
+        if ($lost !== [] && (!$this->isQualified($node) || $this->read->has($node, 'source'))) {
             $this->stripped[] = [$path, $node->type()->value, $lost, $needed];
         }
 

@@ -47,8 +47,8 @@ trait WriteCheckInitialization
     }
 
     /**
-     * A space for the line feed of each attribute value at or below `$node`; null where there is none. Only a tree with
-     * a reported value changes, so the writer's other attribute paths share the same spelling.
+     * `$node` with the attributes at or below it as `AttributeSpelling` gives them; null where nothing changes. Only a tree
+     * with a reported value changes, so the writer's other attribute paths share the same spelling.
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      *
@@ -56,19 +56,12 @@ trait WriteCheckInitialization
      */
     private function spelledAttributeValues(Node $node): ?Node
     {
-        $pairs = $this->nodeRead->keyValues($node);
-        $spelled = false;
-        foreach ($pairs as $at => [$key, $value]) {
-            if (BraceBlock::isKey($key) && str_contains($value, "\n")) {
-                $pairs[$at][1] = str_replace("\n", ' ', $value);
-                $spelled = true;
-            }
-        }
-        $node = $spelled ? $this->nodeRead->withKeyValues($node, $pairs) : $node;
+        $spelled = (new AttributeSpelling($this->nodeRead, $this->coreSources))->of($node);
+        $node = $spelled ?? $node;
         $skip = $this->nodeRead->is($node, NodeType::IncludeNode) ? [...self::NON_NODE_FIELDS, 'children'] : self::NON_NODE_FIELDS;
         $copied = $this->text->keepingBlanks($this->spelledAttributeValues(...));
 
-        return $this->nodeRead->withEachNode($node, $copied, $skip) ?? ($spelled ? $node : null);
+        return $this->nodeRead->withEachNode($node, $copied, $skip) ?? $spelled;
     }
 
     /**
