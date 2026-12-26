@@ -29,7 +29,7 @@ final class HtmlWideTags8849Test extends TestCase
 
         // No tag has many attributes here, however the search for one starts.
         foreach (['<p', '<a', '<p a=1>'] as $start) {
-            $this->assertNull(WideTags::of(str_repeat($start, $count) . '>'));
+            $this->assertNull((new WideTags(str_repeat($start, $count) . '>'))->html);
         }
     }
 
@@ -55,10 +55,10 @@ final class HtmlWideTags8849Test extends TestCase
             }
             array_push($pending, ...array_reverse($node->children));
         }
-        $wide = WideTags::of($html);
+        $wide = new WideTags($html);
 
         $this->assertSame($expected, $actual);
-        $this->assertSame($shortened, $wide !== null && $wide->restore(HtmlParser::parse($wide->html)));
+        $this->assertSame($shortened, $wide->html !== null && $wide->restore(HtmlParser::parse($wide->html)));
     }
 
     /**

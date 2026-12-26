@@ -47,11 +47,12 @@ final class WideTags
         . 'a|b|big|code|em|font|i|nobr|s|small|strike|strong|tt|u)[ \t\n\f\r/])';
 
     /**
-     * The input with the tags in short form.
+     * The input with the tags in short form. Null when no tag has many attributes, or when the short form could be read
+     * in another encoding.
      */
-    public readonly string $html;
+    public readonly ?string $html;
 
-    private readonly string $mark;
+    private string $mark = 'carve-wide-tag';
 
     /**
      * The name and the parts of each tag in short form.
@@ -67,18 +68,22 @@ final class WideTags
      */
     private array $restored = [];
 
-    private function __construct(string $html, int $offset)
+    public function __construct(string $html)
     {
-        $mark = 'carve-wide-tag';
-        while (stripos($html, $mark) !== false) {
-            $mark .= '-x';
+        $at = $this->next($html, 0);
+        if ($at === null || $this->changesEncoding($html, $at)) {
+            $this->html = null;
+
+            return;
         }
-        $this->mark = $mark;
+        while (stripos($html, $this->mark) !== false) {
+            $this->mark .= '-x';
+        }
         $out = '';
         $copied = 0;
-        for ($at = $offset; $at !== null; $at = self::next($html, $copied)) {
-            [$name, $parts, $end] = self::read($html, $at);
-            $out .= substr($html, $copied, $at - $copied) . '<' . $name . $parts[0] . ' ' . $mark . '=' . count($this->tags) . ' ';
+        for (; $at !== null; $at = $this->next($html, $copied)) {
+            [$name, $parts, $end] = $this->read($html, $at);
+            $out .= substr($html, $copied, $at - $copied) . '<' . $name . $parts[0] . ' ' . $this->mark . '=' . count($this->tags) . ' ';
             $this->tags[] = [strtolower($name), $parts];
             $copied = $end;
         }
@@ -86,27 +91,17 @@ final class WideTags
     }
 
     /**
-     * Null when no tag has many attributes, or when the short form could be read in another encoding.
-     */
-    public static function of(string $html): ?self
-    {
-        $offset = self::next($html, 0);
-
-        return $offset === null || self::changesEncoding($html, $offset) ? null : new self($html, $offset);
-    }
-
-    /**
      * The parser looks for a `<meta>` with an encoding in the first 1024 bytes only, and a short form moves later ones
      * there. In every encoding a `<meta>` can name, ASCII without shift and escape characters is itself.
      */
-    private static function changesEncoding(string $html, int $offset): bool
+    private function changesEncoding(string $html, int $offset): bool
     {
         $meta = strripos($html, '<meta');
 
         return $meta !== false && ($meta > $offset || preg_match('/[\x80-\xff\x0e\x0f\x1b]/', $html) === 1);
     }
 
-    private static function next(string $html, int $offset): ?int
+    private function next(string $html, int $offset): ?int
     {
         // The search goes on behind a tag with fewer attributes, not inside it.
         $pattern = '~<' . self::READ_BY_PARSER . '[a-z][^ \t\n\f\r/>]*+' . self::ATTRIBUTE . '{0,' . self::PART . '}+'
@@ -118,7 +113,7 @@ final class WideTags
     /**
      * @return array{0: string, 1: list<string>, 2: int} The name, the parts and the end of the last attribute.
      */
-    private static function read(string $html, int $at): array
+    private function read(string $html, int $at): array
     {
         $name = substr($html, $at + 1, strcspn($html, " \t\n\f\r/>", $at + 1));
         $end = $at + 1 + strlen($name);

@@ -127,15 +127,15 @@ final class HtmlParser
         if ($legacy || !self::html5()) {
             return (new self())->legacy($html, $document);
         }
-        $wide = WideTags::of($html);
-        if ($wide !== null) {
-            $root = $document ? self::html5Document($wide->html) : self::html5Fragment($wide->html);
+        $wide = new WideTags($html);
+        if ($wide->html !== null) {
+            $root = self::html5Tree($wide->html, $document);
             if ($wide->restore($root)) {
                 return $root;
             }
         }
 
-        return $document ? self::html5Document($html) : self::html5Fragment($html);
+        return self::html5Tree($html, $document);
     }
 
     private function imageTagAsImg(string $html): string
@@ -143,22 +143,17 @@ final class HtmlParser
         return (new HtmlImageTableTokens())->normalize($html);
     }
 
-    private static function html5Document(string $html): HtmlNode
+    private static function html5Tree(string $html, bool $document): HtmlNode
     {
-        $doc = HTMLDocument::createFromString((new self())->imageTagAsImg($html), LIBXML_NOERROR);
+        $html = (new self())->imageTagAsImg($html);
+        if ($document) {
+            $source = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+        } else {
+            $source = HTMLDocument::createEmpty()->createElement('body');
+            $source->innerHTML = $html;
+        }
         $root = new HtmlNode(HtmlNode::ROOT);
-        self::copy($doc, $root);
-
-        return $root;
-    }
-
-    private static function html5Fragment(string $html): HtmlNode
-    {
-        $doc = HTMLDocument::createEmpty();
-        $body = $doc->createElement('body');
-        $body->innerHTML = (new self())->imageTagAsImg($html);
-        $root = new HtmlNode(HtmlNode::ROOT);
-        self::copy($body, $root);
+        self::copy($source, $root);
 
         return $root;
     }
@@ -218,7 +213,7 @@ final class HtmlParser
      */
     private static function templateContent(string $inner): array
     {
-        $holder = self::html5Fragment($inner);
+        $holder = self::html5Tree($inner, false);
         foreach ($holder->children as $child) {
             $child->parent = null;
         }
