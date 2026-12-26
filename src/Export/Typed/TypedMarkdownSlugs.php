@@ -110,13 +110,14 @@ final class TypedMarkdownSlugs
      * The GFM slug of each heading with an id, with GFM's numbering of repeats in written order: the notes stand behind
      * the body. An id used twice belongs to the first heading of the source (C2-H-024).
      */
-    public function collect(Document $doc, TypedMarkdownScan $scan): void
+    public function collect(Document $doc, TypedMarkdownScan $scan, ?TypedNoteLabels $labels): void
     {
-        foreach ($scan->headingInNote ? (new TypedNotes($doc))->notes : [] as $note) {
+        $this->used = $labels->referenced ?? [];
+        foreach ($labels === null && $scan->headingInNote ? (new TypedNotes($doc))->notes : [] as $note) {
             $this->used[spl_object_id($note)] = true;
         }
         $this->headings($doc->children, 'body');
-        if ($scan->headingInNote && $this->captioned !== [] && $this->addCaptionNotes($doc, $scan)) {
+        if ($labels === null && $scan->headingInNote && $this->captioned !== [] && $this->addCaptionNotes($doc, $scan)) {
             $this->source = [];
             $this->written = ['body' => [], 'notes' => []];
             $this->headings($doc->children, 'body');
@@ -141,10 +142,6 @@ final class TypedMarkdownSlugs
      */
     private function addCaptionNotes(Document $doc, TypedMarkdownScan $scan): bool
     {
-        $definitions = [];
-        foreach ($scan->definitions as $note) {
-            $definitions[$note->key] = $note;
-        }
         $before = count($this->used);
         $pending = [];
         foreach ($this->captioned as $table) {
@@ -152,7 +149,7 @@ final class TypedMarkdownSlugs
         }
         while ($pending !== []) {
             foreach ($scan->noteKeys($doc, array_pop($pending), $this->listTables) as $key) {
-                $note = $definitions[$key] ?? null;
+                $note = $scan->definitions[$key] ?? null;
                 if ($note !== null && !isset($this->used[spl_object_id($note)])) {
                     $this->used[spl_object_id($note)] = true;
                     $pending[] = $note;

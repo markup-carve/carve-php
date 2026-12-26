@@ -259,12 +259,14 @@ final class TypedMarkdownLeaves implements TypedXrefText
 
     public function footnoteRef(FootnoteRef $node): string
     {
-        $key = MarkdownSyntax::escapeHtml($node->key);
-        if ($node->number === null && !isset($this->footnotes[$node->key])) {
-            return '\[^' . str_replace('\\', '\\\\', $key) . '\]';
+        $notes = $this->run->notes;
+        $found = $node->number !== null || isset($this->footnotes[$node->key]);
+        $label = $notes === null ? ($found ? $node->key : null) : $notes->of($node);
+        if ($label === null) {
+            return '\[^' . str_replace('\\', '\\\\', MarkdownSyntax::escapeHtml($node->key)) . '\]';
         }
 
-        return '[^' . $key . ']';
+        return '[^' . MarkdownSyntax::escapeHtml($label) . ']';
     }
 
     public function abbreviation(Abbreviation $node, bool $insideAbbr): string
