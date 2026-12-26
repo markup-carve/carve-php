@@ -10,11 +10,13 @@ use MarkupCarve\Carve\Html\Typed\Diff\DiffStepKind;
 use MarkupCarve\Carve\Html\Typed\Diff\InlineHtml;
 use MarkupCarve\Carve\Html\Typed\Diff\LinkNoteMarks;
 use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\SoftBreak;
 
 /**
  * The inline nodes of `DiffRenderer`, with the text of a changed link.
  *
  * @phpstan-import-type DiffNode from \MarkupCarve\Carve\Html\DiffRenderer
+ * @phpstan-import-type Step from \MarkupCarve\Carve\Html\DiffRenderer
  *
  * @internal
  */
@@ -29,15 +31,13 @@ trait DiffRendererInlines
      */
     private function inlineHtml(array $node, bool $deleted = false, bool $oldLive = false): InlineHtml
     {
-        if ($node['type'] === NodeType::SoftBreak->value && $this->plain === null) {
-            return new InlineHtml("\n");
+        if ($node['type'] === NodeType::SoftBreak->value) {
+            return new InlineHtml($this->softBreak());
         }
-        $profile = $this->options['profile'] ?? RenderProfile::Full->value;
-        if ($node['type'] === NodeType::Text->value && $profile === RenderProfile::Full->value) {
+        if ($node['type'] === NodeType::Text->value) {
             return new InlineHtml(Escape::text($node['value'] ?? ''));
         }
-        $inline = $this->plain === null ? $node : ['children' => [$node]] + $this->plain;
-        $inline = $this->linkNotes === null ? $inline : ['type' => 'link', 'href' => LinkNoteMarks::HREF, 'children' => [$inline]];
+        $inline = $this->linkNotes === null ? $node : ['type' => 'link', 'href' => LinkNoteMarks::HREF, 'children' => [$node]];
         $html = $this->markup->paragraphText($this->fragment(['type' => 'paragraph', 'children' => [$inline]], $deleted, $oldLive));
 
         return $this->linkNotes?->split($html) ?? new InlineHtml($html);
@@ -58,55 +58,117 @@ trait DiffRendererInlines
     }
 
     /**
-     * C2-H-165: a node outside the profile writes no element, and neither does a node in it.
-     *
-     * @phpstan-param DiffNode $node
-     *
-     * @param array<string, array|bool|int|string|null> $node
+     * A soft break as the render writes it.
      */
-    private function writesPlainText(array $node): bool
+    private function softBreak(): string
     {
-        $profile = $this->engineOptions->profile;
-        if ($this->plain !== null || !Profile::admitsInlineType($profile->value, $node['type'])) {
-            return true;
-        }
-
-        // C2-H-081: link text unwraps a link, whatever its destination.
-        return $profile === RenderProfile::Comment && $node['type'] === NodeType::Link->value
-            && isset($node['href']) && $this->linkNotes === null
-            && !UrlPolicy::passes($node['href'], $this->engineOptions);
+        return match ($this->engineOptions->softBreak) {
+            SoftBreak::Br => $this->engineOptions->xhtml ? "<br />\n" : "<br>\n",
+            SoftBreak::Space => ' ',
+            SoftBreak::Newline => "\n",
+        };
     }
 
     /**
-     * C2-H-165: there is no element to hold the marks, so the text is marked where it stands.
+     * C2-H-221: aligns inline nodes. Under a profile adjacent texts read as one, so lists with the same text are the
+     * same, and between two equal nodes the texts are joined before they pair.
      *
-     * @phpstan-param DiffNode $a
-     * @phpstan-param DiffNode $b
+     * @param list<DiffNode> $a
+     * @param list<DiffNode> $b
      *
-     * @param array<string, array|bool|int|string|null> $a
-     * @param array<string, array|bool|int|string|null> $b
+     * @return list<Step>
      */
-    private function pairedPlainText(array $a, array $b): string
+    private function alignInlines(array $a, array $b): array
     {
-        // A changed definition can refuse the new destination alone.
-        if (!$this->writesPlainText($a)) {
-            return $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
+        $steps = self::align($a, $b);
+        if (!$this->isProfiled() || $this->allSame($steps) || (!$this->hasJoints($a) && !$this->hasJoints($b))) {
+            return $steps;
         }
-        // A citation group holds no inline nodes, and an extension with a fallback writes that and not its children.
-        if ($b['type'] === NodeType::CitationGroup->value || isset($b['fallback'])) {
-            return $this->sameInline($a, $b);
+        $joined = self::align($this->joinedTexts($a), $this->joinedTexts($b));
+        if ($this->allSame($joined)) {
+            return $joined;
         }
-        // An index entry in a refused link gives no text.
-        if ($this->inlineFragment($b) === '' && $this->inlineFragment($a, true) === '') {
-            return '';
+        $out = [];
+        $gap = [];
+        foreach ($steps as $step) {
+            if ($step['kind'] !== 'same') {
+                $gap[] = $step;
+
+                continue;
+            }
+            array_push($out, ...$this->joinedGap($gap));
+            $out[] = $step;
+            $gap = [];
         }
-        $outer = $this->plain;
-        $this->plain ??= $b;
-        try {
-            return $this->inlineSteps($a['children'] ?? [], $b['children'] ?? []);
-        } finally {
-            $this->plain = $outer;
+        array_push($out, ...$this->joinedGap($gap));
+
+        return $out;
+    }
+
+    /**
+     * @param list<Step> $steps
+     *
+     * @return list<Step>
+     */
+    private function joinedGap(array $steps): array
+    {
+        $removed = array_column($steps, 'old');
+        $added = array_column($steps, 'next');
+
+        return $this->hasJoints($removed) || $this->hasJoints($added)
+            ? self::align($this->joinedTexts($removed), $this->joinedTexts($added)) : $steps;
+    }
+
+    /**
+     * @param list<Step> $steps
+     */
+    private function allSame(array $steps): bool
+    {
+        return array_unique(array_column($steps, 'kind')) === ['same'];
+    }
+
+    /**
+     * @param list<DiffNode> $nodes
+     */
+    private function hasJoints(array $nodes): bool
+    {
+        foreach ($nodes as $at => $node) {
+            if ($node['type'] === NodeType::Text->value && ($nodes[$at + 1]['type'] ?? null) === NodeType::Text->value) {
+                return true;
+            }
         }
+
+        return false;
+    }
+
+    /**
+     * @param list<DiffNode> $nodes
+     *
+     * @return list<DiffNode>
+     */
+    private function joinedTexts(array $nodes): array
+    {
+        $out = [];
+        $text = '';
+        foreach ($nodes as $at => $node) {
+            if ($node['type'] !== NodeType::Text->value) {
+                $out[] = $node;
+
+                continue;
+            }
+            $text .= $node['value'] ?? '';
+            if (($nodes[$at + 1]['type'] ?? null) !== NodeType::Text->value) {
+                $out[] = ['type' => $node['type'], 'value' => $text];
+                $text = '';
+            }
+        }
+
+        return $out;
+    }
+
+    private function isProfiled(): bool
+    {
+        return $this->engineOptions->profile !== RenderProfile::Full;
     }
 
     /**

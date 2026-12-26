@@ -311,9 +311,9 @@ final class Profile
         return Escape::text($this->inlineText($node));
     }
 
-    public function plainInline(Node $node): string
+    public function textOf(Node $node): string
     {
-        return Escape::text($this->inlineText($node));
+        return $this->inlineText($node);
     }
 
     /**

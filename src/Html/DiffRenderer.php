@@ -20,10 +20,11 @@ use MarkupCarve\Carve\Option\RenderProfile;
 use UnexpectedValueException;
 
 /**
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  * @phpstan-type DiffNode array{
  *     type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,
  *     task?:array<string, string>,key?:string,name?:string,marker?:array{kind:string,start?:int|null},
- *     href?:string,fallback?:list<DiffNode>,pos?:array{startOffset?:int,endOffset?:int,file?:string},diffTaskName?:string,
+ *     href?:string,fallback?:list<DiffNode>,role?:string,attrs?:Json,pos?:array{startOffset?:int,endOffset?:int,file?:string},diffTaskName?:string,
  * }
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *
@@ -75,13 +76,6 @@ final class DiffRenderer
      * @var \MarkupCarve\Carve\Html\Typed\Diff\LinkNoteMarks|null Set while the text of a changed link renders.
      */
     private ?LinkNoteMarks $linkNotes = null;
-
-    /**
-     * @phpstan-var DiffNode|null
-     *
-     * @var array<string, array|bool|int|string|null>|null The node around the ones that render, where the profile writes it as plain text.
-     */
-    private ?array $plain = null;
 
     /**
      * Hold both render views and the options for this diff call.
@@ -521,9 +515,6 @@ final class DiffRenderer
         if (!isset($a['children'], $b['children']) || !self::equal(array_diff_key($a, $slots), array_diff_key($b, $slots))) {
             return $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
         }
-        if ($this->writesPlainText($b)) {
-            return $this->pairedPlainText($a, $b);
-        }
         if ($b['type'] === NodeType::Link->value) {
             return $this->pairedLink($a, $b);
         }
@@ -540,7 +531,7 @@ final class DiffRenderer
     private function inlineSteps(array $a, array $b): string
     {
         $out = '';
-        foreach (self::align($a, $b) as $step) {
+        foreach ($this->alignInlines($a, $b) as $step) {
             $kind = $step['kind'];
             if ($kind === 'old' && isset($step['old'])) {
                 $out .= $this->markedInline(DiffStepKind::Old, $step['old']);

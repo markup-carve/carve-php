@@ -156,8 +156,8 @@ final class TypedResolution
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node\Footnote> $rebuilt The definitions written in place of notes, by
-     *   the object id of the note.
+     * @param array<int, \MarkupCarve\Carve\Ast\Node\Footnote|\MarkupCarve\Carve\Ast\Node\InlineFootnote> $rebuilt The
+     *   nodes written in place of notes, by the object id of the note.
      */
     public function replaceNotes(array $rebuilt): void
     {

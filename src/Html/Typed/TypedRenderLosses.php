@@ -71,6 +71,16 @@ final class TypedRenderLosses
     }
 
     /**
+     * C2-H-130: whether one of the losses of a render makes it throw under `strictLosses`.
+     *
+     * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses
+     */
+    public function fail(array $losses): bool
+    {
+        return $this->o->strictLosses && $this->counted($losses) !== [];
+    }
+
+    /**
      * C2-H-204: the losses `allowLosses` does not name, which alone count for `strictLosses` and `maxLosses`.
      *
      * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses

@@ -81,6 +81,11 @@ final readonly class DiffMarkup
         $this->layout = new DiffLayout();
     }
 
+    public function hasMarks(string $html): bool
+    {
+        return str_contains($html, self::INS) || str_contains($html, self::DEL);
+    }
+
     /**
      * `$html` in a deletion or insertion marker; a block marker stands on its own lines around the indented block.
      */

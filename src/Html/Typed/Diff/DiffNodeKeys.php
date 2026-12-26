@@ -65,8 +65,9 @@ final class DiffNodeKeys
 
     /**
      * @param bool $contentOnly Whether attributes, language, direction and metadata make no change either.
+     * @param bool $joinsTexts Whether adjacent texts read as one, as in a tree a profile rewrote.
      */
-    public function __construct(private readonly bool $contentOnly = false)
+    public function __construct(private readonly bool $contentOnly = false, private readonly bool $joinsTexts = false)
     {
         $this->deep = new WeakMap();
         $this->shallow = new WeakMap();
@@ -193,6 +194,9 @@ final class DiffNodeKeys
         }
         if (!is_array($value)) {
             return is_scalar($value) ? $this->scalar($value) : 'n';
+        }
+        if ($this->joinsTexts && array_is_list($value)) {
+            $value = (new JoinedTexts())->of($value);
         }
         $out = '[';
         foreach ($value as $key => $item) {

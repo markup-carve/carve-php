@@ -344,6 +344,14 @@ final class TypedHtmlRenderer
     }
 
     /**
+     * A soft break as this renderer writes it.
+     */
+    public function softBreak(): string
+    {
+        return $this->inline->softBreak;
+    }
+
+    /**
      * The document's blocks with the facts of one render: the derived-text budget, the profile and the snippets.
      */
     private function document(Document $doc): string

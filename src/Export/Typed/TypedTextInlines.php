@@ -155,7 +155,7 @@ final class TypedTextInlines implements TypedXrefText
     }
 
     /**
-     * Text of a degraded construct as the profile's HTML holds it: Profile::plainInline() escapes it, which drops what
+     * Text of a degraded construct as the profile's HTML holds it: Profile::textOf() escaped, which drops what
      * HTML cannot hold, and Text::decodeHtml() reads it back.
      */
     public function htmlText(string $text): string

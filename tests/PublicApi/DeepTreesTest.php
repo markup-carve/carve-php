@@ -117,7 +117,7 @@ final class DeepTreesTest extends TestCase
         $options = new Options(extensions: [Name::Citations]);
         self::assertSame(Carve::render($source), Carve::renderDiff($old, Carve::parse($source), $options));
         $comment = new Options(extensions: [Name::Citations], profile: RenderProfile::Comment);
-        self::assertSame('2151ab7b6e', substr(md5(Carve::renderDiff($old, $next, $comment)), 0, 10));
+        self::assertSame('<p>x</p>', Carve::renderDiff($old, $next, $comment));
     }
 
     public function testTheViewOfNestedSnippetCopiesReadsAsATree(): void
