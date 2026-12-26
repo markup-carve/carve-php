@@ -43,6 +43,11 @@ final class CellForms
      */
     public array $losses = [];
 
+    /**
+     * The fields that a report names in the cell being read.
+     */
+    private ?LostFields $lost = null;
+
     private readonly LossEntry $entries;
 
     /**
@@ -54,7 +59,13 @@ final class CellForms
         $this->entries = new LossEntry();
     }
 
-    public function table(Table $table, string $path): FormTable
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Table $table
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\LostPlaces|null $lost The lost fields of a supplied table.
+     * @param string $supplied The path of that table in the supplied tree.
+     */
+    public function table(Table $table, string $path, ?LostPlaces $lost = null, string $supplied = ''): FormTable
     {
         $rows = [];
         foreach ($this->read->childList($table) as $g => $group) {
@@ -63,13 +74,17 @@ final class CellForms
                     continue;
                 }
                 $at = $path . '/children/' . $g . '/children/' . $r;
+                $from = $supplied . '/children/' . $g . '/children/' . $r;
                 $cells = [];
                 foreach ($this->read->childList($row) as $c => $cell) {
                     $content = $this->read->childList($cell)[0] ?? null;
-                    $cells[$c] = $content instanceof CellParagraph
-                        ? $this->cell($this->read->childList($content), $at . '/children/' . $c . '/children/0/children') : [];
+                    $cells[$c] = $content instanceof CellParagraph ? $this->cell(
+                        $this->read->childList($content),
+                        $at . '/children/' . $c . '/children/0/children',
+                        $lost?->in($from . '/children/' . $c),
+                    ) : [];
                 }
-                $rows[] = new FormRow($row, $at, $cells);
+                $rows[] = new FormRow($lost?->bare($row, $from) ?? $row, $at, $cells);
             }
         }
 
@@ -79,11 +94,13 @@ final class CellForms
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes The content of a cell.
      * @param string $path
+     * @param \MarkupCarve\Carve\Writer\LostFields|null $lost
      *
      * @return array<\MarkupCarve\Carve\Writer\CellItem>
      */
-    public function cell(array $nodes, string $path): array
+    public function cell(array $nodes, string $path, ?LostFields $lost = null): array
     {
+        $this->lost = $lost;
         $items = $this->joined($this->items($nodes, $path));
         $items = $this->supplied ? $this->taken($items) : $items;
         $forms = [];
@@ -97,16 +114,36 @@ final class CellForms
             $value = $node->value;
             if ($at === 0 || $items[$at - 1]->node instanceof HardBreak) {
                 $value = ltrim($value, " \t");
+                if ($value !== $node->value && ($value !== '' || isset($items[$at + 1]))) {
+                    $this->loseLeadingBlanks($item);
+                }
             }
             if (!isset($items[$at + 1]) || $this->endsLine($items[$at + 1]->node)) {
                 $value = rtrim($value, " \t");
             }
             if ($value !== '') {
-                $forms[] = $value === $node->value ? $item : new CellItem($this->read->text($value), $item->origins);
+                $forms[] = $value === $node->value ? $item : new CellItem($this->read->text($value), $item->origins, $this->lost);
             }
         }
 
         return $forms;
+    }
+
+    /**
+     * C2-B-171: the blanks at the start of a line are padding, so the first text with content loses its own.
+     */
+    private function loseLeadingBlanks(CellItem $item): void
+    {
+        foreach ($item->origins as $path => $node) {
+            $value = $this->read->value($node);
+            $content = ltrim($value, " \t");
+            if ($content !== $value) {
+                $this->lose($path . '/value', $this->entries->field($node, $path, 'value'));
+            }
+            if ($content !== '') {
+                return;
+            }
+        }
     }
 
     /**
@@ -146,7 +183,7 @@ final class CellForms
             }
         }
 
-        return [...array_slice($items, 0, $at), new CellItem($this->read->withValue($comment, $value), $items[$at]->origins)];
+        return [...array_slice($items, 0, $at), new CellItem($this->read->withValue($comment, $value), $items[$at]->origins, $this->lost)];
     }
 
     /**
@@ -162,7 +199,7 @@ final class CellForms
             $here = $path . '/' . $at;
             $content = $this->unwritten($node);
             if ($content === null) {
-                $items[] = new CellItem($this->form($node, $here), [$here => $node]);
+                $items[] = new CellItem($this->form($node, $here), [$here => $node], $this->lost);
 
                 continue;
             }
@@ -284,7 +321,7 @@ final class CellForms
             $before = $joined[$last] ?? null;
             if ($item->node instanceof Text && $before?->node instanceof Text) {
                 $text = $this->read->text($before->node->value . $item->node->value);
-                $joined[$last] = new CellItem($text, $before->origins + $item->origins);
+                $joined[$last] = new CellItem($text, $before->origins + $item->origins, $this->lost);
             } elseif (
                 $item->node instanceof Code && $before?->node instanceof Code
                 && !$this->read->hasAny($before->node, self::TEXT_FIELDS)
@@ -293,7 +330,7 @@ final class CellForms
                 $path = (string)array_key_first($item->origins);
                 $this->lose($path, $this->entries->node($item->node, $path));
                 $code = $this->read->withValue($before->node, $before->node->value . $item->node->value);
-                $joined[$last] = new CellItem($code, $before->origins);
+                $joined[$last] = new CellItem($code, $before->origins, $this->lost);
             } else {
                 $joined[++$last] = $item;
             }

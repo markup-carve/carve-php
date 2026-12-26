@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 
 /**
@@ -122,6 +123,9 @@ final class SpanMarksWalk
      */
     private function row(Node $row, string $path): ?array
     {
+        if ($this->isApart($row)) {
+            return null;
+        }
         $read = $this->read;
         $this->out = [];
         $this->column = 0;
@@ -165,6 +169,27 @@ final class SpanMarksWalk
         }
 
         return $changed ? $this->out : null;
+    }
+
+    /**
+     * Whether no span starts in the row, marks a cell of it or reaches it from above.
+     */
+    private function isApart(Node $row): bool
+    {
+        foreach ($this->pending as [, $left]) {
+            if ($left > 0) {
+                return false;
+            }
+        }
+        foreach ($this->read->childList($row) as $cell) {
+            if (
+                !$cell instanceof TableCell || $cell->span !== null || ($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1
+            ) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

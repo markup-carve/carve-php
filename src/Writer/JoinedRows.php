@@ -24,6 +24,13 @@ use MarkupCarve\Carve\Generated\WriterBlocks as BlockSpelling;
 final class JoinedRows
 {
     /**
+     * The ASCII marks, each of which can take an escape.
+     *
+     * @var string
+     */
+    private const MARKS = '!../:..@[..`{..~';
+
+    /**
      * Each distinct cell as its own source reads, with that source, which is null over more than one line.
      *
      * @var array<string, array{array<\MarkupCarve\Carve\Writer\CellItem>, string|null}>
@@ -83,6 +90,90 @@ final class JoinedRows
         }
 
         return $forms;
+    }
+
+    /**
+     * The rows of `$rows` that do not read back with an escape in front of every mark of their texts either, each as it
+     * reads then. A row with a cell whose fully escaped source is not known to read back is left out.
+     *
+     * @param array<int, \MarkupCarve\Carve\Writer\FormRow> $rows The rows that `forms()` gave.
+     *
+     * @return array<int, \MarkupCarve\Carve\Writer\FormRow>
+     */
+    public function lost(array $rows): array
+    {
+        $lines = [];
+        $sources = [];
+        $cells = [];
+        foreach ($rows as $at => $row) {
+            $escaped = $this->escapedCells($row);
+            if ($escaped === null) {
+                continue;
+            }
+            $sources[$at] = $escaped;
+            $lines[] = $this->line($escaped);
+            foreach ($escaped as $cell => $source) {
+                $cells[$this->line([$source])] = $row->cells[$cell];
+            }
+        }
+        if ($lines === []) {
+            return [];
+        }
+        $tables = ($this->parse)(implode("\n\n", [...$lines, implode("\n", array_keys($cells))]) . "\n" . $this->tail);
+        $alone = $tables[count($lines)]->rows ?? [];
+        if (count($tables) !== count($lines) + 1 || count($alone) !== count($cells)) {
+            return [];
+        }
+        $known = [];
+        foreach (array_keys($cells) as $at => $line) {
+            $known[$line] = count($alone[$at]->cells) === 1 && $this->prints->same($cells[$line], $alone[$at]->cells[0]);
+        }
+        $lost = [];
+        foreach (array_keys($sources) as $place => $at) {
+            $isKnown = array_filter($sources[$at], fn (string $source): bool => !$known[$this->line([$source])]) === [];
+            $read = $tables[$place]->rows;
+            if ($isKnown && count($read) === 1 && !$rows[$at]->equals($read[0], $this->prints)) {
+                $lost[$at] = $read[0];
+            }
+        }
+
+        return $lost;
+    }
+
+    /**
+     * The sources of the cells of a row with an escape in front of each mark, null where a cell needs a write for that.
+     *
+     * @return array<int, string>|null
+     */
+    private function escapedCells(FormRow $row): ?array
+    {
+        $sources = [];
+        foreach ($row->cells as $cell => $items) {
+            $node = count($items) === 1 ? $items[array_key_first($items)]->node : null;
+            $source = $node instanceof Text ? addcslashes($node->value, self::MARKS) : $this->markless($items);
+            if ($source === null || $row->mark($cell) !== null) {
+                return null;
+            }
+            $sources[$cell] = $source;
+        }
+
+        return $sources;
+    }
+
+    /**
+     * The known source of a cell whose texts hold no mark, null for any other one.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\CellItem> $items
+     */
+    private function markless(array $items): ?string
+    {
+        foreach ($items as $item) {
+            if ($this->letters($item->node) !== $item->node) {
+                return null;
+            }
+        }
+
+        return $items === [] ? '' : $this->cells[$this->prints->of($this->prints->paragraph($items))][1] ?? null;
     }
 
     /**
@@ -166,13 +257,14 @@ final class JoinedRows
             }
         }
         $read = $open === [] ? [] : $this->alone($open);
-        foreach ($open as $key => $items) {
-            // A cell with a loss keeps the escapes of the others from being tried.
-            if (count($open) > 1 && !$this->prints->same($items, $read[$key][0] ?? [])) {
-                $read = array_replace($read, $this->alone([$key => $items]));
+        // A cell with a loss keeps the escapes of the others in its table from being tried.
+        $lost = [];
+        foreach (count($open) < 2 ? [] : $open as $key => $items) {
+            if (!$this->prints->same($items, $read[$key][0] ?? [])) {
+                $lost[$key] = $items;
             }
         }
-        $this->cells = array_replace($this->cells, $read);
+        $this->cells = array_replace($this->cells, $read, $lost === [] ? [] : $this->alone($lost, true));
 
         return $keys;
     }
@@ -195,30 +287,43 @@ final class JoinedRows
 
     /**
      * @param array<string, array<\MarkupCarve\Carve\Writer\CellItem>> $cells
+     * @param bool $apart Whether each cell is written in a table of its own.
      *
      * @return array<string, array{array<\MarkupCarve\Carve\Writer\CellItem>, string|null}> The cells as in `$this->cells`.
      */
-    private function alone(array $cells): array
+    private function alone(array $cells, bool $apart = false): array
     {
         $rows = [];
         foreach ($cells as $items) {
             $rows[] = new TableRow([new TableCell([$this->prints->paragraph($items)], false)]);
         }
-        [$source, $tables] = ($this->write)([new Table([new TableBody($rows)], [new TableColumn()])]);
-        $table = $tables[0] ?? null;
-        if ($table === null || count($table->rows) !== count($cells)) {
+        $height = $apart ? 1 : max(1, count($rows));
+        $nodes = [];
+        foreach (array_chunk($rows, $height) as $part) {
+            $nodes[] = new Table([new TableBody($part)], [new TableColumn()]);
+        }
+        [$source, $tables] = ($this->write)($nodes);
+        if (count($tables) < count($nodes)) {
             return [];
         }
         $places = new RowPlaces($source);
-        $found = $places->of($table);
         $read = [];
-        foreach (array_keys($cells) as $at => $key) {
-            if (isset($found[$at]) && count($table->rows[$at]->cells) === 1) {
-                $lines = $places->lines($found[$at]);
-                $read[$key] = [$table->rows[$at]->cells[0], isset($lines[1]) ? null : trim(substr($lines[0], 1, -1), ' ')];
+        $end = strlen($source);
+        foreach (array_chunk(array_keys($cells), $height) as $place => $keys) {
+            $table = $tables[$place];
+            if (count($table->rows) !== count($keys)) {
+                continue;
+            }
+            $found = $places->of($table);
+            $end = $found[count($keys) - 1][1] ?? strlen($source);
+            foreach ($keys as $at => $key) {
+                if (isset($found[$at]) && count($table->rows[$at]->cells) === 1) {
+                    $lines = $places->lines($found[$at]);
+                    $read[$key] = [$table->rows[$at]->cells[0], isset($lines[1]) ? null : trim(substr($lines[0], 1, -1), ' ')];
+                }
             }
         }
-        $this->tail = substr($source, $found[count($cells) - 1][1] ?? strlen($source));
+        $this->tail = substr($source, $end);
 
         return $read;
     }
@@ -242,13 +347,16 @@ final class JoinedRows
     private function letters(Node $node): Node
     {
         if ($node instanceof Text) {
-            return $this->read->text((string)preg_replace('/[[:punct:]]/', 'x', $node->value));
+            $letters = (string)preg_replace('/[[:punct:]]/', 'x', $node->value);
+
+            return $letters === $node->value ? $node : $this->read->text($letters);
         }
         $changes = [];
         foreach (['children', 'pairs', 'base', 'annotation'] as $field) {
             $nodes = $this->read->nodes($node, $field) ?? [];
-            if ($nodes !== []) {
-                $changes[$field] = array_map($this->letters(...), $nodes);
+            $letters = array_map($this->letters(...), $nodes);
+            if ($letters !== $nodes) {
+                $changes[$field] = $letters;
             }
         }
 

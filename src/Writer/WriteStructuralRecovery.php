@@ -112,15 +112,17 @@ trait WriteStructuralRecovery
         if ($this->hosted) {
             return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
         }
+        if ($this->parsedSource === null) {
+            $tree = (new WriterInput())->node($tree);
+        }
         // A parse gives no such field unless an extension made it.
         $written = $this->parsedSource !== null && !isset($options['extensions'])
             ? $this->writeRecovered($tree, $layout, $options, $readsSupplied)
             : $this->writeHosted($tree, $layout, $options, $readsSupplied);
-        $supplied = $written->diagnostics === [] || $this->parsedSource !== null ? null : (new WriterInput())->node($tree);
-        if ($supplied instanceof Document) {
-            $spans = new SpelledSpans($this->nodeRead, $supplied);
+        if ($written->diagnostics !== [] && $this->parsedSource === null && $tree instanceof Document) {
+            $spans = new SpelledSpans($this->nodeRead, $tree);
             $marked = $spans->tree();
-            $written = $marked === null ? $this->withNamedLosses($supplied, $written, $options, $readsSupplied)
+            $written = $marked === null ? $this->withNamedLosses($tree, $written, $options, $readsSupplied)
                 : $spans->located($this->withNamedLosses($marked, $spans->placed($written), $options, $readsSupplied));
         }
         $bare = $this->inNoteForms($written->source, $options);
@@ -145,12 +147,16 @@ trait WriteStructuralRecovery
             fn (Document $spelled): WriteResult => $this->writeHosted($spelled, null, $options, $readsSupplied),
             $parse,
         );
+        $aligned = ($options['alignTables'] ?? false) === true;
+        if (!$aligned && $this->fieldsOnly->covers($tree, $written)) {
+            return $written;
+        }
 
         return (new TableRepair(
             $this->nodeRead,
             fn (Document $tables, Layout $layout): WriteResult => $this->writeHosted($tables, $layout, $options, $readsSupplied),
             $parse,
-            ($options['alignTables'] ?? false) === true,
+            $aligned,
         ))->with($tree, $written);
     }
 
@@ -404,6 +410,9 @@ trait WriteStructuralRecovery
             return $written;
         }
         $read ??= $this->compare->unpositioned($written->source, $options);
+        if ($this->fieldsOnly->in($tree, $written, $read)) {
+            return $written;
+        }
         $found = (new CellBreakLosses($this->nodeRead, $written))->with($tree, $read);
         $found = (new LineBlockLosses($this->nodeRead, $found))->with($tree, $read);
         $found = (new JoinedTextLosses($this->nodeRead, $found))->with($tree, $read);
@@ -638,6 +647,9 @@ trait WriteStructuralRecovery
         }
         $written = $this->noteRecovered($tree, $layout, $options, $readsSupplied);
         if (!$tree instanceof Node || $this->legacyRecovery || $this->noteRetry || ($written->diagnostics === [] && !$this->unhosted)) {
+            return $written;
+        }
+        if ($this->fieldsOnly->covers($tree, $written)) {
             return $written;
         }
         $trimmed = $this->writeTrimmed($tree, $layout, $options, $readsSupplied);

@@ -46,6 +46,7 @@ final class TableLosses
     public function __construct(
         private readonly CellPrints $prints,
         private readonly FlatTables $flat,
+        private readonly TableFrames $frames,
         private readonly MissingContent $missing,
         private readonly bool $refused,
         private readonly LossEntry $entries = new LossEntry(),
@@ -73,7 +74,7 @@ final class TableLosses
         $settled = [];
         foreach (array_keys($repaired) as $at) {
             if ($this->flat->tables[$at]->differing($read[$at], $this->prints) === []) {
-                $settled[$this->flat->path('/children/' . $at)] = true;
+                $settled[$this->flat->path('/children/' . $at)] = $at;
             }
         }
         $kept = [];
@@ -92,7 +93,9 @@ final class TableLosses
             }
         }
 
-        return EntryOrder::sort($tree, [...$kept, ...$this->unnamed($kept, $read, $known)]);
+        $kept = [...$kept, ...$this->unnamed($kept, $read, $known)];
+
+        return EntryOrder::sort($tree, [...$kept, ...$this->frames->missing($read, $kept)]);
     }
 
     /**
@@ -101,7 +104,7 @@ final class TableLosses
      * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $entry
      * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> $known
      * @param array<int, \MarkupCarve\Carve\Writer\FormTable> $read The tables of the source.
-     * @param array<string, true> $settled The paths of the tables with new rows whose every row reads back.
+     * @param array<string, int> $settled The paths of the tables with new rows whose every row reads back.
      */
     private function isSettled(Diagnostic $entry, array $known, array $read, array $settled): bool
     {
@@ -119,7 +122,9 @@ final class TableLosses
         }
         $row = $this->rowAt($path);
         if ($row === null) {
-            return $this->isIn($path, $settled);
+            $at = $this->tableAt($path, $settled);
+
+            return $at !== null && $this->frames->isHeld($path, $at, $read[$at]->table);
         }
         [$table, $index, $cell] = $row;
         $form = $read[$table]->rows[$index] ?? null;
@@ -199,6 +204,21 @@ final class TableLosses
 
         // A cell that takes in more than its content does not read back itself.
         return $lost !== [];
+    }
+
+    /**
+     * @param string $path
+     * @param array<string, int> $tables The indexes of tables by path.
+     */
+    private function tableAt(string $path, array $tables): ?int
+    {
+        for ($at = $path; $at !== ''; $at = substr($at, 0, (int)strrpos($at, '/'))) {
+            if (isset($tables[$at])) {
+                return $tables[$at];
+            }
+        }
+
+        return null;
     }
 
     /**

@@ -131,6 +131,9 @@ final class RowBreakLimit
     {
         $cells = [];
         foreach ($this->read->childList($row) as $at => $cell) {
+            if ($this->read->isTextCell($cell)) {
+                continue;
+            }
             $blocks = $this->read->childList($cell);
             $this->holdsBlocks = $this->holdsBlocks || count($blocks) > 1 || ($blocks !== [] && !$blocks[0] instanceof CellParagraph);
             $nodes = $this->holdsBlocks ? [] : $this->read->childList($blocks[0] ?? null);

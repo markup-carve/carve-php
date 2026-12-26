@@ -28,6 +28,7 @@ final readonly class MissingContent
      */
     public function of(array $items, array $back, array $named = []): array
     {
+        $lost = $this->prints->lost($items);
         $texts = '';
         $others = [];
         $prints = [];
@@ -36,7 +37,7 @@ final readonly class MissingContent
                 $texts .= "\n" . $item->node->value;
             } else {
                 $others[$at] = $item;
-                $prints[$this->prints->of($item->node)][] = $at;
+                $prints[$this->prints->without($item->node, $lost)][] = $at;
             }
         }
         $losses = [];
@@ -48,7 +49,7 @@ final readonly class MissingContent
 
                 continue;
             }
-            $print = $this->prints->of($item->node);
+            $print = $this->prints->without($item->node, $lost);
             $same = isset($prints[$print]) ? array_shift($prints[$print]) : null;
             if ($same === null) {
                 $open[] = $item;
@@ -94,7 +95,7 @@ final readonly class MissingContent
             foreach ($others as $at => $other) {
                 if ($other->node::class === $item->node::class && $this->read->childList($node) !== []) {
                     unset($others[$at]);
-                    $inner = $this->of($this->content($node, $path), $this->content($other->node, ''), $named);
+                    $inner = $this->of($this->content($node, $path, $item->lost), $this->content($other->node, ''), $named);
 
                     break;
                 }
@@ -108,8 +109,8 @@ final readonly class MissingContent
     /**
      * @return array<\MarkupCarve\Carve\Writer\CellItem>
      */
-    private function content(Node $node, string $path): array
+    private function content(Node $node, string $path, ?LostFields $lost = null): array
     {
-        return (new CellForms($this->read))->cell($this->read->childList($node), $path . '/children');
+        return (new CellForms($this->read))->cell($this->read->childList($node), $path . '/children', $lost);
     }
 }

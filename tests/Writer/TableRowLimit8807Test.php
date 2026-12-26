@@ -287,7 +287,7 @@ final class TableRowLimit8807Test extends TestCase
         $caps = ['type' => 'small_caps', 'children' => [$soft, self::text('q'), ['type' => 'hard_break']]];
 
         yield 'a soft break that starts small caps' => [[$caps, self::text('a *c* d')], "|  q\\ | y |\n+ a \\*c* d | |\n", 2];
-        yield 'a soft break alone' => [[$soft], "|   | y |\n", 1];
+        yield 'a soft break alone' => [[$soft], "| | y |\n", 1];
         yield 'a soft break at the end' => [[self::text('a'), $soft], "| a  | y |\n", 1];
         yield 'a soft break in front of a text' => [[$soft, self::text('x')], "|  x | y |\n", 1];
 

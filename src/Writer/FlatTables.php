@@ -43,9 +43,11 @@ final class FlatTables
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param array<string, \MarkupCarve\Carve\Ast\Node\Table> $tables The tables by path.
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries The reports of the write.
      */
-    public function __construct(NodeRead $read, array $tables)
+    public function __construct(NodeRead $read, array $tables, array $entries)
     {
+        $lost = new LostPlaces($read, $tables, $entries);
         $this->paths = array_keys($tables);
         $document = $read->document(array_values($tables));
         $document = $this->withoutEndBlanks($read, $document) ?? $document;
@@ -61,7 +63,7 @@ final class FlatTables
         $flatTables = [];
         foreach ($read->childList($document) as $at => $table) {
             if ($table instanceof Table) {
-                $flatTables[$at] = $this->forms->table($table, '/children/' . $at);
+                $flatTables[$at] = $this->forms->table($table, '/children/' . $at, $lost, $this->paths[$at]);
             }
         }
         $this->tables = $flatTables;

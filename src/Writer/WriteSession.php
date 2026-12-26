@@ -64,12 +64,15 @@ final class WriteSession
 
     public readonly NodeRead $nodeRead;
 
+    private readonly FieldLossesOnly $fieldsOnly;
+
     public function __construct(?TextWriteContext $text = null, ?CompareSession $compare = null)
     {
         $this->text = $text ?? new TextWriteContext();
         $this->plan = new PlanSession($this->text);
         $this->compare = $compare ?? new CompareSession($this->text);
         $this->nodeRead = new NodeRead();
+        $this->fieldsOnly = new FieldLossesOnly($this->compare);
     }
 
     /**

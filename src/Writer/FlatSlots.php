@@ -330,6 +330,9 @@ final class FlatSlots
 
     private function cell(Node $cell, string $path): ?Node
     {
+        if ($this->nodeRead->isTextCell($cell)) {
+            return null;
+        }
         if (!$this->isSpelled($cell)) {
             return $this->replaced($cell, $path);
         }
