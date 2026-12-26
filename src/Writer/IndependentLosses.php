@@ -116,10 +116,6 @@ final class IndependentLosses
         $named = $this->structural($kept);
         $losses = [];
         foreach (array_keys($this->spans) as $path) {
-            // CC-8310: math is reported alone.
-            if ($this->nodeAt($tree, $path) instanceof Math) {
-                continue;
-            }
             $marks = [];
             $isInLine = false;
             while (($path = substr($path, 0, (int)strrpos($path, '/'))) !== '') {

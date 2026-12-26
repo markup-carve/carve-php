@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-A-069, C2-W-117: a span with a line feed in a line block takes the marks around it, which are reported too (carve#8848).
+ * C2-A-069, C2-W-117: a span with a line feed in a line block takes the marks around it, which are reported too (carve#8848, carve#8855).
  */
 final class LineBlockSpanLosses8848Test extends TestCase
 {
@@ -46,10 +46,29 @@ final class LineBlockSpanLosses8848Test extends TestCase
             $lost('/0', '/0/0', '/0/0/0'),
         ];
 
-        yield 'math, which CC-8310 reports alone' => [
+        yield 'math' => [
+            self::holder('emphasis', '{"type":"math","display":false,"value":"c\nd"}'),
+            '/$' . "`c\nd`/",
+            $lost('/0', '/0/0'),
+        ];
+
+        yield 'math over a blank line' => [
             self::holder('emphasis', '{"type":"math","display":false,"value":"a\n\nb"}'),
             '/$' . "`a\n\nb`/",
-            $lost('/0/0'),
+            $lost('/0', '/0/0'),
+        ];
+
+        yield 'math without a mark' => [
+            '{"type":"text","value":"x "},{"type":"math","display":true,"value":"c\nd"}',
+            'x $$' . "`c\nd`",
+            $lost('/1'),
+        ];
+
+        yield 'equal math on both sides of math without a mark' => [
+            '{"type":"math","display":false,"value":"x"},{"type":"math","display":false,"value":"c\nd"},'
+                . '{"type":"math","display":false,"value":"x"}',
+            '$`x`$' . "`c\nd`" . '$`x`',
+            $lost('/1'),
         ];
 
         yield 'a literal in the base of a ruby' => [
@@ -86,6 +105,21 @@ final class LineBlockSpanLosses8848Test extends TestCase
                 . str_replace('/children', '', substr((string)$entry->path, strlen('/children/0/children/0'))),
             $written->diagnostics,
         ));
+    }
+
+    /**
+     * The fence in the math ends the block, so the link reads back in the paragraph behind it.
+     */
+    public function testKeepsTheLinkBehindAFenceInTheSpan(): void
+    {
+        $tree = Carve::decodeTree('{"type":"document","astVersion":"3.0","children":[{"type":"line_block","children":['
+            . '{"type":"line","children":[{"type":"emphasis","children":[{"type":"math","display":false,"value":"a\n:::\nb"},'
+            . '{"type":"text","value":"q "},{"type":"link","href":"u","children":[{"type":"text","value":"x"}]}]}]}]}]}');
+
+        $this->assertSame(
+            ['/children/0/children/0/children/0', '/children/0/children/0/children/0/children/0'],
+            array_map(static fn (Diagnostic $entry): string => (string)$entry->path, Carve::writeWithDiagnostics($tree)->diagnostics),
+        );
     }
 
     private static function holder(string $type, string $content): string
