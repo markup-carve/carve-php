@@ -39,7 +39,9 @@ final readonly class LiveConstruct
 
     public function withLetters(string $context, string $trail): self
     {
-        return new self($this->key, $this->part, $this->isActive, $this->type, $this->range, $this->hasOwnRange, $this->place, $context, $trail);
+        $at = [$this->type, $this->range, $this->hasOwnRange, $this->place];
+
+        return new self($this->key, $this->part, $this->isActive, ...[...$at, $context, $trail]);
     }
 
     public function contextKey(): string

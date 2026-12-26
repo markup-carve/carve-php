@@ -338,7 +338,9 @@ final class LiveTree
             $at = (new NodeRead())->string($at, 'key');
         }
 
-        return is_string($at) && !$host instanceof Text && (!str_contains($path, '/') || preg_match('~/(?:value|\d+)$~', $path) === 1) ? $this->unescaped($at) : '';
+        $isNamed = !str_contains($path, '/') || preg_match('~/(?:value|\d+)$~', $path) === 1;
+
+        return is_string($at) && !$host instanceof Text && $isNamed ? $this->unescaped($at) : '';
     }
 
     /**
@@ -388,7 +390,10 @@ final class LiveTree
             return [];
         }
         $unknown = array_filter($same, fn (LiveConstruct $construct): bool => !isset($this->nodeTrails[$construct->trailKey()]));
-        $spelled = array_filter($unknown, fn (LiveConstruct $construct): bool => isset($this->textTrails[$construct->trail . ' ' . $spelling]));
+        $spelled = array_filter(
+            $unknown,
+            fn (LiveConstruct $construct): bool => isset($this->textTrails[$construct->trail . ' ' . $spelling]),
+        );
 
         // A lost raw node leaves its format in the text, so other letters lead to the next one.
         return $spelled !== [] || $first?->part !== LivePart::Raw ? $spelled : array_slice($unknown, -$lacking);

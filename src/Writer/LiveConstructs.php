@@ -126,16 +126,7 @@ final class LiveConstructs
                 $value($node instanceof Text ? $place->run : $read->value($node), $letters->before($letters->count()));
             }
             $letters->enter($place);
-            $source = $place->isCopied ? null : $this->copiedSource($node);
-            if ($source !== null) {
-                $isInline = !$node instanceof BlockExtension;
-                // The sources of inline neighbors read as one.
-                $copied[] = $isInline && $last !== null && $last->above === $place->above ? array_pop($copied) . $source : $source;
-                $last = $isInline ? $place : null;
-            } elseif (!$place->isCopied) {
-                $last = null;
-            }
-            $isCopied = $place->isCopied || $source !== null;
+            $isCopied = $place->isCopied || $this->addCopied($place, $last, $copied);
             $inCell = $place->inCell || $node instanceof TableCell;
             $children = $walker->children($node);
             if ($list !== null) {
@@ -156,6 +147,28 @@ final class LiveConstructs
             $found,
             $starts,
         );
+    }
+
+    /**
+     * Adds the source that the writer copies for the node at `$place`, if it has one. The sources of inline neighbors read
+     * as one.
+     *
+     * @param \MarkupCarve\Carve\Writer\LivePlace $place
+     * @param \MarkupCarve\Carve\Writer\LivePlace|null $last The place of the inline node that gave the last source, if no
+     *     other node follows it.
+     * @param array<string> $copied
+     */
+    private function addCopied(LivePlace $place, ?LivePlace &$last, array &$copied): bool
+    {
+        $source = $this->copiedSource($place->node);
+        $before = $last;
+        $last = $source === null || $place->node instanceof BlockExtension ? null : $place;
+        if ($source === null) {
+            return false;
+        }
+        $copied[] = $last !== null && $before !== null && $before->above === $place->above ? array_pop($copied) . $source : $source;
+
+        return true;
     }
 
     /**
