@@ -49,6 +49,11 @@ trait WriteStructuralRecovery
     private bool $splitTexts = false;
 
     /**
+     * Whether the supplied tree may hold blanks that `writeTrimmed()` leaves out.
+     */
+    private bool $endsLineBlank = false;
+
+    /**
      * The core readings of the write in progress, where its tree declares an extension.
      */
     private ?CoreSources $coreSources = null;
@@ -78,6 +83,11 @@ trait WriteStructuralRecovery
      * `spellNoteBrackets()`).
      */
     private bool $noteRetry = false;
+
+    /**
+     * Whether a write met a group that `$noteRetry` would write otherwise.
+     */
+    private bool $notesToRetry = false;
 
     /**
      * C2-W-134: the nearest source and the report.
@@ -148,6 +158,7 @@ trait WriteStructuralRecovery
             $this->unhosted = false;
             $this->mayOmit = false;
             $this->splitTexts = false;
+            $this->endsLineBlank = false;
             $this->coreSources = null;
             $this->sourceRounds = 0;
         }
@@ -250,6 +261,7 @@ trait WriteStructuralRecovery
     ): WriteResult {
         $this->mayOmit = $scan->mayOmit();
         $this->splitTexts = $scan->hasSplitTexts();
+        $this->endsLineBlank = $scan->endsLineBlank();
         $this->unhosted = $scan->hasUnhosted();
 
         return $this->unhosted
@@ -565,19 +577,17 @@ trait WriteStructuralRecovery
      */
     private function writeRecovered(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
+        $trimmedOnly = $this->writeTrimmedOnly($tree, $layout, $options, $readsSupplied);
+        if ($trimmedOnly !== null) {
+            return $trimmedOnly;
+        }
         $written = $this->noteRecovered($tree, $layout, $options, $readsSupplied);
         if (!$tree instanceof Node || $this->legacyRecovery || $this->noteRetry || ($written->diagnostics === [] && !$this->unhosted)) {
             return $written;
         }
-        $removed = [];
-        $trimmed = $this->parsedSource === null && $tree instanceof Document
-            ? $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed) : $tree;
-        if ($trimmed !== $tree) {
-            // C2-W-151: without the blanks that end a line, what stands before them ends it.
-            $written = $this->writeRecovered($trimmed, LineEndBlanks::remapLayout($layout, $removed), $options, $readsSupplied);
-
-            return $removed === [] ? $written
-                : new WriteResult($written->source, (new SuppliedLossPaths($removed))->losses($written->diagnostics));
+        $trimmed = $this->writeTrimmed($tree, $layout, $options, $readsSupplied);
+        if ($trimmed !== null) {
+            return $trimmed;
         }
         if ($written->diagnostics === []) {
             return $written;
@@ -597,6 +607,46 @@ trait WriteStructuralRecovery
     }
 
     /**
+     * The write of `$tree` without the blanks that end a line where its own write is certain to lose something, which
+     * `writeRecovered()` then throws away.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeTrimmedOnly(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): ?WriteResult
+    {
+        $first = $this->endsLineBlank && $this->parsedSource === null && !$this->legacyRecovery && !$this->noteRetry;
+
+        return $first && $tree instanceof Document && UnreadableShapes::in($tree)
+            ? $this->writeTrimmed($tree, $layout, $options, $readsSupplied) : null;
+    }
+
+    /**
+     * C2-W-151: the write of `$tree` without the blanks that end a line, or null where it holds none. Without them, what
+     * stands before them ends the line.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeTrimmed(Node $tree, ?Layout $layout, array $options, bool $readsSupplied): ?WriteResult
+    {
+        $removed = [];
+        $trimmed = $this->parsedSource === null && $tree instanceof Document
+            ? $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed) : $tree;
+        if ($trimmed === $tree) {
+            return null;
+        }
+        $written = $this->writeRecovered($trimmed, LineEndBlanks::remapLayout($layout, $removed), $options, $readsSupplied);
+
+        return $removed === [] ? $written
+            : new WriteResult($written->source, (new SuppliedLossPaths($removed))->losses($written->diagnostics));
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
@@ -604,9 +654,13 @@ trait WriteStructuralRecovery
      */
     private function noteRecovered(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
+        $outer = $this->notesToRetry;
+        $this->notesToRetry = false;
         $written = $this->structurallyRecovered($tree, $layout, $options, $readsSupplied);
+        $toRetry = $this->notesToRetry;
+        $this->notesToRetry = $outer || $toRetry;
         if (
-            $written->diagnostics === [] || $this->legacyRecovery || $this->noteRetry
+            !$toRetry || $written->diagnostics === [] || $this->legacyRecovery || $this->noteRetry
             || preg_match(self::NOTE_AND_PAIR[0], $written->source) !== 1
             || preg_match(self::NOTE_AND_PAIR[1], $written->source) !== 1
         ) {
@@ -624,6 +678,8 @@ trait WriteStructuralRecovery
     }
 
     /**
+     * @phpstan-impure
+     *
      * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
@@ -636,7 +692,10 @@ trait WriteStructuralRecovery
         bool $readsSupplied,
     ): WriteResult {
         $written = $this->writeOnceWithDiagnostics($tree, $layout, $options, $readsSupplied);
-        if ($this->legacyRecovery || !$this->onlyStructuralLoss($written)) {
+        if (
+            $this->legacyRecovery || !$this->onlyStructuralLoss($written)
+            || ($tree instanceof Document && UnreadableShapes::in($tree))
+        ) {
             return $written;
         }
         $this->legacyRecovery = true;

@@ -403,6 +403,8 @@ trait WriteLintRound
         $roundKey = $recoverGroups ? null : $memo->round?->key($group, $lead, $index, $bare);
         $kept = $memo->replay($place, $w, $group);
         if ($kept !== null || $memo->round?->replay($roundKey, $w)) {
+            $this->notesToRetry = $this->notesToRetry || $w->lost !== [];
+
             return $kept?->authored;
         }
         $this->groupPassesRun++;
