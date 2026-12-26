@@ -92,6 +92,21 @@ final class TableEmptyFoot7928Test extends TestCase
             "{footer-rows=2}\n| \\` | \\`x` |\n| \\` | \\`x` |\n| \\` | \\`x` |\n",
             ['field-unspellable /children/0/columns'],
         ];
+
+        // The comment changes its group, and no other report names that.
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'c'];
+
+        yield 'a foot with a comment alone' => [
+            [self::table([$live, ['type' => 'table_foot', 'children' => [$comment]]])],
+            "| \\` | \\`x` |\n%% c\n+ |\n",
+            ['field-unspellable /children/0/columns'],
+        ];
+
+        yield 'a comment at the start of the second body' => [
+            [self::table([$live, ['type' => 'table_body', 'children' => array_merge([$comment], (array)$live['children'])]])],
+            "{body-rows=1,1}\n| \\` | \\`x` |\n%% c\n| \\` | \\`x` |\n",
+            ['field-unspellable /children/0/columns'],
+        ];
     }
 
     /**

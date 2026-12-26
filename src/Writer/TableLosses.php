@@ -121,7 +121,7 @@ final class TableLosses
             }
             $at = $this->frames->indexOf(substr((string)$entry->path, 0, -strlen('/columns')));
 
-            return $at === null || !isset($read[$at]) || !$this->frames->holdsColumns((string)$entry->path, $at, $read[$at]->table);
+            return $at === null || !isset($read[$at]) || !$this->frames->holdsFrame($at, $read[$at]->table);
         }));
     }
 

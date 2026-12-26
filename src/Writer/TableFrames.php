@@ -26,6 +26,13 @@ final class TableFrames
     private array $husks = [];
 
     /**
+     * The indexes of the supplied tables by path.
+     *
+     * @var array<string, int>|null
+     */
+    private ?array $indexes = null;
+
+    /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param \MarkupCarve\Carve\Writer\CellPrints $prints
      * @param array<int, \MarkupCarve\Carve\Ast\Node\Table> $tables The supplied tables.
@@ -76,37 +83,31 @@ final class TableFrames
      */
     public function indexOf(string $path): ?int
     {
-        $at = array_search($path, $this->paths, true);
+        $this->indexes ??= array_flip($this->paths);
 
-        return $at === false ? null : $at;
+        return $this->indexes[$path] ?? null;
     }
 
     /**
-     * Whether `$read` holds the columns at `$path` of the table `$at`. Where it joins two groups with rows, the report of
-     * the columns can be the only one, so it stays.
+     * Whether `$read` is the table `$at` but for the cells of its rows, its empty groups and a missing caption, which
+     * `missing()` reports. Where more differs, the report of the columns can be the only one of that loss.
      */
-    public function holdsColumns(string $path, int $at, Table $read): bool
+    public function holdsFrame(int $at, Table $read): bool
     {
-        return $this->rowGroups($this->tables[$at]) === $this->rowGroups($read) && $this->isHeld($path, $at, $read);
+        $wanted = $this->husk($at);
+        $wanted = $read->caption === null ? $this->read->without($wanted, 'caption') : $wanted;
+
+        return $this->framePrint($wanted) === $this->framePrint($this->bare($read));
     }
 
-    /**
-     * The number of groups of `$table` that have a row.
-     */
-    private function rowGroups(Table $table): int
+    private function framePrint(Table $husk): string
     {
-        $count = 0;
-        foreach ($table->children as $group) {
-            foreach ($group instanceof Comment ? [] : $this->read->childList($group) as $row) {
-                if ($row instanceof TableRow) {
-                    $count++;
+        $groups = array_filter(
+            $husk->children,
+            fn (Node $group): bool => $group instanceof Comment || $this->read->childList($group) !== [],
+        );
 
-                    break;
-                }
-            }
-        }
-
-        return $count;
+        return $this->prints->of($this->read->withChildren($husk, array_values($groups)));
     }
 
     /**
