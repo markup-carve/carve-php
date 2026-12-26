@@ -29,6 +29,7 @@ use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Html\Typed\TypedNotes;
+use MarkupCarve\Carve\Html\Typed\TypedRenderLosses;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Option\RenderProfile;
 
@@ -298,7 +299,7 @@ final class TypedDiffRenderer
     {
         $out = $renderer->renderLogged($doc, $view->includes, resolution: $view->resolution, targets: $view->document)
             ?? throw new UnsupportedNode();
-        if ($renderer->failsOn($out->losses)) {
+        if ((new TypedRenderLosses($renderer->o, []))->fail($out->losses)) {
             throw new CarveRenderError();
         }
 

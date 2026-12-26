@@ -73,21 +73,19 @@ trait DiffRendererInlines
      * C2-H-221: aligns inline nodes. Under a profile adjacent texts read as one, so lists with the same text are the
      * same, and between two equal nodes the texts are joined before they pair.
      *
-     * @phpstan-return list<Step>
-     *
      * @param list<DiffNode> $a
      * @param list<DiffNode> $b
      *
-     * @return list<array<mixed>>
+     * @return list<Step>
      */
     private function alignInlines(array $a, array $b): array
     {
         $steps = self::align($a, $b);
-        if (!$this->isProfiled() || self::allSame($steps) || (!self::hasJoints($a) && !self::hasJoints($b))) {
+        if (!$this->isProfiled() || $this->allSame($steps) || (!$this->hasJoints($a) && !$this->hasJoints($b))) {
             return $steps;
         }
-        $joined = self::align(self::joinedTexts($a), self::joinedTexts($b));
-        if (self::allSame($joined)) {
+        $joined = self::align($this->joinedTexts($a), $this->joinedTexts($b));
+        if ($this->allSame($joined)) {
             return $joined;
         }
         $out = [];
@@ -98,39 +96,33 @@ trait DiffRendererInlines
 
                 continue;
             }
-            array_push($out, ...self::joinedGap($gap));
+            array_push($out, ...$this->joinedGap($gap));
             $out[] = $step;
             $gap = [];
         }
-        array_push($out, ...self::joinedGap($gap));
+        array_push($out, ...$this->joinedGap($gap));
 
         return $out;
     }
 
     /**
-     * @phpstan-param list<Step> $steps
+     * @param list<Step> $steps
      *
-     * @phpstan-return list<Step>
-     *
-     * @param array<mixed> $steps
-     *
-     * @return list<array<mixed>>
+     * @return list<Step>
      */
-    private static function joinedGap(array $steps): array
+    private function joinedGap(array $steps): array
     {
         $removed = array_column($steps, 'old');
         $added = array_column($steps, 'next');
 
-        return self::hasJoints($removed) || self::hasJoints($added)
-            ? self::align(self::joinedTexts($removed), self::joinedTexts($added)) : $steps;
+        return $this->hasJoints($removed) || $this->hasJoints($added)
+            ? self::align($this->joinedTexts($removed), $this->joinedTexts($added)) : $steps;
     }
 
     /**
-     * @phpstan-param list<Step> $steps
-     *
-     * @param array<mixed> $steps
+     * @param list<Step> $steps
      */
-    private static function allSame(array $steps): bool
+    private function allSame(array $steps): bool
     {
         return array_unique(array_column($steps, 'kind')) === ['same'];
     }
@@ -138,7 +130,7 @@ trait DiffRendererInlines
     /**
      * @param list<DiffNode> $nodes
      */
-    private static function hasJoints(array $nodes): bool
+    private function hasJoints(array $nodes): bool
     {
         foreach ($nodes as $at => $node) {
             if ($node['type'] === NodeType::Text->value && ($nodes[$at + 1]['type'] ?? null) === NodeType::Text->value) {
@@ -154,7 +146,7 @@ trait DiffRendererInlines
      *
      * @return list<DiffNode>
      */
-    private static function joinedTexts(array $nodes): array
+    private function joinedTexts(array $nodes): array
     {
         $out = [];
         $text = '';

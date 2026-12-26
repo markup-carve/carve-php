@@ -196,7 +196,7 @@ final class DiffNodeKeys
             return is_scalar($value) ? $this->scalar($value) : 'n';
         }
         if ($this->joinsTexts && array_is_list($value)) {
-            $value = JoinedTexts::of($value);
+            $value = (new JoinedTexts())->of($value);
         }
         $out = '[';
         foreach ($value as $key => $item) {

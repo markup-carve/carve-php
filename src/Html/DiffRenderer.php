@@ -20,10 +20,11 @@ use MarkupCarve\Carve\Option\RenderProfile;
 use UnexpectedValueException;
 
 /**
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  * @phpstan-type DiffNode array{
  *     type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,
  *     task?:array<string, string>,key?:string,name?:string,marker?:array{kind:string,start?:int|null},
- *     href?:string,fallback?:list<DiffNode>,role?:string,attrs?:mixed,pos?:array{startOffset?:int,endOffset?:int,file?:string},diffTaskName?:string,
+ *     href?:string,fallback?:list<DiffNode>,role?:string,attrs?:Json,pos?:array{startOffset?:int,endOffset?:int,file?:string},diffTaskName?:string,
  * }
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *

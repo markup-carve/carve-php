@@ -37,6 +37,7 @@ use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Html\Typed\TypedDegrade;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
+use MarkupCarve\Carve\Html\Typed\TypedRenderLosses;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Option\RenderProfile;
 
@@ -96,7 +97,7 @@ final class DiffProfileForm
         }
         $out = $this->renderer->renderLogged($doc, $view->includes, resolution: $view->resolution)
             ?? throw new UnsupportedNode();
-        if ($strict && $this->renderer->failsOn($out->losses)) {
+        if ($strict && (new TypedRenderLosses($this->renderer->o, []))->fail($out->losses)) {
             throw new CarveRenderError();
         }
         $degrade = $this->renderer->degrade;

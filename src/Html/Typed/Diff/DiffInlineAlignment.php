@@ -14,12 +14,15 @@ use MarkupCarve\Carve\Ast\Node;
  */
 final readonly class DiffInlineAlignment
 {
+    private JoinedTexts $texts;
+
     /**
      * @param \MarkupCarve\Carve\Html\Typed\Diff\DiffAlignment<\MarkupCarve\Carve\Ast\Node> $nodes
      * @param bool $joins Whether a profile other than `full` wrote some of the texts.
      */
     public function __construct(private DiffAlignment $nodes, private bool $joins)
     {
+        $this->texts = new JoinedTexts();
     }
 
     /**
@@ -31,10 +34,10 @@ final readonly class DiffInlineAlignment
     public function align(array $a, array $b): array
     {
         $steps = $this->nodes->align($a, $b);
-        if (!$this->joins || $this->same($steps) || (!JoinedTexts::hasJoints($a) && !JoinedTexts::hasJoints($b))) {
+        if (!$this->joins || $this->same($steps) || (!$this->texts->hasJoints($a) && !$this->texts->hasJoints($b))) {
             return $steps;
         }
-        $joined = $this->nodes->align(JoinedTexts::of($a), JoinedTexts::of($b));
+        $joined = $this->nodes->align($this->texts->of($a), $this->texts->of($b));
         if ($this->same($joined)) {
             return $joined;
         }
@@ -72,8 +75,8 @@ final readonly class DiffInlineAlignment
      */
     private function gap(array $steps, array $removed, array $added): array
     {
-        return JoinedTexts::hasJoints($removed) || JoinedTexts::hasJoints($added)
-            ? $this->nodes->align(JoinedTexts::of($removed), JoinedTexts::of($added)) : $steps;
+        return $this->texts->hasJoints($removed) || $this->texts->hasJoints($added)
+            ? $this->nodes->align($this->texts->of($removed), $this->texts->of($added)) : $steps;
     }
 
     /**

@@ -11,14 +11,14 @@ use MarkupCarve\Carve\Ast\Node\Text;
  *
  * @internal
  */
-final class JoinedTexts
+final readonly class JoinedTexts
 {
     /**
      * @template T
      *
      * @param list<T> $items
      */
-    public static function hasJoints(array $items): bool
+    public function hasJoints(array $items): bool
     {
         foreach ($items as $at => $item) {
             if ($item instanceof Text && ($items[$at + 1] ?? null) instanceof Text) {
@@ -36,9 +36,9 @@ final class JoinedTexts
      *
      * @return list<T|\MarkupCarve\Carve\Ast\Node\Text>
      */
-    public static function of(array $items): array
+    public function of(array $items): array
     {
-        if (!self::hasJoints($items)) {
+        if (!$this->hasJoints($items)) {
             return $items;
         }
         $out = [];
