@@ -9,7 +9,8 @@ has any. `Bundle::merge(...)` combines bundles, and two claims of one name fail 
 `$bundle->withoutRenderers()` keeps the claims and writes every fallback (C2-X-035).
 
 An `Extension\Name` case in `extensions` stands for its bundle with the default options: `Name::Tabs` is
-`Tabs::bundle()`. `Name::HeadingPermalinks` and the other [navigation](#navigation) names run their document transform
+`Tabs::bundle()`. `Name::FencedRender` and `Name::DefaultAttributes` have required options, so pass the bundle of
+their `create([...])` instead. `Name::HeadingPermalinks` and the other [navigation](#navigation) names run their document transform
 with its default options. A string such as `'carve.tabs'` is refused with `CarveOptionError`; the catalog names are for
 the command line and for `Option\Renderers`.
 `Tabs::bundle()` registers `carve.tab` and `carve.tabs` with the tabs renderer; its `TabsMode` argument picks the
