@@ -133,7 +133,7 @@ final class LiveConstructs
                 $list($children);
             }
             $runs = $value === null ? [] : $letters->runs($children);
-            foreach (array_reverse(array_values($children), true) as $at => $child) {
+            foreach (array_reverse($children, true) as $at => $child) {
                 $pending[] = new LivePlace($child, $range, $place, $isCopied, $inCell, $runs[$at] ?? '');
             }
         }

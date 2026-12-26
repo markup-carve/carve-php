@@ -332,7 +332,7 @@ final class LiveTree
     }
 
     /**
-     * The value of a node that is no text, or the key of a node, that `$path` reports as lost.
+     * The value or the key of a node that `$path` reports as lost. A text that lost a line feed keeps its escapes.
      */
     private function lostText(Document $tree, string $path): string
     {
@@ -347,8 +347,9 @@ final class LiveTree
         }
 
         $isNamed = !str_contains($path, '/') || preg_match('~/(?:value|\d+)$~', $path) === 1;
+        $keeps = $host instanceof Text && is_string($at) && str_contains($at, "\n");
 
-        return is_string($at) && !$host instanceof Text && $isNamed ? $this->unescaped($at) : '';
+        return is_string($at) && !$keeps && $isNamed ? $this->unescaped($at) : '';
     }
 
     /**
