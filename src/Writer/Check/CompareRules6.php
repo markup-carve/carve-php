@@ -461,8 +461,9 @@ trait CompareRules6
      */
     private function compareClaimedFence(Node $e, Node $a): bool
     {
-        $caption = $e->kind === NodeType::BlockExtension ? BlockSources::caption($e) : null;
-        if ($caption === null || !BlockSources::sameBlock($this->c->w, $e, $a)) {
+        $sources = new BlockSources($this->c->w);
+        $caption = $e->kind === NodeType::BlockExtension ? $sources->caption($e) : null;
+        if ($caption === null || !$sources->sameBlock($e, $a)) {
             return false;
         }
         $parsed = ($a->slot('caption') ?? [])[0] ?? null;
@@ -480,7 +481,7 @@ trait CompareRules6
      */
     public function compareBlock(Node $e, Node $a, bool $absorbed = false): bool
     {
-        if ($this->c->w->isLost($e) || $this->compareClaimedFence($e, $a) || BlockSources::readBack($this->c->w, $e, $a)) {
+        if ($this->c->w->isLost($e) || $this->compareClaimedFence($e, $a) || (new BlockSources($this->c->w))->readBack($e, $a)) {
             return true;
         }
         if ($e->type !== $a->type) {
