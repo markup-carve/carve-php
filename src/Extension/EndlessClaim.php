@@ -13,17 +13,13 @@ use RuntimeException;
  */
 final class EndlessClaim extends RuntimeException
 {
+    /**
+     * @var string
+     */
+    public const FAILURE = 'its result is claimed again without end';
+
     public function __construct(public readonly ClaimLink $link)
     {
-        parent::__construct('its result is claimed again without end');
-    }
-
-    /**
-     * C2-X-050: the finding of the claim, whose core node stays.
-     */
-    public static function message(string $extension): string
-    {
-        return 'The extension ' . $extension
-            . ' transform failed: its result is claimed again without end; the core source node was retained';
+        parent::__construct(self::FAILURE);
     }
 }

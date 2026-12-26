@@ -47,7 +47,6 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
-use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Resolve\TypedPlainText;
 use MarkupCarve\Carve\Writer\ClaimedDivSpelling;
 use MarkupCarve\Carve\Writer\ExtensionSource;
@@ -62,6 +61,9 @@ use function strlen;
 /**
  * C2-X-005: the claim pass of the typed parse, as `Extensions` runs it on engine nodes. Each claimed core node is
  * replaced with the node its transform gives, outside in; a fallback is not claimed again (C2-X-016).
+ *
+ * @phpstan-type ClaimedNode \MarkupCarve\Carve\Ast\Node\Div|\MarkupCarve\Carve\Ast\Node\CodeBlock
+ *   |\MarkupCarve\Carve\Ast\Node\InlineExtension|\MarkupCarve\Carve\Ast\Node\LeafExtension
  *
  * @internal
  */
@@ -340,11 +342,15 @@ final class TypedClaims
                     return $node;
                 }
                 if ($this->placed($definition, $parent) && $this->chain->failed($definition->name, $claim)) {
-                    return $this->refuse($node, $definition->name, true);
+                    return $this->refuse($node, $definition->name, EndlessClaim::FAILURE);
                 }
             }
-            $transformed = $transform->transform($claim);
-            $this->calls[] = new ClaimRecord($transform, $claim, $transformed);
+            $call = ClaimRecord::of($transform, $claim);
+            $this->calls[] = $call;
+            if ($call->failure !== null) {
+                return $this->refuse($node, $definition->name, $call->failure);
+            }
+            $transformed = $call->result;
             if ($transformed === null) {
                 continue;
             }
@@ -374,12 +380,12 @@ final class TypedClaims
      * C2-X-050: the engine keeps the claimed core node of a transform it refuses, claims below it, and reports it. The
      * claims below run here, so the node the report names is the one the tree keeps.
      */
-    private function refuse(Node $node, string $name, bool $endless = false): Node
+    private function refuse(Node $node, string $name, ?string $failure = null): Node
     {
         $this->kept[$node] = true;
         $kept = $this->rewriter()->rewrite($node);
         $this->kept[$kept] = true;
-        $this->refused[] = new RefusedClaim($kept, $name, $endless);
+        $this->refused[] = new RefusedClaim($kept, $name, $failure);
 
         return $kept;
     }
@@ -417,7 +423,7 @@ final class TypedClaims
         $this->moves->kept($result->node);
         [$this->claimedInHeading, $this->resolveAgain] = $resolves;
 
-        return $this->refuse($result->node, $result->name, true);
+        return $this->refuse($result->node, $result->name, EndlessClaim::FAILURE);
     }
 
     /**
@@ -433,6 +439,9 @@ final class TypedClaims
         }
     }
 
+    /**
+     * @phpstan-assert-if-true ClaimedNode $node
+     */
     private function matches(Node $node, string $form, string $name): bool
     {
         return match (true) {
@@ -553,7 +562,7 @@ final class TypedClaims
     /**
      * @param \MarkupCarve\Carve\Ast\Node\BlockExtension|\MarkupCarve\Carve\Ast\Node\InlineExtension $node
      * @param \MarkupCarve\Carve\Ast\Value\BlockExtensionSource|\MarkupCarve\Carve\Ast\Value\InlineExtensionSource $source
-     * @param \MarkupCarve\Carve\Ast\Node $claimed
+     * @param ClaimedNode $claimed
      * @param \MarkupCarve\Carve\Extension\Claim $claim
      *
      * @throws \LogicException
@@ -561,48 +570,21 @@ final class TypedClaims
     private function attach(
         BlockExtension|InlineExtension $node,
         BlockExtensionSource|InlineExtensionSource $source,
-        Node $claimed,
+        Div|CodeBlock|InlineExtension|LeafExtension $claimed,
         Claim $claim,
     ): BlockExtension|InlineExtension {
         $attrs = $claim->form === BlockExtensionForm::Div && $claimed instanceof Div
-            ? $claim->divAttrs($claimed->attrs) : $this->attrsOf($claimed);
+            ? $claim->divAttrs($claimed->attrs) : $claimed->attrs;
         $node = $attrs === null ? $node : $node->withAttrs($attrs);
         // C2-I-029, C2-X-024: the language is a part of the attribute block too.
-        $lang = $this->langOf($claimed);
-        $node = $lang === null ? $node : $node->withLang($lang);
+        $node = $claimed->lang === null ? $node : $node->withLang($claimed->lang);
         $node = match (true) {
             $node instanceof InlineExtension && $source instanceof InlineExtensionSource => $node->withSource($source),
             $node instanceof BlockExtension && $source instanceof BlockExtensionSource => $node->withSource($source),
             default => throw new LogicException('A ' . $source->form->value . ' source on a ' . $node::class),
         };
 
-        return $node->withPos($this->positionOf($claimed));
-    }
-
-    private function positionOf(Node $node): ?Position
-    {
-        return match (true) {
-            $node instanceof Div, $node instanceof CodeBlock => $node->pos,
-            $node instanceof InlineExtension, $node instanceof LeafExtension => $node->pos,
-            default => null,
-        };
-    }
-
-    private function langOf(Node $node): ?string
-    {
-        return match (true) {
-            $node instanceof Div, $node instanceof CodeBlock => $node->lang,
-            $node instanceof InlineExtension, $node instanceof LeafExtension => $node->lang,
-            default => null,
-        };
-    }
-
-    private function attrsOf(Node $node): ?Attributes
-    {
-        return match (true) {
-            $node instanceof CodeBlock, $node instanceof InlineExtension, $node instanceof LeafExtension => $node->attrs,
-            default => null,
-        };
+        return $node->withPos($claimed->pos);
     }
 
     /**

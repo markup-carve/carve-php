@@ -527,6 +527,10 @@ nodes in it are claimed as usual. An inline extension, a leaf extension or a cod
 claimed too. If that never ends, the claimed node stays core and the parse reports `extension-transform-failed` with
 the name of the extension; the limit is 32 claims, one in the result of the other.
 
+A transform that throws does not end the call: the claimed node stays core, the nodes in it are claimed as usual, and
+the parse reports `extension-transform-failed` with the name of the extension and the message of the exception. The same
+holds for an error of PHP, such as a `TypeError`.
+
 A renderer returns structured output, never HTML (C2-X-034, C2-X-083). The classes are in `Extension\Output`:
 `Element` (a name, a list of `Attribute` pairs whose value is a string or `true`, and children), `Text`, `Fragment`,
 `Content` (tree nodes the core renders) and `Raw`. The host checks the whole output before it writes any of it

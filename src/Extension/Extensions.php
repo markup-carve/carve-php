@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Extension;
 use Closure;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
-use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
@@ -373,11 +372,17 @@ final class Extensions
                 break;
             }
             if ($this->placed($definition, $parent) && $this->chain->failed($definition->name, $claim)) {
-                $this->noteEndless($node, $definition->name);
+                $this->noteFailed($node, $definition->name, EndlessClaim::FAILURE);
 
                 break;
             }
-            $typed = $this->transformed($transform, $claim, $site);
+            $call = $this->called($transform, $claim, $site);
+            if ($call->failure !== null) {
+                $this->noteFailed($node, $definition->name, $call->failure);
+
+                break;
+            }
+            $typed = $call->result;
             if ($typed === null) {
                 continue;
             }
@@ -388,7 +393,7 @@ final class Extensions
                     'extension-fallback-rendered',
                     $node,
                     $node->file,
-                    message: 'Invalid transform of ' . $definition->name . '; the core source node was retained',
+                    message: RefusedClaim::message($definition->name, null),
                 );
 
                 break;
@@ -440,28 +445,28 @@ final class Extensions
             return true;
         }
         $this->findings?->rewind($noted);
-        $this->noteEndless($node, $name);
+        $this->noteFailed($node, $name, EndlessClaim::FAILURE);
 
         return false;
     }
 
-    private function noteEndless(Node $node, string $name): void
+    private function noteFailed(Node $node, string $name, string $failure): void
     {
-        $this->findings?->add('extension-transform-failed', $node, $node->file, message: EndlessClaim::message($name));
+        $this->findings?->add('extension-transform-failed', $node, $node->file, message: RefusedClaim::message($name, $failure));
     }
 
     /**
-     * What the transform gives for the claim, or what it gave the typed pass that fell back before this one.
+     * The transform's call for the claim, or the one the typed pass made that fell back before this one.
      */
-    private function transformed(ClaimTransform $transform, Claim $claim, EngineClaimSite $site): ?TypedNode
+    private function called(ClaimTransform $transform, Claim $claim, EngineClaimSite $site): ClaimRecord
     {
         $record = $this->replay?->next($transform, $claim);
         if ($record === null) {
-            return $transform->transform($claim);
+            return ClaimRecord::of($transform, $claim);
         }
         $site->adopt($record->claim->typedNode());
 
-        return $record->result;
+        return $record;
     }
 
     private function claim(Node $node, ExtensionDefinition $definition, EngineClaimSite $site): ?Claim
