@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Text;
 
 /**
  * C2-X-023: a source that does not read back gives way to the fallback, whose line blocks may hold line comments too. Such
- * an extension is written once more without its source, so that `LineBlockComments` reads the fallback.
+ * an extension is written once more without its source, so that `LineBlockComments` reads the fallback. The same holds for
+ * an inline extension with hard breaks in its fallback, which `RowBreakLimit` counts (C2-L-035).
  *
  * @internal
  */
@@ -43,12 +46,16 @@ final class RefusedLineSources
 
     private function changed(Node $node, string $path): ?Node
     {
-        $changes = $node instanceof BlockExtension && isset($this->lost[$path]) && $this->hidesComments($node)
-            ? ['source' => null] : [];
+        $hides = isset($this->lost[$path]) && match (true) {
+            $node instanceof BlockExtension => $this->hidesComments($node),
+            $node instanceof InlineExtension => $this->hidesBreaks($node),
+            default => false,
+        };
+        $changes = $hides ? ['source' => null] : [];
         foreach ($this->read->fieldValues($node) as $field => $value) {
             $isList = !$value instanceof Node;
             foreach ($isList ? $value : [$value] as $at => $child) {
-                $copy = $child instanceof Node && !$child instanceof InlineContent
+                $copy = $child instanceof Node && !$child instanceof Text
                     ? $this->changed($child, $path . '/' . $field . ($isList ? '/' . $at : '')) : null;
                 if ($copy === null) {
                     continue;
@@ -67,5 +74,24 @@ final class RefusedLineSources
     {
         return $node->source !== null
             && (new LineBlockComments($this->read))->in(new Document([$this->read->with($node, ['source' => null])])) !== [];
+    }
+
+    private function hidesBreaks(InlineExtension $node): bool
+    {
+        return $node->source !== null && $this->holdsHardBreak($this->read->nodes($node, 'fallback') ?? []);
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function holdsHardBreak(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof HardBreak || $this->holdsHardBreak($this->read->childList($node))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

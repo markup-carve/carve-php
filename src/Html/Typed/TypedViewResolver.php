@@ -257,7 +257,7 @@ final class TypedViewResolver
         foreach ($view->children as $block) {
             $found = [];
             $this->collect([$block], $found);
-            $this->headings[$block] = $found;
+            $this->headings[$block] ??= $found;
         }
         $this->numberNotes($view);
         $this->resolution->notes = $this->notes;
@@ -337,6 +337,14 @@ final class TypedViewResolver
 
                 continue;
             }
+            if ($node instanceof Footnote) {
+                // An included definition is read as a note, not with the block it stands in.
+                $found = [];
+                $this->collect($children, $found);
+                $this->headings[$node] = $found;
+
+                continue;
+            }
             $this->collect($children, $headings);
         }
     }
@@ -392,7 +400,7 @@ final class TypedViewResolver
         if ($def === null || isset($this->copying[spl_object_id($def)]) || count($this->copying) + 1 > Expander::DEPTH) {
             return Syntax::spelling($use->name);
         }
-        [$count, $bytes] = $this->copySizes[spl_object_id($def)] ??= $this->copySize($def->children);
+        [$count, $bytes] = $this->copySizes[spl_object_id($def)] ??= $this->plain->sizeOf($def->children);
         $this->copyNodes += $count;
         $this->copyCost += Expander::NODE_COST * $count + $bytes;
         if ($this->copyNodes > Expander::NODES || $this->copyCost > $this->copyBudget) {
@@ -404,27 +412,6 @@ final class TypedViewResolver
         } finally {
             unset($this->copying[spl_object_id($def)]);
         }
-    }
-
-    /**
-     * The node count and the text bytes of inline content.
-     *
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
-     *
-     * @return array{0: int, 1: int}
-     */
-    private function copySize(array $nodes): array
-    {
-        $count = 0;
-        $bytes = 0;
-        while ($nodes !== []) {
-            $node = array_pop($nodes);
-            $count++;
-            $bytes += $node instanceof Text ? strlen($node->value) : 0;
-            array_push($nodes, ...$this->plain->children($node));
-        }
-
-        return [$count, $bytes];
     }
 
     /**
@@ -638,7 +625,7 @@ final class TypedViewResolver
     private function captions(array $ranges): void
     {
         foreach ($ranges as $block) {
-            $this->captionsIn([$block], false, false);
+            $this->captionsIn($block instanceof Footnote ? $block->children : [$block], false, false);
         }
     }
 
@@ -650,6 +637,9 @@ final class TypedViewResolver
     private function captionsIn(array $nodes, bool $owned, bool $panels): void
     {
         foreach ($nodes as $node) {
+            if ($node instanceof Footnote) {
+                continue;
+            }
             [$attrs, $children] = $this->walkChildren($node, false);
             $panel = $panels && $this->isPanel($node);
             $mark = $this->mark($node);

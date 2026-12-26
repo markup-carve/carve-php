@@ -204,11 +204,11 @@ final class Walk
      * @param \MarkupCarve\Carve\Node $root
      * @param array<int, int> $pos The index of each child, by object id.
      * @param array<int, int> $end The index after the subtree, by index.
-     * @param array<int, \MarkupCarve\Carve\Node> $nodes The pre-order nodes, including included definitions.
+     * @param \MarkupCarve\Carve\Resolve\BodyNoteRanges $notes The places of every definition, included ones too.
      *
      * @return array<array{0: int, 1: int}>
      */
-    public static function bodyRanges(Node $root, array $pos, array $end, array $nodes): array
+    public static function bodyRanges(Node $root, array $pos, array $end, BodyNoteRanges $notes): array
     {
         $ranges = [];
         $from = -1;
@@ -230,7 +230,7 @@ final class Walk
             $ranges[] = [$from, $to];
         }
 
-        return (new BodyNoteRanges($nodes, $end))->withoutDefinitions($ranges);
+        return $notes->withoutDefinitions($ranges);
     }
 
     /**

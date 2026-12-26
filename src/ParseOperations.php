@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Diagnostics\NodeIncludeChains;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Extension\DocumentTransform;
@@ -352,6 +353,7 @@ trait ParseOperations
         $findingsRoot = $doc;
         if ($transforms !== []) {
             SnippetExpander::markDefinitions($doc);
+            (new NodeIncludeChains())->keep($doc);
             [$view, $transformEntries] = self::transformWithoutCollector($doc, $opts, $transforms);
             // The parse findings name nodes of the resolved document, which a transformed view does not hold.
             $findingsRoot = $view ?? Node::of(NodeType::Document);

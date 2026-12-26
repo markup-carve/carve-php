@@ -55,6 +55,13 @@ final class IndexHeadings
     private bool $snippets = false;
 
     /**
+     * The headings of the notes that includes bring, which are read after those of the body (C2-H-087).
+     *
+     * @var list<\MarkupCarve\Carve\Extension\View\IndexHeadingText>
+     */
+    private array $includedNotes = [];
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $view
      * @param list<\MarkupCarve\Carve\Ast\InlineContent> $shown What the entries of the index show.
      * @param \MarkupCarve\Carve\Html\Typed\TypedPlainText $plain
@@ -121,6 +128,9 @@ final class IndexHeadings
             $body->addNote($own);
             array_push($pending, ...array_keys($own->marks));
         }
+        foreach ($this->includedNotes as $own) {
+            $body->addNote($own);
+        }
 
         return $body->targets();
     }
@@ -144,12 +154,12 @@ final class IndexHeadings
                 return false;
             }
             if ($node instanceof Footnote && $file !== $this->top) {
-                // The readonly resolver reads its headings with those of the file, the engine after those of the body.
-                $own = new IndexHeadingText();
-                $this->collect($node->children, $own, $file);
-                $isFirst = $file->footnote($node->key) === $node;
-                $found->addNote($own, $isFirst ? IndexHeadingPlace::Note : IndexHeadingPlace::RepeatedNote);
-                $found->marks += $own->marks;
+                if ($file->footnote($node->key) === $node) {
+                    $own = new IndexHeadingText();
+                    $this->collect($node->children, $own, $file);
+                    $this->includedNotes[] = $own;
+                    $found->marks += $own->marks;
+                }
 
                 return false;
             }

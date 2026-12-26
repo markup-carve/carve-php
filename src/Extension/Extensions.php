@@ -376,6 +376,7 @@ final class Extensions
                 $this->findings?->add(
                     'extension-fallback-rendered',
                     $node,
+                    $node->file,
                     message: 'Invalid transform of ' . $definition->name . '; the core source node was retained',
                 );
 
@@ -708,6 +709,7 @@ final class Extensions
         }
         $node->start = $claimed->start;
         $node->end = $claimed->end;
+        $node->file = $claimed->file;
     }
 
     /**

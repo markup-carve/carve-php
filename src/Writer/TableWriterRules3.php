@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Autolink;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\CriticComment;
+use MarkupCarve\Carve\Ast\Node\Ruby;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableRow;
@@ -293,8 +295,9 @@ trait TableWriterRules3
     {
         $lead = $fragments[0][0] ?? '';
         $visible = $this->w->repairTrace?->decode($lead)['source'] ?? $lead;
-        if ($visible === Shape::ROWSPAN || $visible === Shape::COLSPAN) {
-            $fragments[0][0] = '\\' . $lead;
+        // The space of a break in front of the mark is trimmed as padding.
+        if (in_array(ltrim($visible, " \t"), [Shape::ROWSPAN, Shape::COLSPAN], true)) {
+            $fragments[0][0] = substr_replace($lead, '\\', strspn($lead, " \t"), 0);
         }
 
         return $fragments;
@@ -315,17 +318,45 @@ trait TableWriterRules3
         if ($content === '' || ($content[0] !== ' ' && $content[0] !== "\t")) {
             return;
         }
-        foreach ($this->w->read->childList($blocks[0] ?? null) as $at => $inline) {
-            if (!$inline instanceof ReadonlyText) {
-                break;
-            }
-            if ($this->w->read->value($inline) !== '') {
-                $this->w->lose($path . '/children/0/children/' . $at, 'text', 'value');
+        $text = $this->leadingText($this->w->read->childList($blocks[0] ?? null), $path . '/children/0/children');
+        if ($text === '') {
+            return;
+        }
+        if (is_string($text)) {
+            $this->w->lose($text, 'text', 'value');
 
-                return;
-            }
+            return;
         }
         $this->w->lose($path, 'table_cell', 'children');
+    }
+
+    /**
+     * The path of the text that starts the written content of `$nodes`, in small caps and ruby bases too, which are written
+     * as their content; '' where `LostLines` reported the blank. False where another node starts it, null where nothing does.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
+     */
+    private function leadingText(array $nodes, string $path): string|false|null
+    {
+        foreach ($nodes as $at => $node) {
+            $here = $path . '/' . $at;
+            $found = match (true) {
+                $this->w->text->blankBefore($node) !== '' => '',
+                $node instanceof ReadonlyText => $this->w->read->value($node) === '' ? null : $here,
+                $node instanceof SmallCaps => $this->leadingText($this->w->read->childList($node), $here . '/children'),
+                $node instanceof Ruby => $this->leadingText(
+                    $this->w->read->nodes($node->pairs[0] ?? null, 'base') ?? [],
+                    $here . '/pairs/0/base',
+                ) ?? false,
+                default => false,
+            };
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        return null;
     }
 
     /**

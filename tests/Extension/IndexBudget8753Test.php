@@ -105,11 +105,6 @@ final class IndexBudget8753Test extends TestCase
             self::note('n', '@') . ":index[[a][Some][^n]]\n\nI",
         ];
 
-        yield 'a heading in a note of an included file' => [
-            "{{ c }}\n\n= Some\n\nI",
-            "x[^n]\n\n" . self::note('n', '@') . ":index[[a][Some]]\n",
-        ];
-
         yield 'a heading in a note that only an entry of a used snippet names' => [
             '{$s}: :index[[a][Some][^n]]' . "\n\n" . '{{ $s }}' . "\n\n" . self::note('n', '@') . 'I',
         ];
@@ -163,6 +158,11 @@ final class IndexBudget8753Test extends TestCase
         yield 'a heading in a note that only an unused note names' => [
             "[^m]: y[^n]\n\n" . self::note('n', '@') . ":index[[a][Some]]\n\nI",
             '',
+        ];
+
+        yield 'a heading in a note of an included file where the body has one' => [
+            "{{ c }}\n\n= Some\n\nI",
+            "x[^n]\n\n" . self::note('n', '@') . ":index[[a][Some]]\n",
         ];
 
         yield 'a heading in a note where the body has one' => [
@@ -261,7 +261,7 @@ final class IndexBudget8753Test extends TestCase
     }
 
     /**
-     * The two resolvers of the engine disagree on whether that heading comes before the body, so either may win.
+     * C2-H-087: the headings of an included note come after those of the body.
      */
     public function testAHeadingBehindANoteOfAnIncludedFileCounts(): void
     {

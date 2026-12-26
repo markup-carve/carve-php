@@ -12,7 +12,15 @@
                     "startOffset": 0,
                     "endOffset": 17
                 },
-                "file": "a.crv"
+                "file": "a.crv",
+                "includedBy": [
+                    {
+                        "range": {
+                            "startOffset": 5,
+                            "endOffset": 16
+                        }
+                    }
+                ]
             }
         ],
         "suppressedDiagnostics": 0
@@ -30,7 +38,15 @@
                     "startOffset": 0,
                     "endOffset": 17
                 },
-                "file": "a.crv"
+                "file": "a.crv",
+                "includedBy": [
+                    {
+                        "range": {
+                            "startOffset": 0,
+                            "endOffset": 11
+                        }
+                    }
+                ]
             }
         ],
         "suppressedDiagnostics": 0
@@ -1801,7 +1817,7 @@
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-1510": "070fade8f73507610a7fd1144169561e3089897f197e0fa77e8f2dae65d71999",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-1511": "595f1dbf68efa1fb4646aff55abeb5d33ecfa874fd58c9034cea550586f1e24d",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-1512": "fd0f3f98e03df284493c0972da36b56444f7e479e06210242682627eddc2d120",
-    "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-1519": "3cfa0fe587f1f5808680b5f1205fdaac5761eeda8c522dafc4d8d674cd8d60b7",
+    "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-1519": "5fa5d9519948ff895743340fe5d69424590e04c0f7ee9e2621153611713a153b",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-152": "88e40abf59f0d3390dcf1fd19ed4a8c3078d35eb4250783c7c82cef51eb08d93",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-1520": "bf0a70a5b85475a74a46c0ae27dd3feb5bc17e0a86dc6861fc2f85039ecf7c71",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-1521": "9f040098cf7a318fb0055fa12919f88ac1df4a9d91daef324f8b81ef608421de",
@@ -2441,7 +2457,7 @@
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-2333": "3f3ec173f1dc3ce75f518f673e221795b15d3cb0ee16bc329a2a33d0d0a46246",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-2334": "71abb35decd106a48093aebb74a16bf5361f27c43567d50b2bc4e6edb1c7a8db",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-2335": "b779b58e86c3ca615ff8c045fbcd37d9177310719d81d1dbc5ad2366099266b9",
-    "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-2336": "bcb148d0e308dbd76fdfce47ad4fb95539866562ce574174b606449a4e63ea4f",
+    "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-2336": "3d78c28fbb2af5183d3d4751e16dbce250b929538fb694ca4df44b02c2178095",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-2341": "1dbdb1376fad70c9b92e0a2b3731125135e1615f2ec78c83e1c141e56b0d0848",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-2342": "1dbdb1376fad70c9b92e0a2b3731125135e1615f2ec78c83e1c141e56b0d0848",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-2343": "5324320e93e05575773b1d0eb454cd5f6cb8afe6e12996857ae3bb24d6e0e4c9",
@@ -2907,7 +2923,7 @@
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-3442": "3974b744a1d67f8a09f695655aeb585a80b1d68f81009dd604b5192c7e4106e4",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-3443": "c1627dcb8ed29aadfd9deaadf95918eda490fb644b4524c4281414a2b027929c",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-3444": "e960dbcd2873e7290d8b4a86af939aa0f56aa61d00cb3ca2ec79b59b67ad29c1",
-    "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-3445": "877c74a183547cbf7afa340684073e70c1b1e7d6cfdb37029fe7226b7b606f0c",
+    "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-3445": "86ea728b8c37cff4054d128379bede085b9e69ea29197e5407b8c146ea52f938",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-3446": "21275ca92f4f9893755c7e14cc3421b724afccbd03bcd68efd4f8711971bb523",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-3447": "7209e5656795b1b459df962d888429a67d52ae8c41fd78e57ccee7831c9f8473",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-345": "f99e7bdfb0b5d59d0e1edb1ba371d3478cc3cc8e8f3b966d6600636dbb7dc93d",
@@ -3087,11 +3103,11 @@
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-620": "2b61b190bcb46d1ba557399042c29b42e689ede724a36059eb05d3454a1d173a",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-621": "197a9b8512298135ee613c3ee15d48f170eb792239dd0229eefd493fb930dad4",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-622": "aee2cb1704281d1510960df02481cf816a0d82b4df68473bf42e19fdb05e01c8",
-    "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-623": "12eedb38faba33959db71a5f322fa453d75bf8063bdfb85a1ff914f59a486033",
+    "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-623": "81e0c5680421cf421bdf0d1d22dc6268de65dbb1105b7313b2f89747d5e1700a",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-624": "2b61b190bcb46d1ba557399042c29b42e689ede724a36059eb05d3454a1d173a",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-625": "e92ee2b16fd538b9c78a15a17c3faa152c064d7cf5e8195362b38deae6a7e3c7",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-626": "23221b18101163df33d35659d088e236d06fc4dbbc6d4f91c1c17bc566e3b7bc",
-    "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-627": "3bb5da300c9ef7efd40f9fe347a1b395dba8898675bc4c25a9f769c3efa62f3f",
+    "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-627": "7566a7ee6ced8a4fd69e5476cbbc6d91e86612cb1ffd411b9b077b556df865c7",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-628": "2b61b190bcb46d1ba557399042c29b42e689ede724a36059eb05d3454a1d173a",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-629": "4264fc9be40ebea18643791de851b41037fcc046e31136fcc97898bbbae91459",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  CC-630": "2b61b190bcb46d1ba557399042c29b42e689ede724a36059eb05d3454a1d173a",
@@ -3534,8 +3550,8 @@
     "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-20": "107d29a97bd871a220c0481611698af4726ef7f2321ef04abe1c2d9c76bab50f",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-21": "66b894f44d4ef006ebd4492617fa2e2288c387640be05fe31cbb949d2d53a330",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-22": "0e87a46f4c78d05603fd637e976ab11ad2e295459970ba6eef95b086975e055c",
-    "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-23": "12eedb38faba33959db71a5f322fa453d75bf8063bdfb85a1ff914f59a486033",
-    "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-24": "8e10dd6aa7c34cfaa1a7a6a105f56385281cd62323ddb2738a0184060a43347d",
+    "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-23": "81e0c5680421cf421bdf0d1d22dc6268de65dbb1105b7313b2f89747d5e1700a",
+    "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-24": "cae73f0d7c3d340262de1259f54a7c9dee8468547649fadb400c12ec99c3536d",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-25": "da945dc495a2acbae329b32ecb7325556c76a0335d49ab446c91cab362666cc7",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-26": "5529133bbd279da7d96648d60a61f03dd80a6311c4641b36f60ef88cbd890e7a",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-27": "c57b54fec4f73d877a19d5eb8f11c51d8b5b9227db07ca20d95d6bc08bdcd1d9",
@@ -3543,7 +3559,7 @@
     "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-29": "98f11462f9b0fda7eb1058045e25c906de6d4b4a95d407c6700319777fb0459a",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-3": "f166a3ea578370d40629a81b91cc22a569971d1e083fde88a2cca292c14b13d1",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-30": "3ebfe670ff8691521d35dc6f1c61e85e9817e9139b6272ad6b33fbeb72197a99",
-    "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-31": "73040eb74a7dedf608a60ad2ce8dad5e59dbb0a6a7279747c94c1c907949fc60",
+    "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-31": "b74cabf9793a7ab74e4d8daeae81a660afb835e9c8e86c5254948ebbdb014bf7",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-32": "153240df4c74fec0a8a4d2d4b51b81e8cd228dd9efc1ea7db09824004d54a47c",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-33": "8e8f775fb447ba2e2a9c3cf440aec57220c34e31229eb9e0448b3c0e453478ca",
     "testLossyCorpusInputsKeepToTheReadonlyNodes  includes-34": "1a9a10a1c0d08ee21a81c549f942c2abcebc46c13af6b07eb5092da9d804d084",
