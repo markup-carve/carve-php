@@ -426,7 +426,7 @@ final class TableRepair
             static fn (int $at): LayoutNode => new LayoutNode('/children/' . $at, sourceFormat: SourceFormat::Pipe),
             array_keys(array_values($tables)),
         ));
-        $source = ($this->write)($this->read->document([...array_values($tables), ...$this->definitions]), $layout)->source;
+        $source = ($this->write)($this->read->document(array_values([...$tables, ...$this->definitions])), $layout)->source;
 
         return [$source, $this->tables($source)];
     }
