@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -52,6 +53,35 @@ final class StrayCode8862Test extends TestCase
             ],
             $this->write($this->paragraph($this->strong('$`m`'), self::LOST, $this->text('c` d'))),
         );
+    }
+
+    public function testABlockWhoseStraySpanStaysKeepsItsSpelling(): void
+    {
+        $line = $this->paragraph(['type' => 'code', 'value' => 'q'], ['type' => 'code', 'value' => 'z'], $this->text(' a `b'));
+        $this->assertSame(
+            '`qz` a `b' . "\n\n" . self::ESCAPED . "\n",
+            $this->write($line, $this->paragraph($this->text(self::FENCED), ['type' => 'soft_break']))[0],
+        );
+    }
+
+    /**
+     * C2-W-068: an escape counts for the width of its cell.
+     */
+    public function testInAnAlignedTable(): void
+    {
+        $lossy = [$this->text(self::FENCED), ['type' => 'symbol', 'name' => 'a b'], $this->text(self::FENCED)];
+        $rows = [];
+        foreach ([$lossy, [$this->text('x')]] as $children) {
+            $cell = ['type' => 'table_cell', 'header' => false, 'children' => [['type' => 'cell_paragraph', 'children' => $children]]];
+            $rows[] = ['type' => 'table_row', 'children' => [$cell]];
+        }
+        $body = ['type' => 'table_body', 'children' => $rows];
+        $table = ['type' => 'table', 'columns' => [['type' => 'table_column']], 'children' => [$body]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$table]];
+        $options = new Options(alignTables: true);
+        $source = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode($tree)), $options)->source;
+        $line = self::ESCAPED . ':a b:' . self::ESCAPED;
+        $this->assertSame("| $line |\n| " . str_pad('x', strlen($line)) . " |\n", $source);
     }
 
     public function testInFrontOfABreakThatEndsTheParagraph(): void

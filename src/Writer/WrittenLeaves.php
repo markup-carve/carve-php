@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\LiteralInline;
 use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Node as TreeNode;
 
@@ -43,11 +44,12 @@ final readonly class WrittenLeaves
     }
 
     /**
-     * `$tree` with the texts of the leaves at `$paths` changed by `$change`.
+     * `$tree` with the texts of the leaves at `$paths` changed by `$change`, which takes a text and whether a backtick
+     * follows it in the next text.
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
-     * @param array<string, true> $paths
-     * @param \Closure(string): string $change
+     * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $paths
+     * @param \Closure(string, bool): string $change
      */
     public function with(Document $tree, array $paths, Closure $change): Document
     {
@@ -117,8 +119,8 @@ final readonly class WrittenLeaves
      *
      * @param T $node
      * @param string $path
-     * @param array<string, true> $paths
-     * @param \Closure(string): string $change
+     * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $paths
+     * @param \Closure(string, bool): string $change
      *
      * @return T
      */
@@ -148,17 +150,24 @@ final readonly class WrittenLeaves
 
     /**
      * @param array<DecodedValue> $nodes
-     * @param \Closure(string): string $change
+     * @param \Closure(string, bool): string $change
      *
      * @return array<DecodedValue>
      */
     private function withTexts(array $nodes, Closure $change): array
     {
-        foreach ($nodes as $at => $node) {
+        $beforeTick = false;
+        foreach (array_reverse($nodes, true) as $at => $node) {
             if ($node instanceof Text) {
-                $value = $change($node->value);
+                $value = $change($node->value, $beforeTick);
                 $nodes[$at] = $value === $node->value ? $node : $this->read->withValue($node, $value);
-            } elseif ($node instanceof Node && !$this->isKeyed($node)) {
+                $rest = ltrim($node->value, Atom::ESCAPE);
+                $beforeTick = $rest === '' ? $beforeTick : $rest[0] === Atom::TICK;
+
+                continue;
+            }
+            $beforeTick = false;
+            if ($node instanceof Node && !$this->isKeyed($node)) {
                 $changed = [];
                 foreach ($this->read->walkedValues($node) as $field => $value) {
                     $copy = is_array($value) ? $this->withTexts($value, $change) : $value;
