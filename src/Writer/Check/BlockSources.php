@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
-use MarkupCarve\Carve\Ast\Node as ReadonlyNode;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Directive;
 use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\LeafExtension;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\ExtensionSource;
 use MarkupCarve\Carve\Writer\NodeRead;
@@ -31,11 +33,8 @@ final readonly class BlockSources
      */
     private const HOST_FIELDS = ['pos' => true, 'attrs' => true, 'lang' => true, 'dir' => true, 'caption' => true];
 
-    private NodeRead $read;
-
     public function __construct(private WriterState $w)
     {
-        $this->read = new NodeRead();
     }
 
     public function readBack(Node $expected, Node $actual): bool
@@ -54,12 +53,35 @@ final readonly class BlockSources
     public function sameBlock(Node $expected, Node $actual): bool
     {
         $extension = $expected->readonly();
-        if (!$extension instanceof BlockExtension || !$this->isNamed($actual->readonly(), $this->read->sourceName($extension))) {
+
+        return $extension instanceof BlockExtension && $extension->source !== null
+            && $this->isNamed($actual, $extension->source->name)
+            && $this->isCoreOf($expected, $extension, $extension->source, $actual);
+    }
+
+    private function isCoreOf(Node $view, BlockExtension $extension, BlockExtensionSource $source, Node $actual): bool
+    {
+        $spellings = $this->spellings($source, (new NodeRead())->classes($extension));
+        $known = $this->w->extensionCores[$view] ?? [];
+        $print = $this->print($actual);
+        foreach ($spellings as $at => $spelling) {
+            $known[$at] ??= $this->prints($spelling, $source->name);
+            $this->w->extensionCores[$view] = $known;
+            if (in_array($print, $known[$at], true)) {
+                return true;
+            }
+        }
+        if (!$this->hasMatchers()) {
             return false;
         }
-        $cores = $this->w->extensionCores[$expected] ??= $this->cores($extension);
+        foreach ($spellings as $spelling) {
+            $core = $this->reading($spelling, $source->name, false);
+            if ($core !== null && $this->sameNode($core, $actual, self::HOST_FIELDS)) {
+                return true;
+            }
+        }
 
-        return in_array($this->print($actual), $cores, true);
+        return false;
     }
 
     /**
@@ -67,7 +89,8 @@ final readonly class BlockSources
      */
     public function caption(Node $node): ?Node
     {
-        if ($this->read->sourceForm($node->readonly()) === 'fence') {
+        $block = $node->readonly();
+        if ($block instanceof BlockExtension && $block->source?->form === BlockExtensionForm::Fence) {
             return (new KindSlots())->caption($node);
         }
 
@@ -75,61 +98,125 @@ final readonly class BlockSources
     }
 
     /**
-     * The prints of the core block that the source of `$extension` reads back as. A registered matcher may claim the whole
-     * source, or a block in it, only at its place or with its attributes, so the reading with the matchers and the one
-     * without them both count.
+     * The prints of the core block that `$spelling` reads back as. A registered matcher may claim the whole source, or a block
+     * in it, only at its place or with its attributes, so the reading with the matchers and the one without them both count.
      *
      * @return list<string>
      */
-    private function cores(BlockExtension $extension): array
+    private function prints(string $spelling, string $name): array
     {
-        $spelling = $this->spelling($extension);
-        if ($spelling === null) {
-            return [];
+        $readings = [$this->reading($spelling, $name, true)];
+        if ($this->hasMatchers()) {
+            $readings[] = $this->reading($spelling, $name, false);
         }
+
+        return array_map($this->print(...), array_values(array_filter($readings)));
+    }
+
+    /**
+     * The one block that `$spelling` reads as, with or without the registered matchers, if it is the core block `$name`.
+     */
+    private function reading(string $spelling, string $name, bool $matchers): ?Node
+    {
         $registered = $this->w->options;
-        $readings = [$registered];
-        if (($registered['extensions'] ?? []) !== []) {
-            $readings[] = ['extensions' => []] + $registered;
+        if (!$matchers) {
+            $this->w->options = ['extensions' => []] + $registered;
         }
-        $cores = [];
         try {
-            foreach ($readings as $options) {
-                $this->w->options = $options;
-                $blocks = Compare::parseChunk($this->w, $spelling)->children();
-                if (count($blocks) === 1 && $this->isNamed($blocks[0]->readonly(), $this->read->sourceName($extension))) {
-                    $cores[] = $this->print($blocks[0]);
-                }
-            }
+            $blocks = Compare::parseChunk($this->w, $spelling)->children();
         } finally {
             $this->w->options = $registered;
         }
 
-        return $cores;
+        return count($blocks) === 1 && $this->isNamed($blocks[0], $name) ? $blocks[0] : null;
     }
 
-    private function spelling(BlockExtension $extension): ?string
+    /**
+     * Whether `$actual` differs from `$core`, a reading without matchers, only in the blocks and inline extensions that a
+     * matcher claimed at their place.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $core
+     * @param \MarkupCarve\Carve\Writer\Check\Node $actual
+     * @param array<string, true> $apart The fields to leave out.
+     */
+    private function sameNode(Node $core, Node $actual, array $apart = ['pos' => true]): bool
     {
-        $form = $this->read->sourceForm($extension);
-        $name = $this->read->sourceName($extension);
-        $body = $this->read->sourceBody($extension);
-        if ($form === null || $name === null || $body === null) {
-            return null;
+        if (Compare::treesEqual($core, $actual)) {
+            return true;
         }
-        if ($form === 'leaf') {
-            return "::{$name}[{$body}]\n";
+        $claimed = $actual->readonly();
+        if ($claimed instanceof BlockExtension) {
+            return $claimed->source !== null && $this->isNamed($core, $claimed->source->name)
+                && $this->isCoreOf($actual, $claimed, $claimed->source, $core);
         }
-        $title = ExtensionSource::titlePart($form, $this->read->sourceTitle($extension));
+        $inline = $core->readonly();
+        if ($claimed instanceof InlineExtension && $claimed->source !== null) {
+            return $inline instanceof InlineExtension && $inline->name === $claimed->source->name;
+        }
+        $fields = array_diff_key($core->fieldMap(), $apart);
+        $slots = array_diff_key($core->slotLists(), $apart);
+        $read = array_diff_key($actual->slotLists(), $apart);
+        if (
+            array_keys($slots) !== array_keys($read)
+            || !TreeEquality::equal($fields, array_diff_key($actual->fieldMap(), $apart))
+        ) {
+            return false;
+        }
+        foreach ($slots as $name => $nodes) {
+            if (count($nodes) !== count($read[$name])) {
+                return false;
+            }
+            foreach ($nodes as $at => $node) {
+                if (!$this->sameNode($node, $read[$name][$at])) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private function hasMatchers(): bool
+    {
+        return ($this->w->options['extensions'] ?? []) !== [];
+    }
+
+    /**
+     * The source form, and for a div also the one with hard breaks, which it takes from a div around it (C2-A-068).
+     *
+     * @param \MarkupCarve\Carve\Ast\Value\BlockExtensionSource $source
+     * @param array<string> $classes
+     *
+     * @return list<string>
+     */
+    private function spellings(BlockExtensionSource $source, array $classes): array
+    {
+        $spelling = $this->spelling($source);
+        if ($spelling === null) {
+            return [];
+        }
+        $form = $source->form->value;
+        $own = (new RecordRead($form, $classes, $spelling))->source;
+        $inherited = (new RecordRead($form, [RecordRead::HARD_BREAKS], $spelling))->source;
+
+        return $own === $inherited ? [$own] : [$own, $inherited];
+    }
+
+    private function spelling(BlockExtensionSource $source): ?string
+    {
+        if ($source->form === BlockExtensionForm::Leaf) {
+            return "::{$source->name}[{$source->body}]\n";
+        }
+        $title = ExtensionSource::titlePart($source->form->value, $source->title);
         if ($title === null) {
             return null;
         }
-        $run = $this->run($form === 'div' ? ':' : '`', $body);
-        $groupLabel = $this->read->sourceGroupLabel($extension);
-        $label = $groupLabel === null ? '' : " [{$groupLabel}]";
-        $end = $body !== '' && !str_ends_with($body, "\n") ? "\n" : '';
-        $text = $run . ($form === 'div' ? ' ' : '') . $name . $title . $label . "\n" . $body . $end . $run . "\n";
+        $isDiv = $source->form === BlockExtensionForm::Div;
+        $run = $this->run($isDiv ? ':' : '`', $source->body);
+        $label = $source->groupLabel !== null ? " [{$source->groupLabel}]" : '';
+        $end = $source->body !== '' && !str_ends_with($source->body, "\n") ? "\n" : '';
 
-        return (new RecordRead($form, $this->read->classes($extension), $text))->source;
+        return $run . ($isDiv ? ' ' : '') . $source->name . $title . $label . "\n" . $source->body . $end . $run . "\n";
     }
 
     /**
@@ -147,13 +234,15 @@ final readonly class BlockSources
         return str_repeat($mark, $longest + 1);
     }
 
-    private function isNamed(?ReadonlyNode $block, ?string $name): bool
+    private function isNamed(Node $node, string $name): bool
     {
-        return $name !== null && match (true) {
+        $block = $node->readonly();
+
+        return match (true) {
             $block instanceof CodeBlock => $block->syntax === $name,
             $block instanceof LeafExtension => $block->name === $name,
             $block instanceof Admonition, $block instanceof Directive => $block->kind->value === $name,
-            $block instanceof Div => in_array($name, $this->read->classes($block), true),
+            $block instanceof Div => in_array($name, (new NodeRead())->classes($block), true),
             default => false,
         };
     }

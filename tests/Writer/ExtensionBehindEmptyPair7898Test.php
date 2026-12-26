@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
@@ -194,6 +195,93 @@ final class ExtensionBehindEmptyPair7898Test extends TestCase
         $written = Carve::writeWithDiagnostics(self::tree($list), new Options(extensions: [$claims]));
         $this->assertSame("- a\n\n\n- ::: bar\n  ```foo\n  q\n  ```\n  :::\n", $written->source);
         $this->assertCount(2, $written->diagnostics);
+    }
+
+    /**
+     * The first source of the second item is followed by a source whose reading depends on what stands around it.
+     *
+     * @return iterable<string, array{string, string, bool}>
+     */
+    public static function placedSources(): iterable
+    {
+        $hard = static fn (string $list): string => '{"type":"div","attrs":{"classes":["hardbreaks"]},"children":[' . $list . ']}';
+        $lines = self::list(self::extension('{"form":"div","name":"foo","body":"a\nb\n"}'));
+        $fences = self::list(self::extension('{"form":"div","name":"bar","body":"```foo\nq\n```\n\n```foo\nr\n```\n"}'));
+
+        yield 'hard breaks of a div around it' => [
+            $hard($lines),
+            "  :::: \\\n  - ::: foo\n    a\n    b\n    :::\n  ::::\n",
+            false,
+        ];
+
+        yield 'one of two fences is claimed' => [
+            $fences,
+            "  - ::: bar\n    ```foo\n    q\n    ```\n\n    ```foo\n    r\n    ```\n    :::\n",
+            true,
+        ];
+
+        yield 'both' => [
+            $hard($fences),
+            "  :::: \\\n  - ::: bar\n    ```foo\n    q\n    ```\n\n    ```foo\n    r\n    ```\n    :::\n  ::::\n",
+            true,
+        ];
+    }
+
+    #[DataProvider('placedSources')]
+    public function testReadsASourceAsItStandsInItsPlace(string $block, string $text, bool $claims): void
+    {
+        $extensions = $claims ? [
+            self::fences(
+                'other.claim',
+                static fn (CodeBlock $fence): bool => $fence->value === "q\n" || $fence->pos?->startColumn === 1,
+            ),
+        ] : [];
+        $empty = '{"type":"paragraph","children":[{"type":"small_caps","children":[]}]}';
+        $list = '{"type":"list","marker":{"kind":"bullet","char":"-"},"spacing":"tight","children":['
+            . '{"type":"list_item","children":[' . self::text('a') . ',' . $empty . ']},'
+            . '{"type":"list_item","children":[' . self::extension('{"form":"div","name":"ok","body":"z\n"}') . ',' . $block . ']}]}';
+        $written = Carve::writeWithDiagnostics(self::tree($list), new Options(extensions: $extensions));
+        $this->assertSame("- a\n\n\n- ::: ok\n  z\n  :::\n\n" . $text, $written->source);
+        $this->assertCount(2, $written->diagnostics);
+    }
+
+    /**
+     * C2-X-049: with its own matcher the extension has to read back as itself, and a plain fence is a loss.
+     */
+    public function testReportsASourceThatItsOwnMatcherLeaves(): void
+    {
+        $own = self::fences('x.y', static fn (CodeBlock $fence): bool => $fence->pos?->startColumn === 1);
+        $list = self::list(self::extension('{"form":"fence","name":"foo","body":"r\n"}'));
+        $written = Carve::writeWithDiagnostics(self::tree($list), new Options(extensions: [$own]));
+        $this->assertContains('structure-unspellable /children/0/children/0/children/0', array_map(
+            static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+            $written->diagnostics,
+        ));
+    }
+
+    /**
+     * @param string $name
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\CodeBlock): bool $takes
+     */
+    private static function fences(string $name, Closure $takes): ExtensionDefinition
+    {
+        return new ExtensionDefinition(
+            $name,
+            '1',
+            [],
+            matcher: new Matcher(BlockExtensionForm::Fence, 'foo'),
+            transform: static function (Claim $claim) use ($name, $takes): ?BlockExtension {
+                $fence = $claim->typedNode();
+
+                return $fence instanceof CodeBlock && $takes($fence) ? new BlockExtension([], $name, [$fence], '1') : null;
+            },
+        );
+    }
+
+    private static function list(string $block): string
+    {
+        return '{"type":"list","marker":{"kind":"bullet","char":"-"},"spacing":"tight","children":['
+            . '{"type":"list_item","children":[' . $block . ']}]}';
     }
 
     private static function text(string $value): string

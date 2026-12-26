@@ -70,8 +70,8 @@ final class WriterState
     private ?DivNames $divNames = null;
 
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Writer\Check\Node, list<string>> The prints of the core block of each extension
-     *   (`BlockSources`).
+     * @var \WeakMap<\MarkupCarve\Carve\Writer\Check\Node, array<int, list<string>>> The prints of the core block of each
+     *   extension by its spelling (`BlockSources`).
      */
     public WeakMap $extensionCores;
 
