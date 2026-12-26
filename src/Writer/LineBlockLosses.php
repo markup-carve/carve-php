@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\LineBlock;
 use MarkupCarve\Carve\Ast\Node\LiteralInline;
+use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\Ruby;
@@ -104,6 +105,8 @@ final class LineBlockLosses
             fn (Diagnostic $entry): bool => !isset($this->kept[(string)$entry->path]),
         ));
         $unread = $crossedBlocks === [] ? [] : $this->unread($blocks, $crossedBlocks, $this->blocks($readback, ''));
+        // A fence in a span ends the line block, so the rest of the block reads back behind it.
+        $unread = array_map(Kinds::name(...), (new SurvivingNodes($this->read, $readback))->missing($tree, $unread));
         foreach (array_diff_key($this->crossed + $unread, $this->lost) as $path => $kind) {
             $found[] = new Diagnostic(
                 new RecordCode('structure-unspellable'),
@@ -118,13 +121,13 @@ final class LineBlockLosses
     }
 
     /**
-     * The kinds of the nodes that a loss beside them hides, by path.
+     * The nodes that a loss beside them hides, by path.
      *
      * @param list<array{\MarkupCarve\Carve\Ast\Node\LineBlock, string}> $blocks
      * @param list<int> $indexes The blocks with a mark over the end of a line.
      * @param list<array{\MarkupCarve\Carve\Ast\Node\LineBlock, string}> $back The line blocks of the read-back.
      *
-     * @return array<string, string>
+     * @return array<string, \MarkupCarve\Carve\Ast\Node>
      */
     private function unread(array $blocks, array $indexes, array $back): array
     {
@@ -135,7 +138,7 @@ final class LineBlockLosses
         $found = [];
         foreach ($indexes as $index) {
             [$block, $path] = $blocks[$index];
-            $found += array_map(Kinds::name(...), $unread->in($block, $path, $back[$index][0], $this->crossed));
+            $found += $unread->in($block, $path, $back[$index][0], $this->crossed);
         }
 
         return $found;
@@ -274,7 +277,8 @@ final class LineBlockLosses
         $this->afterBlank = false;
         $breaks = $this->inlines($this->read->childList($node), $path . '/children', true) || $this->isBrokenSpan($node);
         $this->afterBlank = $node instanceof NonBreakingSpace;
-        if ($breaks) {
+        // The write reports a math span without a mark around it.
+        if ($breaks && ($marked || !$node instanceof Math)) {
             $this->crossed[$path] = Kinds::name($node);
         }
 
@@ -282,13 +286,13 @@ final class LineBlockLosses
     }
 
     /**
-     * Whether `$node` is written as one span with a line feed in it. CC-8310: math is reported alone.
+     * Whether `$node` is written as one span with a line feed in it.
      */
     private function isBrokenSpan(Node $node): bool
     {
         $value = match (true) {
             $node instanceof Code => (new CodeValue($node->value))->joined(),
-            $node instanceof LiteralInline, $node instanceof RawInline,
+            $node instanceof LiteralInline, $node instanceof Math, $node instanceof RawInline,
             $node instanceof CriticComment, $node instanceof Comment => $node->value,
             default => '',
         };

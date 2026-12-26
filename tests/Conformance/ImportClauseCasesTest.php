@@ -35,6 +35,8 @@ final class ImportClauseCasesTest extends TestCase
         'CC-2847' => '0cutpin-php: nested stanza element copies consume the shared import budget first',
         'CC-2848' => '0cutpin-php: later stanzas share the import copy budget',
         'CC-3380' => 'carve-php#6885: typed error fields of carve#7843 (C2-T-080), import refusal diagnostics',
+        'CC-8310' => 'carve#8855: the pinned case does not report the emphasis around math yet, the next pin does',
+        'CC-8311' => 'carve#8855: the pinned case does not report the emphasis around math yet, the next pin does',
     ];
 
     /**
