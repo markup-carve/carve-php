@@ -14,7 +14,7 @@ use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
- * C2-W-050, C2-W-011: one walk of a tree for attribute values with a line feed, nodes with a `fallback` and decorative
+ * C2-W-050, C2-W-011: one walk of a tree for attributes that no attribute block holds, nodes with a `fallback` and decorative
  * images. Paths are kept as a step stack and spelled only for a finding.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
@@ -41,13 +41,18 @@ final class AttributeLineFeedScan
     private array $losses = [];
 
     /**
+     * @var array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private array $classLosses = [];
+
+    /**
      * @var array<string, true>
      */
     private array $fallbackNodes = [];
 
     private bool $decorative = false;
 
-    public function __construct(private NodeRead $read)
+    public function __construct(private readonly NodeRead $read, private readonly AttributeSpelling $spelling)
     {
     }
 
@@ -58,7 +63,7 @@ final class AttributeLineFeedScan
             $this->node($child);
         }
 
-        return new AttributeValueFindings($this->losses, $this->fallbackNodes, $this->decorative);
+        return new AttributeValueFindings($this->losses, $this->classLosses, $this->fallbackNodes, $this->decorative);
     }
 
     private function node(Node $node): void
@@ -75,6 +80,9 @@ final class AttributeLineFeedScan
             $this->decorative = true;
         }
         $attrs = $node->attrs ?? null;
+        if ($attrs !== null || isset($node->lang)) {
+            $this->fields($node);
+        }
         if ($attrs instanceof Attributes) {
             $this->keyValues($attrs);
         }
@@ -113,6 +121,28 @@ final class AttributeLineFeedScan
             }
         }
         unset($this->steps[$depth]);
+    }
+
+    private function fields(Node $node): void
+    {
+        $changed = $this->spelling->changedFields($node);
+        foreach ($changed as $field) {
+            $this->losses[] = $this->loss($node, $field);
+        }
+        if (!in_array('attrs', $changed, true) && $this->spelling->splitsClass($node)) {
+            $this->classLosses[] = $this->loss($node, 'attrs');
+        }
+    }
+
+    private function loss(Node $node, string $field): Diagnostic
+    {
+        return new Diagnostic(
+            new RecordCode('field-unspellable'),
+            Severity::Warning,
+            Channel::RenderLoss,
+            "Carve source cannot spell the $field field of a {$node->type()->value} node here",
+            $this->path() . '/' . $field,
+        );
     }
 
     private function keyValues(Attributes $attrs): void

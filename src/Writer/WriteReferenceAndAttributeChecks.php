@@ -540,7 +540,7 @@ trait WriteReferenceAndAttributeChecks
      */
     private function attributeValueFindings(Node $tree): AttributeValueFindings
     {
-        return (new AttributeLineFeedScan($this->nodeRead))->scan($tree);
+        return (new AttributeLineFeedScan($this->nodeRead, new AttributeSpelling($this->nodeRead, $this->coreSources)))->scan($tree);
     }
 
     /**
@@ -572,13 +572,13 @@ trait WriteReferenceAndAttributeChecks
      * A lost attribute field or node already has its report; do not add a value report under it.
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $losses
-     * @param array<string, true> $fallbackNodes
+     * @param \MarkupCarve\Carve\Writer\AttributeValueFindings $findings
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
-    private function withAttributeValueLosses(WriteResult $written, array $losses, array $fallbackNodes): WriteResult
+    private function withAttributeValueLosses(WriteResult $written, AttributeValueFindings $findings): WriteResult
     {
+        $losses = [...$findings->classLosses, ...$findings->losses];
         if ($losses === []) {
             return $written;
         }
@@ -599,25 +599,43 @@ trait WriteReferenceAndAttributeChecks
         $uncovered = [];
         foreach ($losses as $loss) {
             $path = $loss->path ?? '';
-            $attrsAt = strpos($path, '/attrs/keyValues/');
-            if ($attrsAt === false) {
-                $uncovered[] = $loss;
-
+            $node = (string)preg_replace('~/(?:attrs(?:/keyValues/\d+/1)?|lang)$~D', '', $path);
+            if (isset($lostNodes[$node]) || (!str_ends_with($path, '/1') && $this->isUnwritten($node, $lostNodes))) {
                 continue;
             }
-            $node = substr($path, 0, $attrsAt);
-            if (isset($lostNodes[$node])) {
-                continue;
-            }
-            if ($this->omittedByFallback($node, $path, $lostNodes, $fallbackNodes)) {
+            if ($this->omittedByFallback($node, $path, $lostNodes, $findings->fallbackNodes)) {
                 continue;
             }
             if (!$this->attributeFieldLost($node, $path, $lostFields)) {
                 $uncovered[] = $loss;
+                $lostFields[$path] = true;
             }
         }
 
         return $uncovered === [] ? $written : new WriteResult($written->source, [...$written->diagnostics, ...$uncovered]);
+    }
+
+    /**
+     * C2-X-023: whether `$node` stands in a slot of an extension, or in the fallback of one that is written as its source.
+     * The caption of a claimed fence is written.
+     *
+     * @param string $node
+     * @param array<string, true> $lostNodes
+     */
+    private function isUnwritten(string $node, array $lostNodes): bool
+    {
+        if (str_contains($node, '/slots/')) {
+            return true;
+        }
+        $at = strpos($node, '/fallback/');
+        while ($at !== false) {
+            if (!isset($lostNodes[substr($node, 0, $at)]) && !str_starts_with(substr($node, $at), '/fallback/0/caption')) {
+                return true;
+            }
+            $at = strpos($node, '/fallback/', $at + 1);
+        }
+
+        return false;
     }
 
     /**
@@ -627,13 +645,14 @@ trait WriteReferenceAndAttributeChecks
      */
     private function attributeFieldLost(string $node, string $path, array $lostFields): bool
     {
-        $attrsPath = $node . '/attrs';
-        while ($path !== $attrsPath && !isset($lostFields[$path])) {
-            $slash = strrpos($path, '/');
-            $path = $slash === false || $slash === 0 ? '' : substr($path, 0, $slash);
+        while ($path !== $node && $path !== '') {
+            if (isset($lostFields[$path])) {
+                return true;
+            }
+            $path = substr($path, 0, (int)strrpos($path, '/'));
         }
 
-        return isset($lostFields[$path]);
+        return false;
     }
 
     /**

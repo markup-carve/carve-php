@@ -162,7 +162,10 @@ trait WriteStructuralRecovery
                 return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
             }
 
-            return $this->writeSnippetLines($tree, $layout, $options, $readsSupplied);
+            return (new ExtensionLosses($this->nodeRead))->settled(
+                $tree,
+                $this->writeSnippetLines($tree, $layout, $options, $readsSupplied),
+            );
         } finally {
             $this->hosted = false;
             $this->unhosted = false;

@@ -137,7 +137,7 @@ trait WriteAuthoredReferences
                 $this->authoredGroupForm = $outerAuthored;
             }
 
-            $written = $this->withAttributeValueLosses($written, $findings->losses, $findings->fallbackNodes);
+            $written = $this->withAttributeValueLosses($written, $findings);
             $written = $this->withUnreadLosses($written, $tree, $layout, $options);
             $written = $this->withUnspelledTextField($written, $tree);
             $written = $this->withLostTextShape($written, $tree);

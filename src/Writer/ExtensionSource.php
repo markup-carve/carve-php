@@ -126,7 +126,10 @@ final class ExtensionSource
         $read = $state->compare->unpositioned($probe);
         $claimed = self::onlyInline($state->compare->tree($read));
         $source = (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->subtree($node)['source'] ?? null;
-        if ($claimed === null || !is_array($source) || !self::isClaimed($claimed, $source, $state->labels)) {
+        if (
+            $claimed === null || !is_array($source) || !(new SourceOpener($source))->isReadAs($claimed)
+            || !self::isClaimed($claimed, $source, $state->labels)
+        ) {
             return null;
         }
         if ($extensions === []) {
@@ -163,7 +166,10 @@ final class ExtensionSource
         $probe = $record->source;
         [$core, $forms] = $record->read($state, $path);
         $claimed = $form === 'inline' ? self::onlyInline($core) : self::only($core);
-        if ($claimed === null || !self::isClaimed($claimed, $source, $keys, $forms)) {
+        if (
+            $claimed === null || !(new SourceOpener($source))->isReadAs($claimed)
+            || !self::isClaimed($claimed, $source, $keys, $forms)
+        ) {
             return false;
         }
         $registered = array_filter($extensions, static fn ($extension): bool => is_object($extension) || is_string($extension));
@@ -220,6 +226,8 @@ final class ExtensionSource
      */
     private static function isCanonicalDiv(array $node, string $title, string $body, array $keys, ?Layout $forms): bool
     {
+        // An empty line and no line are one empty div.
+        $body = $body === "\n" ? '' : $body;
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
         $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
         $classes = (new ClaimedDivSpelling())->classes(
