@@ -47,6 +47,7 @@ use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\AnsiText;
 use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\ExportText;
+use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
 use MarkupCarve\Carve\Html\Typed\TypedIncludeText;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -108,9 +109,14 @@ final class TypedTextExport
      * @param \MarkupCarve\Carve\Export\Typed\TypedStandIns|null $standIns Set for a
      *   tree whose snippet uses are expanded: the authored node each placed node stands for.
      * @param \MarkupCarve\Carve\Option\HeadingIds|null $parsed The value the tree's parse resolved it with.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedCopyFiles|null $copyFiles The file of each reference in a snippet copy.
      */
-    public function export(Document $doc, ?TypedStandIns $standIns = null, ?HeadingIds $parsed = null): string
-    {
+    public function export(
+        Document $doc,
+        ?TypedStandIns $standIns = null,
+        ?HeadingIds $parsed = null,
+        ?TypedCopyFiles $copyFiles = null,
+    ): string {
         $nodes = new TypedMarkdownNodes();
         $scan = $this->scan($doc, $nodes);
         $losses = new TypedExportLosses();
@@ -126,9 +132,9 @@ final class TypedTextExport
             if ($snippets->headingCopies) {
                 // The headings take new ids, and every reference to them resolves again (ExportHeadingIds).
                 $resolved = new TypedResolvedView($doc, $this->o, $parsed);
-                [$doc, $copies] = [$resolved->document, $resolved->standIns];
+                [$doc, $copies, $copyFiles] = [$resolved->document, $resolved->standIns, $resolved->copyFiles];
             } else {
-                [$doc, $copies] = [$expanded, $snippets->standIns()];
+                [$doc, $copies, $copyFiles] = [$expanded, $snippets->standIns(), $snippets->copyFiles()];
             }
             $losses->standIns($copies);
             $scan = $this->scan($doc, $nodes);
@@ -136,6 +142,7 @@ final class TypedTextExport
         $this->exporters = new TypedExporters($this->o, $this->target);
         $this->inline = new TypedTextInlines($this->o, $this->target, $doc, $scan->footnotes, $losses, $nodes, $this->exporters);
         $this->inline->abbreviationDefs = $scan->abbreviationDefs;
+        $this->inline->notes = $scan->includes ? new TypedNoteLabels($doc, $nodes, null, $copyFiles) : null;
         if ($uses || $scan->snippetDefinitions || $nodes->extensions) {
             $refs = new TypedMarkdownCopyRefs($doc, $this->o);
             $this->inline->targets = new TypedMarkdownTargets(new TypedMarkdownSnippets($doc, $refs), $doc);
@@ -215,7 +222,7 @@ final class TypedTextExport
             }
             // The type, not instanceof: a test against a class not loaded yet looks it up on every node.
             match ($node->type()) {
-                NodeType::Footnote, NodeType::Link, NodeType::Image => $this->keyed($node, $scan),
+                NodeType::Footnote, NodeType::Link, NodeType::Image, NodeType::IncludeNode => $this->keyed($node, $scan),
                 NodeType::AbbreviationDef => $scan->abbreviations = true,
                 NodeType::SnippetUse => $scan->snippetUses = true,
                 NodeType::SnippetDefinition => $scan->snippetDefinitions = true,
@@ -238,12 +245,17 @@ final class TypedTextExport
     }
 
     /**
-     * A footnote definition, or a resolved link or image reference, whose definition writes no line.
+     * An expanded include, a footnote definition, or a resolved link or image reference, whose definition writes no line.
      */
     private function keyed(Node $node, TypedTextScan $scan): void
     {
         if ($node instanceof Footnote) {
             $scan->footnotes[$node->key] = true;
+
+            return;
+        }
+        if ($node instanceof IncludeNode) {
+            $scan->includes = $scan->includes || $node->children !== null;
 
             return;
         }
@@ -642,7 +654,7 @@ final class TypedTextExport
     }
 
     /**
-     * The first definition of each key, among the document's blocks and those of its expanded includes.
+     * The first definition of each key in its file.
      */
     private function footnoteSection(Document $doc): string
     {
@@ -651,8 +663,9 @@ final class TypedTextExport
         }
         $out = '';
         $keys = [];
-        foreach ($this->definitions($doc->children) as $note) {
-            if (isset($keys[$note->key])) {
+        $labels = $this->inline->notes;
+        foreach ($labels === null ? $doc->children : $labels->definitions as $note) {
+            if (!$note instanceof Footnote || ($labels === null && isset($keys[$note->key]))) {
                 continue;
             }
             $keys[$note->key] = true;
@@ -660,28 +673,9 @@ final class TypedTextExport
             $this->inline->linkDepth = 0;
             $body = AnsiText::trim($this->blocks($note->children));
             $this->inline->linkDepth = $links;
-            $key = $this->inline->clean($note->key);
+            $key = $this->inline->clean($labels?->of($note) ?? $note->key);
             $label = $this->inline->ansi ? $this->inline->style('[^' . $key . ']', AnsiText::FG_CYAN . AnsiText::DIM) : '[^' . $key . ']:';
             $out .= $label . ' ' . $body . "\n";
-        }
-
-        return $out;
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $nodes
-     *
-     * @return array<\MarkupCarve\Carve\Ast\Node\Footnote>
-     */
-    private function definitions(array $nodes): array
-    {
-        $out = [];
-        foreach ($nodes as $node) {
-            if ($node instanceof IncludeNode) {
-                array_push($out, ...$this->definitions($node->children ?? []));
-            } elseif ($node instanceof Footnote) {
-                $out[] = $node;
-            }
         }
 
         return $out;

@@ -33,6 +33,11 @@ final class TypedTextScan
     public bool $snippetUses = false;
 
     /**
+     * The tree holds an expanded include.
+     */
+    public bool $includes = false;
+
+    /**
      * The tree holds a snippet definition, which the cross-reference targets skip.
      */
     public bool $snippetDefinitions = false;

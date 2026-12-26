@@ -450,7 +450,8 @@ trait TypedMarkdownBlocks
             return '';
         }
         $definitions = [];
-        foreach ($scan->definitions as $note) {
+        $labels = $this->run->notes;
+        foreach ($labels === null ? $scan->definitions : $labels->definitions as $note) {
             $depth = $this->run->linkDepth;
             $this->run->linkDepth = 0;
             try {
@@ -458,7 +459,7 @@ trait TypedMarkdownBlocks
             } finally {
                 $this->run->linkDepth = $depth;
             }
-            $marker = '[^' . MarkdownSyntax::escapeHtml($note->key) . ']: ';
+            $marker = '[^' . MarkdownSyntax::escapeHtml($labels?->of($note) ?? $note->key) . ']: ';
             $definitions[spl_object_id($note)] = MarkdownSyntax::withMarker($marker, $body, 4);
         }
         if ($definitions === [] && $this->run->inlineNotes === []) {

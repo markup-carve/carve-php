@@ -41,6 +41,19 @@ final class TypedMarkdownRun
      */
     public array $reservedNoteKeys = [];
 
+    /**
+     * C2-N-098: the labels of the notes, where the document holds an included file.
+     */
+    public ?TypedNoteLabels $notes = null;
+
+    /**
+     * The numbers of the captions in the rows of the list tables, by the `spl_object_id` of their node: the resolution
+     * numbers those of the fallback.
+     *
+     * @var array<int, int>
+     */
+    public array $rowCaptionNumbers = [];
+
     public readonly TypedMarkdownNodes $nodes;
 
     public readonly TypedExportLosses $losses;
