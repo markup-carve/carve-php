@@ -33,6 +33,7 @@ final class WriterClauseCasesTest extends TestCase
      */
     private const KNOWN_FAIL = [
         'CC-8692' => 'carve-php#7806: the key of a collapsed image behind an open note is lost before a lost CR',
+        'CC-9219' => 'carve#8806: the joined line of a code span that reads as a table row keeps its line feeds',
     ];
 
     /**
