@@ -100,6 +100,11 @@ final class CodeSpanBlankLineTest extends TestCase
                 "`a  b`\n",
                 ['structure-unspellable /children/0/children/1'],
             ],
+            'table row in a math span' => [
+                new Paragraph([new Math(false, "a\n|x|\nb")]),
+                "$`a\n|x|\nb`\n",
+                ['field-unspellable /children/0/children/0/value'],
+            ],
             'math span' => [
                 new Paragraph([new Math(false, "a\n\nb")]),
                 "$`a\n\nb`\n",
@@ -117,6 +122,29 @@ final class CodeSpanBlankLineTest extends TestCase
     public function testPlaceOfTheSpan(Node $block, string $source, array $losses): void
     {
         $this->assertSame([$source, $losses], $this->written(new Document([$block])));
+    }
+
+    /**
+     * C2-I-021: code must not become raw content through the text behind it.
+     */
+    #[DataProvider('joinedValues')]
+    public function testRawSuffixBehindTheSpanStaysText(string $value, string $span): void
+    {
+        [$source, $losses] = $this->written(new Document([new Paragraph([new Code($value), new Text('{=html} t')])]));
+
+        $this->assertSame("$span\\{=html} t\n", $source);
+        $this->assertSame(['field-unspellable /children/0/children/0/value'], $losses);
+        $back = Carve::parse($source)->children[0];
+        $this->assertInstanceOf(Paragraph::class, $back);
+        $this->assertInstanceOf(Code::class, $back->children[0]);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function joinedValues(): array
+    {
+        return ['blank line' => ["<b>\n\nx", '`<b>  x`'], 'table row' => ["<b>\n|x|\nz", "`<b> |x|\nz`"]];
     }
 
     public function testHtmlImportReportsTheValue(): void

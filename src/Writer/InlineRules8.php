@@ -534,7 +534,7 @@ trait InlineRules8
             } elseif ($at === $last) {
                 if (!$this->spellableFinalSpanLine($line, $c)) {
                     $this->w->lose($path, $kind, 'value');
-                    $unsafe = $this->w->text->opensBlock($line, $c);
+                    $unsafe = $kind === NodeType::Code->value && $this->w->text->opensBlock($line, $c);
                 }
             } elseif (trim($line, " \t") === '') {
                 // C2-W-124: a blank line ends the paragraph, so the span itself does not read back.
@@ -550,31 +550,39 @@ trait InlineRules8
             }
         }
 
-        return in_array(' ', $separators, true) ? $this->joinedLines($parts, $separators, $c) : $value;
+        return in_array(' ', $separators, true) ? $this->joinedLines($parts, $separators, $kind === NodeType::Code->value, $c) : $value;
     }
 
     /**
-     * `$parts` with `$separators`, where a space gives way to its line feed again if the joined line opens no block.
+     * `$parts` with `$separators`, where a space gives way to its line feed again if the joined line opens no block. A math,
+     * literal or raw span is tested with its closing run on each line, so it keeps the line feed before a table row.
      *
      * @param array<int, string> $parts
      * @param array<int, string> $separators
+     * @param bool $isCode
      * @param \MarkupCarve\Carve\Writer\Context $c
      */
-    private function joinedLines(array $parts, array $separators, Context $c): string
+    private function joinedLines(array $parts, array $separators, bool $isCode, Context $c): string
     {
         $value = implode("\n", $parts);
         $run = str_repeat(Atom::TICK, strspn($this->w->text->codeSpan($value), Atom::TICK));
         $closing = (str_ends_with($value, Atom::TICK) ? ' ' : '') . $run;
         $last = count($separators) - 1;
         $line = '';
+        $isLastLine = true;
         // A line that grows with every join is read again each time, so the bytes read are bounded by the value.
         $budget = 16 * strlen($value) + 4096;
         for ($at = $last; $at >= 0 && $budget > 0; $at--) {
-            // Only the last line holds the closing run, and a row that ends in it is no row.
-            $rest = $at === $last ? $closing : ($separators[$at + 1] === ' ' ? ' ' . $line : '');
-            $line = $parts[$at + 1] . $rest;
+            $isJoined = $at < $last && $separators[$at + 1] === ' ';
+            $isLastLine = $at === $last || ($isJoined && $isLastLine);
+            $line = $parts[$at + 1] . ($isJoined ? ' ' . $line : '');
             $budget -= strlen($line);
-            if ($this->mayRecheckSpanBreak($separators[$at], $parts[$at], $parts[$at + 1], $run) && !$this->opensInSpan($line, $c)) {
+            // Only the last line holds the closing run, and a row that ends in it is no row.
+            $behind = $isCode ? ($isLastLine ? $closing : '') : $run;
+            if (
+                $this->mayRecheckSpanBreak($separators[$at], $parts[$at], $parts[$at + 1], $run)
+                && !$this->opensInSpan($line . $behind, $c)
+            ) {
                 $separators[$at] = "\n";
             }
         }
@@ -584,7 +592,7 @@ trait InlineRules8
             $spelling .= $separator . $parts[$at + 1];
         }
 
-        return $this->withoutOpeners($spelling, $value, $closing, $c);
+        return $isCode ? $this->withoutOpeners($spelling, $value, $closing, $c) : $spelling;
     }
 
     /**

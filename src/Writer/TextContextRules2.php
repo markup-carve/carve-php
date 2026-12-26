@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -338,9 +339,11 @@ trait TextContextRules2
         if ($at === 0 || $flat[$at - 1] !== "\0" || isset(self::NO_HOSTS[$host])) {
             return null;
         }
-        $spelled = $this->spelledFrom($c, $at);
-        if (AttributeParser::readRun($spelled, 0, strlen($spelled), new Attrs()) < 0) {
-            return null;
+        if ($host !== NodeType::Code->value || !$this->isRawSuffix($flat, $at)) {
+            $spelled = $this->spelledFrom($c, $at);
+            if (AttributeParser::readRun($spelled, 0, strlen($spelled), new Attrs()) < 0) {
+                return null;
+            }
         }
         if (!isset(self::HOSTS[$host])) {
             return $this->undecided();
@@ -350,6 +353,18 @@ trait TextContextRules2
         $c->gluedNode = false;
 
         return true;
+    }
+
+    /**
+     * C2-I-021: whether `{=name}` stands at `$at`, which turns the code span before it into raw content.
+     */
+    private function isRawSuffix(string $flat, int $at): bool
+    {
+        if (substr_compare($flat, Position::RAW_SUFFIX, $at, 2) !== 0 || strspn($flat, Tables::RAW_NAME_FIRST, $at + 2, 1) === 0) {
+            return false;
+        }
+
+        return ($flat[$at + 3 + strspn($flat, Tables::RAW_NAME_REST, $at + 3)] ?? '') === Marks::RBRACE;
     }
 
     /**

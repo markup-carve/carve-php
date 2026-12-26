@@ -225,7 +225,8 @@ final class ListReader
 
     /**
      * C2-H-018: a tight item keeps its first `<p>` when the bare run would not read back as that paragraph: the
-     * content is only `<img>` elements, whitespace and comments (C2-M-013), or a bare `<img>` follows (C2-M-012).
+     * content is only `<img>` elements, whitespace and comments (C2-M-013), only raw spans (C2-M-065), or a bare `<img>`
+     * follows (C2-M-012).
      *
      * @param \MarkupCarve\Carve\Import\HtmlNode $p
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $after The later children of the item.
@@ -245,7 +246,9 @@ final class ListReader
             break;
         }
 
-        return Elements::isImageRun($p->children);
+        $solid = array_filter($p->children, static fn (HtmlNode $node): bool => !$node->isBlank());
+
+        return Elements::isImageRun($p->children) || ($solid !== [] && array_filter($solid, Elements::isRaw(...)) === $solid);
     }
 
     /**
