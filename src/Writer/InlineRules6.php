@@ -414,6 +414,7 @@ trait InlineRules6
         $children = $this->read->childList($node);
         if ($this->read->holdNothing($children)) {
             $this->w->lose($path, Kinds::name($node), null);
+            (new HeldExtensions($this->read))->lose($this->w, $node, $path);
 
             return '';
         }

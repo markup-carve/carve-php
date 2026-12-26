@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -45,6 +46,9 @@ final readonly class BlankNodes
         }
         if ($type === NodeType::SmallCaps) {
             return $this->areBlank($this->read->childList($node));
+        }
+        if ($node instanceof InlineExtension) {
+            return !$this->read->spellsExtension($node) && $this->areBlank($this->read->writtenFallback($node));
         }
 
         return $this->read->isOmittedPair($node);

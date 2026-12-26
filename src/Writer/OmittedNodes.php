@@ -47,10 +47,13 @@ final class OmittedNodes
 
     private readonly FieldLossScan $slotFields;
 
+    private readonly HeldExtensions $held;
+
     public function __construct(private readonly NodeRead $read)
     {
         $this->slotLosses = new State([], false, false);
         $this->slotFields = new FieldLossScan($this->slotLosses);
+        $this->held = new HeldExtensions($read);
     }
 
     /**
@@ -69,7 +72,18 @@ final class OmittedNodes
      */
     public function withSlotLosses(Document $tree, WriteResult $written): WriteResult
     {
-        $losses = $this->slotLosses->losses;
+        $known = [];
+        foreach ($written->diagnostics as $entry) {
+            $known[$entry->code->value . ' ' . $entry->path] = true;
+        }
+        $losses = [];
+        foreach ($this->slotLosses->losses as $entry) {
+            $key = $entry->code->value . ' ' . $entry->path;
+            if (!isset($known[$key])) {
+                $known[$key] = true;
+                $losses[] = $entry;
+            }
+        }
 
         return $losses === [] ? $written
             : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$losses]));
@@ -138,9 +152,17 @@ final class OmittedNodes
             if ($value instanceof Node) {
                 $this->node($value, $below);
             } elseif ($field === 'children' && $this->isEmptyLeaf($node, $value)) {
-                // The loss of the leaf covers what it holds.
-                foreach (array_keys($value) as $at) {
-                    $this->found[$below . '/' . $at] = null;
+                // The loss of the leaf covers what it holds, a heading's all but the extensions and a pair beside a blank.
+                $holdsBlank = false;
+                foreach ($value as $child) {
+                    $holdsBlank = $holdsBlank || ($child instanceof Text && $child->value !== '');
+                }
+                foreach ($value as $at => $child) {
+                    $isNamed = $holdsBlank && $child instanceof Node && $this->read->isOmittedPair($child);
+                    $this->found[$below . '/' . $at] = $isNamed ? $this->loss($child, $below . '/' . $at) : null;
+                }
+                if ($node instanceof Heading) {
+                    $this->held->lose($this->slotLosses, $node, $path);
                 }
             } else {
                 $inContent = $field === 'children';
@@ -155,7 +177,7 @@ final class OmittedNodes
     }
 
     /**
-     * C2-W-116: whether `$node` is a heading or a term that needs content, and `$nodes` write none.
+     * C2-W-116, C2-W-151: whether `$node` is a heading or a term that needs content, and `$nodes` write none but blanks.
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param array<DecodedValue> $nodes
@@ -163,16 +185,16 @@ final class OmittedNodes
     private function isEmptyLeaf(Node $node, array $nodes): bool
     {
         return ($node instanceof Heading || $node instanceof DefinitionTerm)
-            && $this->writeNoContent($nodes) && !$this->holdsOnlyBreaks($nodes);
+            && $this->writeNoContent($nodes) && !$this->holdOnlyBlanks($nodes);
     }
 
     /**
      * @param array<DecodedValue> $nodes
      */
-    private function holdsOnlyBreaks(array $nodes): bool
+    private function holdOnlyBlanks(array $nodes): bool
     {
         foreach ($nodes as $node) {
-            if (!$node instanceof SoftBreak) {
+            if (!$node instanceof SoftBreak && !$node instanceof Text) {
                 return false;
             }
         }
@@ -186,8 +208,10 @@ final class OmittedNodes
     private function writeNoContent(array $nodes): bool
     {
         foreach ($nodes as $node) {
-            $isEmpty = $node instanceof SoftBreak || ($node instanceof Text && $node->value === '')
+            $isEmpty = $node instanceof SoftBreak || ($node instanceof Text && $node->attrs === null && trim($node->value, " \t") === '')
                 || ($node instanceof SmallCaps && $this->writeNoContent($node->children))
+                || ($node instanceof InlineExtension && !$this->read->spellsExtension($node)
+                    && $this->writeNoContent($this->read->writtenFallback($node)))
                 || ($node instanceof Node && $this->read->isOmittedPair($node));
             if (!$isEmpty) {
                 return false;
@@ -222,11 +246,14 @@ final class OmittedNodes
                         : $this->isWrittenAsFallback($node, $holdsLines && $at === $last));
                 if ($omits) {
                     $this->found[$below] = $node instanceof Text ? null : $this->loss($node, $below);
+                    if (!$node instanceof Text && $this->isNothing($node)) {
+                        $this->held->lose($this->slotLosses, $node, $below);
+                    }
                     if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->slots !== null) {
                         $this->slotFields->scanSlots($node, $below);
                     }
                 } elseif (!$this->read->isOmittedPair($node)) {
-                    // The loss of a pair without content covers what it holds.
+                    // The write of a pair without content reports what it holds.
                     $this->node($node, $below);
                 }
             }

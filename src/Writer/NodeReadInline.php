@@ -113,6 +113,16 @@ trait NodeReadInline
     }
 
     /**
+     * The content that is written for an extension without a source.
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>
+     */
+    public function writtenFallback(InlineExtension $node): array
+    {
+        return $this->nodes($node, 'fallback') ?? $this->childList($node);
+    }
+
+    /**
      * Whether what follows the node still meets the text before it: a braced comment, or a node the writer spells
      * nothing for.
      */
@@ -134,15 +144,18 @@ trait NodeReadInline
     }
 
     /**
-     * Whether every node is an empty text, or small caps or a pair around nothing else.
+     * Whether every node is an empty text, or small caps, a pair or a written fallback around nothing else.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      */
     public function holdNothing(array $nodes): bool
     {
         foreach ($nodes as $node) {
-            $isEmpty = $node instanceof Text ? $node->value === ''
-                : ($node instanceof SmallCaps || $this->isPair($node)) && $this->holdNothing($this->childList($node));
+            $isEmpty = match (true) {
+                $node instanceof Text => $node->value === '',
+                $node instanceof InlineExtension => !$this->spellsExtension($node) && $this->holdNothing($this->writtenFallback($node)),
+                default => ($node instanceof SmallCaps || $this->isPair($node)) && $this->holdNothing($this->childList($node)),
+            };
             if (!$isEmpty) {
                 return false;
             }

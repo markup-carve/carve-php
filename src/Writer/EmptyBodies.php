@@ -10,12 +10,14 @@ use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
@@ -27,6 +29,7 @@ use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
@@ -70,6 +73,11 @@ final class EmptyBodies
      */
     private array $comments = [];
 
+    /**
+     * @var array<string, true> The paths of the footnotes without content, whose marker alone reads back as text.
+     */
+    private array $notes = [];
+
     private LeadCuts $cuts;
 
     public function __construct(private readonly NodeRead $read)
@@ -78,11 +86,24 @@ final class EmptyBodies
     }
 
     /**
-     * Whether `$node` is a body that this class changes.
+     * Whether `$node` is a body that this class changes or reports.
      */
     public function mayChange(Node $node): bool
     {
-        return $this->isEmpty($node) || $this->leadCounts($node) !== [];
+        return $this->isEmpty($node) || $this->isEmptyNote($node) || $this->leadCounts($node) !== [];
+    }
+
+    private function isEmptyNote(Node $node): bool
+    {
+        return $node instanceof Footnote && $this->areBare($node->children);
+    }
+
+    /**
+     * Whether the tree of the last `filled()` has a footnote without content. The write leaves it as it is.
+     */
+    public function hasEmptyNotes(): bool
+    {
+        return $this->notes !== [];
     }
 
     /**
@@ -138,7 +159,7 @@ final class EmptyBodies
     }
 
     /**
-     * How many bare blocks stand before the first content of the item or description `$node`, and before the first content of
+     * How many bare blocks stand before the first content of the item, description or footnote `$node`, and before the first content of
      * each section or extension that gives that content. Empty where there are none and no line break opens the content, or
      * where the body is empty.
      *
@@ -146,7 +167,7 @@ final class EmptyBodies
      */
     private function leadCounts(Node $node): array
     {
-        if (!$node instanceof ListItem && !$node instanceof DefinitionDescription) {
+        if (!$node instanceof ListItem && !$node instanceof DefinitionDescription && !$node instanceof Footnote) {
             return [];
         }
         $counts = [];
@@ -253,6 +274,7 @@ final class EmptyBodies
         $this->lostFields = [];
         $this->lostValues = [];
         $this->comments = [];
+        $this->notes = [];
         $this->cuts = new LeadCuts();
         $copy = $this->changed($tree, '', $this->fill(...));
 
@@ -301,7 +323,7 @@ final class EmptyBodies
 
     /**
      * C2-X-023: the tree without the sources of the extensions that `$written` reports, null where that neither leaves a
-     * body empty or with a blank start nor brings in such a body.
+     * caption blank or a body empty or with a blank start nor brings in such a body.
      */
     public function withoutRefusedSources(Document $tree, WriteResult $written): ?Document
     {
@@ -325,7 +347,28 @@ final class EmptyBodies
         };
         $copy = $this->changed($tree, '', $drop, false);
 
-        return $copy instanceof Document && $this->touchesBlankBody($tree, $copy) ? $copy : null;
+        return $copy instanceof Document && ($this->touchesBlankBody($tree, $copy) || $this->blanksCaption($tree, $copy)) ? $copy : null;
+    }
+
+    /**
+     * Whether a caption with content in `$tree` writes nothing but blanks in `$copy`, so its marker would stand alone.
+     */
+    private function blanksCaption(Document $tree, Document $copy): bool
+    {
+        return $this->blankCaptions($copy) > $this->blankCaptions($tree);
+    }
+
+    private function blankCaptions(Document $tree): int
+    {
+        $blanks = new BlankNodes($this->read);
+        $count = 0;
+        foreach ((new NodeWalker($tree))->all() as $node) {
+            $blocks = $node instanceof Caption ? $this->read->childList($node) : [];
+            $isBlank = fn (Node $block): bool => $block instanceof Paragraph && $blanks->areBlank($this->read->childList($block));
+            $count += count(array_filter($blocks, $isBlank));
+        }
+
+        return $count;
     }
 
     /**
@@ -340,12 +383,19 @@ final class EmptyBodies
 
         // A comment and a block that is taken out can have the same path.
         return array_diff_key($after->comments, $before->comments) !== []
+            || array_diff_key($after->notes, $before->notes) !== []
             || array_diff_key($after->cuts->removed(), $before->cuts->removed()) !== []
             || array_diff_key($after->lostValues, $before->lostValues) !== [];
     }
 
     private function fill(Node $node, string $path): ?Node
     {
+        if ($this->isEmptyNote($node)) {
+            $this->lost[$path] = $this->loss($node, $path);
+            $this->notes[$path] = true;
+
+            return null;
+        }
         if (!$this->isEmpty($node)) {
             $counts = $this->leadCounts($node);
 
@@ -511,6 +561,9 @@ final class EmptyBodies
                 $this->loseInline($this->nodesOf($node->fallback ?? $node->children), $below . '/' . $step, true);
             } elseif ($node instanceof SmallCaps) {
                 $this->loseInline($this->read->childList($node), $below . '/children', $isAll, true);
+            } else {
+                // The loss of a pair names no extension in it.
+                $this->loseInline($this->read->childList($node), $below . '/children', false);
             }
         }
     }
