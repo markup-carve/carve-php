@@ -22,6 +22,7 @@ use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Section;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Table;
@@ -33,7 +34,9 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * C2-W-057: an item, a description or a term without content is written as its marker and an empty line comment. The
- * comment stands in for the content before the write, so the read-back compares the list around it as it is written.
+ * comment stands in for the content before the write, so the read-back compares the list around it as it is written. The
+ * blank blocks that open any other body are taken out before the write, so its first content takes the place behind the
+ * marker (C2-W-117).
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
@@ -41,12 +44,13 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 final class EmptyBodies
 {
     /**
-     * @var array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> The loss of each empty body and of what it held, by path.
+     * @var array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> The loss of each empty body and of each block that is taken
+     * out, and of what they held, by path.
      */
     private array $lost = [];
 
     /**
-     * @var array<\MarkupCarve\Carve\Diagnostics\Diagnostic> The losses of the fields in what the empty bodies held.
+     * @var array<\MarkupCarve\Carve\Diagnostics\Diagnostic> The losses of the fields in them.
      */
     private array $lostFields = [];
 
@@ -55,14 +59,25 @@ final class EmptyBodies
      */
     private array $comments = [];
 
+    private LeadCuts $cuts;
+
     public function __construct(private readonly NodeRead $read)
     {
+        $this->cuts = new LeadCuts();
+    }
+
+    /**
+     * Whether `$node` is a body that this class changes.
+     */
+    public function mayChange(Node $node): bool
+    {
+        return $this->isEmpty($node) || $this->leadCounts($node) !== [];
     }
 
     /**
      * Whether `$node` is an item, a description or a term that is left with no content.
      */
-    public function isEmpty(Node $node): bool
+    private function isEmpty(Node $node): bool
     {
         return match (true) {
             $node instanceof DefinitionTerm => $this->areBlank($node->children),
@@ -79,19 +94,62 @@ final class EmptyBodies
     private function areBare(array $blocks): bool
     {
         foreach ($blocks as $block) {
-            $isBare = match (true) {
-                $block instanceof Paragraph => $block->caption === null && $this->areBlank($block->children),
-                $block instanceof Heading => $this->areBlank($block->children),
-                $block instanceof ListNode, $block instanceof DefinitionList => $block->children === [],
-                $block instanceof BlockExtension => $block->source === null && $this->areBare($block->fallback),
-                default => false,
-            };
-            if (!$isBare) {
+            if (!$this->isBare($block)) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    private function isBare(BlockContent $block): bool
+    {
+        return match (true) {
+            $block instanceof Paragraph => $block->caption === null && $this->areBlank($block->children),
+            $block instanceof Heading => $this->areBlank($block->children),
+            $block instanceof ListNode, $block instanceof DefinitionList => $block->children === [],
+            default => ($inner = $this->unwrapped($block)) !== null && $this->areBare($inner),
+        };
+    }
+
+    /**
+     * The blocks that the writer writes in the place of `$block`, null where it has a form of its own.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\BlockContent>|null
+     */
+    private function unwrapped(?BlockContent $block): ?array
+    {
+        return match (true) {
+            $block instanceof Section => $block->children,
+            $block instanceof BlockExtension && $block->source === null => $block->fallback,
+            default => null,
+        };
+    }
+
+    /**
+     * How many bare blocks stand before the first content of the item or description `$node`, and before the first content of
+     * each section or extension that gives that content. Empty where there are none, or where the body is empty.
+     *
+     * @return list<int>
+     */
+    private function leadCounts(Node $node): array
+    {
+        if (!$node instanceof ListItem && !$node instanceof DefinitionDescription) {
+            return [];
+        }
+        $counts = [];
+        $blocks = $node->children;
+        do {
+            $count = 0;
+            while (isset($blocks[$count]) && $this->isBare($blocks[$count])) {
+                $count++;
+            }
+            $first = $blocks[$count] ?? null;
+            $counts[] = $count;
+            $blocks = $this->unwrapped($first);
+        } while ($blocks !== null);
+
+        return $first !== null && array_sum($counts) > 0 ? $counts : [];
     }
 
     /**
@@ -119,13 +177,15 @@ final class EmptyBodies
     }
 
     /**
-     * The tree with an empty line comment in each empty body, null where it has none.
+     * The tree with an empty line comment in each empty body and without the blank blocks that open a body, null where it
+     * has neither.
      */
     public function filled(Document $tree): ?Document
     {
         $this->lost = [];
         $this->lostFields = [];
         $this->comments = [];
+        $this->cuts = new LeadCuts();
         $copy = $this->changed($tree, '', $this->fill(...));
 
         return $copy instanceof Document ? $copy : null;
@@ -138,15 +198,23 @@ final class EmptyBodies
     {
         for ($above = $path; $above !== ''; $above = substr($above, 0, (int)strrpos($above, '/'))) {
             if (isset($this->comments[$above . '/children/0'])) {
-                return $above === $path ? $path : null;
+                return $above === $path ? $this->cuts->writtenPath($path) : null;
             }
         }
 
-        return $path;
+        return $this->cuts->writtenPath($path);
     }
 
     /**
-     * The losses of the filled tree, with those of the empty bodies in place of any entry at them or at their comments.
+     * `$written`, the write of the filled tree, with its losses at the paths of the supplied tree.
+     */
+    public function located(WriteResult $written): WriteResult
+    {
+        return $this->cuts->located($written);
+    }
+
+    /**
+     * The located losses, with those of the blank content in place of any entry at it or at a comment.
      */
     public function withLosses(Document $tree, WriteResult $written): WriteResult
     {
@@ -163,7 +231,7 @@ final class EmptyBodies
 
     /**
      * C2-X-023: the tree without the sources of the extensions that `$written` reports, null where that neither leaves a
-     * body empty nor brings in an empty one.
+     * body empty or with a blank start nor brings in such a body.
      */
     public function withoutRefusedSources(Document $tree, WriteResult $written): ?Document
     {
@@ -187,31 +255,38 @@ final class EmptyBodies
         };
         $copy = $this->changed($tree, '', $drop, false);
 
-        return $copy instanceof Document && $this->touchesEmptyBody($tree, $copy) ? $copy : null;
+        return $copy instanceof Document && $this->touchesBlankBody($tree, $copy) ? $copy : null;
     }
 
     /**
-     * Whether an empty body of `$copy` is not one of `$tree`.
+     * Whether an empty body or a blank start of a body of `$copy` is not one of `$tree`.
      */
-    private function touchesEmptyBody(Document $tree, Document $copy): bool
+    private function touchesBlankBody(Document $tree, Document $copy): bool
     {
         $before = new self($this->read);
         $before->filled($tree);
         $after = new self($this->read);
         $after->filled($copy);
 
-        return array_diff_key($after->comments, $before->comments) !== [];
+        return array_diff_key($after->comments + $after->cuts->removed(), $before->comments + $before->cuts->removed()) !== [];
     }
 
     private function fill(Node $node, string $path): ?Node
     {
         if (!$this->isEmpty($node)) {
-            return null;
+            $counts = $this->leadCounts($node);
+
+            if ($counts === []) {
+                return null;
+            }
+            $filled = $this->changedBelow($node, $path, $this->fill(...)) ?? $node;
+
+            return $this->withoutLeads($filled, $path, $counts);
         }
         $this->lost[$path] = $this->loss($node, $path);
         $this->comments[$path . '/children/0'] = true;
         if (!$node instanceof DefinitionTerm) {
-            $this->loseBlocks($this->read->childList($node), $path . '/children');
+            $this->loseBlocks($this->read->childList($node), $path . '/children', true);
         }
         array_push($this->lostFields, ...$this->fieldLosses($node, $path));
 
@@ -219,21 +294,52 @@ final class EmptyBodies
     }
 
     /**
+     * `$node` without the first blocks of its list, as many as the first of `$counts`. The other counts are those of the
+     * section or extension behind them.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     * @param non-empty-list<int> $counts
+     */
+    private function withoutLeads(Node $node, string $path, array $counts): Node
+    {
+        $field = $node instanceof BlockExtension ? 'fallback' : 'children';
+        $list = $path . '/' . $field;
+        $blocks = $node instanceof BlockExtension ? $this->nodesOf($node->fallback) : $this->read->childList($node);
+        $count = array_shift($counts);
+        $leads = array_slice($blocks, 0, $count);
+        $kept = array_slice($blocks, $count);
+        $this->loseBlocks($leads, $list, false);
+        foreach ($leads as $at => $lead) {
+            array_push($this->lostFields, ...$this->fieldLosses($lead, $list . '/' . $at));
+        }
+        $this->cuts->add($list, $count);
+        if ($counts !== []) {
+            $kept[0] = $this->withoutLeads($kept[0], $list . '/' . $count, $counts);
+        }
+
+        return $this->read->with($node, [$field => $kept]);
+    }
+
+    /**
      * @param array<\MarkupCarve\Carve\Ast\Node> $blocks Blocks that write nothing.
      * @param string $path
+     * @param bool $inEmptyBody Whether the loss of an empty body covers that of a paragraph.
      */
-    private function loseBlocks(array $blocks, string $path): void
+    private function loseBlocks(array $blocks, string $path, bool $inEmptyBody): void
     {
         foreach ($blocks as $at => $block) {
             $below = $path . '/' . $at;
-            $isNamedByContent = $block instanceof Paragraph && $this->losesContent($block);
-            if (!$isNamedByContent) {
+            $losesInline = $block instanceof Paragraph && $this->losesContent($block);
+            if (!$losesInline || !$inEmptyBody) {
                 $this->lost[$below] = $this->loss($block, $below);
             }
             if ($block instanceof Paragraph || $block instanceof Heading) {
-                $this->loseInline($this->read->childList($block), $below . '/children', $isNamedByContent);
+                $this->loseInline($this->read->childList($block), $below . '/children', $losesInline);
             } elseif ($block instanceof BlockExtension) {
-                $this->loseBlocks($this->nodesOf($block->fallback), $below . '/fallback');
+                $this->loseBlocks($this->nodesOf($block->fallback), $below . '/fallback', $inEmptyBody);
+            } elseif ($block instanceof Section) {
+                $this->loseBlocks($this->read->childList($block), $below . '/children', $inEmptyBody);
             }
         }
     }
@@ -273,7 +379,7 @@ final class EmptyBodies
     }
 
     /**
-     * The losses of the fields in the body `$node`, which the write never meets.
+     * The losses of the fields in the body or block `$node`, which the write never meets.
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
@@ -318,10 +424,19 @@ final class EmptyBodies
      */
     private function changed(Node $node, string $path, Closure $change, bool $spelledOnly = true): ?Node
     {
-        $copy = $change($node, $path);
-        if ($copy !== null) {
-            return $copy;
-        }
+        return $change($node, $path) ?? $this->changedBelow($node, $path, $change, $spelledOnly);
+    }
+
+    /**
+     * `changed()` without a change of `$node` itself.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, string): (\MarkupCarve\Carve\Ast\Node|null) $change
+     * @param bool $spelledOnly
+     */
+    private function changedBelow(Node $node, string $path, Closure $change, bool $spelledOnly = true): ?Node
+    {
         $changes = [];
         foreach ($spelledOnly ? $this->writtenFields($node) : $this->read->fieldValues($node) as $field => $value) {
             $isList = !$value instanceof Node;
