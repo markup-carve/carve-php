@@ -42,7 +42,7 @@ final readonly class LineFeedLoss
      */
     private function opensBlockBare(string $value, int $next, string $owner): bool
     {
-        $type = ((new ReadbackParse())->tree($value . ($next < 0 ? '' : chr($next)) . "\n")->children[0] ?? null)?->type();
+        $type = ((new ReadbackParse())->tree($value . ($next < 0 ? '' : chr($next & 0xFF)) . "\n")->children[0] ?? null)?->type();
 
         return match ($type) {
             null, NodeType::Paragraph, NodeType::Table, NodeType::ThematicBreak, NodeType::Comment, NodeType::Div => false,
