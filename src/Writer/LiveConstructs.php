@@ -118,7 +118,7 @@ final class LiveConstructs
         while ($pending !== []) {
             $place = array_pop($pending);
             $node = $place->node;
-            $pos = $node->pos ?? null;
+            $pos = $read->pos($node);
             $range = $pos === null ? $place->range : [$pos->startOffset, $pos->endOffset];
             if ($place->inCell && ($node instanceof HardBreak || $node instanceof SoftBreak)) {
                 $place->splitAbove();

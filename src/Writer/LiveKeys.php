@@ -54,6 +54,8 @@ final readonly class LiveKeys
     {
         $attrs = $node instanceof Attributed ? $node->attributes() : null;
 
-        return $this->attributes($attrs?->id, $attrs->classes ?? [], $attrs->keyValues ?? [], $node->lang ?? null);
+        $lang = (new NodeRead())->string($node, 'lang');
+
+        return $this->attributes($attrs?->id, $attrs->classes ?? [], $attrs->keyValues ?? [], $lang);
     }
 }
