@@ -137,7 +137,7 @@ final class TableLossPaths7925Test extends TestCase
 
         yield 'in a group that is lost itself' => [
             self::table([self::body(self::pair(), self::comment('a ')), ['type' => 'table_foot', 'children' => []]]),
-            "{footer-rows=0}\n| a | b |\n%% a\n",
+            "| a | b |\n%% a\n",
             ['structure-unspellable /children/0', $value, 'structure-unspellable /children/1'],
         ];
 

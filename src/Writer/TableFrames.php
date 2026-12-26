@@ -26,6 +26,13 @@ final class TableFrames
     private array $husks = [];
 
     /**
+     * The indexes of the supplied tables by path.
+     *
+     * @var array<string, int>|null
+     */
+    private ?array $indexes = null;
+
+    /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param \MarkupCarve\Carve\Writer\CellPrints $prints
      * @param array<int, \MarkupCarve\Carve\Ast\Node\Table> $tables The supplied tables.
@@ -69,6 +76,38 @@ final class TableFrames
         }
 
         return count($last) === count($held);
+    }
+
+    /**
+     * The index of the supplied table at `$path`.
+     */
+    public function indexOf(string $path): ?int
+    {
+        $this->indexes ??= array_flip($this->paths);
+
+        return $this->indexes[$path] ?? null;
+    }
+
+    /**
+     * Whether `$read` is the table `$at` but for the cells of its rows, its empty groups and a missing caption, which
+     * `missing()` reports. Where more differs, the report of the columns can be the only one of that loss.
+     */
+    public function holdsFrame(int $at, Table $read): bool
+    {
+        $wanted = $this->husk($at);
+        $wanted = $read->caption === null ? $this->read->without($wanted, 'caption') : $wanted;
+
+        return $this->framePrint($wanted) === $this->framePrint($this->bare($read));
+    }
+
+    private function framePrint(Table $husk): string
+    {
+        $groups = array_filter(
+            $husk->children,
+            fn (Node $group): bool => $group instanceof Comment || $this->read->childList($group) !== [],
+        );
+
+        return $this->prints->of($this->read->withChildren($husk, array_values($groups)));
     }
 
     /**

@@ -158,7 +158,7 @@ final class TableLossPlaces7918Test extends TestCase
 
         yield 'an empty foot' => [
             self::table([$body, $foot]),
-            "{footer-rows=0}\n" . $live,
+            $live,
             ['structure-unspellable /children/1'],
         ];
 

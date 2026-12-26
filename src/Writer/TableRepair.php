@@ -77,7 +77,9 @@ final class TableRepair
         $differing = $failed;
         $failed = $this->aligned ? $losses->withLossyRows($failed) : $failed;
         if ($failed === [] && !$refused) {
-            return new WriteResult($written->source, $losses->completed($tree, $values, $written->diagnostics, $read));
+            $kept = $losses->withoutHeldColumns($written->diagnostics, $read);
+
+            return new WriteResult($written->source, $losses->completed($tree, $values, $kept, $read));
         }
         // The rows of a table that reads back with more or fewer of them have no place of their own.
         $whole = array_filter(
