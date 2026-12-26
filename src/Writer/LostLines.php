@@ -32,7 +32,7 @@ final class LostLines
     private array $lost = [];
 
     /**
-     * @var array<string, array<int>> The indexes of the texts left out, by the path of their list.
+     * @var array<string, list<int>> The indexes of the texts left out, in order, by the path of their list.
      */
     public array $removed = [];
 
@@ -63,11 +63,13 @@ final class LostLines
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param \MarkupCarve\Carve\Writer\RecordedRows $rows
      * @param \MarkupCarve\Carve\Writer\CellMarks $marks The split marks, whose paths the cells have.
+     * @param \MarkupCarve\Carve\Writer\TextWriteContext|null $text The context of the write, which knows the earlier passes.
      */
     public function __construct(
         private readonly NodeRead $read,
         private readonly RecordedRows $rows,
         private readonly CellMarks $marks,
+        private readonly ?TextWriteContext $text,
     ) {
         $this->blanks = new WeakMap();
     }
@@ -79,18 +81,16 @@ final class LostLines
     {
         $block = $this->read->childList($cell)[0] ?? null;
         $nodes = $this->read->childList($block);
-        if (!$block instanceof CellParagraph || !$this->holdsOther($nodes)) {
+        if (!$block instanceof CellParagraph || (count($nodes) === 1 && $nodes[0] instanceof Text)) {
             return null;
         }
-        $written = $this->read->holdsBreak($nodes) && !$this->holdsLineComment($nodes)
-            ? $this->withoutBreaks($cell, $path, $nodes) : $cell;
-        $block = $this->read->childList($written)[0];
-        $nodes = $this->read->childList($block);
-        // A cell of text alone may stand in a delimited table, which keeps its blanks.
-        $starts = $this->holdsOther($nodes);
+        // A cell of texts and soft breaks keeps its blanks, as one of text alone in a delimited table does.
+        $starts = !$this->holdsOnlyText($nodes);
         $trimmed = $this->trimmed($nodes, $path . '/children/0/children', $starts, true);
-        if ($trimmed !== null) {
-            return $this->read->withChildren($written, [$this->read->withChildren($block, $trimmed)]);
+        $written = $trimmed === null ? $cell : $this->read->withChildren($cell, [$this->read->withChildren($block, $trimmed)]);
+        $nodes = $trimmed ?? $nodes;
+        if ($this->read->holdsBreak($nodes) && !$this->holdsLineComment($nodes)) {
+            $written = $this->withoutBreaks($written, $path, $nodes);
         }
 
         return $written === $cell ? null : $written;
@@ -113,9 +113,35 @@ final class LostLines
      */
     public function origin(string $path): ?string
     {
-        $path = LineEndBlanks::suppliedPath($path, $this->removed);
+        return isset($this->made[$path]) || isset($this->made[substr($path, 0, (int)strrpos($path, '/'))]) ? null
+            : $this->suppliedPath($path);
+    }
 
-        return isset($this->made[$path]) || isset($this->made[substr($path, 0, (int)strrpos($path, '/'))]) ? null : $path;
+    /**
+     * `LineEndBlanks::suppliedPath()` for lists in order: a paragraph can lose as many texts as it has reports.
+     */
+    private function suppliedPath(string $path): string
+    {
+        if ($this->removed === [] || $path === '') {
+            return $path;
+        }
+        $supplied = '';
+        foreach (explode('/', substr($path, 1)) as $step) {
+            $gone = $this->removed[$supplied] ?? [];
+            $from = 0;
+            $to = ctype_digit($step) ? count($gone) : 0;
+            while ($from < $to) {
+                $middle = intdiv($from + $to, 2);
+                if ($gone[$middle] - $middle <= (int)$step) {
+                    $from = $middle + 1;
+                } else {
+                    $to = $middle;
+                }
+            }
+            $supplied .= '/' . ($from === 0 ? $step : (string)((int)$step + $from));
+        }
+
+        return $supplied;
     }
 
     /**
@@ -145,15 +171,15 @@ final class LostLines
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      */
-    private function holdsOther(array $nodes): bool
+    private function holdsOnlyText(array $nodes): bool
     {
         foreach ($nodes as $node) {
-            if (!$node instanceof Text) {
-                return true;
+            if (!$node instanceof Text && !$node instanceof SoftBreak) {
+                return false;
             }
         }
 
-        return false;
+        return true;
     }
 
     /**
@@ -196,9 +222,11 @@ final class LostLines
         $this->find($nodes, $path . '/children/0/children', false);
         $by = [];
         foreach (array_slice($this->breaks, 0, $this->before) as $at => $break) {
-            $this->lost[] = [$at, $break, null];
+            $this->lost[] = [$this->suppliedPath($at), $break, null];
             // The backslash of a hard break and the space behind it read as a no-break space.
             $by[$at] = $break instanceof SoftBreak ? $this->read->text(' ') : new NonBreakingSpace();
+            // A later pass leaves the space in place.
+            $this->blanks[$by[$at]] = '';
         }
 
         $this->made += array_fill_keys(array_keys($by), true);
@@ -276,7 +304,7 @@ final class LostLines
                 if ($content !== null) {
                     $changed[$at] = $this->read->withChildren($node, $content);
                 }
-            } elseif (!$starts || !$node instanceof Text || $this->read->hasAny($node, LineEndBlanks::KEEPING_FIELDS)) {
+            } elseif (!$starts || !$node instanceof Text || $this->keepsBlanks($node)) {
                 $starts = $node instanceof HardBreak || (!$inCell && $node instanceof SoftBreak);
             } else {
                 $kept = ltrim($node->value, " \t");
@@ -284,9 +312,7 @@ final class LostLines
                 if ($kept === $node->value || (!$inCell && $kept !== '') || ($inCell && $this->isRecorded($path . '/' . $at))) {
                     continue;
                 }
-                if (!isset($this->made[$path . '/' . $at])) {
-                    $this->lost[] = [$path . '/' . $at, $node, 'value'];
-                }
+                $this->lost[] = [$path . '/' . $at, $node, 'value'];
                 if ($kept === '') {
                     $removed[$at] = $inCell ? '' : $node->value;
                 } else {
@@ -299,6 +325,11 @@ final class LostLines
         }
 
         return $changed === [] && $removed === [] ? null : $this->without(array_replace($nodes, $changed), $removed);
+    }
+
+    private function keepsBlanks(Text $text): bool
+    {
+        return $this->text?->isPlaced($text) === true || $this->read->hasAny($text, LineEndBlanks::KEEPING_FIELDS);
     }
 
     private function isRecorded(string $path): bool

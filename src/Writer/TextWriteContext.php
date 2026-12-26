@@ -54,6 +54,34 @@ final class TextWriteContext extends Text
     }
 
     /**
+     * Whether `LostLines` put `$node` in place of a break, or blanks in front of it.
+     */
+    public function isPlaced(Node $node): bool
+    {
+        return $this->lineBlanks !== null && isset($this->lineBlanks[$node]);
+    }
+
+    /**
+     * `$rewrite`, which gives the copy of a node or null, with the blanks in front of the node kept for the copy.
+     *
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node): (\MarkupCarve\Carve\Ast\Node|null) $rewrite
+     *
+     * @return \Closure(\MarkupCarve\Carve\Ast\Node): (\MarkupCarve\Carve\Ast\Node|null)
+     */
+    public function keepingBlanks(Closure $rewrite): Closure
+    {
+        return function (Node $node) use ($rewrite): ?Node {
+            $copy = $rewrite($node);
+            $blank = $copy === null ? '' : $this->blankBefore($node);
+            if ($copy !== null && $blank !== '' && $this->lineBlanks !== null) {
+                $this->lineBlanks[$copy] = $blank;
+            }
+
+            return $copy;
+        };
+    }
+
+    /**
      * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, string> $blanks
      */
     public function addLineBlanks(WeakMap $blanks): void

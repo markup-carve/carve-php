@@ -72,7 +72,11 @@ final class RowBreakLimit
 
     private ?Node $break = null;
 
-    private bool $holdsBlocks = false;
+    /**
+     * Whether a cell of the last table holds blocks. They are written flat first, and the pass over that tree counts the
+     * breaks and splits the marks.
+     */
+    public bool $holdsBlocks = false;
 
     private readonly ReplacedNodes $replaced;
 
@@ -108,7 +112,6 @@ final class RowBreakLimit
                 }
             }
         }
-        // Cells with blocks are written flat first; the pass over that tree counts their breaks.
         if ($changed === [] || $this->holdsBlocks) {
             return null;
         }
@@ -181,7 +184,7 @@ final class RowBreakLimit
                 $this->close();
                 $this->open = $here;
                 $this->break = $node;
-            } elseif (!$this->enter($node, $here, $host) && self::holdsContent($node)) {
+            } elseif (!$this->enter($node, $here, $host) && $this->holdsContent($node)) {
                 $this->close();
             }
         }
@@ -232,7 +235,7 @@ final class RowBreakLimit
     /**
      * An empty text, a text of only spaces and tabs, and a soft break are no content behind a break.
      */
-    private static function holdsContent(Node $node): bool
+    private function holdsContent(Node $node): bool
     {
         if ($node instanceof SoftBreak) {
             return false;

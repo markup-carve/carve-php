@@ -72,16 +72,24 @@ final class FlatSlots
      */
     private readonly CellMarks $marks;
 
+    private readonly BlankNodes $blanks;
+
     private readonly RowBreakLimit $limit;
 
     private readonly LostLines $lines;
 
-    private function __construct(private readonly NodeRead $nodeRead, ?Layout $layout)
+    /**
+     * Whether the other cells of the table wait for the pass behind the one that writes its blocks flat.
+     */
+    private bool $waits = false;
+
+    private function __construct(private readonly NodeRead $nodeRead, ?Layout $layout, ?TextWriteContext $text)
     {
+        $this->blanks = new BlankNodes($nodeRead);
         $rows = new RecordedRows($layout);
         $this->marks = new CellMarks($nodeRead);
         $this->limit = new RowBreakLimit($nodeRead, $rows);
-        $this->lines = new LostLines($nodeRead, $rows, $this->marks);
+        $this->lines = new LostLines($nodeRead, $rows, $this->marks, $text);
     }
 
     /**
@@ -101,7 +109,7 @@ final class FlatSlots
         ?Layout $layout = null,
         ?TextWriteContext $text = null,
     ): ?self {
-        $flat = new self($nodeRead, $layout);
+        $flat = new self($nodeRead, $layout, $text);
         $children = $nodeRead->children($tree);
         $children = $children !== null ? $flat->list($children, '/children') : null;
         $leadBreaks = $flat->leadBreaks;
@@ -303,18 +311,30 @@ final class FlatSlots
             return null;
         }
         if ($type === null || !$this->nodeRead->holdsInlines($type)) {
-            $limited = $type === NodeType::Table ? $this->limit->table($node, $path) : null;
-
-            return $this->fields($limited ?? $node, $path) ?? $limited;
+            return $type === NodeType::Table ? $this->table($node, $path) : $this->fields($node, $path);
         }
 
         return $type === NodeType::Paragraph ? $this->withoutLostLines($node, $path) : null;
+    }
+
+    private function table(Node $table, string $path): ?Node
+    {
+        $limited = $this->limit->table($table, $path);
+        $outer = $this->waits;
+        $this->waits = $this->limit->holdsBlocks;
+        $changed = $this->fields($limited ?? $table, $path) ?? $limited;
+        $this->waits = $outer;
+
+        return $changed;
     }
 
     private function cell(Node $cell, string $path): ?Node
     {
         if (!$this->isSpelled($cell)) {
             return $this->replaced($cell, $path);
+        }
+        if ($this->waits) {
+            return null;
         }
         $split = $this->marks->cell($cell, $path);
 
@@ -328,38 +348,6 @@ final class FlatSlots
         $changed = $caption !== null ? $this->changed($caption, $path . '/caption') : null;
 
         return $changed === null ? $trimmed : $this->nodeRead->with($trimmed ?? $paragraph, ['caption' => $changed]);
-    }
-
-    /**
-     * Whether the writer writes nothing for `$nodes` but blanks.
-     *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
-     */
-    private function areBlank(array $nodes): bool
-    {
-        foreach ($nodes as $node) {
-            if (!$this->isBlank($node)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     */
-    private function isBlank(Node $node): bool
-    {
-        $type = $this->nodeRead->kind($node);
-        if ($type === NodeType::Text || $type === NodeType::SoftBreak) {
-            return !$this->nodeRead->has($node, 'attrs') && trim($this->nodeRead->str($node, 'value'), " \t\r\n") === '';
-        }
-        if ($type === NodeType::SmallCaps) {
-            return $this->areBlank($this->nodeRead->childList($node));
-        }
-
-        return $this->nodeRead->isOmittedPair($node);
     }
 
     /**
@@ -380,7 +368,7 @@ final class FlatSlots
         }
 
         return $type === NodeType::Paragraph && !$this->nodeRead->has($block, 'caption')
-            && !$this->areBlank($this->nodeRead->childList($block));
+            && !$this->blanks->areBlank($this->nodeRead->childList($block));
     }
 
     /**
@@ -427,7 +415,7 @@ final class FlatSlots
     {
         foreach ($content as $item) {
             // A made text holds the merged value of the texts it stands for.
-            if (!$this->isBlank($item->isMadeText() ? $this->nodeRead->text($item->value) : $item->node)) {
+            if (!$this->blanks->isBlank($item->isMadeText() ? $this->nodeRead->text($item->value) : $item->node)) {
                 return $content;
             }
         }

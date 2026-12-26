@@ -156,6 +156,36 @@ final class TableRowLimit8807Test extends TestCase
         self::assertStringStartsWith('+ e |', $lines[2]);
     }
 
+    public function testACellWithBlocksInTheTableDoesNotSplitTheMarksOfARowPastTheLimit(): void
+    {
+        $strong = ['type' => 'strong', 'children' => self::breaks(100)];
+        $tree = self::table([[$strong], ...self::blank(101)], [[self::text('x')], ...self::blank(101)]);
+        $tree['children'][0]['children'][0]['children'][1]['children'][0]['children'] = [
+            ['type' => 'paragraph', 'children' => [self::text('x')]], ['type' => 'paragraph', 'children' => [self::text('y')]],
+        ];
+        $result = (new Writer())->writeWithDiagnostics($tree);
+        self::assertStringStartsWith('| *' . str_repeat('a ', 100) . 'a* |', $result->source);
+        self::assertCount(101, $result->diagnostics);
+    }
+
+    public function testMemoryDoesNotGrowWithTheSquareOfTheBreaksInAMark(): void
+    {
+        $strong = ['type' => 'strong', 'children' => self::breaks(4000)];
+        $tree = self::table([[$strong], ...self::blank(101)]);
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        self::assertSame([0, 4000], self::written($tree));
+        self::assertLessThan(200_000_000, memory_get_peak_usage() - $before);
+    }
+
+    public function testABlankInFrontOfAnAttributeWithALineFeedIsWritten(): void
+    {
+        $strong = ['type' => 'strong', 'attrs' => ['keyValues' => [['a', "x\ny"]]], 'children' => [self::text('s')]];
+        $nodes = [self::text('b'), ['type' => 'hard_break'], self::text(' '), $strong, self::text(' *x*')];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $nodes]]];
+        self::assertSame("b\\\n *s*{a=\"x y\"} \\*x*\n", (new Writer())->writeWithDiagnostics($tree)->source);
+    }
+
     public function testTheContinuationRowsOfASourceStay(): void
     {
         $source = '| a\\ |' . str_repeat(' |', 101) . "\n" . str_repeat("+ a\\ |\n", 99) . "+ a |\n";
@@ -227,6 +257,9 @@ final class TableRowLimit8807Test extends TestCase
             2,
         ];
 
+        $caps = ['type' => 'small_caps', 'children' => [$soft, self::text('q'), ['type' => 'hard_break']]];
+
+        yield 'a soft break that starts small caps' => [[$caps, self::text('a *c* d')], "|  q\\ | y |\n+ a \\*c* d | |\n", 2];
         yield 'a soft break alone' => [[$soft], "|   | y |\n", 1];
         yield 'a soft break at the end' => [[self::text('a'), $soft], "| a  | y |\n", 1];
         yield 'a soft break in front of a text' => [[$soft, self::text('x')], "|  x | y |\n", 1];

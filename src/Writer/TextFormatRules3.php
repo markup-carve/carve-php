@@ -263,7 +263,7 @@ trait TextFormatRules3
      *
      * @param string $value
      * @param int $i
-     * @param array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<int, \MarkupCarve\Carve\Ast\Node>} $span
+     * @param array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<int, \MarkupCarve\Carve\Ast\Node>, 6: int} $span
      * @param string $later The texts behind the text, '' where no node stands behind it.
      */
     protected static function gluedBeforeOwnCloser(string $value, int $i, array $span, string $later): bool
@@ -300,7 +300,7 @@ trait TextFormatRules3
      * The texts of the siblings behind a span text, led by `\0`, where a brace before `/` or `*` reads its closer; ''
      * without siblings behind, and null where a sibling spells that mark bare or the brace opens another mark.
      *
-     * @param array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<int, \MarkupCarve\Carve\Ast\Node>} $span
+     * @param array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<int, \MarkupCarve\Carve\Ast\Node>, 6: int} $span
      * @param string $next
      */
     protected static function laterSpanText(array $span, string $next): ?string
@@ -311,7 +311,7 @@ trait TextFormatRules3
         if (!isset(Tables::BARE_DELIMITERS[$next])) {
             return null;
         }
-        $text = Inline::laterOpenText($span[5], $next);
+        $text = Inline::laterOpenText(array_slice($span[5], $span[6]), $next);
 
         return $text === null ? null : "\0" . $text;
     }

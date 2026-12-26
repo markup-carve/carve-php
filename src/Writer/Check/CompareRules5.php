@@ -354,7 +354,7 @@ trait CompareRules5
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
      */
-    private static function stepOverCommentedBreak(array $es, array $as, Cursor $at): bool
+    private function stepOverCommentedBreak(array $es, array $as, Cursor $at): bool
     {
         $comment = $es[$at->i - 1] ?? null;
         $taken = $as[$at->j - 1] ?? null;
@@ -481,7 +481,7 @@ trait CompareRules5
      */
     private function resumeBehind(array $es, array $as, Cursor $at): bool
     {
-        return $this->resync($es, $as, $at) || $this->stepOverLostText($es, $as, $at) || self::stepOverCommentedBreak($es, $as, $at)
+        return $this->resync($es, $as, $at) || $this->stepOverLostText($es, $as, $at) || $this->stepOverCommentedBreak($es, $as, $at)
             || $this->resyncNextConstructLine($es, $as, $at);
     }
 

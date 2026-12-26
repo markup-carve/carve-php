@@ -349,11 +349,11 @@ final class Context
     public array $markTexts = [];
 
     /**
-     * @var array<string, array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<int, \MarkupCarve\Carve\Ast\Node>}>
+     * @var array<string, array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<int, \MarkupCarve\Carve\Ast\Node>, 6: int}>
      *   The text children of
      * braced and paired spans, by path: the mark of the span, whether a sibling node stands behind and before the text,
-     * whether the span is written braced whatever its escapes, the character behind its bare closer, and the siblings
-     * behind the text.
+     * whether the span is written braced whatever its escapes, the character behind its bare closer, the
+     * children of the span and the index of the one behind the text. A slice for each text would grow with their square.
      */
     public array $spanTexts = [];
 
