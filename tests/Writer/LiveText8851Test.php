@@ -118,6 +118,14 @@ final class LiveText8851Test extends TestCase
             ["\n\n\\- `c`\n", ["structure-unspellable $path"]],
             $this->write([$this->text("\n- "), $this->code('c')]),
         );
+        $this->assertSame(
+            ["\n\\`\\``c`\n", ["field-unspellable $path/value"]],
+            $this->write([$this->text("\n``"), $this->code('c')]),
+        );
+        $this->assertSame(
+            ["\n\\:::\n\nz\n", ["field-unspellable $path/value"]],
+            $this->write([$this->text("\n:::")], [$this->text('z')]),
+        );
     }
 
     public function testATextBehindALostLineFeedKeepsItsEscapes(): void

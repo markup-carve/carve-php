@@ -29,23 +29,24 @@ final readonly class LineFeedLoss
      */
     public function report(string $value, Context $c, int $next): string
     {
-        $opens = $value[0] === "\n" && $c->lineStart && $c->last === -1 && in_array($c->owner, ['top', 'quote', 'div'], true)
-            && $this->opensBlockBare($value . ($next < 0 ? '' : chr($next)), $c->owner);
+        $opens = $value[0] === "\n" && $c->lineStart && $c->last === -1 && in_array($c->owner, ['top', 'quote'], true)
+            && $this->opensBlockBare($value, $next, $c->owner);
         $this->w->lose($c->textPath, 'text', $opens ? null : 'value');
 
         return $opens && $c->textPath === '/children/0/children/0' ? "\n" : '';
     }
 
     /**
-     * C2-W-088: whether the bare text reads as another block, so that the node is lost. A table, a rule and a comment
-     * lose the value alone, and a quote holds no definitions.
+     * C2-W-088: whether the bare text reads as another block, so that the node is lost. A table, a rule, a comment and a
+     * div fence lose the value alone, a quote holds no definitions, and a tick behind the text ends no code fence.
      */
-    private function opensBlockBare(string $value, string $owner): bool
+    private function opensBlockBare(string $value, int $next, string $owner): bool
     {
-        $type = ((new ReadbackParse())->tree($value . "\n")->children[0] ?? null)?->type();
+        $type = ((new ReadbackParse())->tree($value . ($next < 0 ? '' : chr($next)) . "\n")->children[0] ?? null)?->type();
 
         return match ($type) {
-            null, NodeType::Paragraph, NodeType::Table, NodeType::ThematicBreak, NodeType::Comment => false,
+            null, NodeType::Paragraph, NodeType::Table, NodeType::ThematicBreak, NodeType::Comment, NodeType::Div => false,
+            NodeType::CodeBlock => $next !== 0x60,
             NodeType::Footnote, NodeType::LinkReferenceDefinition => $owner === 'top',
             default => true,
         };
