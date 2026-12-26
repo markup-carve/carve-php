@@ -345,7 +345,7 @@ final class TypedClaims
                     return $this->refuse($node, $definition->name, EndlessClaim::FAILURE);
                 }
             }
-            $call = ClaimRecord::of($transform, $claim);
+            $call = (new ClaimRecord($transform, $claim))->called();
             $this->calls[] = $call;
             if ($call->failure !== null) {
                 return $this->refuse($node, $definition->name, $call->failure);

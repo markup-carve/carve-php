@@ -17,20 +17,20 @@ final readonly class ClaimRecord
     public function __construct(
         public ClaimTransform $transform,
         public Claim $claim,
-        public ?Node $result,
+        public ?Node $result = null,
         public ?string $failure = null,
     ) {
     }
 
     /**
-     * Calls the transform. C2-X-050: what the host code throws does not escape the engine.
+     * The record of calling the transform. C2-X-050: what the host code throws does not escape the engine.
      */
-    public static function of(ClaimTransform $transform, Claim $claim): self
+    public function called(): self
     {
         try {
-            return new self($transform, $claim, $transform->transform($claim));
+            return new self($this->transform, $this->claim, $this->transform->transform($this->claim));
         } catch (Throwable $thrown) {
-            return new self($transform, $claim, null, $thrown->getMessage());
+            return new self($this->transform, $this->claim, null, $thrown->getMessage());
         }
     }
 }

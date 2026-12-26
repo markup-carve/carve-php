@@ -462,7 +462,7 @@ final class Extensions
     {
         $record = $this->replay?->next($transform, $claim);
         if ($record === null) {
-            return ClaimRecord::of($transform, $claim);
+            return (new ClaimRecord($transform, $claim))->called();
         }
         $site->adopt($record->claim->typedNode());
 
