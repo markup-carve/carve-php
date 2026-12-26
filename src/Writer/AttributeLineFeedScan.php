@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * C2-W-050, C2-W-011: one walk of a tree for attributes that no attribute block holds, nodes with a `fallback` and decorative
@@ -86,7 +87,7 @@ final class AttributeLineFeedScan
         if (is_array($fallback) && ($fallback === [] || array_is_list($fallback))) {
             $this->fallbackNodes[$this->path()] = true;
         }
-        if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->source !== null) {
+        if ($this->isSourceOnly($node)) {
             $this->sourceNodes[$this->path()] = $node instanceof BlockExtension && $this->isCaptioned($node);
         }
         if (($node->decorative ?? null) === true) {
@@ -134,6 +135,16 @@ final class AttributeLineFeedScan
             }
         }
         unset($this->steps[$depth]);
+    }
+
+    /**
+     * C2-X-023: whether `$node` may be written as its source alone. The children of an unqualified extension are its content.
+     */
+    private function isSourceOnly(Node $node): bool
+    {
+        return ($node instanceof BlockExtension
+            || ($node instanceof InlineExtension && str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR)))
+            && $node->source !== null;
     }
 
     /**

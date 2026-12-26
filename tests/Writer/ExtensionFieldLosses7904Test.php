@@ -286,6 +286,20 @@ final class ExtensionFieldLosses7904Test extends TestCase
         $this->assertWritten($written, $reports, $this->node(self::FORMS[$form][0], $fields));
     }
 
+    public function testTheContentOfAnUnqualifiedExtensionIsReported(): void
+    {
+        $strong = ['type' => 'strong', 'lang' => 'a b', 'children' => [['type' => 'text', 'value' => 'q']]];
+        $source = ['form' => 'inline', 'name' => 'foo', 'body' => '*q*'];
+        $this->assertWritten(
+            ":foo[*q*]\n",
+            ['field-unspellable /children/0/children/0/children/0/lang'],
+            [
+                'type' => 'paragraph',
+                'children' => [['type' => 'inline_extension', 'name' => 'foo', 'children' => [$strong], 'source' => $source]],
+            ],
+        );
+    }
+
     public function testTheValueOfASnippetDefinitionStaysOnItsLine(): void
     {
         $text = [['type' => 'text', 'value' => 'q']];
