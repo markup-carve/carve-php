@@ -17,7 +17,7 @@ use MarkupCarve\Carve\Node;
  *
  * @internal
  */
-final class EngineClaimSite implements ClaimSite
+final class EngineClaimSite implements ClaimSite, GivenNodes
 {
     private ?TypedNodeMap $map = null;
 
@@ -49,6 +49,11 @@ final class EngineClaimSite implements ClaimSite
     public function divSource(TypedNode $div, string $name): BlockExtensionSource
     {
         return ($this->divSource)($this->map()->engineNode($div), $name);
+    }
+
+    public function holds(TypedNode $node): bool
+    {
+        return $this->map()->mapped($node) !== null;
     }
 
     /**

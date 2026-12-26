@@ -13,7 +13,7 @@ use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
  *
  * @internal
  */
-final readonly class TypedClaimSite implements ClaimSite
+final readonly class TypedClaimSite implements ClaimSite, GivenNodes
 {
     public function __construct(private UnresolvedClaim $claimed, private TypedClaims $pass)
     {
@@ -34,5 +34,10 @@ final readonly class TypedClaimSite implements ClaimSite
     public function divSource(Node $div, string $name): BlockExtensionSource
     {
         return $this->pass->divSource($this->claimed->original($div), $name);
+    }
+
+    public function holds(Node $node): bool
+    {
+        return $this->claimed->holds($node);
     }
 }

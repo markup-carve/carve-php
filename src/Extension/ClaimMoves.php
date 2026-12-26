@@ -22,6 +22,11 @@ final class ClaimMoves
     private WeakMap $claims;
 
     /**
+     * @var list<\MarkupCarve\Carve\Ast\Node> The claimed nodes in the order of their claims.
+     */
+    private array $order = [];
+
+    /**
      * Each copy of a node: the claim view's, and the fallback's once lowering rebuilt it.
      *
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, list<\MarkupCarve\Carve\Ast\Node>>
@@ -42,6 +47,30 @@ final class ClaimMoves
     public function claimed(Node $node, Node $extension): void
     {
         $this->claims[$node] = $extension;
+        $this->order[] = $node;
+    }
+
+    public function count(): int
+    {
+        return count($this->order);
+    }
+
+    /**
+     * Drops the claims after the first `$count`.
+     */
+    public function rewind(int $count): void
+    {
+        foreach (array_splice($this->order, $count) as $node) {
+            unset($this->claims[$node]);
+        }
+    }
+
+    /**
+     * The claim of `$node` was refused after all.
+     */
+    public function kept(Node $node): void
+    {
+        unset($this->claims[$node]);
     }
 
     public function copied(Node $original, Node $copy): void

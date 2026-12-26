@@ -43,6 +43,14 @@ final class Findings
         return count($this->notes);
     }
 
+    /**
+     * Drops the notes after the first `$count`.
+     */
+    public function rewind(int $count): void
+    {
+        array_splice($this->notes, $count);
+    }
+
     public function merge(self $other, ?string $file): void
     {
         foreach ($other->notes as [$code, $node, $oldFile, $start, $end, $message]) {
