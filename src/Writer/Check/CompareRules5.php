@@ -317,24 +317,62 @@ trait CompareRules5
     {
         $expected = $es[$at->i] ?? null;
         $actual = $as[$at->j] ?? null;
-        if ($expected?->kind !== NodeType::Text || $actual?->kind !== NodeType::Text || $at->vi !== 0) {
+        if ($expected?->kind !== NodeType::Text || $at->vi !== 0) {
             return false;
         }
         $kept = ltrim($expected->value ?? '', " \t");
-        if (strlen($kept) === strlen($expected->value ?? '') || substr($actual->value ?? '', $at->aj, strlen($kept)) !== $kept) {
+        if (strlen($kept) === strlen($expected->value ?? '')) {
             return false;
         }
-        if (self::hasAuthoredTextFields($expected)) {
-            $last = count($this->c->losses) - 1;
-            if ($last >= 0 && $this->c->losses[$last][0] === $expected) {
-                $this->c->losses[$last] = [$expected, ''];
-            }
+        // A text of blanks alone leaves nothing, so any node can stand in the parse where it stood.
+        if ($kept !== '' && ($actual?->kind !== NodeType::Text || substr($actual->value ?? '', $at->aj, strlen($kept)) !== $kept)) {
+            return false;
         }
+        $this->loseFieldsOf($expected);
         $at->i++;
         $at->aj += strlen($kept);
-        if ($at->aj === strlen($actual->value ?? '')) {
+        if ($actual?->kind === NodeType::Text && $at->aj === strlen($actual->value ?? '')) {
             $at->j++;
             $at->aj = 0;
+        }
+
+        return true;
+    }
+
+    private function loseFieldsOf(Node $text): void
+    {
+        $last = count($this->c->losses) - 1;
+        if ($last >= 0 && $this->c->losses[$last][0] === $text && self::hasAuthoredTextFields($text)) {
+            $this->c->losses[$last] = [$text, ''];
+        }
+    }
+
+    /**
+     * C2-W-059: a line comment takes the backslash of the hard break behind it in a cell, whose row then joins with a space.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
+     */
+    private static function stepOverCommentedBreak(array $es, array $as, Cursor $at): bool
+    {
+        $comment = $es[$at->i - 1] ?? null;
+        $taken = $as[$at->j - 1] ?? null;
+        $actual = $as[$at->j] ?? null;
+        if (
+            ($es[$at->i] ?? null)?->kind !== NodeType::HardBreak || $at->aj !== 0
+            || $comment?->kind !== NodeType::Comment || $comment->string('form') !== 'line' || $taken?->kind !== NodeType::Comment
+            || !str_ends_with($taken->value ?? '', '\\')
+            || $actual?->kind !== NodeType::Text || !str_starts_with($actual->value ?? '', ' ')
+        ) {
+            return false;
+        }
+        $at->i++;
+        $at->vi = 0;
+        if ($actual->value === ' ') {
+            $at->j++;
+        } else {
+            $at->aj = 1;
         }
 
         return true;
@@ -443,7 +481,7 @@ trait CompareRules5
      */
     private function resumeBehind(array $es, array $as, Cursor $at): bool
     {
-        return $this->resync($es, $as, $at) || $this->stepOverLostText($es, $as, $at)
+        return $this->resync($es, $as, $at) || $this->stepOverLostText($es, $as, $at) || self::stepOverCommentedBreak($es, $as, $at)
             || $this->resyncNextConstructLine($es, $as, $at);
     }
 

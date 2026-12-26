@@ -235,6 +235,7 @@ trait InlineRules2
         if ($c->inCell) {
             $this->prepareCellNode($nodes, $at, $path, $type, $c, $out);
         }
+        $out .= $this->w->text->blankBefore($node);
 
         $this->spanAfterBang = $type === NodeType::Span && $this->followsBareBang($node, $out);
 

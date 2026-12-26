@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutEncoding;
+use WeakMap;
 
 /**
  * Per-call text escape records and read-back caches.
@@ -35,6 +37,32 @@ final class TextWriteContext extends Text
      * @var array<string, string>|null
      */
     public ?array $leadMemo = null;
+
+    /**
+     * The blanks to write in front of a node, although no parse reads them (`LostLines`).
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, string>|null
+     */
+    private ?WeakMap $lineBlanks = null;
+
+    /**
+     * The place in the line stays a line start behind the blanks: a block opener there is one too.
+     */
+    public function blankBefore(Node $node): string
+    {
+        return $this->lineBlanks === null ? '' : $this->lineBlanks[$node] ?? '';
+    }
+
+    /**
+     * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, string> $blanks
+     */
+    public function addLineBlanks(WeakMap $blanks): void
+    {
+        foreach ($blanks as $node => $blank) {
+            $this->lineBlanks ??= new WeakMap();
+            $this->lineBlanks[$node] = $blank;
+        }
+    }
 
     /**
      * @var array<string, array<string>>

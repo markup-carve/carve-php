@@ -66,7 +66,7 @@ trait WriteAuthoredReferences
             return new WriteResult($written->source, EntryOrder::sort($tree, [...$rootLost->losses, ...$written->diagnostics]));
         }
         $leadBreaks = false;
-        $flat = FlatSlots::of($this->nodeRead, $tree, $leadBreaks);
+        $flat = FlatSlots::of($this->nodeRead, $tree, $leadBreaks, $layout, $this->text);
         if ($flat !== null) {
             $flatTree = $this->nodeRead->withChildren($tree, $flat->children);
             $written = $this->writeWithDiagnostics($flatTree, $flat->layout($layout), $options, $readsSupplied);
