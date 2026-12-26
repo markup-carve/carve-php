@@ -282,6 +282,7 @@ final class ExtensionBehindEmptyPair7898Test extends TestCase
         yield 'other caption' => [$foo('', "^ c\n"), $foo('', "^ d\n"), false, false];
         yield 'same inline' => ["a :foo[b]{.k}\n", "a :foo[b]{.k}\n", false, true];
         yield 'other inline body' => ["a :foo[b]\n", "a :foo[c]\n", false, false];
+        yield 'other inline name' => ["a :xyz[b]\n", "a :foo[b]\n", false, false];
         yield 'other inline class' => ["a :foo[b]{.k}\n", "a :foo[b]{.l}\n", false, false];
         yield 'claimed inline in another one' => ["a :xyz[:foo[b]]\n", "a :xyz[:foo[b]]\n", false, true];
         yield 'other inline in another one' => ["a :xyz[:foo[b]]\n", "a :xyz[:foo[c]]\n", false, false];

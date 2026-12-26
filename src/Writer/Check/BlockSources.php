@@ -256,7 +256,7 @@ final readonly class BlockSources
      */
     private function isInlineCore(InlineExtensionSource $source, InlineExtension $core): bool
     {
-        $paragraph = new Paragraph([new InlineExtension($core->children, $source->name)]);
+        $paragraph = new Paragraph([new InlineExtension($core->children, $core->name)]);
         $tree = (new ReadonlyInput(positions: false))->tree(new Document([$paragraph], AstVersion::CURRENT));
         $blocks = is_array($tree['children'] ?? null) ? $tree['children'] : [];
 
