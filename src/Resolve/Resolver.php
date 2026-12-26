@@ -251,7 +251,7 @@ final class Resolver
         private ?Findings $findings,
         private ?WeakMap $published = null,
     ) {
-        $this->walkView = new WalkView($o->rendered);
+        $this->walkView = new WalkView($o->rendered, $o->profile);
         $this->ids = new GeneratedIds();
         $this->footnoteNumbers = new FootnoteNumbers();
         $this->referenceTargets = new ReferenceTargets();

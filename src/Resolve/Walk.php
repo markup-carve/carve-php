@@ -117,17 +117,14 @@ final class Walk
      */
     public static function extensionView(Node $node, WalkView $view): array
     {
-        $out = [];
         $caption = ClaimedFence::captioned($node)?->caption();
-        if (!$caption instanceof Node && !$node->slotView && !isset($view->rendered[self::key($node)])) {
+        if (!$caption instanceof Node && !$view->renders($node)) {
+            $out = $view->degradedCaption($node);
             self::collect($node->f['fallback'], $out);
 
             return $out;
         }
-        foreach ($node->children ?? [] as $child) {
-            $out[] = $child;
-        }
-        array_push($out, ...$view->slotChildren($node));
+        $out = [...$node->children ?? [], ...$view->slotChildren($node)];
         if ($caption instanceof Node) {
             $out[] = $caption;
         }
