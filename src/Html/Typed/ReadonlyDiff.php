@@ -10,7 +10,7 @@ use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup;
-use MarkupCarve\Carve\Html\Typed\Diff\DiffProfileBlocks;
+use MarkupCarve\Carve\Html\Typed\Diff\DiffProfileForm;
 use MarkupCarve\Carve\Html\Typed\Diff\TypedDiffRenderer;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Options as TypedOptions;
@@ -48,9 +48,9 @@ final class ReadonlyDiff
         $markup = new DiffMarkup();
         $old = new TypedHtmlRenderer($this->oldOptions($opts, $markup));
         try {
-            // C2-H-219: the blocks are compared in the form the profile writes them (C2-H-165).
-            $oldForm = (new DiffProfileBlocks($old))->of($before, false);
-            $nextForm = (new DiffProfileBlocks($next))->of($after, true);
+            // C2-H-219: the trees are compared in the form the profile writes them (C2-H-165).
+            $oldForm = (new DiffProfileForm($old))->of($before, false);
+            $nextForm = (new DiffProfileForm($next))->of($after, true);
         } catch (UnsupportedNode) {
             return null;
         }

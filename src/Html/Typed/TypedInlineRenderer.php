@@ -476,6 +476,20 @@ final class TypedInlineRenderer
     }
 
     /**
+     * The destination of a link outside any other, or null where it writes its spelling (C2-H-085, C2-H-177).
+     */
+    public function writtenDestination(Link $node): ?string
+    {
+        $href = $this->resolution->destination($node);
+        if ($href === null || $this->profile === null || $this->profile->headings) {
+            return $href;
+        }
+        $frozen = $node->data !== null && $this->frozenLink($node, $node->data) !== null;
+
+        return $frozen || ($node->key !== null && $this->definition($node) === null) ? null : $href;
+    }
+
+    /**
      * The definition that a reference resolves to: the first file that defines the key decides (C2-N-054).
      */
     private function definition(Link|Image $node): ?LinkReferenceDefinition

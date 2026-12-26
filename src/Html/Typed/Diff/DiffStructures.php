@@ -70,11 +70,9 @@ final readonly class DiffStructures
     {
         $a = $old->children;
         $b = $next->children;
-        if (
-            count($a) === 1 && count($b) === 1 && $a[0] instanceof Paragraph && $b[0] instanceof Paragraph
-            && preg_match('/^<blockquote\b[^>]*><p\b/', $html) === 1
-        ) {
-            return $this->markup->replaceText($html, $this->diff->inlineSteps($a[0]->children, $b[0]->children));
+        $text = preg_match('/^<blockquote\b[^>]*><p\b/', $html) === 1 ? $this->diff->loneText($a, $b) : null;
+        if ($text !== null) {
+            return $this->markup->replaceText($html, $text);
         }
         $start = strpos($html, '<blockquote');
         $open = $start === false ? false : strpos($html, '>', $start);
@@ -192,17 +190,17 @@ final readonly class DiffStructures
         ) {
             return $after;
         }
+        if ($this->diff->writesSame(fn (): string => $this->itemHtml($old, $item, false, true), $before, $after)) {
+            return $after;
+        }
         $left = $this->diff->children($item) ?? [];
         $nextItem = $this->diff->node($step->next);
         $right = $this->diff->children($nextItem) ?? [];
         $task = $nextItem instanceof ListItem && $nextItem->task !== null;
-        $a = $left[0] ?? null;
-        $b = $right[0] ?? null;
-        if (count($left) === 1 && count($right) === 1 && $a instanceof Paragraph && $b instanceof Paragraph) {
-            return $this->markup->replaceItemText($after, $this->diff->inlineSteps($a->children, $b->children), $task);
-        }
+        $text = $this->diff->loneText($left, $right);
 
-        return $this->nestedBlocks($left, $right, $task, $after);
+        return $text === null ? $this->nestedBlocks($left, $right, $task, $after)
+            : $this->markup->replaceItemText($after, $text, $task);
     }
 
     /**
@@ -517,16 +515,16 @@ final readonly class DiffStructures
     }
 
     /**
-     * The text of a description that opens with a paragraph; one that opens with another block is replaced whole.
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Node>|null
+     * The marked text of two terms, or of two descriptions of one paragraph; null for other blocks.
      */
-    private function descriptionInlines(Node $node): ?array
+    private function definitionText(Node $a, Node $b): ?string
     {
-        $children = $this->diff->children($node) ?? [];
-        $first = count($children) === 1 ? $children[0] : null;
+        if ($a instanceof DefinitionTerm && $b instanceof DefinitionTerm) {
+            return $this->diff->inlineSteps($a->children, $b->children);
+        }
 
-        return $first instanceof Paragraph ? $this->diff->children($first) : null;
+        return $a instanceof DefinitionDescription && $b instanceof DefinitionDescription
+            ? $this->diff->loneText($a->children, $b->children) : null;
     }
 
     private function insertTableGroup(string $html, string $anchor, string $replacement): string
@@ -559,11 +557,12 @@ final readonly class DiffStructures
         if ($a === null || $b === null) {
             return $after;
         }
-        $left = $a instanceof DefinitionTerm ? $a->children : $this->descriptionInlines($a);
-        $right = $b instanceof DefinitionTerm ? $b->children : $this->descriptionInlines($b);
-
-        if ($left !== null && $right !== null && !preg_match('/<p[\s>]/', $after)) {
-            return $this->markup->withInside($after, $this->diff->inlineSteps($left, $right));
+        if ($this->diff->writesSame(fn (): string => $this->definitionElement($old, $a, false, true), $before, $after)) {
+            return $after;
+        }
+        $text = preg_match('/<p[\s>]/', $after) ? null : $this->definitionText($a, $b);
+        if ($text !== null) {
+            return $this->markup->withInside($after, $text);
         }
         if ($a instanceof DefinitionDescription && $b instanceof DefinitionDescription) {
             return $this->nestedBlocks($this->diff->children($a) ?? [], $this->diff->children($b) ?? [], false, $after);
@@ -573,9 +572,9 @@ final readonly class DiffStructures
             . $this->markup->mark(DiffStepKind::New, $this->markup->inside($after)));
     }
 
-    private function definitionElement(DefinitionList $list, Node $child, bool $deleted): string
+    private function definitionElement(DefinitionList $list, Node $child, bool $deleted, bool $oldLive = false): string
     {
-        $html = $this->diff->fragment($list->withChildren([$child]), $deleted);
+        $html = $this->diff->fragment($list->withChildren([$child]), $deleted, $oldLive);
         $tag = $child instanceof DefinitionTerm ? 'dt' : 'dd';
 
         return preg_match('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $html, $match) ? $this->markup->indent($match[0], -1) : '';

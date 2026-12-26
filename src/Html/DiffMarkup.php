@@ -47,6 +47,11 @@ final readonly class DiffMarkup
         return implode("\n", array_filter($marks, static fn (string $html): bool => $html !== ''));
     }
 
+    public function hasMarks(string $html): bool
+    {
+        return str_contains($html, self::INS) || str_contains($html, self::DEL);
+    }
+
     public function mark(string $kind, string $html, bool $block = false): string
     {
         if ($html === '') {
