@@ -21,6 +21,13 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 trait NodeReadTables
 {
     /**
+     * C2-W-145: `written_colspan` of `data/limits.json`.
+     *
+     * @var int
+     */
+    private const WRITTEN_COLSPAN = 1000;
+
+    /**
      * Whether a table cell is a header cell.
      */
     public function header(?Node $cell): bool
@@ -28,6 +35,27 @@ trait NodeReadTables
         $value = $cell->header ?? null;
 
         return $value === true;
+    }
+
+    /**
+     * C2-W-145: the columns the cell at `$at` is written with. A count that no mark cell gives has a limit; the mark
+     * cells are nodes of the tree, which the writer keeps.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $cells The cells of the row.
+     * @param int $at
+     */
+    public function writtenColspan(array $cells, int $at): int
+    {
+        $colspan = $this->colspan($cells[$at]) ?? 1;
+        if ($colspan <= self::WRITTEN_COLSPAN) {
+            return $colspan;
+        }
+        $marked = 1;
+        while ($marked < $colspan && $this->span($cells[$at + $marked] ?? null) === 'colspan') {
+            $marked++;
+        }
+
+        return max(self::WRITTEN_COLSPAN, $marked);
     }
 
     /**

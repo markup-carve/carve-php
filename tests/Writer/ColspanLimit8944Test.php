@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableBody;
@@ -95,6 +97,10 @@ final class ColspanLimit8944Test extends TestCase
                 "f\n",
                 ['/children/0'],
             ],
+            // C2-N-081: the source holds the directive alone.
+            'in an expanded include' => [
+                self::document(new IncludeNode('t', file: 't', children: [self::pair(self::HUGE, 1001)])), "{{ t }}\n", [],
+            ],
         ];
     }
 
@@ -121,6 +127,49 @@ final class ColspanLimit8944Test extends TestCase
         $written = Carve::writeWithDiagnostics(self::document(self::pair(1001, 1001)));
 
         self::assertSame(['field-unspellable'], $written->codes());
+    }
+
+    /**
+     * A cell writes the text of a nested table, whose own report covers the count.
+     */
+    public function testATableInACellTakesNoMemoryForTheCount(): void
+    {
+        $nested = self::document(self::table(1, [new TableCell([self::pair(self::HUGE, 1001)], false)]));
+        $written = Carve::writeWithDiagnostics($nested);
+
+        self::assertSame("| a b |\n", $written->source);
+        self::assertSame(['structure-unspellable'], array_values(array_unique($written->codes())));
+    }
+
+    /**
+     * The escapes that join two cells lay the rows of the supplied tree out once more.
+     */
+    public function testJoinedCellsTakeNoMemoryForTheCount(): void
+    {
+        $link = new TableCell([new CellParagraph([new Link([new Text('x')], 'a`b')])], false);
+        $written = Carve::writeWithDiagnostics(self::document(self::table(
+            1001,
+            [$link, self::cell('`c` ^[n]'), self::cell('a`b')],
+            [self::cell('p'), self::cell('w', self::HUGE)],
+        )));
+
+        self::assertStringEndsWith("\n| p | w |" . str_repeat(' < |', 999) . "\n", $written->source);
+        self::assertSame(
+            ['/children/0/children/0/children/0/children/1', '/children/0/children/0/children/1/children/1/colspan'],
+            array_map(static fn (Diagnostic $entry): ?string => $entry->path, $written->diagnostics),
+        );
+    }
+
+    /**
+     * A cell below a row span stands beside it in each row that the written count covers.
+     */
+    public function testCellsStandBesideALongRowSpan(): void
+    {
+        $rows = [new TableRow([self::cell('a', null, 1001), self::cell('b')])];
+        $rows = [...$rows, ...array_fill(0, 1000, new TableRow([self::cell('d')]))];
+        $table = new Table([new TableBody($rows, rowHeadColumns: 1)], [new TableColumn(), new TableColumn()]);
+
+        self::assertSame(1, substr_count(Carve::render(self::document($table)), '<th'));
     }
 
     /**

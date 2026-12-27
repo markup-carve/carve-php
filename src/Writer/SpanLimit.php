@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -24,15 +24,8 @@ use MarkupCarve\Carve\Ast\Value\NodeSlots;
 final class SpanLimit
 {
     /**
-     * `written_colspan` of `data/limits.json`.
-     *
-     * @var int
-     */
-    private const COLUMNS = 1000;
-
-    /**
      * The cells above the limit by path: the cell, and the paths of the extensions with a source whose
-     * fallback holds it, null in a part of an extension that is never written.
+     * fallback holds it, null in a part of the tree that is never written as a table.
      *
      * @var array<string, array{\MarkupCarve\Carve\Ast\Node\TableCell, list<string>|null}>
      */
@@ -40,7 +33,9 @@ final class SpanLimit
 
     public function __construct(private readonly NodeRead $read, private readonly Document $tree)
     {
-        $this->find($tree, '', []);
+        if ($this->mayExceed($read->walkedValues($tree))) {
+            $this->find($tree, '', []);
+        }
     }
 
     /**
@@ -102,13 +97,16 @@ final class SpanLimit
      */
     private function find(Node $node, string $path, ?array $extensions): void
     {
-        if ($node instanceof TableRow) {
-            $this->findInRow($node, $path, $extensions);
-
-            return;
-        }
         foreach ($this->nodes($this->read->walkedValues($node)) as $at => $child) {
-            $this->find($child, $path . $at, $node instanceof BlockExtension ? $this->below($node, $path, $at, $extensions) : $extensions);
+            if ($node instanceof TableRow && $child instanceof TableCell && $this->isAbove($node, $child, (int)substr($at, 10))) {
+                $this->cells[$path . $at] = [$child, $extensions];
+            }
+            $this->find($child, $path . $at, match (true) {
+                $node instanceof BlockExtension => $this->below($node, $path, $at, $extensions),
+                // The source holds the directive of an include, and a cell holds no table.
+                $node instanceof IncludeNode, $node instanceof TableCell => null,
+                default => $extensions,
+            });
         }
     }
 
@@ -131,36 +129,36 @@ final class SpanLimit
         return $extension->source === null ? $extensions : [...$extensions, $path];
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node\TableRow $row
-     * @param string $path
-     * @param list<string>|null $extensions
-     */
-    private function findInRow(TableRow $row, string $path, ?array $extensions): void
-    {
-        foreach ($row->children as $at => $cell) {
-            if ($cell instanceof TableCell && $this->isAbove($row, $cell, $at)) {
-                $this->cells[$path . '/children/' . $at] = [$cell, $extensions];
-            }
-        }
-    }
-
     private function isAbove(TableRow $row, TableCell $cell, int $at): bool
     {
-        return $cell->colspan > self::COLUMNS && $cell->colspan > $this->columns($row, $at);
+        return $cell->colspan > $this->read->writtenColspan($row->children, $at);
     }
 
     /**
-     * The columns that the cell is written with: its mark cells are nodes of the tree, which the writer keeps.
+     * Whether a cell in `$values`, at any depth, may be above the limit. Few trees hold one, so the paths wait for it.
+     *
+     * @param array<DecodedValue> $values
      */
-    private function columns(TableRow $row, int $at): int
+    private function mayExceed(array $values): bool
     {
-        $marked = 1;
-        while ($this->read->span($row->children[$at + $marked] ?? null) === TableCellSpan::Colspan->value) {
-            $marked++;
+        foreach ($values as $value) {
+            if ($value instanceof Text) {
+                continue;
+            }
+            if ($value instanceof TableCell && $value->colspan !== null && $value->colspan > $this->read->writtenColspan([$value], 0)) {
+                return true;
+            }
+            $below = match (true) {
+                $value instanceof Node => $this->read->walkedValues($value),
+                $value instanceof NodeSlots => $value->items,
+                default => $value,
+            };
+            if (is_array($below) && $this->mayExceed($below)) {
+                return true;
+            }
         }
 
-        return max(self::COLUMNS, $marked);
+        return false;
     }
 
     /**
@@ -195,16 +193,18 @@ final class SpanLimit
      */
     private function limited(Node $node): ?Node
     {
+        $changed = $this->read->withEachNode($node, $this->limited(...));
         if (!$node instanceof TableRow) {
-            return $this->read->withEachNode($node, $this->limited(...));
+            return $changed;
         }
-        $cells = $node->children;
+        $row = $changed instanceof TableRow ? $changed : $node;
+        $cells = $row->children;
         foreach ($cells as $at => $cell) {
             if ($cell instanceof TableCell && $this->isAbove($node, $cell, $at)) {
-                $cells[$at] = $cell->withColspan($this->columns($node, $at));
+                $cells[$at] = $cell->withColspan($this->read->writtenColspan($cells, $at));
             }
         }
 
-        return $cells === $node->children ? null : $node->withChildren($cells);
+        return $cells === $node->children ? null : $row->withChildren($cells);
     }
 }

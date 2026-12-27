@@ -147,7 +147,7 @@ final class SpanMarksWalk
             if ($read->span($cell) === 'rowspan' && isset($this->pending[$this->column])) {
                 $this->pending[$this->column][1]--;
             }
-            $colspan = $read->colspan($cell) ?? 1;
+            $colspan = $read->writtenColspan($cells, $n);
             $missing = $this->addColumns($cells, $n, $colspan, $at);
             $changed = $changed || $missing > 0;
             for ($covered = 1; $covered <= $missing; $covered++) {
