@@ -87,8 +87,8 @@ final class NodeRulesB
         if ($parent === null || ($type !== 'strong' && $type !== 'emphasis') || $range === null) {
             return;
         }
-        $brace = strpos($c->source, '{', $range[0]);
-        if ($brace === false || $brace >= $range[1]) {
+        $length = $range[1] - $range[0];
+        if (strcspn($c->source, '{', $range[0], $length) === $length) {
             return;
         }
         $leaf = $parent;
@@ -147,7 +147,7 @@ final class NodeRulesB
         $stacks = [];
         $paired = [];
         $from = $start + 1;
-        while (($at = strpos($c->source, '}', $from)) !== false && $at < $end) {
+        while (($at = $from + strcspn($c->source, '}', $from, $end - $from)) < $end) {
             $from = $at + 1;
             while ($next < $count && $events[$next][0] < $at - 1) {
                 [$opener, $scope, $index] = $events[$next++];
