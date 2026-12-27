@@ -4,42 +4,34 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
-use RuntimeException;
-
 /**
- * The file `--output` names (C2-T-053). The product of the run is collected first, so a run that fails before it has one
- * leaves the file as it was.
+ * The file `--output` names (C2-T-053). It is opened for the first product of the run, so a run that fails before it has
+ * one leaves the file as it was. Written in place, it keeps a link, the permissions and a device such as `/dev/stdout`.
  *
  * @internal
  */
 final class OutputFile
 {
     /**
-     * @var resource
+     * @var resource|null
      */
-    public $product;
+    private $stream;
 
-    public function __construct(public readonly string $path)
+    public function __construct(private readonly string $path)
     {
-        $product = fopen('php://temp', 'w+b');
-        if ($product === false) {
-            throw new RuntimeException('no temporary stream');
-        }
-        $this->product = $product;
     }
 
     /**
-     * Write in place, which keeps a link, the permissions and a device such as `/dev/stdout`.
-     *
-     * @param bool $failed The run did not end with status 0. What earlier files gave is written then too.
+     * @throws \MarkupCarve\Carve\Cli\InputError
      */
-    public function write(bool $failed): bool
+    public function write(string $product): void
     {
-        $text = (string)stream_get_contents($this->product, null, 0);
-        if ($failed && $text === '') {
-            return true;
+        if ($this->stream === null) {
+            $stream = @fopen($this->path, 'wb');
+            $this->stream = $stream === false ? null : $stream;
         }
-
-        return @file_put_contents($this->path, $text) === strlen($text);
+        if ($this->stream === null || @fwrite($this->stream, $product) !== strlen($product)) {
+            throw new InputError($this->path . ': cannot be written', 'output-unwritable');
+        }
     }
 }

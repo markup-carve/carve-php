@@ -339,14 +339,12 @@ HELP;
     {
         $path = $parsed['values']['output'] ?? null;
         $target = is_string($path) ? new OutputFile($path) : null;
-        $written = true;
-        $ended = false;
         $status = 0;
         $records = [];
         $includeRecords = [];
         try {
             foreach ($files as $file) {
-                [$code, $record, $includeRecord] = self::one($parsed, $file, $in, $target->product ?? $out, $err);
+                [$code, $record, $includeRecord] = self::one($parsed, $file, $in, $target ?? $out, $err);
                 $status = max($status, $code);
                 if ($record !== null) {
                     $records[] = $record;
@@ -355,7 +353,6 @@ HELP;
                     $includeRecords[] = $includeRecord;
                 }
             }
-            $ended = true;
         } catch (InputError $e) {
             // C2-T-062, as carve-js: a run stopped by a failing file still summarizes the files before it.
             if (($parsed['values']['llms'] ?? false) === true && $records !== []) {
@@ -363,11 +360,6 @@ HELP;
             }
 
             throw $e;
-        } finally {
-            $written = $target?->write(!$ended || $status !== 0) ?? true;
-        }
-        if ($target !== null && !$written) {
-            throw new InputError($target->path . ': cannot be written', 'output-unwritable');
         }
 
         return [$status, $records, $includeRecords];

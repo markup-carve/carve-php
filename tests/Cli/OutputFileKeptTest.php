@@ -58,6 +58,25 @@ final class OutputFileKeptTest extends TestCase
         self::assertSame("<p>good</p>\n", file_get_contents($this->dir . '/out'));
     }
 
+    public function testAnEmptyProductBeforeAFailureIsWrittenToo(): void
+    {
+        file_put_contents($this->dir . '/empty.crv', '');
+
+        self::assertSame(2, $this->carve(['render', '--to', 'markdown', 'empty.crv', 'missing.crv']));
+        self::assertSame('', file_get_contents($this->dir . '/out'));
+    }
+
+    public function testAnIncompleteWriteIsAnError(): void
+    {
+        if (!is_writable('/dev/full')) {
+            self::markTestSkipped('needs /dev/full');
+        }
+        unlink($this->dir . '/out');
+        symlink('/dev/full', $this->dir . '/out');
+
+        self::assertSame(2, $this->carve(['render', 'good.crv']));
+    }
+
     public function testTheInputMayBeTheOutput(): void
     {
         file_put_contents($this->dir . '/out', "* a\n");

@@ -234,7 +234,7 @@ trait CommandOperations
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      * @param string $file
      * @param resource $in
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
@@ -278,7 +278,7 @@ trait CommandOperations
      * @param string $source
      * @param array<string, mixed> $options
      * @param bool $json
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @return array<mixed>
@@ -304,7 +304,7 @@ trait CommandOperations
         $written = $migrated['envelope'] !== null
             ? json_encode($migrated['envelope'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR, DeepJson::DEPTH)
             : TreeEncoder::canonical($migrated['document']);
-        fwrite($out, $written . "\n");
+        self::product($written . "\n", $out);
         foreach ($migrated['diagnostics'] as $diagnostic) {
             fwrite($err, 'carve[' . $diagnostic->code->value . ']: ' . $diagnostic->message . "\n");
         }
@@ -323,7 +323,7 @@ trait CommandOperations
      * @param string $source
      * @param array<string, mixed> $options
      * @param bool $json
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
@@ -355,7 +355,7 @@ trait CommandOperations
         if ($view !== 'render' || !$positions) {
             $encoded = (new AstJson())->edited($encoded, $positions, (bool)($parsed['values']['envelope'] ?? false));
         }
-        fwrite($out, $encoded . "\n");
+        self::product($encoded . "\n", $out);
 
         return [0, null];
     }
@@ -371,7 +371,7 @@ trait CommandOperations
      * @param string $source
      * @param array<string, mixed> $options
      * @param bool $json
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @return array<mixed>
@@ -407,7 +407,7 @@ trait CommandOperations
      * @param string $source
      * @param array<string, mixed> $options
      * @param bool $json
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @return array<mixed>
@@ -436,7 +436,7 @@ trait CommandOperations
      * @param string $source
      * @param array<string, mixed> $options
      * @param bool $json
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @return array<mixed>
@@ -465,7 +465,7 @@ trait CommandOperations
      * @param string $source
      * @param array<string, mixed> $options
      * @param bool $json
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @return array<mixed>
@@ -494,7 +494,7 @@ trait CommandOperations
      * @param string $source
      * @param array<string, mixed> $options
      * @param bool $json
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
@@ -539,7 +539,7 @@ trait CommandOperations
      * @param string $source
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
