@@ -4,7 +4,7 @@ carve-php (`markup-carve/carve-php`) implements Carve 0.2 under the namespace `M
 signature is listed in the [API reference](api.md). Everything else under `MarkupCarve\Carve` is internal. Hosts
 moving from 0.2.0 start with the [migration guide](migration.md); hosts moving from 0.1 read the [0.1 guide](migration-0.1.md) first.
 
-PHP 8.2 or later. HTML import needs `ext-dom`.
+PHP 8.2 or later with `ext-ctype` and `ext-mbstring`. HTML import needs `ext-dom`.
 
 Each example below runs in the test suite (`tests/PublicApi/DocsExamplesTest.php`).
 
