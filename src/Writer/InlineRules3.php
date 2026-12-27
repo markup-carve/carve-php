@@ -285,23 +285,14 @@ trait InlineRules3
         if ($next === -1 && $this->terminalHardBreak($nodes, $at + 1, $c)) {
             return Atom::ESCAPE_CODE;
         }
-        $space = $node instanceof NonBreakingSpace;
-        if (!$space && !($after === -1 && $node instanceof ReadonlyText && str_ends_with(rtrim($node->value, " \t"), "\r"))) {
+        if ($node instanceof NonBreakingSpace) {
+            return $this->behindSpace($nodes, $at, $c, $after, $next);
+        }
+        if (!($after === -1 && $node instanceof ReadonlyText && str_ends_with(rtrim($node->value, " \t"), "\r"))) {
             return $after;
         }
-        $index = $at + 1;
-        $following = $nodes[$index] ?? null;
-        if ($space) {
-            $index++;
-        }
+        $index = (new TextsBehind($this->read))->pastEmpty($nodes, $at + 1);
         $beyond = $nodes[$index] ?? null;
-        while ($beyond instanceof ReadonlyText && $beyond->value === '' && BraceBlock::of($beyond) === '') {
-            $beyond = $nodes[++$index] ?? null;
-        }
-        if ($space) {
-            return $this->spaceAtLineEnd($following, $beyond, $c, $next) ? -1 : $after;
-        }
-
         if ($c->inCell && $beyond instanceof SoftBreak) {
             return 32;
         }
@@ -313,6 +304,25 @@ trait InlineRules3
         }
 
         return $beyond === null ? $next : $this->first($beyond, $c);
+    }
+
+    /**
+     * `lineEdge()` for the no-break space at `$at`: -1 or a line feed where its line ends.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $after
+     * @param int $next
+     */
+    private function behindSpace(array $nodes, int $at, Context $c, int $after, int $next): int
+    {
+        if (!$c->inCell && (new TextsBehind($this->read))->openWithCrLf($nodes, $at + 1)) {
+            return 10;
+        }
+        $beyond = $nodes[(new TextsBehind($this->read))->pastEmpty($nodes, $at + 2)] ?? null;
+
+        return $this->spaceAtLineEnd($nodes[$at + 1] ?? null, $beyond, $c, $next) ? -1 : $after;
     }
 
     /**

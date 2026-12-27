@@ -38,7 +38,11 @@ trait TableWriterRules2
     private function loseUnreadGroup(AstNode $node, string $path, string $attributeLine, array $written): void
     {
         $groups = $this->writtenGroups($node, $path);
-        if ($groups === null || $groups === [] || $this->shape->plainGroups($groups)) {
+        if ($groups === null || $groups === []) {
+            return;
+        }
+        $between = $this->commentsBetween($node, $path);
+        if ($between === [] && $this->shape->plainGroups($groups)) {
             return;
         }
         $source = ($attributeLine === '' ? '' : $attributeLine . "\n") . implode("\n", $written) . "\n";
@@ -57,6 +61,14 @@ trait TableWriterRules2
             if ($read[$k][2] === $kinds) {
                 continue;
             }
+            // A comment between two groups reads back at the end of the group above, which is held as it is.
+            $moved = $between[$at] ?? [];
+            foreach ($moved as $comment) {
+                $this->w->lose($comment, 'comment', null);
+            }
+            if ($moved !== [] && $read[$k][2] === $kinds . str_repeat('c', count($moved))) {
+                continue;
+            }
             // A comment before the first row of a group reads back at the end of the group above.
             $this->w->lose($path . '/children/' . $at, $type->value, null);
             $next = $groups[$k + 1] ?? null;
@@ -70,6 +82,31 @@ trait TableWriterRules2
             [$type, , $at] = $groups[count($groups) - 1];
             $this->w->lose($path . '/children/' . $at, $type->value, null);
         }
+    }
+
+    /**
+     * The paths of the comments that stand directly between two groups of the table, by the index of the group above.
+     *
+     * @return array<int, list<string>>
+     */
+    private function commentsBetween(AstNode $node, string $path): array
+    {
+        $between = [];
+        $behind = [];
+        $above = null;
+        foreach ($this->w->read->childList($node) as $at => $child) {
+            if ($child instanceof Comment) {
+                $behind[] = $path . '/children/' . $at;
+
+                continue;
+            }
+            if ($above !== null && $behind !== []) {
+                $between[$above] = $behind;
+            }
+            [$above, $behind] = [$at, []];
+        }
+
+        return $between;
     }
 
     /**

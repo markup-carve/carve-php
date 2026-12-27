@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
@@ -32,6 +33,13 @@ final class LiveLetters
      * @var string
      */
     private const SPELLED = "\x01";
+
+    /**
+     * Stands before the letters of a comment. It parts what the comment takes in from the node in front.
+     *
+     * @var string
+     */
+    private const COMMENT = "\x02";
 
     private readonly LiveOrder $order;
 
@@ -110,6 +118,12 @@ final class LiveLetters
             }
 
             return $this->add($node->value);
+        }
+        if ($node instanceof Comment) {
+            // What a comment spells is no text of the source, so it gives no marks.
+            $this->order->add(self::COMMENT);
+
+            return self::COMMENT . $this->addLetters($node->value);
         }
         $shown = $this->shown($node);
         if (!$node instanceof CitationGroup) {
@@ -260,7 +274,8 @@ final class LiveLetters
     }
 
     /**
-     * The texts of `$nodes`, joined at the first of each run. What reads as nothing stands in a run too.
+     * The texts of `$nodes`, joined at the first of each run. What reads as nothing stands in a run too, but a line comment
+     * takes in what stands behind it.
      *
      * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      *
@@ -284,8 +299,11 @@ final class LiveLetters
 
     private function showsNothing(Node $node): bool
     {
-        if ($node instanceof Comment || ($node->children ?? null) !== []) {
-            return $node instanceof Comment;
+        if ($node instanceof Comment) {
+            return $node->form !== CommentForm::Line;
+        }
+        if (($node->children ?? null) !== []) {
+            return false;
         }
 
         return ($node->source ?? null) === null && ($node->fallback ?? []) === [];
@@ -294,7 +312,6 @@ final class LiveLetters
     private function shown(Node $node): string
     {
         return match (true) {
-            $node instanceof Comment => '',
             $node instanceof CitationGroup => $node->raw,
             $node instanceof Image => (string)$node->alt,
             $node instanceof Mention => $node->target,
