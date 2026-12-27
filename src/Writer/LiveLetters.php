@@ -34,6 +34,13 @@ final class LiveLetters
      */
     private const SPELLED = "\x01";
 
+    /**
+     * Stands before the letters of a comment. It parts what the comment takes in from the node in front.
+     *
+     * @var string
+     */
+    private const COMMENT = "\x02";
+
     private readonly LiveOrder $order;
 
     /**
@@ -111,6 +118,12 @@ final class LiveLetters
             }
 
             return $this->add($node->value);
+        }
+        if ($node instanceof Comment) {
+            // What a comment spells is no text of the source, so it gives no marks.
+            $this->order->add(self::COMMENT);
+
+            return self::COMMENT . $this->addLetters($node->value);
         }
         $shown = $this->shown($node);
         if (!$node instanceof CitationGroup) {
@@ -299,8 +312,6 @@ final class LiveLetters
     private function shown(Node $node): string
     {
         return match (true) {
-            // C2-W-088: a comment can take in the text behind it, which then stands in its value.
-            $node instanceof Comment => $node->value,
             $node instanceof CitationGroup => $node->raw,
             $node instanceof Image => (string)$node->alt,
             $node instanceof Mention => $node->target,

@@ -60,6 +60,10 @@ final class CommentTakesText8883Test extends TestCase
         yield 'same letters' => ['[a](u) %% q[a](u)', '<a href="u">a</a>', [$link, $line, self::text('[a](u)')]];
         yield 'no letters' => ['[a](u) %% q[](u)', '<a href="u">a</a>', [$link, $line, self::text('[](u)')]];
         yield 'empty comment' => ['[a](u) %%[z](u)', '<a href="u">a</a>', [$link, self::comment(''), $text]];
+        yield 'target that the text goes on with' => [
+            '[a](u) %% [](uv)', '<a href="u">a</a>', [$link, self::comment('[](u'), self::text('v)')],
+        ];
+
         yield 'text in strong' => [
             '[a](u) %% q{*[z](u)*}', '<a href="u">a</a>', [$link, $line, ['type' => 'strong', 'children' => [$text]]],
         ];
@@ -85,6 +89,13 @@ final class CommentTakesText8883Test extends TestCase
         $inlines = [self::link('a'), self::comment('q'), self::text("y\n[z](u)")];
 
         $this->assertSame("[a](u) %% qy\n\\[z](u)\n", $this->write(['type' => 'paragraph', 'children' => $inlines])[0]);
+    }
+
+    public function testATextBehindALinkThatACommentTakesInStaysText(): void
+    {
+        $inlines = [self::text('start'), self::comment('q'), self::link('a'), self::text("\n\n[!](u)")];
+
+        $this->assertSame("start %% q[a](u)\n\n\\[!](u)\n", $this->write(['type' => 'paragraph', 'children' => $inlines])[0]);
     }
 
     /**
