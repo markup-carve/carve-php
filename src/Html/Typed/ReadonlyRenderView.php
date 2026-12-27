@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Ast\Node\LeafExtension;
 use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveInputError;
@@ -140,7 +141,9 @@ final class ReadonlyRenderView
             throw new CarveInputError($opts->profile, (int)Profile::maxLength($opts->profile));
         }
 
-        $view = $this->resolvedAgain($input, $opts, null);
+        // C2-H-165: a profile that refuses the span of a copy's carriers writes the copy as its text.
+        $asText = $opts->roundtrip && !(new TypedProfile($opts->profile))->allowsInline(new Span([]));
+        $view = $this->resolvedAgain($input, $opts, null, $asText);
 
         return $view === null || $this->written === null
             ? null : new TypedDiffView($view, $this->written, $origin->includes ?? true);
