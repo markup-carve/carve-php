@@ -107,7 +107,7 @@ final class BatchPortTest extends TestCase
     }
 
     /**
-     * C2-T-053: the output may be an input, which is read first. A stopped run leaves one that it did not convert.
+     * C2-T-053: the output may be an input, which is read first. A run leaves one that it has no result for.
      */
     public function testOutputThatIsAnInputIsReadBeforeItIsWritten(): void
     {
@@ -121,10 +121,22 @@ final class BatchPortTest extends TestCase
             [$z, [$a, $z], 0, "a\nz\n"],
             [$z, [$a, $missing, $z], 2, "z\n"],
             [$link, [$a, $missing, $dir . '/./z.crv'], 2, "z\n"],
+            [$z, [$z, $missing, $z], 2, "z\n"],
             [$z, [$a, $z, $missing], 2, "a\nz\n"],
             [$other, [$a, $missing, $z], 2, "a\n"],
         ];
         try {
+            file_put_contents($other, "[x](javascript:x)\n");
+            $this->assertSame(1, self::callCommand(['render', '--strict-losses', '-o', $other, $a, $other])[0]);
+            $this->assertSame("[x](javascript:x)\n", file_get_contents($other));
+            file_put_contents($other, "{{ missing.crv }}\n");
+            $this->assertSame(1, self::callCommand(['flatten', '-o', $other, $a, $other])[0]);
+            $this->assertSame("{{ missing.crv }}\n", file_get_contents($other));
+            file_put_contents($other, '');
+            $this->assertSame(0, self::callCommand(['fmt', '-o', $other, $a, $other])[0]);
+            $this->assertSame("a\n\n", file_get_contents($other));
+            $this->assertSame(2, self::callCommand(['fmt', '-o', $missing, $a, $missing])[0]);
+            $this->assertFileDoesNotExist($missing);
             foreach ($runs as [$output, $inputs, $status, $text]) {
                 file_put_contents($z, "z\n");
                 file_put_contents($other, "keep\n");

@@ -339,12 +339,12 @@ HELP;
     {
         $path = $parsed['values']['output'] ?? null;
         $target = is_string($path) ? new OutputFile($path, $files) : null;
-        $unread = $files;
         $status = 0;
         $records = [];
         $includeRecords = [];
         try {
-            foreach ($files as $file) {
+            foreach ($files as $index => $file) {
+                $target?->begin($index);
                 [$code, $record, $includeRecord] = self::one($parsed, $file, $in, $target ?? $out, $err);
                 $status = max($status, $code);
                 if ($record !== null) {
@@ -353,7 +353,6 @@ HELP;
                 if ($includeRecord !== null) {
                     $includeRecords[] = $includeRecord;
                 }
-                array_shift($unread);
             }
         } catch (InputError $e) {
             // C2-T-062, as carve-js: a run stopped by a failing file still summarizes the files before it.
@@ -363,7 +362,7 @@ HELP;
 
             throw $e;
         } finally {
-            $target?->finish($unread);
+            $target?->finish();
         }
 
         return [$status, $records, $includeRecords];

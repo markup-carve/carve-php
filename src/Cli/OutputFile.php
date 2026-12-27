@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Cli;
 /**
  * The file `--output` names (C2-T-053). It is opened for the first product of the run, so a run that fails before it has
  * one leaves the file as it was. Written in place, it keeps a link, the permissions and a device such as `/dev/stdout`.
- * Where it is an input too, the products wait for `finish()`, as the run still has to read it.
+ * Where it is an input too, the products wait in a temporary file, as the run still has to read it.
  *
  * @internal
  */
@@ -18,72 +18,94 @@ final class OutputFile
      */
     private $stream;
 
-    private readonly bool $isInput;
+    /**
+     * @var resource|null
+     */
+    private $held;
 
-    private ?string $held = null;
+    /**
+     * The inputs that are this file and have no product yet, by index.
+     *
+     * @var array<int, true>
+     */
+    private array $withoutProduct = [];
+
+    private int $current = 0;
 
     /**
      * @param string $path
-     * @param array<string> $inputs
+     * @param array<int, string> $inputs
      */
     public function __construct(private readonly string $path, array $inputs)
     {
-        $this->isInput = $this->isOneOf($inputs);
-    }
-
-    public function write(string $product): void
-    {
-        if ($this->isInput) {
-            $this->held .= $product;
-        } else {
-            $this->put($product);
+        $own = $this->identity($path);
+        foreach ($inputs as $index => $input) {
+            if ($input !== '-' && $this->identity($input) === $own) {
+                $this->withoutProduct[$index] = true;
+            }
+        }
+        if ($this->withoutProduct !== []) {
+            $this->held = $this->open('php://temp', 'w+b');
         }
     }
 
     /**
-     * Writes the held products, unless the file is one of the inputs that a stopped run did not convert.
-     *
-     * @param array<string> $unread
+     * Names the input that the next products come from.
      */
-    public function finish(array $unread): void
+    public function begin(int $index): void
     {
-        if ($this->held !== null && !$this->isOneOf($unread)) {
-            $this->put($this->held);
+        $this->current = $index;
+    }
+
+    public function write(string $product): void
+    {
+        unset($this->withoutProduct[$this->current]);
+        $this->stream ??= $this->held ?? $this->open($this->path, 'wb');
+        if (@fwrite($this->stream, $product) !== strlen($product)) {
+            throw $this->unwritable();
+        }
+    }
+
+    /**
+     * Writes the held products, unless the run has none for an input that is this file.
+     */
+    public function finish(): void
+    {
+        if ($this->held === null || $this->stream === null || $this->withoutProduct !== []) {
+            return;
+        }
+        $size = ftell($this->held);
+        rewind($this->held);
+        if (@stream_copy_to_stream($this->held, $this->open($this->path, 'wb')) !== $size) {
+            throw $this->unwritable();
         }
     }
 
     /**
      * @throws \MarkupCarve\Carve\Cli\InputError
+     *
+     * @return resource
      */
-    private function put(string $product): void
+    private function open(string $path, string $mode)
     {
-        if ($this->stream === null) {
-            $stream = @fopen($this->path, 'wb');
-            $this->stream = $stream === false ? null : $stream;
-        }
-        if ($this->stream === null || @fwrite($this->stream, $product) !== strlen($product)) {
-            throw new InputError($this->path . ': cannot be written', 'output-unwritable');
-        }
+        $stream = @fopen($path, $mode);
+
+        return $stream === false ? throw $this->unwritable() : $stream;
+    }
+
+    private function unwritable(): InputError
+    {
+        return new InputError($this->path . ': cannot be written', 'output-unwritable');
     }
 
     /**
-     * @param array<string> $files
+     * The file past its links, or the place of one that does not exist. Windows has no inode for every file system.
      */
-    private function isOneOf(array $files): bool
-    {
-        $own = $this->identity($this->path);
-
-        return $own !== null && in_array($own, array_map($this->identity(...), array_diff($files, ['-'])), true);
-    }
-
-    /**
-     * The file past its links. Windows has no inode for every file system.
-     */
-    private function identity(string $path): ?string
+    private function identity(string $path): string
     {
         $stat = @stat($path);
         if ($stat === false) {
-            return null;
+            return realpath(dirname($path)) . '/' . basename($path);
         }
 
         return $stat['ino'] === 0 ? (string)realpath($path) : $stat['dev'] . ':' . $stat['ino'];
