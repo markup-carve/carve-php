@@ -116,6 +116,28 @@ final class TableCommentForm7949Test extends TestCase
             ['field-unspellable /1/children/0' . $value],
         ];
 
+        // The comment reads back in the group above, so it is the node that is lost there.
+        yield 'between the head and the body' => [
+            new Table([new TableHead([self::row('h', true)]), $comment, new TableBody([$blank])], [new TableColumn()]),
+            "|= h |\n%% c\n|  a |\n",
+            ['structure-unspellable /1', 'field-unspellable /2/children/0' . $value],
+        ];
+
+        yield 'between two bodies' => [
+            new Table([new TableBody([$blank]), $comment, new TableBody([self::row('b')])], [new TableColumn()]),
+            "{body-rows=1,1}\n|  a |\n%% c\n| b |\n",
+            ['field-unspellable /0/children/0' . $value, 'structure-unspellable /1'],
+        ];
+
+        yield 'two comments between the head and the body, no blank' => [
+            new Table(
+                [new TableHead([self::row('h', true)]), $comment, new Comment(CommentForm::Line, 'd'), new TableBody([self::row('b')])],
+                [new TableColumn()],
+            ),
+            "|= h |\n%% c\n%% d\n| b |\n",
+            ['structure-unspellable /1', 'structure-unspellable /2'],
+        ];
+
         yield 'no comment' => [
             new Table([new TableBody([$blank])], [new TableColumn()]),
             "{table header-rows=0}\n```csv\n a\n```\n",
