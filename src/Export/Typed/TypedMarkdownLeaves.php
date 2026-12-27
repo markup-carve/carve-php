@@ -266,7 +266,7 @@ final class TypedMarkdownLeaves implements TypedXrefText
             return '\[^' . str_replace('\\', '\\\\', MarkdownSyntax::escapeHtml($node->key)) . '\]';
         }
 
-        return '[^' . MarkdownSyntax::escapeHtml($label) . ']';
+        return '[^' . MarkdownSyntax::escapeHtml($this->run->gfmNoteLabels[$label] ?? $label) . ']';
     }
 
     public function abbreviation(Abbreviation $node, bool $insideAbbr): string

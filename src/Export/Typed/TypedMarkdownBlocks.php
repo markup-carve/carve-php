@@ -461,7 +461,8 @@ trait TypedMarkdownBlocks
             } finally {
                 $this->run->linkDepth = $depth;
             }
-            $marker = '[^' . MarkdownSyntax::escapeHtml($labels?->of($note) ?? $note->key) . ']: ';
+            $label = $labels?->of($note) ?? $note->key;
+            $marker = '[^' . MarkdownSyntax::escapeHtml($this->run->gfmNoteLabels[$label] ?? $label) . ']: ';
             $definitions[spl_object_id($note)] = MarkdownSyntax::withMarker($marker, $body, 4);
         }
         if ($definitions === [] && $this->run->inlineNotes === []) {
