@@ -159,7 +159,7 @@ final class Command
 Carve 0.2 command line
 
 Usage: carve [command] [flags] [file ...]
-       carve import --from FORMAT [flags] [file]
+       carve import --from FORMAT [flags] [file ...]
        carve merge [--json | --keep-layout] BASE OURS THEIRS
        carve git diff|merge ... (drivers that Git calls)
 
