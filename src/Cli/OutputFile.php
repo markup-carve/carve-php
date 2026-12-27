@@ -59,11 +59,14 @@ final class OutputFile
 
     public function write(string $product): void
     {
-        unset($this->withoutProduct[$this->current]);
         $this->stream ??= $this->held ?? $this->open($this->path, 'wb');
         if (@fwrite($this->stream, $product) !== strlen($product)) {
+            // An incomplete copy must not replace the input.
+            $this->held = null;
+
             throw $this->unwritable();
         }
+        unset($this->withoutProduct[$this->current]);
     }
 
     /**
@@ -105,7 +108,7 @@ final class OutputFile
     {
         $stat = @stat($path);
         if ($stat === false) {
-            return realpath(dirname($path)) . '/' . basename($path);
+            return (realpath(dirname($path)) ?: dirname($path)) . '/' . basename($path);
         }
 
         return $stat['ino'] === 0 ? (string)realpath($path) : $stat['dev'] . ':' . $stat['ino'];

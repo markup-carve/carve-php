@@ -137,6 +137,8 @@ final class BatchPortTest extends TestCase
             $this->assertSame("a\n\n", file_get_contents($other));
             $this->assertSame(2, self::callCommand(['fmt', '-o', $missing, $a, $missing])[0]);
             $this->assertFileDoesNotExist($missing);
+            [, , $error] = self::callCommand(['fmt', '-o', $dir . '/no-out/z', $a, $dir . '/no-in/z']);
+            $this->assertStringContainsString('carve[output-unwritable]', $error);
             foreach ($runs as [$output, $inputs, $status, $text]) {
                 file_put_contents($z, "z\n");
                 file_put_contents($other, "keep\n");
@@ -146,6 +148,25 @@ final class BatchPortTest extends TestCase
         } finally {
             array_map(unlink(...), [$a, $link, $z, $other]);
             rmdir($dir);
+        }
+    }
+
+    public function testAFailedTemporaryFileLeavesTheInput(): void
+    {
+        $input = sys_get_temp_dir() . '/carve-output-' . bin2hex(random_bytes(5)) . '.crv';
+        $text = "```\n" . str_repeat("text\n", 450_000) . "```\n";
+        file_put_contents($input, $text);
+        $settings = ['-d', 'pcov.enabled=0', '-d', 'memory_limit=-1', '-d', 'sys_temp_dir=' . $input . '-no-directory'];
+        $command = [PHP_BINARY, ...$settings, dirname(__DIR__, 2) . '/bin/carve', 'fmt', '-o', $input, $input];
+        try {
+            $process = proc_open($command, [1 => ['file', '/dev/null', 'w'], 2 => ['pipe', 'w']], $pipes);
+            $this->assertIsResource($process);
+            $error = (string)stream_get_contents($pipes[2]);
+            $this->assertSame(2, proc_close($process), $error);
+            $this->assertStringContainsString('carve[output-unwritable]', $error);
+            $this->assertSame(md5($text), md5_file($input));
+        } finally {
+            unlink($input);
         }
     }
 
