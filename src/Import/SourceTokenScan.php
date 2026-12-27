@@ -135,12 +135,36 @@ final class SourceTokenScan
     }
 
     /**
-     * Whether the n-th element of a tag may not be its n-th token: the tree builder moved an element before its table, or
-     * gave one table a body that another table spells out.
+     * Whether the n-th element of a tag may not be its n-th token: the tree builder moved an element before its table,
+     * gave one table a body that another table spells out, or reopened a formatting element before a later tag of its name.
      */
-    public function needsMarks(): bool
+    public function needsMarks(HtmlNode $root): bool
     {
-        return $this->fosters || ($this->impliesTableBody && isset($this->tokens['tbody']));
+        return $this->fosters || ($this->impliesTableBody && isset($this->tokens['tbody'])) || $this->hasClones($root);
+    }
+
+    /**
+     * Whether the tree holds more elements of a formatting tag than the input has start tags. After a single start tag
+     * there is no later one to take for a clone.
+     */
+    private function hasClones(HtmlNode $root): bool
+    {
+        $left = [];
+        foreach (array_intersect_key($this->tokens, HtmlTagSets::FORMATTING) as $tag => $positions) {
+            if (count($positions) > 4) {
+                $left[$tag] = count($positions) >> 2;
+            }
+        }
+        $pending = $left === [] ? [] : [$root];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            if ($node->isElement() && isset($left[$node->name]) && $left[$node->name]-- === 0) {
+                return true;
+            }
+            array_push($pending, ...$node->children, ...$node->content ?? []);
+        }
+
+        return false;
     }
 
     /**

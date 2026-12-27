@@ -41,7 +41,7 @@ final class SourceLocations
     {
         $scan = new SourceTokenScan();
         $tokens = $scan->scan($html);
-        $marks = $scan->needsMarks() ? SourceMarks::read($html, $root, $tokens) : null;
+        $marks = $scan->needsMarks($root) ? SourceMarks::read($html, $root, $tokens) : null;
         $positions = [];
         $anchors = new SourceAnchorMatches();
         $anchors->setDetachedCloses($scan->detachedFormattingCloses());
