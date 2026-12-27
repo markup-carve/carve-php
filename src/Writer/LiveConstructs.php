@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Autolink;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -17,12 +18,17 @@ use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\RawInline;
+use MarkupCarve\Carve\Ast\Node\Ruby;
+use MarkupCarve\Carve\Ast\Node\RubyPair;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * The constructs of a tree: what the parse gave a meaning.
@@ -95,8 +101,9 @@ final class LiveConstructs
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param (\Closure(array<\MarkupCarve\Carve\Ast\Node>): void)|null $list Sees the children of each node.
      * @param array<string> $copied Takes the source that the writer copies for a node, where no node above it has one.
+     * @param \MarkupCarve\Carve\Writer\LiveLosses|null $losses What the write of `$tree` reports.
      */
-    public function in(Document $tree, ?Closure $list = null, array &$copied = []): LiveWalk
+    public function in(Document $tree, ?Closure $list = null, array &$copied = [], ?LiveLosses $losses = null): LiveWalk
     {
         $walker = new NodeWalker($tree);
         $read = new NodeRead();
@@ -121,19 +128,23 @@ final class LiveConstructs
             $letters->enter($place, $own);
             $isCopied = $place->isCopied || $this->addCopied($place, $last, $copied);
             $inCell = $place->inCell || $node instanceof TableCell;
+            $isReported = $place->isReported || $losses?->hasNode($node) === true;
+            $isInline = $place->isInline || $node instanceof TableCell || $node instanceof Caption;
             $below = [];
-            /** @var array<\MarkupCarve\Carve\Ast\Node> $title */
-            $title = $node->title ?? [];
-            foreach ($this->slots($walker->children($node), $read->childList($node), $title) as $name => $children) {
+            $written = $this->writtenAlone($node, $losses);
+            $slots = $written === null ? $this->slotsOf($place, $walker->children($node)) : ['children' => $written];
+            foreach ($slots as $name => $children) {
                 if ($list !== null) {
                     $list($children);
                 }
-                // The writer can spell a slot of an extension as its children.
-                $isJoined = $name === 'children' || $node instanceof InlineExtension || $node instanceof BlockExtension;
-                $slot = $isJoined ? null : $letters->order()->addSlot();
+                $isLosable = $isReported || $losses?->hasSlot($node, $name === 'title') === true;
+                $isApart = $name !== 'children' && !$place->isInline && !$this->isFlattened($node);
+                $slot = $isApart ? $letters->order()->addSlot($isLosable) : null;
                 $runs = $letters->runs($children);
                 foreach ($children as $at => $child) {
-                    $below[] = new LivePlace($child, $range, $place, $isCopied, $inCell, $runs[$at] ?? '', $slot);
+                    $isBlank = !$child instanceof Text && $this->isBlankSpan($children, $at);
+                    $run = $runs[$at] ?? '';
+                    $below[] = new LivePlace($child, $range, $place, $isCopied, $inCell, $run, $slot, $isReported, $isInline, $isBlank);
                 }
             }
             array_push($pending, ...array_reverse($below));
@@ -150,6 +161,47 @@ final class LiveConstructs
         );
 
         return new LiveWalk($placed, $letters->order());
+    }
+
+    /**
+     * The only nodes in `$node` that are written: an extension that has no source gives way to its fallback.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>|null
+     */
+    private function writtenAlone(Node $node, ?LiveLosses $losses): ?array
+    {
+        $isQualified = $node instanceof BlockExtension
+            || ($node instanceof InlineExtension && str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR));
+        if (!$isQualified || ($node->source !== null && $losses?->hasNode($node) !== true)) {
+            return null;
+        }
+        $read = new NodeRead();
+
+        return $read->nodes($node, 'fallback') ?? $read->childList($node);
+    }
+
+    /**
+     * Whether the code or math span at `$at` is empty, and no other one stands beside it: the writer joins those.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     */
+    private function isBlankSpan(array $nodes, int $at): bool
+    {
+        $node = $nodes[$at];
+        if ((!$node instanceof Code && !$node instanceof Math) || $node->value !== '') {
+            return false;
+        }
+
+        return !($nodes[$at - 1] ?? null) instanceof $node && !($nodes[$at + 1] ?? null) instanceof $node;
+    }
+
+    /**
+     * Whether the writer can spell each slot of `$node` as its children.
+     */
+    private function isFlattened(Node $node): bool
+    {
+        return $node instanceof InlineExtension || $node instanceof BlockExtension || $node instanceof Ruby || $node instanceof RubyPair;
     }
 
     /**
@@ -175,24 +227,27 @@ final class LiveConstructs
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Node> $below The nodes in all slots of a node.
-     * @param array<\MarkupCarve\Carve\Ast\Node> $children
-     * @param array<\MarkupCarve\Carve\Ast\Node> $title
+     * @param \MarkupCarve\Carve\Writer\LivePlace $place
+     * @param array<\MarkupCarve\Carve\Ast\Node> $below The nodes in all slots of the node at `$place`.
      *
-     * @return array<string, array<\MarkupCarve\Carve\Ast\Node>> The same nodes as children, as a title and as the rest.
+     * @return array<string, array<\MarkupCarve\Carve\Ast\Node>> The same nodes as children, as a title and as the rest. A title
+     *     that is written as text stands first, as in the source.
      */
-    private function slots(array $below, array $children, array $title): array
+    private function slotsOf(LivePlace $place, array $below): array
     {
+        $children = $below === [] ? [] : (new NodeRead())->childList($place->node);
         if (count($below) === count($children)) {
             return ['children' => $below];
         }
+        /** @var array<\MarkupCarve\Carve\Ast\Node> $title */
+        $title = $place->node->title ?? [];
         $names = [];
         foreach (['children' => $children, 'title' => $title] as $name => $listed) {
             foreach ($listed as $child) {
                 $names[spl_object_id($child)] = $name;
             }
         }
-        $slots = [];
+        $slots = $place->isInline && $title !== [] ? ['title' => []] : [];
         foreach ($below as $child) {
             $slots[$names[spl_object_id($child)] ?? 'rest'][] = $child;
         }

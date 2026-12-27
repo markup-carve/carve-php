@@ -102,10 +102,11 @@ final class LiveOrderPair
             }
         }
         $apart = [];
-        foreach ($hosted as $index => $mark) {
-            $before = $hosted[$index - 1] ?? null;
-            // The parse joins an attribute with the same one behind it.
-            $isJoined = $part === LivePart::Attribute && $mark->owner === null && $before?->owner !== null && $before->at === $mark->at;
+        $hostedAt = null;
+        foreach ($hosted as $mark) {
+            $hostedAt = $mark->owner === null ? $hostedAt : $mark->at;
+            // The parse joins an attribute with the same ones behind it.
+            $isJoined = $part === LivePart::Attribute && $mark->owner === null && $hostedAt === $mark->at;
             if ($surplus > 0 && $isJoined) {
                 $surplus--;
             } else {

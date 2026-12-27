@@ -19,18 +19,19 @@ final class LiveSharedLetters
     private const GROUPS = [32, 16, 8, 4, 2];
 
     /**
-     * @var array<int, int> The shared letters of the left text; then how many of them stand before each letter and the end.
+     * @var array<array{int, int, int}> Where shared letters start in the left and in the right text, and how many.
      */
-    private array $left = [];
+    private array $ranges = [];
 
     /**
-     * @var array<int, int> The same for the right text.
+     * @var array<int> How many shared letters stand before each range.
      */
-    private array $right = [];
+    private array $before = [];
 
     public function __construct(private readonly string $one, private readonly string $other)
     {
-        $gaps = [new LiveGap(0, intdiv(strlen($one), 4), 0, intdiv(strlen($other), 4))];
+        $all = $this->shareStart(new LiveGap(0, intdiv(strlen($one), 4), 0, intdiv(strlen($other), 4)));
+        $gaps = [$this->shareEnd($all, self::GROUPS[0])];
         foreach (self::GROUPS as $size) {
             $rest = [];
             foreach ($gaps as $gap) {
@@ -38,29 +39,39 @@ final class LiveSharedLetters
             }
             $gaps = $rest;
         }
+        // Single letters come last: at the end of a gap, they often belong to a lost node.
         foreach ($gaps as $gap) {
-            $this->shareEnds($gap);
+            $this->shareEnd($this->shareStart($gap), 1);
         }
-        $this->left = $this->counts($this->left, intdiv(strlen($one), 4));
-        $this->right = $this->counts($this->right, intdiv(strlen($other), 4));
+        sort($this->ranges);
+        $count = 0;
+        foreach ($this->ranges as [, , $length]) {
+            $this->before[] = $count;
+            $count += $length;
+        }
     }
 
     /**
-     * @param array<int, int> $shared
-     * @param int $length
-     *
-     * @return array<int, int> How many shared letters stand before each letter and before the end.
+     * How many shared letters stand before the letter `$at` of a text: 0 is the left one, 1 the right one.
      */
-    private function counts(array $shared, int $length): array
+    private function count(int $at, int $text): int
     {
-        $counts = [];
-        $count = 0;
-        for ($at = 0; $at <= $length; $at++) {
-            $counts[] = $count;
-            $count += $shared[$at] ?? 0;
+        $from = 0;
+        $to = count($this->ranges);
+        while ($from < $to) {
+            $middle = intdiv($from + $to, 2);
+            if ($this->ranges[$middle][$text] < $at) {
+                $from = $middle + 1;
+            } else {
+                $to = $middle;
+            }
         }
+        if ($from === 0) {
+            return 0;
+        }
+        $range = $this->ranges[$from - 1];
 
-        return $counts;
+        return $this->before[$from - 1] + min($range[2], $at - $range[$text]);
     }
 
     /**
@@ -70,7 +81,7 @@ final class LiveSharedLetters
      */
     public function placesOfLeft(array $marks): array
     {
-        return $this->places($marks, $this->left);
+        return $this->places($marks, 0);
     }
 
     /**
@@ -80,20 +91,20 @@ final class LiveSharedLetters
      */
     public function placesOfRight(array $marks): array
     {
-        return $this->places($marks, $this->right);
+        return $this->places($marks, 1);
     }
 
     /**
      * @param array<\MarkupCarve\Carve\Writer\LiveMark> $marks
-     * @param array<int, int> $shared
+     * @param int $text
      *
      * @return array<int, array<\MarkupCarve\Carve\Writer\LiveMark>>
      */
-    private function places(array $marks, array $shared): array
+    private function places(array $marks, int $text): array
     {
         $places = [];
         foreach ($marks as $mark) {
-            $places[$shared[$mark->at] ?? 0][] = $mark;
+            $places[$this->count($mark->at, $text)][] = $mark;
         }
 
         return $places;
@@ -104,37 +115,40 @@ final class LiveSharedLetters
         return substr_compare($this->one, substr($this->other, 4 * $place, 4), 4 * $at, 4) === 0;
     }
 
-    private function share(int $at, int $place): void
-    {
-        $this->left[$at] = 1;
-        $this->right[$place] = 1;
-    }
-
     /**
      * Shares the letters that both texts of `$gap` start with, and gives what is left.
      */
     private function shareStart(LiveGap $gap): LiveGap
     {
-        $from = $gap->from;
-        $start = $gap->start;
-        while ($from < $gap->to && $start < $gap->end && $this->isShared($from, $start)) {
-            $this->share($from++, $start++);
+        $length = 0;
+        $most = min($gap->to - $gap->from, $gap->end - $gap->start);
+        while ($length < $most && $this->isShared($gap->from + $length, $gap->start + $length)) {
+            $length++;
+        }
+        if ($length > 0) {
+            $this->ranges[] = [$gap->from, $gap->start, $length];
         }
 
-        return $gap->behind($from, $start);
+        return $gap->behind($gap->from + $length, $gap->start + $length);
     }
 
     /**
-     * Shares single letters last: at the end of a gap, they often belong to a lost node.
+     * Shares the letters that both texts of `$gap` end with if there are `$least` of them, and gives what is left.
      */
-    private function shareEnds(LiveGap $gap): void
+    private function shareEnd(LiveGap $gap, int $least): LiveGap
     {
-        $rest = $this->shareStart($gap);
-        $to = $rest->to;
-        $end = $rest->end;
-        while ($rest->from < $to && $rest->start < $end && $this->isShared($to - 1, $end - 1)) {
-            $this->share(--$to, --$end);
+        $length = 0;
+        $most = min($gap->to - $gap->from, $gap->end - $gap->start);
+        while ($length < $most && $this->isShared($gap->to - $length - 1, $gap->end - $length - 1)) {
+            $length++;
         }
+        if ($length < $least) {
+            return $gap;
+        }
+        $rest = new LiveGap($gap->from, $gap->to - $length, $gap->start, $gap->end - $length);
+        $this->ranges[] = [$rest->to, $rest->end, $length];
+
+        return $rest;
     }
 
     /**

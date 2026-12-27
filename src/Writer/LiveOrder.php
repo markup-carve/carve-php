@@ -48,9 +48,9 @@ final class LiveOrder
         $this->letters .= mb_convert_encoding($letters, 'UTF-32BE', 'UTF-8');
     }
 
-    public function addSlot(): LiveSlot
+    public function addSlot(bool $isReported): LiveSlot
     {
-        return $this->slots[] = new LiveSlot();
+        return $this->slots[] = new LiveSlot($isReported);
     }
 
     public function enterSlot(LiveSlot $slot): void
@@ -140,23 +140,35 @@ final class LiveOrder
      */
     private function lostIn(self $source): array
     {
-        $left = $this->slots;
+        $isReported = static fn (LiveSlot $slot): bool => $slot->isReported;
+        $reported = array_filter($this->slots, $isReported);
+        if ($reported === []) {
+            return [];
+        }
+        // Of two slots with the same letters, the one without a report is the one in the source.
+        $left = [...array_diff_key($this->slots, $reported), ...$reported];
         $found = $source->slots;
         // Two slots can have the same letters, so those behind them are compared too.
-        foreach ($left === [] ? [] : [self::REST, 0] as $rest) {
+        foreach ([self::REST, 0] as $rest) {
             $texts = [];
             foreach ($found as $slot) {
                 $texts[$source->slotText($slot, $rest)][] = $slot;
             }
+            $passed = [];
             foreach ($left as $index => $slot) {
                 $text = $this->slotText($slot, $rest);
-                if (($texts[$text] ?? []) !== []) {
-                    array_shift($texts[$text]);
+                $at = $passed[$text] ?? 0;
+                if (isset($texts[$text][$at])) {
+                    $passed[$text] = $at + 1;
                     unset($left[$index]);
                 }
             }
-            $found = array_merge(...array_values($texts));
+            $found = [];
+            foreach ($texts as $text => $slots) {
+                array_push($found, ...array_slice($slots, $passed[$text] ?? 0));
+            }
         }
+        $left = array_filter($left, $isReported);
         usort($left, static fn (LiveSlot $a, LiveSlot $b): int => $a->start() <=> $b->start());
 
         return $left;
