@@ -56,7 +56,10 @@ final readonly class TabsRenderer implements NodeRenderer
             $controls[] = new Element('label', [new Attribute('for', $id), ...$language], [$text]);
             $panels[] = new Element(
                 'div',
-                $this->panel($tab, $host, 'tab-panel', self::unauthored($this->panelKeys($tab), 'group', 'aria-label', $label)),
+                [
+                    ...$this->panel($tab, $host, 'tab-panel'),
+                    ...array_values(self::generated($tab, 'group', 'aria-label', $label)),
+                ],
                 [$host->blocks((new ContentKinds($this->slot($tab, 'body')))->blocks())],
             );
         }
@@ -159,26 +162,35 @@ final readonly class TabsRenderer implements NodeRenderer
      */
     private function panelKeys(BlockExtension $tab): ?Attributes
     {
-        $pairs = array_filter($tab->attrs->keyValues ?? [], static fn (array $pair): bool => $pair[0] !== 'selected');
-
-        return AuthorAttrs::withPairs($tab->attrs, $pairs);
+        return AuthorAttrs::without($tab->attrs, ['selected']);
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node\BlockExtension $tab
-     * @param \MarkupCarve\Carve\Extension\RenderHost $host
-     * @param string $class
-     * @param array<array{string, string}> $generated
+     * The generated role and name of a panel, which no filter for authored values reads.
      *
+     * @return array<string, \MarkupCarve\Carve\Extension\Output\Attribute>
+     */
+    private static function generated(BlockExtension $tab, string $role, string $key, string $name): array
+    {
+        $attributes = [];
+        foreach (self::unauthored($tab->attrs, $role, $key, $name) as [$attribute, $value]) {
+            $attributes[$attribute] = new Attribute($attribute, $value);
+        }
+
+        return $attributes;
+    }
+
+    /**
      * @return array<\MarkupCarve\Carve\Extension\Output\Attribute>
      */
-    private function panel(BlockExtension $tab, RenderHost $host, string $class, array $generated = []): array
+    private function panel(BlockExtension $tab, RenderHost $host, string $class): array
     {
-        return $host->attributes($tab->withAttrs(NodeAttributes::with($this->panelKeys($tab), [$class], $generated, true)));
+        return $host->attributes($tab->withAttrs(NodeAttributes::with($this->panelKeys($tab), [$class], drop: true)));
     }
 
     /**
-     * The ARIA panel: the generated attributes keep their order, and an authored id takes the place of the generated one.
+     * The ARIA panel: the generated attributes keep their order, and an authored id that `aria-controls` can name takes
+     * the place of the generated one.
      *
      * @return array{string, array<\MarkupCarve\Carve\Extension\Output\Attribute>}
      */
@@ -189,7 +201,8 @@ final readonly class TabsRenderer implements NodeRenderer
         $rest = [];
         foreach ($this->panel($tab, $host, 'tab-panel') as $attribute) {
             if ($attribute->name === 'id') {
-                $id = (string)$attribute->value;
+                $own = (string)$attribute->value;
+                $id = $own !== '' && strcspn($own, "\t\n\f\r ") === strlen($own) ? $own : $id;
             } elseif ($attribute->name === 'class') {
                 $class[] = $attribute;
             } else {
@@ -197,15 +210,14 @@ final readonly class TabsRenderer implements NodeRenderer
                 $hidden = $hidden && strtolower($attribute->name) !== 'hidden';
             }
         }
-        $generated = ['role' => [], 'aria-labelledby' => []];
-        foreach (self::unauthored($tab->attrs, 'tabpanel', 'aria-labelledby', $button) as [$name, $value]) {
-            $generated[$name][] = new Attribute($name, $value);
-        }
+        $generated = self::generated($tab, 'tabpanel', 'aria-labelledby', $button);
+        $role = array_intersect_key($generated, ['role' => true]);
+        $name = array_diff_key($generated, $role);
         if ($hidden) {
             $rest[] = new Attribute('hidden', true);
         }
 
-        return [$id, [...$class, ...$generated['role'], new Attribute('id', $id), ...$generated['aria-labelledby'], ...$rest]];
+        return [$id, [...$class, ...array_values($role), new Attribute('id', $id), ...array_values($name), ...$rest]];
     }
 
     /**
