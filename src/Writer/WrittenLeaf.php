@@ -23,6 +23,11 @@ final class WrittenLeaf
     public array $spans = [];
 
     /**
+     * @var array<string, string> What tells each node apart that is no text, by path. Those in other nodes stand here too.
+     */
+    public array $nodes = [];
+
+    /**
      * @var array<string> The spelling of each text that the write reports. It keeps the escapes of the reported openers.
      */
     public array $lost = [];
