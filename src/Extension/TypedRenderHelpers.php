@@ -30,6 +30,8 @@ final class TypedRenderHelpers implements HostServices
      * @param \Closure(array<\MarkupCarve\Carve\Node>): string $plainText
      * @param \Closure(\MarkupCarve\Carve\Node, bool, bool, string|null): array<array{0: string, 1: string|null}> $attributes
      * @param \Closure(string, array<string>|null): string $nextId
+     * @param \Closure(array<\MarkupCarve\Carve\Node>): string $writtenText
+     * @param \Closure(string, \MarkupCarve\Carve\Node, string): void $report
      * @param \MarkupCarve\Carve\Json\TypedNodeMap $map
      */
     public function __construct(
@@ -38,6 +40,8 @@ final class TypedRenderHelpers implements HostServices
         private readonly Closure $plainText,
         private readonly Closure $attributes,
         private readonly Closure $nextId,
+        private readonly Closure $writtenText,
+        private readonly Closure $report,
         private readonly TypedNodeMap $map,
     ) {
     }
@@ -130,6 +134,24 @@ final class TypedRenderHelpers implements HostServices
     public function plainText(array $nodes): string
     {
         return ($this->plainText)($this->engine($nodes));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    public function writtenText(array $nodes): string
+    {
+        return ($this->writtenText)($this->engine($nodes));
+    }
+
+    public function holdsSnippet(TypedNode $node): bool
+    {
+        return isset($this->map->engineNode($node)->layout['snippetCarrier']);
+    }
+
+    public function reportCoreOutput(string $name, TypedNode $at, string $message): void
+    {
+        ($this->report)($name, $this->map->engineNode($at), $message);
     }
 
     /**

@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Extension\BoundRenderer;
 use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Extension\Output\OutputWriter;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\TrustedRawRenderer;
 use MarkupCarve\Carve\Extension\TypedRenderHelpers;
-use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
@@ -244,11 +244,6 @@ trait ContainerHtml
         return $this->container($open, '</' . $tag . '>', $blocks, $depth);
     }
 
-    private static function includePathOf(Node $node): string
-    {
-        return Expander::shownPath($node);
-    }
-
     /**
      * C2-H-133, C2-H-171: the directive as text.
      *
@@ -295,7 +290,7 @@ trait ContainerHtml
             $depth,
             $captioned,
         );
-        $output = $renderer->render($map->typed($node), $host);
+        $output = (new BoundRenderer($renderer, $services))->render($map->typed($node), $host);
         $svgImage = str_starts_with(PlainText::str($node->f['name'] ?? ''), 'carve.imgFence.');
         $pad = $block ? $this->state->pad($depth) : '';
 
@@ -312,8 +307,24 @@ trait ContainerHtml
             fn (array $nodes): string => PlainText::of($nodes, quotes: $this->o->textQuotes()),
             $this->hostAttributes(...),
             $this->hostNextId(...),
+            $this->hostWrittenText(...),
+            $this->hostReport(...),
             $map,
         );
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     */
+    private function hostWrittenText(array $nodes): string
+    {
+        return PlainText::written($nodes, $this->o->smartTypography, $this->o->textQuotes());
+    }
+
+    private function hostReport(string $name, Node $at, string $message): void
+    {
+        $this->log->loss('extension-fallback-rendered', 'warning', ['name' => $name], $at->file, node: $at);
+        $this->log->lastMessage($message);
     }
 
     /**

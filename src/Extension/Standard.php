@@ -107,7 +107,11 @@ final class Standard
         $method = self::DEFINITION_METHODS[$name] ?? null;
 
         /** @var array<\MarkupCarve\Carve\Extension\ExtensionDefinition>|null $definitions */
-        $definitions = $method !== null ? self::{$method}($name) : (str_starts_with($name, self::FENCED) ? self::fenced($name) : null);
+        $definitions = match (true) {
+            $method !== null => self::{$method}($name),
+            $name === TableChart::NAME, str_starts_with($name, self::FENCED) => self::bundled($name),
+            default => null,
+        };
         if ($definitions !== null) {
             self::$built['definitions'][$name] = $definitions;
         }
@@ -360,13 +364,13 @@ final class Standard
     }
 
     /**
-     * C2-X-071: one catalog row per diagram fence language.
+     * The one row of a bundle, as each diagram fence language is one (C2-X-071).
      *
      * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition>|null
      */
-    private static function fenced(string $name): ?array
+    private static function bundled(string $name): ?array
     {
-        foreach (self::rendererBundle(self::FENCED, '')?->definitions() ?? [] as $definition) {
+        foreach (self::rendererBundle($name, '')?->definitions() ?? [] as $definition) {
             if ($definition->name === $name) {
                 return [$definition->withoutRenderers()];
             }
@@ -427,6 +431,10 @@ final class Standard
         $method = self::RENDERER_BUNDLES[$name] ?? null;
         if ($method !== null) {
             return self::$built['bundles'][$method . "\0" . $standardMode] ??= self::{$method}($standardMode);
+        }
+
+        if ($name === TableChart::NAME) {
+            return self::$built['bundles'][$name] ??= TableChart::bundle();
         }
 
         return str_starts_with($name, self::FENCED) ? self::$built['bundles'][self::FENCED] ??= FencedRender::presets() : null;

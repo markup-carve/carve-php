@@ -73,6 +73,7 @@ enum Name: string
         'smart_quotes' => [SmartQuotes::class, 'bundle'],
         'spoiler' => [Spoiler::class, 'bundle'],
         'tab_normalize' => [Transforms::class, 'tabNormalize'],
+        'table_chart' => [TableChart::class, 'bundle'],
         'table_of_contents' => [Navigation::class, 'tableOfContents'],
         'toc_placement' => [Navigation::class, 'tocPlacement'],
         'vega_lite' => [FencedRender::class, 'vegaLite'],
@@ -109,6 +110,7 @@ enum Name: string
     case SmartQuotes = 'smart_quotes';
     case Spoiler = 'spoiler';
     case TabNormalize = 'tab_normalize';
+    case TableChart = 'table_chart';
     case TableOfContents = 'table_of_contents';
     case Tabs = 'tabs';
     case TocPlacement = 'toc_placement';

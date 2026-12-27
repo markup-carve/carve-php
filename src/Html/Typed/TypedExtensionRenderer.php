@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Extension\BoundRenderer;
 use MarkupCarve\Carve\Extension\HostServices;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Content;
@@ -180,7 +181,7 @@ final class TypedExtensionRenderer implements HostServices
         }
         try {
             // C2-X-034, C2-X-084: the host checks the whole output before it writes any of it.
-            $output = $renderer->render($node, $this->host($depth, $captioned));
+            $output = (new BoundRenderer($renderer, $this))->render($node, $this->host($depth, $captioned));
 
             return ($this->writer ??= new OutputWriter($this->r->o, $this->log, $this->content(...)))
                 ->write(
@@ -217,6 +218,29 @@ final class TypedExtensionRenderer implements HostServices
             $depth,
             $captioned,
         );
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    public function writtenText(array $nodes): string
+    {
+        return $this->inline->plain->of($nodes);
+    }
+
+    public function holdsSnippet(TypedNode $node): bool
+    {
+        return ($this->inline->copyCarriers?->of($node) ?? '') !== '';
+    }
+
+    public function reportCoreOutput(string $name, TypedNode $at, string $message): void
+    {
+        if ($this->log->tracking) {
+            $pos = get_object_vars($at)['pos'] ?? null;
+            $file = $pos instanceof Position ? $pos->file : null;
+            $this->log->loss('extension-fallback-rendered', 'warning', ['name' => $name], $file, at: $at);
+            $this->log->lastMessage($message);
+        }
     }
 
     public function nextId(string $prefix, ?array $writtenSuffixes): string
