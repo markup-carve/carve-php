@@ -245,9 +245,14 @@ trait PassesStageBLosses
             }
         }
 
+        // The report of a table stands for its comments in front of the rows until `SplitTables` names them.
+        $readForms = new ReadForms();
         $kept = [];
         foreach ($losses as $loss) {
-            if ($loss[1] !== null || !isset($wrappers[spl_object_id($loss[0])])) {
+            if (
+                $loss[1] !== null || !isset($wrappers[spl_object_id($loss[0])])
+                || $readForms->isSplitTable($this->w, $loss[0])
+            ) {
                 $kept[] = $loss;
             }
         }

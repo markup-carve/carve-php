@@ -29,6 +29,13 @@ final class ReadForms
 {
     use LeavesOutEmptyMarkers;
 
+    /**
+     * The blocks that the source does not hold when they have no content.
+     *
+     * @var array<string, true>
+     */
+    private const LEAVES = ['paragraph' => true, 'heading' => true, 'definition_term' => true];
+
     private readonly EntryShape $shape;
 
     public function __construct()
@@ -159,9 +166,14 @@ final class ReadForms
     public function read(WriterState $w, array $blocks): array
     {
         $read = [];
+        $unread = array_fill_keys(array_map(spl_object_id(...), $this->unread($w, $blocks)), true);
         foreach ($blocks as $node) {
-            $marker = $node->kind === NodeType::Heading || $node->kind === NodeType::DefinitionTerm;
-            if ($marker && $w->isLost($node) && $this->shape->contentLength($node->children()) === 0) {
+            if ($this->isEmptyLeaf($node) && ($w->isLost($node) || isset($unread[spl_object_id($node)]))) {
+                continue;
+            }
+            if ($node->kind === NodeType::Table) {
+                array_push($read, ...($this->kept($w, $node)->blocks ?? [$node]));
+
                 continue;
             }
             $form = $node->kind === NodeType::DefinitionList ? $this->kept($w, $node)->blocks : null;
@@ -173,13 +185,47 @@ final class ReadForms
     }
 
     /**
+     * The tables of `$blocks` that read back in parts and the empty paragraphs beside a table: losses that `read()` hides from
+     * the comparison.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $blocks
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    public function unread(WriterState $w, array $blocks): array
+    {
+        if (array_filter($blocks, static fn (Node $node): bool => $node->kind === NodeType::Table) === []) {
+            return [];
+        }
+        $isUnread = fn (Node $node): bool => $this->isSplitTable($w, $node)
+            || ($node->kind === NodeType::Paragraph && $this->isEmptyLeaf($node) && !$w->isLost($node));
+
+        return array_values(array_filter($blocks, $isUnread));
+    }
+
+    private function isEmptyLeaf(Node $node): bool
+    {
+        return isset(self::LEAVES[$node->type]) && $this->shape->contentLength($node->children()) === 0;
+    }
+
+    /**
+     * Whether `$node` is a table whose source holds a comment in front of it that the tree has in it.
+     */
+    public function isSplitTable(WriterState $w, Node $node): bool
+    {
+        return $node->kind === NodeType::Table && $this->kept($w, $node)->blocks !== null;
+    }
+
+    /**
      * Kept for all rounds of a writer: a repair settles only where it meets the same nodes again.
      */
-    private function kept(WriterState $w, Node $list): ReadForm
+    private function kept(WriterState $w, Node $block): ReadForm
     {
-        $form = $w->shared->readForms[$list] ?? null;
+        $form = $w->shared->readForms[$block] ?? null;
         if ($form === null) {
-            $w->shared->readForms[$list] = $form = $this->of($list);
+            $form = $block->kind === NodeType::Table ? (new SplitTable())->of($block) ?? new ReadForm(null, [], []) : $this->of($block);
+            $w->shared->readForms[$block] = $form;
             $w->shared->readStandIns += $form->standIns;
         }
 
