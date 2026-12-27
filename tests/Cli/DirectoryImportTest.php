@@ -91,6 +91,7 @@ final class DirectoryImportTest extends TestCase
             $out,
         );
         $report = json_decode((string)file_get_contents($this->root . '/dst/migration-report.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('gfm', $report['sourceFormat']);
         self::assertSame(['a.md'], $report['review']);
         self::assertSame('rewritten', $report['files'][0]['links'][0]['status']);
         self::assertSame('unresolved', $report['files'][0]['links'][1]['status']);
