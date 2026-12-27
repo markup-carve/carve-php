@@ -28,6 +28,14 @@ final class DocumentResourcesLossTest extends TestCase
         ], $this->losses('"attrs":{"id":"book"},"lang":"de","resources":' . $resources));
     }
 
+    public function testAnEmptyManifestOfAnEmptyDocumentIsReported(): void
+    {
+        $result = Carve::writeWithDiagnostics(Carve::decodeTree('{"type":"document","astVersion":"3.0","children":[],"resources":[]}'));
+
+        self::assertSame("\n", $result->source);
+        self::assertSame(['/resources'], array_column($result->diagnostics, 'path'));
+    }
+
     /**
      * @return list<string>
      */

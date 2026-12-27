@@ -52,7 +52,7 @@ trait WriteAuthoredReferences
         }
         // A minimal empty document has no nodes or root fields to audit, and needs only C2-W-022's final line feed.
         if (
-            $layout === null && $options === [] && $tree->children === []
+            $layout === null && $options === [] && $tree->children === [] && $tree->resources === null
             && $tree == new Document([], AstVersion::CURRENT)
         ) {
             return new WriteResult("\n", []);
