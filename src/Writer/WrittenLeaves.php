@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\LiteralInline;
@@ -72,12 +73,12 @@ final readonly class WrittenLeaves
         while ($pending !== []) {
             [$path, $node] = array_pop($pending);
             if ($node instanceof LinkReferenceDefinition) {
-                $found[$path] = implode(' ', [$node->type()->value, mb_strtolower($node->key), $node->href]);
+                $found[$path] = implode(' ', [$node->type()->value, $this->read->foldedKey($node), $node->href]);
             } elseif ($node instanceof Footnote) {
-                $found[$path] = $node->type()->value . ' ' . mb_strtolower($node->key);
+                $found[$path] = $node->type()->value . ' ' . $this->read->foldedKey($node);
             }
             foreach ($this->read->childList($node) as $at => $child) {
-                if ($child instanceof BlockContent) {
+                if ($child instanceof BlockContent && !$child instanceof BlockExtension && !$child instanceof IncludeNode) {
                     $pending[] = [$path . '/children/' . $at, $child];
                 }
             }
@@ -106,6 +107,10 @@ final readonly class WrittenLeaves
      */
     private function addBlock(Node $node, string $path, array &$leaves): void
     {
+        if ($node instanceof IncludeNode) {
+            // It is written as its path.
+            return;
+        }
         if ($node instanceof BlockExtension) {
             // Its source stands for what it holds.
             $inner = [];
@@ -219,8 +224,8 @@ final readonly class WrittenLeaves
         }
         $letters = $this->addFields($node, $path, $leaf, $keyed || $this->isKeyed($node));
         // The definition gives the target of a reference, so its key names it.
-        $key = $this->read->string($node, 'key');
-        $names = $key !== null ? ['', mb_strtolower($key)]
+        $key = $this->read->foldedKey($node);
+        $names = $key !== null ? ['', $key]
             : array_map(fn (string $field): string => (string)$this->read->string($node, $field), self::NAMING_FIELDS);
         $leaf->nodes[$path] = implode(' ', [$node->type()->value, ...$names]) . WrittenLeaf::CONTENT . substr($letters, 0, self::LETTERS);
 

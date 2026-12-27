@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
@@ -46,9 +47,14 @@ final class SettledTree
     private array $carried = [];
 
     /**
-     * @var array<string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>> The losses of each node by its path.
+     * @var array<string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>> The reported losses of each node by its path.
      */
     private array $losses = [];
+
+    /**
+     * @var array<string, true> The path of each lost node.
+     */
+    private array $lost = [];
 
     /**
      * @var array<string, true> The path of each node above a loss.
@@ -72,21 +78,26 @@ final class SettledTree
     }
 
     /**
-     * The tree without the nodes that `$diagnostics` name, null where no other form stands for one of them.
+     * The tree without the nodes that `$diagnostics` name and those at `$silent`, null where no other form stands for one.
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     * @param array<string> $silent The paths of the nodes that are lost without a report.
      */
-    public function without(array $diagnostics): ?Document
+    public function without(array $diagnostics, array $silent): ?Document
     {
+        $this->lost = array_fill_keys($silent, true);
         foreach ($diagnostics as $entry) {
             $path = $this->hostPath((string)$entry->path);
             $this->losses[$path][] = $entry;
+            $this->lost[$path] = true;
+        }
+        foreach (array_keys($this->lost) as $path) {
             for ($at = $path; $at !== '' && !isset($this->above[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
                 $this->above[$at] = true;
             }
         }
         foreach ($this->tree->children as $child) {
-            if ($child instanceof LinkReferenceDefinition || $child instanceof Footnote) {
+            if ($child instanceof Node && $this->isDefinition($child)) {
                 $this->definitions[$this->nameOf($child)] ??= $child instanceof Footnote
                     ? $child->withChildren([new Paragraph([new Text('x')])]) : $child;
             }
@@ -98,7 +109,7 @@ final class SettledTree
             return null;
         }
 
-        return $this->carried === [] || !$settled instanceof Document ? null : $settled;
+        return $this->supplied === [] || !$settled instanceof Document ? null : $settled;
     }
 
     /**
@@ -179,6 +190,8 @@ final class SettledTree
                 if ($changed !== $value) {
                     $changes[$field] = $changed;
                 }
+            } elseif ($value instanceof Node && isset($this->above["$path/$field"])) {
+                $changes[$field] = $this->node($value, "$path/$field", "$at/$field");
             }
         }
 
@@ -201,12 +214,13 @@ final class SettledTree
         for ($index = 0; $index < $count; $index += $length) {
             $length = $this->runLength($nodes, $index);
             $run = array_slice($nodes, $index, $length);
-            $losses = $this->lossesOf($path, $index, $length);
+            $paths = array_map(static fn (int $next): string => $path . '/' . ($index + $next), array_keys($run));
+            $isLost = array_intersect_key(array_flip($paths), $this->lost) !== [];
             // The rounds of a block that stands in no other one end alone.
-            $isAlone = $losses === [] || $path === '/children' || !$this->isWritable($run[0]);
+            $isAlone = !$isLost || $path === '/children' || !$this->isWritable($run[0]);
             $settled = $isAlone ? null : $this->settled($run, $index === 0 || $index + $length === $count);
             foreach ($run as $next => $node) {
-                $from = $path . '/' . ($index + $next);
+                $from = $paths[$next];
                 $to = $at . '/' . count($out);
                 $moved[$from] = $settled === null ? $to : null;
                 if ($settled === null) {
@@ -216,7 +230,9 @@ final class SettledTree
                 }
             }
             if ($settled !== null) {
-                array_push($this->carried, ...$losses);
+                foreach ($run as $next => $node) {
+                    array_push($this->carried, ...$this->lossesIn($node, $paths[$next]));
+                }
                 array_push($out, ...$settled);
                 array_push($supplied, ...array_fill(0, count($settled), $path . '/' . $index));
             }
@@ -230,16 +246,32 @@ final class SettledTree
     }
 
     /**
-     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic> The losses of the `$length` nodes from `$index` on.
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic> The reported losses of `$node` and what it holds.
      */
-    private function lossesOf(string $path, int $index, int $length): array
+    private function lossesIn(Node $node, string $path): array
     {
         $losses = [];
-        for ($at = $index; $at < $index + $length; $at++) {
-            array_push($losses, ...$this->losses[$path . '/' . $at] ?? []);
+        $pending = isset($this->above[$path]) ? [[$path, $node]] : [];
+        while ($pending !== []) {
+            [$at, $host] = array_pop($pending);
+            array_push($losses, ...$this->losses[$at] ?? []);
+            foreach ($this->read->walkedValues($host) as $field => $value) {
+                $nodes = is_array($value) ? $value : ['' => $value];
+                foreach ($nodes as $index => $child) {
+                    $to = $at . '/' . $field . ($index === '' ? '' : '/' . $index);
+                    if ($child instanceof Node && isset($this->above[$to])) {
+                        $pending[] = [$to, $child];
+                    }
+                }
+            }
         }
 
         return $losses;
+    }
+
+    private function isDefinition(Node $node): bool
+    {
+        return $node instanceof LinkReferenceDefinition || $node instanceof Footnote || $node instanceof AbbreviationDef;
     }
 
     /**
@@ -253,18 +285,24 @@ final class SettledTree
     }
 
     /**
-     * How many nodes from `$index` on are written together: the writer joins the code or math spans side by side.
+     * How many nodes from `$index` on are taken together: the writer joins the code or math spans side by side, and breaks
+     * at an edge are lost as one.
      *
      * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $index
      */
     private function runLength(array $nodes, int $index): int
     {
+        $first = $nodes[$index];
+        $isLike = match (true) {
+            $first instanceof Code, $first instanceof Math => static fn (Node $node): bool => $node instanceof $first,
+            $first instanceof SoftBreak, $first instanceof HardBreak =>
+                static fn (Node $node): bool => $node instanceof SoftBreak || $node instanceof HardBreak,
+            default => static fn (Node $node): bool => false,
+        };
         $length = 1;
-        if ($nodes[$index] instanceof Code || $nodes[$index] instanceof Math) {
-            while (($nodes[$index + $length] ?? null) instanceof $nodes[$index]) {
-                $length++;
-            }
+        while (isset($nodes[$index + $length]) && $isLike($nodes[$index + $length])) {
+            $length++;
         }
 
         return $length;
@@ -319,7 +357,7 @@ final class SettledTree
 
         return array_values(array_filter(
             $this->read->childList($written->source()),
-            static fn (Node $node): bool => !$node instanceof LinkReferenceDefinition && !$node instanceof Footnote,
+            fn (Node $node): bool => !$this->isDefinition($node),
         ));
     }
 
@@ -350,6 +388,6 @@ final class SettledTree
      */
     private function nameOf(Node $node): string
     {
-        return $this->read->string($node, 'namespace') . ' ' . mb_strtolower((string)$this->read->string($node, 'key'));
+        return $this->read->string($node, 'namespace') . ' ' . $this->read->foldedKey($node);
     }
 }

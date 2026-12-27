@@ -154,7 +154,6 @@ final class SilentLinkLosses8945Test extends TestCase
         yield 'break at the end of a quoted paragraph' => [
             [
                 [
-
                     'type' => 'block_quote',
                     'children' => [
                         self::paragraph(self::text('[z][a]'), $legit, ['type' => 'soft_break']),
@@ -169,6 +168,97 @@ final class SilentLinkLosses8945Test extends TestCase
             [self::paragraph(['type' => 'strong', 'children' => [...$spans, self::text('[z][a]'), $legit]])],
             "*`ab`\\[z]\\[a][OK](legit)*\n",
             ['structure-unspellable /children/0/children/0/children/1'],
+        ];
+
+        $codes = [self::code('a'), self::code('b')];
+        $bad = ['type' => 'autolink', 'href' => 'no url'];
+        $tooltip = ['tooltip' => "a\n\nb"];
+
+        yield 'link around a code span with a blank line' => [
+            [self::paragraph(...$codes, ...[$nested, self::link('legit', self::code('a'), self::code("b\n\nc"))])],
+            "`ab`!\\[!\\[!\\[z](u)](u)](u)[`ab  c`](legit)\n",
+            [...$second, 'structure-unspellable /children/0/children/3/children/1'],
+        ];
+
+        yield 'losses in a lost link' => [
+            [
+                self::paragraph(
+                    ...$codes,
+                    ...[
+                        $nested,
+                        $legit,
+                        self::link('u v', ['type' => 'strong', 'children' => []], self::link('in', self::text('y')) + $tooltip),
+                    ],
+                ),
+            ],
+            "`ab`!\\[!\\[!\\[z](u)](u)](u)[OK](legit)\\[[y](in \"a  b\")](u v)\n",
+            [
+                ...$second,
+                'structure-unspellable /children/0/children/4',
+                'structure-unspellable /children/0/children/4/children/0',
+                'field-unspellable /children/0/children/4/children/1/tooltip',
+            ],
+        ];
+
+        yield 'lost autolink in a strong text and in a link that stay' => [
+            [
+                self::paragraph(...$codes, ...[['type' => 'strong', 'children' => [self::text('x'), $bad]]]),
+                self::paragraph(self::link('legit', self::text('x'), $bad)),
+            ],
+            "`ab`*x\\<no url>*\n\n[x\\<no url>](legit)\n",
+            [
+                ...$second,
+                'structure-unspellable /children/0/children/2/children/1',
+                'structure-unspellable /children/1/children/0/children/1',
+            ],
+        ];
+
+        yield 'image with a changed tooltip that stays' => [
+            [self::paragraph(self::image('in', 'x') + $tooltip, ...$codes, ...[$nested, $legit])],
+            "![x](in \"a  b\")`ab`!\\[!\\[!\\[z](u)](u)](u)[OK](legit)\n",
+            ['field-unspellable /children/0/children/0/tooltip', 'structure-unspellable /children/0/children/2'],
+        ];
+
+        yield 'first of two equal links in front of two breaks' => [
+            [
+                self::paragraph(
+                    self::text('[z][a]'),
+                    $legit,
+                    self::text(' and '),
+                    $legit,
+                    ['type' => 'soft_break'],
+                    ['type' => 'soft_break'],
+                ),
+            ],
+            "\\[z]\\[a][OK](legit) and [OK](legit)\n",
+            ['structure-unspellable /children/0/children/4', 'structure-unspellable /children/0/children/5'],
+        ];
+
+        yield 'link of an include, which is written as its path' => [
+            [
+                self::paragraph(...$codes),
+                ['type' => 'include', 'path' => 'a.crv', 'file' => 'a.crv', 'children' => [self::paragraph($legit)]],
+            ],
+            "`ab`\n\n{{ a.crv }}\n",
+            $second,
+        ];
+
+        yield 'key with two spaces' => [
+            [self::paragraph(...$codes, ...[$reference('foo  bar', 'u', 'x')]), $define('foo  bar', 'u')],
+            "`ab`[x][foo  bar]\n\n[foo  bar]: u\n",
+            [...$second, 'field-unspellable /children/1/key'],
+        ];
+
+        yield 'link in a caption' => [
+            [
+                [
+                    'type' => 'block_quote',
+                    'children' => [self::paragraph(self::text('q'))],
+                    'caption' => ['type' => 'caption', 'children' => [self::paragraph(self::text('[z][a]'), $legit, ...$codes)]],
+                ],
+            ],
+            "> q\n^ \\[z]\\[a][OK](legit)`ab`\n",
+            ['structure-unspellable /children/0/caption/children/0/children/3'],
         ];
     }
 

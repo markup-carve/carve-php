@@ -37,13 +37,15 @@ final readonly class KeptNodes
             return $written->result;
         }
         $settled = new SettledTree($tree, $write);
-        $copy = $settled->without([...$written->result->diagnostics, ...$this->reports($tree, $lost)]);
+        $copy = $settled->without($written->result->diagnostics, $lost);
         if ($copy !== null) {
             $second = $write($copy, new MovedLayout($settled->settledPath(...)));
             $second = $second->reporting($settled->restored($second->result));
             $left = $this->lost($tree, $second);
-            $losesMore = count($second->result->diagnostics) + count($left) > count($written->result->diagnostics) + count($lost);
-            if (count($left) < count($lost) && !$losesMore && !$this->isLessSafe($tree, $second->result, $written->result)) {
+            $before = count($written->result->diagnostics) + count($lost);
+            $after = count($second->result->diagnostics) + count($left);
+            $isBetter = count($left) <= count($lost) && $after <= $before && [count($left), $after] !== [count($lost), $before];
+            if ($isBetter && !$this->isLessSafe($tree, $second->result, $written->result)) {
                 [$written, $lost] = [$second, $left];
             }
         }
@@ -73,7 +75,8 @@ final readonly class KeptNodes
         $silent = new SilentLosses($written->result->diagnostics);
         $definitions = $this->leaves->definitions($tree);
         $lost = $definitions === [] ? [] : $silent->definitions($definitions, $this->leaves->definitions($source));
-        foreach ((new LeafPairs($this->leaves->in($tree), $this->leaves->in($source), $source))->all() as [$held, $back]) {
+        $pairs = new LeafPairs($this->leaves->in($tree), $this->leaves->in($source), $source);
+        foreach ($pairs->all() as [$held, $back]) {
             // The writer joins spans side by side, and the report names those behind the first one.
             $isSpan = static fn (string $path): bool => isset($held->spanPaths[$path]);
             array_push($lost, ...array_filter($silent->in($held, $back), static fn (string $path): bool => !$isSpan($path)));
@@ -82,7 +85,7 @@ final readonly class KeptNodes
         if ($lost === []) {
             return [];
         }
-        $cover = new LossCover($tree, $written->result->diagnostics);
+        $cover = new LossCover($tree, $written->result->diagnostics, $pairs->isJoined());
 
         return array_values(array_filter($lost, static fn (string $path): bool => !$cover->has($path)));
     }

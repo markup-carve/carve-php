@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Xref;
 
@@ -48,7 +49,7 @@ final class LossCover
     private array $named = [];
 
     /**
-     * @var array<string, true> The nodes around a reported one over a blank line. It ends the paragraph for all of them.
+     * @var array<string, true> The nodes around a reported one whose blank line ends the paragraph for all of them.
      */
     private array $split = [];
 
@@ -57,8 +58,9 @@ final class LossCover
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     * @param bool $isSplit Whether a paragraph of the tree reads back as several.
      */
-    public function __construct(private readonly Document $tree, array $diagnostics)
+    public function __construct(private readonly Document $tree, array $diagnostics, private readonly bool $isSplit)
     {
         $this->read = new NodeRead();
         foreach ($diagnostics as $entry) {
@@ -80,7 +82,7 @@ final class LossCover
             return true;
         }
 
-        return $this->isBelow($path, $this->hasTarget($node) && !$this->holdsBlankLine($node) ? $this->whole : $this->reported);
+        return $this->isBelow($path, $this->hasTarget($node) && !$this->splits($node) ? $this->whole : $this->reported);
     }
 
     private function add(string $path): void
@@ -98,7 +100,7 @@ final class LossCover
             }
         } elseif ($node instanceof InlineExtension || $node instanceof BlockExtension) {
             $this->whole[$path] = true;
-        } elseif ($this->holdsBlankLine($node)) {
+        } elseif ($this->splits($node)) {
             for ($at = $path; $at !== '' && !isset($this->split[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
                 $this->split[$at] = true;
             }
@@ -111,15 +113,14 @@ final class LossCover
             || $node instanceof FootnoteRef || $node instanceof LinkReferenceDefinition || $node instanceof Footnote;
     }
 
-    private function holdsBlankLine(Node $node): bool
+    /**
+     * Whether a blank line in `$node` ends the paragraph. The writer folds that of a code span.
+     */
+    private function splits(Node $node): bool
     {
-        foreach ($this->read->fields($node) as $value) {
-            if (is_string($value) && preg_match('/\n[ \t]*\n/', $value) === 1) {
-                return true;
-            }
-        }
+        $text = $node instanceof Image ? $node->alt : ($node instanceof RawInline ? $node->value : '');
 
-        return false;
+        return $this->isSplit && preg_match('/\n[ \t]*\n/', (string)$text) === 1;
     }
 
     /**

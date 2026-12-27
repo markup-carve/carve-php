@@ -41,8 +41,9 @@ final class SilentLosses
     }
 
     /**
-     * The nodes of the leaf `$held` that have no report and do not stand in the leaf `$back`. One that can read back with
-     * other content takes any node of its name that no other one takes, and one with a reported name any of its type.
+     * The nodes of the leaf `$held` that have no report and do not stand in the leaf `$back`. One with a loss below it can
+     * read back with other content, so it takes any node of its name that no other one takes, and one with a reported name
+     * any of its type.
      *
      * @return array<string> Their paths.
      */
@@ -51,12 +52,31 @@ final class SilentLosses
         $nodes = array_diff_key($held->nodes, $this->reported);
         $same = static fn (string $node): string => $node;
         [$left, $missing] = $this->matched($nodes, $back->nodes, $same);
-        $changed = array_intersect_key($missing, $this->changed);
+        $changed = array_intersect_key($missing, $this->changed + $this->above($missing));
         [$left, $renamed] = $this->matched($changed, $left, $this->nameOf(...));
         $named = array_filter($renamed, $this->hasReportedName(...), ARRAY_FILTER_USE_KEY);
         $gone = $this->matched($named, $left, $this->typeOf(...))[1];
 
         return array_keys(array_diff_key($missing, $changed) + array_diff_key($renamed, $named) + $gone);
+    }
+
+    /**
+     * @param array<string, string> $nodes
+     *
+     * @return array<string, true> Each path above one of `$nodes`.
+     */
+    private function above(array $nodes): array
+    {
+        $above = [];
+        foreach (array_keys($nodes) as $path) {
+            $at = substr($path, 0, (int)strrpos($path, '/'));
+            while ($at !== '' && !isset($above[$at])) {
+                $above[$at] = true;
+                $at = substr($at, 0, (int)strrpos($at, '/'));
+            }
+        }
+
+        return $above;
     }
 
     /**

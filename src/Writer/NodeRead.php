@@ -137,6 +137,16 @@ final class NodeRead
     }
 
     /**
+     * The key of a definition or a reference as the reader compares it, null where the node carries none.
+     */
+    public function foldedKey(Node $node): ?string
+    {
+        $key = $this->string($node, 'key');
+
+        return $key === null ? null : mb_strtolower(trim((string)preg_replace('/\s+/', ' ', $key)));
+    }
+
+    /**
      * The source position of a readonly node, null where it carries none.
      */
     public function pos(Node $node): ?Position
