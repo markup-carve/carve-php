@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node\Document;
+
 /**
  * What the source of a write reads as beside the tree: the code spans that the tree does not hold, and the nodes that are lost.
  *
@@ -14,6 +16,7 @@ final readonly class StrayReading
     private bool $hasCounts;
 
     /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document $source What the source reads as.
      * @param int $strays
      * @param array<string, int|null> $strayed The leaves with a stray span by path, with their count where the leaves read are
      *     those of the tree.
@@ -21,8 +24,13 @@ final readonly class StrayReading
      *     path where the leaves read are not those of the tree.
      * @param array<string, int> $reported How many losses each leaf reports, those of a value aside. The empty path holds all.
      */
-    public function __construct(public int $strays, public array $strayed, private array $silent, private array $reported)
-    {
+    public function __construct(
+        public Document $source,
+        public int $strays,
+        public array $strayed,
+        private array $silent,
+        private array $reported,
+    ) {
         $this->hasCounts = !in_array(null, $strayed, true);
     }
 

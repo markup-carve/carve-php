@@ -166,8 +166,9 @@ final class TableLosses
         }
         $all = [...$kept, ...array_values($added), ...$found];
         $lost = $this->frames->missing($read, $all);
+        $spans = (new RowSpanLosses($this->flat, $this->prints, $all))->missing($read);
 
-        return $this->ordered($tree, [...$all, ...$lost]);
+        return $this->ordered($tree, [...$all, ...$lost, ...$spans]);
     }
 
     /**
