@@ -338,12 +338,13 @@ HELP;
     private static function runFiles(array $parsed, array $files, $in, $out, $err): array
     {
         $path = $parsed['values']['output'] ?? null;
-        $target = is_string($path) ? new OutputFile($path) : null;
+        $target = is_string($path) ? new OutputFile($path, $files) : null;
         $status = 0;
         $records = [];
         $includeRecords = [];
         try {
-            foreach ($files as $file) {
+            foreach (array_values($files) as $index => $file) {
+                $target?->begin($index);
                 [$code, $record, $includeRecord] = self::one($parsed, $file, $in, $target ?? $out, $err);
                 $status = max($status, $code);
                 if ($record !== null) {
@@ -360,6 +361,8 @@ HELP;
             }
 
             throw $e;
+        } finally {
+            $target?->finish();
         }
 
         return [$status, $records, $includeRecords];

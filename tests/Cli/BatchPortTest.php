@@ -106,6 +106,70 @@ final class BatchPortTest extends TestCase
         }
     }
 
+    /**
+     * C2-T-053: the output may be an input, which is read first. A run leaves one that it has no result for.
+     */
+    public function testOutputThatIsAnInputIsReadBeforeItIsWritten(): void
+    {
+        $dir = sys_get_temp_dir() . '/carve-output-' . bin2hex(random_bytes(5));
+        mkdir($dir);
+        [$a, $z, $link, $other] = [$dir . '/a.crv', $dir . '/z.crv', $dir . '/link.crv', $dir . '/out.crv'];
+        file_put_contents($a, "a\n");
+        symlink($z, $link);
+        $missing = $dir . '/missing.crv';
+        $runs = [
+            [$z, [$a, $z], 0, "a\nz\n"],
+            [$z, [$a, $missing, $z], 2, "z\n"],
+            [$link, [$a, $missing, $dir . '/./z.crv'], 2, "z\n"],
+            [$z, [$z, $missing, $z], 2, "z\n"],
+            [$z, [$a, $z, $missing], 2, "a\nz\n"],
+            [$other, [$a, $missing, $z], 2, "a\n"],
+        ];
+        try {
+            file_put_contents($other, "[x](javascript:x)\n");
+            $this->assertSame(1, self::callCommand(['render', '--strict-losses', '-o', $other, $a, $other])[0]);
+            $this->assertSame("[x](javascript:x)\n", file_get_contents($other));
+            file_put_contents($other, "{{ missing.crv }}\n");
+            $this->assertSame(1, self::callCommand(['flatten', '-o', $other, $a, $other])[0]);
+            $this->assertSame("{{ missing.crv }}\n", file_get_contents($other));
+            file_put_contents($other, '');
+            $this->assertSame(0, self::callCommand(['fmt', '-o', $other, $a, $other])[0]);
+            $this->assertSame("a\n\n", file_get_contents($other));
+            $this->assertSame(2, self::callCommand(['fmt', '-o', $missing, $a, $missing])[0]);
+            $this->assertFileDoesNotExist($missing);
+            [, , $error] = self::callCommand(['fmt', '-o', $dir . '/no-out/z', $a, $dir . '/no-in/z']);
+            $this->assertStringContainsString('carve[output-unwritable]', $error);
+            foreach ($runs as [$output, $inputs, $status, $text]) {
+                file_put_contents($z, "z\n");
+                file_put_contents($other, "keep\n");
+                $this->assertSame($status, self::callCommand(['fmt', '-o', $output, ...$inputs])[0]);
+                $this->assertSame($text, file_get_contents($output));
+            }
+        } finally {
+            array_map(unlink(...), [$a, $link, $z, $other]);
+            rmdir($dir);
+        }
+    }
+
+    public function testAFailedTemporaryFileLeavesTheInput(): void
+    {
+        $input = sys_get_temp_dir() . '/carve-output-' . bin2hex(random_bytes(5)) . '.crv';
+        $text = "```\n" . str_repeat("text\n", 450_000) . "```\n";
+        file_put_contents($input, $text);
+        $settings = ['-d', 'pcov.enabled=0', '-d', 'memory_limit=-1', '-d', 'sys_temp_dir=' . $input . '-no-directory'];
+        $command = [PHP_BINARY, ...$settings, dirname(__DIR__, 2) . '/bin/carve', 'fmt', '-o', $input, $input];
+        try {
+            $process = proc_open($command, [1 => ['file', '/dev/null', 'w'], 2 => ['pipe', 'w']], $pipes);
+            $this->assertIsResource($process);
+            $error = (string)stream_get_contents($pipes[2]);
+            $this->assertSame(2, proc_close($process), $error);
+            $this->assertStringContainsString('carve[output-unwritable]', $error);
+            $this->assertSame(md5($text), md5_file($input));
+        } finally {
+            unlink($input);
+        }
+    }
+
     public function testFixWriteReportsRemainingFindingsOnStdout(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'carve-fix-');
