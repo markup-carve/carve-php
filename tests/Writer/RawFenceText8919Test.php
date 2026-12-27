@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C2-W-117: a raw block whose format has no fence is written as text and takes in no block behind it.
+ */
+final class RawFenceText8919Test extends TestCase
+{
+    /**
+     * @var array{type: string, format: string, value: string}
+     */
+    private const RAW = ['type' => 'raw_block', 'format' => '=1', 'value' => "a\n"];
+
+    /**
+     * @var array{type: string, children: array<array{type: string, value: string}>}
+     */
+    private const TEXT = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'b']]];
+
+    /**
+     * @var array{type: string, value: string}
+     */
+    private const CODE = ['type' => 'code_block', 'value' => "a\n"];
+
+    /**
+     * @var array{type: string, form: string, value: string}
+     */
+    private const COMMENT = ['type' => 'comment', 'form' => 'line', 'value' => 'z'];
+
+    /**
+     * @return array<string, array{array<array<string, mixed>>, string, array<string>}>
+     */
+    public static function provideTrees(): array
+    {
+        $raw = "\\```==1\na\n\\```\n";
+        $code = "```\na\n```\n";
+        $lost = 'structure-unspellable /children/0';
+        $list = [
+            'type' => 'list',
+            'spacing' => 'tight',
+            'marker' => ['kind' => 'bullet', 'char' => '-'],
+            'children' => [['type' => 'list_item', 'children' => [self::RAW, self::TEXT, self::CODE]]],
+        ];
+
+        return [
+            'before a paragraph and a code block' => [[self::RAW, self::TEXT, self::CODE], "$raw\nb\n\n$code", [$lost]],
+            'before a code block' => [[self::RAW, self::CODE], "$raw\n$code", [$lost]],
+            'behind a code block' => [
+                [self::CODE, self::RAW, self::TEXT],
+                "$code\n$raw\nb\n",
+                ['structure-unspellable /children/1'],
+            ],
+            'a code block without a final line feed keeps its own report' => [
+                [self::RAW, self::TEXT, ['type' => 'code_block', 'value' => 'a']],
+                "$raw\nb\n\n$code",
+                [$lost, 'field-unspellable /children/2/value'],
+            ],
+            'before a comment line' => [[self::RAW, self::COMMENT, self::CODE], "$raw\n%% z\n\n$code", [$lost]],
+            'a fence in the value' => [
+                [['value' => "```\nx\n"] + self::RAW, self::TEXT, self::CODE],
+                "\\````==1\n\\```\nx\n\\````\n\nb\n\n$code",
+                [$lost],
+            ],
+            'a format on two lines' => [
+                [['format' => "1\nb"] + self::RAW, self::CODE],
+                "\\```=1\nb\na\n\\```\n\n$code",
+                [$lost],
+            ],
+            'an empty format' => [[['format' => ''] + self::RAW, self::CODE], "\\```=\na\n\\```\n\n$code", [$lost]],
+            'first in a list item' => [
+                [$list],
+                "- \\```==1\n  a\n  \\```\n\n  b\n\n  ```\n  a\n  ```\n",
+                ['structure-unspellable /children/0/children/0/children/0'],
+            ],
+            'last in a quote' => [
+                [['type' => 'block_quote', 'children' => [self::TEXT, self::RAW]], self::CODE],
+                "> b\n>\n> \\```==1\n> a\n> \\```\n\n$code",
+                ['structure-unspellable /children/0/children/1'],
+            ],
+            'a format with a fence' => [[['format' => 'html'] + self::RAW, self::CODE], "```=html\na\n```\n\n$code", []],
+        ];
+    }
+
+    /**
+     * @param array<array<string, mixed>> $children
+     * @param string $source
+     * @param array<string> $reports
+     */
+    #[DataProvider('provideTrees')]
+    public function testNoBlockIsTakenIn(array $children, string $source, array $reports): void
+    {
+        $tree = Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
+        $written = Carve::writeWithDiagnostics($tree);
+
+        self::assertSame($source, $written->source);
+        $found = array_map(
+            static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+            $written->diagnostics,
+        );
+        self::assertSame($reports, $found);
+    }
+}
