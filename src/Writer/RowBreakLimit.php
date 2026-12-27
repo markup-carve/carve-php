@@ -78,6 +78,11 @@ final class RowBreakLimit
      */
     public bool $holdsBlocks = false;
 
+    /**
+     * Whether no row of the last table holds blocks, a break or a blank behind a cell mark, so its cells stay as they are.
+     */
+    public bool $isPlain = true;
+
     private readonly ReplacedNodes $replaced;
 
     public function __construct(private readonly NodeRead $read, private readonly RecordedRows $rows)
@@ -95,6 +100,7 @@ final class RowBreakLimit
         $changed = [];
         $lost = [];
         $this->holdsBlocks = false;
+        $this->isPlain = true;
         foreach ($this->read->childList($table) as $g => $group) {
             foreach ($group instanceof Comment ? [] : $this->read->childList($group) as $r => $row) {
                 $at = $path . '/children/' . $g . '/children/' . $r;
@@ -137,9 +143,13 @@ final class RowBreakLimit
             $blocks = $this->read->childList($cell);
             $this->holdsBlocks = $this->holdsBlocks || count($blocks) > 1 || ($blocks !== [] && !$blocks[0] instanceof CellParagraph);
             $nodes = $this->holdsBlocks ? [] : $this->read->childList($blocks[0] ?? null);
+            if ($this->isPlain) {
+                $this->isPlain = !$this->holdsBlocks && !$this->mayStartBlank($nodes[0] ?? null);
+            }
             if (!$this->mayHoldBreak($nodes)) {
                 continue;
             }
+            $this->isPlain = false;
             $this->found = [];
             $this->open = null;
             $this->read($nodes, $path . '/children/' . $at . '/children/0/children', self::ROW);
@@ -151,7 +161,14 @@ final class RowBreakLimit
         return $cells;
     }
 
+    private function mayStartBlank(?Node $node): bool
+    {
+        return $node instanceof SmallCaps || ($node instanceof Text && ltrim($node->value[0] ?? '', " \t") === '');
+    }
+
     /**
+     * Also notes a soft break, which starts no row.
+     *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      */
     private function mayHoldBreak(array $nodes): bool
@@ -159,6 +176,9 @@ final class RowBreakLimit
         foreach ($nodes as $node) {
             if ($node instanceof Text) {
                 continue;
+            }
+            if ($node instanceof SoftBreak) {
+                $this->isPlain = false;
             }
             if (
                 $node instanceof HardBreak || $node instanceof Ruby || $node instanceof InlineExtension
