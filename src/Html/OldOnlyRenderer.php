@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Extension\BoundRenderer;
+use MarkupCarve\Carve\Extension\HostServices;
+use MarkupCarve\Carve\Extension\NeedsHostServices;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
@@ -21,15 +24,22 @@ use MarkupCarve\Carve\Extension\TrustedRawRenderer;
  *
  * @internal
  */
-final readonly class OldOnlyRenderer implements NodeRenderer
+final readonly class OldOnlyRenderer implements NeedsHostServices
 {
-    public function __construct(private NodeRenderer $renderer)
+    public function __construct(private NodeRenderer $renderer, private ?HostServices $services = null)
     {
+    }
+
+    public function withServices(HostServices $services): NodeRenderer
+    {
+        return new self($this->renderer, $services);
     }
 
     public function render(Node $node, RenderHost $host): OutputNode
     {
-        return $this->strip($this->renderer->render($node, $host));
+        $renderer = $this->services === null ? $this->renderer : new BoundRenderer($this->renderer, $this->services);
+
+        return $this->strip($renderer->render($node, $host));
     }
 
     private function strip(OutputNode $node): OutputNode

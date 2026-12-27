@@ -193,6 +193,11 @@ final class ClaimName
     /**
      * @var string
      */
+    public const TABLE_CHART = 'carve.tableChart';
+
+    /**
+     * @var string
+     */
     public const TABS = 'carve.tabs';
 
     /**

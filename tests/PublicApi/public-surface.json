@@ -6603,6 +6603,7 @@
             "const SPOILER = \"carve.spoiler\"",
             "const SPOILER_BLOCK = \"carve.spoilerBlock\"",
             "const TAB = \"carve.tab\"",
+            "const TABLE_CHART = \"carve.tableChart\"",
             "const TABS = \"carve.tabs\"",
             "const TAB_NORMALIZE = \"carve.tabNormalize\"",
             "const TERM = \"carve.term\"",
@@ -7001,6 +7002,7 @@
             "case SmartQuotes = \"smart_quotes\"",
             "case Spoiler = \"spoiler\"",
             "case TabNormalize = \"tab_normalize\"",
+            "case TableChart = \"table_chart\"",
             "case TableOfContents = \"table_of_contents\"",
             "case Tabs = \"tabs\"",
             "case TocPlacement = \"toc_placement\"",
@@ -7449,6 +7451,49 @@
             "case Ring = \"ring\"",
             "case Round = \"round\"",
             "case Square = \"square\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Extension\\TableChart": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [
+            "const NAME = \"carve.tableChart\""
+        ],
+        "methods": [
+            "static bundle(?Closure $build = NULL, MarkupCarve\\Carve\\Extension\\TableDisplay $table = MarkupCarve\\Carve\\Extension\\TableDisplay::Visible, string $summary = 'Data table'): MarkupCarve\\Carve\\Extension\\Bundle"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\TableDisplay": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Details = \"details\"",
+            "case Visible = \"visible\""
         ],
         "methods": [
             "static cases(): array",

@@ -154,8 +154,8 @@ final class TypedRenderLosses
     }
 
     /**
-     * A claimed node holds the same nodes in its `children` and its `fallback`: where the fallback was written, a loss
-     * in it is located there (C2-H-205, C2-X-036).
+     * A claimed node holds the same nodes in its `children` and its `fallback`: a loss is located in the one that was
+     * written (C2-H-205, C2-X-036).
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param list<\MarkupCarve\Carve\Ast\Node> $targets
@@ -164,10 +164,11 @@ final class TypedRenderLosses
      */
     private function writtenPaths(Document $doc, array $targets): WeakMap
     {
-        if (count($this->fallbacks) === 0) {
-            return (new TypedNodePaths())->collect($doc, $targets);
-        }
-        $unwritten = fn (Node $node, string $slot): bool => ($slot === 'children' || $slot === 'slots') && $this->wroteFallback($node);
+        $unwritten = fn (Node $node, string $slot): bool => match ($slot) {
+            'children', 'slots' => $this->wroteFallback($node),
+            'fallback' => !$this->wroteFallback($node),
+            default => false,
+        };
         $paths = (new TypedNodePaths($unwritten))->collect($doc, $targets);
         $missing = array_values(array_filter($targets, static fn (Node $node): bool => !isset($paths[$node])));
         if ($missing !== []) {

@@ -3495,6 +3495,14 @@ Enum. How `Tabs::bundle()` and `CodeGroup::bundle()` write their tabs: `Css` wit
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
+### `MarkupCarve\Carve\Extension\TableDisplay`
+
+Enum. How `TableChart` writes the table below its chart: open, or in a collapsed `<details>`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
 ### `MarkupCarve\Carve\Extension\TocListType`
 
 Enum. The list element of `Navigation::tableOfContents()`.
@@ -3615,6 +3623,12 @@ Class. `:spoiler[text]` (`carve.spoiler`) and `::: spoiler "Title"` (`carve.spoi
 Class. `::: list-table` (`carve.listTable`): a list of rows, each a list of cells, as a table; `^` and `<` cells span from above and from the left. Both channels write the same HTML.
 
 - `static bundle(): Bundle`
+
+### `MarkupCarve\Carve\Extension\TableChart`
+
+Class. Draws a chart from each pipe table with the attribute `chart=bar`, `chart=line` or `chart=pie`; the table stays below it (C2-X-091).
+
+- `static bundle(?Closure $build = null, TableDisplay $table = \MarkupCarve\Carve\Extension\TableDisplay::Visible, string $summary = 'Data table'): Bundle`
 
 ### `MarkupCarve\Carve\Extension\ColorSwatch`
 
