@@ -188,7 +188,7 @@ final class TableGrid
                 if ($cell->kind !== NodeType::TableCell) {
                     continue;
                 }
-                while (isset($taken[$r][$c])) {
+                while (($taken[$c] ?? -1) >= $r) {
                     $c++;
                 }
                 if ($pending !== []) {
@@ -198,7 +198,7 @@ final class TableGrid
                 $this->column[$id] = $c;
                 $this->rowIndex[$id] = $r;
                 if (!isset($cell->f['colspan']) && !isset($cell->f['rowspan'])) {
-                    $taken[$r][$c++] = true;
+                    $c++;
 
                     continue;
                 }
@@ -207,10 +207,8 @@ final class TableGrid
                     $pending[$c] = [$r, $rows, $width, $cell];
                     $rows = 1;
                 }
-                for ($i = 0; $i < $rows; $i++) {
-                    for ($j = 0; $j < $cols; $j++) {
-                        $taken[$r + $i][$c + $j] = true;
-                    }
+                for ($j = 0; $rows > 1 && $j < $cols; $j++) {
+                    $taken[$c + $j] = max($taken[$c + $j] ?? -1, $r + $rows - 1);
                 }
                 $c += $cols;
             }
@@ -227,7 +225,7 @@ final class TableGrid
     /**
      * A row span no `^` spells takes its slots from row `$r` down.
      *
-     * @param array<int, array<int, true>> $taken
+     * @param array<int, int> $taken The last row in which each column is taken.
      * @param array{0: int, 1: int, 2: int, 3: \MarkupCarve\Carve\Node} $held
      * @param int $r
      * @param int $c
@@ -235,10 +233,8 @@ final class TableGrid
     private function takeImported(array &$taken, array $held, int $r, int $c): void
     {
         $this->spanned[spl_object_id($held[3])] = [$held[1], $held[2]];
-        for ($i = $r; $i < $held[0] + $held[1]; $i++) {
-            for ($j = 0; $j < $held[2]; $j++) {
-                $taken[$i][$c + $j] = true;
-            }
+        for ($j = 0; $j < $held[2]; $j++) {
+            $taken[$c + $j] = max($taken[$c + $j] ?? -1, $held[0] + $held[1] - 1);
         }
     }
 
@@ -246,7 +242,7 @@ final class TableGrid
      * The first free column from `$c`. A row span waiting at a column is decided by the first cell that reaches it:
      * a `^` there spells it, otherwise it is imported and takes its slots.
      *
-     * @param array<int, array<int, true>> $taken
+     * @param array<int, int> $taken The last row in which each column is taken.
      * @param array<int, array{0: int, 1: int, 2: int, 3: \MarkupCarve\Carve\Node}> $pending
      * @param int $r
      * @param int $c
@@ -255,7 +251,7 @@ final class TableGrid
     private function nextFree(array &$taken, array &$pending, int $r, int $c, Node $next): int
     {
         while (true) {
-            while (isset($taken[$r][$c])) {
+            while (($taken[$c] ?? -1) >= $r) {
                 $c++;
             }
             $held = $pending[$c] ?? null;
@@ -268,10 +264,8 @@ final class TableGrid
                 if ($held[2] > 1) {
                     $this->spanned[spl_object_id($held[3])] = [$held[1], $held[2]];
                 }
-                for ($i = $r; $i < $held[0] + $held[1]; $i++) {
-                    for ($j = 1; $j < $held[2]; $j++) {
-                        $taken[$i][$c + $j] = true;
-                    }
+                for ($j = 1; $j < $held[2]; $j++) {
+                    $taken[$c + $j] = max($taken[$c + $j] ?? -1, $held[0] + $held[1] - 1);
                 }
 
                 return $c;
@@ -331,12 +325,12 @@ final class TableGrid
      * @param bool $keepImported Whether a count no mark gives stays, as on a supplied tree (C2-A-093, C2-A-135);
      *     otherwise every count is the one a parse of the marks reads back.
      *
-     * @return void
+     * @return array<int, array<string, true>> The axes in which a mark joins each covering cell, by spl_object_id.
      */
-    public function deriveSpans(bool $keepImported = false): void
+    public function deriveSpans(bool $keepImported = false): array
     {
         if (!$this->marks) {
-            return;
+            return [];
         }
         $owner = [];
         $cells = [];
@@ -378,6 +372,8 @@ final class TableGrid
             }
         }
         $this->writeCounts($cells, $ends, $joined, $keepImported);
+
+        return $joined;
     }
 
     /**
