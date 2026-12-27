@@ -370,15 +370,39 @@ final class TypedTextExport
     private function extensionBlock(BlockContent $node): string
     {
         return match (true) {
-            $node instanceof BlockExtension => $this->exporters->output(
-                $node,
-                fn (): string => $this->titleLine((new TypedListTableTitle())->caption($node), (new TypedListTableTitle())->label($node))
-                    . $this->blocks($node->fallback !== [] ? $node->fallback : $node->children),
-            ),
+            $node instanceof BlockExtension => $this->blockExtension($node),
             $node instanceof LeafExtension => $node->children === [] ? '' : $this->inline->inlines($node->children) . "\n\n",
             $node instanceof AbbreviationDef => $this->abbreviationDefinition($node),
             default => $this->tables->block($node),
         };
+    }
+
+    /**
+     * An exporter reads its fallback with real empty code lines. Where its output holds that text, the lines are marked
+     * again, so that the join of blank lines keeps them.
+     */
+    private function blockExtension(BlockExtension $node): string
+    {
+        $title = new TypedListTableTitle();
+        $write = fn (): string => $this->titleLine($title->caption($node), $title->label($node))
+            . $this->blocks($node->fallback !== [] ? $node->fallback : $node->children);
+        if (!$this->exporters->has($node)) {
+            return $write();
+        }
+        $marked = [];
+        $output = $this->exporters->output($node, static function () use ($write, &$marked): string {
+            $held = $write();
+            if (!str_contains($held, AnsiText::BLANK_HOLD)) {
+                return $held;
+            }
+            $text = str_replace(AnsiText::BLANK_HOLD, '', $held);
+            $marked[$text] = $held;
+            $marked[AnsiText::trim($text)] = trim($held, " \t\n\r" . AnsiText::BLANK_HOLD);
+
+            return $text;
+        });
+
+        return strtr($output, $marked);
     }
 
     /**
