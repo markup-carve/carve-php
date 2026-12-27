@@ -7,8 +7,6 @@ namespace MarkupCarve\Carve\Extension;
 use Closure;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
-use MarkupCarve\Carve\Ast\Node\BlockExtension;
-use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
@@ -72,11 +70,11 @@ final class FencedRender
                 ? '<script type="application/json">' . str_replace('</', '<\\/', $source) . '</script>'
                 : str_replace(['&', '<'], ['&amp;', '&lt;'], $source);
 
-            return $figure(new Element($tag, self::attributes($node, $host, $cssClass, $label), [new Raw($body)]), $host);
+            return $figure(new Element($tag, FenceAttributes::of($node, $host, $cssClass, $label), [new Raw($body)]), $host);
         };
         // A `<div>` in static mode: the output is a rendered image, not source text.
         $static = $build === null ? null : static fn (TypedNode $node, RenderHost $host): OutputNode => $figure(
-            new Element('div', self::attributes($node, $host, $cssClass, $label), [new Raw($build(FenceExtension::source($node)))]),
+            new Element('div', FenceAttributes::of($node, $host, $cssClass, $label), [new Raw($build(FenceExtension::source($node)))]),
             $host,
         );
         $definitions = [];
@@ -98,46 +96,6 @@ final class FencedRender
     private static function transform(Claim $claim): ?TypedNode
     {
         return $claim->form === BlockExtensionForm::Fence ? (new FenceExtension(self::name($claim->name), 'text/plain'))->of($claim) : null;
-    }
-
-    /**
-     * The css class ahead of the author's classes; `role="img"` never without a name, the author's own winning. A
-     * source title the author did not set comes first, written empty for `attributes()` to fill.
-     */
-    private static function named(BlockExtension $node, string $cssClass, string $label, bool $title): BlockExtension
-    {
-        $attrs = $node->attrs;
-        $authoredName = AuthorAttrs::value($attrs, 'aria-label') !== null || AuthorAttrs::value($attrs, 'aria-labelledby') !== null;
-        $pairs = $title ? [['title', '']] : [];
-        $pairs = [...$pairs, ...$attrs->keyValues ?? []];
-        if (AuthorAttrs::value($attrs, 'role') === null && ($authoredName || $label !== '')) {
-            $pairs[] = ['role', 'img'];
-        }
-        if ($label !== '' && !$authoredName) {
-            $pairs[] = ['aria-label', $label];
-        }
-
-        return $node->withAttrs(new Attributes($attrs?->id, [$cssClass, ...$attrs->classes ?? []], $pairs === [] ? null : $pairs));
-    }
-
-    /**
-     * @return array<\MarkupCarve\Carve\Extension\Output\Attribute>
-     */
-    private static function attributes(TypedNode $node, RenderHost $host, string $cssClass, string $label): array
-    {
-        if (!$node instanceof BlockExtension) {
-            return [];
-        }
-        $title = $node->source?->title;
-        if ($title === null || AuthorAttrs::value($node->attrs, 'title') !== null) {
-            return $host->attributes(self::named($node, $cssClass, $label, false), AttributeMode::Block);
-        }
-
-        // The source title is plain text. Place it through the host, then fill its value without URL filtering.
-        return array_map(
-            static fn (Attribute $a): Attribute => $a->name === 'title' && $a->value === '' ? new Attribute('title', $title) : $a,
-            $host->attributes(self::named($node, $cssClass, $label, true), AttributeMode::Block),
-        );
     }
 
     /**

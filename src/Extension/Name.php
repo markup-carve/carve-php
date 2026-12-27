@@ -15,7 +15,6 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text;
@@ -451,7 +450,7 @@ enum Name: string
             renderer: new ClosureRenderer(static function (TypedNode $node, RenderHost $host) use ($class): OutputNode {
                 $body = $node instanceof BlockExtension ? (new Props($node->props))->string('body') : null;
 
-                return new Element('pre', [new Attribute('class', $class)], [new Text($body ?? '')]);
+                return new Element('pre', FenceAttributes::of($node, $host, $class, ''), [new Text($body ?? '')]);
             }),
         );
     }
