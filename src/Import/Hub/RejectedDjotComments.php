@@ -60,7 +60,7 @@ final class RejectedDjotComments
             $refusal = $blockPosition ? self::refusal($lines, $i, $opening) : null;
             if (
                 $refusal !== null
-                && (self::endsQuote($lines, $i, $opening[1]) || self::quoteBoundary($lines, $refusal, $opening))
+                && (self::endsContainer($lines, $i, $opening, $paragraphOpen) || self::quoteBoundary($lines, $refusal, $opening))
             ) {
                 $blockPosition = false;
                 $refusal = null;
@@ -180,17 +180,25 @@ final class RejectedDjotComments
     }
 
     /**
-     * Whether the line after `$at` is outside the quote, which no lazy line continues while the comment is open.
+     * Whether the line after `$at` is outside the quote, or outside the item the comment line opens. No lazy line
+     * continues either while the comment is open.
      *
      * @param array<string> $lines
      * @param int $at
-     * @param string $quote
+     * @param array{int, string, bool} $opening
+     * @param bool $paragraphOpen
      */
-    private static function endsQuote(array $lines, int $at, string $quote): bool
+    private static function endsContainer(array $lines, int $at, array $opening, bool $paragraphOpen): bool
     {
-        $next = $lines[$at + 1] ?? '';
+        [, $quote, $marker] = $opening;
+        [$prefix, $next] = self::quoteParts($lines[$at + 1] ?? '');
+        if (trim($prefix . $next) !== '' && substr_count($prefix, '>') < substr_count($quote, '>')) {
+            return true;
+        }
 
-        return trim($next) !== '' && substr_count(self::quoteParts($next)[0], '>') < substr_count($quote, '>');
+        return $marker && !$paragraphOpen && trim($next) !== ''
+            && strspn($next, " \t") <= strspn(self::quoteParts($lines[$at])[1], " \t")
+            && preg_match('/\A[ \t]*(?:[-*+]|[0-9]+[.)])[ \t]/', $next) !== 1;
     }
 
     /**

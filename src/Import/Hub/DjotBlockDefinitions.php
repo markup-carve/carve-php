@@ -41,7 +41,7 @@ trait DjotBlockDefinitions
         if ($isNote) {
             $this->noteStack[] = StringUtil::normalizeLabel($matches[1]);
         }
-        $view = $isNote && $parent !== null ? $this->noteColumns($lines, $start, $lineMap) : null;
+        $view = $isNote && $parent !== null ? $this->noteView($lines, $start, $lineMap) : null;
         $consumed = $view === null
             ? parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap)
             : parent::tryParseFootnoteDefinition($view[0], 0, $parent, $view[1]);
@@ -60,6 +60,26 @@ trait DjotBlockDefinitions
         }
 
         return $consumed;
+    }
+
+    /**
+     * The lines the note reads in place of `$lines`, with their line map, or null.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     * @param array<int>|null $lineMap
+     *
+     * @return array{array<string>, array<int>}|null
+     */
+    private function noteView(array $lines, int $start, ?array $lineMap): ?array
+    {
+        $end = $this->listTip->groupEnd($lines, $start, " \t");
+        if ($end === null) {
+            return $this->noteColumns($lines, $start, $lineMap);
+        }
+        [$body, $map] = $this->view($lines, $start, $end, $lineMap, []);
+
+        return $this->noteColumns($body, 0, $map) ?? [$body, $map];
     }
 
     /**
@@ -83,7 +103,8 @@ trait DjotBlockDefinitions
 
             return $consumed === null ? null : $consumed + $this->continueDefinitionList($parent, $lines, $rawBoundary, $lineMap);
         }
-        $region = $this->attributeLines->region($lines, $start, count($lines), null);
+        $end = $this->listTip->groupEnd($lines, $start, " \t:");
+        $region = $this->attributeLines->region($lines, $start, $end ?? count($lines), null) ?? ($end === null ? null : [$end, []]);
         if ($region !== null) {
             [$view, $map] = $this->view($lines, $start, $region[0], $lineMap, $region[1]);
 

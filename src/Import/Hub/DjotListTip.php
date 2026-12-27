@@ -24,6 +24,11 @@ final class DjotListTip
     /**
      * @var string
      */
+    private const NOTE = '/\A\[\^[^\]]+\]:(?=[ \t]|\z)/';
+
+    /**
+     * @var string
+     */
     private const BREAK = '/\A[-*][ \t]*[-*][ \t]*[-*][-* \t]*\z/';
 
     /**
@@ -36,7 +41,7 @@ final class DjotListTip
      *
      * @var array<string>
      */
-    private const HOLDERS = [DjotOpenBlock::LIST, DjotOpenBlock::ITEM, DjotOpenBlock::QUOTE, DjotOpenBlock::DIV];
+    private const HOLDERS = [DjotOpenBlock::LIST, DjotOpenBlock::ITEM, DjotOpenBlock::NOTE, DjotOpenBlock::QUOTE, DjotOpenBlock::DIV];
 
     /**
      * @var array<int, \MarkupCarve\Carve\Import\Hub\DjotOpenBlock>
@@ -61,6 +66,11 @@ final class DjotListTip
     private bool $endedFence = false;
 
     private ?DjotOpenBlock $paragraphAfterCode = null;
+
+    /**
+     * The state of the innermost attribute group in `DjotAttributeOpener`.
+     */
+    private string $groupState = '';
 
     /**
      * @param \MarkupCarve\Carve\Import\Hub\DjotListParser $lists
@@ -115,10 +125,69 @@ final class DjotListTip
         $kind = $tip === false ? DjotOpenBlock::ITEM : $tip->kind;
         $text = ltrim(substr($line, $this->at), " \t");
         if ($text !== '' && $kind !== DjotOpenBlock::LIST && in_array($kind, self::HOLDERS, true)) {
-            $this->openParagraph($text, $started ? null : $previous);
+            if (!$this->openGroup($text, strlen($line) - strlen($text))) {
+                $this->openParagraph($text, $started ? null : $previous);
+            }
         }
 
         return $this->listOpen();
+    }
+
+    /**
+     * The first line outside a note or definition list that the library would take as lazy text below an attribute group,
+     * or null. djot.js reads the group as a block of its own, also while it is open.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     * @param string $continues The first characters of a line that goes on with the container.
+     */
+    public function groupEnd(array $lines, int $start, string $continues): ?int
+    {
+        $this->reset();
+        $count = count($lines);
+        for ($at = $start; $at < $count; $at++) {
+            $line = $lines[$at];
+            if ($at > $start && trim($line) !== '' && !str_contains($continues, $line[0])) {
+                return (end($this->open) ?: null)?->kind === DjotOpenBlock::GROUP ? $at : null;
+            }
+            $this->read($line);
+        }
+
+        return null;
+    }
+
+    private function openGroup(string $text, int $column): bool
+    {
+        if (!str_starts_with($text, '{')) {
+            return false;
+        }
+        [$this->groupState, $end] = DjotAttributeOpener::advance('scan', $text . "\n", 1);
+        if ($this->groupState === 'fail' || $this->groupState === 'done' && trim(substr($text, $end + 1)) !== '') {
+            return false;
+        }
+        $this->open[] = new DjotOpenBlock(DjotOpenBlock::GROUP, $column);
+
+        return true;
+    }
+
+    /**
+     * A line that is not indented past the brace, or that breaks the group, makes a paragraph of it.
+     */
+    private function continuesGroup(int $index, string $rest, bool $blank): bool
+    {
+        if ($blank || $this->groupState === 'done') {
+            return false;
+        }
+        if ($this->at > $this->open[$index]->indent) {
+            [$this->groupState] = DjotAttributeOpener::advance($this->groupState, $rest . "\n", 0);
+        } else {
+            $this->groupState = 'fail';
+        }
+        if ($this->groupState === 'fail') {
+            $this->open[$index] = new DjotOpenBlock(DjotOpenBlock::PARAGRAPH);
+        }
+
+        return true;
     }
 
     private function openParagraph(string $text, ?DjotOpenBlock $previous): void
@@ -188,7 +257,9 @@ final class DjotListTip
             if ($block->fence !== null && $this->closes($block->fence, $rest)) {
                 return true;
             }
-            if (!$this->continues($block, $rest, $blank)) {
+            $continues = $block->kind === DjotOpenBlock::GROUP
+                ? $this->continuesGroup($index, $rest, $blank) : $this->continues($block, $rest, $blank);
+            if (!$continues) {
                 return false;
             }
             $this->matched = $index;
@@ -223,7 +294,7 @@ final class DjotListTip
     {
         return match ($block->kind) {
             DjotOpenBlock::LIST => $blank || $this->at > $block->indent || $this->sameList($block, $rest),
-            DjotOpenBlock::ITEM => $blank || $this->at > $block->indent,
+            DjotOpenBlock::ITEM, DjotOpenBlock::NOTE => $blank || $this->at > $block->indent,
             DjotOpenBlock::QUOTE => preg_match(self::QUOTE, $rest) === 1,
             DjotOpenBlock::TABLE => preg_match(self::ROW, $rest) === 1,
             DjotOpenBlock::PARAGRAPH => !$blank,
@@ -290,6 +361,11 @@ final class DjotListTip
 
             return true;
         }
+        if ($block->kind === DjotOpenBlock::NOTE) {
+            $this->at += (int)strpos($rest, ']:') + 2;
+
+            return true;
+        }
         if ($block->kind !== DjotOpenBlock::ITEM) {
             return false;
         }
@@ -316,6 +392,9 @@ final class DjotListTip
         }
         if (preg_match(self::QUOTE, $rest) === 1) {
             return new DjotOpenBlock(DjotOpenBlock::QUOTE);
+        }
+        if (preg_match(self::NOTE, $rest) === 1) {
+            return new DjotOpenBlock(DjotOpenBlock::NOTE, $this->at);
         }
         if (preg_match('/\A(#+)(?:[ \t]|\z)/', $rest, $bangs) === 1) {
             return new DjotOpenBlock(DjotOpenBlock::HEADING, strlen($bangs[1]));

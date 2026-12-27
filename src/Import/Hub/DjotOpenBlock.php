@@ -22,6 +22,13 @@ final class DjotOpenBlock
     public const ITEM = 'item';
 
     /**
+     * A footnote definition, continued like an item.
+     *
+     * @var string
+     */
+    public const NOTE = 'note';
+
+    /**
      * @var string
      */
     public const QUOTE = 'quote';
@@ -52,6 +59,13 @@ final class DjotOpenBlock
      * @var string
      */
     public const HEADING = 'heading';
+
+    /**
+     * A block attribute group, which no lazy line continues, `indent` holding the column of its brace.
+     *
+     * @var string
+     */
+    public const GROUP = 'group';
 
     /**
      * A thematic break, which holds nothing and stays open for no later line.

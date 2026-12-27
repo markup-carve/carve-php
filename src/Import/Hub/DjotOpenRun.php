@@ -24,7 +24,7 @@ final class DjotOpenRun
     private bool $fresh = true;
 
     /**
-     * @var array<int, int|null> The open containers: the column of a list item's marker, null for a quote.
+     * @var array<int, int|null> The open containers: the column of the marker of a list item or note, null for a quote.
      */
     private array $containers = [];
 
@@ -129,11 +129,11 @@ final class DjotOpenRun
 
                 continue;
             }
-            $item = $this->lists->parseListItemMarker($text);
-            if ($item === null) {
+            $content = preg_match('/\A\[\^[^\]]+\]:(?=[ \t]|\z)/', $text, $note) === 1
+                ? substr($text, strlen($note[0])) : ($this->lists->parseListItemMarker($text)['content'] ?? null);
+            if ($content === null) {
                 break;
             }
-            $content = $item['content'];
             $this->column += strlen($text) - strlen($content);
             $text = $this->indented($content);
             $opened[] = $column;
