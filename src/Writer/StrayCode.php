@@ -46,7 +46,10 @@ final readonly class StrayCode
     {
         $live = new LiveText();
         $first = $live->escaped($tree, $write($tree));
-        if ($first->diagnostics === [] || !str_contains($first->source, Atom::TICK)) {
+        if (!str_contains($first->source, Atom::TICK)) {
+            return $this->withoutStandingSpans($tree, $first);
+        }
+        if ($first->diagnostics === []) {
             return $first;
         }
         $leaves = $this->leaves->in($tree);
@@ -54,7 +57,7 @@ final readonly class StrayCode
         $before = $this->readingOf($leaves, $first);
         $second = $this->escaped($tree, $first, array_intersect_key($leaves, $before->strayed), $write);
         if ($second === null) {
-            return $first;
+            return $this->withSpans($tree, $first, $before);
         }
         $after = $this->readingOf($leaves, $second->result);
         // A leaf that gains nothing keeps its spelling.
@@ -67,11 +70,35 @@ final readonly class StrayCode
             $third = $this->escaped($tree, $first, array_intersect_key($leaves, $improved), $write);
             $last = $third === null ? $before : $this->readingOf($leaves, $third->result);
             if ($third !== null && $last->isBetterThan($before)) {
-                return $third->withJoinedCells($tree, $last->source);
+                return $this->withSpans($tree, $third->withJoinedCells($tree, $last->source), $last);
             }
         }
 
-        return $after->isBetterThan($before) ? $second->withJoinedCells($tree, $after->source) : $first;
+        return $after->isBetterThan($before)
+            ? $this->withSpans($tree, $second->withJoinedCells($tree, $after->source), $after)
+            : $this->withSpans($tree, $first, $before);
+    }
+
+    /**
+     * `$written`, which joins no cells, without the reports of column spans that stand in it.
+     */
+    private function withoutStandingSpans(Document $tree, WriteResult $written): WriteResult
+    {
+        foreach ($written->diagnostics as $entry) {
+            if (preg_match('~/(?:col)?span$~D', (string)$entry->path) === 1) {
+                return (new ColumnSpanReports($tree, (new ReadbackParse())->tree($written->source, true)))->settled($written);
+            }
+        }
+
+        return $written;
+    }
+
+    /**
+     * `$written`, which reads as `$reading`, with the reports of the column spans that it lost.
+     */
+    private function withSpans(Document $tree, WriteResult $written, StrayReading $reading): WriteResult
+    {
+        return (new ColumnSpanReports($tree, $reading->source))->settled($written);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
@@ -166,7 +167,7 @@ final class TableLosses
         }
         $all = [...$kept, ...array_values($added), ...$found];
         $lost = $this->frames->missing($read, $all);
-        $spans = (new RowSpanLosses($this->flat, $this->prints, $all))->missing($read);
+        $spans = (new SpanLosses($this->flat, $this->prints, $all))->missing($read);
 
         return $this->ordered($tree, [...$all, ...$lost, ...$spans]);
     }
@@ -456,7 +457,14 @@ final class TableLosses
     {
         $found = [];
         foreach ($table->differing($read, $this->prints) as $index) {
+            $isCovering = false;
             foreach ($table->rows[$index]->cells as $cell => $items) {
+                $mark = $table->rows[$index]->mark($cell);
+                if ($mark === TableCellSpan::Colspan && $isCovering) {
+                    // `SpanLosses` finds the lost ones: a join moves the others off their place.
+                    continue;
+                }
+                $isCovering = $mark === null;
                 if (isset($named[$table->rows[$index]->path . '/children/' . $cell . '/header'])) {
                     continue;
                 }

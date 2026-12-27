@@ -8,16 +8,18 @@ use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 
 /**
- * C2-W-117: the reports of the row spans that a source cuts short. Joined cells move the ones behind them off the column of
- * their `^`, and the mark then belongs to another cell.
+ * C2-W-117: the reports of the spans that a source cuts short. Joined cells take in the `<` of a column span. They move the
+ * cells behind them off the column of their `^`, and the mark then belongs to another cell.
  *
  * @internal
  */
-final class RowSpanLosses
+final class SpanLosses
 {
     private readonly LossEntry $entries;
 
     private readonly NodeRead $read;
+
+    private readonly ColumnMarks $marks;
 
     /**
      * @var array<string, true> The paths of the supplied tree with a report.
@@ -38,6 +40,7 @@ final class RowSpanLosses
     {
         $this->entries = new LossEntry();
         $this->read = new NodeRead();
+        $this->marks = new ColumnMarks();
         foreach ($reports as $entry) {
             $this->named[(string)$entry->path] = true;
             if ($entry->knownCode() === DiagnosticCode::StructureUnspellable) {
@@ -60,7 +63,8 @@ final class RowSpanLosses
             }
         }
 
-        return $found === [] ? [] : array_values($this->flat->located($found));
+        // The located entries take in those of the cells that the flat tables changed.
+        return $found === [] ? [] : array_values(array_diff_key($this->flat->located($found), $this->named));
     }
 
     /**
@@ -71,8 +75,13 @@ final class RowSpanLosses
         $found = [];
         $layouts = (new RowLayouts($this->read))->in($table->table, $path);
         foreach ($table->rows as $index => $row) {
-            $spans = $layouts[$row->path]->spans ?? [];
-            if ($spans === [] || $this->isGone($row->path)) {
+            $layout = $layouts[$row->path] ?? null;
+            if ($layout === null || ($layout->spans === [] && $layout->columnSpans === []) || $this->isGone($row->path)) {
+                continue;
+            }
+            array_push($found, ...$this->lostColumnMarks($row, $layout, $read->rows[$index]));
+            $spans = $layout->spans;
+            if ($spans === []) {
                 continue;
             }
             $columns = $this->columns($row, $read->rows[$index]);
@@ -86,6 +95,24 @@ final class RowSpanLosses
                     $kept = $back instanceof TableCell ? $back->rowspan ?? 1 : 1;
                     array_push($found, ...$this->lostMarks($table, $index + $kept, array_slice($marks, $kept - 1)));
                 }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * The reports of the `<` marks that the row `$read` of the source lost. The report of a whole cell counts for its span.
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function lostColumnMarks(FormRow $row, RowLayout $layout, FormRow $read): array
+    {
+        $found = [];
+        foreach ($this->marks->lost($layout, $row->row, $read->row) as $mark) {
+            $path = "$row->path/children/{$mark->place()}";
+            if (!$this->isGone("$row->path/children/$mark->cell") && ($mark->mark === null || !$this->isNamed($path))) {
+                $found[] = $this->entries->field($row->row->children[$mark->place()], $path, $mark->field());
             }
         }
 
