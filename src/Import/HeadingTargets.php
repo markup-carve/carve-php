@@ -7,7 +7,14 @@ namespace MarkupCarve\Carve\Import;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\RawBlock;
+use MarkupCarve\Carve\Ast\Node\RawInline;
+use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Slug;
 
 /**
@@ -18,9 +25,44 @@ use MarkupCarve\Carve\Resolve\Slug;
 final class HeadingTargets
 {
     /**
+     * The targets of the rendered page, and those of the headings that a raw HTML node hides there, as an open comment does.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $document
+     * @param array<string|null> $generated The generated ids of the headings, where the document does not hold them.
+     *
      * @return array{0: array<string, true>, 1: array<string, string|null>}
      */
-    public static function fromHtml(string $html): array
+    public static function ofDocument(Document $document, array $generated = []): array
+    {
+        [$ids, $aliases] = self::fromHtml(Carve::render($document, new Options(rawHtml: true)));
+        $raw = [];
+        foreach ((new NodeWalker($document))->walk() as $node) {
+            if ($node instanceof Heading) {
+                $generated[] = $node->attrs->id ?? $node->generatedId;
+            } elseif (($node instanceof RawBlock || $node instanceof RawInline) && $node->format === 'html') {
+                $raw[] = $node->value;
+            }
+        }
+        $hidden = array_filter($generated, static fn (?string $id): bool => $id !== null && $id !== '' && !isset($ids[$id]));
+        if ($raw === [] || $hidden === []) {
+            return [$ids, $aliases];
+        }
+        foreach ($raw as $html) {
+            $ids += self::fromHtml($html)[0];
+        }
+        // Without its raw HTML the page shows every heading it renders.
+        [$shown, $more] = self::fromHtml(Carve::render($document, new Options(rawHtml: false)));
+        foreach ($more as $key => $id) {
+            $aliases[$key] = array_key_exists($key, $aliases) && $aliases[$key] !== $id ? null : $id;
+        }
+
+        return [$ids + $shown, $aliases];
+    }
+
+    /**
+     * @return array{0: array<string, true>, 1: array<string, string|null>}
+     */
+    private static function fromHtml(string $html): array
     {
         $document = new DOMDocument();
         $before = libxml_use_internal_errors(true);

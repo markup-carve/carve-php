@@ -62,6 +62,23 @@ final class Port01HeadingFragmentsTest extends TestCase
         $this->assertNotContains('link-fragment-case-rewritten', $result->codes());
     }
 
+    /**
+     * An open comment hides the page behind it, not the headings of the document (carve#3323).
+     */
+    public function testHeadingsBehindAnOpenCommentAreFound(): void
+    {
+        $open = "- <h1>q</h1>\n  <!-- x\n\n# Foo\n\n";
+        $result = Carve::importDocument($open . "[l](#FOO)\n", ...Opts::import(['from' => 'gfm']));
+        $this->assertStringEndsWith("[l](#Foo)\n", $result->source);
+        $this->assertContains('link-fragment-case-rewritten', $result->codes());
+
+        $exact = Carve::importDocument($open . "<a id=\"foo\"></a>\n\n[l](#foo)\n", ...Opts::import(['from' => 'gfm']));
+        $this->assertStringEndsWith("[l](#foo)\n", $exact->source);
+
+        $several = Carve::importDocument($open . "# foo\n\n[l](#FOO)\n", ...Opts::import(['from' => 'gfm']));
+        $this->assertStringEndsWith("[l](#FOO)\n", $several->source);
+    }
+
     public function testMarkdownHeadingFragmentsUnicodeAndNestedHeading(): void
     {
         // 0.1.17: a-markdown-destination-keeps-non-ascii.test.ts.
