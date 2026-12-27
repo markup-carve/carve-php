@@ -305,14 +305,13 @@ final class ReadonlyHtml
         $losses = new TypedRenderLosses($opts, $out->losses);
         $counted = $losses->counted($out->losses);
         $strict = new StrictLosses($opts);
-        if (!$diagnostics && ($counted === [] || !$opts->strictLosses) && !$strict->refuses($entries)) {
-            return new RenderResult($out->html, []);
+        if (!$diagnostics) {
+            // The parse kept no positions here, so the refusal lists failed transforms only.
+            return ($opts->strictLosses && $counted !== []) || $strict->refuses($entries)
+                ? throw $strict->error($entries) : new RenderResult($out->html, []);
         }
         if ($counted !== []) {
             array_push($entries, ...$losses->diagnostics($doc, $counted, $source, $out->authored));
-        }
-        if (!$diagnostics) {
-            throw $strict->error($entries);
         }
 
         return $entries === [] ? new RenderResult($out->html, [], $suppressed) : $strict->record($out->html, $entries, $suppressed);
