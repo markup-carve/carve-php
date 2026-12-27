@@ -398,7 +398,7 @@ trait DjotBlockLists
         }
 
         // An item that starts with an attribute group is read as blocks, which tell a refused group.
-        return str_starts_with($line, '{') || parent::isBlockElementStart($line);
+        return str_starts_with($line, '{') || preg_match('/\A#{1,6}\t/', $line) === 1 || parent::isBlockElementStart($line);
     }
 
     /**
