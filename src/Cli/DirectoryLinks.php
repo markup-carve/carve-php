@@ -55,7 +55,7 @@ final class DirectoryLinks
             NodeType::Image->value => 'src',
             default => null,
         };
-        if ($key !== null && isset($node[$key]) && is_string($node[$key])) {
+        if ($key !== null && is_string($node[$key] ?? null) && $node[$key] !== '') {
             // A reference use follows its definition's destination, which the definition reports.
             $use = $type !== NodeType::LinkReferenceDefinition->value && is_string($node['key'] ?? null);
             $replacement = $this->checkDestination($node[$key], !$use);
@@ -132,14 +132,15 @@ final class DirectoryLinks
             return $this->unresolved($href, 'invalid URL', $reported);
         }
         $rawPath = $parts['path'] ?? '';
-        $source = $this->source;
-        $relative = $rawPath === '' ? $source : (dirname($source) === '.' ? $rawPath : dirname($source) . '/' . $rawPath);
-        $normalized = self::normalizePath(rawurldecode($relative));
-        $mapped = $normalized === null ? null : preg_replace('/\.(md|markdown)$/i', '.crv', $normalized);
-        if ($mapped === null || !isset($this->outputs[$mapped])) {
-            return $this->unresolved($href, 'target missing from output', $reported);
-        }
         $fragment = rawurldecode($parts['fragment'] ?? '');
+        if (!$this->isEncoded($rawPath) || !$this->isEncoded($parts['fragment'] ?? '')) {
+            return $this->unresolved($href, 'invalid URL encoding', $reported);
+        }
+        $target = $this->target($rawPath);
+        if (is_string($target)) {
+            return $this->unresolved($href, $target, $reported);
+        }
+        [$normalized, $mapped] = $target;
         $resolved = $this->resolveFragment($fragment, $mapped);
         if ($resolved === null) {
             return $this->unresolved($href, 'fragment missing from target', $reported);
@@ -157,6 +158,32 @@ final class DirectoryLinks
         }
 
         return $newHref;
+    }
+
+    /**
+     * The file a path names in the source tree and in the converted tree, or the reason it names none.
+     *
+     * @return array{string, string}|string
+     */
+    private function target(string $rawPath): array|string
+    {
+        $source = $this->source;
+        $relative = $rawPath === '' ? $source : (dirname($source) === '.' ? $rawPath : dirname($source) . '/' . $rawPath);
+        $normalized = self::normalizePath(rawurldecode($relative));
+        if ($normalized === null) {
+            return 'outside source directory';
+        }
+        $mapped = preg_replace('/\.(md|markdown)$/i', '.crv', $normalized);
+
+        return $mapped === null || !isset($this->outputs[$mapped]) ? 'target missing from output' : [$normalized, $mapped];
+    }
+
+    /**
+     * Whether every percent sign starts an escape and the escapes give UTF-8.
+     */
+    private function isEncoded(string $part): bool
+    {
+        return preg_match('/%(?![0-9A-Fa-f]{2})/', $part) !== 1 && preg_match('//u', rawurldecode($part)) === 1;
     }
 
     private function unresolved(string $href, string $reason, bool $reported): null
