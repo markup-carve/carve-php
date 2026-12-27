@@ -120,7 +120,7 @@ final class TypedTextExport
     ): string {
         $nodes = new TypedMarkdownNodes();
         $scan = $this->scan($doc, $nodes);
-        $losses = new TypedExportLosses();
+        $losses = new TypedExportLosses(fallbacks: true);
         $uses = $scan->snippetUses;
         if ($standIns !== null) {
             $losses->standIns($standIns);

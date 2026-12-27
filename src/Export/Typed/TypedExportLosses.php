@@ -50,7 +50,10 @@ final class TypedExportLosses
      */
     private SplObjectStorage $copies;
 
-    public function __construct()
+    /**
+     * @param bool $fallbacks Whether the export writes the fallback of an extension, never its slots.
+     */
+    public function __construct(private readonly bool $fallbacks = false)
     {
         $this->copies = new SplObjectStorage();
     }
@@ -144,6 +147,21 @@ final class TypedExportLosses
     }
 
     /**
+     * The slots of a node in the order of the walk, which gives a node that two slots share the path in the first one.
+     *
+     * @return array<string>
+     */
+    private function slots(Node $node): array
+    {
+        $slots = NodeSlotOrder::BY_KIND[$node->type()->value];
+        if (!$this->fallbacks || !$node instanceof BlockExtension) {
+            return $slots;
+        }
+
+        return ['fallback', ...array_diff($slots, ['fallback'])];
+    }
+
+    /**
      * Findings::paths() over the readonly tree: each node's JSON pointer through its node slots.
      *
      * @return \SplObjectStorage<\MarkupCarve\Carve\Ast\Node, string>
@@ -156,7 +174,7 @@ final class TypedExportLosses
         while ($stack !== []) {
             [$node, $path] = array_pop($stack);
             $paths[$node] = $path;
-            foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $slot) {
+            foreach ($this->slots($node) as $slot) {
                 if ($slot === self::SLOTS && ($node instanceof BlockExtension || $node instanceof InlineExtension)) {
                     foreach ($node->slots->items ?? [] as $name => $items) {
                         foreach ($items as $at => $item) {
