@@ -102,7 +102,7 @@ final class TypedTextTables
             };
         }
 
-        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', AnsiText::trim($out));
+        return AnsiText::oneLine($out);
     }
 
     /**

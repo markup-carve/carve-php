@@ -160,7 +160,7 @@ final class TypedTextExport
         $ansi = $this->inline->ansi;
         $text = $ansi ? AnsiText::trim($body) : AnsiText::trimEnd((string)preg_replace('/^\n+/', '', $body));
 
-        return ExportText::stripBidi(str_replace(AnsiText::NBSP_HOLD, ' ', $text . "\n"));
+        return ExportText::stripBidi(str_replace([AnsiText::BLANK_HOLD, AnsiText::NBSP_HOLD], ['', ' '], $text . "\n"));
     }
 
     /**
@@ -414,7 +414,7 @@ final class TypedTextExport
 
     public function captionLine(Caption $caption): string
     {
-        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', AnsiText::trim($this->blocks($caption->children)));
+        return AnsiText::oneLine($this->blocks($caption->children));
     }
 
     public function captionBlock(Caption $caption): string
@@ -481,7 +481,10 @@ final class TypedTextExport
             $out .= $this->inline->style($this->inline->clean($node->groupLabel), AnsiText::BOLD) . "\n\n";
         }
         if (!$this->inline->ansi) {
-            return $out . $content . "\n";
+            // The first pass takes every second empty line of a run, the second pass the ones between.
+            $held = str_replace(["\n\n", "\n\n"], "\n" . AnsiText::BLANK_HOLD . "\n", $content);
+
+            return $out . (str_starts_with($held, "\n") ? AnsiText::BLANK_HOLD : '') . $held . "\n";
         }
         if ($node->syntax !== null && $node->syntax !== '') {
             $out .= $this->inline->style('┌── ' . $this->inline->clean($node->syntax) . ' ', AnsiText::DIM) . "\n";
