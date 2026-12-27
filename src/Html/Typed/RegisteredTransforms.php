@@ -5,9 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\CarveRenderError;
-use MarkupCarve\Carve\Diagnostics\Channel;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\EngineReplay;
 use MarkupCarve\Carve\Generated\OptionsConverter;
@@ -15,6 +12,7 @@ use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Option\PhpRender;
 use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\RenderResult;
+use MarkupCarve\Carve\StrictLosses;
 
 /**
  * `render()` and `renderWithDiagnostics()` with a registered extension that has a document transform: the render runs
@@ -48,27 +46,33 @@ final class RegisteredTransforms
 
     /**
      * Under `strictLosses` a render loss refuses the render, as `render()` does without transforms.
-     *
-     * @throws \MarkupCarve\Carve\CarveRenderError
      */
     public function html(Document|string $input, ?TypedOptions $options, ?PhpRender $host): string
     {
-        $result = $this->result($input, $options, $host);
-        $lost = array_values(array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss));
-        if (
-            $lost !== []
-            && $options !== null
-            && (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])->strictLosses
-        ) {
-            throw new CarveRenderError($lost);
+        if ($options === null) {
+            return $this->result($input, null, $host)->html;
         }
+        $opts = (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render']);
 
-        return $result->html;
+        return $opts->strictLosses
+            ? (new StrictLosses($opts))->html($this->run($input, $options, $host, 1))
+            : $this->result($input, $options, $host)->html;
     }
 
     public function result(Document|string $input, ?TypedOptions $options, ?PhpRender $host): RenderResult
     {
-        $readonly = new ReadonlyTransforms();
+        return $this->run($input, $options, $host, 0);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
+     * @param \MarkupCarve\Carve\Options|null $options
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host
+     * @param int $leastLosses The least number of losses the record keeps, over `maxLosses`.
+     */
+    private function run(Document|string $input, ?TypedOptions $options, ?PhpRender $host, int $leastLosses): RenderResult
+    {
+        $readonly = new ReadonlyTransforms($leastLosses);
         $result = $readonly->of($input, [], $options, $host);
         if ($result !== null) {
             return $result;
@@ -76,11 +80,15 @@ final class RegisteredTransforms
         $replayed = $readonly->replayed();
 
         $engineInput = TypedSources::input($input);
+        $engineOptions = $options ?? [];
+        if ($options !== null && $options->maxLosses < $leastLosses) {
+            $engineOptions = ['maxLosses' => $leastLosses] + (new OptionsConverter($options))->toSelectedArray();
+        }
 
         return Engine::renderWithDocumentTransforms(
             $engineInput,
             $replayed ?? [],
-            $options ?? [],
+            $engineOptions,
             $host,
             $replayed === null,
             new EngineReplay($readonly->claimReplay(), $readonly->includeReplay()),

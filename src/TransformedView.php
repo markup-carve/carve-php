@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
-use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
@@ -80,9 +79,7 @@ final readonly class TransformedView
             );
         }
 
-        [$entries, $suppressed] = Cap::apply($entries, $opts, true);
-
-        return new RenderResult($opts->strictLosses && $log->entries !== [] ? '' : $html, $entries, $suppressed);
+        return (new StrictLosses($opts))->record($html, $entries);
     }
 
     /**
@@ -90,6 +87,8 @@ final readonly class TransformedView
      */
     public function html(EngineOptions $opts): string
     {
-        return (new StrictLosses($opts))->html($this->result($opts, false));
+        $strict = new StrictLosses($opts);
+
+        return $strict->html($this->result($strict->keepingOne(), $opts->strictLosses));
     }
 }
