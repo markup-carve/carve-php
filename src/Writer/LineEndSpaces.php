@@ -184,9 +184,6 @@ final class LineEndSpaces
     private function lineEnd(array $nodes, int $at, bool $atLineEnd): int
     {
         $behind = $nodes[$at + 1] ?? null;
-        if ($behind instanceof Text && preg_match('/\A\r[ \t]*\n/', $behind->value) === 1) {
-            return 1;
-        }
         $length = $behind instanceof Text && preg_match(self::ONLY_CR, $behind->value) === 1 ? 2 : 1;
         $next = $nodes[$at + $length] ?? null;
 

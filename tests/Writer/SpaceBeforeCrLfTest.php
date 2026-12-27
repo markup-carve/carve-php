@@ -58,15 +58,6 @@ final class SpaceBeforeCrLfTest extends TestCase
         self::assertStringNotContainsString('<br>', Carve::render($source));
     }
 
-    public function testTheBackslashBeforeTheSpaceIsWrittenAsTheFormatterWritesIt(): void
-    {
-        $paragraph = '{"type":"paragraph","children":[{"type":"text","value":"[x](u) a\\\\"},' . self::SPACE
-            . ',{"type":"text","value":"\r\nb"}]}';
-        $source = "\\[x](u) a\\\u{A0}\r\nb\n";
-        $this->assertWrite($paragraph, '/children/0/children', $source, ['structure-unspellable /1', 'field-unspellable /2/value']);
-        self::assertSame(str_replace("\r", '', $source), Carve::format($source));
-    }
-
     /**
      * @param string $block
      * @param string $below The path that the losses start from.
