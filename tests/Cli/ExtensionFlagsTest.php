@@ -225,6 +225,26 @@ final class ExtensionFlagsTest extends TestCase
         self::assertSame($expected, $stdout);
     }
 
+    #[DataProvider('tabLists')]
+    public function testOverlappingCatalogNamesAreAcceptedWithOptions(string $list): void
+    {
+        $options = ['--extension-options', '{"carve.tabs":{"mode":"aria"}}', 'a.crv'];
+        [$expectedStatus, $expected] = self::runCommand(['render', '--extensions', '["carve.tabs"]', ...$options], self::TABS);
+        [$status, $stdout, $stderr] = self::runCommand(['render', '--extensions', $list, ...$options], self::TABS);
+        self::assertSame([0, 0, ''], [$expectedStatus, $status, $stderr]);
+        self::assertStringContainsString('role="tablist"', $expected);
+        self::assertSame($expected, $stdout);
+    }
+
+    public function testAConfiguredNameListedTwiceInTheNamedOptionIsRefused(): void
+    {
+        $args = [
+            'render', '--option', 'extensions=["carve.tabs","carve.tabs"]',
+            '--option', 'renderers={"carve.tabs":{"standard":{"mode":"aria"}}}', 'a.crv',
+        ];
+        self::assertSame([2, '', "carve[usage]: option extensions: duplicate name carve.tab\n"], self::runCommand($args, self::TABS));
+    }
+
     /**
      * @param array<string> $args
      * @param string $source The text of `a.crv`.
