@@ -78,8 +78,10 @@ final readonly class KeptNodes
         $pairs = new LeafPairs($this->leaves->in($tree), $this->leaves->in($source), $source);
         foreach ($pairs->all() as [$held, $back]) {
             // The writer joins spans side by side, and the report names those behind the first one.
-            $isSpan = static fn (string $path): bool => isset($held->spanPaths[$path]);
-            array_push($lost, ...array_filter($silent->in($held, $back), static fn (string $path): bool => !$isSpan($path)));
+            array_push($lost, ...array_filter(
+                $silent->in($held, $back),
+                static fn (string $path): bool => !isset($held->spanPaths[$path]),
+            ));
         }
 
         if ($lost === []) {

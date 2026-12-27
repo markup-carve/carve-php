@@ -11,12 +11,14 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\LiteralInline;
 use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\RawInline;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
@@ -213,6 +215,11 @@ final readonly class WrittenLeaves
 
             return $this->lettersOf($this->read->value($node));
         }
+        if ($node instanceof SoftBreak || $node instanceof HardBreak) {
+            $leaf->nodes[$path] = $node->type()->value . WrittenLeaf::CONTENT;
+
+            return '';
+        }
         if ($node instanceof InlineExtension) {
             // Its source stands for what it holds.
             $inner = new WrittenLeaf();
@@ -223,11 +230,17 @@ final readonly class WrittenLeaves
             return '';
         }
         $letters = $this->addFields($node, $path, $leaf, $keyed || $this->isKeyed($node));
+        $name = $node->type()->value;
         // The definition gives the target of a reference, so its key names it.
         $key = $this->read->foldedKey($node);
-        $names = $key !== null ? ['', $key]
-            : array_map(fn (string $field): string => (string)$this->read->string($node, $field), self::NAMING_FIELDS);
-        $leaf->nodes[$path] = implode(' ', [$node->type()->value, ...$names]) . WrittenLeaf::CONTENT . substr($letters, 0, self::LETTERS);
+        if ($key !== null) {
+            $name .= '  ' . $key;
+        } else {
+            foreach (self::NAMING_FIELDS as $field) {
+                $name .= ' ' . $this->read->string($node, $field);
+            }
+        }
+        $leaf->nodes[$path] = $name . WrittenLeaf::CONTENT . substr($letters, 0, self::LETTERS);
 
         return substr($letters, 0, self::LETTERS);
     }

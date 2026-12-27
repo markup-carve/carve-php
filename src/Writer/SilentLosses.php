@@ -50,8 +50,14 @@ final class SilentLosses
     public function in(WrittenLeaf $held, WrittenLeaf $back): array
     {
         $nodes = array_diff_key($held->nodes, $this->reported);
+        if (array_values($nodes) === array_values($back->nodes)) {
+            return [];
+        }
         $same = static fn (string $node): string => $node;
         [$left, $missing] = $this->matched($nodes, $back->nodes, $same);
+        if ($missing === []) {
+            return [];
+        }
         $changed = array_intersect_key($missing, $this->changed + $this->above($missing));
         [$left, $renamed] = $this->matched($changed, $left, $this->nameOf(...));
         $named = array_filter($renamed, $this->hasReportedName(...), ARRAY_FILTER_USE_KEY);
