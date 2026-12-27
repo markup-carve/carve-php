@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Extension\ClaimMoves;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Include\ShownIncludePath;
 use MarkupCarve\Carve\Layout\SourceLines;
 use MarkupCarve\Carve\Utf8;
 use WeakMap;
@@ -206,12 +207,7 @@ final class TypedFindings
 
     public function includeWithoutResolver(Frame $frame, IncludeNode $node): void
     {
-        $path = $node->path;
-        if (str_starts_with($path, '/')) {
-            $path = '[absolute path]';
-        } elseif (preg_match('~^[A-Za-z][A-Za-z0-9+.-]*:~', $path) === 1) {
-            $path = '[URI]';
-        }
+        $path = (new ShownIncludePath())->of($node->path);
         $code = DiagnosticCode::IncludeNoResolver;
         $this->note($frame, $code, message: Message::fill($code->value, ['path' => $path]));
     }
