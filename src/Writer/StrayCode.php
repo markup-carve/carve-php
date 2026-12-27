@@ -56,7 +56,7 @@ final readonly class StrayCode
         if ($second === null) {
             return $first;
         }
-        $after = $this->readingOf($leaves, $second);
+        $after = $this->readingOf($leaves, $second->result);
         // A leaf that gains nothing keeps its spelling.
         $improved = array_filter(
             $before->strayed,
@@ -65,12 +65,13 @@ final readonly class StrayCode
         );
         if (count($improved) < count($before->strayed)) {
             $third = $this->escaped($tree, $first, array_intersect_key($leaves, $improved), $write);
-            if ($third !== null && $this->readingOf($leaves, $third)->isBetterThan($before)) {
-                return $third;
+            $last = $third === null ? $before : $this->readingOf($leaves, $third->result);
+            if ($third !== null && $last->isBetterThan($before)) {
+                return $third->withJoinedCells($tree, $last->source);
             }
         }
 
-        return $after->isBetterThan($before) ? $second : $first;
+        return $after->isBetterThan($before) ? $second->withJoinedCells($tree, $after->source) : $first;
     }
 
     /**
@@ -81,7 +82,7 @@ final readonly class StrayCode
      * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $chosen
      * @param \Closure(\MarkupCarve\Carve\Ast\Node\Document): \MarkupCarve\Carve\Writer\WriteResult $write
      */
-    private function escaped(Document $tree, WriteResult $first, array $chosen, Closure $write): ?WriteResult
+    private function escaped(Document $tree, WriteResult $first, array $chosen, Closure $write): ?EscapedWrite
     {
         $texts = '';
         foreach ($chosen as $leaf) {
@@ -95,7 +96,7 @@ final readonly class StrayCode
         $copy = $this->leaves->with($tree, $chosen, $change);
         $written = (new LiveText())->escaped($copy, $write($copy));
 
-        return new WriteResult(str_replace($marks, [Atom::TICK, Atom::ESCAPE], $written->source), $written->diagnostics);
+        return new EscapedWrite($written->source, $written->diagnostics, $marks);
     }
 
     /**
@@ -122,7 +123,9 @@ final readonly class StrayCode
             $held = $this->joined($leaves);
             $back = $this->joined($read);
 
-            return new StrayReading($this->strays($held, $back, $written->source), $strayed, ['' => $losses->in($held, $back)], $reported);
+            $silent = ['' => $losses->in($held, $back)];
+
+            return new StrayReading($source, $this->strays($held, $back, $written->source), $strayed, $silent, $reported);
         }
         $silent = [];
         $count = 0;
@@ -136,7 +139,7 @@ final readonly class StrayCode
             }
         }
 
-        return new StrayReading($count, $strayed, $silent, $reported);
+        return new StrayReading($source, $count, $strayed, $silent, $reported);
     }
 
     /**

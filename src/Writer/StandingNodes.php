@@ -47,7 +47,33 @@ final class StandingNodes
         $spans = new SpelledSpans($this->read, $tree);
         $marked = $spans->tree();
 
-        return $marked === null ? $this->settled($tree, $written) : $spans->located($this->settled($marked, $spans->placed($written)));
+        if ($marked === null) {
+            return $this->settled($tree, $written);
+        }
+        $settled = $spans->located($this->settled($marked, $spans->placed($written)));
+
+        return $this->withLostCounts($tree, $spans, $written, $settled);
+    }
+
+    /**
+     * `$settled` with the reports of `$written` on counts whose cell does not stand: its mark can stand and belong to
+     * another cell.
+     */
+    private function withLostCounts(Document $tree, SpelledSpans $spans, WriteResult $written, WriteResult $settled): WriteResult
+    {
+        $kept = [];
+        foreach ($settled->diagnostics as $entry) {
+            $kept[(string)$entry->path] = true;
+        }
+        $lost = array_filter(
+            $written->diagnostics,
+            fn (Diagnostic $entry): bool => !isset($kept[(string)$entry->path])
+                && preg_match('~^(.*)/(?:col|row)span$~sD', (string)$entry->path, $match) === 1
+                && !$this->stands($spans->writtenPath($match[1])),
+        );
+
+        return $lost === [] ? $settled
+            : new WriteResult($settled->source, EntryOrder::sort($tree, [...$settled->diagnostics, ...array_values($lost)]));
     }
 
     private function holdsSpanOrExtension(Node $node): bool
