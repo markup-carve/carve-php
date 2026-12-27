@@ -101,7 +101,8 @@ final class HtmlImporter
      * @param bool $djotTerminalBreak The Djot hub keeps a hard break at a block's end.
      * @param Assess|null $assess
      *   Internal: the GFM hub reads the document, its encoded text and its diagnostics (carve#7059).
-     * @param bool $commentEmptyTerms Internal: a source format through the hub keeps an empty term (carve#7156).
+     * @param bool $throughHub Internal: Djot, Markdown or GFM through the hub keeps an empty term (carve#7156)
+     *   and reports a dropped empty heading (carve#8879).
      * @param string|null $djotImageAlt Internal: the Djot hub's carrier for an authored image alt attribute.
      * @param bool $sourceForms Internal: the hub's reference forms are authored in its source format.
      * @param string|null $sourceText Internal: the hub's source text, whose length gives the copy budget (C2-M-119).
@@ -127,7 +128,7 @@ final class HtmlImporter
         bool $markdownEdges = false,
         bool $djotTerminalBreak = false,
         ?Closure $assess = null,
-        bool $commentEmptyTerms = false,
+        bool $throughHub = false,
         ?string $djotImageAlt = null,
         bool $sourceForms = false,
         ?string $sourceText = null,
@@ -192,7 +193,7 @@ final class HtmlImporter
         $context->djotTerminalBreak = $djotTerminalBreak;
         $context->spacedCellBreaks = $spacedCellBreaks;
         $context->referenceTooltips = $referenceTooltips;
-        $context->commentEmptyTerms = $commentEmptyTerms;
+        $context->throughHub = $throughHub;
         $context->djotImageAlt = $djotImageAlt;
         $context->djotNoteCarrier = $djotNoteCarrier;
         $context->nodeBudget = $nodeBudget;

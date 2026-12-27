@@ -185,7 +185,7 @@ final class HubImporter
                 gfmAbbreviationWords: $hasAbbreviations,
                 markdownEdges: $format !== ImportFormat::Djot,
                 djotTerminalBreak: $format === ImportFormat::Djot,
-                commentEmptyTerms: true,
+                throughHub: true,
                 djotImageAlt: $sink->djotAltCarrier,
                 djotNoteCarrier: $sink->djotNoteCarrier,
                 sourceForms: true,

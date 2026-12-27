@@ -118,8 +118,8 @@ TOML), container directives (`:::note[Title]`) and GitHub alerts (`> [!NOTE]`) b
 frontmatter, admonitions and divs, and a Djot list keeps a start of `0`. Dollar math (`$x$` or a `$$` block) is
 literal by default for Markdown and GFM; pass `new PhpImport(ImportFormat::Gfm, math: true)` (or `ImportFormat::Markdown`) to import it as math.
 The command-line equivalent is `carve import --from gfm --math`. Generated Djot heading ids are left to the Carve
-renderer. Known losses of the 0.2 language: a loose list of one item is tight, an empty heading is dropped (Markdown
-and GFM report it as `import-structure-repaired`), a Djot list delimiter `(1)` becomes `.` (reported as
+renderer. Known losses of the 0.2 language: a loose list of one item is tight, an empty heading is dropped
+(reported as `import-structure-repaired`, or `structure-unspellable` at the root of a Djot document), a Djot list delimiter `(1)` becomes `.` (reported as
 `import-element-mapped`), Djot reference links become inline links, a code fence keeps only its language, and Djot
 smart punctuation keeps its glyph. A finding names its byte range in the input where the importer can locate it.
 

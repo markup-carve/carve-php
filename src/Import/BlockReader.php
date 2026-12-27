@@ -354,7 +354,7 @@ final class BlockReader
             'h1', 'h2', 'h3', 'h4', 'h5', 'h6' => $this->withContent(
                 $this->heading($node, (int)$node->name[1]),
                 $node,
-                $this->context->markdownEdges,
+                $this->context->throughHub,
             ),
             'hr' => [['type' => 'thematic_break'] + Attrs::of($node, $this->context)],
             'blockquote' => [['type' => 'block_quote', 'children' => $this->blocks($node)] + Attrs::of($node, $this->context)],
@@ -366,11 +366,11 @@ final class BlockReader
 
     /**
      * C2-M-069: a paragraph, heading or term with no content is dropped; a drop that loses an attribute is reported.
-     * So is a Markdown or GFM heading (carve-js#6958): its author wrote a heading, where empty HTML tags carry nothing.
+     * So is a heading of Djot, Markdown or GFM (carve#8879): its author wrote a heading, where empty HTML tags carry nothing.
      *
      * @param array<string, mixed> $block
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
-     * @param bool $authoredHeading Whether the block is a heading of Markdown or GFM input.
+     * @param bool $authoredHeading Whether the block is a heading of Djot, Markdown or GFM input.
      *
      * @return array<array<string, mixed>>
      */

@@ -232,7 +232,10 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
         $emptyId = (array_change_key_case($attributes)['id'] ?? null) === '';
 
-        return '<' . $tag . $this->renderAttributesExcluding($node, $emptyId ? ['id'] : []) . '>' . $content . "\n";
+        $heading = '<' . $tag . $this->renderAttributesExcluding($node, $emptyId ? ['id'] : []) . '>' . $content;
+
+        // Empty spans may leave no content; the section keeps the heading in the tree, as above.
+        return (trim(strip_tags($body)) === '' ? '<section>' . $heading . '</section>' : $heading) . "\n";
     }
 
     /**

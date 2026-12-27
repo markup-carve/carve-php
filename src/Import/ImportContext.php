@@ -136,9 +136,10 @@ final class ImportContext
     public array $joinedValues = [];
 
     /**
-     * A source format through the hub: an empty term keeps an empty line comment, as an empty item does (C2-A-186).
+     * Djot, Markdown and GFM through the hub: an empty term keeps an empty line comment, as an empty item does
+     * (C2-A-186), and a dropped empty heading is reported.
      */
-    public bool $commentEmptyTerms = false;
+    public bool $throughHub = false;
 
     /**
      * A line of an alt text opens as a list item does, which the writer does not escape (carve#7523).
