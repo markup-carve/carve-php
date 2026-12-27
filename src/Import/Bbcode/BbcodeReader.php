@@ -115,9 +115,13 @@ final class BbcodeReader
      */
     public function read(): array
     {
-        preg_match_all(self::TAG, $this->input, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
-        foreach ($matches as $match) {
+        $from = 0;
+        while (
+            $from !== null
+            && preg_match(self::TAG, $this->input, $match, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL, $from) === 1
+        ) {
             $this->tag($match);
+            $from = $this->nextTagFrom();
         }
         $this->text(substr($this->input, $this->at));
         for ($open = count($this->stack); $open > 1; $open--) {
@@ -128,6 +132,20 @@ final class BbcodeReader
         }
 
         return $this->root->children;
+    }
+
+    /**
+     * C2-T-077: nothing in a protected tag is a tag, so the scan goes on at its closer; null where it has none.
+     */
+    private function nextTagFrom(): ?int
+    {
+        $name = $this->top()->name;
+        if (!isset(BbcodeTags::VERBATIM[$name])) {
+            return $this->at;
+        }
+        $closer = '/\[\/' . $name . '(?:=[^\]]*|[ \t]+[^\]]*)?\]/i';
+
+        return preg_match($closer, $this->input, $match, PREG_OFFSET_CAPTURE, $this->at) === 1 ? $match[0][1] : null;
     }
 
     private function top(): BbcodeTag
@@ -157,10 +175,6 @@ final class BbcodeReader
         $whole = (string)$match[0][0];
         $slash = $match[1][0] === '/';
         $name = mb_strtolower((string)$match[2][0], 'UTF-8');
-        $top = $this->top();
-        if (isset(BbcodeTags::VERBATIM[$top->name]) && !($slash && $name === $top->name)) {
-            return;
-        }
         $start = $match[0][1];
         $this->text(substr($this->input, $this->at, $start - $this->at));
         $this->at = $start + strlen($whole);
