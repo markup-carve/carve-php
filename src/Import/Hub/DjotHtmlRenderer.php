@@ -217,7 +217,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
     {
         $tag = 'h' . $node->getLevel();
         $body = $this->renderChildren($node);
-        if (str_replace('<span></span>', '', $body) === '' && $node->getParent() instanceof Document) {
+        if ($body === '' && $node->getParent() instanceof Document) {
             // As in djot.js output, the empty heading opens a section, so the tree keeps it and the writer reports it.
             return '<section><' . $tag . $this->renderAttributesExcluding($node, []) . '></' . $tag . "></section>\n";
         }
@@ -232,7 +232,10 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
         $emptyId = (array_change_key_case($attributes)['id'] ?? null) === '';
 
-        return '<' . $tag . $this->renderAttributesExcluding($node, $emptyId ? ['id'] : []) . '>' . $content . "\n";
+        $heading = '<' . $tag . $this->renderAttributesExcluding($node, $emptyId ? ['id'] : []) . '>' . $content;
+
+        // Empty spans may leave no content; the section keeps the heading in the tree, as above.
+        return (trim(strip_tags($body)) === '' ? '<section>' . $heading . '</section>' : $heading) . "\n";
     }
 
     /**

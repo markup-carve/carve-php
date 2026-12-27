@@ -30,6 +30,11 @@ final class DjotEmptyHeading8879Test extends TestCase
     private const ROOT = 'warning render-loss structure-unspellable: Carve source cannot spell a heading node here';
 
     /**
+     * @var string
+     */
+    private const SECTION_CLASS = 'warning render-loss import-attribute-dropped: Attribute class of a section dropped';
+
+    /**
      * @return iterable<string, array{string, string, list<string>}>
      */
     public static function imports(): iterable
@@ -50,11 +55,14 @@ final class DjotEmptyHeading8879Test extends TestCase
         yield 'note' => ["a[^1]\n\n[^1]: #\n", "a[^1]\n\n[^1]: %%\n", [self::ATTRIBUTED]];
         yield 'root' => ["#\n", "\n", [self::ROOT]];
         yield 'root with an empty span' => ["# []{}\n", "\n", [self::ROOT]];
+        yield 'root with two empty spans' => ["# []{} []{}\n", "\n", [self::ROOT]];
+        yield 'root with nested empty spans' => ["# [[]{}]{}\n", "\n", [self::ROOT]];
+        yield 'root with an attributed empty span' => ["{#x .k}\n# []{}\n", "\n", [self::SECTION_CLASS, self::ROOT]];
         yield 'root with an image' => ["# ![](x)\n", "= ![](x)\n", []];
         yield 'root with an attributed image' => [
             "{#x .k}\n# ![](x)\n",
             "{#x}\n= ![](x)\n",
-            ['warning render-loss import-attribute-dropped: Attribute class of a section dropped'],
+            [self::SECTION_CLASS],
         ];
 
         yield 'heading with text' => ["- # a\n", "- = a\n", []];
