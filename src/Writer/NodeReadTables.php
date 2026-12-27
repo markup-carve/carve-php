@@ -47,7 +47,8 @@ trait NodeReadTables
     public function writtenColspan(array $cells, int $at): int
     {
         $colspan = $this->colspan($cells[$at]) ?? 1;
-        if ($colspan <= self::WRITTEN_COLSPAN) {
+        // A mark cell adds no marks for a count of its own.
+        if ($colspan <= self::WRITTEN_COLSPAN || $this->span($cells[$at]) !== null) {
             return $colspan;
         }
         $marked = 1;

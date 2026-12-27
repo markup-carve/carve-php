@@ -130,6 +130,22 @@ final class ColspanLimit8944Test extends TestCase
     }
 
     /**
+     * A mark cell is written as one column, so the size of its own count changes nothing.
+     */
+    public function testACountOfAMarkCellHasNoLimit(): void
+    {
+        $written = array_map(static function (int $count): array {
+            $marks = array_fill(0, 3, new TableCell([], false, TableCellSpan::Colspan, $count));
+            $result = Carve::writeWithDiagnostics(self::document(self::table(5, [self::cell('a'), ...$marks, self::cell('b')])));
+
+            return [$result->source, array_map(static fn (Diagnostic $entry): ?string => $entry->path, $result->diagnostics)];
+        }, [5, self::HUGE]);
+
+        self::assertSame("| a | < | < | < | b |\n", $written[0][0]);
+        self::assertSame($written[0], $written[1]);
+    }
+
+    /**
      * A cell writes the text of a nested table, whose own report covers the count.
      */
     public function testATableInACellTakesNoMemoryForTheCount(): void
