@@ -144,8 +144,12 @@ final class TableInclude
         return [$text, $kept];
     }
 
-    public static function malformed(string $source, string $separator): bool
+    /**
+     * The offset of the quote the text leaves open (C2-B-181), or null.
+     */
+    public static function malformedAt(string $source, string $separator): ?int
     {
+        $quote = 0;
         $quoted = false;
         $fieldStart = true;
         for ($i = 0, $n = strlen($source); $i < $n; $i++) {
@@ -155,6 +159,7 @@ final class TableInclude
                     $i++;
                 } elseif ($quoted || $fieldStart) {
                     $quoted = !$quoted;
+                    $quote = $i;
                 }
             } elseif (!$quoted && ($ch === $separator || $ch === "\n")) {
                 $fieldStart = true;
@@ -163,7 +168,7 @@ final class TableInclude
             }
         }
 
-        return $quoted;
+        return $quoted ? $quote : null;
     }
 
     /**

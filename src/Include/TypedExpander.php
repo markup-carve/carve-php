@@ -582,11 +582,12 @@ final class TypedExpander
 
             return;
         }
-        if ($include->malformed()) {
+        $malformed = $include->malformed();
+        if ($malformed !== null) {
             $frame = new Frame(Frame::CODE, $file->bom);
             $frame->handle = $table;
             $code = DiagnosticCode::DelimitedTableMalformed;
-            $this->findings->includeNote($frame, $code, Message::fill($code->value), $inner->origin);
+            $this->findings->includeNote($frame, $code, Message::fill($code->value), $inner->origin, $malformed);
         }
         $expansion->children = [$table];
         $expansion->copiesCaption = true;

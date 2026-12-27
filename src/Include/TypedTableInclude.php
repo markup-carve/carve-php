@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Block\TypedInlineFactory;
 use MarkupCarve\Carve\Block\TypedPositions;
 use MarkupCarve\Carve\Block\TypedTableFactory;
+use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use function array_slice;
 use function count;
@@ -79,11 +80,13 @@ final class TypedTableInclude
     }
 
     /**
-     * Whether the file's quoting is left open, which the include reports (C2-B-181).
+     * The range of the quote the file leaves open, which the include reports (C2-B-181), or null.
      */
-    public function malformed(): bool
+    public function malformed(): ?ByteRange
     {
-        return TableInclude::malformed($this->file->content, $this->separator);
+        $at = TableInclude::malformedAt($this->file->content, $this->separator);
+
+        return $at === null ? null : new ByteRange($this->file->bom + $at, $this->file->bom + $at + 1);
     }
 
     /**
