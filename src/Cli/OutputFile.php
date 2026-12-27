@@ -34,12 +34,12 @@ final class OutputFile
 
     /**
      * @param string $path
-     * @param array<int, string> $inputs
+     * @param array<string> $inputs
      */
     public function __construct(private readonly string $path, array $inputs)
     {
         $own = $this->identity($path);
-        foreach ($inputs as $index => $input) {
+        foreach (array_values($inputs) as $index => $input) {
             if ($input !== '-' && $this->identity($input) === $own) {
                 $this->withoutProduct[$index] = true;
             }

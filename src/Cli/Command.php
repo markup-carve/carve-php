@@ -343,7 +343,7 @@ HELP;
         $records = [];
         $includeRecords = [];
         try {
-            foreach ($files as $index => $file) {
+            foreach (array_values($files) as $index => $file) {
                 $target?->begin($index);
                 [$code, $record, $includeRecord] = self::one($parsed, $file, $in, $target ?? $out, $err);
                 $status = max($status, $code);
