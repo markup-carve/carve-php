@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Value\IncludeNodeOptions;
-use MarkupCarve\Carve\Include\ShownIncludePath;
 
 /**
  * The source line of an include directive from its readonly node, which an unexpanded include writes in its place.
@@ -111,6 +110,6 @@ final class TypedIncludeText
      */
     public function shownPath(IncludeNode $node): string
     {
-        return (new ShownIncludePath())->of($node->path);
+        return $node->path;
     }
 }

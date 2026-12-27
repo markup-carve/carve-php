@@ -15,7 +15,6 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Extension\ClaimMoves;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Include\ShownIncludePath;
 use MarkupCarve\Carve\Layout\SourceLines;
 use MarkupCarve\Carve\Utf8;
 use WeakMap;
@@ -207,7 +206,7 @@ final class TypedFindings
 
     public function includeWithoutResolver(Frame $frame, IncludeNode $node): void
     {
-        $path = (new ShownIncludePath())->of($node->path);
+        $path = $node->path;
         $code = DiagnosticCode::IncludeNoResolver;
         $this->note($frame, $code, message: Message::fill($code->value, ['path' => $path]));
     }
