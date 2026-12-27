@@ -46,7 +46,7 @@ final class DjotTaskMarkerView
             }
             $content = $item['content'] ?? '';
             $split = $item !== null && $item['type'] === ListBlock::TYPE_TASK
-                && preg_match('/\A(?:[:>](?:[ \t]|$)|[-*+][ \t]|[0-9]+[.)][ \t])/', $content) === 1;
+                && preg_match('/\A(?:[:>](?:[ \t]|$)|[-*+][ \t]|[0-9]+[.)][ \t]|\[\^[^\]\r\n]+\]:(?:[ \t]|$))/', $content) === 1;
             $source = $lineMap[$at] ?? $at;
             if ($split) {
                 $changed = true;

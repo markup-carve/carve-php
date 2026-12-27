@@ -29,7 +29,7 @@ trait DjotTaskListView
         if ($split !== null) {
             (new DjotTaskQuoteParagraphs())->join($parent, $split[3]);
         }
-        $consumed = $this->keepNestedStartListTight($parent, $view, $start, $consumed, $marker);
+        $consumed = $this->keepNestedStartListTight($parent, $view, $start, $consumed, $marker, $map);
 
         return $consumed !== null && $split !== null
             ? ($original[$start + $consumed - 1] ?? $start + $consumed - 1) - $start + 1

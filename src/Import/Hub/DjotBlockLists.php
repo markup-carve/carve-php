@@ -151,7 +151,7 @@ trait DjotBlockLists
         // Djot permits a destination glued to the colon. Do this after recognizing a list opener so code and raw
         // blocks retain their literal source, but before the library decides whether its marker line is a paragraph.
         $opener = preg_replace(
-            '/\A([ \t]*(?:[-*+](?: \[[ xX]\])?|\(?(?:\d+|[A-Za-z]+)[.)]) [ \t]*\[[^\]\r\n]+\]:)(?=\S)/',
+            '/\A([ \t]*(?:[-*+](?: \[[ xX]\])?|\(?(?:\d+|[A-Za-z]+)[.)]) [ \t]*\[(?!\^)[^\]\r\n]+\]:)(?=\S)/',
             '$1 ',
             $lines[$start],
         ) ?? $lines[$start];
@@ -204,9 +204,16 @@ trait DjotBlockLists
      * @param int $start
      * @param int|null $consumed
      * @param array{content: string}|null $marker
+     * @param array<int>|null $lineMap
      */
-    private function keepNestedStartListTight(Node $parent, array $lines, int $start, ?int $consumed, ?array $marker): ?int
-    {
+    private function keepNestedStartListTight(
+        Node $parent,
+        array $lines,
+        int $start,
+        ?int $consumed,
+        ?array $marker,
+        ?array $lineMap,
+    ): ?int {
         if ($consumed === null || $marker === null) {
             return $consumed;
         }
@@ -227,7 +234,7 @@ trait DjotBlockLists
                 continue;
             }
             if (IndentationHelper::isBlankLine($lines[$i])) {
-                $blank = $blank || !isset($this->noteBlanks[$this->sourceIndex($i)]);
+                $blank = $blank || !$this->isNoteBlank($i, $lineMap);
                 $paragraph = false;
 
                 continue;
@@ -397,8 +404,11 @@ trait DjotBlockLists
             return true;
         }
 
-        // An item that starts with an attribute group is read as blocks, which tell a refused group.
-        return str_starts_with($line, '{') || preg_match('/\A#{1,6}\t/', $line) === 1 || parent::isBlockElementStart($line);
+        // An item that starts with an attribute group is read as blocks, which tell a refused group. The library knows
+        // neither a heading marker with a tab nor a note here.
+        return str_starts_with($line, '{')
+            || preg_match('/\A(?:#{1,6}\t|\[\^[^\]\r\n]+\]:(?:[ \t]|\S*[ \t]*\z))/', $line) === 1
+            || parent::isBlockElementStart($line);
     }
 
     /**

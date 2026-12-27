@@ -38,11 +38,25 @@ trait DjotListTightness
                 return;
             }
         }
-        // The body of an item ends before the blank lines that follow it.
+        // The body of an item ends before the blank lines that follow it; one without the quote markers of the note ends
+        // the quote around the note.
+        $quotes = substr_count(strstr($this->sourceLines[$source($start)] ?? '', '[^', true) ?: '', '>');
         $at = $source($count - 1) + 1;
-        while ($at > 0 && isset($this->sourceLines[$at]) && trim($this->sourceLines[$at], " \t>") === '') {
+        while (
+            $at > 0 && isset($this->sourceLines[$at]) && trim($this->sourceLines[$at], " \t>") === ''
+            && substr_count($this->sourceLines[$at], '>') >= $quotes
+        ) {
             $this->noteBlanks[$at++] = true;
         }
+    }
+
+    /**
+     * @param int $index
+     * @param array<int>|null $lineMap
+     */
+    private function isNoteBlank(int $index, ?array $lineMap): bool
+    {
+        return isset($this->noteBlanks[$lineMap === null ? $index : ($lineMap[$index] ?? -1)]);
     }
 
     /**
