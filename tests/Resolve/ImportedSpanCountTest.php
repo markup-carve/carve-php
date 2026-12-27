@@ -109,6 +109,50 @@ final class ImportedSpanCountTest extends TestCase
         }
     }
 
+    public function testWideImportedSpansTakeNoEntryPerColumn(): void
+    {
+        $cell = ['type' => 'table_cell', 'children' => []];
+        $wide = ['colspan' => 1000, 'rowspan' => 2] + $cell;
+        $tree = [
+
+            'type' => 'table',
+            'children' => [
+                [
+                    'type' => 'table_body',
+                    'children' => [
+                        ['type' => 'table_row', 'children' => array_fill(0, 2100, $wide)],
+                        ['type' => 'table_row', 'children' => [$cell, ['span' => 'colspan'] + $cell]],
+                    ],
+                ],
+            ],
+        ];
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        TreeEquality::fingerprint($tree);
+
+        self::assertLessThan(32 * 1024 * 1024, memory_get_peak_usage() - $before);
+    }
+
+    public function testACountOnAJoinedMarkIsIgnoredBesideAnImportedSpanToo(): void
+    {
+        $cell = ['type' => 'table_cell', 'children' => []];
+        $mark = ['span' => 'colspan'] + $cell;
+        $tree = static fn (array $first, array ...$rows): array => [
+
+            'type' => 'table',
+            'children' => [
+                [
+                    'type' => 'table_body',
+                    'children' => [['type' => 'table_row', 'children' => [$cell, $first, $mark]], ...$rows],
+                ],
+            ],
+        ];
+        $imported = ['type' => 'table_row', 'children' => [['colspan' => 2] + $cell]];
+
+        self::assertTrue(TreeEquality::equal($tree(['colspan' => 2] + $mark), $tree($mark)));
+        self::assertTrue(TreeEquality::equal($tree(['colspan' => 2] + $mark, $imported), $tree($mark, $imported)));
+    }
+
     public function testAMarkedRowSpanKeepsItsLengthBesideAnImportedCount(): void
     {
         $rows = ['a b c', ...array_fill(0, 1000, '^ d e'), 'f21 g'];

@@ -254,10 +254,12 @@ final class SpelledCounts
         foreach ($groups as $rows) {
             $rows = array_map(array_values(...), array_values($rows));
             foreach ($rows as $r => $cells) {
-                foreach ($cells as $c => [, $colspan, $rowspan]) {
+                foreach ($cells as $c => [$span, $colspan, $rowspan]) {
                     $wide = ($cells[$c + 1][0] ?? null) === 'colspan';
                     if (
-                        ($this->spans($colspan) && !$wide)
+                        // The grid tells whether a mark joins a cell, which makes its own counts mean nothing.
+                        ($span !== null && ($this->spans($colspan) || $this->spans($rowspan)))
+                        || ($this->spans($colspan) && !$wide)
                         // C2-B-172: a `^` below a cell of several columns joins nothing.
                         || ($this->spans($rowspan) && ($wide || ($rows[$r + 1][$c][0] ?? null) !== 'rowspan'))
                     ) {
