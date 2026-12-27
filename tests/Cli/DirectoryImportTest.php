@@ -128,6 +128,29 @@ final class DirectoryImportTest extends TestCase
         self::assertSame([], $report['review']);
     }
 
+    /**
+     * @return array{string, array<mixed>} The converted `a.md` and the report.
+     */
+    private function importFolder(): array
+    {
+        [$status, , $err] = self::call([
+            '--from', 'gfm', '--directory', $this->root . '/src', '--output', $this->root . '/dst',
+        ]);
+        self::assertSame(0, $status, $err);
+        $report = json_decode((string)file_get_contents($this->root . '/dst/migration-report.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($report);
+
+        return [(string)file_get_contents($this->root . '/dst/a.crv'), $report];
+    }
+
+    public function testKeepsNonAsciiCharactersOfARespelledFragment(): void
+    {
+        file_put_contents($this->root . '/src/a.md', "[a](b.md#über-uns) [b](b.md#a%C2%A0B)\n");
+        file_put_contents($this->root . '/src/b.md', "# Über uns\n\n# a\u{A0}b\n");
+        [$source] = $this->importFolder();
+        self::assertSame("[a](b.crv#Über-uns) [b](b.crv#a%C2%A0b)\n", $source);
+    }
+
     public function testChecksALinkWithoutAPathAgainstItsOwnFile(): void
     {
         $source = "# Home\n\n[a](#Home) [b](?q#Home) [c](#Absent) [d](a%2Emd#Home)\n\n<a href=\"#Home\">raw</a>\n";
