@@ -58,7 +58,8 @@ final class DirectoryImport
         $stage = $shell . '/out';
         try {
             [$files, $assets, $skipped] = self::convert($root, $stage, $entries, rtrim($source, '/'), $losses);
-            $review = self::checkLinks($stage, $files, $assets);
+            [$review, $fixups] = self::checkLinks($stage, $files, $assets);
+            $losses?->extend($fixups);
             $report = [
                 'schemaVersion' => 1,
                 'sourceFormat' => ImportFormat::Gfm->value,
@@ -262,7 +263,8 @@ final class DirectoryImport
      *
      * @throws \RuntimeException
      *
-     * @return array<string>
+     * @return array{0: array<string>, 1: list<list<\MarkupCarve\Carve\Diagnostics\Diagnostic>>} The files to review and
+     *   the respelled fragments of each file.
      */
     private static function checkLinks(string $stage, array &$files, array $assets): array
     {
@@ -286,7 +288,7 @@ final class DirectoryImport
                 [$ids[$file['output']], $aliases[$file['output']]] = (new HeadingTargets())->ofDocument(Carve::parse($source));
             }
         }
-        $review = [];
+        $review = $fixups = [];
         foreach ($files as &$file) {
             // An assessment of a kept construct (carve#7059) needs no review.
             $losses = array_filter(
@@ -303,6 +305,7 @@ final class DirectoryImport
             }
             if (!str_contains($source, '[') && !str_contains($source, '<')) {
                 $file['links'] = [];
+                $fixups[] = [];
 
                 continue;
             }
@@ -313,6 +316,8 @@ final class DirectoryImport
             $check = new DirectoryLinks($file['source'], $outputs, $ids, $aliases);
             $check->rewrite($tree);
             $file['links'] = $check->links;
+            $fixups[] = $check->diagnostics;
+            array_push($file['diagnostics'], ...$check->diagnostics);
             foreach ($check->links as $link) {
                 if ($link['status'] === 'unresolved') {
                     $review[] = $file['source'];
@@ -333,7 +338,7 @@ final class DirectoryImport
         $review = array_values(array_unique($review));
         sort($review, SORT_STRING);
 
-        return $review;
+        return [$review, $fixups];
     }
 
     private static function clean(string $path): void

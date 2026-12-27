@@ -8,6 +8,10 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Import\FragmentEncoding;
 
 /**
@@ -23,6 +27,13 @@ final class DirectoryLinks
      * @var list<array<string, string>>
      */
     public array $links = [];
+
+    /**
+     * The respelled fragments, in tree order.
+     *
+     * @var list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    public array $diagnostics = [];
 
     /**
      * Whether a destination of the tree was rewritten.
@@ -45,8 +56,9 @@ final class DirectoryLinks
 
     /**
      * @param array<mixed> $node A node of the encoded tree, rewritten in place.
+     * @param string $path The path of the node in the tree.
      */
-    public function rewrite(array &$node): void
+    public function rewrite(array &$node, string $path = ''): void
     {
         $this->checkRawNode($node);
         $type = $node['type'] ?? null;
@@ -60,26 +72,55 @@ final class DirectoryLinks
             $use = $type !== NodeType::LinkReferenceDefinition->value && is_string($node['key'] ?? null);
             $replacement = $this->checkDestination($node[$key], !$use);
             if ($replacement !== null && $replacement !== $node[$key]) {
+                if (!$use) {
+                    $this->reportFragment($node[$key], $replacement, $path);
+                }
                 $node[$key] = $replacement;
                 $this->changed = true;
             }
         }
-        foreach ($node as &$value) {
+        foreach ($node as $name => &$value) {
             if (!is_array($value)) {
                 continue;
             }
             if (array_is_list($value)) {
-                foreach ($value as &$child) {
+                foreach ($value as $index => &$child) {
                     if (is_array($child)) {
-                        $this->rewrite($child);
+                        $this->rewrite($child, $path . '/' . $name . '/' . $index);
                     }
                 }
                 unset($child);
             } else {
-                $this->rewrite($value);
+                $this->rewrite($value, $path . '/' . $name);
             }
         }
         unset($value);
+    }
+
+    private function reportFragment(string $href, string $replacement, string $path): void
+    {
+        $from = strstr($href, '#');
+        $to = strstr($replacement, '#');
+        if ($from === false || $from === $to) {
+            return;
+        }
+        // The Markdown library escapes non-ASCII characters.
+        $authored = preg_replace_callback('/(?:%[89A-Fa-f][0-9A-Fa-f])+/', $this->unescaped(...), $from);
+        $this->diagnostics[] = new Diagnostic(
+            new RecordCode('link-fragment-case-rewritten'),
+            Severity::Hint,
+            Channel::Parse,
+            'Rewrote link fragment ' . $authored . ' to ' . $to . ', the one heading id it matches without regard to case.',
+            $path,
+        );
+    }
+
+    /**
+     * @param array<string> $run Percent escapes, which stay where they are no UTF-8.
+     */
+    private function unescaped(array $run): string
+    {
+        return $this->isEncoded($run[0]) ? rawurldecode($run[0]) : $run[0];
     }
 
     /**

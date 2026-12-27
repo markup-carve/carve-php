@@ -11,8 +11,10 @@ namespace MarkupCarve\Carve\Cli;
  */
 final class ImportLossReport
 {
+    private const JSON = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
+
     /**
-     * @var list<string> The entry of each file, as JSON.
+     * @var array<int, array{string, list<string>, int}> The name of each file, its entries as JSON and the suppressed losses.
      */
     private array $files = [];
 
@@ -38,10 +40,21 @@ final class ImportLossReport
             if ($at !== null) {
                 [$data['line'], $data['column']] = $at;
             }
-            $entries[] = $data;
+            $entries[] = json_encode($data, self::JSON);
         }
-        $record = ['file' => $file->name, 'diagnostics' => $entries, 'suppressed' => $file->result->suppressedDiagnostics];
-        $this->files[] = json_encode($record, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $this->files[] = [$file->name, $entries, $file->result->suppressedDiagnostics];
+    }
+
+    /**
+     * @param list<list<\MarkupCarve\Carve\Diagnostics\Diagnostic>> $diagnostics What was found after the import of each file.
+     */
+    public function extend(array $diagnostics): void
+    {
+        foreach ($diagnostics as $at => $found) {
+            foreach ($found as $entry) {
+                $this->files[$at][1][] = json_encode($entry, self::JSON);
+            }
+        }
     }
 
     /**
@@ -49,7 +62,12 @@ final class ImportLossReport
      */
     public function write(): void
     {
-        $json = '{"files":[' . implode(',', $this->files) . "]}\n";
+        $records = [];
+        foreach ($this->files as [$name, $entries, $suppressed]) {
+            $records[] = '{"file":' . json_encode($name, self::JSON)
+                . ',"diagnostics":[' . implode(',', $entries) . '],"suppressed":' . $suppressed . '}';
+        }
+        $json = '{"files":[' . implode(',', $records) . "]}\n";
         $written = match ($this->path) {
             '' => false,
             '-' => @fwrite($this->err, $json),
