@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Autolink;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
@@ -15,7 +16,6 @@ use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Xref;
 
@@ -118,9 +118,12 @@ final class LossCover
      */
     private function splits(Node $node): bool
     {
-        $text = $node instanceof Image ? $node->alt : ($node instanceof RawInline ? $node->value : '');
+        if (!$this->isSplit || $node instanceof Code) {
+            return false;
+        }
+        $text = $node instanceof Image ? (string)$node->alt : $this->read->value($node);
 
-        return $this->isSplit && preg_match('/\n[ \t]*\n/', (string)$text) === 1;
+        return preg_match('/\n[ \t]*\n/', $text) === 1;
     }
 
     /**
