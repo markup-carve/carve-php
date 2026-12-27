@@ -94,6 +94,14 @@ final readonly class WrittenLeaves
     }
 
     /**
+     * Whether `$node` is written between backticks.
+     */
+    public static function isSpan(Node $node): bool
+    {
+        return $node instanceof Code || $node instanceof Math || $node instanceof LiteralInline || $node instanceof RawInline;
+    }
+
+    /**
      * @param array<DecodedValue> $nodes
      * @param \MarkupCarve\Carve\Writer\WrittenLeaf $leaf
      * @param bool $keyed Whether the nodes stand in the label of a reference.
@@ -101,9 +109,12 @@ final readonly class WrittenLeaves
     private function addInlines(array $nodes, WrittenLeaf $leaf, bool $keyed): void
     {
         foreach ($nodes as $node) {
+            if ($node instanceof Node && !$node instanceof Text) {
+                $leaf->nodes[] = $node;
+            }
             if ($node instanceof Text && !$keyed) {
                 $leaf->texts[] = $node;
-            } elseif ($node instanceof Code || $node instanceof Math || $node instanceof LiteralInline || $node instanceof RawInline) {
+            } elseif ($node instanceof Node && self::isSpan($node)) {
                 $leaf->spans[] = $node;
             } elseif ($node instanceof Node) {
                 $isKeyed = $keyed || $this->isKeyed($node);

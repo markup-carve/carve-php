@@ -89,6 +89,21 @@ trait NodeReadWrite
     }
 
     /**
+     * The node at `$path`, or the one whose field stands there.
+     */
+    public function nodeAt(Node $tree, string $path): ?Node
+    {
+        $at = $tree;
+        $node = null;
+        foreach (array_slice(explode('/', $path), 1) as $step) {
+            $node = $at instanceof Node ? $at : $node;
+            $at = is_array($at) ? $at[$step] ?? null : (is_object($at) ? $at->{$step} ?? null : null);
+        }
+
+        return $at instanceof Node ? $at : $node;
+    }
+
+    /**
      * @param \ReflectionClass<\MarkupCarve\Carve\Ast\Node> $class
      *
      * @return array{array<int, string>, array<int, string>, bool}

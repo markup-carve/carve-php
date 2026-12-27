@@ -23,6 +23,11 @@ final class WrittenLeaf
     public array $spans = [];
 
     /**
+     * @var array<\MarkupCarve\Carve\Ast\Node> The nodes other than texts, those in other nodes included.
+     */
+    public array $nodes = [];
+
+    /**
      * @var array<string> The spelling of each text that the write reports. It keeps the escapes of the reported openers.
      */
     public array $lost = [];

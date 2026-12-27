@@ -8,7 +8,6 @@ use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Text;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
@@ -52,30 +51,30 @@ final readonly class StrayCode
         }
         $leaves = $this->leaves->in($tree);
         $this->addLostTexts($tree, $leaves, $first->diagnostics);
-        $strayed = $this->straysOf($leaves, $first);
-        $second = $this->escaped($tree, $first, array_intersect_key($leaves, $strayed[1]), $write);
+        $before = $this->readingOf($tree, $leaves, $first);
+        $second = $this->escaped($tree, $first, array_intersect_key($leaves, $before->strayed), $write);
         if ($second === null) {
             return $first;
         }
-        $left = $this->straysOf($leaves, $second);
-        if ($left[0] >= $strayed[0]) {
-            return $first;
-        }
-        // A leaf that keeps its stray spans keeps its spelling too.
+        $after = $this->readingOf($tree, $leaves, $second);
+        // A leaf that gains nothing keeps its spelling.
         $improved = array_filter(
-            $strayed[1],
-            static fn (?int $count, string $path): bool => $count === null || ($left[1][$path] ?? 0) < $count,
-            ARRAY_FILTER_USE_BOTH,
+            $before->strayed,
+            static fn (string $path): bool => $after->improves($before, $path),
+            ARRAY_FILTER_USE_KEY,
         );
-        $third = count($improved) < count($strayed[1]) && !in_array(null, $left[1], true)
-            ? $this->escaped($tree, $first, array_intersect_key($leaves, $improved), $write) : null;
+        if (count($improved) < count($before->strayed)) {
+            $third = $this->escaped($tree, $first, array_intersect_key($leaves, $improved), $write);
+            if ($third !== null && $this->readingOf($tree, $leaves, $third)->isBetterThan($before)) {
+                return $third;
+            }
+        }
 
-        return $third !== null && $this->straysOf($leaves, $third)[0] < $strayed[0] ? $third : $second;
+        return $after->isBetterThan($before) ? $second : $first;
     }
 
     /**
-     * The write of `$tree` with every backtick of the texts in `$chosen` escaped; null where they hold none, or where it
-     * loses more nodes than `$first`.
+     * The write of `$tree` with every backtick of the texts in `$chosen` escaped; null where they hold none.
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $first
@@ -95,23 +94,22 @@ final readonly class StrayCode
         $change = fn (string $value, bool $beforeTick): string => $this->marked($value, $marks, $beforeTick);
         $copy = $this->leaves->with($tree, $chosen, $change);
         $written = (new LiveText())->escaped($copy, $write($copy));
-        $second = new WriteResult(str_replace($marks, [Atom::TICK, Atom::ESCAPE], $written->source), $written->diagnostics);
 
-        return $this->otherLosses($second) <= $this->otherLosses($first) ? $second : null;
+        return new WriteResult(str_replace($marks, [Atom::TICK, Atom::ESCAPE], $written->source), $written->diagnostics);
     }
 
     /**
-     * How many spans `$written` reads as that the tree does not hold, and the paths of the leaves with one. They come with
-     * their count where the leaves read are those of the tree.
+     * What `$written` reads as beside `$tree`.
      *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
-     *
-     * @return array{int, array<string, int|null>}
      */
-    private function straysOf(array $leaves, WriteResult $written): array
+    private function readingOf(Document $tree, array $leaves, WriteResult $written): StrayReading
     {
         $read = array_values($this->leaves->in((new ReadbackParse())->tree($written->source, true)));
+        $losses = new SilentLosses($tree, $written->diagnostics);
+        $reported = $this->otherLosses($leaves, $written);
         $strayed = [];
         if (count($leaves) !== count($read)) {
             // A loss can split a leaf or join two; then the leaves with a loss stand for those with a stray span.
@@ -120,20 +118,25 @@ final readonly class StrayCode
                     $strayed[$path] = null;
                 }
             }
+            $held = $this->joined($leaves);
+            $back = $this->joined($read);
 
-            return [$this->strays($this->joined($leaves), $this->joined($read), $written->source), $strayed];
+            return new StrayReading($this->strays($held, $back, $written->source), $strayed, ['' => $losses->in($held, $back)], $reported);
         }
+        $silent = [];
         $count = 0;
         $at = 0;
         foreach ($leaves as $path => $leaf) {
-            $found = $this->strays($leaf, $read[$at++], $written->source);
+            $back = $read[$at++];
+            $silent[$path] = $losses->in($leaf, $back);
+            $found = $this->strays($leaf, $back, $written->source);
             $count += $found;
             if ($found > 0) {
                 $strayed[$path] = $found;
             }
         }
 
-        return [$count, $strayed];
+        return new StrayReading($count, $strayed, $silent, $reported);
     }
 
     /**
@@ -145,6 +148,7 @@ final readonly class StrayCode
     {
         $all = new WrittenLeaf();
         foreach ($leaves as $leaf) {
+            array_push($all->nodes, ...$leaf->nodes);
             array_push($all->spans, ...$leaf->spans);
             array_push($all->lost, ...$leaf->lost);
             $all->kept .= $leaf->kept . "\n";
@@ -241,8 +245,8 @@ final readonly class StrayCode
         foreach ($diagnostics as $entry) {
             $path = (string)$entry->path;
             $leaf = str_ends_with($path, '/value') ? $this->leafPath($leaves, $path) : null;
-            $node = $leaf === null ? null : $this->textAt($tree, $path);
-            if ($leaf !== null && $node !== null && !str_contains($node->value, "\n")) {
+            $node = $leaf === null ? null : $this->read->nodeAt($tree, $path);
+            if ($leaf !== null && $node instanceof Text && !str_contains($node->value, "\n")) {
                 $leaves[$leaf]->lost[] = $this->unescaped($node->value);
                 $reported[spl_object_id($node)] = true;
                 $lossy[$leaf] = $leaves[$leaf];
@@ -253,19 +257,6 @@ final readonly class StrayCode
                 $leaf->kept .= isset($reported[spl_object_id($text)]) ? '' : $this->unescaped($text->value);
             }
         }
-    }
-
-    /**
-     * The text whose value stands at `$path`.
-     */
-    private function textAt(Document $tree, string $path): ?Text
-    {
-        $at = $tree;
-        foreach (array_slice(explode('/', $path), 1, -1) as $step) {
-            $at = is_array($at) ? $at[$step] ?? null : (is_object($at) ? $at->{$step} ?? null : null);
-        }
-
-        return $at instanceof Text ? $at : null;
     }
 
     /**
@@ -315,14 +306,29 @@ final readonly class StrayCode
     }
 
     /**
-     * The reports of nodes and of fields other than a value, which an escape must not add to.
+     * How many reports of nodes and of fields other than a value, which an escape must not add to, stand in each leaf. The
+     * empty path holds all of them.
+     *
+     * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     *
+     * @return array<string, int>
      */
-    private function otherLosses(WriteResult $written): int
+    private function otherLosses(array $leaves, WriteResult $written): array
     {
-        return count(array_filter(
-            $written->diagnostics,
-            static fn (Diagnostic $entry): bool => $entry->knownCode() === DiagnosticCode::StructureUnspellable
-                || !str_ends_with((string)$entry->path, '/value'),
-        ));
+        $counts = ['' => 0];
+        foreach ($written->diagnostics as $entry) {
+            $path = (string)$entry->path;
+            if ($entry->knownCode() !== DiagnosticCode::StructureUnspellable && str_ends_with($path, '/value')) {
+                continue;
+            }
+            $counts['']++;
+            $leaf = $this->leafPath($leaves, $path);
+            if ($leaf !== null) {
+                $counts[$leaf] = ($counts[$leaf] ?? 0) + 1;
+            }
+        }
+
+        return $counts;
     }
 }
