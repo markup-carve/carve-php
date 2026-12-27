@@ -90,11 +90,23 @@ final class ChartTable
     {
         $number = count($this->rows) + 1;
         $this->rows[$number] = $row;
-        if ($group instanceof TableHead) {
+        // `body-header-rows` makes header rows that stand in a body.
+        if ($group instanceof TableHead || ($group instanceof TableBody && $this->isHeader($row))) {
             $this->head[$number] = $row;
         } elseif ($group instanceof TableBody) {
             $this->body[$number] = $row;
         }
+    }
+
+    private function isHeader(TableRow $row): bool
+    {
+        foreach ($this->cells($row) as $cell) {
+            if (!$cell->header) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -145,7 +157,7 @@ final class ChartTable
             return [$header, 'the table has no data column'];
         }
         if ($this->chart === 'pie' && isset($cells[2])) {
-            return [$cells[2], 'row 1, column 3 is a second data column of a pie chart'];
+            return [$cells[2], 'row ' . array_key_first($this->head) . ', column 3 is a second data column of a pie chart'];
         }
         if ($this->body === []) {
             return [$this->table, 'the table has no data row'];

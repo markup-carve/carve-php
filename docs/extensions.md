@@ -153,7 +153,7 @@ Carve::render($source, new Options(extensions: [TableChart::bundle(table: TableD
 ```
 
 The chart and the table stand in a `<figure class="chart-figure">`, which takes the id, the language, the direction and
-the caption of the table, so `</#sales>` still works. The caption is also the accessible name of the chart.
+the caption of the table, so a link to the table still works. The caption is also the accessible name of the chart.
 
 - `build` is a host function from the Chart.js JSON to self-contained HTML, for static mode. Without it static mode
   writes the plain table and reports `extension-fallback-rendered`.
@@ -163,9 +163,9 @@ the caption of the table, so `</#sales>` still works. The caption is also the ac
 
 A data cell holds a plain number and nothing else: `1200`, `-3` or `4.5`. A pie chart takes one data column. The rows of
 a table foot are not drawn. A table stays a table, with one `extension-fallback-rendered` diagnostic that names the
-reason, where it has a merged, empty or non-numeric data cell, rows of different lengths, a label or series name without
-text, no data column or data row, not exactly one header row, or an unknown chart type. A panel of a figure group stays
-a table without a diagnostic. The tree, the written source and every export keep the plain table.
+reason and the row and column of the cell, where it has a merged, empty or non-numeric data cell, rows of different lengths, a label or series name without
+text, no data column or data row, not exactly one header row, or an unknown chart type. A panel of a figure group and
+a table inside another chart table stay tables without a diagnostic. The tree, the written source and every export keep the plain table.
 
 ## Math block
 

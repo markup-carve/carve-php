@@ -90,7 +90,7 @@ final class TableChartTest extends TestCase
      * @param \MarkupCarve\Carve\Extension\Bundle|null $bundle
      * @param array<string, mixed> $options
      */
-    private static function drawn(string $source, ?Bundle $bundle = null, array $options = []): RenderResult
+    private static function drawn(Document|string $source, ?Bundle $bundle = null, array $options = []): RenderResult
     {
         return Carve::renderWithDiagnostics($source, ...Opts::render(['extensions' => [$bundle ?? TableChart::bundle()]] + $options));
     }
@@ -352,6 +352,33 @@ final class TableChartTest extends TestCase
         yield 'a second pie column' => [
             "{chart=pie}\n{$three}| x | 1 | 2 |\n", 'row 1, column 3 is a second data column of a pie chart', '= c',
         ];
+
+        yield 'a header row in the body' => [
+            "{chart=bar body-rows=0 body-header-rows=1}\n{$two}| x | 1 |\n", 'the table has more than one header row', '| x | 1 |',
+        ];
+
+        yield 'a second pie column under a later header row' => [
+            "{chart=pie header-rows=0 body-rows=\"1,1\" body-header-rows=\"0,1\"}\n| x | 1 | 2 |\n{$three}",
+            'row 2, column 3 is a second data column of a pie chart', '= c',
+        ];
+    }
+
+    public function testKeepsAChartTableInACellOfAnotherOneAsATable(): void
+    {
+        $tree = static fn (string $source): array => (array)json_decode(
+            Carve::encodeTree(Carve::parse($source)),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $inner = $tree("{chart=pie}\n|= a |= b |\n| x | 1 |\n");
+        $outer = $tree("{chart=bar}\n|= a |= b |\n| x | 1 |\n");
+        $outer['children'][0]['children'][1]['children'][0]['children'][1]['children'] = $inner['children'];
+        $document = Carve::decodeTree(json_encode($outer, JSON_THROW_ON_ERROR));
+
+        $result = self::drawn($document);
+        $this->assertSame(Carve::render($document), $result->html);
+        $this->assertCount(1, $result->diagnostics);
+        $this->assertSame('extension-fallback-rendered', $result->diagnostics[0]->code->value);
     }
 
     public function testReportsTheFirstBadCellOnlyAndDrawsTheOtherTables(): void
