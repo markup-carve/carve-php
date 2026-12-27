@@ -12,7 +12,7 @@ namespace MarkupCarve\Carve\Cli;
 final class ImportLossReport
 {
     /**
-     * @var list<string> The entry of each file, as JSON.
+     * @var array<int, \MarkupCarve\Carve\Cli\ImportedFile>
      */
     private array $files = [];
 
@@ -32,6 +32,21 @@ final class ImportLossReport
 
     public function add(ImportedFile $file): void
     {
+        $this->files[] = $file;
+    }
+
+    /**
+     * @param list<list<\MarkupCarve\Carve\Diagnostics\Diagnostic>> $diagnostics What was found after the import of each file.
+     */
+    public function extend(array $diagnostics): void
+    {
+        foreach ($this->files as $at => $file) {
+            $this->files[$at] = $file->withDiagnostics($diagnostics[$at]);
+        }
+    }
+
+    private function entry(ImportedFile $file): string
+    {
         $entries = [];
         foreach ($file->losses() as [$entry, $at]) {
             $data = $entry->jsonSerialize();
@@ -41,7 +56,8 @@ final class ImportLossReport
             $entries[] = $data;
         }
         $record = ['file' => $file->name, 'diagnostics' => $entries, 'suppressed' => $file->result->suppressedDiagnostics];
-        $this->files[] = json_encode($record, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+
+        return json_encode($record, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -49,7 +65,7 @@ final class ImportLossReport
      */
     public function write(): void
     {
-        $json = '{"files":[' . implode(',', $this->files) . "]}\n";
+        $json = '{"files":[' . implode(',', array_map($this->entry(...), $this->files)) . "]}\n";
         $written = match ($this->path) {
             '' => false,
             '-' => @fwrite($this->err, $json),
