@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -141,7 +142,7 @@ trait DocumentHtml
                     $this->log->loss(
                         'include-expanded-roundtrip',
                         'warning',
-                        ['path' => self::includePathOf($node)],
+                        ['path' => Expander::shownPath($node)],
                         $node->file,
                         node: $node,
                     );

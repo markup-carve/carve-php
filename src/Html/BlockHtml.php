@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -325,7 +326,7 @@ trait BlockHtml
      */
     private function unexpandedInclude(Node $node, int $depth, bool $bare): string
     {
-        $this->log->loss('include-unresolved', 'warning', ['path' => self::includePathOf($node)], $node->file, node: $node);
+        $this->log->loss('include-unresolved', 'warning', ['path' => Expander::shownPath($node)], $node->file, node: $node);
         $text = Escape::text(self::includeText($node));
         if ($bare) {
             return $this->state->pad($depth) . $text;

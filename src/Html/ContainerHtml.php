@@ -12,7 +12,6 @@ use MarkupCarve\Carve\Extension\Output\OutputWriter;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\TrustedRawRenderer;
 use MarkupCarve\Carve\Extension\TypedRenderHelpers;
-use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
@@ -243,11 +242,6 @@ trait ContainerHtml
         }
 
         return $this->container($open, '</' . $tag . '>', $blocks, $depth);
-    }
-
-    private static function includePathOf(Node $node): string
-    {
-        return Expander::shownPath($node);
     }
 
     /**
