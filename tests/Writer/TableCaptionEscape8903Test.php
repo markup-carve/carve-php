@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Writer\WriteResult;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -98,6 +99,24 @@ final class TableCaptionEscape8903Test extends TestCase
             [$c, self::body(), self::comment('m'), self::body()],
             "{body-rows=1,1}\n%% c\n| a |\n%% m\n| a |\n",
         ];
+    }
+
+    /**
+     * A paragraph that the source does not hold moves the table to another place of the comparison.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node\Text> $empty
+     */
+    #[TestWith([[]])]
+    #[TestWith([[new Text('')]])]
+    public function testEscapesTheCaptionBehindAnEmptyParagraph(array $empty): void
+    {
+        $caption = [new Text('[k][] '), new Link([new Text('p')], href: 'a b')];
+        foreach ([[self::body()], [self::comment('c'), self::body()]] as $children) {
+            $written = self::write(new BlockQuote([new Paragraph($empty), self::table($children, $caption)]));
+
+            self::assertStringContainsString("> ^ \\[k][] [p](a b)\n", $written->source);
+            self::assertContains('structure-unspellable /children/0/children/0', self::losses($written));
+        }
     }
 
     /**
