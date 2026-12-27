@@ -34,7 +34,6 @@ use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\CarveRenderError;
-use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ClaimLog;
 use MarkupCarve\Carve\Extension\ClaimReplay;
@@ -53,6 +52,7 @@ use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\ParseResult;
 use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Carve\Snippet\Expander;
+use MarkupCarve\Carve\StrictLosses;
 use WeakMap;
 
 /**
@@ -305,16 +305,16 @@ final class ReadonlyHtml
     ): RenderResult {
         $losses = new TypedRenderLosses($opts, $out->losses);
         $counted = $losses->counted($out->losses);
-        $refused = $opts->strictLosses && $counted !== [];
+        $strict = new StrictLosses($opts);
         if (!$diagnostics) {
-            return $refused ? throw new CarveRenderError() : new RenderResult($out->html, []);
+            return ($opts->strictLosses && $counted !== []) || $strict->refuses($entries)
+                ? throw new CarveRenderError() : new RenderResult($out->html, []);
         }
         if ($counted !== []) {
-            [$entries, $capped] = Cap::apply([...$entries, ...$losses->diagnostics($doc, $counted, $source, $out->authored)], $opts, true);
-            $suppressed += $capped;
+            array_push($entries, ...$losses->diagnostics($doc, $counted, $source, $out->authored));
         }
 
-        return new RenderResult($refused ? '' : $out->html, $entries, $suppressed);
+        return $entries === [] ? new RenderResult($out->html, [], $suppressed) : $strict->record($out->html, $entries, $suppressed);
     }
 
     /**
@@ -532,7 +532,9 @@ final class ReadonlyHtml
         bool $lossless,
     ): array {
         $ownLines = $this->ownLines($renderer->o, $lossless);
-        $parsed = $parse->parse($source, $positions, $ownLines, findings: $lossless);
+        // Under `strictLosses` a failed claim transform refuses the render, which only the entries of the parse tell.
+        $findings = $lossless || ($renderer->o->strictLosses && $renderer->o->extensions !== []);
+        $parsed = $parse->parse($source, $positions, $ownLines, findings: $findings);
         if ($this->assess !== null) {
             ($this->assess)($parsed->tree);
             $this->assess = null;

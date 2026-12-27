@@ -373,16 +373,13 @@ trait ParseOperations
      * transform included, throws.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
-     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\EngineOptions $opts
      *
      * @return string
      */
-    private static function transformedHtml(Node|array|string $input, TypedOptions|array $options, EngineOptions $opts): string
+    private static function transformedHtml(Node|array|string $input, EngineOptions $opts): string
     {
-        $host = new PhpRender($opts->xhtml, $opts->stripAuthoredStyle);
-
-        return (new StrictLosses($opts))->html(self::renderDetailed($input, [], $options, $host, replay: $opts->replay));
+        return self::transformedView($input, self::registeredTransforms($opts->extensions), $opts)->html($opts);
     }
 
     /**
