@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * C2-H-130, C2-H-205: `strictLosses` refuses a render with a loss that is not allowed, a failed transform included. The
@@ -39,6 +40,10 @@ final readonly class StrictLosses
     {
         [$kept, $capped] = Cap::apply($entries, $this->opts, true);
 
+        if ($this->opts->strictLosses) {
+            $kept = $this->asErrors($kept);
+        }
+
         return new RenderResult($this->refuses($entries) ? '' : $html, $kept, $suppressed + $capped);
     }
 
@@ -61,10 +66,50 @@ final readonly class StrictLosses
     public function html(RenderResult $result): string
     {
         if ($this->refuses($result->diagnostics)) {
-            throw new CarveRenderError(array_slice($this->losses($result->diagnostics), 0, $this->opts->maxLosses));
+            throw $this->error($result->diagnostics);
         }
 
         return $result->html;
+    }
+
+    /**
+     * The refusal of a render, with the losses that caused it up to the cap.
+     *
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     */
+    public function error(array $entries): CarveRenderError
+    {
+        return new CarveRenderError($this->asErrors(array_slice($this->losses($entries), 0, $this->opts->maxLosses)));
+    }
+
+    /**
+     * C2-H-130: a render loss is an error under `strictLosses`, whatever severity it was reported with.
+     *
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function asErrors(array $entries): array
+    {
+        $out = [];
+        foreach ($entries as $entry) {
+            $out[] = $entry->channel !== Channel::RenderLoss || $entry->severity === Severity::Error ? $entry : new Diagnostic(
+                $entry->code,
+                Severity::Error,
+                $entry->channel,
+                $entry->message,
+                $entry->path,
+                $entry->range,
+                $entry->file,
+                $entry->foreignType,
+                $entry->includedBy,
+                $entry->sourceLine,
+                $entry->fidelity,
+                $entry->confidence,
+            );
+        }
+
+        return $out;
     }
 
     /**

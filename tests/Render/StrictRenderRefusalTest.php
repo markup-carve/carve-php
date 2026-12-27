@@ -9,7 +9,9 @@ use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveRenderError;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
@@ -55,12 +57,15 @@ final class StrictRenderRefusalTest extends TestCase
         $result = Carve::renderWithDiagnostics($source, $options);
         self::assertSame('', $result->html);
         self::assertCount(min($cap, $losses), $result->diagnostics);
+        foreach ($result->diagnostics as $entry) {
+            self::assertSame(Severity::Error, $entry->severity);
+        }
         self::assertSame($losses - min($cap, $losses), $result->suppressedDiagnostics);
-        self::assertRefused(static fn (): string => Carve::render($source, $options), $cap);
-        self::assertRefused(static fn (): string => Engine::render($source, $options), $cap);
+        self::assertRefused(static fn (): string => Carve::render($source, $options), $result->diagnostics);
+        self::assertRefused(static fn (): string => Engine::render($source, $options), $result->diagnostics);
         if ($extension !== 'failing claim') {
             $tree = Carve::parse($source);
-            self::assertRefused(static fn (): string => Carve::render($tree, $options), $cap);
+            self::assertRefused(static fn (): string => Carve::render($tree, $options), $result->diagnostics);
         }
     }
 
@@ -84,18 +89,31 @@ final class StrictRenderRefusalTest extends TestCase
 
     /**
      * @param \Closure(): string $render
-     * @param int $cap
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $losses
      */
-    private static function assertRefused(Closure $render, int $cap): void
+    private static function assertRefused(Closure $render, array $losses): void
     {
         try {
             $render();
         } catch (CarveRenderError $error) {
-            self::assertLessThanOrEqual($cap, count($error->diagnostics));
+            self::assertSame(self::spelled($losses), self::spelled($error->diagnostics));
 
             return;
         }
         self::fail('The render was not refused');
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     *
+     * @return array<string>
+     */
+    private static function spelled(array $entries): array
+    {
+        return array_map(
+            static fn (Diagnostic $entry): string => $entry->severity->value . ' ' . $entry->code->value . ' ' . $entry->message,
+            $entries,
+        );
     }
 
     private static function extension(string $kind): ExtensionDefinition
