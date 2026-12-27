@@ -74,9 +74,13 @@ final class BlankLines
         $depth = count($this->steps);
         foreach ($nodes as $i => $node) {
             if ($node instanceof Node && !$this->isLeftOut($node)) {
-                $this->steps[$depth] = (string)$i;
                 $this->inDescription = $first;
                 $first = false;
+                // A text holds no node.
+                if ($node instanceof Text) {
+                    continue;
+                }
+                $this->steps[$depth] = (string)$i;
                 $this->node($node);
             }
         }

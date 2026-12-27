@@ -152,6 +152,19 @@ final class TypedMarkdownLeaves implements TypedXrefText
     }
 
     /**
+     * The written text of a link. GFM reads `[^a]` as a note before it looks for a destination, so the caret is escaped.
+     * The bidirectional controls in front of it are dropped from the output later.
+     *
+     * @param string $written
+     *
+     * @return string
+     */
+    public function linkText(string $written): string
+    {
+        return preg_match('/^[\x{202A}-\x{202E}\x{2066}-\x{2069}]*\^[^ \t\n]+$/Du', $written) === 1 ? '\\' . $written : $written;
+    }
+
+    /**
      * Markdown::linkTitle(): the tooltip, the `title` attribute, or that of the definition.
      */
     public function linkTitle(?string $tooltip, ?Attributes $attrs, ?string $key): ?string
@@ -199,7 +212,7 @@ final class TypedMarkdownLeaves implements TypedXrefText
         $allowed = $this->allowed(ExportText::stripBidi(MarkdownSyntax::clean($node->href)), $node);
         $title = $this->run->nodes->attrs($node->attrs)?->exact('title');
         if ($title !== null) {
-            return '[' . MarkdownSyntax::escapeText($label) . '](' . MarkdownSyntax::destinationText($allowed)
+            return '[' . $this->linkText(MarkdownSyntax::escapeText($label)) . '](' . MarkdownSyntax::destinationText($allowed)
                 . ' "' . MarkdownSyntax::escapeTitle($title) . '")';
         }
         if ($allowed === $label && preg_match('/^[A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s\\\\]+$/u', $label) === 1) {
@@ -212,7 +225,7 @@ final class TypedMarkdownLeaves implements TypedXrefText
             return '<' . $label . '>';
         }
 
-        return '[' . MarkdownSyntax::escapeText($label) . '](' . MarkdownSyntax::destinationText($allowed) . ')';
+        return '[' . $this->linkText(MarkdownSyntax::escapeText($label)) . '](' . MarkdownSyntax::destinationText($allowed) . ')';
     }
 
     public function math(Math $node): string
@@ -241,7 +254,7 @@ final class TypedMarkdownLeaves implements TypedXrefText
             return MarkdownSyntax::escapeText($text);
         }
 
-        return '[' . MarkdownSyntax::escapeText($text) . '](#' . $slug . ')';
+        return '[' . $this->linkText(MarkdownSyntax::escapeText($text)) . '](#' . $slug . ')';
     }
 
     /**
@@ -266,7 +279,7 @@ final class TypedMarkdownLeaves implements TypedXrefText
             return '\[^' . str_replace('\\', '\\\\', MarkdownSyntax::escapeHtml($node->key)) . '\]';
         }
 
-        return '[^' . MarkdownSyntax::escapeHtml($label) . ']';
+        return '[^' . MarkdownSyntax::escapeHtml($this->run->gfmNoteLabels[$label] ?? $label) . ']';
     }
 
     public function abbreviation(Abbreviation $node, bool $insideAbbr): string

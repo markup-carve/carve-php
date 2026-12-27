@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\Directive;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\LeafExtension;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
@@ -145,6 +146,7 @@ final class TypedMarkdownExport
                 $this->run->reservedNoteKeys[$note->key] = true;
             }
         }
+        $this->run->gfmNoteLabels = $this->gfmNoteLabels($doc, $scan, $copyFiles);
         $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes, $this->listTables, $this->exporters, $this->profile);
         $slugs->collect($doc, $scan, $this->run->notes);
         $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
@@ -155,6 +157,25 @@ final class TypedMarkdownExport
         }
 
         return ExportText::stripBidi($head . $body . "\n");
+    }
+
+    /**
+     * C2-N-098: the labels GFM does not read as those of their own note, with the ones the export writes for them.
+     *
+     * @return array<string>
+     */
+    private function gfmNoteLabels(Document $doc, TypedMarkdownScan $scan, ?TypedCopyFiles $copyFiles): array
+    {
+        $notes = $this->run->notes;
+        $labelOf = static fn (Footnote $note): string => $notes?->of($note) ?? $note->key;
+        $labels = new TypedGfmNoteLabels(array_map($labelOf, array_values($notes->definitions ?? $scan->definitions)));
+        if ($labels->replaced === []) {
+            return [];
+        }
+        // The order of first reference takes a walk of its own, and only a replaced label depends on it.
+        $ordered = ($notes ?? new TypedNoteLabels($doc, $this->run->nodes, $this->listTables, $copyFiles))->ordered;
+
+        return (new TypedGfmNoteLabels(array_map($labelOf, $ordered)))->replaced;
     }
 
     private function start(Document $doc, ?TypedStandIns $standIns): void

@@ -314,12 +314,15 @@ final class FlatSlots
             return $type === NodeType::Table ? $this->table($node, $path) : $this->fields($node, $path);
         }
 
-        return $type === NodeType::Paragraph ? $this->withoutLostLines($node, $path) : null;
+        return $type === NodeType::Paragraph ? $this->withCaption($node, $path, $this->lines->paragraph($node, $path)) : null;
     }
 
     private function table(Node $table, string $path): ?Node
     {
         $limited = $this->limit->table($table, $path);
+        if ($this->limit->isPlain) {
+            return $this->withCaption($table, $path, null);
+        }
         $outer = $this->waits;
         $this->waits = $this->limit->holdsBlocks;
         $changed = $this->fields($limited ?? $table, $path) ?? $limited;
@@ -344,13 +347,15 @@ final class FlatSlots
         return $this->lines->cell($split ?? $cell, $path) ?? $split;
     }
 
-    private function withoutLostLines(Node $paragraph, string $path): ?Node
+    /**
+     * `$written`, or `$node` where that is null, with its caption changed; `$written` where the caption stays as it is.
+     */
+    private function withCaption(Node $node, string $path, ?Node $written): ?Node
     {
-        $trimmed = $this->lines->paragraph($paragraph, $path);
-        $caption = $this->nodeRead->node($paragraph, 'caption');
+        $caption = $this->nodeRead->node($node, 'caption');
         $changed = $caption !== null ? $this->changed($caption, $path . '/caption') : null;
 
-        return $changed === null ? $trimmed : $this->nodeRead->with($trimmed ?? $paragraph, ['caption' => $changed]);
+        return $changed === null ? $written : $this->nodeRead->with($written ?? $node, ['caption' => $changed]);
     }
 
     /**

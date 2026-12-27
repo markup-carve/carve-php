@@ -38,6 +38,13 @@ final class TypedNoteLabels
     public array $definitions = [];
 
     /**
+     * The definitions in the order they take their labels: the referenced ones by first reference, then the others.
+     *
+     * @var array<\MarkupCarve\Carve\Ast\Node\Footnote>
+     */
+    public array $ordered = [];
+
+    /**
      * The object ids of the definitions that the walk or a reference reached; an include in a duplicate definition holds
      * others.
      *
@@ -136,6 +143,7 @@ final class TypedNoteLabels
         foreach ($this->definitions as $definition) {
             $order[spl_object_id($definition)] ??= $definition;
         }
+        $this->ordered = array_values($order);
         $this->label($order);
     }
 
