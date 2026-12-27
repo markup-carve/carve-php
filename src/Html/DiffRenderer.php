@@ -25,6 +25,7 @@ use UnexpectedValueException;
  *     type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,
  *     task?:array<string, string>,key?:string,name?:string,marker?:array{kind:string,start?:int|null},
  *     href?:string,fallback?:list<DiffNode>,role?:string,attrs?:Json,pos?:array{startOffset?:int,endOffset?:int,file?:string},diffTaskName?:string,
+ *     diffKey?:string,
  * }
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *
@@ -231,6 +232,7 @@ final class DiffRenderer
         if (!is_array($a) || !is_array($b)) {
             return false;
         }
+        unset($a[DiffInlineKeys::FIELD], $b[DiffInlineKeys::FIELD]);
 
         return ($a['type'] ?? null) === ($b['type'] ?? null)
             && TreeEquality::normalize(self::normalized($a, false, false))
@@ -251,20 +253,13 @@ final class DiffRenderer
     {
         $table = [];
         $ids = [[], []];
+        $keys = new DiffInlineKeys();
         foreach ([$a, $b] as $side => $items) {
             foreach ($items as $item) {
-                $value = TreeEquality::normalize(self::normalized($item, metadata: false));
-                if (is_array($value)) {
-                    // `===` holds for -0.0 and 0.0, their JSON differs.
-                    array_walk_recursive($value, static function (string|int|float|bool|null &$leaf): void {
-                        $leaf = $leaf === 0.0 ? 0.0 : $leaf;
-                    });
+                $key = is_array($item) ? $item[DiffInlineKeys::FIELD] ?? null : null;
+                if (!is_string($key)) {
+                    $key = $keys->text(TreeEquality::normalize(self::normalized($item, metadata: false)));
                 }
-                $key = json_encode(
-                    $value,
-                    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR,
-                    DeepJson::DEPTH,
-                );
                 $ids[$side][] = $table[$key] ??= count($table);
             }
         }
@@ -499,8 +494,8 @@ final class DiffRenderer
      * @phpstan-param DiffNode $a
      * @phpstan-param DiffNode $b
      *
-     * @param array<mixed> $a
-     * @param array<mixed> $b
+     * @param array<string, Json> $a
+     * @param array<string, Json> $b
      */
     private function pairedInline(array $a, array $b): string
     {
@@ -511,15 +506,17 @@ final class DiffRenderer
         if ($a['type'] === NodeType::InlineFootnote->value && $b['type'] === $a['type']) {
             return $this->sameInline($a, $b);
         }
-        $slots = ['children' => true];
+        $slots = ['children' => true, DiffInlineKeys::FIELD => true];
         if (!isset($a['children'], $b['children']) || !self::equal(array_diff_key($a, $slots), array_diff_key($b, $slots))) {
             return $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
         }
+        $keys = new DiffInlineKeys();
+        [$a, $b] = [$keys->with($a), $keys->with($b)];
         if ($b['type'] === NodeType::Link->value) {
             return $this->pairedLink($a, $b);
         }
 
-        return $this->markup->withInside($this->inlineFragment($b), $this->inlineSteps($a['children'], $b['children']));
+        return $this->markup->withInside($this->shell($b), $this->inlineSteps($a['children'] ?? [], $b['children'] ?? []));
     }
 
     /**
