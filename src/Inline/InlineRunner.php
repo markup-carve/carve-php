@@ -539,7 +539,7 @@ final class InlineRunner
 
             return;
         }
-        $last->value = $last->value . $node->value;
+        $last->value .= $node->value;
         if ($last->end >= 0 && $last->end === $node->start) {
             $last->end = $node->end;
         } else {

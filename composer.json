@@ -25,6 +25,8 @@
     ],
     "require": {
         "php": "^8.2",
+        "ext-ctype": "*",
+        "ext-mbstring": "*",
         "symfony/polyfill-intl-normalizer": "^1.27"
     },
     "suggest": {

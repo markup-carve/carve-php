@@ -30,7 +30,6 @@ use MarkupCarve\Carve\Utf8;
 use WeakMap;
 use function array_slice;
 use function count;
-use function strlen;
 
 /**
  * Finalizes ordinary pipe rows directly from the block parser's row records.
@@ -599,6 +598,7 @@ final class TypedTableFactory
     private function joinedInline(TableCell $cell, array &$joins = []): array
     {
         $children = [];
+        $run = null;
         for ($at = 0, $count = count($cell->lines); $at + 1 < $count; $at += 2) {
             $start = $cell->lines[$at];
             $end = $cell->lines[$at + 1];
@@ -610,42 +610,42 @@ final class TypedTableFactory
                 // C2-B-184, C2-L-048: no space joins the first content of the cell or the content behind a hard break.
                 $joins[intdiv($at, 2)] = [count($children), 0];
             } else {
-                $this->appendJoined($children, new Text(' '));
-                $last = $children[count($children) - 1];
-                $joins[intdiv($at, 2)] = [count($children) - 1, $last instanceof Text ? strlen($last->value) : 0];
+                $run = $this->appendJoined($children, new Text(' '), $run);
+                $joins[intdiv($at, 2)] = [count($children) - 1, $run?->length() ?? 0];
             }
             foreach ($nodes as $node) {
-                $this->appendJoined($children, $node);
+                $run = $this->appendJoined($children, $node, $run);
             }
         }
+        if ($run !== null) {
+            $children[count($children) - 1] = $run->text();
+        }
 
-        return $children;
+        return array_values($children);
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
+     * The last child is the first text of an open run until the run ends, so a cell holds one run at a time.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
      * @param \MarkupCarve\Carve\Ast\InlineContent $node
+     * @param \MarkupCarve\Carve\Block\JoinedRun|null $run
+     *
+     * @return \MarkupCarve\Carve\Block\JoinedRun|null The run that is open after the node.
      */
-    private function appendJoined(array &$children, InlineContent $node): void
+    private function appendJoined(array &$children, InlineContent $node, ?JoinedRun $run): ?JoinedRun
     {
-        $last = count($children) - 1;
-        $prior = $children[$last] ?? null;
-        if (!$prior instanceof Text || !$node instanceof Text) {
-            $children[] = $node;
+        if ($run !== null && $node instanceof Text) {
+            $run->append($node);
 
-            return;
+            return $run;
         }
-        $position = $prior->pos !== null && $node->pos !== null
-            && $prior->pos->endOffset === $node->pos->startOffset
-                ? $this->positions?->typedPosition(
-                    $this->positions->local($prior->pos->startOffset),
-                    $this->positions->local($node->pos->endOffset),
-                ) : null;
-        $children[$last] = $prior->withValue($prior->value . $node->value)->withPos($position);
-        if ($position === null && $this->positions !== null) {
-            $this->positions->joinedText ??= new JoinedText();
-            $this->positions->joinedText->join($children[$last], $prior, $node);
+        if ($run !== null) {
+            $children[count($children) - 1] = $run->text();
         }
+        $children[] = $node;
+
+        return $node instanceof Text ? new JoinedRun($node, $this->positions) : null;
     }
 
     /**
