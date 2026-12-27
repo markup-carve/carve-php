@@ -131,10 +131,10 @@ final class DirectoryImportTest extends TestCase
     /**
      * @return array{string, array<mixed>} The converted `a.md` and the report.
      */
-    private function importFolder(): array
+    private function importFolder(string ...$args): array
     {
         [$status, , $err] = self::call([
-            '--from', 'gfm', '--directory', $this->root . '/src', '--output', $this->root . '/dst',
+            '--from', 'gfm', '--directory', $this->root . '/src', '--output', $this->root . '/dst', ...$args,
         ]);
         self::assertSame(0, $status, $err);
         $report = json_decode((string)file_get_contents($this->root . '/dst/migration-report.json'), true, 512, JSON_THROW_ON_ERROR);
@@ -149,6 +149,35 @@ final class DirectoryImportTest extends TestCase
         file_put_contents($this->root . '/src/b.md', "# Über uns\n\n# a\u{A0}b\n");
         [$source] = $this->importFolder();
         self::assertSame("[a](b.crv#Über-uns) [b](b.crv#a%C2%A0b)\n", $source);
+    }
+
+    public function testReportsARespelledFragmentOfAnotherFile(): void
+    {
+        $input = "[a](b.md#intro) [b](b.md#Intro)\n\n> [c](b.md#%C3%BCber) [r] [r]\n\n[r]: b.md#INTRO\n";
+        file_put_contents($this->root . '/src/a.md', $input);
+        file_put_contents($this->root . '/src/b.md', "# Intro\n\n# Über\n");
+        [$source, $report] = $this->importFolder('--report-losses', $this->root . '/losses.json');
+        self::assertSame("[a](b.crv#Intro) [b](b.crv#Intro)\n\n> [c](b.crv#Über) [r] [r]\n\n[r]: b.crv#Intro\n", $source);
+        $changes = [
+            '0/children/0' => '#intro to #Intro',
+            '1/children/0/children/0' => '#über to #Über',
+            '2' => '#INTRO to #Intro',
+        ];
+        $expected = [];
+        foreach ($changes as $path => $change) {
+            $expected[] = [
+                'code' => 'link-fragment-case-rewritten',
+                'severity' => 'hint',
+                'channel' => 'parse',
+                'message' => 'Rewrote link fragment ' . $change . ', the one heading id it matches without regard to case.',
+                'path' => '/children/' . $path,
+            ];
+        }
+        $found = array_filter($report['files'][0]['diagnostics'], static fn (array $d): bool => $d['channel'] !== 'import-assessment');
+        self::assertSame($expected, array_values($found));
+        self::assertSame([], $report['review']);
+        $losses = json_decode((string)file_get_contents($this->root . '/losses.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame($expected, $losses['files'][0]['diagnostics']);
     }
 
     public function testFindsAHeadingBehindAnOpenCommentInAnotherFile(): void

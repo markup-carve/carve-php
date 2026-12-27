@@ -25,6 +25,21 @@ final readonly class ImportedFile
     }
 
     /**
+     * @param list<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics Entries found after the import.
+     */
+    public function withDiagnostics(array $diagnostics): self
+    {
+        $result = new ImportResult(
+            $this->result->tree,
+            [...$this->result->diagnostics, ...$diagnostics],
+            $this->result->source,
+            $this->result->suppressedDiagnostics,
+        );
+
+        return new self($this->name, $result, $this->from, $this->input);
+    }
+
+    /**
      * @return list<array{\MarkupCarve\Carve\Diagnostics\Diagnostic, array{int, int}|null}> Each loss with its line and
      *   column in the input.
      */
