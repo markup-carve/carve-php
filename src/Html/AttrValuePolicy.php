@@ -33,6 +33,20 @@ final class AttrValuePolicy
     public const DENIED = 2;
 
     /**
+     * C2-X-085: the URL sinks besides `url_list_attributes`.
+     *
+     * @var array<string, true>
+     */
+    private const URL_SINKS = [
+        'href' => true,
+        'xlink:href' => true,
+        'src' => true,
+        'action' => true,
+        'poster' => true,
+        'cite' => true,
+    ];
+
+    /**
      * Whether the writer blanks an authored value: under the URL policy of `$o`, or without one only by the default tests.
      *
      * @param string $lower
@@ -65,6 +79,30 @@ final class AttrValuePolicy
         }
         foreach (Tables::URL_DROPPED_ATTRIBUTES['prefix'] as $prefix) {
             if (str_starts_with($lower, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * C2-X-085: whether an attribute of an extension's output is a URL sink.
+     */
+    public function isExtensionSink(string $lower): bool
+    {
+        return isset(self::URL_SINKS[$lower]) || isset(Tables::URL_LIST_ATTRIBUTES[$lower]);
+    }
+
+    /**
+     * C2-H-160: whether the URL policy denies the destination, or a token of a URL list.
+     */
+    public function deniesDestination(string $lower, string $value, Options $o): bool
+    {
+        $list = Tables::URL_LIST_ATTRIBUTES[$lower] ?? null;
+        $tokens = $list === null ? [$value] : preg_split($list ? '/[\s,]+/' : '/\s+/', $value, -1, PREG_SPLIT_NO_EMPTY);
+        foreach ($tokens ?: [] as $token) {
+            if (!UrlPolicy::passes($token, $o)) {
                 return true;
             }
         }

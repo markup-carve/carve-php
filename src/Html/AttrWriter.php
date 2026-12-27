@@ -201,7 +201,7 @@ final class AttrWriter
      */
     public function pairs(?Attrs $attrs, ?string $lang, ?string $style, ?int $sourceLine, ?string $dir): array
     {
-        $generated = $style === null ? [] : ['decl' => $style, 'atAuthored' => true];
+        $generated = ['extension' => true] + ($style === null ? [] : ['decl' => $style]);
 
         return $this->collect([], null, $attrs, $lang, style: $generated, sourceLine: $sourceLine, dir: $dir);
     }
@@ -214,7 +214,7 @@ final class AttrWriter
      * @param array<string> $base
      * @param array<string> $tail
      * @param array<array{0: string, 1: string|null}> $generated
-     * @param array{decl?: string, first?: bool, align?: bool, atAuthored?: bool} $style
+     * @param array{decl?: string, first?: bool, align?: bool, extension?: bool} $style
      * @param int|null $sourceLine
      * @param string|null $dir
      *
@@ -337,7 +337,7 @@ final class AttrWriter
      * @param array<array{0: string, 1: string|null}> $out
      * @param array<string, true> $seen
      * @param \MarkupCarve\Carve\Attrs $attrs
-     * @param array{decl?: string, first?: bool, align?: bool, atAuthored?: bool} $style
+     * @param array{decl?: string, first?: bool, align?: bool, extension?: bool} $style
      *
      * @return void
      */
@@ -346,10 +346,10 @@ final class AttrWriter
         $decl = $style['decl'] ?? null;
         $alignDecl = ($style['align'] ?? false) === true ? self::alignDecl($attrs->get('align')) : null;
         $hasStyle = $attrs->get('style') !== null && !$this->o->stripAuthoredStyle;
-        $atAuthored = $style['atAuthored'] ?? false;
+        $extension = $style['extension'] ?? false;
         foreach ($attrs->pairs as [$name, $value]) {
             $lower = strtolower($name);
-            if ($this->generatedInPlace($out, $seen, $lower, $decl, $atAuthored) || $this->skipped($name, $lower, $value, $seen)) {
+            if ($this->generatedInPlace($out, $seen, $lower, $decl, $extension) || $this->skipped($name, $lower, $value, $seen)) {
                 continue;
             }
             if ($lower === 'align' && $alignDecl !== null) {
@@ -360,7 +360,7 @@ final class AttrWriter
 
                 continue;
             }
-            $value = $this->filterValue($lower, $value);
+            $value = $this->filterValue($lower, $value, $extension);
             if ($lower === 'style') {
                 $gen = trim(($decl ?? '') . ' ' . ($alignDecl ?? ''));
                 $value = self::mergeStyle($value, $gen === '' ? null : $gen, ($style['first'] ?? true) === true);
@@ -484,10 +484,11 @@ final class AttrWriter
      *
      * @param string $lower
      * @param string $value
+     * @param bool $extension The value goes to the output of an extension, which has more URL sinks (C2-X-085).
      *
      * @return string
      */
-    public function filterValue(string $lower, string $value): string
+    public function filterValue(string $lower, string $value, bool $extension = false): string
     {
         $denied = null;
         $verdict = $this->policy->verdict($lower, $value, $this->o, $denied);
@@ -499,6 +500,12 @@ final class AttrWriter
                 'offset' => $denied->startOffset,
                 'end' => $denied->endOffset,
             ]);
+        } elseif (
+            $extension && $verdict === AttrValuePolicy::BLANKED && $this->policy->isExtensionSink($lower)
+            && $this->policy->deniesDestination($lower, $value, $this->o)
+        ) {
+            // The output writer gets the value blanked and cannot report it.
+            $this->log->loss('destination-denied', 'error');
         }
 
         return $verdict === AttrValuePolicy::KEPT ? $value : '';

@@ -9,13 +9,11 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\EngineOptions as Options;
-use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttrValuePolicy;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\IdPrefix;
 use MarkupCarve\Carve\Html\RenderLog;
-use MarkupCarve\Carve\Html\UrlPolicy;
 
 /**
  * C2-X-084, C2-X-085: checks the whole output of an extension renderer, then writes it with the escaping, filters and
@@ -77,20 +75,6 @@ final class OutputWriter
         'template' => true,
         'title' => true,
         'xmp' => true,
-    ];
-
-    /**
-     * C2-X-085: the URL sinks besides `url_list_attributes`.
-     *
-     * @var array<string, true>
-     */
-    private const URL_SINKS = [
-        'href' => true,
-        'xlink:href' => true,
-        'src' => true,
-        'action' => true,
-        'poster' => true,
-        'cite' => true,
     ];
 
     private readonly AttrValuePolicy $policy;
@@ -269,7 +253,7 @@ final class OutputWriter
         if ($value === true) {
             return ' ' . $attribute->name . ($this->o->xhtml ? '=""' : '');
         }
-        if (isset(self::URL_SINKS[$lower]) || isset(Tables::URL_LIST_ATTRIBUTES[$lower])) {
+        if ($this->policy->isExtensionSink($lower)) {
             $value = $this->destination($lower, $value, $svgImage && $element === 'img' && $lower === 'src');
         } elseif ($lower === 'style' && AttrWriter::styleFails($value)) {
             $value = '';
@@ -290,16 +274,11 @@ final class OutputWriter
         if ($svgImage && str_starts_with($value, 'data:image/svg+xml')) {
             return $value;
         }
-        $list = Tables::URL_LIST_ATTRIBUTES[$lower] ?? null;
-        $tokens = $list === null ? [$value] : preg_split($list ? '/[\s,]+/' : '/\s+/', $value, -1, PREG_SPLIT_NO_EMPTY);
-        foreach ($tokens ?: [] as $token) {
-            if (!UrlPolicy::passes($token, $this->o)) {
-                $this->log->loss('destination-denied', 'error', at: $this->at);
-
-                return '';
-            }
+        if (!$this->policy->deniesDestination($lower, $value, $this->o)) {
+            return $value;
         }
+        $this->log->loss('destination-denied', 'error', at: $this->at);
 
-        return $value;
+        return '';
     }
 }
