@@ -151,6 +151,20 @@ final class DirectoryImportTest extends TestCase
         self::assertSame("[a](b.crv#Über-uns) [b](b.crv#a%C2%A0b)\n", $source);
     }
 
+    public function testNamesWhyAnUnusualDestinationIsUnresolved(): void
+    {
+        $source = "[a](../x.md) [b](#%zz) [c](<>) [d](%zz.md) [e](#%FF) [f][r] [g](sub/../../src/a.md)\n\n[r]: <>\n";
+        file_put_contents($this->root . '/src/a.md', $source);
+        [, $report] = $this->importFolder();
+        self::assertSame([
+            ['target' => '../x.md', 'status' => 'unresolved', 'reason' => 'outside source directory'],
+            ['target' => '#%zz', 'status' => 'unresolved', 'reason' => 'invalid URL encoding'],
+            ['target' => '%zz.md', 'status' => 'unresolved', 'reason' => 'invalid URL encoding'],
+            ['target' => '#%FF', 'status' => 'unresolved', 'reason' => 'invalid URL encoding'],
+            ['target' => 'sub/../../src/a.md', 'status' => 'unresolved', 'reason' => 'outside source directory'],
+        ], $report['files'][0]['links']);
+    }
+
     public function testChecksALinkWithoutAPathAgainstItsOwnFile(): void
     {
         $source = "# Home\n\n[a](#Home) [b](?q#Home) [c](#Absent) [d](a%2Emd#Home)\n\n<a href=\"#Home\">raw</a>\n";
