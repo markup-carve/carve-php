@@ -29,7 +29,7 @@ use PHPUnit\Framework\TestCase;
 final class PlainTableCellsTest extends TestCase
 {
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Node> $content
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $content
      * @param string $source
      * @param list<string> $losses The paths below the content of the cell.
      */
@@ -48,7 +48,7 @@ final class PlainTableCellsTest extends TestCase
     }
 
     /**
-     * @return array<string, array{list<\MarkupCarve\Carve\Ast\Node>, string, list<string>}>
+     * @return array<string, array{list<\MarkupCarve\Carve\Ast\InlineContent>, string, list<string>}>
      */
     public static function cells(): array
     {
@@ -65,7 +65,7 @@ final class PlainTableCellsTest extends TestCase
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Node> $content
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $content
      */
     private static function cell(array $content): Node
     {
