@@ -30,7 +30,6 @@ use MarkupCarve\Carve\Utf8;
 use WeakMap;
 use function array_slice;
 use function count;
-use function strlen;
 
 /**
  * Finalizes ordinary pipe rows directly from the block parser's row records.
@@ -612,39 +611,32 @@ final class TypedTableFactory
             } else {
                 $this->appendJoined($children, new Text(' '));
                 $last = $children[count($children) - 1];
-                $joins[intdiv($at, 2)] = [count($children) - 1, $last instanceof Text ? strlen($last->value) : 0];
+                $joins[intdiv($at, 2)] = [count($children) - 1, $last instanceof JoinedRun ? $last->length() : 0];
             }
             foreach ($nodes as $node) {
                 $this->appendJoined($children, $node);
             }
         }
 
-        return $children;
+        return array_map(
+            static fn (InlineContent|JoinedRun $child): InlineContent => $child instanceof JoinedRun ? $child->text() : $child,
+            $children,
+        );
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent|\MarkupCarve\Carve\Block\JoinedRun> $children
      * @param \MarkupCarve\Carve\Ast\InlineContent $node
      */
     private function appendJoined(array &$children, InlineContent $node): void
     {
-        $last = count($children) - 1;
-        $prior = $children[$last] ?? null;
-        if (!$prior instanceof Text || !$node instanceof Text) {
+        $last = $children[count($children) - 1] ?? null;
+        if (!$node instanceof Text) {
             $children[] = $node;
-
-            return;
-        }
-        $position = $prior->pos !== null && $node->pos !== null
-            && $prior->pos->endOffset === $node->pos->startOffset
-                ? $this->positions?->typedPosition(
-                    $this->positions->local($prior->pos->startOffset),
-                    $this->positions->local($node->pos->endOffset),
-                ) : null;
-        $children[$last] = $prior->withValue($prior->value . $node->value)->withPos($position);
-        if ($position === null && $this->positions !== null) {
-            $this->positions->joinedText ??= new JoinedText();
-            $this->positions->joinedText->join($children[$last], $prior, $node);
+        } elseif ($last instanceof JoinedRun) {
+            $last->append($node);
+        } else {
+            $children[] = new JoinedRun($node, $this->positions);
         }
     }
 
