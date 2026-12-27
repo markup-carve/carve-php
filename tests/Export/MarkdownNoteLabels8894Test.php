@@ -67,6 +67,29 @@ final class MarkdownNoteLabels8894Test extends TestCase
         $this->assertSame($expected, $result->output);
     }
 
+    /**
+     * A generated label makes a link text more likely to read as the label of a note (markup-carve/carve#8889).
+     */
+    #[DataProvider('links')]
+    public function testLinkTextThatReadsAsALabelKeepsItsDestination(string $source, string $expected): void
+    {
+        $this->assertSame($expected, Carve::writeTo('markdown', Carve::parse($source)));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function links(): array
+    {
+        return [
+            'inline' => ["[\\^note_1](/u) x[^a b]\n\n[^a b]: hi\n", "[\\^note_1](/u) x[^note_1]\n\n[^note_1]: hi\n"],
+            'reference' => ["[\\^A][r] x[^a]\n\n[^a]: hi\n\n[r]: /u \"t\"\n", "[\\^A](/u \"t\") x[^a]\n\n[^a]: hi\n"],
+            'cross-reference' => ["= \\^a\n\n</#a> x[^a]\n\n[^a]: hi\n", "# ^a\n\n[\\^a](#a) x[^a]\n\n[^a]: hi\n"],
+            'bidi control' => ["[\u{202A}\\^a](/u) x[^a]\n\n[^a]: hi\n", "[\\^a](/u) x[^a]\n\n[^a]: hi\n"],
+            'text with a space' => ["[\\^a b](/u) x[^a]\n\n[^a]: hi\n", "[^a b](/u) x[^a]\n\n[^a]: hi\n"],
+        ];
+    }
+
     #[DataProvider('unreadable')]
     public function testLabelThatGfmDoesNotRead(string $label): void
     {
