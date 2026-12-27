@@ -598,6 +598,7 @@ final class TypedTableFactory
     private function joinedInline(TableCell $cell, array &$joins = []): array
     {
         $children = [];
+        $run = null;
         for ($at = 0, $count = count($cell->lines); $at + 1 < $count; $at += 2) {
             $start = $cell->lines[$at];
             $end = $cell->lines[$at + 1];
@@ -609,35 +610,42 @@ final class TypedTableFactory
                 // C2-B-184, C2-L-048: no space joins the first content of the cell or the content behind a hard break.
                 $joins[intdiv($at, 2)] = [count($children), 0];
             } else {
-                $this->appendJoined($children, new Text(' '));
-                $last = $children[count($children) - 1];
-                $joins[intdiv($at, 2)] = [count($children) - 1, $last instanceof JoinedRun ? $last->length() : 0];
+                $run = $this->appendJoined($children, new Text(' '), $run);
+                $joins[intdiv($at, 2)] = [count($children) - 1, $run?->length() ?? 0];
             }
             foreach ($nodes as $node) {
-                $this->appendJoined($children, $node);
+                $run = $this->appendJoined($children, $node, $run);
             }
         }
+        if ($run !== null) {
+            $children[count($children) - 1] = $run->text();
+        }
 
-        return array_map(
-            static fn (InlineContent|JoinedRun $child): InlineContent => $child instanceof JoinedRun ? $child->text() : $child,
-            $children,
-        );
+        return array_values($children);
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\InlineContent|\MarkupCarve\Carve\Block\JoinedRun> $children
+     * The last child is the first text of an open run until the run ends, so a cell holds one run at a time.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
      * @param \MarkupCarve\Carve\Ast\InlineContent $node
+     * @param \MarkupCarve\Carve\Block\JoinedRun|null $run
+     *
+     * @return \MarkupCarve\Carve\Block\JoinedRun|null The run that is open after the node.
      */
-    private function appendJoined(array &$children, InlineContent $node): void
+    private function appendJoined(array &$children, InlineContent $node, ?JoinedRun $run): ?JoinedRun
     {
-        $last = $children[count($children) - 1] ?? null;
-        if (!$node instanceof Text) {
-            $children[] = $node;
-        } elseif ($last instanceof JoinedRun) {
-            $last->append($node);
-        } else {
-            $children[] = new JoinedRun($node, $this->positions);
+        if ($run !== null && $node instanceof Text) {
+            $run->append($node);
+
+            return $run;
         }
+        if ($run !== null) {
+            $children[count($children) - 1] = $run->text();
+        }
+        $children[] = $node;
+
+        return $node instanceof Text ? new JoinedRun($node, $this->positions) : null;
     }
 
     /**
