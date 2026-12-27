@@ -117,7 +117,7 @@ final class DialectSuperscript
             if (!is_string($body)) {
                 continue;
             }
-            $flanks = DialectHighlight::flanks($value, $at, $at + strlen($whole));
+            $flanks = (new PairFlanks())->of($value, $at, $at + strlen($whole));
             if ($mark && preg_match('/[\p{L}\p{N}]/u', $flanks) === 1) {
                 $node = new Text('=' . $body . '=');
             } else {

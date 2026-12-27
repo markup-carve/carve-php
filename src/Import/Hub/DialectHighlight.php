@@ -101,22 +101,9 @@ final class DialectHighlight
         }
     }
 
-    /**
-     * The character before byte `$start` and the one from byte `$end` on. A UTF-8 character has at most four bytes, so
-     * a pair costs the same wherever it stands in the text.
-     *
-     * @param string $value
-     * @param int $start
-     * @param int $end
-     */
-    public static function flanks(string $value, int $start, int $end): string
-    {
-        return mb_substr(substr($value, max(0, $start - 4), min(4, $start)), -1) . mb_substr(substr($value, $end, 4), 0, 1);
-    }
-
     private static function pair(string $value, string $whole, int $at, string $body): Node
     {
-        if (preg_match('/[\p{L}\p{N}]/u', self::flanks($value, $at, $at + strlen($whole))) === 1) {
+        if (preg_match('/[\p{L}\p{N}]/u', (new PairFlanks())->of($value, $at, $at + strlen($whole))) === 1) {
             return new Text('=' . $body . '=');
         }
         $mark = new Mark();
