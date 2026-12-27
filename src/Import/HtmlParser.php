@@ -64,6 +64,8 @@ final class HtmlParser
      */
     private array $foreignNames = [];
 
+    private ?LegacyTagNames $tagNames = null;
+
     public static function available(): bool
     {
         return class_exists(DOMDocument::class);
@@ -243,6 +245,8 @@ final class HtmlParser
     {
         // The HTML input stream turns CR LF and a lone CR into LF before tokenizing; libxml keeps them.
         $html = $this->legacyTokens($this->formFeeds(str_replace(["\r\n", "\r"], "\n", $html)));
+        $this->tagNames = new LegacyTagNames('carve-name-' . $this->nonce() . '-');
+        $html = $this->tagNames->hide($html, self::RAW_TEXT);
         $dom = new DOMDocument();
         $previous = libxml_use_internal_errors(true);
         try {
@@ -725,10 +729,13 @@ final class HtmlParser
     {
         if ($child instanceof DOMElement) {
             $attrs = array_change_key_case(self::attributes($child));
-
             $name = strtolower($child->localName ?? $child->tagName);
 
-            return new HtmlNode(HtmlNode::ELEMENT, $this->foreignNames[$name] ?? $name, $attrs);
+            return new HtmlNode(
+                HtmlNode::ELEMENT,
+                $this->foreignNames[$name] ?? $this->tagNames?->original($name) ?? $name,
+                $this->tagNames?->originals($attrs) ?? $attrs,
+            );
         }
         if ($child instanceof DOMText) {
             return new HtmlNode(HtmlNode::TEXT, str_replace("\0", "\u{FFFD}", $child->data));

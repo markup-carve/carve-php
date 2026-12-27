@@ -50,15 +50,6 @@ final class ImportClauseCasesTest extends TestCase
     ];
 
     /**
-     * Cases that only an older libxml fallback may import differently; a newer one can read them as the HTML Standard does.
-     *
-     * @var array<string, string>
-     */
-    private const OLD_LIBXML_DIFFERS = [
-        'CC-9059' => 'carve-php#7806: libxml ends the tag name of `<a|` at the `|` and drops the attributes `<` and `#fig-x-a`',
-    ];
-
-    /**
      * @var array<string>
      */
     private const DIAGNOSTIC_FIELDS = [
@@ -101,9 +92,6 @@ final class ImportClauseCasesTest extends TestCase
             $this->markTestSkipped(self::LEGACY_DIFFERS[$case['id']]);
         }
         $mismatches = self::mismatches($case, false);
-        if (!HtmlParser::html5() && $mismatches && isset(self::OLD_LIBXML_DIFFERS[$case['id']])) {
-            $this->markTestSkipped(self::OLD_LIBXML_DIFFERS[$case['id']]);
-        }
         $owner = self::KNOWN_FAIL[$case['id']] ?? null;
         if ($owner === null) {
             $this->assertSame([], $mismatches, $case['id'] . ': ' . $case['summary']);
@@ -114,7 +102,7 @@ final class ImportClauseCasesTest extends TestCase
     }
 
     /**
-     * The libxml fallback gives the same result, except the entries of `LEGACY_DIFFERS` and, on an older libxml, `OLD_LIBXML_DIFFERS`.
+     * The libxml fallback gives the same result, except the entries of `LEGACY_DIFFERS`.
      *
      * @param array<string, mixed> $case
      *
@@ -136,9 +124,6 @@ final class ImportClauseCasesTest extends TestCase
             $this->assertNotSame([], $mismatches, $case['id'] . ' agrees now: remove it from LEGACY_DIFFERS');
 
             return;
-        }
-        if ($mismatches && isset(self::OLD_LIBXML_DIFFERS[$case['id']])) {
-            $this->markTestSkipped(self::OLD_LIBXML_DIFFERS[$case['id']]);
         }
         $this->assertSame([], $mismatches, $case['id'] . ': ' . $case['summary']);
     }
