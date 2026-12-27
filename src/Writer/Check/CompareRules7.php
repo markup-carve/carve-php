@@ -336,7 +336,11 @@ trait CompareRules7
      */
     public function compareBlocks(array $es, array $as, Node $owner, bool $absorbed = false): void
     {
-        $es = (new ReadForms())->read($this->c->w, $es);
+        $readForms = new ReadForms();
+        foreach ($readForms->splitTables($this->c->w, $es) as $table) {
+            $this->c->losses[] = [$table, null];
+        }
+        $es = $readForms->read($this->c->w, $es);
         $forms = count($this->c->forms);
         $losses = count($this->c->losses);
         $this->compareRead($es, $as, $owner, $absorbed);

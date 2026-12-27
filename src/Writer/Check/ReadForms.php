@@ -164,6 +164,11 @@ final class ReadForms
             if ($marker && $w->isLost($node) && $this->shape->contentLength($node->children()) === 0) {
                 continue;
             }
+            if ($node->kind === NodeType::Table) {
+                array_push($read, ...($this->kept($w, $node)->blocks ?? [$node]));
+
+                continue;
+            }
             $form = $node->kind === NodeType::DefinitionList ? $this->kept($w, $node)->blocks : null;
             // Before a loss is recorded only a list that stays one list takes its form: the text behind it can still be a block.
             array_push($read, ...($form === null || ($w->lost === [] && count($form) > 1) ? [$node] : $form));
@@ -173,13 +178,30 @@ final class ReadForms
     }
 
     /**
+     * The tables in `$blocks` whose source holds a comment in front of them that the tree has in them.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $blocks
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    public function splitTables(WriterState $w, array $blocks): array
+    {
+        return array_values(array_filter(
+            $blocks,
+            fn (Node $node): bool => $node->kind === NodeType::Table && $this->kept($w, $node)->blocks !== null,
+        ));
+    }
+
+    /**
      * Kept for all rounds of a writer: a repair settles only where it meets the same nodes again.
      */
-    private function kept(WriterState $w, Node $list): ReadForm
+    private function kept(WriterState $w, Node $block): ReadForm
     {
-        $form = $w->shared->readForms[$list] ?? null;
+        $form = $w->shared->readForms[$block] ?? null;
         if ($form === null) {
-            $w->shared->readForms[$list] = $form = $this->of($list);
+            $form = $block->kind === NodeType::Table ? (new SplitTable())->of($block) ?? new ReadForm(null, [], []) : $this->of($block);
+            $w->shared->readForms[$block] = $form;
             $w->shared->readStandIns += $form->standIns;
         }
 
