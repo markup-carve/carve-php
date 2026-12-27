@@ -13,17 +13,28 @@ use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\Delete;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Emphasis;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Highlight;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\Insert;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Strike;
+use MarkupCarve\Carve\Ast\Node\Strong;
+use MarkupCarve\Carve\Ast\Node\Subscript;
+use MarkupCarve\Carve\Ast\Node\Superscript;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Html\Escape;
@@ -429,7 +440,29 @@ final class TypedDiffRenderer
             return $this->pairedLink($a, $b);
         }
 
-        return $this->markup->withInside($this->inlineHtml($b)->html, $this->inlineSteps($left, $right));
+        return $this->markup->withInside($this->shell($b), $this->inlineSteps($left, $right));
+    }
+
+    /**
+     * The render of a paired node for its tags. A plain wrapper stands around a text there: its whole content again at
+     * each level would cost the square of the nesting.
+     */
+    private function shell(Node $node): string
+    {
+        $wraps = $node instanceof Emphasis || $node instanceof Strong || $node instanceof Underline
+            || $node instanceof Strike || $node instanceof Highlight || $node instanceof Superscript
+            || $node instanceof Subscript || $node instanceof Insert || $node instanceof Delete
+            || $node instanceof SmallCaps || $node instanceof Span || $node instanceof Link;
+        if ($wraps) {
+            $around = $node->withChildren([new Text('x')]);
+            $this->nextView->resolution->standIn($around, $node);
+            $html = $this->inlineHtml($around)->html;
+            if (str_starts_with($html, $node instanceof Link ? '<a ' : '<')) {
+                return $html;
+            }
+        }
+
+        return $this->inlineHtml($node)->html;
     }
 
     /**
@@ -439,10 +472,9 @@ final class TypedDiffRenderer
     {
         $outer = $this->linkNotes;
         $this->linkNotes = null;
-        $html = $this->inlineHtml($b)->html;
+        $html = $this->shell($b);
         $this->linkNotes = $outer;
-        $anchor = str_starts_with($html, '<a ');
-        if (!$anchor) {
+        if (!str_starts_with($html, '<a ')) {
             return $this->plainLink($a, $b, $outer === null ? $html : $this->inlineHtml($b)->html);
         }
         if ($outer !== null) {

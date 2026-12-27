@@ -37,6 +37,7 @@ trait DiffRendererInlines
         if ($node['type'] === NodeType::Text->value) {
             return new InlineHtml(Escape::text($node['value'] ?? ''));
         }
+        $node = (new DiffInlineKeys())->without($node);
         $inline = $this->linkNotes === null ? $node : ['type' => 'link', 'href' => LinkNoteMarks::HREF, 'children' => [$node]];
         $html = $this->markup->paragraphText($this->fragment(['type' => 'paragraph', 'children' => [$inline]], $deleted, $oldLive));
 
@@ -172,6 +173,28 @@ trait DiffRendererInlines
     }
 
     /**
+     * The render of a paired node for its tags. A plain wrapper stands around a text there: its whole content again at
+     * each level would cost the square of the nesting.
+     *
+     * @phpstan-param DiffNode $node
+     *
+     * @param array<string, array|bool|int|string|null> $node
+     */
+    private function shell(array $node): string
+    {
+        if (isset(DiffInlineKeys::WRAPPERS[$node['type']])) {
+            $around = $node;
+            $around['children'] = [['type' => NodeType::Text->value, 'value' => 'x']];
+            $html = $this->inlineFragment($around);
+            if (str_starts_with($html, $node['type'] === NodeType::Link->value ? '<a ' : '<')) {
+                return $html;
+            }
+        }
+
+        return $this->inlineFragment($node);
+    }
+
+    /**
      * C2-H-081, C2-H-088: link text holds no anchor, neither that of a link nor that of a note.
      *
      * @phpstan-param DiffNode $a
@@ -186,10 +209,9 @@ trait DiffRendererInlines
         $next = $b['children'] ?? [];
         $outer = $this->linkNotes;
         $this->linkNotes = null;
-        $html = $this->inlineFragment($b);
+        $html = $this->shell($b);
         $this->linkNotes = $outer;
-        $anchor = str_starts_with($html, '<a ');
-        if (!$anchor) {
+        if (!str_starts_with($html, '<a ')) {
             return $this->plainLink($a, $b, $outer === null ? $html : $this->inlineFragment($b));
         }
         if ($outer !== null) {
