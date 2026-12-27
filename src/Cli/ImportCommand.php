@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use Closure;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\Bbcode\BbcodeImporter;
@@ -18,7 +19,7 @@ use MarkupCarve\Carve\Option\ImportFormat;
 use RuntimeException;
 
 /**
- * `carve import --from=html [--raw-html] [FILE]`, as the `import` command of the carve-js 0.2 command line: the canonical
+ * `carve import --from=html [--raw-html] [FILE...]`, as the `import` command of the carve-js 0.2 command line: the canonical
  * source on standard output, each diagnostic as `carve[CODE]: MESSAGE` on standard error. Exit 0, 1 when the writer
  * reports a refusing loss (C2-T-034), 2 on usage or input errors (C2-M-006, C2-W-101). Unlike the library, the command
  * line does not read the imported tree back (carve-php#5965).
@@ -117,12 +118,9 @@ final class ImportCommand
         } catch (CarveOptionError|UsageError $e) {
             return self::fail($err, 'usage', $e->getMessage(), 2);
         }
-        if ($from === null || count($files) > 1) {
-            return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html and at most one file', 2);
-        }
-        $format = ImportFormat::tryFrom($from);
+        $format = ImportFormat::tryFrom($from ?? '');
         if ($format === null) {
-            return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html and at most one file', 2);
+            return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html', 2);
         }
         if ($directory !== null) {
             if (
@@ -134,25 +132,99 @@ final class ImportCommand
 
             return self::importDirectory($directory, $output, $report, $out, $err);
         }
-        $file = $files[0] ?? '-';
-        $html = $file === '-' ? StdinReader::read($in) : @file_get_contents($file);
+        $losses = $report === null ? null : new ImportLossReport($report, $err);
+        $import = static fn (string $file) => self::importFile($file, $format, $options, $losses, $in, $err);
+
+        return self::importFiles($files === [] ? ['-'] : $files, $import, $output, $losses, $out, $err);
+    }
+
+    /**
+     * C2-T-011, C2-T-017: the files in order, up to one that fails with status 2.
+     *
+     * @param array<string> $files
+     * @param \Closure(string): array{int, string|null} $import `importFile()` with the options of the run.
+     * @param string|null $output
+     * @param \MarkupCarve\Carve\Cli\ImportLossReport|null $losses
+     * @param resource $out
+     * @param resource $err
+     */
+    private static function importFiles(
+        array $files,
+        Closure $import,
+        ?string $output,
+        ?ImportLossReport $losses,
+        $out,
+        $err,
+    ): int {
+        $status = 0;
+        $products = [];
+        foreach ($files as $file) {
+            [$code, $source] = $import($file);
+            $status = max($status, $code);
+            if ($source !== null && $output === null) {
+                fwrite($out, $source);
+            } elseif ($source !== null) {
+                $products[] = $source;
+            }
+            if ($code === 2) {
+                // As the other commands: a stopped run writes no report.
+                $losses = null;
+
+                break;
+            }
+        }
+        // Written after the last read, so the output may be one of the inputs.
+        if ($output !== null && $products !== [] && @file_put_contents($output, implode('', $products)) === false) {
+            $status = self::fail($err, 'output-unwritable', $output . ': cannot be written', 2);
+        }
+
+        try {
+            $losses?->write();
+        } catch (OutputError $e) {
+            return self::fail($err, 'output-unwritable', $e->getMessage(), 2);
+        }
+
+        return $status;
+    }
+
+    /**
+     * @param string $file
+     * @param \MarkupCarve\Carve\Option\ImportFormat $format
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Cli\ImportLossReport|null $losses
+     * @param resource $in
+     * @param resource $err
+     *
+     * @return array{int, string|null} The status, and the source unless the file failed.
+     */
+    private static function importFile(
+        string $file,
+        ImportFormat $format,
+        array $options,
+        ?ImportLossReport $losses,
+        $in,
+        $err,
+    ): array {
+        $input = $file === '-' ? StdinReader::read($in) : @file_get_contents($file);
         $display = $file === '-' ? '<stdin>' : $file;
-        if ($html === false) {
-            return self::fail($err, 'input-unreadable', $display . ': cannot be read', 2);
+        if ($input === false) {
+            return [self::fail($err, 'input-unreadable', $display . ': cannot be read', 2), null];
         }
         try {
             // carve-php#5965: the command line writes only the source, so it skips the tree check the library keeps.
-            $result = self::importInput($html, $format, $options);
+            $result = self::importInput($input, $format, $options);
         } catch (CarveOptionError|UsageError $e) {
-            return self::fail($err, 'usage', $e->getMessage(), 2);
+            return [self::fail($err, 'usage', $e->getMessage(), 2), null];
         } catch (ImportInputError|ImportLimitError $e) {
-            return self::fail($err, 'import-input-invalid', $display . ': ' . $e->getMessage(), 2);
+            return [self::fail($err, 'import-input-invalid', $display . ': ' . $e->getMessage(), 2), null];
         } catch (CarveTreeError $e) {
             // An engine defect: the importer built a tree the reader refuses (C2-M-001).
-            return self::fail($err, 'import-tree-invalid', $display . ': ' . $e->getMessage(), 1);
+            return [self::fail($err, 'import-tree-invalid', $display . ': ' . $e->getMessage(), 1), null];
         }
+        $imported = new ImportedFile($display, $result, $format, $input);
+        $losses?->add($imported);
 
-        return self::finish(new ImportedFile($display, $result, $format, $html), $options, $output, $report, $out, $err);
+        return self::finish($imported, (bool)($options['strictLosses'] ?? false), $err);
     }
 
     /**
@@ -264,29 +336,20 @@ final class ImportCommand
 
     /**
      * @param \MarkupCarve\Carve\Cli\ImportedFile $file
-     * @param array<string, mixed> $options
-     * @param string|null $output
-     * @param string|null $report
-     * @param resource $out
+     * @param bool $strict
      * @param resource $err
      *
-     * @return int
+     * @return array{int, string|null} The status, and the source unless the losses refuse it.
      */
-    private static function finish(
-        ImportedFile $file,
-        array $options,
-        ?string $output,
-        ?string $report,
-        $out,
-        $err,
-    ): int {
+    private static function finish(ImportedFile $file, bool $strict, $err): array
+    {
         $result = $file->result;
         $losses = HtmlImporter::sourceRefusals($result->diagnostics);
-        if (($options['strictLosses'] ?? false) && HtmlImporter::lossFlags($result)->unallowed) {
+        if ($strict && HtmlImporter::lossFlags($result)->unallowed) {
             self::fail($err, 'render-loss', $file->name . ': import reported a loss', 1);
             self::writeDiagnostics($file, $err);
 
-            return max(1, self::writeReport($file, $report, $err));
+            return [1, null];
         }
         if ($losses !== [] || HtmlImporter::lossFlags($result)->refusesSource) {
             $named = array_map(static fn (Diagnostic $d): string => $d->code->value . ' at ' . ($d->path ?: '/'), $losses);
@@ -294,34 +357,12 @@ final class ImportCommand
             self::fail($err, 'writer-refused', $file->name . ': ' . $reason, 1);
             self::writeDiagnostics($file, $err);
 
-            return max(1, self::writeReport($file, $report, $err));
+            return [1, null];
         }
         // C2-T-019: a diagnostic line, so `carve[...]:` stays the failure line of C2-T-039.
         self::writeDiagnostics($file, $err);
-        $status = self::writeProduct($result->source, $output, $out, $err);
 
-        return max($status, self::writeReport($file, $report, $err));
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Cli\ImportedFile $file
-     * @param string|null $report
-     * @param resource $err
-     */
-    private static function writeReport(ImportedFile $file, ?string $report, $err): int
-    {
-        if ($report === null) {
-            return 0;
-        }
-        $losses = new ImportLossReport($report, $err);
-        $losses->add($file);
-        try {
-            $losses->write();
-        } catch (OutputError $e) {
-            return self::fail($err, 'output-unwritable', $e->getMessage(), 2);
-        }
-
-        return 0;
+        return [0, $result->source];
     }
 
     /**
@@ -334,26 +375,6 @@ final class ImportCommand
             $where = $file->name . ($at === null ? '' : ':' . $at[0] . ':' . $at[1]);
             fwrite($err, $where . ': ' . $entry->severity->value . ' ' . $entry->code->value . ' ' . $entry->message . "\n");
         }
-    }
-
-    /**
-     * @param string $source
-     * @param string|null $path
-     * @param resource $out
-     * @param resource $err
-     */
-    private static function writeProduct(string $source, ?string $path, $out, $err): int
-    {
-        if ($path === null) {
-            fwrite($out, $source);
-
-            return 0;
-        }
-        if (@file_put_contents($path, $source) === false) {
-            return self::fail($err, 'output-unwritable', $path . ': cannot be written', 2);
-        }
-
-        return 0;
     }
 
     /**
