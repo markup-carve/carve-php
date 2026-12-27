@@ -103,9 +103,7 @@ final class DialectHighlight
 
     private static function pair(string $value, string $whole, int $at, string $body): Node
     {
-        $before = $at > 0 ? mb_substr(substr($value, 0, $at), -1) : '';
-        $after = mb_substr(substr($value, $at + strlen($whole)), 0, 1);
-        if (preg_match('/[\p{L}\p{N}]/u', $before . $after) === 1) {
+        if (preg_match('/[\p{L}\p{N}]/u', (new PairFlanks())->of($value, $at, $at + strlen($whole))) === 1) {
             return new Text('=' . $body . '=');
         }
         $mark = new Mark();
