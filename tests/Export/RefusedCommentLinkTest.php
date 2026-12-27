@@ -53,6 +53,12 @@ final class RefusedCommentLinkTest extends TestCase
         }
     }
 
+    public function testMarksAroundAnEmptyRefusedLinkStayApart(): void
+    {
+        $tree = static fn (string $source) => Carve::writeTo('markdown', Carve::parse($source), Opts::of(['profile' => 'comment']));
+        self::assertSame("**a**<strong>b</strong>\n", $tree('*a*[](javascript:1)*b*'));
+    }
+
     public function testOtherLinksStayAsTheyWere(): void
     {
         $refused = Carve::parse('[x *y*](javascript:1) z');

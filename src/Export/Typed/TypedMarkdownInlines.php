@@ -385,7 +385,7 @@ final class TypedMarkdownInlines
     {
         for ($before = $at - 1; $before >= 0; $before--) {
             $node = $list[$before];
-            if (!$node instanceof Comment && !($node instanceof Text && $node->value === '')) {
+            if (!$this->writesNothing($node)) {
                 return $node;
             }
         }
@@ -436,6 +436,13 @@ final class TypedMarkdownInlines
         return $this->nodes->htmlFallback($node, substr($core, $n, -$n)) . $trail;
     }
 
+    private function writesNothing(InlineContent $node): bool
+    {
+        return $node instanceof Comment || ($node instanceof Text && $node->value === '')
+            || ($node instanceof Link && $this->run->linkDepth === 0 && $this->profile?->refuses($node) === true
+                && $this->profile->inlineText($node) === '');
+    }
+
     /**
      * Markdown::firstCharacter(): the first character the inlines from `$from` on would write.
      *
@@ -448,16 +455,11 @@ final class TypedMarkdownInlines
         $count = count($list);
         for ($at = $from; $at < $count; $at++) {
             $node = $list[$at];
-            if ($node instanceof Comment || ($node instanceof Text && $node->value === '')) {
+            if ($this->writesNothing($node)) {
                 continue;
             }
             if ($node instanceof Link && $this->run->linkDepth === 0 && $this->profile?->refuses($node) === true) {
-                $text = $this->profile->inlineText($node);
-                if ($text === '') {
-                    continue;
-                }
-
-                return MarkdownSyntax::charAt($text, 0);
+                return MarkdownSyntax::charAt($this->profile->inlineText($node), 0);
             }
             if ($this->nodes->delimiter($node) !== null && $this->nodes->sharesRun($node, $previous)) {
                 return '<';
