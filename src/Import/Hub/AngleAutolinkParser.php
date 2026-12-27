@@ -11,6 +11,8 @@ use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Parser\Inline\InlineParserInterface;
 use League\CommonMark\Parser\Inline\InlineParserMatch;
 use League\CommonMark\Parser\InlineParserContext;
+use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Inline\Scanner;
 
 /**
@@ -28,6 +30,8 @@ final class AngleAutolinkParser implements InlineParserInterface
      * @var string
      */
     public const ANGLE = 'carveAngle';
+
+    private ?Options $policy = null;
 
     public function getMatchDefinition(): InlineParserMatch
     {
@@ -55,12 +59,24 @@ final class AngleAutolinkParser implements InlineParserInterface
             $url,
         ) ?? $url, $text);
         $link->data->set(self::ANGLE, true);
-        if ($text === $raw && !str_contains($text, '](') && (Scanner::isUrl($text) || Scanner::isEmail($text))) {
+        if ($text === $raw && !str_contains($text, '](') && $this->isCarveAutolink($text)) {
             $link->data->set('attributes/data-carve-autolink', '');
         }
         $context->getCursor()->advanceBy($context->getFullMatchLength());
         $context->getContainer()->appendChild($link);
 
         return true;
+    }
+
+    /**
+     * A denied URL stays a link: only that path tests the destination and reports it (C2-M-051).
+     */
+    private function isCarveAutolink(string $text): bool
+    {
+        if (Scanner::isEmail($text)) {
+            return true;
+        }
+
+        return Scanner::isUrl($text) && UrlPolicy::passes($text, $this->policy ??= Options::from([]));
     }
 }
