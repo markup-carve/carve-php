@@ -42,7 +42,7 @@ trait CommandOutput
      * @param array<string, mixed> $options
      * @param bool $hasParseEntries
      * @param \MarkupCarve\Carve\Export\ExportResult $export
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @return array<mixed>
@@ -93,7 +93,7 @@ trait CommandOutput
      * @param string $source
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @return array<mixed>
@@ -161,7 +161,7 @@ trait CommandOutput
      * @param string $display
      * @param string $source
      * @param array<string, mixed> $options
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
@@ -227,7 +227,7 @@ trait CommandOutput
      * @param string $file
      * @param string $display
      * @param string $source
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      *
@@ -244,10 +244,10 @@ trait CommandOutput
         $diff = ($values['diff'] ?? false) === true;
         $write = ($values['write'] ?? false) === true;
         if ($check && $changed && !$diff) {
-            fwrite($out, self::firstChange($display, $source, $output));
+            self::product(self::firstChange($display, $source, $output), $out);
         }
         if ($diff && $changed) {
-            fwrite($out, self::unified($display, $source, $output));
+            self::product(self::unified($display, $source, $output), $out);
         }
         if ($write && $changed && @file_put_contents($file, $output) === false) {
             throw new InputError($file . ': cannot be written');
@@ -365,11 +365,15 @@ trait CommandOutput
 
     /**
      * @param string $source
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      */
     private static function product(string $source, $out): void
     {
-        fwrite($out, $source);
+        if ($out instanceof OutputFile) {
+            $out->write($source);
+        } else {
+            fwrite($out, $source);
+        }
     }
 
     /**
@@ -377,7 +381,7 @@ trait CommandOutput
      * @param string $source
      * @param string $display
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      */
     private static function flatten(string $source, array $options, string $display, array $parsed, $out, $err): int
@@ -546,7 +550,7 @@ trait CommandOutput
      * @param array{0: string, 1: string, 2: string|null} $entry The display name, the source and the include root.
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param bool $json
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param int $suppressed The entries a cap held back (C2-T-021).
      *
      * @return array<string, mixed>|null
@@ -590,8 +594,9 @@ trait CommandOutput
                 $chain[] = ($site['file'] ?? $display) . $at;
             }
             $suffix = $chain === [] ? '' : ' (included from ' . implode(' > ', $chain) . ')';
-            fwrite($out, $where . $finding->severity->value . ' ' . $finding->code->value . ' ' . $finding->message . $suffix . "
-");
+            $line = $where . $finding->severity->value . ' ' . $finding->code->value . ' ' . $finding->message . $suffix . "
+";
+            self::product($line, $out);
         }
 
         return $json ? ['file' => $display, 'diagnostics' => $rows, 'suppressed' => $suppressed] : null;

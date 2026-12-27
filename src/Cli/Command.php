@@ -338,10 +338,7 @@ HELP;
     private static function runFiles(array $parsed, array $files, $in, $out, $err): array
     {
         $path = $parsed['values']['output'] ?? null;
-        $target = is_string($path) ? @fopen($path, 'wb') : null;
-        if ($target === false) {
-            throw new InputError($path . ': cannot be written', 'output-unwritable');
-        }
+        $target = is_string($path) ? new OutputFile($path) : null;
         $status = 0;
         $records = [];
         $includeRecords = [];
@@ -363,10 +360,6 @@ HELP;
             }
 
             throw $e;
-        } finally {
-            if (is_resource($target)) {
-                fclose($target);
-            }
         }
 
         return [$status, $records, $includeRecords];
