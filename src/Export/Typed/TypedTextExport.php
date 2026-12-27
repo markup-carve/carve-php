@@ -438,7 +438,7 @@ final class TypedTextExport
 
     public function captionLine(Caption $caption): string
     {
-        return AnsiText::oneLine($this->blocks($caption->children));
+        return $this->inline->oneLine($this->blocks($caption->children));
     }
 
     public function captionBlock(Caption $caption): string

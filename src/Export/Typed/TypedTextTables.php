@@ -102,7 +102,7 @@ final class TypedTextTables
             };
         }
 
-        return AnsiText::oneLine($out);
+        return $this->inline->oneLine($out);
     }
 
     /**

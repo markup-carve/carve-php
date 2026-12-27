@@ -188,18 +188,6 @@ final class AnsiText
         return rtrim($text, " \t\n\r");
     }
 
-    /**
-     * Blocks on one line: their breaks fold into spaces.
-     *
-     * @param string $text
-     *
-     * @return string
-     */
-    public static function oneLine(string $text): string
-    {
-        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', self::trim(str_replace(self::BLANK_HOLD, '', $text)));
-    }
-
     public static function prefixLines(string $content, string $prefix): string
     {
         $lines = explode("\n", $content);
