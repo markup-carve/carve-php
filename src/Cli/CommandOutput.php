@@ -376,11 +376,11 @@ trait CommandOutput
      * @param array<string, mixed> $options
      * @param string $source
      * @param string $display
-     * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @param string|null $root The include root.
      * @param resource $out
      * @param resource $err
      */
-    private static function flatten(string $source, array $options, string $display, array $parsed, $out, $err): int
+    private static function flatten(string $source, array $options, string $display, ?string $root, $out, $err): int
     {
         $parseOptions = (new CliOptions($options, CliOptions::PARSE))->options;
         $result = Carve::parseWithDiagnostics($source, $parseOptions);
@@ -390,7 +390,7 @@ trait CommandOutput
         ));
         if ($unresolved !== []) {
             fwrite($err, "carve[include-unresolved]: {$display}: include did not expand\n");
-            self::report([$display, $source, null], $unresolved, false, $err);
+            self::report([$display, $source, $root], $unresolved, false, $err);
 
             return 1;
         }
