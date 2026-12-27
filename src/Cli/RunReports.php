@@ -41,6 +41,7 @@ final class RunReports
      */
     public function write(array $values, array $records, array $includeRecords, $err): void
     {
+        $onStandardError = '';
         foreach (['report-losses' => $records, 'report-includes' => $includeRecords] as $flag => $entries) {
             $path = $values[$flag] ?? null;
             if (!is_string($path)) {
@@ -48,12 +49,15 @@ final class RunReports
             }
             $report = json_encode(['files' => $entries], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
             if ($path === '-') {
-                // C2-T-015: a report on standard error ends it.
-                $this->noteRawHtml($err);
-                fwrite($err, $report);
+                $onStandardError .= $report;
             } elseif (@file_put_contents($path, $report) === false) {
                 throw new InputError($path . ': cannot be written', 'output-unwritable');
             }
+        }
+        // C2-T-015: a report on standard error ends it.
+        if ($onStandardError !== '') {
+            $this->noteRawHtml($err);
+            fwrite($err, $onStandardError);
         }
     }
 }
