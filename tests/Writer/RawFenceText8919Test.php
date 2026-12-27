@@ -94,6 +94,19 @@ final class RawFenceText8919Test extends TestCase
                 " - \\```==1\n   a\n   \\```\n\n ---toml\n",
                 ['structure-unspellable /children/0/children/0/children/0'],
             ],
+            'a readable format in a footnote, which keeps its label' => [
+                [
+                    self::TEXT,
+                    [
+                        'type' => 'footnote',
+                        'key' => 'q',
+                        'namespace' => 'footnote',
+                        'children' => [['format' => 'a b'] + self::RAW, self::TEXT],
+                    ],
+                ],
+                "b\n\n[^q]: ```=a b\n  a\n  ```\n\n  b\n",
+                ['field-unspellable /children/1/children/0/format'],
+            ],
             'a readable format with a second line, in a quote' => [
                 [['type' => 'block_quote', 'children' => [['format' => "a\n```"] + self::RAW, self::TEXT]]],
                 "> ````=a\n> ```\n> a\n> ````\n>\n> b\n",
