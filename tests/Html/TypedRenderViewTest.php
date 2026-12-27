@@ -107,8 +107,7 @@ final class TypedRenderViewTest extends TestCase
     }
 
     /**
-     * An expanded include keeps its blocks; a tree resolved again has the stages of the resolution alone, while the
-     * view of source keeps the include stage of its parse.
+     * An expanded include keeps its blocks, and the view of a tree names the include stage as the view of source does.
      */
     public function testAnExpandedIncludeKeepsToTheReadonlyNodes(): void
     {
@@ -121,7 +120,7 @@ final class TypedRenderViewTest extends TestCase
         $tree = json_decode((string)(new ReadonlyRenderView())->of($doc, $render, null), true);
         $source = json_decode((string)(new ReadonlyRenderView())->ofSource("# T\n\n{{ a.crv }}\n", $render, null), true);
 
-        self::assertSame(['referenceResolution', 'tableAlignment'], $tree['stages']);
+        self::assertSame(['includeExpansion', 'referenceResolution', 'tableAlignment'], $tree['stages']);
         self::assertSame(['includeExpansion', 'referenceResolution', 'tableAlignment'], $source['stages']);
         self::assertSame(4, $tree['children'][1]['children'][0]['level']);
         self::assertSame(
