@@ -24,12 +24,12 @@ trait PassesNearest
     {
         $w = $this->w;
         [$nearest, $w->nearest] = [$w->nearest, null];
-        if ($nearest === null || $w->lossLog === [] || $w->refused() || !$this->roomForRetry()) {
+        if ($nearest === null || $nearest->lines === $w->lines || $w->lossLog === [] || $w->refused() || !$this->roomForRetry()) {
             return;
         }
         $written = new NodeCounts($group);
         $settled = $this->readCounts($first && !$w->blankFirst);
-        if (!$written->gainsSign($settled)) {
+        if (!$written->mayGainSign($settled)) {
             return;
         }
         $saved = $this->save();
@@ -37,10 +37,10 @@ trait PassesNearest
         $this->restore($nearest);
         $lead = $first && !$w->blankFirst;
         if (
-            $this->escapedForm($document, $group, $lead, self::MAX_JOINED_SIGN_ROUNDS)
+            $this->escapedForm($document, $group, $lead, 1)
             && $written->changes($this->readCounts($lead)) < $written->changes($settled)
         ) {
-            $this->keepFieldLosses($log);
+            $this->keepLosses($log, $this->besideReadTexts($group, $settled));
 
             return;
         }
@@ -54,17 +54,40 @@ trait PassesNearest
     }
 
     /**
-     * A comparison that stops at another loss does not see every field, so a field reported before stays reported. The
-     * value of a text is left out: the sign itself can be what moved it.
+     * A comparison that stops at another loss does not see every field and node, so a loss reported before stays reported
+     * where no sign can have moved it: that of a field, and that of an inline beside texts that all read back.
      *
      * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $before
+     * @param array<int, true> $unmoved The inlines beside such texts, by id.
      */
-    private function keepFieldLosses(array $before): void
+    private function keepLosses(array $before, array $unmoved): void
     {
         foreach ($before as [$node, $field]) {
-            if ($field !== null && $field !== 'value') {
+            if (($field !== null && $field !== 'value') || isset($unmoved[spl_object_id($node)])) {
                 $this->w->lose($node, $field);
             }
         }
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param \MarkupCarve\Carve\Writer\Check\NodeCounts $read
+     *
+     * @return array<int, true>
+     */
+    private function besideReadTexts(array $group, NodeCounts $read): array
+    {
+        $unmoved = [];
+        while (($node = array_pop($group)) !== null) {
+            $children = $node->children();
+            if (Compare::isInlineParent($node) && $read->holdsTexts($children)) {
+                foreach ($children as $child) {
+                    $unmoved[spl_object_id($child)] = true;
+                }
+            }
+            array_push($group, ...$children);
+        }
+
+        return $unmoved;
     }
 }

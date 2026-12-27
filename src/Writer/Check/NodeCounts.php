@@ -14,9 +14,14 @@ use MarkupCarve\Carve\Ast\NodeType;
 final class NodeCounts
 {
     /**
-     * @var array<string, int> The nodes by type and value. Texts side by side count as the one that they read back as.
+     * @var array<string, int> The nodes but the texts, by type and value.
      */
     private array $nodes = [];
+
+    /**
+     * @var array<array-key, int> The texts by value. Those side by side count as the one that they read back as.
+     */
+    private array $texts = [];
 
     /**
      * @var array<string, int> The signs of smart punctuation outside tables, by kind. `TableRepair` escapes the texts of a
@@ -42,12 +47,21 @@ final class NodeCounts
     }
 
     /**
-     * Whether `$read` holds more signs of one kind.
+     * Whether a text can read back as a sign in `$read`: it holds more signs of one kind, or it holds a sign and misses a
+     * text, as another sign of that kind can be lost.
      */
-    public function gainsSign(self $read): bool
+    public function mayGainSign(self $read): bool
     {
         foreach ($read->signs as $sign => $count) {
             if ($count > ($this->signs[$sign] ?? 0)) {
+                return true;
+            }
+        }
+        if ($read->signs === []) {
+            return false;
+        }
+        foreach ($this->texts as $key => $count) {
+            if ($count > ($read->texts[$key] ?? 0)) {
                 return true;
             }
         }
@@ -60,12 +74,37 @@ final class NodeCounts
      */
     public function changes(self $read): int
     {
-        $changes = 0;
-        foreach (array_keys($this->nodes + $read->nodes) as $key) {
-            $changes += abs(($this->nodes[$key] ?? 0) - ($read->nodes[$key] ?? 0));
+        return $this->differences($this->nodes, $read->nodes) + $this->differences($this->texts, $read->texts);
+    }
+
+    /**
+     * @param array<array-key, int> $written
+     * @param array<array-key, int> $read
+     */
+    private function differences(array $written, array $read): int
+    {
+        $count = 0;
+        foreach (array_keys($written + $read) as $key) {
+            $count += abs(($written[$key] ?? 0) - ($read[$key] ?? 0));
         }
 
-        return $changes;
+        return $count;
+    }
+
+    /**
+     * Whether every text of the inline slot `$nodes` is here.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     */
+    public function holdsTexts(array $nodes): bool
+    {
+        foreach ($this->textRuns($nodes) as $text) {
+            if (!isset($this->texts[$text])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -74,37 +113,43 @@ final class NodeCounts
      */
     private function countSlot(array $nodes, bool $inTable): void
     {
-        $text = '';
+        foreach ($this->textRuns($nodes) as $text) {
+            $this->texts[$text] = ($this->texts[$text] ?? 0) + 1;
+        }
         foreach ($nodes as $node) {
             if ($node->kind === NodeType::Text) {
-                $text .= $node->value;
-
                 continue;
             }
-            $this->countText($text);
-            $text = '';
             $sign = $node->kind === NodeType::SmartPunctuation ? (string)$node->string('kind') : null;
-            $this->count($node->type . "\0" . ($sign ?? $node->value));
+            $key = $node->type . "\0" . ($sign ?? $node->value);
+            $this->nodes[$key] = ($this->nodes[$key] ?? 0) + 1;
             if ($sign !== null && !$inTable) {
                 $this->signs[$sign] = ($this->signs[$sign] ?? 0) + 1;
             }
         }
-        $this->countText($text);
     }
 
     /**
-     * C2-W-016: no spelling keeps a CR at a line end.
+     * The texts of a slot as they read back: joined, and without a CR at the end, which no spelling keeps (C2-W-016).
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     *
+     * @return list<string>
      */
-    private function countText(string $text): void
+    private function textRuns(array $nodes): array
     {
-        $text = rtrim($text, "\r");
-        if ($text !== '') {
-            $this->count(NodeType::Text->value . "\0" . $text);
+        $runs = [''];
+        foreach ($nodes as $node) {
+            if ($node->kind === NodeType::Text) {
+                $runs[count($runs) - 1] .= $node->value;
+            } elseif ($runs[count($runs) - 1] !== '') {
+                $runs[] = '';
+            }
         }
-    }
 
-    private function count(string $key): void
-    {
-        $this->nodes[$key] = ($this->nodes[$key] ?? 0) + 1;
+        return array_values(array_filter(
+            array_map(static fn (string $text): string => rtrim($text, "\r"), $runs),
+            static fn (string $text): bool => $text !== '',
+        ));
     }
 }

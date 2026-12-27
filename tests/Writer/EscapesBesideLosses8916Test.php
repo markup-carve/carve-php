@@ -133,6 +133,51 @@ final class EscapesBesideLosses8916Test extends TestCase
     }
 
     /**
+     * The reports are those of the same tree with a plain word for the arrow.
+     */
+    public function testTheReportsAreThoseOfAPlainWord(): void
+    {
+        $lead = ['type' => 'paragraph', 'children' => [self::SOFT_BREAK, self::text('| a |')]];
+        $middle = ['type' => 'paragraph', 'children' => [self::text(' a'), self::SOFT_BREAK, self::text(' b')]];
+        $reports = [];
+        foreach (['<===>', 'word'] as $value) {
+            $quote = ['type' => 'block_quote', 'children' => [$lead, $middle, self::paragraph($value)]];
+            $tree = Carve::decodeTree((string)json_encode([
+                'type' => 'document',
+                'astVersion' => '3.0',
+                'children' => [$quote, self::paragraph('[z](u)')],
+            ]));
+            $written = Carve::writeWithDiagnostics($tree);
+            $this->assertStringNotContainsString('smart_punctuation', Carve::encodeTree(Carve::parse($written->source)));
+            $reports[] = array_map(
+                static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+                $written->diagnostics,
+            );
+        }
+
+        $this->assertSame($reports[1], $reports[0]);
+        $this->assertNotSame([], $reports[0]);
+    }
+
+    /**
+     * The comment takes in the arrow of the tree, and the text must not read back as another one in its place.
+     */
+    public function testALostArrowDoesNotHideANewOne(): void
+    {
+        $line = [
+            'type' => 'paragraph',
+            'children' => [
+                self::text('<===>'),
+                ['type' => 'comment', 'form' => 'line', 'value' => 'x'],
+                ['type' => 'smart_punctuation', 'kind' => 'rightwards_double_arrow', 'glyph' => '⇒', 'source' => '==>'],
+            ],
+        ];
+        $tree = Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => [$line]]));
+
+        $this->assertStringContainsString('&lt;===&gt;', Carve::render(Carve::writeWithDiagnostics($tree)->source));
+    }
+
+    /**
      * With an authored source the step waits until that source has failed.
      */
     public function testALayoutKeepsTheEscapesToo(): void
