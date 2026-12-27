@@ -144,6 +144,9 @@ final class TypedMarkdownScan
         if ($node instanceof SnippetUse || $node instanceof SnippetDefinition) {
             // A definition writes nothing; its uses are expanded before the export reads the document.
             $this->snippetUses = $this->snippetUses || $node instanceof SnippetUse;
+            if ($node instanceof SnippetDefinition) {
+                $this->definitionReferences($node, $walker);
+            }
 
             return [];
         }
@@ -168,6 +171,31 @@ final class TypedMarkdownScan
         return [...$caption, ...$node->children, ...$node->fallback ?? []];
     }
 
+    /**
+     * The export leaves out a snippet definition, and with it a link definition that only the snippet refers to.
+     */
+    private function definitionReferences(SnippetDefinition $definition, NodeWalker $walker): void
+    {
+        $pending = $definition->children;
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            if ($node instanceof Link || $node instanceof Image) {
+                $this->reference($node);
+            }
+            if ($node instanceof Node) {
+                array_push($pending, ...$walker->children($node));
+            }
+        }
+    }
+
+    private function reference(Link|Image $node): void
+    {
+        $destination = $node instanceof Link ? $node->href : $node->src;
+        if ($destination !== null && $node->key !== null) {
+            $this->leaves->referenced[$node->key] = true;
+        }
+    }
+
     private function heading(Heading $node, bool $inNote, int $headingShift): void
     {
         $this->headingInNote = $this->headingInNote || $inNote;
@@ -183,10 +211,8 @@ final class TypedMarkdownScan
             $this->run->reservedNoteKeys[$node->key] = true;
         } elseif ($node instanceof FootnoteRef) {
             $this->run->reservedNoteKeys[$node->key] = true;
-        } elseif (($node instanceof Link && $node->href !== null) || ($node instanceof Image && $node->src !== null)) {
-            if ($node->key !== null) {
-                $this->leaves->referenced[$node->key] = true;
-            }
+        } elseif ($node instanceof Link || $node instanceof Image) {
+            $this->reference($node);
         } elseif ($node instanceof CaptionNumber) {
             $this->numbered = true;
         } elseif ($node instanceof IncludeNode) {
