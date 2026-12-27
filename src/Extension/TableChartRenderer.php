@@ -120,7 +120,7 @@ final readonly class TableChartRenderer implements NeedsHostServices
             return [];
         }
         $blocks = array_values(array_filter($caption->children, static fn (object $block): bool => !$block instanceof Comment));
-        $body = count($blocks) === 1 && $blocks[0] instanceof Paragraph
+        $body = count($blocks) === 1 && $blocks[0] instanceof Paragraph && $blocks[0]->caption === null
             ? [$host->inlines($blocks[0]->children)]
             : [new Text("\n"), $host->blocks($blocks, $host->blockDepth + 2), new Text($line)];
 

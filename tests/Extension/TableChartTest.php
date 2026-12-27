@@ -363,6 +363,15 @@ final class TableChartTest extends TestCase
         ];
     }
 
+    public function testKeepsTheCaptionOfAnImageThatStandsInTheCaption(): void
+    {
+        $tree = (array)json_decode(Carve::encodeTree(Carve::parse(self::ISSUE)), true, flags: JSON_THROW_ON_ERROR);
+        $inner = json_decode(Carve::encodeTree(Carve::parse("![alt](a.png)\n^ inner\n")), true, flags: JSON_THROW_ON_ERROR);
+        $tree['children'][0]['caption']['children'] = ((array)$inner)['children'];
+        $html = self::drawn(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)))->html;
+        $this->assertStringContainsString('<figcaption>inner</figcaption>', $html);
+    }
+
     public function testKeepsAChartTableInACellOfAnotherOneAsATable(): void
     {
         $tree = static fn (string $source): array => (array)json_decode(

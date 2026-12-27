@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
 use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -78,7 +79,8 @@ final class ChartTable
     {
         $this->chart = AuthorAttrs::value($table->attrs, 'chart') ?? '';
         foreach ($table->children as $group) {
-            foreach ($group->children ?? [] as $row) {
+            $rows = $group instanceof TableHead || $group instanceof TableBody || $group instanceof TableFoot ? $group->children : [];
+            foreach ($rows as $row) {
                 if ($row instanceof TableRow) {
                     $this->add($group, $row);
                 }
