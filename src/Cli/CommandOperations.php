@@ -451,7 +451,7 @@ trait CommandOperations
         $out,
         $err,
     ): array {
-        return [self::flatten($source, $options, $display, $parsed, $out, $err), null];
+        return [self::flatten($source, $options, $display, self::root($parsed, $file), $out, $err), null];
     }
 
     /**
