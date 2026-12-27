@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
@@ -55,7 +56,7 @@ final readonly class TabsRenderer implements NodeRenderer
             $controls[] = new Element('label', [new Attribute('for', $id), ...$language], [$text]);
             $panels[] = new Element(
                 'div',
-                [new Attribute('class', 'tab-panel'), ...$language, new Attribute('role', 'group'), new Attribute('aria-label', $label)],
+                $this->panel($tab, $host, 'tab-panel', self::unauthored($this->panelKeys($tab), 'group', 'aria-label', $label)),
                 [$host->blocks((new ContentKinds($this->slot($tab, 'body')))->blocks())],
             );
         }
@@ -82,8 +83,8 @@ final readonly class TabsRenderer implements NodeRenderer
             $label = $title === [] ? 'Tab ' . ($at + 1) : $host->plainText($title);
             $id = $group . '-' . $at;
             $language = $this->language($tab, $host);
-            $panel = $id . '-panel';
             $active = $at === $selected;
+            [$panel, $panelAttributes] = $this->ariaPanel($tab, $host, $id, !$active);
             $button = [
                 new Attribute('type', 'button'),
                 new Attribute('role', 'tab'),
@@ -97,16 +98,6 @@ final readonly class TabsRenderer implements NodeRenderer
             }
             $text = $title === [] ? new Text($label) : $host->inlines((new ContentKinds($title))->inlines());
             $controls[] = new Element('button', $button, [$text]);
-            $panelAttributes = [
-                new Attribute('class', 'tab-panel'),
-                new Attribute('role', 'tabpanel'),
-                new Attribute('id', $panel),
-                new Attribute('aria-labelledby', $id),
-                ...$language,
-            ];
-            if (!$active) {
-                $panelAttributes[] = new Attribute('hidden', true);
-            }
             $panels[] = new Element('div', $panelAttributes, [$host->blocks((new ContentKinds($this->slot($tab, 'body')))->blocks())]);
         }
 
@@ -124,15 +115,8 @@ final readonly class TabsRenderer implements NodeRenderer
         if (!$node instanceof BlockExtension) {
             return new Element('div', [], $children);
         }
-        $attrs = $node->attrs;
-        $pairs = [];
-        if (AuthorAttrs::value($attrs, 'role') === null) {
-            $pairs[] = ['role', $role];
-        }
-        if (AuthorAttrs::value($attrs, 'aria-label') === null && AuthorAttrs::value($attrs, 'aria-labelledby') === null) {
-            $pairs[] = ['aria-label', $host->labels->tabsGroup ?? ''];
-        }
-        $decorated = NodeAttributes::with($attrs, ['tabs'], $pairs, true);
+        $pairs = self::unauthored($node->attrs, $role, 'aria-label', $host->labels->tabsGroup ?? '');
+        $decorated = NodeAttributes::with($node->attrs, ['tabs'], $pairs, true);
 
         return new Element('div', $host->attributes($node->withAttrs($decorated), AttributeMode::Block), $children);
     }
@@ -146,7 +130,7 @@ final readonly class TabsRenderer implements NodeRenderer
         foreach ($this->tabsOf($node) as $at => $tab) {
             $title = $this->slot($tab, 'title');
             $label = $title === [] ? new Text('Tab ' . ($at + 1)) : $host->inlines((new ContentKinds($title))->inlines());
-            $sections[] = new Element('section', [new Attribute('class', 'tabs-panel'), ...$this->language($tab, $host)], [
+            $sections[] = new Element('section', $this->panel($tab, $host, 'tabs-panel'), [
                 new Element('h3', [new Attribute('class', 'tabs-label')], [$label]),
                 $host->blocks((new ContentKinds($this->slot($tab, 'body')))->blocks()),
             ]);
@@ -156,7 +140,76 @@ final readonly class TabsRenderer implements NodeRenderer
     }
 
     /**
-     * The `lang` and `dir` of a tab, which its label and its panel both take.
+     * C2-X-047: the generated role and name that no authored attribute replaces.
+     *
+     * @return array<array{string, string}>
+     */
+    private static function unauthored(?Attributes $attrs, string $role, string $key, string $name): array
+    {
+        $pairs = AuthorAttrs::value($attrs, 'role') === null ? [['role', $role]] : [];
+        if (AuthorAttrs::value($attrs, 'aria-label') === null && AuthorAttrs::value($attrs, 'aria-labelledby') === null) {
+            $pairs[] = [$key, $name];
+        }
+
+        return $pairs;
+    }
+
+    /**
+     * The authored attributes of a tab without `selected`, which only chooses the tab (C2-X-056).
+     */
+    private function panelKeys(BlockExtension $tab): ?Attributes
+    {
+        $pairs = array_filter($tab->attrs->keyValues ?? [], static fn (array $pair): bool => $pair[0] !== 'selected');
+
+        return AuthorAttrs::withPairs($tab->attrs, $pairs);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\BlockExtension $tab
+     * @param \MarkupCarve\Carve\Extension\RenderHost $host
+     * @param string $class
+     * @param array<array{string, string}> $generated
+     *
+     * @return array<\MarkupCarve\Carve\Extension\Output\Attribute>
+     */
+    private function panel(BlockExtension $tab, RenderHost $host, string $class, array $generated = []): array
+    {
+        return $host->attributes($tab->withAttrs(NodeAttributes::with($this->panelKeys($tab), [$class], $generated, true)));
+    }
+
+    /**
+     * The ARIA panel: the generated attributes keep their order, and an authored id takes the place of the generated one.
+     *
+     * @return array{string, array<\MarkupCarve\Carve\Extension\Output\Attribute>}
+     */
+    private function ariaPanel(BlockExtension $tab, RenderHost $host, string $button, bool $hidden): array
+    {
+        $id = $button . '-panel';
+        $class = [];
+        $rest = [];
+        foreach ($this->panel($tab, $host, 'tab-panel') as $attribute) {
+            if ($attribute->name === 'id') {
+                $id = (string)$attribute->value;
+            } elseif ($attribute->name === 'class') {
+                $class[] = $attribute;
+            } else {
+                $rest[] = $attribute;
+                $hidden = $hidden && strtolower($attribute->name) !== 'hidden';
+            }
+        }
+        $generated = ['role' => [], 'aria-labelledby' => []];
+        foreach (self::unauthored($tab->attrs, 'tabpanel', 'aria-labelledby', $button) as [$name, $value]) {
+            $generated[$name][] = new Attribute($name, $value);
+        }
+        if ($hidden) {
+            $rest[] = new Attribute('hidden', true);
+        }
+
+        return [$id, [...$class, ...$generated['role'], new Attribute('id', $id), ...$generated['aria-labelledby'], ...$rest]];
+    }
+
+    /**
+     * The `lang` and `dir` of a tab, for its label.
      *
      * @return array<\MarkupCarve\Carve\Extension\Output\Attribute>
      */
