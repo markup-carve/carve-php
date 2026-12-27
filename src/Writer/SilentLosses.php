@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 
 /**
@@ -15,63 +13,64 @@ use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
  */
 final class SilentLosses
 {
-    private readonly NodeRead $read;
-
     /**
-     * @var array<int, true> The nodes with a report, by object id.
+     * @var array<string, true> The paths of the nodes with a report.
      */
     private array $reported = [];
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @var array<string, true> The paths of the nodes with a report below them. They can read back with other content.
+     */
+    private array $changed = [];
+
+    /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      */
-    public function __construct(Document $tree, array $diagnostics)
+    public function __construct(array $diagnostics)
     {
-        $this->read = new NodeRead();
         foreach ($diagnostics as $entry) {
             $path = (string)$entry->path;
-            $isNode = $entry->knownCode() === DiagnosticCode::StructureUnspellable;
-            $node = $isNode || str_ends_with($path, '/value') ? $this->read->nodeAt($tree, $path) : null;
-            // A comment that takes in more text is still a comment, so the report of its value covers no lost node.
-            if ($node !== null && ($isNode || $this->isKeyedByValue($node))) {
-                $this->reported[spl_object_id($node)] = true;
+            if ($entry->knownCode() === DiagnosticCode::StructureUnspellable) {
+                $this->reported[$path] = true;
+            }
+            for ($at = $path; $at !== '' && !isset($this->changed[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
+                $this->changed[$at] = true;
             }
         }
     }
 
     /**
-     * How many nodes of the leaf `$held` have no report and do not stand in the leaf `$back`.
+     * How many nodes of the leaf `$held` have no report and do not stand in the leaf `$back`. One that can read back with
+     * other content takes any node of its type that no other one takes.
      */
     public function in(WrittenLeaf $held, WrittenLeaf $back): int
     {
-        $wanted = [];
-        foreach ($held->nodes as $node) {
-            if (!isset($this->reported[spl_object_id($node)])) {
-                $key = $this->key($node);
-                $wanted[$key] = ($wanted[$key] ?? 0) + 1;
+        $left = array_count_values($back->nodes);
+        $lost = 0;
+        $changed = [];
+        foreach (array_diff_key($held->nodes, $this->reported) as $path => $node) {
+            if (($left[$node] ?? 0) > 0) {
+                $left[$node]--;
+            } elseif (isset($this->changed[$path])) {
+                $changed[] = $this->typeOf($node);
+            } else {
+                $lost++;
             }
         }
-        foreach ($back->nodes as $node) {
-            $key = $this->key($node);
-            if (($wanted[$key] ?? 0) > 0) {
-                $wanted[$key]--;
-            }
+        $types = [];
+        foreach ($changed === [] ? [] : $left as $node => $count) {
+            $type = $this->typeOf((string)$node);
+            $types[$type] = ($types[$type] ?? 0) + $count;
+        }
+        foreach (array_count_values($changed) as $type => $count) {
+            $lost += max(0, $count - ($types[$type] ?? 0));
         }
 
-        return array_sum($wanted);
+        return $lost;
     }
 
-    private function key(Node $node): string
+    private function typeOf(string $node): string
     {
-        return $node->type()->value . ($this->isKeyedByValue($node) ? ' ' . $this->read->value($node) : '');
-    }
-
-    /**
-     * Whether another value makes another node: a stray span is no node of the tree.
-     */
-    private function isKeyedByValue(Node $node): bool
-    {
-        return WrittenLeaves::isSpan($node);
+        return substr($node, 0, (int)strpos($node, ' '));
     }
 }

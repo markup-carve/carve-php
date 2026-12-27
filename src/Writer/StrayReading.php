@@ -11,6 +11,8 @@ namespace MarkupCarve\Carve\Writer;
  */
 final readonly class StrayReading
 {
+    private bool $hasCounts;
+
     /**
      * @param int $strays
      * @param array<string, int|null> $strayed The leaves with a stray span by path, with their count where the leaves read are
@@ -21,11 +23,7 @@ final readonly class StrayReading
      */
     public function __construct(public int $strays, public array $strayed, private array $silent, private array $reported)
     {
-    }
-
-    public function hasCounts(): bool
-    {
-        return !in_array(null, $this->strayed, true);
+        $this->hasCounts = !in_array(null, $strayed, true);
     }
 
     /**
@@ -34,12 +32,12 @@ final readonly class StrayReading
     public function improves(self $first, string $path): bool
     {
         $count = $first->strayed[$path] ?? null;
-        if ($count === null || !$this->hasCounts()) {
+        if ($count === null || !$this->hasCounts) {
             return true;
         }
 
         return ($this->strayed[$path] ?? 0) < $count
-            && self::keeps($first->silent[$path] ?? 0, $this->silent[$path] ?? 0, $first->reportedAt($path), $this->reportedAt($path));
+            && $this->keeps($first->silent[$path] ?? 0, $this->silent[$path] ?? 0, $first->reportedAt($path), $this->reportedAt($path));
     }
 
     /**
@@ -48,13 +46,13 @@ final readonly class StrayReading
     public function isBetterThan(self $first): bool
     {
         return $this->strays < $first->strays
-            && self::keeps(array_sum($first->silent), array_sum($this->silent), $first->reportedAt(''), $this->reportedAt(''));
+            && $this->keeps(array_sum($first->silent), array_sum($this->silent), $first->reportedAt(''), $this->reportedAt(''));
     }
 
     /**
      * C2-W-117: a node that is lost without a report weighs more than any number of reports.
      */
-    private static function keeps(int $silentBefore, int $silent, int $reportedBefore, int $reported): bool
+    private function keeps(int $silentBefore, int $silent, int $reportedBefore, int $reported): bool
     {
         return $silent < $silentBefore || ($silent === $silentBefore && $reported <= $reportedBefore);
     }

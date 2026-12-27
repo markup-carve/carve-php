@@ -25,6 +25,18 @@ use MarkupCarve\Carve\Node as TreeNode;
  */
 final readonly class WrittenLeaves
 {
+    /**
+     * How many bytes of its letters tell a node apart. The limit keeps the cost of nested nodes linear.
+     *
+     * @var int
+     */
+    private const LETTERS = 32;
+
+    /**
+     * @var array<string>
+     */
+    private const NAMING_FIELDS = ['form', 'src', 'href', 'name', 'target'];
+
     private NodeRead $read;
 
     public function __construct()
@@ -69,7 +81,7 @@ final readonly class WrittenLeaves
                 $this->addBlock($value, $at, $leaves);
             } elseif (is_array($value) && $this->isLeaf($node, $field)) {
                 $leaves[$at] = new WrittenLeaf();
-                $this->addInlines($value, $leaves[$at], false);
+                $this->addInlines($value, $at, $leaves[$at], false);
             } elseif (is_array($value)) {
                 foreach ($value as $index => $child) {
                     if ($child instanceof Node) {
@@ -96,33 +108,65 @@ final readonly class WrittenLeaves
     /**
      * Whether `$node` is written between backticks.
      */
-    public static function isSpan(Node $node): bool
+    private function isSpan(Node $node): bool
     {
         return $node instanceof Code || $node instanceof Math || $node instanceof LiteralInline || $node instanceof RawInline;
     }
 
     /**
      * @param array<DecodedValue> $nodes
+     * @param string $path
      * @param \MarkupCarve\Carve\Writer\WrittenLeaf $leaf
      * @param bool $keyed Whether the nodes stand in the label of a reference.
+     *
+     * @return string The first letters of the nodes.
      */
-    private function addInlines(array $nodes, WrittenLeaf $leaf, bool $keyed): void
+    private function addInlines(array $nodes, string $path, WrittenLeaf $leaf, bool $keyed): string
     {
-        foreach ($nodes as $node) {
-            if ($node instanceof Node && !$node instanceof Text) {
-                $leaf->nodes[] = $node;
-            }
-            if ($node instanceof Text && !$keyed) {
-                $leaf->texts[] = $node;
-            } elseif ($node instanceof Node && self::isSpan($node)) {
-                $leaf->spans[] = $node;
-            } elseif ($node instanceof Node) {
-                $isKeyed = $keyed || $this->isKeyed($node);
-                foreach ($this->read->walkedValues($node) as $value) {
-                    $this->addInlines(is_array($value) ? $value : [$value], $leaf, $isKeyed);
-                }
+        $letters = '';
+        foreach ($nodes as $index => $node) {
+            if ($node instanceof Node) {
+                $letters = substr($letters . $this->addInline($node, $path . '/' . $index, $leaf, $keyed), 0, self::LETTERS);
             }
         }
+
+        return $letters;
+    }
+
+    private function addInline(Node $node, string $path, WrittenLeaf $leaf, bool $keyed): string
+    {
+        if ($node instanceof Text) {
+            if (!$keyed) {
+                $leaf->texts[] = $node;
+            }
+
+            return $this->lettersOf($node->value);
+        }
+        if ($this->isSpan($node)) {
+            $leaf->spans[] = $node;
+            $leaf->nodes[$path] = $node->type()->value . ' ' . $this->read->value($node);
+
+            return $this->lettersOf($this->read->value($node));
+        }
+        $isKeyed = $keyed || $this->isKeyed($node);
+        $letters = '';
+        foreach ($this->read->walkedValues($node) as $field => $value) {
+            $at = $path . '/' . $field;
+            if ($value instanceof Node) {
+                $letters .= $this->addInline($value, $at, $leaf, $isKeyed);
+            } elseif (is_array($value)) {
+                $letters .= $this->addInlines($value, $at, $leaf, $isKeyed);
+            }
+        }
+        $names = array_map(fn (string $field): string => (string)$this->read->string($node, $field), self::NAMING_FIELDS);
+        $leaf->nodes[$path] = implode(' ', [$node->type()->value, ...$names, substr($letters, 0, self::LETTERS)]);
+
+        return substr($letters, 0, self::LETTERS);
+    }
+
+    private function lettersOf(string $value): string
+    {
+        return substr((string)preg_replace('/[^\p{L}\p{N}]+/u', '', $value), 0, self::LETTERS);
     }
 
     /**

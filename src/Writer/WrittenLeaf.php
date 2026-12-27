@@ -23,7 +23,7 @@ final class WrittenLeaf
     public array $spans = [];
 
     /**
-     * @var array<\MarkupCarve\Carve\Ast\Node> The nodes other than texts, those in other nodes included.
+     * @var array<string, string> What tells each node apart that is no text, by path. Those in other nodes stand here too.
      */
     public array $nodes = [];
 

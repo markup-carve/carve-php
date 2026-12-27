@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Strong;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -103,20 +110,53 @@ final class CommentTakesBacktick8887Test extends TestCase
     }
 
     /**
-     * The escapes of one block do not depend on the losses of another.
+     * The escapes of one block do not depend on the losses of another, nor on a comment that reads back as a block.
      */
     public function testEachBlockIsJudgedAlone(): void
     {
         $taken = [self::text('`x`'), self::IMAGE, self::COMMENT, self::CODE, self::strong(self::text('a'))];
         $braced = ['type' => 'comment', 'form' => 'braced', 'value' => 'q %} r'];
+        $blocks = [
+            $this->paragraph(...$taken),
+            $this->paragraph(self::text('`c`'), $braced),
+            $this->paragraph(self::text('a `b')),
+        ];
+        $source = "\\`x\\`![a](u) %% q`b`*a*\n\n\\`c`{% q %} r %}\n\na `b\n";
+
+        $this->assertSame($source, $this->write(...$blocks)[0]);
+        $this->assertSame($source . "\n%% q\n", $this->write(...[...$blocks, $this->paragraph(self::COMMENT)])[0]);
+    }
+
+    /**
+     * A text can spell a node of the same type as a lost one.
+     */
+    public function testANodeThatATextSpellsStandsForNoLostNode(): void
+    {
+        $written = $this->write($this->paragraph(
+            self::text('`x`'),
+            self::strong(self::text('before')),
+            self::COMMENT,
+            self::CODE,
+            self::strong(self::text('after')),
+            self::text(' *foo* {% foo %}'),
+        ));
+
+        $this->assertStringStartsWith('\\`x\\`*before* %% q`b`*after*', $written[0]);
+        $this->assertSame('<p>`x`<strong>before</strong></p>', Carve::render($written[0]));
+    }
+
+    /**
+     * A report names one place of a node that the tree holds twice.
+     */
+    public function testANodeThatStandsTwice(): void
+    {
+        $comment = new Comment(CommentForm::Line, 'q');
+        $first = new Paragraph([new Text('`x`'), $comment, new Code('b'), new Strong([new Text('a')])]);
+        $second = new Paragraph([new Text('a'), new Comment(CommentForm::Line, 'z'), $comment]);
 
         $this->assertSame(
-            "\\`x\\`![a](u) %% q`b`*a*\n\n\\`c`{% q %} r %}\n\na `b\n",
-            $this->write(
-                $this->paragraph(...$taken),
-                $this->paragraph(self::text('`c`'), $braced),
-                $this->paragraph(self::text('a `b')),
-            )[0],
+            "\\`x\\` %% q`b`*a*\n\na %% z %% q\n",
+            Carve::writeWithDiagnostics(new Document([$first, $second]))->source,
         );
     }
 

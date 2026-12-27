@@ -51,12 +51,12 @@ final readonly class StrayCode
         }
         $leaves = $this->leaves->in($tree);
         $this->addLostTexts($tree, $leaves, $first->diagnostics);
-        $before = $this->readingOf($tree, $leaves, $first);
+        $before = $this->readingOf($leaves, $first);
         $second = $this->escaped($tree, $first, array_intersect_key($leaves, $before->strayed), $write);
         if ($second === null) {
             return $first;
         }
-        $after = $this->readingOf($tree, $leaves, $second);
+        $after = $this->readingOf($leaves, $second);
         // A leaf that gains nothing keeps its spelling.
         $improved = array_filter(
             $before->strayed,
@@ -65,7 +65,7 @@ final readonly class StrayCode
         );
         if (count($improved) < count($before->strayed)) {
             $third = $this->escaped($tree, $first, array_intersect_key($leaves, $improved), $write);
-            if ($third !== null && $this->readingOf($tree, $leaves, $third)->isBetterThan($before)) {
+            if ($third !== null && $this->readingOf($leaves, $third)->isBetterThan($before)) {
                 return $third;
             }
         }
@@ -99,19 +99,20 @@ final readonly class StrayCode
     }
 
     /**
-     * What `$written` reads as beside `$tree`.
+     * What `$written` reads as beside the tree of `$leaves`.
      *
-     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      */
-    private function readingOf(Document $tree, array $leaves, WriteResult $written): StrayReading
+    private function readingOf(array $leaves, WriteResult $written): StrayReading
     {
-        $read = array_values($this->leaves->in((new ReadbackParse())->tree($written->source, true)));
-        $losses = new SilentLosses($tree, $written->diagnostics);
+        $source = (new ReadbackParse())->tree($written->source, true);
+        $read = $this->leaves->in($source);
+        $losses = new SilentLosses($written->diagnostics);
         $reported = $this->otherLosses($leaves, $written);
         $strayed = [];
-        if (count($leaves) !== count($read)) {
+        $paired = $this->paired($leaves, $read, $source);
+        if ($paired === null) {
             // A loss can split a leaf or join two; then the leaves with a loss stand for those with a stray span.
             foreach ($written->diagnostics as $entry) {
                 foreach ($this->leafPaths($leaves, (string)$entry->path) as $path) {
@@ -125,9 +126,8 @@ final readonly class StrayCode
         }
         $silent = [];
         $count = 0;
-        $at = 0;
         foreach ($leaves as $path => $leaf) {
-            $back = $read[$at++];
+            $back = $paired[$path];
             $silent[$path] = $losses->in($leaf, $back);
             $found = $this->strays($leaf, $back, $written->source);
             $count += $found;
@@ -140,6 +140,47 @@ final readonly class StrayCode
     }
 
     /**
+     * The leaf of `$source` for each of `$leaves` by path, or null where they do not match. A block can read back at its
+     * place as one without a leaf, as a paragraph with a comment alone does.
+     *
+     * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
+     * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $read
+     * @param \MarkupCarve\Carve\Ast\Node\Document $source
+     *
+     * @return array<string, \MarkupCarve\Carve\Writer\WrittenLeaf>|null
+     */
+    private function paired(array $leaves, array $read, Document $source): ?array
+    {
+        if (count($leaves) === count($read)) {
+            return array_combine(array_keys($leaves), $read);
+        }
+        if (array_diff_key($read, $leaves) !== []) {
+            return null;
+        }
+        foreach (array_diff_key($leaves, $read) as $path => $leaf) {
+            if ($this->nodeAt($source, substr($path, 0, (int)strrpos($path, '/'))) === null) {
+                return null;
+            }
+            $read[$path] = new WrittenLeaf();
+        }
+
+        return $read;
+    }
+
+    /**
+     * The node at `$path`.
+     */
+    private function nodeAt(Document $tree, string $path): ?Node
+    {
+        $at = $tree;
+        foreach (array_slice(explode('/', $path), 1) as $step) {
+            $at = is_array($at) ? $at[$step] ?? null : (is_object($at) ? $at->{$step} ?? null : null);
+        }
+
+        return $at instanceof Node ? $at : null;
+    }
+
+    /**
      * All of `$leaves` as one.
      *
      * @param array<\MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
@@ -148,7 +189,7 @@ final readonly class StrayCode
     {
         $all = new WrittenLeaf();
         foreach ($leaves as $leaf) {
-            array_push($all->nodes, ...$leaf->nodes);
+            $all->nodes += $leaf->nodes;
             array_push($all->spans, ...$leaf->spans);
             array_push($all->lost, ...$leaf->lost);
             $all->kept .= $leaf->kept . "\n";
@@ -245,7 +286,7 @@ final readonly class StrayCode
         foreach ($diagnostics as $entry) {
             $path = (string)$entry->path;
             $leaf = str_ends_with($path, '/value') ? $this->leafPath($leaves, $path) : null;
-            $node = $leaf === null ? null : $this->read->nodeAt($tree, $path);
+            $node = $leaf === null ? null : $this->nodeAt($tree, substr($path, 0, -strlen('/value')));
             if ($leaf !== null && $node instanceof Text && !str_contains($node->value, "\n")) {
                 $leaves[$leaf]->lost[] = $this->unescaped($node->value);
                 $reported[spl_object_id($node)] = true;
