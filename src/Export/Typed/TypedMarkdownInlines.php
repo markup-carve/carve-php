@@ -451,6 +451,14 @@ final class TypedMarkdownInlines
             if ($node instanceof Comment || ($node instanceof Text && $node->value === '')) {
                 continue;
             }
+            if ($node instanceof Link && $this->run->linkDepth === 0 && $this->profile?->refuses($node) === true) {
+                $text = $this->profile->inlineText($node);
+                if ($text === '') {
+                    continue;
+                }
+
+                return MarkdownSyntax::charAt($text, 0);
+            }
             if ($this->nodes->delimiter($node) !== null && $this->nodes->sharesRun($node, $previous)) {
                 return '<';
             }
@@ -724,6 +732,9 @@ final class TypedMarkdownInlines
             return $this->inlines($node->children);
         }
         $destination = $this->leaves->linkDestination($node->href ?? '', $node);
+        if ($this->profile?->refuses($node) === true) {
+            return MarkdownSyntax::escapeText($this->profile->inlineText($node));
+        }
         $this->run->linkDepth++;
         try {
             $text = $this->inlines($node->children);

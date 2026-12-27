@@ -339,6 +339,11 @@ final class TypedTextInlines implements TypedXrefText
         if ($this->linkDepth > 0) {
             return $this->inlines($node->children);
         }
+        if ($this->ansi && $this->profile?->refuses($node) === true) {
+            $this->destination($node->href ?? '', $node);
+
+            return $this->clean($this->htmlText($this->profile->inlineText($node)));
+        }
         $this->linkDepth++;
         $label = $this->inlines($node->children);
         $this->linkDepth--;
