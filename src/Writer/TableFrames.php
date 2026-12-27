@@ -94,7 +94,15 @@ final class TableFrames
      */
     public function holdsFrame(int $at, Table $read): bool
     {
-        $wanted = $this->husk($at);
+        return $this->holdsTable($this->husk($at), $read);
+    }
+
+    /**
+     * `holdsFrame()` for the table `$wanted`.
+     */
+    public function holdsTable(Table $wanted, Table $read): bool
+    {
+        $wanted = $this->bare($wanted);
         $wanted = $read->caption === null ? $this->read->without($wanted, 'caption') : $wanted;
 
         return $this->framePrint($wanted) === $this->framePrint($this->bare($read));
@@ -207,9 +215,11 @@ final class TableFrames
             $held[$print] = ($held[$print] ?? 0) + 1;
         }
         $lost = [];
+        // An equal comment behind the rows is another one.
+        $front = (new FrontComments($this->read, $table, $path))->front;
         foreach ($this->parts($table, $path) as $at => $part) {
             $print = $this->sign($part);
-            if (($held[$print] ?? 0) > 0) {
+            if (!isset($front[$at]) && ($held[$print] ?? 0) > 0) {
                 $held[$print]--;
                 if ($part instanceof Comment && $part->value !== rtrim($part->value, " \t")) {
                     $lost[] = $this->entries->field($part, $at, 'value');

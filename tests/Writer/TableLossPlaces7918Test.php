@@ -177,7 +177,7 @@ final class TableLossPlaces7918Test extends TestCase
             ),
             "%% c\n" . $live . "| p q | |\n",
             [
-                'structure-unspellable ',
+                'structure-unspellable /children/0',
                 'structure-unspellable /children/1/children/1/children/0/children/0/children/1',
             ],
         ];
