@@ -195,26 +195,12 @@ HELP;
         if (($args[0] ?? null) === 'import') {
             return ImportCommand::main(array_slice($args, 1), $in, $out, $err);
         }
-        $rawHtmlEscaped = false;
-        $status = self::guarded($args, $in, $out, $err, $rawHtmlEscaped);
+        $reports = new RunReports();
+        $status = self::guarded($args, $in, $out, $err, $reports);
         // C2-T-039: behind the line of a failure.
-        self::noteRawHtml($rawHtmlEscaped, $err);
+        $reports->noteRawHtml($err);
 
         return $status;
-    }
-
-    /**
-     * C2-H-052: once per run.
-     *
-     * @param bool $rawHtmlEscaped
-     * @param resource $err
-     */
-    private static function noteRawHtml(bool &$rawHtmlEscaped, $err): void
-    {
-        if ($rawHtmlEscaped) {
-            fwrite($err, ColdRenderCommand::RAW_HTML_NOTE);
-        }
-        $rawHtmlEscaped = false;
     }
 
     /**
@@ -224,14 +210,14 @@ HELP;
      * @param resource $in
      * @param resource $out
      * @param resource $err
-     * @param bool $rawHtmlEscaped Set once an output holds escaped raw HTML.
+     * @param \MarkupCarve\Carve\Cli\RunReports $reports
      *
      * @return int
      */
-    private static function guarded(array $args, $in, $out, $err, bool &$rawHtmlEscaped): int
+    private static function guarded(array $args, $in, $out, $err, RunReports $reports): int
     {
         try {
-            return self::execute($args, $in, $out, $err, $rawHtmlEscaped);
+            return self::execute($args, $in, $out, $err, $reports);
         } catch (CarveOptionError|UsageError $e) {
             fwrite($err, 'carve[usage]: ' . $e->getMessage() . "\n");
 
@@ -257,7 +243,7 @@ HELP;
      * @param resource $in
      * @param resource $out
      * @param resource $err
-     * @param bool $rawHtmlEscaped Set once an output holds escaped raw HTML.
+     * @param \MarkupCarve\Carve\Cli\RunReports $reports
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
      * @throws \MarkupCarve\Carve\CarveOptionError ! From the options the command passes on.
@@ -267,7 +253,7 @@ HELP;
      *
      * @return int
      */
-    private static function execute(array $args, $in, $out, $err, bool &$rawHtmlEscaped): int
+    private static function execute(array $args, $in, $out, $err, RunReports $reports): int
     {
         $parsed = self::parse($args);
         $files = $parsed['files'] === [] ? ['-'] : $parsed['files'];
@@ -275,7 +261,7 @@ HELP;
         if (($parsed['values']['write'] ?? false) && in_array('-', $files, true)) {
             throw new UsageError('cannot write standard input in place');
         }
-        [$status, $records, $includeRecords] = self::runFiles($parsed, $files, $in, $out, $err, $rawHtmlEscaped);
+        [$status, $records, $includeRecords] = self::runFiles($parsed, $files, $in, $out, $err, $reports);
         if (($parsed['values']['llms'] ?? false) === true) {
             fwrite($out, (new LintSummary())->ofRecords($records, count($files)) . "\n");
         }
@@ -285,9 +271,7 @@ HELP;
             $halve = static fn (array $m): string => substr($m[0], 0, intdiv(strlen($m[0]), 2));
             fwrite($out, (string)preg_replace_callback('/^ +/m', $halve, $json) . "\n");
         }
-        // C2-T-015: a report on standard error ends it.
-        self::noteRawHtml($rawHtmlEscaped, $err);
-        self::writeReports($parsed, $records, $includeRecords, $err);
+        $reports->write($parsed['values'], $records, $includeRecords, $err);
 
         return $status;
     }
@@ -339,42 +323,17 @@ HELP;
 
     /**
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @param array<array<string, mixed>> $records
-     * @param array<array<string, mixed>> $includeRecords
-     * @param resource $err
-     *
-     * @throws \MarkupCarve\Carve\Cli\InputError
-     */
-    private static function writeReports(array $parsed, array $records, array $includeRecords, $err): void
-    {
-        foreach (['report-losses', 'report-includes'] as $flag) {
-            $path = $parsed['values'][$flag] ?? null;
-            if (!is_string($path)) {
-                continue;
-            }
-            $entries = $flag === 'report-includes' ? $includeRecords : $records;
-            $report = json_encode(['files' => $entries], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
-            if ($path === '-') {
-                fwrite($err, $report);
-            } elseif (@file_put_contents($path, $report) === false) {
-                throw new InputError($path . ': cannot be written', 'output-unwritable');
-            }
-        }
-    }
-
-    /**
-     * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      * @param array<string> $files
      * @param resource $in
      * @param resource $out
      * @param resource $err
-     * @param bool $rawHtmlEscaped Set once an output holds escaped raw HTML.
+     * @param \MarkupCarve\Carve\Cli\RunReports $reports
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      *
      * @return array{int, array<array<string, mixed>>, array<array<string, mixed>>}
      */
-    private static function runFiles(array $parsed, array $files, $in, $out, $err, bool &$rawHtmlEscaped): array
+    private static function runFiles(array $parsed, array $files, $in, $out, $err, RunReports $reports): array
     {
         $path = $parsed['values']['output'] ?? null;
         $target = is_string($path) ? new OutputFile($path, $files) : null;
@@ -385,7 +344,7 @@ HELP;
             foreach (array_values($files) as $index => $file) {
                 $target?->begin($index);
                 [$code, $record, $includeRecord, $escaped] = self::one($parsed, $file, $in, $target ?? $out, $err);
-                $rawHtmlEscaped = $rawHtmlEscaped || $escaped;
+                $reports->rawHtmlEscaped = $reports->rawHtmlEscaped || $escaped;
                 $status = max($status, $code);
                 if ($record !== null) {
                     $records[] = $record;

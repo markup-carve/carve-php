@@ -96,6 +96,15 @@ final class RawHtmlNoteTest extends TestCase
         self::assertStringStartsWith(self::NOTE . '{', $err);
     }
 
+    public function testAReportThatCannotBeWrittenComesFirst(): void
+    {
+        $report = $this->dir . '/missing/report.json';
+        [$status, , $err] = $this->callCli(['render', '--report-includes', $report, ...$this->paths(['raw.crv'])]);
+
+        self::assertSame(2, $status);
+        self::assertSame('carve[output-unwritable]: ' . $report . ": cannot be written\n" . self::NOTE, $err);
+    }
+
     public function testARefusedRenderHasNoNote(): void
     {
         [$status, $out, $err] = $this->callCli(['render', '--strict-losses', ...$this->paths(['latex.crv'])]);
