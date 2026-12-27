@@ -186,7 +186,7 @@ trait DiffRendererInlines
             $around = $node;
             $around['children'] = [['type' => NodeType::Text->value, 'value' => 'x']];
             $html = $this->inlineFragment($around);
-            if (str_starts_with($html, '<')) {
+            if (str_starts_with($html, $node['type'] === NodeType::Link->value ? '<a ' : '<')) {
                 return $html;
             }
         }
@@ -212,7 +212,7 @@ trait DiffRendererInlines
         $html = $this->shell($b);
         $this->linkNotes = $outer;
         if (!str_starts_with($html, '<a ')) {
-            return $this->plainLink($a, $b, $this->inlineFragment($b));
+            return $this->plainLink($a, $b, $outer === null ? $html : $this->inlineFragment($b));
         }
         if ($outer !== null) {
             return $this->inlineSteps($old, $next);

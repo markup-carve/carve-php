@@ -457,7 +457,7 @@ final class TypedDiffRenderer
             $around = $node->withChildren([new Text('x')]);
             $this->nextView->resolution->standIn($around, $node);
             $html = $this->inlineHtml($around)->html;
-            if (str_starts_with($html, '<')) {
+            if (str_starts_with($html, $node instanceof Link ? '<a ' : '<')) {
                 return $html;
             }
         }
@@ -475,7 +475,7 @@ final class TypedDiffRenderer
         $html = $this->shell($b);
         $this->linkNotes = $outer;
         if (!str_starts_with($html, '<a ')) {
-            return $this->plainLink($a, $b, $this->inlineHtml($b)->html);
+            return $this->plainLink($a, $b, $outer === null ? $html : $this->inlineHtml($b)->html);
         }
         if ($outer !== null) {
             return $this->inlineSteps($a->children, $b->children);
