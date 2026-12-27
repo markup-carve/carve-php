@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\NodeRenderer;
+use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Extension\StandardChoice;
 use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Tables;
@@ -169,18 +170,35 @@ final class CliOptions
         if (!is_array($extensions)) {
             return;
         }
+        $bundles = [];
+        foreach ($extensions as $i => $item) {
+            $bundles[$i] = is_string($item) ? $this->configured($item) : null;
+        }
+        $supplied = array_column(array_merge(...array_values(array_filter($bundles))), 'name');
         $list = [];
-        foreach ($extensions as $item) {
-            $configured = is_string($item) ? $this->configured($item) : null;
-            if ($configured !== null) {
-                array_push($list, ...$configured);
+        foreach ($extensions as $i => $item) {
+            if ($bundles[$i] !== null) {
+                array_push($list, ...$bundles[$i]);
             } elseif ($item instanceof ExtensionProvider) {
                 array_push($list, ...array_values($item->definitions()));
-            } else {
+            } elseif (!is_string($item) || !$this->isSupplied($item, $supplied)) {
                 $list[] = $item;
             }
         }
         $this->raw['extensions'] = $list;
+    }
+
+    /**
+     * Whether the configured bundles hold every definition of a catalog name, as `carve.tabs` holds `carve.tab`.
+     *
+     * @param string $name
+     * @param array<string> $supplied The definition names of the configured bundles.
+     */
+    private function isSupplied(string $name, array $supplied): bool
+    {
+        $definitions = Standard::definitions($name);
+
+        return $definitions !== null && array_diff(array_column($definitions, 'name'), $supplied) === [];
     }
 
     /**
