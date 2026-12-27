@@ -444,7 +444,7 @@ final class Expander
     }
 
     /**
-     * The path of an include as a message shows it: never a host path (C2-N-013).
+     * The path of an include as a message shows it: as the directive wrote it (C2-N-068).
      *
      * @param \MarkupCarve\Carve\Node $node
      *
@@ -452,9 +452,7 @@ final class Expander
      */
     public static function shownPath(Node $node): string
     {
-        $path = is_string($node->f['path'] ?? null) ? $node->f['path'] : '';
-
-        return (new ShownIncludePath())->of($path);
+        return is_string($node->f['path'] ?? null) ? $node->f['path'] : '';
     }
 
     /**

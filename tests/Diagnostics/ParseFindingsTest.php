@@ -181,7 +181,7 @@ final class ParseFindingsTest extends TestCase
             'duplicate-id' => [
                 "{#a}\nx\n\n{#a}\ny", 'Duplicate authored id "a": the first node in document order wins id lookup. Change one id.',
             ],
-            'include-unresolved' => ['{{ /etc/x.crv }}', 'Include "[absolute path]" could not be resolved.'],
+            'include-unresolved' => ['{{ /etc/x.crv }}', 'Include "/etc/x.crv" could not be resolved.'],
             'carrier-attribute-dropped' => [
                 '[x]{data-carve-raw=html}', 'Dropped the authored attribute data-carve-raw: the name is '
                 . 'reserved for roundtrip import',

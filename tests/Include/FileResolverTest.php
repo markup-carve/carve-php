@@ -25,7 +25,7 @@ final class FileResolverTest extends TestCase
             $this->assertSame($one, $two);
             $this->assertSame(['error' => 'outside-root'], $resolver(['path' => '/etc/passwd', 'options' => []]));
             $this->assertSame(['error' => 'outside-root'], $resolver(['path' => 'https://host/a', 'options' => []]));
-            $result = Carve::renderWithDiagnostics('{{ "' . $root . '/../secret.crv" }}', ...Opts::render(['includes' => $resolver]));
+            $result = Carve::renderWithDiagnostics('{{ "../secret.crv" }}', ...Opts::render(['includes' => $resolver]));
             foreach ($result->diagnostics as $diagnostic) {
                 $this->assertStringNotContainsString($root, $diagnostic->message);
             }
