@@ -11,10 +11,12 @@ use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableFoot;
 use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Resolve\TypedTableGrid as PlacedGrid;
 
 /**
  * The grid of a readonly table, as TableGrid builds it for the engine tree: the column of every cell and the spans a
- * cell writes. Spans come from `colspan` and `rowspan`, or, when any cell is a span mark, from the marks alone.
+ * cell writes. Spans come from `colspan` and `rowspan`, or, when any cell is a span mark, from the marks and the counts
+ * no mark spells.
  *
  * @internal
  */
@@ -46,6 +48,7 @@ final class TypedTableGrid
 
     public function __construct(private readonly Table $table)
     {
+        $counted = [];
         foreach ($table->children as $group) {
             if (!$group instanceof TableHead && !$group instanceof TableBody && !$group instanceof TableFoot) {
                 continue;
@@ -57,13 +60,36 @@ final class TypedTableGrid
                 $this->rows[] = new TypedGridRow($row, $group);
                 foreach ($row->children as $cell) {
                     $this->marks = $this->marks || ($cell instanceof TableCell && $cell->span !== null);
+                    if ($cell instanceof TableCell && ($cell->colspan !== null || $cell->rowspan !== null)) {
+                        $counted[] = $cell;
+                    }
                 }
             }
         }
         $this->place();
         if ($this->marks) {
             $this->derive();
+            if ($this->hasImportedCount($counted)) {
+                [$this->column, $this->derived] = (new PlacedGrid())->placed($table);
+            }
         }
+    }
+
+    /**
+     * C2-A-093: whether a cell has a count that the marks do not give.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node\TableCell> $counted
+     */
+    private function hasImportedCount(array $counted): bool
+    {
+        foreach ($counted as $cell) {
+            [$rows, $cols] = $this->derived[spl_object_id($cell)] ?? [1, 1];
+            if (($cell->colspan ?? $cols) !== $cols || ($cell->rowspan ?? $rows) !== $rows) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function column(TableCell $cell): int
@@ -182,6 +208,14 @@ final class TypedTableGrid
                     TableCellSpan::Rowspan => $owner[$r - 1][$c] ?? null,
                     default => null,
                 };
+                // C2-B-172: a mark beside a cell of several rows, below one of several columns or in another group joins nothing.
+                if (
+                    $o !== null && ($cell->span === TableCellSpan::Colspan
+                    ? $start[$o][0] !== $r || $end[$o][0] !== $r
+                    : $start[$o][1] !== $c || $end[$o][1] !== $c || $this->rows[$r - 1]->group !== $entry->group)
+                ) {
+                    $o = null;
+                }
                 if ($o === null) {
                     $o = $id;
                     $start[$id] = [$r, $c];
