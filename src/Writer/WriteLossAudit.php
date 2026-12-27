@@ -735,13 +735,13 @@ trait WriteLossAudit
         $standard = ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity'];
         $items = array_intersect_key($tree->data === null ? [] : $tree->data->items, array_flip($standard));
 
-        return $tree->withMetadata(null)->withAttrs(null)->withDir(null)->withLang(null)
+        return $tree->withMetadata(null)->withAttrs(null)->withDir(null)->withLang(null)->withResources(null)
             ->withData($items === [] ? null : new DocumentData($items));
     }
 
     /**
-     * C2-W-011, C2-W-117: root `metadata` has no spelling; a frontmatter node is raw text and never reads back as
-     * `fields`.
+     * C2-W-011, C2-W-117: root `metadata` and `resources` have no spelling; a frontmatter node is raw text and never
+     * reads back as `fields`.
      *
      * @param array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Writer\State $w
@@ -759,7 +759,7 @@ trait WriteLossAudit
         foreach (array_keys($metadata) as $field) {
             $w->lose('', 'document', 'metadata/' . $field);
         }
-        foreach (['attrs', 'lang', 'dir'] as $field) {
+        foreach (['attrs', 'lang', 'dir', 'resources'] as $field) {
             if (isset($tree[$field])) {
                 $w->lose('', 'document', $field);
             }
@@ -778,7 +778,7 @@ trait WriteLossAudit
                 $w->lose('', 'document', 'metadata/' . $field);
             }
         }
-        foreach (['attrs', 'lang', 'dir'] as $field) {
+        foreach (['attrs', 'lang', 'dir', 'resources'] as $field) {
             if ($this->nodeRead->has($tree, $field)) {
                 $w->lose('', 'document', $field);
             }
