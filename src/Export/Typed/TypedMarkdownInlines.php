@@ -627,7 +627,9 @@ final class TypedMarkdownInlines
             return $this->escapedLiteral($node, $label);
         }
 
-        return '[' . MarkdownSyntax::escapeText($label, true) . '](' . $this->leaves->linkDestination($url, $node) . ')';
+        $text = $this->leaves->linkText(MarkdownSyntax::escapeText($label, true));
+
+        return '[' . $text . '](' . $this->leaves->linkDestination($url, $node) . ')';
     }
 
     private function escapedLiteral(InlineContent $node, string $text): string
@@ -726,7 +728,7 @@ final class TypedMarkdownInlines
         $destination = $this->leaves->linkDestination($node->href ?? '', $node);
         $this->run->linkDepth++;
         try {
-            $text = $this->inlines($node->children);
+            $text = $this->leaves->linkText($this->inlines($node->children));
         } finally {
             $this->run->linkDepth--;
         }
