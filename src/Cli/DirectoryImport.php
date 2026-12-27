@@ -12,7 +12,6 @@ use MarkupCarve\Carve\Import\HeadingTargets;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Option\ImportFormat;
-use MarkupCarve\Carve\Option\PhpImport;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
@@ -211,7 +210,8 @@ final class DirectoryImport
             if ($input === false) {
                 throw new RuntimeException("cannot read $path");
             }
-            $result = Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm));
+            // The link check respells fragments, so that the report names the target the author wrote.
+            $result = HubImporter::import($input, ImportFormat::Gfm, respellsFragments: false);
             if (file_put_contents($target, $result->source) === false || !chmod($target, (0666 & ~umask()) & $mode)) {
                 throw new RuntimeException("cannot write $dest");
             }

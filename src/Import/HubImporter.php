@@ -79,6 +79,7 @@ final class HubImporter
      * @param bool $inlineFootnotes
      * @param bool $attributes
      * @param bool $fencedDivs
+     * @param bool $respellsFragments GFM: whether a local fragment takes the id of its heading; the folder import does that itself.
      *
      * @throws \MarkupCarve\Carve\CarveOptionError An editor adapter other than `generic` (C2-M-102).
      * @throws \MarkupCarve\Carve\Import\ImportInputError
@@ -98,6 +99,7 @@ final class HubImporter
         bool $attributes = false,
         bool $inlineFootnotes = false,
         ?bool $abbreviations = null,
+        bool $respellsFragments = true,
     ): ImportResult {
         // C2-M-102: an editor adapter reads HTML only.
         if (($options['adapter'] ?? Adapter::Generic->value) !== Adapter::Generic->value) {
@@ -158,6 +160,7 @@ final class HubImporter
                     &$carrierState,
                     $inlineFootnotes,
                     $attributes,
+                    $respellsFragments,
                 ): array {
                     $finished = self::finishChildren(
                         $children,
@@ -174,7 +177,7 @@ final class HubImporter
                         $finished = MarkdownDialect::restoreNotes($finished);
                     }
 
-                    return NoteKeys::respell(HeadingFragmentFixup::apply($finished, $format, $fixups));
+                    return NoteKeys::respell(HeadingFragmentFixup::apply($finished, $format, $fixups, $respellsFragments));
                 },
                 report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink, $format, $input): array {
                     $fences = (new FenceMetaLosses($sink))->losses($input);
