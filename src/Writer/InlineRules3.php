@@ -321,6 +321,9 @@ trait InlineRules3
             return 10;
         }
         $beyond = $nodes[(new TextsBehind($this->read))->pastEmpty($nodes, $at + 2)] ?? null;
+        if ($after === -1) {
+            $after = $beyond === null ? $next : $this->first($beyond, $c);
+        }
 
         return $this->spaceAtLineEnd($nodes[$at + 1] ?? null, $beyond, $c, $next) ? -1 : $after;
     }

@@ -39,7 +39,7 @@ use MarkupCarve\Carve\Diagnostics\Severity;
  * C2-W-057: an item, a description or a term without content is written as its marker and an empty line comment. The
  * comment stands in for the content before the write, so the read-back compares the list around it as it is written. The
  * blank blocks and line breaks that open any other body are taken out before the write, so its first content takes the
- * place behind the marker (C2-W-117).
+ * place behind the marker (C2-W-117). A heading loses the line breaks that open it the same way.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
@@ -90,7 +90,8 @@ final class EmptyBodies
      */
     public function mayChange(Node $node): bool
     {
-        return $this->isEmpty($node) || $this->isEmptyNote($node) || $this->leadCounts($node) !== [];
+        return $this->isEmpty($node) || $this->isEmptyNote($node) || $this->leadCounts($node) !== []
+            || ($node instanceof Heading && $this->startsWithBreak($node));
     }
 
     private function isEmptyNote(Node $node): bool
@@ -396,6 +397,9 @@ final class EmptyBodies
 
             return null;
         }
+        if ($node instanceof Heading) {
+            return $this->startsWithBreak($node) ? $this->withoutOpeningBreaks($node, $path) : null;
+        }
         if (!$this->isEmpty($node)) {
             $counts = $this->leadCounts($node);
 
@@ -440,11 +444,15 @@ final class EmptyBodies
         if ($counts !== []) {
             $kept[0] = $this->withoutLeads($kept[0], $list . '/' . $count, $counts);
         } elseif (($kept[0] instanceof Paragraph || $kept[0] instanceof Heading) && $this->startsWithBreak($kept[0])) {
-            $inline = $this->withoutBreaks($kept[0]->children, $list . '/' . $count . '/children', false);
-            $kept[0] = $this->read->withChildren($kept[0], $inline);
+            $kept[0] = $this->withoutOpeningBreaks($kept[0], $list . '/' . $count);
         }
 
         return $this->read->with($node, [$field => $kept]);
+    }
+
+    private function withoutOpeningBreaks(Paragraph|Heading $node, string $path): Node
+    {
+        return $this->read->withChildren($node, $this->withoutBreaks($node->children, $path . '/children', false));
     }
 
     /**

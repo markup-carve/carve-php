@@ -284,7 +284,7 @@ trait InlineRules4
 
     private function spellsNoBreakSpace(Context $c, int $next, bool $beforeHardBreak): bool
     {
-        return $c->inCell || ($next !== -1 && $next !== 10) || ($c->inLineBlock && $beforeHardBreak);
+        return ($next !== -1 && ($next !== 10 || $c->inCell)) || ($c->inLineBlock && $beforeHardBreak);
     }
 
     /**
