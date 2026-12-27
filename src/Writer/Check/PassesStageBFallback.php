@@ -243,6 +243,9 @@ trait PassesStageBFallback
         $asked = array_map(spl_object_id(...), $plain->forms);
 
         yield array_diff(array_map(spl_object_id(...), $plain->earlier), $asked) !== [];
+
+        $this->w->nearest = $this->save();
+
         yield $this->escapePunctuation($failed->textsBelow($group));
         yield $this->respellBesideTargets($group);
     }

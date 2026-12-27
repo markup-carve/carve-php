@@ -758,6 +758,7 @@ trait WriteUnspelledGroupChecks
         if ($lines === null && !$restored) {
             $w->passes()->spellJoinedSigns($document, $group, $lead);
             $w->passes()->spellPendingNotes($document, $group, $lead);
+            $w->passes()->takeNearest($document, $group, $lead);
         }
 
         return $lines;

@@ -298,6 +298,11 @@ final class WriterState
     public ?PlainFallback $plainFallback = null;
 
     /**
+     * The plain fallback that failed, with the escapes of the texts that do not read back alone (`PassesNearest`).
+     */
+    public ?GroupSnapshot $nearest = null;
+
+    /**
      * @var array<string, true> The keys of the link definitions of the document (carve-js `linkKeys`).
      */
     public array $linkKeys = [];
