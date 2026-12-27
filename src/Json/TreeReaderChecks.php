@@ -542,7 +542,8 @@ trait TreeReaderChecks
     }
 
     /**
-     * C2-A-086: at most one head, then the bodies, then at most one foot; comments come after them.
+     * C2-A-086: at most one head, then the bodies, then at most one foot. The clause orders the groups only, so a
+     * comment may stand anywhere among them; the writer moves it or reports it (C2-W-117).
      *
      * @param \stdClass $node
      * @param string $path
@@ -551,11 +552,14 @@ trait TreeReaderChecks
      */
     private static function groupOrder(stdClass $node, string $path): void
     {
-        $rank = ['table_head' => 0, 'table_body' => 1, 'table_foot' => 2, 'comment' => 3];
+        $rank = ['table_head' => 0, 'table_body' => 1, 'table_foot' => 2];
         $last = -1;
         foreach ($node->children ?? [] as $i => $child) {
-            $r = $rank[$child instanceof stdClass ? ($child->type ?? '') : (is_array($child) ? ($child['type'] ?? '') : '')] ?? 3;
-            if ($r < $last || ($r === $last && $r !== 1 && $r !== 3)) {
+            $r = $rank[$child instanceof stdClass ? ($child->type ?? '') : (is_array($child) ? ($child['type'] ?? '') : '')] ?? null;
+            if ($r === null) {
+                continue;
+            }
+            if ($r < $last || ($r === $last && $r !== 1)) {
                 throw new CarveTreeError($path . '/children/' . $i, TreeErrorReason::ReaderCheck, 'table-group-order');
             }
             $last = $r;
