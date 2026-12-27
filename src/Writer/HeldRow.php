@@ -33,7 +33,7 @@ final readonly class HeldRow
     /**
      * The places of the cells that are no mark of a span.
      *
-     * @return array<int>
+     * @return array<int, int>
      */
     public function contentPlaces(): array
     {

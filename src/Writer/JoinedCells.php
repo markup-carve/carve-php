@@ -157,7 +157,7 @@ final class JoinedCells
     /**
      * A reported block can hold rows in the tree that the source has none for. Then a row stands for the only equal one.
      *
-     * @param array<\MarkupCarve\Carve\Writer\HeldRow> $held The rows of the tree.
+     * @param array<int, \MarkupCarve\Carve\Writer\HeldRow> $held The rows of the tree.
      * @param array<\MarkupCarve\Carve\Writer\HeldRow> $open Those that stand in no reported node.
      *
      * @return array<\MarkupCarve\Carve\Writer\HeldRow|null>
