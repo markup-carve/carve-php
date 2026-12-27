@@ -56,8 +56,11 @@ final class ReportedFields
                 $changes[$field] = $reported->removedFrom($read, $value);
             } elseif ($value !== null) {
                 foreach ($reported->below as $at => $fields) {
+                    // The table of the source can have fewer nodes here than the supplied one.
                     $child = $read->step($value, (string)$at);
-                    $value[$at] = $child instanceof Node ? $fields->removedFrom($read, $child) : $child;
+                    if ($child instanceof Node) {
+                        $value[$at] = $fields->removedFrom($read, $child);
+                    }
                 }
                 $changes[$field] = $value;
             }
