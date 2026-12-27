@@ -65,7 +65,7 @@ final class RowLayouts
      * @param string $path
      * @param array<array{\MarkupCarve\Carve\Ast\Node, string}>|null $marked The cells with the added marks.
      *
-     * @return array<array{bool, bool, int|null}>
+     * @return array<int, array{bool, bool, int|null}>
      */
     private function cells(TableRow $row, string $path, ?array $marked): array
     {
@@ -91,7 +91,7 @@ final class RowLayouts
     }
 
     /**
-     * @param array<string, array<array{bool, bool, int|null}>> $rows The written cells of the rows of a group.
+     * @param array<string, array<int, array{bool, bool, int|null}>> $rows The written cells of the rows of a group.
      *
      * @return array<string, \MarkupCarve\Carve\Writer\RowLayout>
      */
@@ -102,7 +102,18 @@ final class RowLayouts
         foreach (array_keys($rows) as $index => $path) {
             $places = [];
             $spans = [];
-            foreach ($lines[$index] as $place => [, $isMark, $at]) {
+            $columnSpans = [];
+            $columnMarks = [];
+            $covering = null;
+            foreach ($lines[$index] as $place => [$isRowMark, $isMark, $at]) {
+                if ($isMark && !$isRowMark) {
+                    $columnMarks[$place] = true;
+                    if ($covering !== null) {
+                        $columnSpans[$covering][] = $at;
+                    }
+                } else {
+                    $covering = $isMark ? null : $at;
+                }
                 if ($at === null) {
                     continue;
                 }
@@ -112,7 +123,7 @@ final class RowLayouts
                     $spans[$at] = $marks;
                 }
             }
-            $layouts[$path] = new RowLayout($places, count($lines[$index]), $spans);
+            $layouts[$path] = new RowLayout($places, count($lines[$index]), $spans, $columnSpans, $columnMarks);
         }
 
         return $layouts;
