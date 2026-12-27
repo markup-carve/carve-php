@@ -40,16 +40,16 @@ trait BlocksRules4
     private function codeBlock(AstNode $node, string $path, string $prefix, bool $withCaption): void
     {
         $this->attributeLine($node, $path, $prefix);
-        if (RawFence::isText($node)) {
+        if ((new RawFence())->isText($node)) {
             $this->rawText($node, $path, $prefix);
 
             return;
         }
         $lines = $this->valueLines($node, $path);
-        $run = str_repeat(Shape::TICK, max(Shape::CODE_MIN, $this->longestBareRun($lines, Shape::TICK) + 1));
         $info = $this->fenceInfo($node, $path);
+        $run = $this->codeRun($info, $lines);
         $inner = $this->bodyPrefix($prefix, $lines);
-        $this->w->emit($prefix, $run . $info);
+        $this->w->emitLines($prefix, '', $run . $info);
         $this->verbatim($lines, $inner);
         if (!isset($this->w->openFences[$path])) {
             $this->w->emit($inner, $run);
@@ -69,13 +69,25 @@ trait BlocksRules4
     {
         $this->w->lose($path, Kinds::name($node), null);
         $value = $this->w->read->value($node);
+        $info = $this->fenceInfo($node, $path);
         $lines = $value === '' ? [] : explode("\n", str_ends_with($value, "\n") ? substr($value, 0, -1) : $value);
-        $run = str_repeat(Shape::TICK, max(Shape::CODE_MIN, $this->longestBareRun($lines, Shape::TICK) + 1));
-        $inner = $this->bodyPrefix($prefix, $lines);
-        foreach (explode("\n", $run . $this->fenceInfo($node, $path)) as $line) {
-            $this->w->emit($prefix, RawFence::escaped($line));
+        $run = $this->codeRun($info, $lines);
+        foreach ((new RawFence())->textLines(implode("\n", [$run . $info, ...$lines, $run])) as $line) {
+            $this->w->emit($prefix, $line);
         }
-        $this->verbatim([...array_map(RawFence::escaped(...), $lines), RawFence::escaped($run)], $inner);
+    }
+
+    /**
+     * The fence of a block with `$lines`. The lines of a format below its first one read as lines of the block.
+     *
+     * @param string $info
+     * @param array<string> $lines
+     */
+    private function codeRun(string $info, array $lines): string
+    {
+        $body = [...array_slice(explode("\n", $info), 1), ...$lines];
+
+        return str_repeat(Shape::TICK, max(Shape::CODE_MIN, $this->longestBareRun($body, Shape::TICK) + 1));
     }
 
     /**

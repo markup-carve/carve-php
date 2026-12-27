@@ -15,12 +15,25 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
  *
  * @internal
  */
-final class RawFence
+final readonly class RawFence
 {
+    /**
+     * A run of backticks, a comment in braces, a line comment or a comment fence, and a div fence. The backslashes in front
+     * of the first two can already escape them.
+     *
+     * @var string
+     */
+    private const OPENERS = '/(?<!\\\\)(?<slashes>\\\\*+)(?<mark>`+|\{%)|(?:^|[ \t])\K(?<mark>%%)|^[ \t]*+\K(?<mark>:::)/mJ';
+
+    /**
+     * @var string
+     */
+    private const PUNCTUATION = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
+
     /**
      * Whether `$node` is a raw block with a format that opens no raw fence.
      */
-    public static function isText(Node $node): bool
+    public function isText(Node $node): bool
     {
         if (!$node instanceof RawBlock) {
             return false;
@@ -31,15 +44,56 @@ final class RawFence
     }
 
     /**
-     * `$line` with a backslash where it reads as a fence.
+     * The lines of `$source` with a backslash at each opener, so that nothing in it takes in the text or the blocks behind.
+     *
+     * @return array<string>
      */
-    public static function escaped(string $line): string
+    public function textLines(string $source): array
     {
-        $lead = strspn($line, " \t");
-        if ($lead === strlen($line) || !LineShapes::isFenceLine($line, $lead, strlen($line))) {
-            return $line;
+        preg_match_all('/`+/', $source, $found);
+        $lengths = array_flip(array_map(strlen(...), $found[0]));
+        // A run that is escaped throughout reads as runs of one.
+        if (array_filter(array_keys($lengths), static fn (int $length): bool => isset($lengths[$length - 1])) !== []) {
+            $lengths[1] = 0;
+        }
+        $escaped = (string)preg_replace_callback(self::OPENERS, fn ($match): string => $this->escaped($match, $lengths), $source);
+
+        $lines = explode("\n", $escaped);
+        $isFirst = false;
+        foreach ($lines as $at => $line) {
+            $lines[$at] = $isFirst ? $this->paragraphLead($line) : $line;
+            $isFirst = trim($line, " \t\r") === '';
         }
 
-        return substr($line, 0, $lead) . Atom::ESCAPE . substr($line, $lead);
+        return $lines;
+    }
+
+    /**
+     * @param array<string> $match A match of `OPENERS`.
+     * @param array<int, int> $lengths The lengths of the backtick runs, as keys.
+     */
+    private function escaped(array $match, array $lengths): string
+    {
+        ['slashes' => $slashes, 'mark' => $mark] = $match;
+        $escape = strlen($slashes) % 2 === 1 ? '' : Atom::ESCAPE;
+        $isPaired = isset($lengths[strspn($mark, Atom::TICK) - 1]);
+
+        return $slashes . $escape . ($isPaired ? implode(Atom::ESCAPE, str_split($mark)) : $mark);
+    }
+
+    /**
+     * C2-W-092: `$line`, the first one behind a blank line, with a backslash where it opens another block than a paragraph.
+     */
+    private function paragraphLead(string $line): string
+    {
+        $lead = strspn($line, " \t");
+        $text = substr($line, $lead);
+        if (!Blocks::mayOpenBlock($text) || Blocks::blocksOf($text . "\n")->firstIsParagraph([])) {
+            return $line;
+        }
+        // An ordered marker takes the backslash at its delimiter.
+        $at = $lead + strcspn($text, self::PUNCTUATION);
+
+        return substr($line, 0, $at) . Atom::ESCAPE . substr($line, $at);
     }
 }

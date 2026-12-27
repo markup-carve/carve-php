@@ -202,7 +202,7 @@ trait WriteBareSettledGroups
             $node = $last;
         }
 
-        return (in_array($this->nodeRead->kind($node), [NodeType::CodeBlock, NodeType::RawBlock], true) && !RawFence::isText($node))
+        return (in_array($this->nodeRead->kind($node), [NodeType::CodeBlock, NodeType::RawBlock], true) && !(new RawFence())->isText($node))
             || ($this->nodeRead->kind($node) === NodeType::Comment && $this->nodeRead->form($node) === 'block');
     }
 

@@ -48,6 +48,14 @@ final class RawFenceText8919Test extends TestCase
             'marker' => ['kind' => 'bullet', 'char' => '-'],
             'children' => [['type' => 'list_item', 'children' => [self::RAW, self::TEXT, self::CODE]]],
         ];
+        $metadata = [
+
+            'type' => 'paragraph',
+            'children' => [
+                ['type' => 'smart_punctuation', 'kind' => 'em_dash', 'source' => '---', 'glyph' => "\u{2014}"],
+                ['type' => 'text', 'value' => 'toml'],
+            ],
+        ];
 
         return [
             'before a paragraph and a code block' => [[self::RAW, self::TEXT, self::CODE], "$raw\nb\n\n$code", [$lost]],
@@ -65,8 +73,31 @@ final class RawFenceText8919Test extends TestCase
             'before a comment line' => [[self::RAW, self::COMMENT, self::CODE], "$raw\n%% z\n\n$code", [$lost]],
             'a fence in the value' => [
                 [['value' => "```\nx\n"] + self::RAW, self::TEXT, self::CODE],
-                "\\````==1\n\\```\nx\n\\````\n\nb\n\n$code",
+                "\\`\\`\\`\\`==1\n\\```\nx\n\\`\\`\\`\\`\n\nb\n\n$code",
                 [$lost],
+            ],
+            'metadata, a div fence with a CR and comments in the value' => [
+                [['value' => "\n---foo\n:::\r\na {% b\n%% c\n"] + self::RAW, self::TEXT, self::CODE],
+                "\\```==1\n\n\\---foo\n\\:::\r\na \\{% b\n\\%% c\n\\```\n\nb\n\n$code",
+                [$lost],
+            ],
+            'the openers behind a blank line in the value' => [
+                [
+                    ['value' => "\n> q\n\n1. i\n\n[^n]: x\n\n# h\n\np\n"] + self::RAW,
+                    ['type' => 'block_quote', 'children' => [self::TEXT]],
+                ],
+                "\\```==1\n\n\\> q\n\n1\\. i\n\n\\[^n]: x\n\n\\# h\n\np\n\\```\n\n> b\n",
+                [$lost],
+            ],
+            'last in a list, before a paragraph that opens as metadata' => [
+                [['children' => [['type' => 'list_item', 'children' => [self::RAW]]]] + $list, $metadata],
+                " - \\```==1\n   a\n   \\```\n\n ---toml\n",
+                ['structure-unspellable /children/0/children/0/children/0'],
+            ],
+            'a readable format with a second line, in a quote' => [
+                [['type' => 'block_quote', 'children' => [['format' => "a\n```"] + self::RAW, self::TEXT]]],
+                "> ````=a\n> ```\n> a\n> ````\n>\n> b\n",
+                ['field-unspellable /children/0/children/0/format'],
             ],
             'a format on two lines' => [
                 [['format' => "1\nb"] + self::RAW, self::CODE],
@@ -105,5 +136,29 @@ final class RawFenceText8919Test extends TestCase
             $written->diagnostics,
         );
         self::assertSame($reports, $found);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideValues(): array
+    {
+        return [
+            'a run of three' => ["```\n", "<p>````=1\n```\n````</p>"],
+            'a run of two' => ["x `` y\n", "<p>```=1\nx `` y\n```</p>"],
+            'a run of three in a line' => ["x ``` y\n", "<p>```=1\nx ``` y\n```</p>"],
+            'an escaped run' => ["\\` z `\n", "<p>```=1\n` z `\n```</p>"],
+            'line comments' => ["```js\n%% gone\nx %% gone\n", "<p>```=1\n```js\n%% gone\nx %% gone\n```</p>"],
+            'a braced comment' => ["a {% b %} c\n", "<p>```=1\na {% b %} c\n```</p>"],
+        ];
+    }
+
+    #[DataProvider('provideValues')]
+    public function testTheValueStaysText(string $value, string $html): void
+    {
+        $children = [['format' => '1', 'value' => $value] + self::RAW];
+        $tree = Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
+
+        self::assertSame($html, trim(Carve::render(Carve::writeWithDiagnostics($tree)->source)));
     }
 }
