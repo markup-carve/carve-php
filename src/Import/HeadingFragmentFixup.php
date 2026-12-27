@@ -26,12 +26,13 @@ final class HeadingFragmentFixup
      * @param array<mixed> $children
      * @param \MarkupCarve\Carve\Option\ImportFormat $format
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     * @param bool $isWanted
      *
      * @return array<mixed>
      */
-    public static function apply(array $children, ImportFormat $format, array &$diagnostics): array
+    public static function apply(array $children, ImportFormat $format, array &$diagnostics, bool $isWanted = true): array
     {
-        if ($format !== ImportFormat::Gfm) {
+        if ($format !== ImportFormat::Gfm || !$isWanted) {
             return $children;
         }
         $hasHeading = false;

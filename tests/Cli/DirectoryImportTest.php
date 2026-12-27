@@ -151,6 +151,29 @@ final class DirectoryImportTest extends TestCase
         self::assertSame("[a](b.crv#Über-uns) [b](b.crv#a%C2%A0b)\n", $source);
     }
 
+    public function testReportsALinkInsideTheFileAsWritten(): void
+    {
+        file_put_contents($this->root . '/src/a.md', "# Intro\n\n[a](#intro) [b][r]\n\n[r]: #INTRO\n");
+        file_put_contents($this->root . '/src/b.md', "# Intro\n\n# Intro\n\n[a](#intro-1)\n");
+        [$source, $report] = $this->importFolder('--report-losses', $this->root . '/losses.json');
+        self::assertSame("= Intro\n\n[a](#Intro) [b][r]\n\n[r]: #Intro\n", $source);
+        self::assertSame([
+            ['target' => '#intro', 'status' => 'rewritten'],
+            ['target' => '#INTRO', 'status' => 'rewritten'],
+        ], $report['files'][0]['links']);
+        self::assertSame("= Intro\n\n= Intro\n\n[a](#intro-1)\n", file_get_contents($this->root . '/dst/b.crv'));
+        self::assertSame(
+            [['target' => '#intro-1', 'status' => 'unresolved', 'reason' => 'fragment missing from target']],
+            $report['files'][1]['links'],
+        );
+        self::assertSame(['b.md'], $report['review']);
+        $losses = json_decode((string)file_get_contents($this->root . '/losses.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(
+            ['/children/1/children/0', '/children/2'],
+            array_column($losses['files'][0]['diagnostics'], 'path'),
+        );
+    }
+
     public function testReportsARespelledFragmentOfAnotherFile(): void
     {
         $input = "[a](b.md#intro) [b](b.md#Intro)\n\n> [c](b.md#%C3%BCber) [r] [r]\n\n[r]: b.md#INTRO\n";
