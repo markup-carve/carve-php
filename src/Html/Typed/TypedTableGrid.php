@@ -23,7 +23,7 @@ use MarkupCarve\Carve\Resolve\TypedTableGrid as PlacedGrid;
 final class TypedTableGrid
 {
     /**
-     * Cells span at most this many rows or columns (TableGrid::count()).
+     * Cells take slots in at most this many rows or columns (TableGrid::count()).
      *
      * @var int
      */
@@ -106,7 +106,7 @@ final class TypedTableGrid
             return $this->derived[spl_object_id($cell)] ?? [1, 1];
         }
 
-        return [$this->count($cell->rowspan), $this->count($cell->colspan)];
+        return [max(1, $cell->rowspan ?? 1), max(1, $cell->colspan ?? 1)];
     }
 
     /**

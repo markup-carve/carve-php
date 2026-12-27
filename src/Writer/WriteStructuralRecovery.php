@@ -115,6 +115,12 @@ trait WriteStructuralRecovery
         if ($this->parsedSource === null) {
             $tree = (new WriterInput())->node($tree);
         }
+        $limit = $tree instanceof Document && ($this->parsedSource === null || isset($options['extensions']))
+            ? new SpanLimit($this->nodeRead, $tree) : null;
+        $limited = $limit?->tree();
+        if ($limited !== null) {
+            return $limit->reported($this->writeWithDiagnostics($limited, $layout, $options, $readsSupplied));
+        }
         // A parse gives no such field unless an extension made it.
         $written = $this->parsedSource !== null && !isset($options['extensions'])
             ? $this->writeRecovered($tree, $layout, $options, $readsSupplied)

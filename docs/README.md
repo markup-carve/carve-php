@@ -442,6 +442,10 @@ assert(Carve::writeTo('count', $tree, null, $registry) === '2');
 The `target` of `writeTo()` and of a registry stays a string, since a host may register its own targets; the
 built-in export targets are the values of `Export\ExportTarget`, which only the engine's exporters may register.
 
+The Carve writer writes a `colspan` of a supplied tree that no `<` cell gives as at most 1,000 columns. For a higher count
+`Carve::writeWithDiagnostics()` reports `field-unspellable` at the `colspan`, and `Carve::write()` throws `CarveWriteError`
+(C2-W-145). A `colspan` that `<` cells give has no limit, and HTML output keeps every count.
+
 ## Host helpers
 
 `Carve::plainText()` gives the plain text of a node or a node list of a tree (C2-H-143), the same text an extension

@@ -299,6 +299,8 @@ final class TableGrid
     }
 
     /**
+     * The count that a cell places slots with. The limit keeps a supplied count from filling the memory.
+     *
      * @param \MarkupCarve\Carve\Node $cell
      * @param string $field
      *
@@ -309,6 +311,16 @@ final class TableGrid
         $v = $cell->f[$field] ?? 1;
 
         return is_int($v) && $v > 1 ? min($v, 1000) : 1;
+    }
+
+    /**
+     * C2-H-058: the count that an output writes, which has no limit.
+     */
+    public static function written(Node $cell, string $field): int
+    {
+        $count = $cell->f[$field] ?? 1;
+
+        return is_int($count) ? max(1, $count) : 1;
     }
 
     /**

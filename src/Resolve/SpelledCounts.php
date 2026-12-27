@@ -125,7 +125,7 @@ final class SpelledCounts
     }
 
     /**
-     * JSON may write a whole number as `2.0`. The cap is the one of `TableGrid::count()`, the only reader of the size.
+     * JSON may write a whole number as `2.0`. The cap is the one of `TableGrid::count()`, which places the cells.
      */
     private function whole(float|int $value): ?int
     {
