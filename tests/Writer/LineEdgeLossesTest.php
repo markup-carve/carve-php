@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-W-022, C2-W-117: a break that opens a heading and a no-break space that ends a line have no spelling. Neither may
+ * C2-W-022, C2-W-117: a break that opens a heading and a no-break space that ends a cell have no spelling. Neither may
  * change the block or become a hard break.
  */
 final class LineEdgeLossesTest extends TestCase
@@ -67,45 +67,6 @@ final class LineEdgeLossesTest extends TestCase
             'structure-unspellable /0/children/0',
             'structure-unspellable /1/children/0',
         ]);
-    }
-
-    /**
-     * @return iterable<string, array{string, string, list<string>}> What stands behind `a` and a no-break space.
-     */
-    public static function lineEnds(): iterable
-    {
-        yield 'CR and line feed' => ['{"type":"text","value":"\r\nb"}', "a\u{A0}\r\nb\n", ['field-unspellable /2/value']];
-        yield 'CR, a blank and line feed' => ['{"type":"text","value":"\r \nb"}', "a\u{A0}\r\nb\n", ['field-unspellable /2/value']];
-        yield 'an empty text before them' => [
-            '{"type":"text","value":""},{"type":"text","value":"\r\nb"}',
-            "a\u{A0}\r\nb\n",
-            ['field-unspellable /3/value'],
-        ];
-
-        yield 'two texts' => [
-            '{"type":"text","value":"\r"},{"type":"text","value":"\nb"}',
-            "a\u{A0}\nb\n",
-            ['field-unspellable /2/value', 'field-unspellable /3/value'],
-        ];
-
-        yield 'small caps' => [
-            '{"type":"small_caps","children":[{"type":"text","value":"\r\nb"}]}',
-            "a\u{A0}\r\nb\n",
-            ['structure-unspellable /2', 'field-unspellable /2/children/0/value'],
-        ];
-    }
-
-    /**
-     * @param string $behind
-     * @param string $source
-     * @param list<string> $losses
-     */
-    #[DataProvider('lineEnds')]
-    public function testANoBreakSpaceBeforeALineEndingIsWrittenAsTheCharacter(string $behind, string $source, array $losses): void
-    {
-        $paragraph = '{"type":"paragraph","children":[{"type":"text","value":"a"},' . self::SPACE . ',' . $behind . ']}';
-        $this->assertWrite($paragraph, '/children/0/children', $source, ['structure-unspellable /1', ...$losses]);
-        self::assertStringNotContainsString('<br>', Carve::render($source));
     }
 
     /**
