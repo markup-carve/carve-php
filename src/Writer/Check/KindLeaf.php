@@ -19,6 +19,7 @@ final class KindLeaf
         public readonly ?string $mark,
         public readonly bool $backslash,
         public readonly bool $space = false,
+        public readonly int $last = 0x21,
     ) {
     }
 }

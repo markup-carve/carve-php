@@ -138,7 +138,7 @@ trait KindsRules1
                 }
                 // The closer of a paired node starts with its mark in either form.
                 $mark = isset(Compare::BRACKETED[$node->type]) ? null : (Compare::CLOSING_MARKS[$node->type] ?? null);
-                $out[] = self::markup($markups, 'markup', $dash, $mark, false);
+                $out[] = self::markup($markups, 'markup', $dash, $mark, false, self::nameEnd($node));
             }
         }
     }
@@ -157,14 +157,37 @@ trait KindsRules1
      * @param bool $dash
      * @param string|null $mark
      * @param bool $backslash
+     * @param int $last
      *
      * @return \MarkupCarve\Carve\Writer\Check\KindLeaf
      */
-    private static function markup(array &$markups, string $kind, bool $dash, ?string $mark, bool $backslash): KindLeaf
-    {
-        $key = $kind . (int)$dash . (int)$backslash . ($mark ?? '');
+    private static function markup(
+        array &$markups,
+        string $kind,
+        bool $dash,
+        ?string $mark,
+        bool $backslash,
+        int $last = 0x21,
+    ): KindLeaf {
+        $key = $kind . (int)$dash . (int)$backslash . ($mark ?? '') . "\0" . $last;
 
-        return $markups[$key] ??= new KindLeaf(null, false, $kind, $dash, $mark, $backslash);
+        return $markups[$key] ??= new KindLeaf(null, false, $kind, $dash, $mark, $backslash, false, $last);
+    }
+
+    /**
+     * C2-I-047: the last character that a node written as a bare name shows toward the text behind it, `!` for any other.
+     */
+    private static function nameEnd(Node $node): int
+    {
+        $name = match ($node->kind) {
+            NodeType::Mention => $node->string('target'),
+            NodeType::Tag => $node->string('name'),
+            NodeType::Abbreviation => $node->string('key'),
+            default => null,
+        };
+        $hosts = $node->field('attrs') ?? $node->field('lang') ?? $node->field('dir');
+
+        return $name === null || $name === '' || $hosts !== null ? 0x21 : Chars::before($name, strlen($name));
     }
 
     /**
@@ -396,7 +419,8 @@ trait KindsRules1
     }
 
     /**
-     * The character next to a leaf, where a text leaf stands there; -1 at a line edge, `!` beside other markup.
+     * The character next to a leaf, where a text leaf or a name before it stands there; -1 at a line edge, `!` beside
+     * other markup.
      */
     private static function edge(KindBlock $block, int $index, int $step): int
     {
@@ -409,7 +433,7 @@ trait KindsRules1
             return 0x20;
         }
         if ($next === null || $next->text === null) {
-            return $next !== null && $next->kind === 'markup' ? 0x21 : -1;
+            return $next !== null && $next->kind === 'markup' ? ($step < 0 ? $next->last : 0x21) : -1;
         }
         $value = $next->text->value ?? '';
         if ($value === '') {

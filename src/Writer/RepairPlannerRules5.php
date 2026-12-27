@@ -320,7 +320,7 @@ trait RepairPlannerRules5
 
     /**
      * The character beside each text of a leaf block, before and after it, as carve-js `edge()` reads the flattened
-     * leaves: null at a line edge, `!` beside other markup, `\` before a written hard break (C2-I-047).
+     * leaves: null at a line edge, `!` beside other markup but a name before the text, `\` before a written hard break (C2-I-047).
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param \MarkupCarve\Carve\Ast\Node $tree
@@ -355,10 +355,10 @@ trait RepairPlannerRules5
     private static function edgeOf(?array $item, bool $after): ?string
     {
         [$kind, , $value, $backslash] = $item ?? ['', '', '', false];
-        if ($kind === 'markup' || ($kind === 'text' && $value === '')) {
+        if (($kind === 'markup' && ($after || $value === '')) || ($kind === 'text' && $value === '')) {
             return '!';
         }
-        if ($kind !== 'text') {
+        if ($kind !== 'text' && $kind !== 'markup') {
             return $kind === 'break' && $after && $backslash ? Atom::ESCAPE : null;
         }
 
@@ -392,9 +392,28 @@ trait RepairPlannerRules5
             } else {
                 $items[] = ['markup', $at, '', false];
                 self::flattenLeaf($nodeRead, self::childrenOf($nodeRead, $node), $at, $bare, $items);
-                $items[] = ['markup', $at, '', false];
+                $items[] = ['markup', $at, self::writtenName($nodeRead, $node), false];
             }
         }
+    }
+
+    /**
+     * The name that a node is written as, which ends in a character of the text's line (C2-I-047), or an empty string.
+     */
+    private static function writtenName(NodeRead $nodeRead, Node $node): string
+    {
+        foreach (['attrs', 'lang', 'dir'] as $host) {
+            if ($nodeRead->has($node, $host)) {
+                return '';
+            }
+        }
+
+        return match ($nodeRead->kind($node)) {
+            NodeType::Mention => $nodeRead->str($node, 'target'),
+            NodeType::Tag => $nodeRead->str($node, 'name'),
+            NodeType::Abbreviation => $nodeRead->str($node, 'key'),
+            default => '',
+        };
     }
 
     private function addEscape(string $path, int $offset): bool
