@@ -58,7 +58,7 @@ final readonly class TabsRenderer implements NodeRenderer
                 'div',
                 [
                     ...$this->panel($tab, $host, 'tab-panel'),
-                    ...array_values(self::generated($tab, 'group', 'aria-label', $label)),
+                    ...array_values($this->generated($tab, 'group', 'aria-label', $label)),
                 ],
                 [$host->blocks((new ContentKinds($this->slot($tab, 'body')))->blocks())],
             );
@@ -118,7 +118,7 @@ final readonly class TabsRenderer implements NodeRenderer
         if (!$node instanceof BlockExtension) {
             return new Element('div', [], $children);
         }
-        $pairs = self::unauthored($node->attrs, $role, 'aria-label', $host->labels->tabsGroup ?? '');
+        $pairs = $this->unauthored($node->attrs, $role, 'aria-label', $host->labels->tabsGroup ?? '');
         $decorated = NodeAttributes::with($node->attrs, ['tabs'], $pairs, true);
 
         return new Element('div', $host->attributes($node->withAttrs($decorated), AttributeMode::Block), $children);
@@ -147,7 +147,7 @@ final readonly class TabsRenderer implements NodeRenderer
      *
      * @return array<array{string, string}>
      */
-    private static function unauthored(?Attributes $attrs, string $role, string $key, string $name): array
+    private function unauthored(?Attributes $attrs, string $role, string $key, string $name): array
     {
         $pairs = AuthorAttrs::value($attrs, 'role') === null ? [['role', $role]] : [];
         if (AuthorAttrs::value($attrs, 'aria-label') === null && AuthorAttrs::value($attrs, 'aria-labelledby') === null) {
@@ -170,10 +170,10 @@ final readonly class TabsRenderer implements NodeRenderer
      *
      * @return array<string, \MarkupCarve\Carve\Extension\Output\Attribute>
      */
-    private static function generated(BlockExtension $tab, string $role, string $key, string $name): array
+    private function generated(BlockExtension $tab, string $role, string $key, string $name): array
     {
         $attributes = [];
-        foreach (self::unauthored($tab->attrs, $role, $key, $name) as [$attribute, $value]) {
+        foreach ($this->unauthored($tab->attrs, $role, $key, $name) as [$attribute, $value]) {
             $attributes[$attribute] = new Attribute($attribute, $value);
         }
 
@@ -210,7 +210,7 @@ final readonly class TabsRenderer implements NodeRenderer
                 $hidden = $hidden && strtolower($attribute->name) !== 'hidden';
             }
         }
-        $generated = self::generated($tab, 'tabpanel', 'aria-labelledby', $button);
+        $generated = $this->generated($tab, 'tabpanel', 'aria-labelledby', $button);
         $role = array_intersect_key($generated, ['role' => true]);
         $name = array_diff_key($generated, $role);
         if ($hidden) {
