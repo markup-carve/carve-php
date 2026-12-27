@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
  * C2-W-088: a loss ends the escape rounds of a block, and the backticks of its texts keep the escapes of the last round.
  * Two of them can form a span. Such a block is written again with a backslash at every backtick of its texts.
  *
+ * @phpstan-import-type TreeWrite from \MarkupCarve\Carve\Writer\MovedLayout
+ *
  * @internal
  */
 final readonly class StrayCode
@@ -35,38 +37,58 @@ final readonly class StrayCode
     }
 
     /**
-     * The write of `$tree` with its live text escaped (`LiveText`). Where it reads as a span the tree does not hold, the
-     * leaves with one are written with every backtick of their texts escaped, if that gives fewer such spans and loses no
-     * more nodes.
+     * The write of `$tree` without stray spans, with the nodes kept that a loss beside them takes along (`KeptNodes`).
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node\Document): \MarkupCarve\Carve\Writer\WriteResult $write
+     * @param TreeWrite $write
      */
     public function without(Document $tree, Closure $write): WriteResult
     {
-        $written = $write($tree);
+        $written = $write($tree, null);
         $limit = $this->holdsColspan($written) ? new SpanLimit($this->read, $tree) : null;
         $limited = $limit?->tree();
         if ($limited !== null) {
             // The passes compare the source with the counts that it was written from (C2-W-145).
             return $limit->reported($this->without($limited, $write));
         }
+        $spelled = fn (Document $copy, ?MovedLayout $moved = null): ReadWrite => $this->withoutSpans(
+            $copy,
+            $write($copy, $moved),
+            static fn (Document $changed): WriteResult => $write($changed, $moved),
+        );
+        $first = $this->withoutSpans($tree, $written, static fn (Document $changed): WriteResult => $write($changed, null));
+
+        return (new KeptNodes())->in($tree, $first, $spelled);
+    }
+
+    /**
+     * The write of `$tree` with its live text escaped (`LiveText`). Where it reads as a span the tree does not hold, the
+     * leaves with one are written with every backtick of their texts escaped, if that gives fewer such spans and loses no
+     * more nodes.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written The first write of `$tree`.
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\Document): \MarkupCarve\Carve\Writer\WriteResult $write
+     */
+    private function withoutSpans(Document $tree, WriteResult $written, Closure $write): ReadWrite
+    {
         $live = new LiveText();
-        $first = $live->escaped($tree, $written);
+        $spelled = $live->read($tree, $written);
+        $first = $spelled->result;
         if (!str_contains($first->source, Atom::TICK)) {
-            return $this->withoutStandingSpans($tree, $first);
+            return $this->withoutStandingSpans($tree, $spelled);
         }
         if ($first->diagnostics === []) {
-            return $first;
+            return $spelled;
         }
         $leaves = $this->leaves->in($tree);
         $this->addLostTexts($tree, $leaves, $first->diagnostics);
-        $before = $this->readingOf($leaves, $first);
+        $before = $this->readingOf($leaves, $spelled);
         $second = $this->escaped($tree, $first, array_intersect_key($leaves, $before->strayed), $write);
         if ($second === null) {
-            return $this->withSettledReports($tree, $first, $before->source);
+            return $this->withSettledReports($tree, $spelled);
         }
-        $after = $this->readingOf($leaves, $second->result);
+        $after = $this->readingOf($leaves, new ReadWrite($second->result));
         // A leaf that gains nothing keeps its spelling.
         $improved = array_filter(
             $before->strayed,
@@ -75,15 +97,14 @@ final readonly class StrayCode
         );
         if (count($improved) < count($before->strayed)) {
             $third = $this->escaped($tree, $first, array_intersect_key($leaves, $improved), $write);
-            $last = $third === null ? $before : $this->readingOf($leaves, $third->result);
+            $last = $third === null ? $before : $this->readingOf($leaves, new ReadWrite($third->result));
             if ($third !== null && $last->isBetterThan($before)) {
-                return $this->withSettledReports($tree, $third->withJoinedCells($tree, $last->source), $last->source);
+                return $this->withSettledReports($tree, new ReadWrite($third->withJoinedCells($tree, $last->source), $last->source));
             }
         }
 
-        return $after->isBetterThan($before)
-            ? $this->withSettledReports($tree, $second->withJoinedCells($tree, $after->source), $after->source)
-            : $this->withSettledReports($tree, $first, $before->source);
+        return $this->withSettledReports($tree, $after->isBetterThan($before)
+            ? new ReadWrite($second->withJoinedCells($tree, $after->source), $after->source) : $spelled);
     }
 
     /**
@@ -103,11 +124,11 @@ final readonly class StrayCode
     /**
      * `$written`, which joins no cells, without the reports of column spans that stand in it.
      */
-    private function withoutStandingSpans(Document $tree, WriteResult $written): WriteResult
+    private function withoutStandingSpans(Document $tree, ReadWrite $written): ReadWrite
     {
-        foreach ($written->diagnostics as $entry) {
+        foreach ($written->result->diagnostics as $entry) {
             if (preg_match('~/(?:col)?span$~D', (string)$entry->path) === 1) {
-                return $this->withSettledReports($tree, $written, (new ReadbackParse())->tree($written->source, true));
+                return $this->withSettledReports($tree, $written);
             }
         }
 
@@ -115,17 +136,16 @@ final readonly class StrayCode
     }
 
     /**
-     * `$written`, which reads as `$source`, with the reports of the column spans that it lost, and without those of cells
-     * that stand in it.
+     * `$written` with the reports of the column spans that it lost, and without those of cells that stand in it.
      */
-    private function withSettledReports(Document $tree, WriteResult $written, Document $source): WriteResult
+    private function withSettledReports(Document $tree, ReadWrite $written): ReadWrite
     {
-        if ($written->diagnostics === []) {
+        if ($written->result->diagnostics === []) {
             return $written;
         }
-        $rows = new RowPairs($tree, $source);
+        $rows = new RowPairs($tree, $written->source());
 
-        return (new StandingCells($rows))->settled((new ColumnSpanReports($rows))->settled($written));
+        return $written->reporting((new StandingCells($rows))->settled((new ColumnSpanReports($rows))->settled($written->result)));
     }
 
     /**
@@ -154,105 +174,40 @@ final readonly class StrayCode
     }
 
     /**
-     * What `$written` reads as beside the tree of `$leaves`.
+     * What `$spelled` reads as beside the tree of `$leaves`.
      *
      * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
-     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param \MarkupCarve\Carve\Writer\ReadWrite $spelled
      */
-    private function readingOf(array $leaves, WriteResult $written): StrayReading
+    private function readingOf(array $leaves, ReadWrite $spelled): StrayReading
     {
-        $source = (new ReadbackParse())->tree($written->source, true);
+        $written = $spelled->result;
+        $source = $spelled->source();
         $read = $this->leaves->in($source);
         $losses = new SilentLosses($written->diagnostics);
         $reported = $this->otherLosses($leaves, $written);
         $strayed = [];
-        $paired = $this->paired($leaves, $read, $source);
-        if ($paired === null) {
-            // A loss can split a leaf or join two; then the leaves with a loss stand for those with a stray span.
+        $pairs = new LeafPairs($leaves, $read, $source);
+        $silent = [];
+        $count = 0;
+        foreach ($pairs->all() as $path => [$leaf, $back]) {
+            $silent[$path] = count($losses->in($leaf, $back));
+            $found = $this->strays($leaf, $back, $written->source);
+            $count += $found;
+            if ($found > 0 && !$pairs->isJoined()) {
+                $strayed[$path] = $found;
+            }
+        }
+        if ($pairs->isJoined()) {
+            // The leaves with a loss stand for those with a stray span.
             foreach ($written->diagnostics as $entry) {
                 foreach ($this->leafPaths($leaves, (string)$entry->path) as $path) {
                     $strayed[$path] = null;
                 }
             }
-            $held = $this->joined($leaves);
-            $back = $this->joined($read);
-
-            $silent = ['' => $losses->in($held, $back)];
-
-            return new StrayReading($source, $this->strays($held, $back, $written->source), $strayed, $silent, $reported);
-        }
-        $silent = [];
-        $count = 0;
-        foreach ($leaves as $path => $leaf) {
-            $back = $paired[$path];
-            $silent[$path] = $losses->in($leaf, $back);
-            $found = $this->strays($leaf, $back, $written->source);
-            $count += $found;
-            if ($found > 0) {
-                $strayed[$path] = $found;
-            }
         }
 
         return new StrayReading($source, $count, $strayed, $silent, $reported);
-    }
-
-    /**
-     * The leaf of `$source` for each of `$leaves` by path, or null where they do not match. A block can read back at its
-     * place as one without a leaf, as a paragraph with a comment alone does.
-     *
-     * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
-     * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $read
-     * @param \MarkupCarve\Carve\Ast\Node\Document $source
-     *
-     * @return array<string, \MarkupCarve\Carve\Writer\WrittenLeaf>|null
-     */
-    private function paired(array $leaves, array $read, Document $source): ?array
-    {
-        if (count($leaves) === count($read)) {
-            return array_combine(array_keys($leaves), $read);
-        }
-        if (array_diff_key($read, $leaves) !== []) {
-            return null;
-        }
-        foreach (array_diff_key($leaves, $read) as $path => $leaf) {
-            if ($this->nodeAt($source, substr($path, 0, (int)strrpos($path, '/'))) === null) {
-                return null;
-            }
-            $read[$path] = new WrittenLeaf();
-        }
-
-        return $read;
-    }
-
-    /**
-     * The node at `$path`.
-     */
-    private function nodeAt(Document $tree, string $path): ?Node
-    {
-        $at = $tree;
-        foreach (array_slice(explode('/', $path), 1) as $step) {
-            $at = is_array($at) ? $at[$step] ?? null : (is_object($at) ? $at->{$step} ?? null : null);
-        }
-
-        return $at instanceof Node ? $at : null;
-    }
-
-    /**
-     * All of `$leaves` as one.
-     *
-     * @param array<\MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
-     */
-    private function joined(array $leaves): WrittenLeaf
-    {
-        $all = new WrittenLeaf();
-        foreach ($leaves as $leaf) {
-            $all->nodes += $leaf->nodes;
-            array_push($all->spans, ...$leaf->spans);
-            array_push($all->lost, ...$leaf->lost);
-            $all->kept .= $leaf->kept . "\n";
-        }
-
-        return $all;
     }
 
     /**
@@ -343,7 +298,7 @@ final readonly class StrayCode
         foreach ($diagnostics as $entry) {
             $path = (string)$entry->path;
             $leaf = str_ends_with($path, '/value') ? $this->leafPath($leaves, $path) : null;
-            $node = $leaf === null ? null : $this->nodeAt($tree, substr($path, 0, -strlen('/value')));
+            $node = $leaf === null ? null : $this->read->at($tree, substr($path, 0, -strlen('/value')));
             if ($leaf !== null && $node instanceof Text && !str_contains($node->value, "\n")) {
                 $leaves[$leaf]->lost[] = $this->unescaped($node->value);
                 $reported[spl_object_id($node)] = true;

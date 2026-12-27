@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Writer\StrayCode;
 use MarkupCarve\Carve\Writer\Writer;
+use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
  * C2-H-216: under `roundtrip` each run of snippet definitions among the document's blocks is one
@@ -82,7 +83,10 @@ final class TypedSnippetTemplates
         $this->run = [];
         $this->included = false;
         $document = new Document(array_map($this->plain(...), $run), astVersion: AstVersion::CURRENT);
-        $written = (new StrayCode())->without($document, Writer::writeWithDiagnostics(...));
+        $written = (new StrayCode())->without(
+            $document,
+            static fn (Document $tree): WriteResult => Writer::writeWithDiagnostics($tree),
+        );
         foreach ($written->diagnostics as $entry) {
             // A field the template cannot carry degrades the authored definition as a construct in the render.
             $this->log->loss(

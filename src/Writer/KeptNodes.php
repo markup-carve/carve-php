@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use Closure;
+use MarkupCarve\Carve\Ast\Node\Document;
+
+/**
+ * C2-W-117: a loss ends the escape rounds of its block, and the texts beside it can then take in a node that has a
+ * spelling. Such a tree is written once more with each lost node in the form that its source gives, which ends no round.
+ * What is lost all the same gets a report.
+ *
+ * @phpstan-import-type SpelledWrite from \MarkupCarve\Carve\Writer\MovedLayout
+ *
+ * @internal
+ */
+final readonly class KeptNodes
+{
+    private WrittenLeaves $leaves;
+
+    public function __construct()
+    {
+        $this->leaves = new WrittenLeaves();
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Writer\ReadWrite $written The write of `$tree`.
+     * @param SpelledWrite $write
+     */
+    public function in(Document $tree, ReadWrite $written, Closure $write): WriteResult
+    {
+        $lost = $written->result->diagnostics === [] ? [] : $this->lost($tree, $written);
+        if ($lost === []) {
+            return $written->result;
+        }
+        $settled = new SettledTree($tree, $write);
+        $copy = $settled->without([...$written->result->diagnostics, ...$this->reports($tree, $lost)]);
+        if ($copy !== null) {
+            $second = $write($copy, new MovedLayout($settled->settledPath(...)));
+            $second = $second->reporting($settled->restored($second->result));
+            $left = $this->lost($tree, $second);
+            $losesMore = count($second->result->diagnostics) + count($left) > count($written->result->diagnostics) + count($lost);
+            if (count($left) < count($lost) && !$losesMore && !$this->isLessSafe($tree, $second->result, $written->result)) {
+                [$written, $lost] = [$second, $left];
+            }
+        }
+
+        $reports = $this->reports($tree, $lost);
+
+        return $reports === [] ? $written->result
+            : new WriteResult($written->result->source, EntryOrder::sort($tree, [...$written->result->diagnostics, ...$reports]));
+    }
+
+    /**
+     * Whether a text of `$second` reads as a construct that `$tree` does not hold where the one of `$first` does not.
+     */
+    private function isLessSafe(Document $tree, WriteResult $second, WriteResult $first): bool
+    {
+        $live = static fn (WriteResult $written): LiveReading => (new LiveTree($tree, $written->diagnostics))->read($written->source);
+
+        return $live($second)->hasMoreLiveThan($live($first));
+    }
+
+    /**
+     * @return array<string> The paths of the nodes and definitions of `$tree` that are lost without a report.
+     */
+    private function lost(Document $tree, ReadWrite $written): array
+    {
+        $source = $written->source();
+        $silent = new SilentLosses($written->result->diagnostics);
+        $definitions = $this->leaves->definitions($tree);
+        $lost = $definitions === [] ? [] : $silent->definitions($definitions, $this->leaves->definitions($source));
+        foreach ((new LeafPairs($this->leaves->in($tree), $this->leaves->in($source), $source))->all() as [$held, $back]) {
+            // The writer joins spans side by side, and the report names those behind the first one.
+            $isSpan = static fn (string $path): bool => isset($held->spanPaths[$path]);
+            array_push($lost, ...array_filter($silent->in($held, $back), static fn (string $path): bool => !$isSpan($path)));
+        }
+
+        if ($lost === []) {
+            return [];
+        }
+        $cover = new LossCover($tree, $written->result->diagnostics);
+
+        return array_values(array_filter($lost, static fn (string $path): bool => !$cover->has($path)));
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array<string> $lost
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic> A report for each node at the paths of `$lost`.
+     */
+    private function reports(Document $tree, array $lost): array
+    {
+        $entries = new LossEntry();
+        $read = new NodeRead();
+        $reports = [];
+        foreach ($lost as $path) {
+            $node = $read->at($tree, $path);
+            if ($node !== null) {
+                $reports[] = $entries->node($node, $path);
+            }
+        }
+
+        return $reports;
+    }
+}

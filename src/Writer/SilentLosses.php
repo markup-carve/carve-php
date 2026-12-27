@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use Closure;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 
 /**
@@ -40,37 +41,96 @@ final class SilentLosses
     }
 
     /**
-     * How many nodes of the leaf `$held` have no report and do not stand in the leaf `$back`. One that can read back with
-     * other content takes any node of its type that no other one takes.
+     * The nodes of the leaf `$held` that have no report and do not stand in the leaf `$back`. One that can read back with
+     * other content takes any node of its name that no other one takes, and one with a reported name any of its type.
+     *
+     * @return array<string> Their paths.
      */
-    public function in(WrittenLeaf $held, WrittenLeaf $back): int
+    public function in(WrittenLeaf $held, WrittenLeaf $back): array
     {
-        $left = array_count_values($back->nodes);
-        $lost = 0;
-        $changed = [];
-        foreach (array_diff_key($held->nodes, $this->reported) as $path => $node) {
-            if (($left[$node] ?? 0) > 0) {
-                $left[$node]--;
-            } elseif (isset($this->changed[$path])) {
-                $changed[] = $this->typeOf($node);
+        $nodes = array_diff_key($held->nodes, $this->reported);
+        $same = static fn (string $node): string => $node;
+        [$left, $missing] = $this->matched($nodes, $back->nodes, $same);
+        $changed = array_intersect_key($missing, $this->changed);
+        [$left, $renamed] = $this->matched($changed, $left, $this->nameOf(...));
+        $named = array_filter($renamed, $this->hasReportedName(...), ARRAY_FILTER_USE_KEY);
+        $gone = $this->matched($named, $left, $this->typeOf(...))[1];
+
+        return array_keys(array_diff_key($missing, $changed) + array_diff_key($renamed, $named) + $gone);
+    }
+
+    /**
+     * Takes one of `$back` for each of `$nodes` that is the same by `$by`.
+     *
+     * @param array<string, string> $nodes
+     * @param array<string, string> $back
+     * @param \Closure(string): string $by
+     *
+     * @return array{array<string, string>, array<string, string>} What is left of `$back`, and those of `$nodes` that found none.
+     */
+    private function matched(array $nodes, array $back, Closure $by): array
+    {
+        if ($nodes === []) {
+            return [$back, []];
+        }
+        $places = [];
+        foreach ($back as $path => $node) {
+            $places[$by($node)][] = $path;
+        }
+        $missing = [];
+        foreach ($nodes as $path => $node) {
+            $name = $by($node);
+            if (($places[$name] ?? []) === []) {
+                $missing[$path] = $node;
             } else {
-                $lost++;
+                unset($back[array_pop($places[$name])]);
             }
         }
-        $types = [];
-        foreach ($changed === [] ? [] : $left as $node => $count) {
-            $type = $this->typeOf((string)$node);
-            $types[$type] = ($types[$type] ?? 0) + $count;
+
+        return [$back, $missing];
+    }
+
+    private function hasReportedName(string $path): bool
+    {
+        foreach (['key', ...WrittenLeaves::NAMING_FIELDS] as $field) {
+            if (isset($this->changed[$path . '/' . $field])) {
+                return true;
+            }
         }
-        foreach (array_count_values($changed) as $type => $count) {
-            $lost += max(0, $count - ($types[$type] ?? 0));
+
+        return false;
+    }
+
+    /**
+     * @param array<string, string> $held What tells the definitions of the tree apart, by path.
+     * @param array<string, string> $back The same for its source.
+     *
+     * @return array<string> The paths of the lost definitions without a report on them or below.
+     */
+    public function definitions(array $held, array $back): array
+    {
+        $left = array_count_values($back);
+        $lost = [];
+        foreach (array_diff_key($held, $this->changed) as $path => $definition) {
+            $left[$definition] = ($left[$definition] ?? 0) - 1;
+            if ($left[$definition] < 0) {
+                $lost[] = $path;
+            }
         }
 
         return $lost;
     }
 
+    /**
+     * What tells `$node` apart without its content.
+     */
+    private function nameOf(string $node): string
+    {
+        return substr($node, 0, (int)strpos($node, WrittenLeaf::CONTENT));
+    }
+
     private function typeOf(string $node): string
     {
-        return substr($node, 0, (int)strpos($node, ' '));
+        return explode(' ', $this->nameOf($node), 2)[0];
     }
 }

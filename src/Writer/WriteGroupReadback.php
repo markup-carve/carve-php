@@ -480,23 +480,7 @@ trait WriteGroupReadback
      */
     private function remappedEntry(LayoutNode $entry, Closure $map): ?LayoutNode
     {
-        $path = $map($entry->path);
-        if ($path === null) {
-            return null;
-        }
-        $wraps = $entry->wraps;
-        if ($wraps === null) {
-            return $path === $entry->path ? $entry : $entry->withPath($path);
-        }
-        foreach ($wraps as $i => $wrap) {
-            $moved = $map($wrap->path);
-            if ($moved === null) {
-                return null;
-            }
-            $wraps[$i] = new LayoutWrap($wrap->line, $moved, $wrap->offset, $wrap->row, $wrap->col);
-        }
-
-        return $entry->withPath($path)->withWraps($wraps);
+        return (new MovedLayout($map))->entry($entry);
     }
 
     /**

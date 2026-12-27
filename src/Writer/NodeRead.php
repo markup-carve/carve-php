@@ -124,6 +124,19 @@ final class NodeRead
     }
 
     /**
+     * The node at `$path`.
+     */
+    public function at(Node $tree, string $path): ?Node
+    {
+        $at = $tree;
+        foreach (array_slice(explode('/', $path), 1) as $step) {
+            $at = is_array($at) ? $at[$step] ?? null : (is_object($at) ? $at->{$step} ?? null : null);
+        }
+
+        return $at instanceof Node ? $at : null;
+    }
+
+    /**
      * The source position of a readonly node, null where it carries none.
      */
     public function pos(Node $node): ?Position

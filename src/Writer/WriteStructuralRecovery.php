@@ -8,7 +8,6 @@ use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Layout\Layout;
-use MarkupCarve\Carve\Layout\LayoutNode;
 
 /**
  * C2-W-088: where Stage B leaves only a structural loss, the write is tried once more with the ordinary group repair,
@@ -273,10 +272,7 @@ trait WriteStructuralRecovery
      */
     private function placedLayout(?Layout $layout, Closure $path): ?Layout
     {
-        return $layout?->withNodes(array_values(array_filter(array_map(
-            fn (LayoutNode $entry): ?LayoutNode => $this->remappedEntry($entry, $path),
-            $layout->nodes,
-        ))));
+        return (new MovedLayout($path))->of($layout);
     }
 
     /**

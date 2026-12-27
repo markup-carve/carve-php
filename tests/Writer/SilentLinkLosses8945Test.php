@@ -1,0 +1,245 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutNode;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C2-W-117: a node stays beside a loss where it has a spelling, and no loss of a node is silent.
+ */
+final class SilentLinkLosses8945Test extends TestCase
+{
+    /**
+     * @var string
+     */
+    private const NESTED = '![![![![z](u)](u)](u)](u)';
+
+    /**
+     * @param array<array<string, mixed>> $blocks
+     * @param string $source
+     * @param array<string> $losses
+     */
+    #[DataProvider('trees')]
+    public function testTheNodesStayOrAreReported(array $blocks, string $source, array $losses): void
+    {
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree(self::json($blocks)));
+
+        $this->assertSame($source, $written->source);
+        $this->assertSame($losses, array_map(
+            static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+            $written->diagnostics,
+        ));
+    }
+
+    /**
+     * @return iterable<string, array{array<array<string, mixed>>, string, array<string>}>
+     */
+    public static function trees(): iterable
+    {
+        $spans = [self::code('a'), self::code('b')];
+        $second = ['structure-unspellable /children/0/children/1'];
+        $legit = self::link('legit', self::text('OK'));
+        $note = ['type' => 'footnote', 'key' => 'q', 'namespace' => 'footnote', 'children' => [self::paragraph(self::text('fn'))]];
+        $noteRef = ['type' => 'footnote_ref', 'key' => 'q', 'namespace' => 'footnote'];
+        $define = static fn (string $key, string $href): array => [
+            'type' => 'link_reference_definition',
+            'key' => $key,
+            'namespace' => 'link',
+            'href' => $href,
+        ];
+        $reference = static fn (string $key, string $href, string $text): array => [
+            ...self::link($href, self::text($text)),
+            ...['key' => $key, 'namespace' => 'link', 'refForm' => 'full'],
+        ];
+
+        yield 'link behind a text that ends in a label' => [
+            [self::paragraph(...$spans, ...[self::text('[z][a]'), $legit])],
+            "`ab`\\[z]\\[a][OK](legit)\n",
+            $second,
+        ];
+
+        yield 'link behind a deeper text' => [
+            [self::paragraph(...$spans, ...[self::text('![![![![z][a]'), $legit])],
+            "`ab`!\\[!\\[!\\[!\\[z]\\[a][OK](legit)\n",
+            $second,
+        ];
+
+        yield 'image in a link behind such a text' => [
+            [self::paragraph(...$spans, ...[self::text('[z][a]'), self::link('legit', self::image('pic', 'i'))])],
+            "`ab`\\[z]\\[a][![i](pic)](legit)\n",
+            $second,
+        ];
+
+        yield 'reference behind such a text' => [
+            [self::paragraph(...$spans, ...[self::text('[z][a]'), $reference('r', 'u', 'OK')]), $define('r', 'u')],
+            "`ab`\\[z]\\[a][OK][r]\n\n[r]: u\n",
+            $second,
+        ];
+
+        yield 'image with the target of a text' => [
+            [self::paragraph(...$spans, ...[self::text('[[z](u)'), self::image('u', '')])],
+            "`ab`\\[\\[z](u)![](u)\n",
+            $second,
+        ];
+
+        yield 'definition with the target of a text' => [
+            [self::paragraph($reference('r', 'u', 'OK'), ...$spans, ...[self::text(self::NESTED)]), $define('r', 'u')],
+            "[OK][r]`ab`!\\[!\\[!\\[!\\[z](u)](u)](u)](u)\n\n[r]: u\n",
+            ['structure-unspellable /children/0/children/2'],
+        ];
+
+        yield 'link text with a footnote label and a bracket' => [
+            [self::paragraph(...$spans, ...[self::link('legit', self::text('[^q] ]'))]), $note],
+            "`ab`[\\[^q\\] \\]](legit)\n\n[^q]: fn\n",
+            $second,
+        ];
+
+        yield 'the same behind a nested text' => [
+            [self::paragraph(self::text(self::NESTED), ...$spans, ...[self::link('legit', self::text('[^q] ]'))]), $note],
+            "!\\[!\\[!\\[!\\[z](u)](u)](u)](u)`ab`[\\[^q\\] \\]](legit)\n\n[^q]: fn\n",
+            ['structure-unspellable /children/0/children/2'],
+        ];
+
+        yield 'CC-9482' => [
+            [self::paragraph($legit, self::text(' '), ...$spans, ...[self::text(self::NESTED)])],
+            "[OK](legit) `ab`!\\[!\\[!\\[!\\[z](u)](u)](u)](u)\n",
+            ['structure-unspellable /children/0/children/3'],
+        ];
+
+        $nested = self::text('![![![z](u)](u)](u)');
+
+        yield 'CC-9483' => [
+            [self::paragraph(...$spans, ...[$nested, self::image('pic', 'i'), $nested])],
+            "`ab`!\\[!\\[!\\[z](u)](u)](u)![i](pic)!\\[!\\[!\\[z](u)](u)](u)\n",
+            $second,
+        ];
+
+        yield 'CC-9484' => [
+            [self::paragraph($noteRef, ['type' => 'autolink', 'href' => 'https://e.x'], ...$spans, ...[self::text(self::NESTED)]), $note],
+            "[^q]<https://e.x>`ab`!\\[!\\[!\\[!\\[z](u)](u)](u)](u)\n\n[^q]: fn\n",
+            ['structure-unspellable /children/0/children/3'],
+        ];
+
+        yield 'link without a spelling beside another loss' => [
+            [self::paragraph(self::link('u v', self::text('c')), ...$spans)],
+            "[c](u v)`ab`\n",
+            ['structure-unspellable /children/0/children/0', 'structure-unspellable /children/0/children/2'],
+        ];
+
+        yield 'two lost links around one that stays' => [
+            [
+                self::paragraph(
+                    self::link('u v', self::text('c')),
+                    self::text('[z][a]'),
+                    $legit,
+                    ...$spans,
+                    ...[self::link('w x', self::text('[d]'))],
+                ),
+            ],
+            "[c](u v)\\[z]\\[a][OK](legit)`ab`[\\[d\\]](w x)\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'structure-unspellable /children/0/children/4',
+                'structure-unspellable /children/0/children/5',
+            ],
+        ];
+
+        yield 'break at the end of a quoted paragraph' => [
+            [
+                [
+
+                    'type' => 'block_quote',
+                    'children' => [
+                        self::paragraph(self::text('[z][a]'), $legit, ['type' => 'soft_break']),
+                    ],
+                ],
+            ],
+            "> \\[z]\\[a][OK](legit)\n",
+            ['structure-unspellable /children/0/children/0/children/2'],
+        ];
+
+        yield 'link in a strong text' => [
+            [self::paragraph(['type' => 'strong', 'children' => [...$spans, self::text('[z][a]'), $legit]])],
+            "*`ab`\\[z]\\[a][OK](legit)*\n",
+            ['structure-unspellable /children/0/children/0/children/1'],
+        ];
+    }
+
+    public function testALayoutFollowsTheNodesThatMove(): void
+    {
+        $tree = Carve::decodeTree(self::json([
+            self::paragraph(
+                self::link('u v', self::image('pic', 'i'), self::text('c')),
+                self::text('[z][a]'),
+                self::link('legit', self::text('OK')),
+                self::link('u', self::text('t')) + ['key' => 'foo bar', 'namespace' => 'link', 'refForm' => 'full'],
+            ),
+            ['type' => 'link_reference_definition', 'key' => 'foo bar', 'namespace' => 'link', 'href' => 'u'],
+        ]));
+        $layout = new Layout([new LayoutNode('/children/0/children/3', rawRef: '[t][foo  bar]')]);
+        $written = Carve::writeWithDiagnostics($tree, null, $layout);
+
+        $this->assertSame("\\[![i](pic)c](u v)\\[z]\\[a][OK](legit)[t][foo  bar]\n\n[foo bar]: u\n", $written->source);
+        $this->assertSame(['/children/0/children/0'], array_column($written->diagnostics, 'path'));
+    }
+
+    /**
+     * @param array<array<string, mixed>> $blocks
+     */
+    private static function json(array $blocks): string
+    {
+        return (string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $blocks]);
+    }
+
+    /**
+     * @param array<string, mixed> ...$children
+     *
+     * @return array<string, mixed>
+     */
+    private static function paragraph(array ...$children): array
+    {
+        return ['type' => 'paragraph', 'children' => $children];
+    }
+
+    /**
+     * @param string $href
+     * @param array<string, mixed> ...$children
+     *
+     * @return array<string, mixed>
+     */
+    private static function link(string $href, array ...$children): array
+    {
+        return ['type' => 'link', 'href' => $href, 'children' => $children];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function image(string $src, string $alt): array
+    {
+        return ['type' => 'image', 'src' => $src, 'alt' => $alt];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function code(string $value): array
+    {
+        return ['type' => 'code', 'value' => $value];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function text(string $value): array
+    {
+        return ['type' => 'text', 'value' => $value];
+    }
+}

@@ -28,18 +28,27 @@ final readonly class LiveText
      */
     public function escaped(Document $tree, WriteResult $written): WriteResult
     {
-        if ($written->diagnostics === []) {
-            return $written;
-        }
-        $source = $this->safest(new LiveTree($tree, $written->diagnostics), $written->source);
+        return $this->read($tree, $written)->result;
+    }
 
-        return (new StandingNodes(new NodeRead()))->without($tree, new WriteResult($source, $written->diagnostics));
+    /**
+     * `escaped()` with what the source reads as.
+     */
+    public function read(Document $tree, WriteResult $written): ReadWrite
+    {
+        if ($written->diagnostics === []) {
+            return new ReadWrite($written);
+        }
+        $reading = $this->safest(new LiveTree($tree, $written->diagnostics), $written->source);
+        $escaped = new ReadWrite(new WriteResult($reading->source, $written->diagnostics), $reading->read);
+
+        return $escaped->reporting((new StandingNodes(new NodeRead()))->without($tree, $escaped->result));
     }
 
     /**
      * An escaped construct can uncover another one, so a round that gains nothing is followed by one more.
      */
-    private function safest(LiveTree $tree, string $source): string
+    private function safest(LiveTree $tree, string $source): LiveReading
     {
         $reading = $tree->read($source);
         $best = $reading;
@@ -62,7 +71,7 @@ final readonly class LiveText
             $best = $reading->isSaferThan($best) ? $reading : $best;
         }
 
-        return $best->source;
+        return $best;
     }
 
     /**
