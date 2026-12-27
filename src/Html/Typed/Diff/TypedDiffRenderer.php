@@ -26,6 +26,7 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Strike;
@@ -183,6 +184,8 @@ final class TypedDiffRenderer
         $doc = $deleted || $oldLive ? $this->old : $this->next;
         $view = $deleted || $oldLive ? $this->oldView : $this->nextView;
         $definitions = ($deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions)->for($node);
+        // The view holds no snippet use, so a definition beside the node would only write its template again.
+        $definitions = array_filter($definitions, static fn (BlockContent $one): bool => !$one instanceof SnippetDefinition);
         $html = $this->markup->withoutNotes(
             $this->documentHtml($this->renderer($deleted, $inner), $doc->withChildren([$node, ...$definitions]), $view),
         );

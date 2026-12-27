@@ -17,16 +17,17 @@ namespace MarkupCarve\Carve\Html;
 final class DiffDefinitions
 {
     /**
-     * Top-level definition types.
+     * Top-level definition types, and whether a fragment takes them. The view holds no snippet use, so a snippet
+     * definition beside a node would only write its template again.
      *
-     * @var array<string, true>
+     * @var array<string, bool>
      */
     private const TYPES = [
         'link_reference_definition' => true,
         'footnote' => true,
         'abbreviation_def' => true,
         'citation_definition' => true,
-        'snippet_definition' => true,
+        'snippet_definition' => false,
     ];
 
     /**
@@ -125,7 +126,7 @@ final class DiffDefinitions
         $out = [];
         foreach ($picked as $at => $_) {
             // The fragment of a definition holds it already.
-            if ($this->definitions[$at] !== $node) {
+            if ($this->definitions[$at] !== $node && self::TYPES[$this->definitions[$at]['type']]) {
                 $out[] = $this->definitions[$at];
             }
         }
