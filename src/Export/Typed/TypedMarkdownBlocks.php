@@ -314,7 +314,7 @@ trait TypedMarkdownBlocks
         // A tight list writes a paragraph bare only as the first block of its item (C2-H-034). Where no item starts
         // with one, every paragraph has `<p>`, which Markdown gives only a loose list.
         $tight = $node->spacing === ListSpacing::Tight && !$this->paragraphsAllWrapped($node);
-        $counter = $ordered ? $marker->start ?? 1 : 1;
+        $start = $ordered ? $marker->start ?? 1 : 1;
         $out = '';
         foreach ($node->children as $at => $item) {
             if (!$item instanceof ListItem) {
@@ -323,7 +323,9 @@ trait TypedMarkdownBlocks
             if (!$tight && $at > 0) {
                 $out .= "\n";
             }
-            $prefix = $ordered ? ($counter++) . $mark . ' ' : $mark . ' ';
+            // CommonMark reads at most nine digits in a marker, and takes the number of the first item alone.
+            $number = $start + $at > 999_999_999 ? 1 : $start + $at;
+            $prefix = $ordered ? $number . $mark . ' ' : $mark . ' ';
             $pad = strlen($prefix);
             if ($item->task !== null) {
                 $prefix .= $item->task->mark === TaskMark::X ? '[x] ' : '[ ] ';

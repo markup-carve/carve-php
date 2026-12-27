@@ -190,8 +190,8 @@ final class MarkdownSyntax
         $value = self::clean($url);
         $pipes = str_contains($value, '|');
         $out = (string)preg_replace_callback('/[ ()<>\\\\|\n]/', static fn (array $m): string => match ($m[0][0]) {
-            // A backslash before punctuation would escape it, so it is escaped itself there.
-            '\\' => $pipes ? '%5C' : (isset($value[$m[0][1] + 1]) && Compare::isAsciiPunctuation($value[$m[0][1] + 1]) ? '\\\\' : '\\'),
+            // A backslash before punctuation, or before the parenthesis that closes the destination, is escaped itself.
+            '\\' => $pipes ? '%5C' : (Compare::isAsciiPunctuation($value[$m[0][1] + 1] ?? ')') ? '\\\\' : '\\'),
             '|' => '%7C',
             ' ' => '%20',
             "\n" => '%0A',

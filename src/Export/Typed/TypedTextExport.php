@@ -160,7 +160,7 @@ final class TypedTextExport
         $ansi = $this->inline->ansi;
         $text = $ansi ? AnsiText::trim($body) : AnsiText::trimEnd((string)preg_replace('/^\n+/', '', $body));
 
-        return ExportText::stripBidi(str_replace(AnsiText::NBSP_HOLD, ' ', $text . "\n"));
+        return ExportText::stripBidi(str_replace([AnsiText::BLANK_HOLD, AnsiText::NBSP_HOLD], ['', ' '], $text . "\n"));
     }
 
     /**
@@ -370,15 +370,39 @@ final class TypedTextExport
     private function extensionBlock(BlockContent $node): string
     {
         return match (true) {
-            $node instanceof BlockExtension => $this->exporters->output(
-                $node,
-                fn (): string => $this->titleLine((new TypedListTableTitle())->caption($node), (new TypedListTableTitle())->label($node))
-                    . $this->blocks($node->fallback !== [] ? $node->fallback : $node->children),
-            ),
+            $node instanceof BlockExtension => $this->blockExtension($node),
             $node instanceof LeafExtension => $node->children === [] ? '' : $this->inline->inlines($node->children) . "\n\n",
             $node instanceof AbbreviationDef => $this->abbreviationDefinition($node),
             default => $this->tables->block($node),
         };
+    }
+
+    /**
+     * An exporter reads its fallback with real empty code lines. Where its output holds that text, the lines are marked
+     * again, so that the join of blank lines keeps them.
+     */
+    private function blockExtension(BlockExtension $node): string
+    {
+        $title = new TypedListTableTitle();
+        $write = fn (): string => $this->titleLine($title->caption($node), $title->label($node))
+            . $this->blocks($node->fallback !== [] ? $node->fallback : $node->children);
+        if (!$this->exporters->has($node)) {
+            return $write();
+        }
+        $marked = [];
+        $output = $this->exporters->output($node, static function () use ($write, &$marked): string {
+            $held = $write();
+            if (!str_contains($held, AnsiText::BLANK_HOLD)) {
+                return $held;
+            }
+            $text = str_replace(AnsiText::BLANK_HOLD, '', $held);
+            $marked[$text] = $held;
+            $marked[AnsiText::trim($text)] = trim($held, " \t\n\r" . AnsiText::BLANK_HOLD);
+
+            return $text;
+        });
+
+        return strtr($output, $marked);
     }
 
     /**
@@ -414,7 +438,7 @@ final class TypedTextExport
 
     public function captionLine(Caption $caption): string
     {
-        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', AnsiText::trim($this->blocks($caption->children)));
+        return $this->inline->oneLine($this->blocks($caption->children));
     }
 
     public function captionBlock(Caption $caption): string
@@ -481,7 +505,10 @@ final class TypedTextExport
             $out .= $this->inline->style($this->inline->clean($node->groupLabel), AnsiText::BOLD) . "\n\n";
         }
         if (!$this->inline->ansi) {
-            return $out . $content . "\n";
+            // The first pass takes every second empty line of a run, the second pass the ones between.
+            $held = str_replace(["\n\n", "\n\n"], "\n" . AnsiText::BLANK_HOLD . "\n", $content);
+
+            return $out . (str_starts_with($held, "\n") ? AnsiText::BLANK_HOLD : '') . $held . "\n";
         }
         if ($node->syntax !== null && $node->syntax !== '') {
             $out .= $this->inline->style('┌── ' . $this->inline->clean($node->syntax) . ' ', AnsiText::DIM) . "\n";

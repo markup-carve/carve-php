@@ -155,6 +155,14 @@ final class TypedTextInlines implements TypedXrefText
     }
 
     /**
+     * Blocks on one line: their breaks fold into spaces.
+     */
+    public function oneLine(string $text): string
+    {
+        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', AnsiText::trim(str_replace(AnsiText::BLANK_HOLD, '', $text)));
+    }
+
+    /**
      * Text of a degraded construct as the profile's HTML holds it: Profile::textOf() escaped, which drops what
      * HTML cannot hold, and Text::decodeHtml() reads it back.
      */
