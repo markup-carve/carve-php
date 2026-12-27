@@ -220,7 +220,7 @@ trait BlocksRules2
     {
         $read = $this->w->read;
         $type = $read->kind($node);
-        if (in_array($type, Position::COMMENT_BELOW_KINDS, true) || $this->hasCaption($node)) {
+        if (in_array($type, Position::COMMENT_BELOW_KINDS, true) || $this->hasCaption($node) || (new RawFence())->isText($node)) {
             return true;
         }
         if (!$this->isOpenContainer($node)) {
@@ -314,6 +314,9 @@ trait BlocksRules2
             $at = $last;
         }
         $type = $read->kind($at);
+        if ((new RawFence())->isText($at)) {
+            return null;
+        }
 
         return $type === NodeType::CodeBlock || $type === NodeType::RawBlock || ($type === NodeType::Comment
             && $read->form($at) === 'block') ? $at : null;

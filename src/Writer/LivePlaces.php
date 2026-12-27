@@ -79,6 +79,7 @@ final class LivePlaces
     {
         $starts = array_map(static fn (LiveConstruct $construct): int => $construct->range[0] ?? 0, $constructs);
         sort($starts);
+        $labels = $this->labelsOutside($starts);
         $places = [];
         $end = 0;
         foreach ($starts as $at) {
@@ -96,7 +97,21 @@ final class LivePlaces
             }
         }
 
-        return $this->withBackslashes($places);
+        return $this->withBackslashes(array_diff_key($places, $labels));
+    }
+
+    /**
+     * Where the definitions of the tree start, those of `$starts` left out. A footnote can hold a construct that is escaped.
+     *
+     * @param array<int> $starts
+     *
+     * @return array<int, int>
+     */
+    private function labelsOutside(array $starts): array
+    {
+        preg_match_all('/^\[[^\]\n]*\]:/m', $this->source, $labels, PREG_OFFSET_CAPTURE);
+
+        return array_diff_key(array_flip(array_column($labels[0], 1)), array_flip($starts));
     }
 
     /**

@@ -614,7 +614,10 @@ trait BlocksRules1
 
             return $this->containerEnd($type, $children, $path);
         }
-        if ($type === NodeType::Paragraph || ($type === NodeType::Comment && $read->form($node) === 'line')) {
+        if (
+            $type === NodeType::Paragraph || (new RawFence())->isText($node)
+            || ($type === NodeType::Comment && $read->form($node) === 'line')
+        ) {
             return 'lazy';
         }
 
