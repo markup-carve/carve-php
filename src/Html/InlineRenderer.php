@@ -1108,7 +1108,16 @@ final class InlineRenderer
             $structural[] = ['data-carve-snippet-mark', (string)$use];
         }
         $attrs = $node->attrs();
-        $attributes = $this->aw->build($structural, '', $attrs instanceof Attrs ? $attrs : null, element: 'a');
+        $lang = $node->f['lang'] ?? null;
+        $lang = is_string($lang) ? $lang : null;
+        $attributes = $this->aw->build(
+            $structural,
+            '',
+            $attrs instanceof Attrs ? $attrs : null,
+            $lang,
+            dir: AttrWriter::dirOf($node),
+            element: 'a',
+        );
         $mark = '<a' . $attributes . '><sup>' . $number . '</sup></a>';
         if ($this->linkDepth > 0) {
             $this->moved .= $mark;
