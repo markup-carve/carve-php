@@ -79,7 +79,7 @@ final readonly class TransformedView
             );
         }
 
-        return (new StrictLosses($opts))->record($html, $entries);
+        return (new StrictLosses($opts))->record($html, $entries, rawHtmlEscaped: $log->escapedRaw);
     }
 
     /**

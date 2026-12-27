@@ -18,8 +18,13 @@ final readonly class TypedRendered
      * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses
      * @param \MarkupCarve\Carve\Ast\Node\Document|null $authored The tree a loss on a copy names a node of, for an
      *   expanded view.
+     * @param bool $escapedRaw C2-H-052: raw HTML was escaped.
      */
-    public function __construct(public string $html, public array $losses, public ?Document $authored = null)
-    {
+    public function __construct(
+        public string $html,
+        public array $losses,
+        public ?Document $authored = null,
+        public bool $escapedRaw = false,
+    ) {
     }
 }

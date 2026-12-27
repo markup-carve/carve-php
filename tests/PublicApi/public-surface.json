@@ -10042,12 +10042,13 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $html, array $diagnostics, int $suppressedDiagnostics = 0)",
+            "__construct(string $html, array $diagnostics, int $suppressedDiagnostics = 0, bool $rawHtmlEscaped = false)",
             "codes(): array",
             "jsonSerialize(): array"
         ],
         "properties": [
             "readonly array $diagnostics",
+            "readonly bool $rawHtmlEscaped",
             "readonly int $suppressedDiagnostics",
             "readonly string $html"
         ]

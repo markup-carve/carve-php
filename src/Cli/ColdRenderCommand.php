@@ -20,6 +20,13 @@ use MarkupCarve\Carve\RenderResult;
  */
 final class ColdRenderCommand
 {
+    /**
+     * C2-H-052
+     *
+     * @var string
+     */
+    public const RAW_HTML_NOTE = "carve: raw HTML escaped; pass --raw-html to allow it\n";
+
     private bool $unsafeInclude = false;
 
     /**
@@ -31,8 +38,9 @@ final class ColdRenderCommand
      * @param string $path
      * @param string $source
      * @param resource $out
+     * @param resource $err
      */
-    public function tryFile(string $path, string $source, $out): ?int
+    public function tryFile(string $path, string $source, $out, $err): ?int
     {
         $route = new SourceRoute();
         if (str_contains($source, '+') && !$route->internal($source)) {
@@ -51,18 +59,19 @@ final class ColdRenderCommand
                 return null;
             }
 
-            return $this->output($result, $out);
+            return $this->output($result, $out, $err);
         }
 
-        return $this->included($path, $source, $out);
+        return $this->included($path, $source, $out, $err);
     }
 
     /**
      * @param string $path
      * @param string $source
      * @param resource $out
+     * @param resource $err
      */
-    private function included(string $path, string $source, $out): ?int
+    private function included(string $path, string $source, $out, $err): ?int
     {
         $root = realpath(dirname($path));
         $entry = realpath($path);
@@ -79,19 +88,23 @@ final class ColdRenderCommand
             return null;
         }
 
-        return $this->unsafeInclude ? null : $this->output($result, $out);
+        return $this->unsafeInclude ? null : $this->output($result, $out, $err);
     }
 
     /**
      * @param \MarkupCarve\Carve\RenderResult $result
      * @param resource $out
+     * @param resource $err
      */
-    private function output(RenderResult $result, $out): ?int
+    private function output(RenderResult $result, $out, $err): ?int
     {
         if ($result->diagnostics !== [] || $result->suppressedDiagnostics !== 0) {
             return null;
         }
         fwrite($out, $result->html . "\n");
+        if ($result->rawHtmlEscaped) {
+            fwrite($err, self::RAW_HTML_NOTE);
+        }
 
         return 0;
     }

@@ -21,11 +21,13 @@ final readonly class RenderResult implements JsonSerializable
      * @param string $html
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      * @param int $suppressedDiagnostics The entries a cap held back (C2-T-024, C2-H-205).
+     * @param bool $rawHtmlEscaped Whether `html` holds raw HTML in its escaped form (C2-H-052).
      */
     public function __construct(
         public string $html,
         public array $diagnostics,
         public int $suppressedDiagnostics = 0,
+        public bool $rawHtmlEscaped = false,
     ) {
     }
 

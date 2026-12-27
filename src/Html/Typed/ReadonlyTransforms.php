@@ -345,7 +345,8 @@ final class ReadonlyTransforms
         // The expansion's losses come before the render's own (C2-N-093), then those of the snippet nodes a transform
         // inserted (C2-N-095).
         $first = [...$expansion, ...$this->unexpanded->losses ?? []];
-        $out = $first === [] ? $out : new TypedRendered($out->html, array_values([...$first, ...$out->losses]), $out->authored);
+        $out = $first === []
+            ? $out : new TypedRendered($out->html, array_values([...$first, ...$out->losses]), $out->authored, $out->escapedRaw);
 
         return $this->result($final, $out, $entries, $suppressed, $source, $view);
     }
@@ -412,7 +413,7 @@ final class ReadonlyTransforms
         }
         array_push($entries, ...$located);
 
-        return (new StrictLosses($this->opts))->record($out->html, $entries, $suppressed);
+        return (new StrictLosses($this->opts))->record($out->html, $entries, $suppressed, $out->escapedRaw);
     }
 
     /**

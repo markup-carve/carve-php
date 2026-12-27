@@ -218,7 +218,7 @@ final class ReadonlyHtml
             return $authored instanceof TypedNode ? $loss->locatedAt($authored) : $loss;
         }, $out->losses);
 
-        return [$view, new TypedRendered($out->html, $losses, $doc)];
+        return [$view, new TypedRendered($out->html, $losses, $doc, $out->escapedRaw)];
     }
 
     /**
@@ -308,13 +308,15 @@ final class ReadonlyHtml
         if (!$diagnostics) {
             // The parse kept no positions here, so the refusal lists failed transforms only.
             return ($opts->strictLosses && $counted !== []) || $strict->refuses($entries)
-                ? throw $strict->error($entries) : new RenderResult($out->html, []);
+                ? throw $strict->error($entries) : new RenderResult($out->html, [], rawHtmlEscaped: $out->escapedRaw);
         }
         if ($counted !== []) {
             array_push($entries, ...$losses->diagnostics($doc, $counted, $source, $out->authored));
         }
 
-        return $entries === [] ? new RenderResult($out->html, [], $suppressed) : $strict->record($out->html, $entries, $suppressed);
+        return $entries === []
+            ? new RenderResult($out->html, [], $suppressed, $out->escapedRaw)
+            : $strict->record($out->html, $entries, $suppressed, $out->escapedRaw);
     }
 
     /**

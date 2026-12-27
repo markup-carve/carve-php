@@ -85,7 +85,7 @@ trait CommandOutput
     /**
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      *
-     * @phpstan-return array{int, array<string, mixed>|null}
+     * @phpstan-return array{int, array<string, mixed>|null, bool}
      *
      * @param array<string, mixed> $parsed
      * @param string $file
@@ -151,7 +151,7 @@ trait CommandOutput
         $record['suppressed'] = $result->suppressedDiagnostics;
 
         return [
-            $strictLoss || ($strict && $result->diagnostics !== []) ? 1 : 0, $record,
+            $strictLoss || ($strict && $result->diagnostics !== []) ? 1 : 0, $record, $result->rawHtmlEscaped,
         ];
     }
 

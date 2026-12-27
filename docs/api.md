@@ -2449,7 +2449,7 @@ Fields: `Document $tree`, `array $diagnostics`, `int $suppressedDiagnostics`.
 
 Class. The HTML of a render and the entries of its parse and render-loss channels.
 
-Fields: `string $html`, `array $diagnostics`, `int $suppressedDiagnostics`.
+Fields: `string $html`, `array $diagnostics`, `int $suppressedDiagnostics`, `bool $rawHtmlEscaped`.
 
 - `jsonSerialize(): array`: The JSON shape of the result (C2-T-005).
 - `codes(): array`

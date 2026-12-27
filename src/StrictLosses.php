@@ -35,8 +35,9 @@ final readonly class StrictLosses
      * @param string $html
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param int $suppressed The entries the parse held back.
+     * @param bool $rawHtmlEscaped
      */
-    public function record(string $html, array $entries, int $suppressed = 0): RenderResult
+    public function record(string $html, array $entries, int $suppressed = 0, bool $rawHtmlEscaped = false): RenderResult
     {
         [$kept, $capped] = Cap::apply($entries, $this->opts, true);
 
@@ -44,7 +45,9 @@ final readonly class StrictLosses
             $kept = $this->asErrors($kept);
         }
 
-        return new RenderResult($this->refuses($entries) ? '' : $html, $kept, $suppressed + $capped);
+        $refused = $this->refuses($entries);
+
+        return new RenderResult($refused ? '' : $html, $kept, $suppressed + $capped, !$refused && $rawHtmlEscaped);
     }
 
     /**

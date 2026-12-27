@@ -239,7 +239,8 @@ trait CommandOperations
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      *
-     * @return array{0: int, 1: array<string, mixed>|null, 2: array<string, mixed>|null}
+     * @return array{0: int, 1: array<string, mixed>|null, 2: array<string, mixed>|null, 3: bool} The last one tells
+     *   whether the output holds escaped raw HTML.
      */
     private static function one(array $parsed, string $file, $in, $out, $err): array
     {
@@ -255,16 +256,18 @@ trait CommandOperations
         $json = (bool)($parsed['values']['json'] ?? false);
         $handler = self::ONE_HANDLERS[$parsed['command']] ?? 'oneRender';
 
-        [$status, $record] = self::{$handler}($parsed, $file, $display, $source, $options, $json, $out, $err);
+        $handled = self::{$handler}($parsed, $file, $display, $source, $options, $json, $out, $err);
+        [$status, $record] = $handled;
+        $rawHtmlEscaped = $handled[2] ?? false;
 
         if (!isset($parsed['values']['report-includes'])) {
-            return [$status, $record, null];
+            return [$status, $record, null, $rawHtmlEscaped];
         }
         $tree = ($parsed['values']['from-ast'] ?? false)
             ? self::typedTree($source, $options)
             : self::exportInput($source, array_intersect_key($options, self::TREE_OPTIONS))[0];
 
-        return [$status, $record, (new TypedDependencies())->report($tree, $display)];
+        return [$status, $record, (new TypedDependencies())->report($tree, $display), $rawHtmlEscaped];
     }
 
     /**
@@ -486,7 +489,7 @@ trait CommandOperations
     /**
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      *
-     * @phpstan-return array{int, array<string, mixed>|null}
+     * @phpstan-return array{0: int, 1: array<string, mixed>|null, 2?: bool}
      *
      * @param array<string, mixed> $parsed
      * @param string $file
