@@ -48,13 +48,14 @@ final class FenceAttributes
     private static function named(BlockExtension $node, string $cssClass, string $label, bool $title): BlockExtension
     {
         $attrs = $node->attrs;
-        $authoredName = AuthorAttrs::value($attrs, 'aria-label') !== null || AuthorAttrs::value($attrs, 'aria-labelledby') !== null;
+        $name = AuthorAttrs::value($attrs, 'aria-label');
+        $nameIds = AuthorAttrs::value($attrs, 'aria-labelledby');
         $pairs = $title ? [['title', '']] : [];
         $pairs = [...$pairs, ...$attrs->keyValues ?? []];
-        if (AuthorAttrs::value($attrs, 'role') === null && ($authoredName || $label !== '')) {
+        if (AuthorAttrs::value($attrs, 'role') === null && ($label !== '' || trim($name . $nameIds) !== '')) {
             $pairs[] = ['role', 'img'];
         }
-        if ($label !== '' && !$authoredName) {
+        if ($label !== '' && $name === null && $nameIds === null) {
             $pairs[] = ['aria-label', $label];
         }
 
