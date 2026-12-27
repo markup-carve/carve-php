@@ -37,8 +37,7 @@ final readonly class TypedIncludeMessages
 
     private function shownPath(string $path): string
     {
-        return str_starts_with($path, '/') ? '[absolute path]'
-            : (preg_match('~^[A-Za-z][A-Za-z0-9+.-]*:~', $path) === 1 ? '[URI]' : $path);
+        return (new ShownIncludePath())->of($path);
     }
 
     /**

@@ -454,8 +454,7 @@ final class Expander
     {
         $path = is_string($node->f['path'] ?? null) ? $node->f['path'] : '';
 
-        return str_starts_with($path, '/') ? '[absolute path]'
-            : (preg_match('~^[A-Za-z][A-Za-z0-9+.-]*:~', $path) === 1 ? '[URI]' : $path);
+        return (new ShownIncludePath())->of($path);
     }
 
     /**
