@@ -338,7 +338,8 @@ HELP;
     private static function runFiles(array $parsed, array $files, $in, $out, $err): array
     {
         $path = $parsed['values']['output'] ?? null;
-        $target = is_string($path) ? new OutputFile($path) : null;
+        $target = is_string($path) ? new OutputFile($path, $files) : null;
+        $unread = $files;
         $status = 0;
         $records = [];
         $includeRecords = [];
@@ -352,6 +353,7 @@ HELP;
                 if ($includeRecord !== null) {
                     $includeRecords[] = $includeRecord;
                 }
+                array_shift($unread);
             }
         } catch (InputError $e) {
             // C2-T-062, as carve-js: a run stopped by a failing file still summarizes the files before it.
@@ -360,6 +362,8 @@ HELP;
             }
 
             throw $e;
+        } finally {
+            $target?->finish($unread);
         }
 
         return [$status, $records, $includeRecords];

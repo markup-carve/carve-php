@@ -106,6 +106,37 @@ final class BatchPortTest extends TestCase
         }
     }
 
+    /**
+     * C2-T-053: the output may be an input, which is read first. A stopped run leaves one that it did not convert.
+     */
+    public function testOutputThatIsAnInputIsReadBeforeItIsWritten(): void
+    {
+        $dir = sys_get_temp_dir() . '/carve-output-' . bin2hex(random_bytes(5));
+        mkdir($dir);
+        [$a, $z, $link, $other] = [$dir . '/a.crv', $dir . '/z.crv', $dir . '/link.crv', $dir . '/out.crv'];
+        file_put_contents($a, "a\n");
+        symlink($z, $link);
+        $missing = $dir . '/missing.crv';
+        $runs = [
+            [$z, [$a, $z], 0, "a\nz\n"],
+            [$z, [$a, $missing, $z], 2, "z\n"],
+            [$link, [$a, $missing, $dir . '/./z.crv'], 2, "z\n"],
+            [$z, [$a, $z, $missing], 2, "a\nz\n"],
+            [$other, [$a, $missing, $z], 2, "a\n"],
+        ];
+        try {
+            foreach ($runs as [$output, $inputs, $status, $text]) {
+                file_put_contents($z, "z\n");
+                file_put_contents($other, "keep\n");
+                $this->assertSame($status, self::callCommand(['fmt', '-o', $output, ...$inputs])[0]);
+                $this->assertSame($text, file_get_contents($output));
+            }
+        } finally {
+            array_map(unlink(...), [$a, $link, $z, $other]);
+            rmdir($dir);
+        }
+    }
+
     public function testFixWriteReportsRemainingFindingsOnStdout(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'carve-fix-');
