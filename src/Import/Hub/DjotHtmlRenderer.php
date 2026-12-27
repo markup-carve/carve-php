@@ -217,7 +217,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
     {
         $tag = 'h' . $node->getLevel();
         $body = $this->renderChildren($node);
-        if ($body === '' && $node->getParent() instanceof Document) {
+        if (str_replace('<span></span>', '', $body) === '' && $node->getParent() instanceof Document) {
             // As in djot.js output, the empty heading opens a section, so the tree keeps it and the writer reports it.
             return '<section><' . $tag . $this->renderAttributesExcluding($node, []) . '></' . $tag . "></section>\n";
         }

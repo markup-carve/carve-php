@@ -580,7 +580,7 @@ final class ListReader
             if ($child->isElement('dt')) {
                 $term = ['type' => 'definition_term', 'children' => $this->blocks->inline->children($child)];
                 $term += Attrs::of($child, $this->context);
-                if ($term['children'] === [] && $this->context->commentEmptyTerms) {
+                if ($term['children'] === [] && $this->context->throughHub) {
                     $term['children'][] = self::EMPTY_COMMENT;
                 }
                 array_push($out, ...$this->blocks->withContent($term, $child));
