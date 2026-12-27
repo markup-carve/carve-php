@@ -37,7 +37,7 @@ final class SnippetCopyLossLocation7214Test extends TestCase
         self::assertNotNull($readonly);
         self::assertSame($engine->html, $readonly->html);
         self::assertSame(self::losses($engine->diagnostics), self::losses($readonly->diagnostics));
-        self::assertSame(['/children/0/children/1', 8, 12], self::losses($readonly->diagnostics)[0]);
+        self::assertSame(['/children/0/children/1', 8, 12], self::losses($readonly->diagnostics)[1]);
     }
 
     public function testEditedReferenceItselfKeepsTheEngineLocation(): void
@@ -88,7 +88,7 @@ final class SnippetCopyLossLocation7214Test extends TestCase
         self::assertNotNull($readonly);
         self::assertSame($engine->html, $readonly->html);
         self::assertSame(self::losses($engine->diagnostics), self::losses($readonly->diagnostics));
-        self::assertNull(self::losses($readonly->diagnostics)[1][0]);
+        self::assertNull(self::losses($readonly->diagnostics)[2][0]);
     }
 
     public function testReorderedCopyDoesNotHideOrdinaryReferenceLocation(): void

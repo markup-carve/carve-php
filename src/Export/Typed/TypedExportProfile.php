@@ -323,7 +323,7 @@ final class TypedExportProfile
     private function reportsSilent(object $node): bool
     {
         return $node instanceof Comment || $node instanceof LinkReferenceDefinition || $node instanceof Footnote
-            || $node instanceof CitationDefinition || $node instanceof Frontmatter;
+            || $node instanceof CitationDefinition || $node instanceof SnippetDefinition || $node instanceof Frontmatter;
     }
 
     /**

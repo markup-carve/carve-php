@@ -164,7 +164,7 @@ final class TypedProfileRenderTest extends TestCase
         $expected = EngineOracleFixture::load('TypedProfileRenderTest/diagnostics')['snippet-span'];
         $result = Carve::renderWithDiagnostics($source, $options);
         self::assertSame('<p>a X</p>', $result->html);
-        self::assertSame('/children/1/children/1', $result->diagnostics[0]->path ?? null);
+        self::assertSame('/children/1/children/1', $result->diagnostics[1]->path ?? null);
         self::assertSame($expected['html'], $result->html);
         self::assertEquals($expected['diagnostics'], self::plain($result->diagnostics));
     }

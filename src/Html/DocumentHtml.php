@@ -194,6 +194,7 @@ trait DocumentHtml
                 $assembly->abbreviations = [];
             }
             $assembly->snippets[] = $child;
+            $this->reportSilent($child);
 
             return true;
         }

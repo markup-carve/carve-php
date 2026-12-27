@@ -132,8 +132,8 @@ final class ReadonlyRenderReachTest extends TestCase
             json_decode(json_encode($result, JSON_THROW_ON_ERROR), true),
         );
         $this->assertSame(
-            ['/children/0/children/1', '/children/1/children/2', '/children/0/children/1'],
-            array_map(static fn ($entry): string => $entry->path, array_slice($result->diagnostics, 0, 3)),
+            ['/children/0', '/children/0/children/1', '/children/1/children/2', '/children/0/children/1'],
+            array_map(static fn ($entry): string => $entry->path, array_slice($result->diagnostics, 0, 4)),
         );
     }
 

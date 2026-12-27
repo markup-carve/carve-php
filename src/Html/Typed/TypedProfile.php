@@ -213,6 +213,8 @@ final class TypedProfile
                 return false;
             }
             if ($node instanceof SnippetDefinition || $node instanceof SnippetUse) {
+                $this->judgeDefinition($node, $level, $strict, $inDegraded);
+
                 continue;
             }
             if (!$inDegraded) {
@@ -329,6 +331,16 @@ final class TypedProfile
     }
 
     /**
+     * Marks a snippet definition outside the profile for its report; a degraded block reports for what it holds.
+     */
+    private function judgeDefinition(SnippetDefinition|SnippetUse $node, int $level, bool $strict, bool $inDegraded): void
+    {
+        if ($node instanceof SnippetDefinition && !$inDegraded && $this->verdict($node, $level, $strict) === false) {
+            $this->degraded[spl_object_id($node)] = $this->variant($node, $level);
+        }
+    }
+
+    /**
      * True for a node the profile admits, false for a block it degrades, null for what takes the engine path.
      */
     private function verdict(object $node, int $level, bool $strict): ?bool
@@ -349,10 +361,10 @@ final class TypedProfile
         if ($strict && $this->silentlyReported($node)) {
             return $tooDeep ? null : false;
         }
-        // C2-H-178: a definition writes nothing and is not reported; the other silent kinds are reported.
+        // C2-H-178: an abbreviation definition writes nothing and is not reported; the other silent kinds are reported.
         if (
             $node instanceof AbbreviationDef || $node instanceof LinkReferenceDefinition || $node instanceof Comment
-            || $node instanceof Frontmatter
+            || $node instanceof Frontmatter || $node instanceof SnippetDefinition
         ) {
             return $tooDeep ? null : true;
         }
@@ -401,7 +413,7 @@ final class TypedProfile
     private function silentlyReported(object $node): bool
     {
         return $node instanceof Comment || $node instanceof LinkReferenceDefinition || $node instanceof Frontmatter
-            || $node instanceof CitationDefinition;
+            || $node instanceof CitationDefinition || $node instanceof SnippetDefinition;
     }
 
     /**

@@ -61,16 +61,16 @@ final class TypedExportResolveTest extends TestCase
         $result = (new TypedExports())->markdown($doc, $options);
 
         self::assertNotNull($result);
-        self::assertSame('/children/0/children/0', $result->diagnostics[0]->path);
-        self::assertSame(6, $result->diagnostics[0]->range?->startOffset);
         self::assertSame('/children/0/children/0', $result->diagnostics[1]->path);
+        self::assertSame(6, $result->diagnostics[1]->range?->startOffset);
+        self::assertSame('/children/0/children/0', $result->diagnostics[2]->path);
 
         $wrapped = Carve::parse("{\$v .c}: X\n\na {{ \$v }}\n");
         $text = (new TypedExports())->text($wrapped, new Options(profile: RenderProfile::Minimal), ExportTarget::Plain);
 
         self::assertNotNull($text);
-        self::assertSame('/children/1/children/1', $text->diagnostics[0]->path);
-        self::assertSame([14, 22], [$text->diagnostics[0]->range?->startOffset, $text->diagnostics[0]->range?->endOffset]);
+        self::assertSame('/children/1/children/1', $text->diagnostics[1]->path);
+        self::assertSame([14, 22], [$text->diagnostics[1]->range?->startOffset, $text->diagnostics[1]->range?->endOffset]);
     }
 
     /**

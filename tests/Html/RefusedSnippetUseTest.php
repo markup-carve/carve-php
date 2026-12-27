@@ -69,7 +69,11 @@ final class RefusedSnippetUseTest extends TestCase
             $result = Carve::renderWithDiagnostics($input, $options);
             $this->assertSame('<p>leaf loop {{ $v }}</p>', $result->html);
             $this->assertSame(
-                [['snippet-cycle', '/children/0/children/1'], ['profile-construct-degraded', '/children/1']],
+                [
+                    ['snippet-cycle', '/children/0/children/1'],
+                    ['profile-construct-degraded', '/children/0'],
+                    ['profile-construct-degraded', '/children/1'],
+                ],
                 array_map(static fn ($d): array => [$d->code->value, (string)$d->path], $result->diagnostics),
             );
         }

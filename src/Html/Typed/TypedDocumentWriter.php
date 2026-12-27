@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\Directive;
@@ -43,6 +44,8 @@ final class TypedDocumentWriter
         $open = [];
         foreach ($this->r->expanded($doc->children) as $child) {
             if ($snippets?->take($child, count($open), $out, $templates) === true) {
+                $this->reportSnippet($child);
+
                 continue;
             }
             if ($templates?->take($child, count($open), $out) === true) {
@@ -142,6 +145,13 @@ final class TypedDocumentWriter
         }
 
         return $own === [] ? null : new TypedMetadataTemplates($own, $this->r, $this->inline, $this->log);
+    }
+
+    private function reportSnippet(BlockContent $definition): void
+    {
+        if ($this->inline->profile?->degrades($definition) === true) {
+            $this->inline->profile->reportSilent($definition, $this->log);
+        }
     }
 
     /**
