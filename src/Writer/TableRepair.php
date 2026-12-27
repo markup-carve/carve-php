@@ -61,16 +61,31 @@ final class TableRepair
         if ($list->tables === []) {
             return $written;
         }
-        $flat = new FlatTables($this->read, $list->tables, $written->diagnostics);
         $read = $this->tables($written->source);
-        if (count($read) !== count($flat->tables)) {
+        if (count($read) !== count($list->tables)) {
             return $written;
         }
+        $frames = new TableFrames($this->read, $this->prints, array_values($list->tables), array_keys($list->tables));
+        $split = new SplitTables($this->read, $frames, $written->diagnostics);
+        $unsplit = new WriteResult($written->source, $split->unsplit(array_values($list->tables), $read));
+
+        return $split->settled($tree, $this->rowsRepaired($tree, $unsplit, $list, $frames, $read));
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param \MarkupCarve\Carve\Writer\TableList $list The tables of `$tree`.
+     * @param \MarkupCarve\Carve\Writer\TableFrames $frames
+     * @param array<int, \MarkupCarve\Carve\Writer\FormTable> $read The tables of the source.
+     */
+    private function rowsRepaired(Document $tree, WriteResult $written, TableList $list, TableFrames $frames, array $read): WriteResult
+    {
+        $flat = new FlatTables($this->read, $list->tables, $written->diagnostics);
         // The padding follows the shortest spelling of the rows, so an aligned table with a lost field is written again too.
         $strict = $this->aligned ? new FlatTables($this->read, $list->tables, []) : $flat;
         $failed = $this->differing($strict->tables, $read);
         $refused = $this->isRefused($written->diagnostics);
-        $frames = new TableFrames($this->read, $this->prints, array_values($list->tables), array_keys($list->tables));
         $missing = new MissingContent($this->read, $this->prints);
         $losses = new TableLosses($this->prints, $flat, $frames, $missing, $refused);
         $values = new CellValues($this->read, $tree);
