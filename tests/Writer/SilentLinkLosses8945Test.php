@@ -260,6 +260,31 @@ final class SilentLinkLosses8945Test extends TestCase
             "> q\n^ \\[z]\\[a][OK](legit)`ab`\n",
             ['structure-unspellable /children/0/caption/children/0/children/3'],
         ];
+
+        yield 'lost link whose text reads as an abbreviation' => [
+            [
+                self::paragraph(...$codes, ...[self::text('[z][a]'), $legit, self::link('u v', self::text('see HTML now'))]),
+                ['type' => 'abbreviation_def', 'key' => 'HTML', 'namespace' => 'abbr', 'expansion' => 'H'],
+            ],
+            "`ab`\\[z][a][OK](legit)[see HTML now](u v)\n\n*[HTML]: H\n",
+            [
+                ...$second,
+                'structure-unspellable /children/0/children/3',
+                'structure-unspellable /children/0/children/4',
+            ],
+        ];
+
+        yield 'link behind an empty paragraph' => [
+            [self::paragraph(), self::paragraph($legit), $define('a', 'u')],
+            "[OK](legit)\n\n[a]: u\n",
+            ['structure-unspellable /children/0'],
+        ];
+
+        yield 'link beside a split behind an empty paragraph' => [
+            [self::paragraph(), self::paragraph($legit, ['type' => 'raw_inline', 'format' => 'html', 'value' => "a\n\nb"])],
+            "[OK](legit)`a\n\nb`{=html}\n",
+            ['structure-unspellable /children/0', 'structure-unspellable /children/1/children/1'],
+        ];
     }
 
     public function testALayoutFollowsTheNodesThatMove(): void

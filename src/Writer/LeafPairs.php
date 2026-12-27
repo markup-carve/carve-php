@@ -22,10 +22,11 @@ final readonly class LeafPairs
      * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves The leaves of the tree by path.
      * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $read The leaves of `$source`.
      * @param \MarkupCarve\Carve\Ast\Node\Document $source
+     * @param bool $isJoined Whether all leaves stand as one, as where the blocks of the two do not match.
      */
-    public function __construct(private array $leaves, private array $read, Document $source)
+    public function __construct(private array $leaves, private array $read, Document $source, bool $isJoined = false)
     {
-        $this->paired = $this->pairedIn($source);
+        $this->paired = $isJoined ? null : $this->pairedIn($source);
     }
 
     /**

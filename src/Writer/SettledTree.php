@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -40,6 +41,11 @@ final class SettledTree
      * @var array<string, string|null> The new path of each node of a changed list by its supplied one, null for a replaced node.
      */
     private array $moved = [];
+
+    /**
+     * @var array<string, true> The new path of each node that stands for a replaced one.
+     */
+    private array $standIns = [];
 
     /**
      * @var array<\MarkupCarve\Carve\Diagnostics\Diagnostic> The losses of the replaced nodes.
@@ -119,12 +125,27 @@ final class SettledTree
     {
         $entries = [];
         $losses = new LossEntry();
-        foreach ([...$this->carried, ...$written->diagnostics] as $at => $entry) {
+        // What stands for a replaced node has no loss of its own: the node is lost.
+        $others = array_filter($written->diagnostics, fn (Diagnostic $entry): bool => !$this->isStandIn((string)$entry->path));
+        foreach ([...$this->carried, ...$others] as $at => $entry) {
             $path = $at < count($this->carried) ? (string)$entry->path : $this->suppliedPath((string)$entry->path);
             $entries[$entry->code->value . ' ' . $path] ??= $losses->at($entry, $path);
         }
 
         return new WriteResult($written->source, EntryOrder::sort($this->tree, array_values($entries)));
+    }
+
+    private function isStandIn(string $path): bool
+    {
+        $at = '';
+        foreach (array_slice(explode('/', $path), 1) as $segment) {
+            $at .= '/' . $segment;
+            if (isset($this->standIns[$at])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function suppliedPath(string $path): string
@@ -232,6 +253,9 @@ final class SettledTree
             if ($settled !== null) {
                 foreach ($run as $next => $node) {
                     array_push($this->carried, ...$this->lossesIn($node, $paths[$next]));
+                }
+                foreach (array_keys($settled) as $next) {
+                    $this->standIns[$at . '/' . (count($out) + $next)] = true;
                 }
                 array_push($out, ...$settled);
                 array_push($supplied, ...array_fill(0, count($settled), $path . '/' . $index));
@@ -384,10 +408,13 @@ final class SettledTree
     }
 
     /**
-     * What a definition has in common with the references to it, whose keys can have other letter cases.
+     * What a definition has in common with the references to it, whose keys can have other letter cases, but not those of an abbreviation.
      */
     private function nameOf(Node $node): string
     {
-        return $this->read->string($node, 'namespace') . ' ' . $this->read->foldedKey($node);
+        $isAbbreviation = $node instanceof AbbreviationDef || $node instanceof Abbreviation;
+        $key = $isAbbreviation ? $node->key : $this->read->foldedKey($node);
+
+        return $this->read->string($node, 'namespace') . ' ' . $key;
     }
 }

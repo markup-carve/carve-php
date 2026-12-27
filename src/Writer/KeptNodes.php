@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node\Document;
 
 /**
@@ -75,7 +76,10 @@ final readonly class KeptNodes
         $silent = new SilentLosses($written->result->diagnostics);
         $definitions = $this->leaves->definitions($tree);
         $lost = $definitions === [] ? [] : $silent->definitions($definitions, $this->leaves->definitions($source));
-        $pairs = new LeafPairs($this->leaves->in($tree), $this->leaves->in($source), $source);
+        $held = $this->leaves->in($tree);
+        $back = $this->leaves->in($source);
+        $isMoved = array_keys($held) !== array_keys($back) || $this->losesBlock($tree, $written->result);
+        $pairs = new LeafPairs($held, $back, $source, $isMoved);
         foreach ($pairs->all() as [$held, $back]) {
             // The writer joins spans side by side, and the report names those behind the first one.
             array_push($lost, ...array_filter(
@@ -90,6 +94,21 @@ final readonly class KeptNodes
         $cover = new LossCover($tree, $written->result->diagnostics, $pairs->isJoined());
 
         return array_values(array_filter($lost, static fn (string $path): bool => !$cover->has($path)));
+    }
+
+    /**
+     * Whether a report names a block: the ones behind it can then stand at other places.
+     */
+    private function losesBlock(Document $tree, WriteResult $written): bool
+    {
+        $read = new NodeRead();
+        foreach ($written->diagnostics as $entry) {
+            if ($read->at($tree, (string)$entry->path) instanceof BlockContent) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
