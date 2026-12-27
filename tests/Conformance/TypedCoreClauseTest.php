@@ -36,6 +36,7 @@ final class TypedCoreClauseTest extends TestCase
      * @var array<string, string>
      */
     private const KNOWN_FAIL = [
+        'CC-1233' => 'carve#8878: a panel takes the attributes of its tab, stated after the pinned spec',
         'CC-3341' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
         'CC-3342' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
         'CC-3343' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
