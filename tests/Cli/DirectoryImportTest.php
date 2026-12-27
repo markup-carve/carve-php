@@ -151,6 +151,15 @@ final class DirectoryImportTest extends TestCase
         self::assertSame("[a](b.crv#Über-uns) [b](b.crv#a%C2%A0b)\n", $source);
     }
 
+    public function testFindsAHeadingBehindAnOpenCommentInAnotherFile(): void
+    {
+        file_put_contents($this->root . '/src/a.md', "[a](b.md#FOO) [b](b.md#Foo)\n");
+        file_put_contents($this->root . '/src/b.md', "- <!-- x\n\n# Foo\n");
+        [$source, $report] = $this->importFolder();
+        self::assertSame("[a](b.crv#Foo) [b](b.crv#Foo)\n", $source);
+        self::assertSame([], $report['review']);
+    }
+
     public function testNamesWhyAnUnusualDestinationIsUnresolved(): void
     {
         $source = "[a](../x.md) [b](#%zz) [c](<>) [d](%zz.md) [e](#%FF) [f][r] [g](sub/../../src/a.md)\n\n[r]: <>\n";
