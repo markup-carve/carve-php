@@ -13,7 +13,6 @@ use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Option\PhpImport;
-use MarkupCarve\Carve\Options as TypedOptions;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
@@ -284,8 +283,7 @@ final class DirectoryImport
                 if ($source === false) {
                     throw new RuntimeException('cannot read converted output');
                 }
-                $html = Carve::render($source, new TypedOptions(rawHtml: true));
-                [$ids[$file['output']], $aliases[$file['output']]] = self::fragmentTargets($html);
+                [$ids[$file['output']], $aliases[$file['output']]] = (new HeadingTargets())->ofDocument(Carve::parse($source));
             }
         }
         $review = [];
@@ -336,14 +334,6 @@ final class DirectoryImport
         sort($review, SORT_STRING);
 
         return $review;
-    }
-
-    /**
-     * @return array{0: array<string, true>, 1: array<string, string|null>}
-     */
-    private static function fragmentTargets(string $html): array
-    {
-        return HeadingTargets::fromHtml($html);
     }
 
     private static function clean(string $path): void

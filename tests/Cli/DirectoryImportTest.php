@@ -151,6 +151,67 @@ final class DirectoryImportTest extends TestCase
         self::assertSame("[a](b.crv#Über-uns) [b](b.crv#a%C2%A0b)\n", $source);
     }
 
+    public function testFindsAHeadingBehindAnOpenCommentInAnotherFile(): void
+    {
+        file_put_contents($this->root . '/src/a.md', "[a](b.md#FOO) [b](b.md#Foo)\n");
+        file_put_contents($this->root . '/src/b.md', "- <!-- x\n\n# Foo\n");
+        [$source, $report] = $this->importFolder();
+        self::assertSame("[a](b.crv#Foo) [b](b.crv#Foo)\n", $source);
+        self::assertSame([], $report['review']);
+    }
+
+    /**
+     * @return array<string, array{string, string, string}> The target file, the fragments and what they become.
+     */
+    public static function hiddenTargets(): array
+    {
+        $open = "- <!-- x\n\n";
+        $fake = "<span id=\"fake\">x</span>\n\n";
+        $foo = "<h1 id=\"foo\">foo</h1>\n\n";
+        $inert = "<template>\n\n" . $fake . "<h1 id=\"raw\">x</h1>\n\n# Foo\n\n</template>\n\n";
+        $anchor = "<a id=\"Foo\"></a>\n\n";
+        $hidden = $open . "# foo\n\n<div>--></div>\n";
+        $numbered = "<template>\n\n# Foo\n\n# Bar\n\n# Foo\n\n</template>\n";
+        $closed = "# Foo\n\n" . $fake . "<div>--></div>\n\n<span id=\"live\">x</span>\n";
+
+        return [
+            'template' => [$inert, 'fake raw foo', '- - Foo'],
+            'template behind an open comment' => [$open . $inert, 'fake raw foo', '- - Foo'],
+            'open comment in a template' => ["<template>\n\n" . $open . $fake . "</template>\n\n# Foo\n", 'fake foo', '- Foo'],
+            'comment that ends in a later block' => [$open . $closed, 'fake live foo', '- live Foo'],
+            'raw heading behind an open comment' => [$open . $foo . "# Foo\n", 'FOO foo Foo', '- foo Foo'],
+            'raw heading in front of an open comment' => [$foo . $open . "# Foo\n", 'FOO foo Foo', '- foo Foo'],
+            'heading in front of an open comment' => ["# Foo\n\n" . $open . $foo . "# Bar\n", 'FOO foo Foo', '- foo Foo'],
+            'template heading and an anchor' => [$anchor . "<template>\n\n# Foo\n\n</template>\n", 'foo Foo FOO', 'Foo Foo Foo'],
+            'comment heading and an anchor' => [$anchor . $open . "# Foo\n\n<div>--></div>\n", 'foo Foo FOO', 'Foo Foo Foo'],
+            'headings in and around a comment' => ["# Foo\n\n" . $hidden, 'foo Foo FOO', 'foo Foo -'],
+            'anchor and hidden heading with one id' => ["# Foo\n\n<a id=\"foo\"></a>\n\n" . $hidden, 'foo Foo FOO', 'foo Foo -'],
+            'headings in and around an open attribute' => ["# Foo\n\n<div title=\"\n\n# foo\n\n\"></div>\n", 'foo Foo FOO', 'foo Foo -'],
+            'numbered heading in a template' => [$numbered, 'Foo-2 foo-2 foo', 'Foo-2 - Foo'],
+            'raw HTML in a hidden heading' => ["<template>\n\n# Foo <font>2</font>\n\n</template>\n", 'foo-2 Foo-2', 'Foo-2 Foo-2'],
+            'raw target behind an open comment without a heading' => ["# Bar\n\n" . $open . $fake, 'fake bar', '- Bar'],
+        ];
+    }
+
+    /**
+     * @param string $target
+     * @param string $fragments
+     * @param string $resolved A dash for a fragment that is unresolved.
+     */
+    #[DataProvider('hiddenTargets')]
+    public function testResolvesOnlyTargetsThatRawHtmlDoesNotMakeInert(string $target, string $fragments, string $resolved): void
+    {
+        $links = array_map(static fn (string $id): string => "[a](b.md#$id)\n", explode(' ', $fragments));
+        file_put_contents($this->root . '/src/a.md', implode("\n", $links));
+        file_put_contents($this->root . '/src/b.md', $target);
+        [$source] = $this->importFolder();
+        $expected = [];
+        foreach (explode(' ', $resolved) as $at => $id) {
+            $expected[] = $id === '-' ? $links[$at] : "[a](b.crv#$id)\n";
+        }
+        self::assertSame(implode("\n", $expected), $source);
+    }
+
     public function testNamesWhyAnUnusualDestinationIsUnresolved(): void
     {
         $source = "[a](../x.md) [b](#%zz) [c](<>) [d](%zz.md) [e](#%FF) [f][r] [g](sub/../../src/a.md)\n\n[r]: <>\n";
