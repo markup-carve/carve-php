@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
-use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node\Document;
 
 /**
@@ -76,10 +75,9 @@ final readonly class KeptNodes
         $silent = new SilentLosses($written->result->diagnostics);
         $definitions = $this->leaves->definitions($tree);
         $lost = $definitions === [] ? [] : $silent->definitions($definitions, $this->leaves->definitions($source));
-        $held = $this->leaves->in($tree);
-        $back = $this->leaves->in($source);
-        $isMoved = array_keys($held) !== array_keys($back) || $this->losesBlock($tree, $written->result);
-        $pairs = new LeafPairs($held, $back, $source, $isMoved);
+        $held = $this->filled($tree);
+        $back = $this->filled($source);
+        $pairs = new LeafPairs($held, $back, $source, count($held) !== count($back));
         foreach ($pairs->all() as [$held, $back]) {
             // The writer joins spans side by side, and the report names those behind the first one.
             array_push($lost, ...array_filter(
@@ -97,18 +95,24 @@ final readonly class KeptNodes
     }
 
     /**
-     * Whether a report names a block: the ones behind it can then stand at other places.
+     * The leaves of `$tree` that hold something: an empty block has no spelling, and those behind it move up.
+     *
+     * @return array<string, \MarkupCarve\Carve\Writer\WrittenLeaf>
      */
-    private function losesBlock(Document $tree, WriteResult $written): bool
+    private function filled(Document $tree): array
     {
-        $read = new NodeRead();
-        foreach ($written->diagnostics as $entry) {
-            if ($read->at($tree, (string)$entry->path) instanceof BlockContent) {
+        return array_filter($this->leaves->in($tree), static function (WrittenLeaf $leaf): bool {
+            if ($leaf->nodes !== []) {
                 return true;
             }
-        }
+            foreach ($leaf->texts as $text) {
+                if ($text->value !== '') {
+                    return true;
+                }
+            }
 
-        return false;
+            return false;
+        });
     }
 
     /**

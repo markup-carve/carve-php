@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -214,6 +215,11 @@ final readonly class WrittenLeaves
             $leaf->nodes[$path] = $node->type()->value . WrittenLeaf::CONTENT . $this->read->value($node);
 
             return $this->lettersOf($this->read->value($node));
+        }
+        if ($node instanceof Abbreviation) {
+            $leaf->nodes[$path] = $node->type()->value . ' ' . $node->key . WrittenLeaf::CONTENT;
+
+            return $this->lettersOf($node->key);
         }
         if ($node instanceof SoftBreak || $node instanceof HardBreak) {
             $leaf->nodes[$path] = $node->type()->value . WrittenLeaf::CONTENT;

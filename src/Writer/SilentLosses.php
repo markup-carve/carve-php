@@ -54,16 +54,19 @@ final class SilentLosses
             return [];
         }
         $same = static fn (string $node): string => $node;
-        [$left, $missing] = $this->matched($nodes, $back->nodes, $same);
+        $missing = $this->matched($nodes, $back->nodes, $same)[1];
         if ($missing === []) {
             return [];
         }
-        $changed = array_intersect_key($missing, $this->changed + $this->above($missing));
+        // One with a loss below it can read as another node does, so it chooses last.
+        $changed = array_intersect_key($nodes, $this->changed + $this->above($missing));
+        [$left, $missing] = $this->matched(array_diff_key($nodes, $changed), $back->nodes, $same);
+        [$left, $changed] = $this->matched($changed, $left, $same);
         [$left, $renamed] = $this->matched($changed, $left, $this->nameOf(...));
         $named = array_filter($renamed, $this->hasReportedName(...), ARRAY_FILTER_USE_KEY);
         $gone = $this->matched($named, $left, $this->typeOf(...))[1];
 
-        return array_keys(array_diff_key($missing, $changed) + array_diff_key($renamed, $named) + $gone);
+        return array_keys($missing + array_diff_key($renamed, $named) + $gone);
     }
 
     /**
