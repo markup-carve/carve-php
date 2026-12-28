@@ -26,13 +26,6 @@ final class LeadBreaks
     private const FIELDS = ['children', 'caption', 'fallback'];
 
     /**
-     * The fields that the attribute line of a paragraph spells.
-     *
-     * @var array<string>
-     */
-    private const LINE_FIELDS = ['attrs', 'lang'];
-
-    /**
      * @var array<array{string, string, string|null}> The path, type and field of each loss.
      */
     private array $dropped = [];
@@ -146,18 +139,6 @@ final class LeadBreaks
     public function leadsCaption(Node $caption): bool
     {
         return $this->leading($this->nodeRead->childList($this->nodeRead->childList($caption)[0] ?? null))[0] !== [];
-    }
-
-    /**
-     * The fields in the attribute line of a paragraph with nothing but soft breaks, which no content holds.
-     *
-     * @return array<string>
-     */
-    public function orphanedFields(Node $paragraph): array
-    {
-        return BraceBlock::of($paragraph, [], $this->nodeRead) === ''
-            || $this->leading($this->nodeRead->childList($paragraph))[1] ? []
-            : array_filter(self::LINE_FIELDS, fn (string $field): bool => $this->nodeRead->has($paragraph, $field));
     }
 
     /**
