@@ -155,6 +155,21 @@ final class OrphanedFields7990Test extends TestCase
             false,
         ];
 
+        $shortcut = ['key' => "r\ns", 'refForm' => 'shortcut', 'href' => 'u'] + $reference + $link;
+
+        yield 'comment in front of a reference that writes no key' => [[$comment, $shortcut], 'root', false];
+        yield 'comment that a strong with two breaks ends' => [[$comment, self::strong($break, $break, $b)], 'root', false];
+        yield 'comment in a strong behind a comment' => [[$comment, self::strong($break, $comment)], 'root', false];
+        yield 'comment in a strong between a comment and text' => [
+            [$comment, self::strong($break, $comment, $break, $b)],
+            'root',
+            true,
+        ];
+
+        yield 'block comment' => [[['form' => 'block'] + $comment], 'root', false];
+        yield 'block comment that takes the text' => [[['form' => 'block'] + $comment, $b], 'root', false];
+        yield 'block comment and text' => [[['form' => 'block'] + $comment, $break, $b], 'root', true];
+
         $pair = ['type' => 'ruby_pair', 'base' => [$b], 'annotation' => [self::text("a\nb")]];
 
         yield 'comment that a ruby annotation ends' => [[$comment, ['type' => 'ruby', 'pairs' => [$pair]]], 'root', true];

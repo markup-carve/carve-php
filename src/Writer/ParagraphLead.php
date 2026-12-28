@@ -13,6 +13,13 @@ namespace MarkupCarve\Carve\Writer;
 final class ParagraphLead
 {
     /**
+     * Stands for a line comment in written text.
+     *
+     * @var string
+     */
+    public const COMMENT = "\0";
+
+    /**
      * Whether the last line so far is a comment, which takes the rest of its line.
      */
     private bool $inComment = false;
@@ -66,22 +73,36 @@ final class ParagraphLead
         return $this->inComment = true;
     }
 
+    /**
+     * @param string $written With `COMMENT` for each line comment.
+     */
     public function add(string $written): void
     {
-        if ($this->inComment) {
-            $end = strpos($written, "\n");
-            if ($end === false) {
+        $written = ($this->endsInReturn ? "\r" : '') . $written;
+        $length = strlen($written);
+        $at = 0;
+        while ($at < $length) {
+            if ($this->inComment) {
+                $end = strpos($written, "\n", $at);
+                if ($end === false) {
+                    return;
+                }
+                $this->inComment = false;
+                $at = $end + 1;
+            }
+            $lines = preg_match('/\G(?:[ \t]*+\r?+\n)*+/', $written, $match, 0, $at) === 1 ? $match[0] : '';
+            $this->leavesOutBlanks = $this->leavesOutBlanks && !str_contains($lines, "\r");
+            $this->isCutOff = $this->isCutOff || (!$this->leavesOutBlanks && $lines !== '');
+            $at += strlen($lines);
+            $at += strspn($written, " \t", $at);
+            $this->endsInReturn = $at === $length - 1 && $written[$at] === "\r";
+            $this->hasText = $at < $length && !$this->endsInReturn;
+            if (!$this->hasText || $written[$at] !== self::COMMENT) {
                 return;
             }
-            $this->inComment = false;
-            $written = substr($written, $end + 1);
+            $this->hasText = false;
+            $this->inComment = true;
+            $this->leavesOutBlanks = false;
         }
-        $written = ($this->endsInReturn ? "\r" : '') . $written;
-        $lines = preg_match('/^(?:[ \t]*+\r?+\n)*+/', $written, $match) === 1 ? $match[0] : '';
-        $this->leavesOutBlanks = $this->leavesOutBlanks && !str_contains($lines, "\r");
-        $this->isCutOff = $this->isCutOff || (!$this->leavesOutBlanks && $lines !== '');
-        $rest = ltrim(substr($written, strlen($lines)), " \t");
-        $this->endsInReturn = $rest === "\r";
-        $this->hasText = $rest !== '' && !$this->endsInReturn;
     }
 }

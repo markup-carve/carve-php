@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * C2-W-117: the attributes and the language of each paragraph whose attribute line stands above no line of its text, and
@@ -206,9 +207,12 @@ final class OrphanedFields
         }
     }
 
+    /**
+     * Whether `$inline` is a comment that takes the rest of its line; a block comment in a paragraph is written as one.
+     */
     private function isLineComment(Node $inline): bool
     {
-        return $inline instanceof Comment && $inline->form === CommentForm::Line;
+        return $inline instanceof Comment && $inline->form !== CommentForm::Braced;
     }
 
     private function isEmptyText(Node $inline): bool
@@ -233,7 +237,7 @@ final class OrphanedFields
     private function start(Node $inline): string
     {
         return match (true) {
-            $inline instanceof Text => $inline->value,
+            $inline instanceof Text => str_replace(ParagraphLead::COMMENT, 'x', $inline->value),
             $inline instanceof SoftBreak => "\n",
             $inline instanceof HardBreak => "x\n",
             default => 'x',
@@ -245,9 +249,12 @@ final class OrphanedFields
      */
     private function spelled(Node $inline): string
     {
+        if ($this->isLineComment($inline)) {
+            // The writer puts its value on one line.
+            return ParagraphLead::COMMENT;
+        }
         $start = $this->start($inline);
-        // The writer puts the value of these comments on one line.
-        if ($start !== 'x' || ($inline instanceof Comment && $inline->form !== CommentForm::Braced)) {
+        if ($start !== 'x') {
             return $start;
         }
         // These write their source.
@@ -255,19 +262,30 @@ final class OrphanedFields
         if ($source !== null) {
             return 'x' . $source;
         }
-        $parts = [];
+        $spelled = 'x';
         foreach (self::SPELLED_LISTS as $field) {
-            array_push($parts, ...array_map($this->spelled(...), $this->read->nodes($inline, $field) ?? []));
+            $spelled .= implode('', array_map($this->spelled(...), $this->read->nodes($inline, $field) ?? [])) . 'x';
         }
-        // A reference writes its key and not what the key resolves to.
-        $isReference = $this->read->has($inline, 'key');
-        foreach (self::SPELLED_FIELDS as $field) {
-            if (!$isReference || !in_array($field, self::TARGETS, true)) {
-                $parts[] = $this->read->string($inline, $field) ?? '';
-            }
+        foreach ($this->spelledFields($inline) as $field) {
+            $spelled .= str_replace(ParagraphLead::COMMENT, 'x', $this->read->string($inline, $field) ?? '') . 'x';
         }
 
-        return 'x' . implode('x', $parts) . 'x';
+        return $spelled;
+    }
+
+    /**
+     * A reference writes its key, unless the content is the key, and not what the key resolves to.
+     *
+     * @return array<string>
+     */
+    private function spelledFields(Node $inline): array
+    {
+        if (!$this->read->has($inline, 'key')) {
+            return self::SPELLED_FIELDS;
+        }
+        $isContentKey = in_array($this->read->string($inline, 'refForm'), Position::CONTENT_KEYS, true);
+
+        return array_diff(self::SPELLED_FIELDS, self::TARGETS, $isContentKey ? ['key'] : []);
     }
 
     /**
