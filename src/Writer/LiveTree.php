@@ -347,6 +347,12 @@ final class LiveTree
         $citations = $this->citations->standing($walk->constructs, $source);
         $standing = $this->copied->in($walk->constructs, $source) + $this->citations->in($walk->constructs, $source, $citations);
         $joined = $this->citations->joined($walk->constructs, $source, $standing);
+        if (!$this->escapesCitations) {
+            // Only a backslash in such a citation keeps the link behind it then.
+            $ends = array_filter($joined, fn (int $end): bool => $this->holdsBrackets($source, $end));
+            $citations = $this->citations->withoutEnds($citations, $source, $ends);
+            $standing = $this->copied->in($walk->constructs, $source) + $this->citations->in($walk->constructs, $source, $citations);
+        }
         $live = [];
         foreach ($walk->constructs as $construct) {
             $copiedEnd = $joined[spl_object_id($construct)] ?? null;

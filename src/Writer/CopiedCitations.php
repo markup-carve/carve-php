@@ -127,6 +127,27 @@ final class CopiedCitations
         return $joined;
     }
 
+    /**
+     * `$citations` without the spellings of those that end at one of `$ends`.
+     *
+     * @param array<string, true> $citations
+     * @param string $source
+     * @param array<int> $ends
+     *
+     * @return array<string, true>
+     */
+    public function withoutEnds(array $citations, string $source, array $ends): array
+    {
+        $isEnd = array_fill_keys($ends, true);
+        foreach ($this->copiedStarts($source) as [$end, $spelling]) {
+            if (isset($isEnd[$end])) {
+                unset($citations[$spelling]);
+            }
+        }
+
+        return $citations;
+    }
+
     private function isReference(LiveConstruct $construct): bool
     {
         $node = $construct->place->node;
