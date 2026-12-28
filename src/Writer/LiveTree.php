@@ -96,6 +96,13 @@ final class LiveTree
 
     private readonly CopiedExtensions $copied;
 
+    private readonly CopiedCitations $citations;
+
+    /**
+     * @var array<string, int> How many references the tree holds of each key.
+     */
+    private array $references = [];
+
     /**
      * @var array<\MarkupCarve\Carve\Writer\CopiedSource> The sources with a report, until the first read tells which stand.
      */
@@ -129,6 +136,7 @@ final class LiveTree
         $this->copied = new CopiedExtensions();
         $walk = $this->add($tree, $copied, new LiveLosses($tree, $diagnostics));
         $this->order = $walk->order;
+        $this->citations = new CopiedCitations($walk->constructs);
         if ($copied !== []) {
             $this->copied->addCore($walk->constructs);
         }
@@ -137,6 +145,7 @@ final class LiveTree
             if ($source->isLost) {
                 $this->doubtful[] = $source;
             } else {
+                $this->citations->addCopied($source->source);
                 $this->copied->addCopied($this->addSource($source->source, true), $source->source);
             }
         }
@@ -162,10 +171,11 @@ final class LiveTree
      *
      * @param string $source
      * @param bool $isSetAside Whether `$this->copied` takes the extensions in it.
+     * @param array<string, true> $citations The citations that are set aside.
      *
      * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
      */
-    private function addSource(string $source, bool $isSetAside): array
+    private function addSource(string $source, bool $isSetAside, array $citations = []): array
     {
         preg_match_all('/\[([^\[\]^][^\[\]]*)\]/', $source, $names);
         $definitions = '';
@@ -178,7 +188,8 @@ final class LiveTree
         }
         $read = (new ReadbackParse())->tree($source . $definitions, true);
         $copied = [];
-        $constructs = $this->add($read, $copied, isSetAside: $isSetAside)->constructs;
+        $walk = $this->constructs->in($read, $this->quote(...), $copied);
+        $this->addWalk($walk, $isSetAside, $this->citations->in($walk->constructs, $source, $citations));
         if (str_ends_with($source, ']')) {
             $this->copiedTails[substr($source, (int)strrpos($source, '['))] = true;
         }
@@ -190,7 +201,7 @@ final class LiveTree
             }
         }
 
-        return $constructs;
+        return $walk->constructs;
     }
 
     /**
@@ -202,12 +213,18 @@ final class LiveTree
     private function addDoubtful(array $constructs, string $source): void
     {
         $others = $this->doubtful === [] ? [] : $this->copied->others($constructs, $source);
+        $standing = [];
         foreach ($this->doubtful as $copied) {
             $read = $this->constructs->in((new ReadbackParse())->tree($copied->source, true));
             $held = $this->copied->spellings($read->constructs, $copied->source);
             if ($held === [] || array_intersect_key($held, $others) !== []) {
-                $this->addSource($copied->source, false);
+                $this->citations->addCopied($copied->source);
+                $standing[] = $copied->source;
             }
+        }
+        $citations = $standing === [] ? [] : $this->citations->standing($constructs, $source);
+        foreach ($standing as $copied) {
+            $this->addSource($copied, false, $citations);
         }
         $this->doubtful = [];
     }
@@ -215,19 +232,35 @@ final class LiveTree
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<\MarkupCarve\Carve\Writer\CopiedSource> $copied Takes the sources that the writer copies for nodes of `$tree`.
-     * @param \MarkupCarve\Carve\Writer\LiveLosses|null $losses
-     * @param bool $isSetAside
+     * @param \MarkupCarve\Carve\Writer\LiveLosses $losses
      */
-    private function add(Document $tree, array &$copied, ?LiveLosses $losses = null, bool $isSetAside = false): LiveWalk
+    private function add(Document $tree, array &$copied, LiveLosses $losses): LiveWalk
     {
         $walk = $this->constructs->in($tree, $this->quote(...), $copied, $losses);
+        $this->addWalk($walk);
+
+        return $walk;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\LiveWalk $walk
+     * @param bool $isSetAside
+     * @param array<int, true> $cited The ids of the constructs in the citations that are set aside.
+     */
+    private function addWalk(LiveWalk $walk, bool $isSetAside = false, array $cited = []): void
+    {
         foreach ($walk->constructs as $construct) {
-            // An extension that is set aside was read alone. What stands behind it there tells no other link apart.
-            if (!$isSetAside || !$this->isInExtension($construct->place)) {
+            // What is set aside was read alone. What stands behind it there tells no other link apart.
+            $isApart = isset($cited[spl_object_id($construct)]) || ($isSetAside && $this->isInExtension($construct->place));
+            if (!$isApart) {
                 $this->contexts[$construct->contextKey()] = true;
             }
             $this->counts[$construct->key] = $this->count($construct->key) + 1;
             $this->typed[$construct->typedKey()] = true;
+            $reference = $this->reference($construct);
+            if ($reference !== null) {
+                $this->references[$reference] = ($this->references[$reference] ?? 0) + 1;
+            }
             $this->hasFootnote = $this->hasFootnote || $construct->type === NodeType::Footnote;
             if ($construct->part === LivePart::Code) {
                 $this->codeEnds[$construct->trail] = true;
@@ -236,8 +269,6 @@ final class LiveTree
                 $this->split[$construct->key] = true;
             }
         }
-
-        return $walk;
     }
 
     private function isInExtension(LivePlace $place): bool
@@ -306,7 +337,8 @@ final class LiveTree
         $walk = $this->constructs->in($read);
         $orders = new LiveOrderPair($this->order, $walk->order);
         $this->addDoubtful($walk->constructs, $source);
-        $standing = $this->copied->in($walk->constructs, $source);
+        $citations = $this->citations->standing($walk->constructs, $source);
+        $standing = $this->copied->in($walk->constructs, $source) + $this->citations->in($walk->constructs, $source, $citations);
         foreach ($walk->constructs as $construct) {
             if (!$this->isReferenceTarget($construct)) {
                 $byKey[$construct->key][] = $construct;
@@ -325,8 +357,57 @@ final class LiveTree
                 }
             }
         }
+        // Only where nothing else is new: the escapes of the others mostly give the label back.
+        if ($live === [] && $citations !== []) {
+            $live = $this->takenLabels($walk->constructs, $source);
+        }
 
         return new LiveReading($source, $live, $missing, $read);
+    }
+
+    /**
+     * The references that took the label of the link behind them. The count of links does not show them, but there are more
+     * references of their key than in the tree. One that starts with a copied citation stays.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs What `$source` reads as.
+     * @param string $source
+     *
+     * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
+     */
+    private function takenLabels(array $constructs, string $source): array
+    {
+        $counts = [];
+        $taken = [];
+        foreach ($constructs as $construct) {
+            $key = $this->reference($construct);
+            if ($key === null) {
+                continue;
+            }
+            $counts[$key] = ($counts[$key] ?? 0) + 1;
+            if ($construct->range !== null && $construct->hasOwnRange && ($source[$construct->range[1]] ?? '') === '(') {
+                $taken[] = [$key, $construct->range[0], $construct];
+            }
+        }
+        $starts = $taken === [] ? [] : $this->citations->starts($source);
+        $new = [];
+        foreach ($taken as [$key, $start, $construct]) {
+            if ($counts[$key] > ($this->references[$key] ?? 0) && !isset($starts[$start])) {
+                $new[] = $construct;
+            }
+        }
+
+        return $new;
+    }
+
+    /**
+     * The key of the reference that `$construct` is, or null.
+     */
+    private function reference(LiveConstruct $construct): ?string
+    {
+        $node = $construct->place->node;
+        $isReference = $construct->part === LivePart::Node && ($node instanceof Link || $node instanceof Image) && $node->key !== null;
+
+        return $isReference ? (new NodeRead())->foldedKey($node) : null;
     }
 
     /**
@@ -390,7 +471,7 @@ final class LiveTree
     /**
      * @param string $key
      * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $same
-     * @param array<int, true> $standing The ids of the constructs in the copied extensions. None of them is new.
+     * @param array<int, true> $standing The ids of the constructs in the copied sources. None of them is new.
      * @param \MarkupCarve\Carve\Writer\LiveOrderPair $orders
      *
      * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
