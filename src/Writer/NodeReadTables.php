@@ -25,7 +25,7 @@ trait NodeReadTables
      *
      * @var int
      */
-    private const WRITTEN_COLSPAN = 1000;
+    public const WRITTEN_COLSPAN = 1000;
 
     /**
      * Whether a table cell is a header cell.
