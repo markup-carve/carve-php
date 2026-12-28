@@ -111,9 +111,12 @@ final class EmptyBodies
      */
     public function mayChange(Node $node): bool
     {
-        return $this->isEmpty($node) || $this->isEmptyNote($node)
-            || $this->isBrokenHeading($node) || $this->isBlankHeading($node)
-            || $this->leadCounts($node) !== [];
+        if ($node instanceof Heading) {
+            return $this->headingStarts->mayOpenBlank($node->children)
+                && ($this->isBrokenHeading($node) || $this->isBlankHeading($node));
+        }
+
+        return $this->isEmpty($node) || $this->isEmptyNote($node) || $this->leadCounts($node) !== [];
     }
 
     /**
@@ -453,6 +456,9 @@ final class EmptyBodies
 
     private function heading(Heading $heading, string $path): ?Node
     {
+        if (!$this->headingStarts->mayOpenBlank($heading->children)) {
+            return null;
+        }
         if ($this->isBlankHeading($heading)) {
             $this->blankHeadings[$path] = true;
             $this->lost[$path] = $this->loss($heading, $path);

@@ -25,6 +25,21 @@ final class LineStarts
     }
 
     /**
+     * Whether the first of `$nodes` may open with a blank. Most blocks open with a word, so this spares them the full look.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    public function mayOpenBlank(array $nodes): bool
+    {
+        $first = $nodes[0] ?? null;
+        if ($first instanceof Text) {
+            return $first->value === '' || str_contains(" \t\r\n", $first->value[0]);
+        }
+
+        return $first !== null && ($this->inner($first) !== null || $this->areBlank([$first]));
+    }
+
+    /**
      * Whether each of the inline nodes leaves its line empty.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
