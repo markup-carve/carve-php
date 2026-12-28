@@ -250,6 +250,34 @@ final class NodesInLineComment8001Test extends TestCase
             $taken,
         ];
 
+        yield 'behind blanks at the start of an empty comment' => [
+            [self::leaf(self::text('a'), self::comment(''), self::text(' '), $code), self::leaf(self::comment('y '))],
+            "a %% `c`\n\n%% y\n",
+            [
+                'field-unspellable /children/0/children/1/value',
+                'field-unspellable /children/0/children/2/value',
+                'structure-unspellable /children/0/children/3',
+                'field-unspellable /children/1/children/0/value',
+            ],
+        ];
+
+        yield 'behind an empty comment in another one' => [
+            [self::leaf(self::text('a'), self::comment('x'), self::comment(''), self::text(' w'), $code)],
+            "a %% x %% w`c`\n",
+            [
+                'field-unspellable /children/0/children/1/value',
+                'structure-unspellable /children/0/children/2',
+                'field-unspellable /children/0/children/3/value',
+                'structure-unspellable /children/0/children/4',
+            ],
+        ];
+
+        yield 'behind a symbol' => [
+            [self::leaf(self::text('a'), self::comment('x'), ['type' => 'symbol', 'name' => 'n'], $code)],
+            "a %% x:n:`c`\n",
+            [...$taken, 'structure-unspellable /children/0/children/3'],
+        ];
+
         $line = ['type' => 'line', 'children' => [self::text('a'), self::comment('x'), self::comment('x 2', 'braced'), $code]];
 
         yield 'none in a line block, which leaves the comment out' => [

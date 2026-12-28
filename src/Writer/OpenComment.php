@@ -85,6 +85,14 @@ final class OpenComment
     }
 
     /**
+     * Moves behind a text of only blanks. The value of a comment has none at its start.
+     */
+    public function takeBlanks(string $blanks): bool
+    {
+        return $this->starts || $this->takeNode([$blanks]);
+    }
+
+    /**
      * Moves behind another line comment.
      */
     public function takeComment(string $value): bool
@@ -97,6 +105,7 @@ final class OpenComment
             if ($this->holds($value, $start)) {
                 $this->at = $start + strlen($value);
                 $this->exact = true;
+                $this->starts = $value === '';
 
                 return true;
             }

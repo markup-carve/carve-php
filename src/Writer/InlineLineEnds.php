@@ -84,7 +84,7 @@ final readonly class InlineLineEnds
 
         if ($this->isSettled) {
             // An attribute block is one line (C2-I-028).
-            $key = $this->read->string($node, 'key');
+            $key = $this->read->string($node, 'key') ?? $this->read->string($node, 'name');
 
             return ($value ?? $key) !== null && !str_contains($value . $key, "\n");
         }

@@ -704,7 +704,7 @@ final class JoinedTextLosses
     private function consume(OpenComment $open, array $run, string $path, ReadLeaves $leaves, string $line, int $kept): void
     {
         // Blanks at the end of a wrapped row are not in the comment.
-        $isHeld = $this->isSettled && trim($line, self::BLANK) === '' ? $open->takeNode([$line])
+        $isHeld = $this->isSettled && trim($line, self::BLANK) === '' ? $open->takeBlanks($line)
             : $open->take($line) || ($this->isSettled && $this->takesBehind($open, $line));
         if (!$isHeld) {
             $this->open = null;
