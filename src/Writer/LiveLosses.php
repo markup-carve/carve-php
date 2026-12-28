@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
@@ -16,9 +17,14 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 final class LiveLosses
 {
     /**
-     * @var array<int, true> By the object id of the node.
+     * @var array<int, array<string, true>> The reported paths of each node, by its object id.
      */
     private array $nodes = [];
+
+    /**
+     * @var array<int, int>|null How often each node stands in the tree, by its object id.
+     */
+    private ?array $places = null;
 
     /**
      * @var array<int, array<string, true>> The fields of a node, each by its first step.
@@ -29,7 +35,7 @@ final class LiveLosses
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      */
-    public function __construct(Document $tree, array $diagnostics)
+    public function __construct(private readonly Document $tree, array $diagnostics)
     {
         foreach ($diagnostics as $diagnostic) {
             $this->add($tree, $diagnostic);
@@ -39,6 +45,17 @@ final class LiveLosses
     public function hasNode(Node $node): bool
     {
         return isset($this->nodes[spl_object_id($node)]);
+    }
+
+    /**
+     * Whether a report names each place of `$node`. A tree can hold one object twice.
+     */
+    public function hasEach(Node $node): bool
+    {
+        $id = spl_object_id($node);
+        $this->places ??= array_count_values(array_map(spl_object_id(...), (new NodeWalker($this->tree))->all()));
+
+        return ($this->places[$id] ?? 0) <= count($this->nodes[$id] ?? []);
     }
 
     /**
@@ -73,7 +90,7 @@ final class LiveLosses
             $this->fields[spl_object_id($host)][$field] = true;
         } elseif ($host !== $tree) {
             // A loss of the whole document tells nothing about one slot.
-            $this->nodes[spl_object_id($host)] = true;
+            $this->nodes[spl_object_id($host)][(string)$diagnostic->path] = true;
         }
     }
 }
