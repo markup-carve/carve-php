@@ -92,7 +92,6 @@ final readonly class LeafPairs
             $all->nodes += $leaf->nodes;
             $all->spanPaths += $leaf->spanPaths;
             $all->lists += $leaf->lists;
-            $all->sourced += $leaf->sourced;
             foreach ($leaf->extensions as $name => $paths) {
                 $all->extensions[$name] = ($all->extensions[$name] ?? []) + $paths;
             }

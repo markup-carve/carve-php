@@ -420,6 +420,28 @@ final class SilentLinkLosses8945Test extends TestCase
         $this->assertSame(['/children/0/children/0'], array_column($written->diagnostics, 'path'));
     }
 
+    public function testALinkInAnExtensionStaysBesideOneWithASourceOfTheSameName(): void
+    {
+        $sourced = [
+            'type' => 'inline_extension',
+            'name' => 'acme.w',
+            'version' => '1',
+            'children' => [self::text('k')],
+            'fallback' => [self::text('f')],
+            'source' => ['form' => 'inline', 'name' => 'w', 'body' => 'q'],
+        ];
+        $core = ['type' => 'inline_extension', 'name' => 'w', 'children' => [self::text('[z][a]'), self::link('legit', self::text('OK'))]];
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'extensions' => [['name' => 'acme.w', 'version' => '1', 'required' => false, 'slots' => []]],
+            'children' => [self::paragraph($sourced, self::code('a'), self::code('b'), $core)],
+        ])));
+
+        $this->assertSame(":w[q]`ab`:w[\\[z\\]\\[a\\][OK](legit)]\n", $written->source);
+        $this->assertSame(['/children/0/children/2'], array_column($written->diagnostics, 'path'));
+    }
+
     /**
      * @param array<array<string, mixed>> $blocks
      */

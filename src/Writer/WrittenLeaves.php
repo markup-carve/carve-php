@@ -239,14 +239,14 @@ final readonly class WrittenLeaves
         }
         if ($node instanceof InlineExtension) {
             if ($node->source === null && !str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR)) {
-                $leaf->extensions[$node->name][$path] = true;
+                $leaf->extensions[$node->name][$path] = false;
                 $leaf->nodes[$path] = $node->type()->value . ' ' . $node->name . WrittenLeaf::CONTENT;
                 $this->addFields($node, $path, $leaf, $keyed);
 
                 return '';
             }
             // Its source stands for what it holds.
-            $leaf->sourced[$node->source->name ?? $node->name] = true;
+            $leaf->extensions[$node->source->name ?? $node->name][$path] = true;
             $inner = new WrittenLeaf();
             $this->addFields($node, $path, $inner, $keyed);
             array_push($leaf->texts, ...$inner->texts);

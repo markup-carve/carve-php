@@ -45,14 +45,10 @@ final class WrittenLeaf
     public array $nodes = [];
 
     /**
-     * @var array<string, array<string, true>> The paths of the extensions that are written as what they hold, by name.
+     * @var array<string, array<string, bool>> Whether a source stands for what each extension holds, by its name in the source
+     *   and its path.
      */
     public array $extensions = [];
-
-    /**
-     * @var array<string, true> The names of the extensions whose source stands for what they hold.
-     */
-    public array $sourced = [];
 
     /**
      * @var array<string, array<\MarkupCarve\Carve\Ast\Node>> The lists of nodes that the leaf stands for, by path.

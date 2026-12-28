@@ -49,8 +49,9 @@ final class SilentLosses
      */
     public function in(WrittenLeaf $held, WrittenLeaf $back): array
     {
-        $nodes = array_diff_key($this->withoutSourced($held, $held->sourced), $this->reported);
-        $read = $this->withoutSourced($back, $held->sourced);
+        [$inHeld, $inBack] = $this->sourced($held, $back);
+        $nodes = array_diff_key($this->outside($held->nodes, $inHeld), $this->reported);
+        $read = $this->outside($back->nodes, $inBack);
         if (array_values($nodes) === array_values($read)) {
             return [];
         }
@@ -125,22 +126,43 @@ final class SilentLosses
     }
 
     /**
-     * The nodes of `$leaf` without those in an extension named in `$sourced`: a source of one reads as such an extension.
+     * The extensions whose content is not compared: one that a source stands for reads back as its name with other content.
+     * Where the leaves hold a different number of a name, none of them can be told apart.
      *
-     * @param \MarkupCarve\Carve\Writer\WrittenLeaf $leaf
-     * @param array<string, true> $sourced
+     * @return array{array<string, bool>, array<string, bool>} Those of `$held` and of `$back` by path.
+     */
+    private function sourced(WrittenLeaf $held, WrittenLeaf $back): array
+    {
+        $inHeld = [];
+        $inBack = [];
+        foreach ($held->extensions as $name => $isSourced) {
+            if (!in_array(true, $isSourced, true)) {
+                continue;
+            }
+            $read = $back->extensions[$name] ?? [];
+            if (count($read) === count($isSourced)) {
+                $inBack += array_filter(array_combine(array_keys($read), array_values($isSourced)));
+            } else {
+                $inHeld += $isSourced;
+                $inBack += $read;
+            }
+        }
+
+        return [$inHeld, $inBack];
+    }
+
+    /**
+     * Those of `$nodes` that are not at or below one of `$paths`.
+     *
+     * @param array<string, string> $nodes
+     * @param array<string, bool> $paths
      *
      * @return array<string, string>
      */
-    private function withoutSourced(WrittenLeaf $leaf, array $sourced): array
+    private function outside(array $nodes, array $paths): array
     {
-        $left = [];
-        foreach (array_intersect_key($leaf->extensions, $sourced) as $paths) {
-            $left += $paths;
-        }
-
-        return $left === [] ? $leaf->nodes : array_filter($leaf->nodes, static function (string $path) use ($left): bool {
-            while ($path !== '' && !isset($left[$path])) {
+        return $paths === [] ? $nodes : array_filter($nodes, static function (string $path) use ($paths): bool {
+            while ($path !== '' && !isset($paths[$path])) {
                 $path = substr($path, 0, (int)strrpos($path, '/'));
             }
 
