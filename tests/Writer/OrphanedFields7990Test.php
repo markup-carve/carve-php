@@ -135,6 +135,39 @@ final class OrphanedFields7990Test extends TestCase
         yield 'comment that takes the text' => [[$comment, $b], 'root', false];
         yield 'comment that takes a part of the text' => [[$comment, self::text("b\nc")], 'root', true];
         yield 'comment that a break in a strong ends' => [[$comment, self::strong($break, $b)], 'root', true];
+        yield 'comment that an alt text ends' => [
+            [$comment, ['type' => 'image', 'src' => 'u', 'alt' => "k\nv"]],
+            'root',
+            true,
+        ];
+
+        $link = ['type' => 'link', 'href' => "a\nb", 'children' => [$b]];
+        $reference = ['type' => 'link', 'key' => 'r', 'namespace' => 'link', 'refForm' => 'full'];
+
+        yield 'comment that a destination ends' => [[$comment, $link], 'root', true];
+        yield 'comment in front of a reference to a destination with a line feed' => [[$comment, $reference + $link], 'root', false];
+        yield 'comment that an image source ends' => [[$comment, ['type' => 'image', 'src' => "a\nb", 'alt' => 'i']], 'root', true];
+        yield 'comment that a reference key ends' => [[$comment, ['key' => "a\nb"] + $reference + $link], 'root', true];
+        yield 'comment that a mention ends' => [[$comment, ['type' => 'mention', 'kind' => 'user', 'target' => "a\nb"]], 'root', true];
+        yield 'comment in front of a block comment with a line feed' => [
+            [$comment, ['type' => 'comment', 'form' => 'block', 'value' => "a\nb"]],
+            'root',
+            false,
+        ];
+
+        $pair = ['type' => 'ruby_pair', 'base' => [$b], 'annotation' => [self::text("a\nb")]];
+
+        yield 'comment that a ruby annotation ends' => [[$comment, ['type' => 'ruby', 'pairs' => [$pair]]], 'root', true];
+        yield 'carriage returns that are text' => [[self::text("\r\r\nb")], 'root', true];
+        yield 'carriage return and a line comment' => [[self::text("\r"), $comment], 'root', true];
+        yield 'carriage return of a line ending' => [[self::text("\r"), $feed], 'root', false];
+
+        yield 'escaped comment with a line feed in its value' => [
+            [self::text(''), ['type' => 'comment', 'form' => 'line', 'value' => "k\nv"]],
+            'root',
+            true,
+        ];
+
         yield 'comment and a blank line' => [[$comment, $break, $feed], 'root', false];
         yield 'two comments' => [[$comment, $break, $comment], 'root', false];
         yield 'comment behind an empty strong' => [[self::strong(), $comment], 'root', false];
@@ -156,6 +189,38 @@ final class OrphanedFields7990Test extends TestCase
             'structure-unspellable /children/1/children/2',
         ];
         $this->assertSame([" x\n\n%% k\n%% k\nb\n", $losses], self::write((string)json_encode($blocks)));
+    }
+
+    public function testACommentThatTakesTextIsReportedByItsValue(): void
+    {
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'k'];
+        $blocks = [
+            ['type' => 'paragraph', 'children' => [self::text(' x')]],
+            ['type' => 'paragraph', 'attrs' => ['id' => 'a'], 'children' => [$comment, self::text('b')]],
+        ];
+
+        $losses = [
+            'field-unspellable /children/0/children/0/value',
+            'field-unspellable /children/1/attrs',
+            'field-unspellable /children/1/children/0/value',
+            'field-unspellable /children/1/children/1/value',
+        ];
+        $this->assertSame([" x\n\n{#a}\n%% kb\n", $losses], self::write((string)json_encode($blocks)));
+    }
+
+    public function testACommentAboveOneThatTakesTwoNodesIsReported(): void
+    {
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'k'];
+        $children = [$comment, ['type' => 'soft_break'], $comment, self::strong(self::text('b')), self::text('c')];
+        $blocks = [
+            ['type' => 'paragraph', 'children' => [self::text(' x')]],
+            ['type' => 'paragraph', 'children' => $children],
+        ];
+
+        [$source, $losses] = self::write((string)json_encode($blocks));
+        $this->assertSame(" x\n\n%% k\n%% k{*b*}c\n", $source);
+        $this->assertContains('structure-unspellable /children/1/children/0', $losses);
+        $this->assertContains('field-unspellable /children/1/children/2/value', $losses);
     }
 
     /**

@@ -13,16 +13,16 @@ namespace MarkupCarve\Carve\Writer;
 final class ParagraphLead
 {
     /**
-     * @var string
-     */
-    private const BLANKS = " \t\r\n";
-
-    /**
      * Whether the last line so far is a comment, which takes the rest of its line.
      */
     private bool $inComment = false;
 
     private bool $hasText = false;
+
+    /**
+     * Whether the line so far ends in a carriage return, which is text unless a line feed follows.
+     */
+    private bool $endsInReturn = false;
 
     private bool $isCutOff = false;
 
@@ -53,11 +53,12 @@ final class ParagraphLead
     }
 
     /**
-     * A line comment; false where it stands in another one.
+     * A line comment; false where it stands in another one or behind text.
      */
     public function startsComment(): bool
     {
-        if ($this->inComment) {
+        $this->hasText = $this->hasText || $this->endsInReturn;
+        if ($this->inComment || $this->hasText) {
             return false;
         }
         $this->leavesOutBlanks = false;
@@ -75,10 +76,12 @@ final class ParagraphLead
             $this->inComment = false;
             $written = substr($written, $end + 1);
         }
-        $count = strspn($written, self::BLANKS);
-        $blank = substr($written, 0, $count);
-        $this->leavesOutBlanks = $this->leavesOutBlanks && !str_contains($blank, "\r");
-        $this->isCutOff = $this->isCutOff || (!$this->leavesOutBlanks && str_contains($blank, "\n"));
-        $this->hasText = $count < strlen($written);
+        $written = ($this->endsInReturn ? "\r" : '') . $written;
+        $lines = preg_match('/^(?:[ \t]*+\r?+\n)*+/', $written, $match) === 1 ? $match[0] : '';
+        $this->leavesOutBlanks = $this->leavesOutBlanks && !str_contains($lines, "\r");
+        $this->isCutOff = $this->isCutOff || (!$this->leavesOutBlanks && $lines !== '');
+        $rest = ltrim(substr($written, strlen($lines)), " \t");
+        $this->endsInReturn = $rest === "\r";
+        $this->hasText = $rest !== '' && !$this->endsInReturn;
     }
 }

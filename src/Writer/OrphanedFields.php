@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
@@ -34,6 +35,25 @@ final class OrphanedFields
      * @var array<string>
      */
     private const LINE_FIELDS = ['attrs', 'lang'];
+
+    /**
+     * @var array<string>
+     */
+    private const TARGETS = ['href', 'src'];
+
+    /**
+     * The fields that an inline node writes with their line feeds. In a tooltip and an attribute one becomes a blank.
+     *
+     * @var array<string>
+     */
+    private const SPELLED_FIELDS = ['value', 'alt', 'key', 'target', 'format', 'name', ...self::TARGETS];
+
+    /**
+     * The fields with the nodes that an inline node writes.
+     *
+     * @var array<string>
+     */
+    private const SPELLED_LISTS = ['children', 'pairs', 'base', 'annotation'];
 
     /**
      * The paths of the losses the write has, true for a lost node.
@@ -147,30 +167,48 @@ final class OrphanedFields
         $lead = new ParagraphLead($onMarkerLine);
         $isFirst = true;
         $behindText = false;
+        $comments = [];
+        $last = '';
         foreach ($this->written($this->read->childList($paragraph), $path) as $at => $inline) {
             if ($this->isEmptyText($inline)) {
                 $behindText = true;
 
                 continue;
             }
-            $isComment = $inline instanceof Comment && $inline->form === CommentForm::Line;
+            $isComment = $this->isLineComment($inline);
             if ($isComment && $isFirst && $behindText && $this->isOneLine($paragraph)) {
                 // The writer escapes such a comment, so the line is text.
                 return;
             }
             $isFirst = false;
             if ($isComment && $lead->startsComment()) {
-                $this->loseNode($inline, $at);
+                $comments[$at] = $inline;
+                $last = $at;
+            } elseif ($lead->inComment()) {
+                $spelled = $this->spelled($inline);
+                if (!in_array(explode("\n", $spelled, 2)[0], ['', "\r"], true)) {
+                    // `JoinedTextLosses` reports the value of a comment that takes what stands behind it.
+                    unset($comments[$last]);
+                }
+                $lead->add($spelled);
             } else {
-                $lead->add($lead->inComment() ? $this->spelled($inline) : $this->start($inline));
+                $lead->add($this->start($inline));
             }
             if ($lead->hasText()) {
                 break;
             }
         }
+        foreach ($comments as $at => $comment) {
+            $this->loseNode($comment, $at);
+        }
         if ($lead->isCutOff()) {
             $this->loseFields($paragraph, $path);
         }
+    }
+
+    private function isLineComment(Node $inline): bool
+    {
+        return $inline instanceof Comment && $inline->form === CommentForm::Line;
     }
 
     private function isEmptyText(Node $inline): bool
@@ -208,12 +246,28 @@ final class OrphanedFields
     private function spelled(Node $inline): string
     {
         $start = $this->start($inline);
-        if ($start !== 'x') {
+        // The writer puts the value of these comments on one line.
+        if ($start !== 'x' || ($inline instanceof Comment && $inline->form !== CommentForm::Braced)) {
             return $start;
         }
-        $children = array_map($this->spelled(...), $this->read->childList($inline));
+        // These write their source.
+        $source = $inline instanceof CitationGroup ? $inline->raw : $this->read->inlineSourceText($inline);
+        if ($source !== null) {
+            return 'x' . $source;
+        }
+        $parts = [];
+        foreach (self::SPELLED_LISTS as $field) {
+            array_push($parts, ...array_map($this->spelled(...), $this->read->nodes($inline, $field) ?? []));
+        }
+        // A reference writes its key and not what the key resolves to.
+        $isReference = $this->read->has($inline, 'key');
+        foreach (self::SPELLED_FIELDS as $field) {
+            if (!$isReference || !in_array($field, self::TARGETS, true)) {
+                $parts[] = $this->read->string($inline, $field) ?? '';
+            }
+        }
 
-        return 'x' . ($this->read->string($inline, 'value') ?? '') . implode('', $children) . 'x';
+        return 'x' . implode('x', $parts) . 'x';
     }
 
     /**
