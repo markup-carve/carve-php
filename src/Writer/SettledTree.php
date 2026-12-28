@@ -234,6 +234,7 @@ final class SettledTree
         $supplied = [];
         $moved = [];
         $count = count($nodes);
+        [$start, $end] = $this->breaksAtEdges($nodes);
         for ($index = 0; $index < $count; $index += $length) {
             $length = $this->runLength($nodes, $index);
             $run = array_slice($nodes, $index, $length);
@@ -241,7 +242,7 @@ final class SettledTree
             $isLost = array_intersect_key(array_flip($paths), $this->lost) !== [];
             // The rounds of a block that stands in no other one end alone.
             $isAlone = !$isLost || $path === '/children' || !$this->isWritable($run[0]);
-            $settled = $isAlone ? null : $this->settled($run, $index === 0 || $index + $length === $count);
+            $settled = $isAlone ? null : $this->settled($run, $paths[0], $index < $start || $index >= $end);
             foreach ($run as $next => $node) {
                 $from = $paths[$next];
                 $to = $at . '/' . count($out);
@@ -311,8 +312,7 @@ final class SettledTree
     }
 
     /**
-     * How many nodes from `$index` on are taken together: the writer joins the code or math spans side by side, and breaks
-     * at an edge are lost as one.
+     * How many nodes from `$index` on are taken together: the writer joins the code or math spans side by side.
      *
      * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $index
@@ -320,14 +320,9 @@ final class SettledTree
     private function runLength(array $nodes, int $index): int
     {
         $first = $nodes[$index];
-        $isLike = match (true) {
-            $first instanceof Code, $first instanceof Math => static fn (Node $node): bool => $node instanceof $first,
-            $first instanceof SoftBreak, $first instanceof HardBreak =>
-                static fn (Node $node): bool => $node instanceof SoftBreak || $node instanceof HardBreak,
-            default => static fn (Node $node): bool => false,
-        };
+        $isJoined = $first instanceof Code || $first instanceof Math;
         $length = 1;
-        while (isset($nodes[$index + $length]) && $isLike($nodes[$index + $length])) {
+        while ($isJoined && isset($nodes[$index + $length]) && $nodes[$index + $length] instanceof $first) {
             $length++;
         }
 
@@ -335,18 +330,45 @@ final class SettledTree
     }
 
     /**
+     * The index behind the breaks that `$nodes` start with, and that of the first one of those that they end with.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     *
+     * @return array{int, int}
+     */
+    private function breaksAtEdges(array $nodes): array
+    {
+        $end = count($nodes);
+        $start = 0;
+        while ($start < $end && $this->isBreak($nodes[$start])) {
+            $start++;
+        }
+        while ($end > $start && $this->isBreak($nodes[$end - 1])) {
+            $end--;
+        }
+
+        return [$start, $end];
+    }
+
+    private function isBreak(Node $node): bool
+    {
+        return $node instanceof SoftBreak || $node instanceof HardBreak;
+    }
+
+    /**
      * What the source of `$nodes` alone reads as, null where they have a spelling or something else in the tree is their loss.
      *
      * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
-     * @param bool $isEdge Whether they stand first or last. Only there a break is lost for itself.
+     * @param string $path The path of the first one.
+     * @param bool $isEdge Whether they are breaks before or behind all else. Only there a break is lost for itself.
      *
      * @return array<\MarkupCarve\Carve\Ast\Node>|null
      */
-    private function settled(array $nodes, bool $isEdge): ?array
+    private function settled(array $nodes, string $path, bool $isEdge): ?array
     {
         $first = $nodes[0];
         if ($first instanceof SoftBreak || $first instanceof HardBreak) {
-            return $isEdge ? [] : null;
+            return $isEdge ? $this->settledBreak($first, $path) : null;
         }
         if (!$first instanceof InlineContent) {
             return $this->readAlone($nodes, $nodes, '/children/0');
@@ -359,6 +381,22 @@ final class SettledTree
         }
 
         return count($back) === 1 && $back[0] instanceof Paragraph ? $this->read->childList($back[0]) : null;
+    }
+
+    /**
+     * Nothing for a lost break, one without its fields where only those are lost.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function settledBreak(SoftBreak|HardBreak $break, string $path): array
+    {
+        foreach ($this->losses[$path] ?? [] as $entry) {
+            if ((string)$entry->path === $path) {
+                return [];
+            }
+        }
+
+        return [$break instanceof HardBreak ? new HardBreak() : new SoftBreak()];
     }
 
     /**
@@ -375,7 +413,7 @@ final class SettledTree
         $all = [...$blocks, ...$this->definitionsOf($nodes)];
         $children = array_values(array_filter($all, static fn (Node $node): bool => $node instanceof BlockContent));
         $document = new Document($children, extensions: $this->tree->extensions);
-        $written = ($this->write)($document, new MovedLayout(static fn (string $path): ?string => null));
+        $written = ($this->write)($document, new MovedLayout());
         $isLost = static fn (Diagnostic $entry): bool => str_starts_with((string)$entry->path, $place);
         if (array_filter($written->result->diagnostics, $isLost) === []) {
             return null;
@@ -410,7 +448,7 @@ final class SettledTree
     }
 
     /**
-     * What a definition has in common with the references to it, whose keys can have other letter cases, but not those of an abbreviation.
+     * What a definition has in common with the references to it. The key of an abbreviation is its text.
      */
     private function nameOf(Node $node): string
     {

@@ -145,6 +145,9 @@ final readonly class WrittenLeaves
                 $this->addBlock($value, $at, $leaves);
             } elseif (is_array($value) && $this->isLeaf($node, $field)) {
                 $leaves[$at] = new WrittenLeaf();
+                /** @var array<\MarkupCarve\Carve\Ast\Node> $nodes */
+                $nodes = $value;
+                $leaves[$at]->lists[$at] = $nodes;
                 foreach ($value as $index => $child) {
                     // Only a node needs the letters of its texts.
                     if ($child instanceof Text) {
@@ -235,7 +238,15 @@ final readonly class WrittenLeaves
             return '';
         }
         if ($node instanceof InlineExtension) {
+            if ($node->source === null && !str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR)) {
+                $leaf->extensions[$node->name][$path] = true;
+                $leaf->nodes[$path] = $node->type()->value . ' ' . $node->name . WrittenLeaf::CONTENT;
+                $this->addFields($node, $path, $leaf, $keyed);
+
+                return '';
+            }
             // Its source stands for what it holds.
+            $leaf->sourced[$node->source->name ?? $node->name] = true;
             $inner = new WrittenLeaf();
             $this->addFields($node, $path, $inner, $keyed);
             array_push($leaf->texts, ...$inner->texts);

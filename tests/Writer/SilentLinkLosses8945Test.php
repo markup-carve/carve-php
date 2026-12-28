@@ -345,6 +345,61 @@ final class SilentLinkLosses8945Test extends TestCase
             "\n\n\n[OK](legit)\n\n$`a\r\n\r\nb`\n",
             $isGone,
         ];
+
+        $label = [...$codes, self::text('[z][a]'), $legit];
+        $soft = ['type' => 'soft_break'];
+        $hard = ['type' => 'hard_break'];
+
+        yield 'hard break in front of a lost soft break' => [
+            [self::paragraph(...$label, ...[self::text('x'), $hard, $soft])],
+            "`ab`\\[z]\\[a][OK](legit)x\\\n",
+            [...$second, 'structure-unspellable /children/0/children/6'],
+        ];
+
+        yield 'hard break behind a lost soft break at the start' => [
+            [self::paragraph($soft, $hard, ...$label)],
+            "\\\n`ab`\\[z]\\[a][OK](legit)\n",
+            ['structure-unspellable /children/0/children/0', 'structure-unspellable /children/0/children/3'],
+        ];
+
+        yield 'hard break that loses its attributes only' => [
+            [self::paragraph(...$label, ...[self::text('x'), $hard + ['attrs' => ['classes' => ['c']]]])],
+            "`ab`\\[z]\\[a][OK](legit)x\\\n",
+            [...$second, 'field-unspellable /children/0/children/5/attrs'],
+        ];
+
+        yield 'keys that differ in their letter case' => [
+            [
+                self::paragraph(...$codes, ...[self::text('[z][OK]'), $reference('ok', 'one', 'OK')]),
+                $define('ok', 'one'),
+                $define('OK', 'two'),
+            ],
+            "`ab`\\[z]\\[OK][OK][ok]\n\n[ok]: one\n\n[OK]: two\n",
+            $second,
+        ];
+
+        yield 'first of two equal links is lost' => [
+            [self::paragraph(...$label, ...[self::text(' and '), $legit, self::text("a\n\nb")])],
+            "`ab`\\[z][a][OK](legit) and [OK](legit)a\n\nb\n",
+            [...$second, 'structure-unspellable /children/0/children/3', 'field-unspellable /children/0/children/6/value'],
+        ];
+
+        yield 'last of three equal links is lost' => [
+            [
+                self::paragraph(
+                    ...$codes,
+                    ...[self::text('q '), $legit, self::text(' r '), $legit, self::text(' s[z][a]'), $legit, self::text("a\n\nb")],
+                ),
+            ],
+            "`ab`q [OK](legit) r [OK](legit) s\\[z][a][OK](legit)a\n\nb\n",
+            [...$second, 'structure-unspellable /children/0/children/7', 'field-unspellable /children/0/children/8/value'],
+        ];
+
+        yield 'link in an inline extension without a source' => [
+            [self::paragraph(['type' => 'inline_extension', 'name' => 'wiki', 'children' => $label])],
+            ":wiki[`ab`\\[z\\]\\[a\\][OK](legit)]\n",
+            ['structure-unspellable /children/0/children/0/children/1'],
+        ];
     }
 
     public function testALayoutFollowsTheNodesThatMove(): void

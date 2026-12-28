@@ -21,14 +21,19 @@ use MarkupCarve\Carve\Layout\LayoutWrap;
 final readonly class MovedLayout
 {
     /**
-     * @param \Closure(string): ?string $path Gives the path of a node in the copy, null where the copy lacks it.
+     * @param (\Closure(string): ?string)|null $path Gives the path of a node in the copy, null where the copy lacks it. None
+     *   for a copy that holds no node with an entry.
      */
-    public function __construct(private Closure $path)
+    public function __construct(private ?Closure $path = null)
     {
     }
 
     public function of(?Layout $layout): ?Layout
     {
+        if ($this->path === null) {
+            return $layout?->withNodes([]);
+        }
+
         return $layout?->withNodes(array_values(array_filter(array_map($this->entry(...), $layout->nodes))));
     }
 
@@ -37,8 +42,8 @@ final readonly class MovedLayout
      */
     public function entry(LayoutNode $entry): ?LayoutNode
     {
-        $path = ($this->path)($entry->path);
-        if ($path === null) {
+        $path = $this->path === null ? null : ($this->path)($entry->path);
+        if ($this->path === null || $path === null) {
             return null;
         }
         $wraps = $entry->wraps;

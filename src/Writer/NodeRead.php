@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Inline\Chars;
 
 /**
  * The writer's one read layer over a readonly node. Stateless: `State::$read` holds the one a write uses. What the
@@ -143,7 +144,7 @@ final class NodeRead
     {
         $key = $this->string($node, 'key');
 
-        return $key === null ? null : mb_strtolower(trim((string)preg_replace('/\s+/', ' ', $key)));
+        return $key === null ? null : Chars::fold($key);
     }
 
     /**

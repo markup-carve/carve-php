@@ -45,6 +45,21 @@ final class WrittenLeaf
     public array $nodes = [];
 
     /**
+     * @var array<string, array<string, true>> The paths of the extensions that are written as what they hold, by name.
+     */
+    public array $extensions = [];
+
+    /**
+     * @var array<string, true> The names of the extensions whose source stands for what they hold.
+     */
+    public array $sourced = [];
+
+    /**
+     * @var array<string, array<\MarkupCarve\Carve\Ast\Node>> The lists of nodes that the leaf stands for, by path.
+     */
+    public array $lists = [];
+
+    /**
      * @var array<string> The spelling of each text that the write reports. It keeps the escapes of the reported openers.
      */
     public array $lost = [];

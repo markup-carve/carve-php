@@ -49,22 +49,26 @@ final class SilentLosses
      */
     public function in(WrittenLeaf $held, WrittenLeaf $back): array
     {
-        $nodes = array_diff_key($held->nodes, $this->reported);
-        if (array_values($nodes) === array_values($back->nodes)) {
+        $nodes = array_diff_key($this->withoutSourced($held, $held->sourced), $this->reported);
+        $read = $this->withoutSourced($back, $held->sourced);
+        if (array_values($nodes) === array_values($read)) {
             return [];
         }
         $same = static fn (string $node): string => $node;
-        $missing = $this->matched($nodes, $back->nodes, $same)[1];
+        $places = new NodePlaces($held, $back);
+        $missing = $this->matched($nodes, $read, $same, $places)[1];
         if ($missing === []) {
             return [];
         }
         // One with a loss below it can read as another node does, so it chooses last.
-        $changed = array_intersect_key($nodes, $this->changed + $this->above($missing));
-        [$left, $missing] = $this->matched(array_diff_key($nodes, $changed), $back->nodes, $same);
-        [$left, $changed] = $this->matched($changed, $left, $same);
-        [$left, $renamed] = $this->matched($changed, $left, $this->nameOf(...));
+        $above = $this->above($missing);
+        $isChanged = fn (string $path): bool => isset($this->changed[$path]) || isset($above[$path]);
+        $changed = array_filter($nodes, $isChanged, ARRAY_FILTER_USE_KEY);
+        [$left, $missing] = $this->matched(array_diff_key($nodes, $changed), $read, $same, $places);
+        [$left, $changed] = $this->matched($changed, $left, $same, $places);
+        [$left, $renamed] = $this->matched($changed, $left, $this->nameOf(...), $places);
         $named = array_filter($renamed, $this->hasReportedName(...), ARRAY_FILTER_USE_KEY);
-        $gone = $this->matched($named, $left, $this->typeOf(...))[1];
+        $gone = $this->matched($named, $left, $this->typeOf(...), $places)[1];
 
         return array_keys($missing + array_diff_key($renamed, $named) + $gone);
     }
@@ -94,29 +98,54 @@ final class SilentLosses
      * @param array<string, string> $nodes
      * @param array<string, string> $back
      * @param \Closure(string): string $by
+     * @param \MarkupCarve\Carve\Writer\NodePlaces $places Tells which of several nodes that are the same found one.
      *
      * @return array{array<string, string>, array<string, string>} What is left of `$back`, and those of `$nodes` that found none.
      */
-    private function matched(array $nodes, array $back, Closure $by): array
+    private function matched(array $nodes, array $back, Closure $by, NodePlaces $places): array
     {
         if ($nodes === []) {
             return [$back, []];
         }
-        $places = [];
-        foreach ($back as $path => $node) {
-            $places[$by($node)][] = $path;
-        }
-        $missing = [];
+        $held = [];
         foreach ($nodes as $path => $node) {
-            $name = $by($node);
-            if (($places[$name] ?? []) === []) {
-                $missing[$path] = $node;
-            } else {
-                unset($back[array_pop($places[$name])]);
+            $held[$by($node)][] = $path;
+        }
+        $read = [];
+        foreach ($back as $path => $node) {
+            $read[$by($node)][] = $path;
+        }
+        foreach ($held as $name => $paths) {
+            foreach ($places->pairs($paths, $read[$name] ?? []) as $path => $found) {
+                unset($nodes[$path], $back[$found]);
             }
         }
 
-        return [$back, $missing];
+        return [$back, $nodes];
+    }
+
+    /**
+     * The nodes of `$leaf` without those in an extension named in `$sourced`: a source of one reads as such an extension.
+     *
+     * @param \MarkupCarve\Carve\Writer\WrittenLeaf $leaf
+     * @param array<string, true> $sourced
+     *
+     * @return array<string, string>
+     */
+    private function withoutSourced(WrittenLeaf $leaf, array $sourced): array
+    {
+        $left = [];
+        foreach (array_intersect_key($leaf->extensions, $sourced) as $paths) {
+            $left += $paths;
+        }
+
+        return $left === [] ? $leaf->nodes : array_filter($leaf->nodes, static function (string $path) use ($left): bool {
+            while ($path !== '' && !isset($left[$path])) {
+                $path = substr($path, 0, (int)strrpos($path, '/'));
+            }
+
+            return $path === '';
+        }, ARRAY_FILTER_USE_KEY);
     }
 
     private function hasReportedName(string $path): bool
