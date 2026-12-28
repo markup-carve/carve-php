@@ -221,6 +221,15 @@ final class LoneCrBodies8954Test extends TestCase
         }
     }
 
+    public function testTakesTheLineOfACrInATextThatEndsInACr(): void
+    {
+        $texts = '"children":[{"type":"text","value":"\r\n\r"},{"type":"text","value":"b"}]}';
+        $this->assertWritten("- == \rb\n", ['/0/0/0/0/value'], self::list('{"type":"heading","level":2,' . $texts), false);
+        $this->assertWritten("- \rb\n- a\n", ['/0/0/0/0/value'], self::list('{"type":"paragraph",' . $texts, self::A), false);
+        $attributed = '{"type":"paragraph","attrs":{"id":"x"},' . $texts;
+        $this->assertWritten("- {#x}\n  \rb\n", ['/0/0/0/0/value'], self::list($attributed), false);
+    }
+
     public function testKeepsTheCrInFrontOfATextWithMetadata(): void
     {
         $heading = '{"type":"heading","level":2,"children":[{"type":"text","value":"\n\r"},'
@@ -256,13 +265,31 @@ final class LoneCrBodies8954Test extends TestCase
         yield 'attributes in front of an empty ruby' => [$kept, ['/0/0/attrs', '/0/0/0/value', '/0/1/0'], $x . ',' . $ruby];
         yield 'attributes behind an empty ruby' => [$kept, ['/0/0', '/0/0/0', '/0/1/attrs', '/0/1/0/value'], $ruby . ',' . $x];
         yield 'content behind an empty ruby' => ["[^n]: a\n", ['/0/0', '/0/1', '/0/1/0'], $x . ',' . $ruby . ',' . self::A];
+
+        $bare = str_replace(self::CR, '{"type":"ruby","pairs":[]}', $x);
+
+        yield 'attributes of an empty ruby' => ["[^n]: {#x}\n", ['/0/0/attrs', '/0/0/0'], $bare];
+        yield 'attributes of an empty ruby behind an empty paragraph' => [
+            "[^n]: {#x}\n", ['/0/0', '/0/1/attrs', '/0/1/0'], self::block('paragraph', '') . ',' . $bare,
+        ];
+
+        yield 'attributes of an empty ruby behind a CR' => [
+            "[^n]: {#x}\n", ['/0/0', '/0/0/0', '/0/1/attrs', '/0/1/0'], self::paragraph(self::CR) . ',' . $bare,
+        ];
+
         yield 'attributes above two lines of a CR' => [
-            "[^n]: {#x}\n  \r\n  \r\n",
-            ['/0/0/attrs', '/0/0/0/value', '/0/0/2/value'],
+            $kept,
+            ['/0/0/attrs', '/0/0/0/value', '/0/0/1', '/0/0/2/value'],
             str_replace(self::CR, self::CR . ',' . self::SOFT . ',' . self::CR, $x),
         ];
 
         $heading = '{"type":"heading","level":2,"children":[{"type":"text","value":"\r\n"}]}';
+        $caps = self::block('small_caps', self::SOFT . ',{"type":"text","value":"\r\n\r\n"},' . self::CR);
+
+        yield 'lines of a CR in small caps in front of the text of a heading' => [
+            "[^n]: == \rb\n", ['/0/0/0', '/0/0/0/1/value'],
+            '{"type":"heading","level":2,"children":[' . $caps . ',{"type":"text","value":"b"}]}',
+        ];
 
         yield 'a CRLF in a heading' => ["[^n]: == \r\n", ['/0/0/0/value'], $heading];
     }

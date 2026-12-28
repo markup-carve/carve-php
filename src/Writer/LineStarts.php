@@ -85,7 +85,7 @@ final readonly class LineStarts
     }
 
     /**
-     * `firstContent()`, or the first node with a CR where none of them has content.
+     * `firstContent()`, or the last node with a CR where none of them has content.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param bool $behindCr
@@ -98,7 +98,7 @@ final readonly class LineStarts
         if ($content < count($nodes) || !$this->takesCr) {
             return [$content, $behindCr];
         }
-        for ($at = 0; $at < $content; $at++) {
+        for ($at = $content - 1; $at >= 0; $at--) {
             if ($this->holdsCr([$nodes[$at]])) {
                 return [$at, false];
             }
@@ -150,6 +150,22 @@ final readonly class LineStarts
     {
         return ($node instanceof Ruby && $node->pairs === [])
             || ($node instanceof Node && ($this->read->isOmittedPair($node) || $this->isOmittedLink($node)));
+    }
+
+    /**
+     * Whether a ruby without pairs or a reference without content stands in the blank `$nodes`.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    public function holdsOmitted(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof Ruby || $node instanceof Link || $this->holdsOmitted($this->inner($node) ?? [])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -280,8 +296,8 @@ final readonly class LineStarts
         $lead = $behindCr ? "\r" : '';
         $blank = $lead . substr($value, 0, strspn($value, " \t\r\n"));
         if ($this->takesCr && strlen($blank) === strlen($lead . $value)) {
-            // The CRs stay where nothing else stands behind the breaks.
-            $blank = substr($blank, 0, (int)strpos($blank, "\r"));
+            // The last CR can stand on the line of the content behind `$value`.
+            $blank = substr($blank, 0, (int)strrpos($blank, "\r"));
         }
         if (preg_match($this->takesCr ? self::KEPT_CR : '/\r(?!\n)/', $blank, $match, PREG_OFFSET_CAPTURE) === 1) {
             $blank = substr($blank, 0, $match[0][1]);

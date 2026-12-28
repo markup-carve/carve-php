@@ -84,9 +84,13 @@ final readonly class BlankBlocks
         return $this->areBare($node->children, CrLines::StayInHeading) ? CrLines::StayUnderAttributes : CrLines::StayInHeading;
     }
 
-    private function isAttributed(Paragraph $node): bool
+    /**
+     * Whether the attribute line of the blank `$node` is written.
+     */
+    private function keepsAttributes(Paragraph $node): bool
     {
-        return $node->attrs !== null || $node->lang !== null;
+        return ($node->attrs !== null || $node->lang !== null)
+            && ($this->bodyStarts->holdsCr($node->children) || $this->bodyStarts->holdsOmitted($node->children));
     }
 
     /**
@@ -96,7 +100,7 @@ final readonly class BlankBlocks
     {
         return match (true) {
             $block instanceof Paragraph => $block->caption === null && $this->bodyStarts->areBlank($block->children)
-                && !($crLines->staysUnderAttributes() && $this->isAttributed($block) && $this->bodyStarts->holdsCr($block->children)),
+                && !($crLines->staysUnderAttributes() && $this->keepsAttributes($block)),
             $block instanceof Heading => $this->openerStarts->areBlank($block->children)
                 && !($crLines->staysInHeading() && $this->openerStarts->holdsCr($block->children)),
             $block instanceof ListNode, $block instanceof DefinitionList => $block->children === [],
@@ -116,6 +120,14 @@ final readonly class BlankBlocks
             $block instanceof BlockExtension && $block->source === null => $block->fallback,
             default => null,
         };
+    }
+
+    /**
+     * Whether `$node` holds only blank lines, so that no text stands below its attribute line.
+     */
+    public function isBlankText(Paragraph $node): bool
+    {
+        return $this->bodyStarts->areBlank($node->children);
     }
 
     /**

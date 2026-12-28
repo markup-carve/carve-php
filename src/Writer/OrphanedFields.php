@@ -243,7 +243,7 @@ final class OrphanedFields
         foreach ($comments as $at => $comment) {
             $this->loseNode($comment, $at);
         }
-        if ($lead->isCutOff()) {
+        if ($lead->isCutOff() || $this->blankBlocks->isBlankText($paragraph)) {
             $this->loseFields($paragraph, $path);
         }
     }
