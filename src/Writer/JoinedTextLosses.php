@@ -100,8 +100,11 @@ final class JoinedTextLosses
      */
     private array $lost = [];
 
+    private readonly VanishedBlocks $vanished;
+
     public function __construct(private readonly NodeRead $read, private readonly WriteResult $written)
     {
+        $this->vanished = new VanishedBlocks($read);
         foreach ($written->diagnostics as $entry) {
             $at = (string)$entry->path;
             $this->lost[$at] = ($this->lost[$at] ?? false) || $entry->code->value === 'structure-unspellable';
@@ -247,7 +250,9 @@ final class JoinedTextLosses
             }
             $changed = $this->changed;
             $this->changed = [];
-            $aligned = $this->content($node, $below, $leaves);
+            // C2-W-124: a block that reads back as none takes nothing of the block behind it.
+            $vanished = $this->vanished->has($node);
+            $aligned = $this->content($node, $below, $vanished ? new ReadLeaves($this->read, []) : $leaves);
             // A lost block without content has one loss, its own.
             foreach (($this->lost[$below] ?? true) ? [] : $this->changed as $field => $kind) {
                 $changed[$field] = $kind;
@@ -256,7 +261,7 @@ final class JoinedTextLosses
             if (!$aligned) {
                 return;
             }
-            $leaves->exact = false;
+            $leaves->exact = $leaves->exact && $vanished;
         }
     }
 

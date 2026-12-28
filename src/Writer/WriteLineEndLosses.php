@@ -394,23 +394,26 @@ trait WriteLineEndLosses
         return null;
     }
 
-    private function vanishingParagraph(Node $node): bool
-    {
-        return $node instanceof Paragraph && count($node->children) === 1 && $node->children[0] instanceof Text
-            && $node->children[0]->value === "\r" && BraceBlock::of($node) === '' && BraceBlock::of($node->children[0]) === '';
-    }
-
     /**
+     * C2-W-124: whether `$node` is a paragraph that reads back as no block and has a report for that.
+     *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, bool> $lost
      */
     private function lostParagraphBody(Node $node, string $path, array $lost): bool
     {
-        $first = $path . '/children/0';
+        if (!$node instanceof Paragraph || !(new VanishedBlocks($this->nodeRead))->has($node)) {
+            return false;
+        }
+        foreach ($node->children as $at => $_) {
+            $child = $path . '/children/' . $at;
+            if (isset($lost[$child]) || isset($lost[$child . '/value'])) {
+                return true;
+            }
+        }
 
-        return ($this->nodeRead->isPlainEmptyParagraph($node) && ($lost[$first] ?? false))
-            || ((isset($lost[$first . '/value']) || ($lost[$first] ?? false)) && $this->vanishingParagraph($node));
+        return false;
     }
 
     /**

@@ -42,7 +42,9 @@ final readonly class LiveText
         $reading = $this->safest(new LiveTree($tree, $written->diagnostics), $written->source);
         $escaped = new ReadWrite(new WriteResult($reading->source, $written->diagnostics), $reading->read);
 
-        return $escaped->reporting((new StandingNodes(new NodeRead()))->without($tree, $escaped->result));
+        return $escaped->reporting(
+            (new StandingNodes(new NodeRead()))->without($tree, $escaped->result, $reading->source !== $written->source),
+        );
     }
 
     /**

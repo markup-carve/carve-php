@@ -29,19 +29,25 @@ final class StandingNodes
 
     private readonly ReadonlyInput $input;
 
+    private readonly VanishedBlocks $vanished;
+
     public function __construct(private readonly NodeRead $read)
     {
         $this->compare = new CompareSession(new TextWriteContext());
         $this->input = new ReadonlyInput(kinds: true, nodeIds: false);
+        $this->vanished = new VanishedBlocks($read);
     }
 
     /**
-     * The losses of `$written` without those of a node that its source holds, unless no loss would be left. A tree without
-     * a span and without a block extension keeps the reports that carve-js gives it.
+     * The losses of `$written` without those of a node that its source holds, unless no loss would be left. The reports
+     * of a tree without a span and without a block extension were made for its source, unless that is `$respelled`.
      */
-    public function without(Document $tree, WriteResult $written): WriteResult
+    public function without(Document $tree, WriteResult $written, bool $respelled): WriteResult
     {
-        if (array_filter($written->diagnostics, $this->isContent(...)) === [] || !$this->holdsSpanOrExtension($tree)) {
+        if (
+            array_filter($written->diagnostics, $this->isContent(...)) === []
+            || (!$respelled && !$this->holdsSpanOrExtension($tree))
+        ) {
             return $written;
         }
         $limit = new SpanLimit($this->read, $tree);
@@ -113,21 +119,26 @@ final class StandingNodes
     private function settled(Document $tree, WriteResult $written): WriteResult
     {
         $back = $this->compare->withForms($this->compare->unpositioned($written->source));
-        $this->collect((new ReadExtensions($this->read))->in($tree, $back, $written->diagnostics), $back, '');
+        $crs = new ReportedCrs($this->read, $tree, $written->diagnostics);
+        $this->collect((new ReadExtensions($this->read))->in($crs->cut(), $back, $written->diagnostics), $back, '');
         $kept = $this->paths === [] ? $written->diagnostics : array_values(array_filter(
             $written->diagnostics,
-            fn (Diagnostic $entry): bool => !$this->isContent($entry) || !$this->stands((string)$entry->path),
+            fn (Diagnostic $entry): bool => !$this->isContent($entry) || !$this->stands((string)$entry->path)
+                || $crs->has((string)$entry->path),
         ));
 
         return $kept === [] ? $written : new WriteResult($written->source, $kept);
     }
 
     /**
-     * Fewer nodes than supplied do not show which one is lost, so only a longer or equally long list counts.
+     * Beside the blocks that read back as none, fewer nodes than supplied do not show which one is lost, so only a longer
+     * or equally long list counts.
      */
     private function collect(Node $node, Node $back, string $path): void
     {
-        $nodes = array_values($this->read->childList($node));
+        $supplied = array_filter($this->read->childList($node), fn (Node $child): bool => !$this->vanished->has($child));
+        $at = array_keys($supplied);
+        $nodes = array_values($supplied);
         $read = array_values($this->read->childList($back));
         $count = count($nodes);
         $extra = count($read) - $count;
@@ -135,16 +146,16 @@ final class StandingNodes
             return;
         }
         for ($head = 0; $head < $count && $this->isEqual($nodes[$head], $read[$head]); $head++) {
-            $this->paths["$path/children/$head"] = true;
+            $this->paths["$path/children/{$at[$head]}"] = true;
         }
         for ($tail = $count - 1; $tail >= $head && $this->isEqual($nodes[$tail], $read[$tail + $extra]); $tail--) {
-            $this->paths["$path/children/$tail"] = true;
+            $this->paths["$path/children/{$at[$tail]}"] = true;
         }
-        for ($at = $head; $extra === 0 && $at <= $tail; $at++) {
-            if ($this->isEqual($nodes[$at], $read[$at])) {
-                $this->paths["$path/children/$at"] = true;
-            } elseif ($nodes[$at]->type() === $read[$at]->type()) {
-                $this->collect($nodes[$at], $read[$at], "$path/children/$at");
+        for ($i = $head; $extra === 0 && $i <= $tail; $i++) {
+            if ($this->isEqual($nodes[$i], $read[$i])) {
+                $this->paths["$path/children/{$at[$i]}"] = true;
+            } elseif ($nodes[$i]->type() === $read[$i]->type()) {
+                $this->collect($nodes[$i], $read[$i], "$path/children/{$at[$i]}");
             }
         }
     }

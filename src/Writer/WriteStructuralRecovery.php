@@ -780,17 +780,20 @@ trait WriteStructuralRecovery
         return $recovered->diagnostics === [] ? $recovered : $written;
     }
 
+    /**
+     * A changed reference key beside a structural loss can come from it, so it keeps no write from the recovery.
+     */
     private function onlyStructuralLoss(WriteResult $written): bool
     {
-        if ($written->diagnostics === []) {
-            return false;
-        }
+        $isStructural = false;
         foreach ($written->diagnostics as $entry) {
-            if (!isset(self::RECOVERABLE_CODES[$entry->code->value])) {
+            $isRecoverable = isset(self::RECOVERABLE_CODES[$entry->code->value]);
+            if (!$isRecoverable && !str_ends_with((string)$entry->path, '/key')) {
                 return false;
             }
+            $isStructural = $isStructural || $isRecoverable;
         }
 
-        return true;
+        return $isStructural;
     }
 }
