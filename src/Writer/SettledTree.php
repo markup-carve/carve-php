@@ -343,14 +343,13 @@ final class SettledTree
             $content = new SettledList($list->next() . '/children', $at, $list->count());
             $parts = $this->settledParts($this->read->childList($node), "$path/children", $content);
             $first = $parts[0] === $node->children ? $node : $this->read->with($node, ['children' => $parts[0]]);
-            $others = array_map(
-                static fn (array $part): Paragraph => new Paragraph(
-                    array_values(array_filter($part, static fn (Node $child): bool => $child instanceof InlineContent)),
-                ),
-                array_slice($parts, 1),
-            );
+            $blocks = [$first];
+            foreach (array_slice($parts, 1) as $part) {
+                $inlines = array_filter($part, static fn (Node $child): bool => $child instanceof InlineContent);
+                $blocks[] = new Paragraph(array_values($inlines));
+            }
 
-            return [$first, ...$others];
+            return $blocks;
         } finally {
             $this->leaf = $around;
         }
@@ -427,7 +426,10 @@ final class SettledTree
         }
         $parts = $list->parts();
         if ($parts !== [$nodes]) {
-            $this->supplied += $list->supplied();
+            // A list that is settled for other losses again takes its later paths.
+            foreach ($list->supplied() as $place => $supplied) {
+                $this->supplied[$place] = $supplied;
+            }
             $this->moved += $moved;
         }
 
