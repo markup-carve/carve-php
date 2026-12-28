@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\Ruby;
+use MarkupCarve\Carve\Ast\Node\Section;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -72,7 +73,14 @@ final class OrphanedFields
      */
     private array $lost = [];
 
+    /**
+     * @var array<string, true> The paths of the blocks that are taken out of the start of a body.
+     */
+    private array $leftOut = [];
+
     private readonly State $losses;
+
+    private readonly BlankBlocks $blankBlocks;
 
     private string $source = '';
 
@@ -88,6 +96,7 @@ final class OrphanedFields
     public function __construct(private readonly NodeRead $read, private readonly bool $isSettled)
     {
         $this->losses = new State([], false, false);
+        $this->blankBlocks = new BlankBlocks($read);
     }
 
     /**
@@ -118,12 +127,13 @@ final class OrphanedFields
     {
         foreach ($blocks as $at => $block) {
             $here = $path . '/children/' . $at;
+            if (isset($this->leftOut[$here])) {
+                continue;
+            }
             if (!($this->lost[$here] ?? false) || $this->holdsWrittenBlocks($block)) {
                 $this->block($block, $here, $onMarkerLine);
-                $onMarkerLine = false;
-            } elseif ($onMarkerLine) {
-                $onMarkerLine = $this->isLeftOut($block);
             }
+            $onMarkerLine = false;
         }
     }
 
@@ -136,23 +146,6 @@ final class OrphanedFields
             && !$this->read->holdsInlines($this->read->kind($block));
     }
 
-    /**
-     * Whether the writer writes nothing for `$block`, which is lost.
-     */
-    private function isLeftOut(Node $block): bool
-    {
-        if (!$this->read->holdsInlines($this->read->kind($block))) {
-            return false;
-        }
-        foreach ($this->written($this->read->childList($block), '') as $inline) {
-            if (!$inline instanceof SoftBreak && !$this->isEmptyText($inline)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     private function block(Node $block, string $path, bool $onMarkerLine): void
     {
         // These write their source.
@@ -162,15 +155,31 @@ final class OrphanedFields
         if ($block instanceof Paragraph) {
             $this->paragraph($block, $path, $onMarkerLine);
         } elseif (!$this->read->holdsInlines($this->read->kind($block))) {
+            $this->leaveOut($block, $path);
             $this->blocks(
                 $this->read->childList($block),
                 $path,
-                $block instanceof ListItem || $block instanceof DefinitionDescription || $block instanceof Footnote,
+                $block instanceof ListItem || $block instanceof DefinitionDescription || $block instanceof Footnote
+                    || ($onMarkerLine && $block instanceof Section),
             );
         }
         $caption = $this->read->node($block, 'caption');
         if ($caption instanceof Caption && !($this->lost[$path . '/caption'] ?? false)) {
             $this->caption($caption, $path . '/caption');
+        }
+    }
+
+    /**
+     * Records the paths of the blocks that `EmptyBodies` takes out of the start of the body `$node`.
+     */
+    private function leaveOut(Node $node, string $path): void
+    {
+        foreach ($this->blankBlocks->opening($node)->counts ?? [] as $count) {
+            $path .= '/children/';
+            for ($at = 0; $at < $count; $at++) {
+                $this->leftOut[$path . $at] = true;
+            }
+            $path .= $count;
         }
     }
 
@@ -201,7 +210,9 @@ final class OrphanedFields
                 continue;
             }
             if ($this->isUnwritten($inline)) {
-                $lead->keepBlanks();
+                if (!$onMarkerLine || !($inline instanceof Ruby || $inline instanceof Link)) {
+                    $lead->keepBlanks();
+                }
 
                 continue;
             }
@@ -232,7 +243,7 @@ final class OrphanedFields
         foreach ($comments as $at => $comment) {
             $this->loseNode($comment, $at);
         }
-        if ($lead->isCutOff()) {
+        if ($lead->isCutOff() || $this->blankBlocks->isBlankText($paragraph)) {
             $this->loseFields($paragraph, $path);
         }
     }
