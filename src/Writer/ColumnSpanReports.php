@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
@@ -22,18 +21,6 @@ final class ColumnSpanReports
      */
     private const SPAN_PLACE = '~^(.+)/children/(\d+)/(?:colspan|span)$~D';
 
-    /**
-     * @var array<\MarkupCarve\Carve\Writer\HeldRow> The rows of the tree.
-     */
-    private readonly array $held;
-
-    /**
-     * @var array<\MarkupCarve\Carve\Writer\HeldRow> Those of the source, none where it has more or fewer of them.
-     */
-    private readonly array $after;
-
-    private readonly RowLayouts $layouts;
-
     private readonly ColumnMarks $marks;
 
     /**
@@ -43,17 +30,8 @@ final class ColumnSpanReports
      */
     private array $lost = [];
 
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
-     * @param \MarkupCarve\Carve\Ast\Node\Document $source The read of the source.
-     */
-    public function __construct(private readonly Document $tree, Document $source)
+    public function __construct(private readonly RowPairs $rows)
     {
-        $read = new NodeRead();
-        $this->held = (new HeldRows($read, $tree))->rows;
-        $after = (new HeldRows($read, $source))->rows;
-        $this->after = count($after) === count($this->held) ? $after : [];
-        $this->layouts = new RowLayouts($read);
         $this->marks = new ColumnMarks();
     }
 
@@ -70,7 +48,7 @@ final class ColumnSpanReports
         $added = array_diff_key($this->unnamed($known), $known);
 
         return $added === [] && count($kept) === count($written->diagnostics) ? $written
-            : new WriteResult($written->source, EntryOrder::sort($this->tree, [...$kept, ...array_values($added)]));
+            : new WriteResult($written->source, EntryOrder::sort($this->rows->tree, [...$kept, ...array_values($added)]));
     }
 
     /**
@@ -83,7 +61,7 @@ final class ColumnSpanReports
     private function withoutStanding(array $reports): array
     {
         $indexes = [];
-        foreach ($this->after === [] ? [] : $this->held as $at => $row) {
+        foreach ($this->rows->after === [] ? [] : $this->rows->held as $at => $row) {
             $indexes[$row->path] = $at;
         }
         $standing = [];
@@ -110,8 +88,8 @@ final class ColumnSpanReports
     {
         $entries = new LossEntry();
         $found = [];
-        foreach (array_keys($this->after) as $index) {
-            $row = $this->held[$index];
+        foreach (array_keys($this->rows->after) as $index) {
+            $row = $this->rows->held[$index];
             $lost = $this->lostIn($index);
             if ($lost === [] || $this->isIn($row->path, $known)) {
                 continue;
@@ -137,8 +115,8 @@ final class ColumnSpanReports
     private function standingIn(int $index): array
     {
         $standing = [];
-        foreach ($this->layouts->of($this->held[$index])->columnSpans ?? [] as $at => $marks) {
-            if (($this->held[$index]->cells[$at]->colspan ?? 1) === count($marks) + 1) {
+        foreach ($this->rows->layouts->of($this->rows->held[$index])->columnSpans ?? [] as $at => $marks) {
+            if (($this->rows->held[$index]->cells[$at]->colspan ?? 1) === count($marks) + 1) {
                 $standing[$at] = true;
             }
             foreach (array_filter($marks, is_int(...)) as $mark) {
@@ -157,10 +135,10 @@ final class ColumnSpanReports
      */
     private function lostIn(int $index): array
     {
-        $layout = $this->layouts->of($this->held[$index]);
+        $layout = $this->rows->layouts->of($this->rows->held[$index]);
 
         return $this->lost[$index] ??= $layout === null ? []
-            : $this->marks->lost($layout, $this->held[$index]->row, $this->after[$index]->row);
+            : $this->marks->lost($layout, $this->rows->held[$index]->row, $this->rows->after[$index]->row);
     }
 
     /**

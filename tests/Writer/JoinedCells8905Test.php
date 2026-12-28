@@ -89,7 +89,7 @@ final class JoinedCells8905Test extends TestCase
 
         yield 'marks that a joined cell takes in' => [
             4, $rows, null, [
-                '0/0/0', '0/1', '0/2/0/0/value', '0/3/0/0', '1/3/span', '2/1/span', '2/2/span', '2/3',
+                '0/0/0', '0/1', '0/2/0/0/value', '1/3/span', '2/1/span', '2/2/span', '2/3',
             ],
         ];
 
@@ -117,7 +117,7 @@ final class JoinedCells8905Test extends TestCase
 
         yield 'a count whose mark stands below another cell' => [
             3, $rows, null, [
-                '0/0/0', '0/1/rowspan', '0/1/0/0', '0/2', '0/2/rowspan', '2/0/0', '2/1/0/0', '2/2',
+                '0/0/0', '0/1', '0/1/0/0', '0/2/rowspan', '2/0/0', '2/1', '2/1/0/0',
             ],
         ];
 
@@ -136,7 +136,7 @@ final class JoinedCells8905Test extends TestCase
 
         yield 'two joins in a row keep the row span between them' => [
             5, [[$link, $link, self::words('y', ['rowspan' => 2]), $link, $link], [$p, $mark, $q, $q]], null,
-            ['0/0/0', '0/1/0/0', '0/2/0/0/value', '0/3', '0/4/0/0', '1/1/span'],
+            ['0/0/0', '0/1/0/0', '0/3', '0/4/0/0', '1/1/span'],
         ];
 
         yield 'a mark that reads as its text moves no row span' => [

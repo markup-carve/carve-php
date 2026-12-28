@@ -64,7 +64,7 @@ final readonly class StrayCode
         $before = $this->readingOf($leaves, $first);
         $second = $this->escaped($tree, $first, array_intersect_key($leaves, $before->strayed), $write);
         if ($second === null) {
-            return $this->withSpans($tree, $first, $before);
+            return $this->withSettledReports($tree, $first, $before->source);
         }
         $after = $this->readingOf($leaves, $second->result);
         // A leaf that gains nothing keeps its spelling.
@@ -77,13 +77,13 @@ final readonly class StrayCode
             $third = $this->escaped($tree, $first, array_intersect_key($leaves, $improved), $write);
             $last = $third === null ? $before : $this->readingOf($leaves, $third->result);
             if ($third !== null && $last->isBetterThan($before)) {
-                return $this->withSpans($tree, $third->withJoinedCells($tree, $last->source), $last);
+                return $this->withSettledReports($tree, $third->withJoinedCells($tree, $last->source), $last->source);
             }
         }
 
         return $after->isBetterThan($before)
-            ? $this->withSpans($tree, $second->withJoinedCells($tree, $after->source), $after)
-            : $this->withSpans($tree, $first, $before);
+            ? $this->withSettledReports($tree, $second->withJoinedCells($tree, $after->source), $after->source)
+            : $this->withSettledReports($tree, $first, $before->source);
     }
 
     /**
@@ -107,7 +107,7 @@ final readonly class StrayCode
     {
         foreach ($written->diagnostics as $entry) {
             if (preg_match('~/(?:col)?span$~D', (string)$entry->path) === 1) {
-                return (new ColumnSpanReports($tree, (new ReadbackParse())->tree($written->source, true)))->settled($written);
+                return $this->withSettledReports($tree, $written, (new ReadbackParse())->tree($written->source, true));
             }
         }
 
@@ -115,11 +115,17 @@ final readonly class StrayCode
     }
 
     /**
-     * `$written`, which reads as `$reading`, with the reports of the column spans that it lost.
+     * `$written`, which reads as `$source`, with the reports of the column spans that it lost, and without those of cells
+     * that stand in it.
      */
-    private function withSpans(Document $tree, WriteResult $written, StrayReading $reading): WriteResult
+    private function withSettledReports(Document $tree, WriteResult $written, Document $source): WriteResult
     {
-        return (new ColumnSpanReports($tree, $reading->source))->settled($written);
+        if ($written->diagnostics === []) {
+            return $written;
+        }
+        $rows = new RowPairs($tree, $source);
+
+        return (new StandingCells($rows))->settled((new ColumnSpanReports($rows))->settled($written));
     }
 
     /**
