@@ -309,6 +309,8 @@ final class NoteImages extends AltImages
 
     /**
      * Without those that a read behind the end of the scan decides. A scan with every caret pair open may read on behind it.
+     *
+     * @return array<int>
      */
     protected function misread(Scanner $last): array
     {
