@@ -15,7 +15,6 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
-use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Lint\EntryOrder as SourceOrder;
@@ -318,7 +317,7 @@ trait WriteLossAudit
         $changedKeys = (new ReadKeys($this->nodeRead))->changed($expected, $read, $lost);
         $below = $this->withAncestors([...array_keys($lost), ...array_keys($changedKeys, true, true)]);
         $this->unreadBlocks($expected, $read, '', $lost, $below, $w, $multilineCode && !$structure);
-        $this->changedKeys($expected, $read, $changedKeys, $lost, $w);
+        (new ReferenceKeyLosses($this->nodeRead))->report($expected, $read, $changedKeys, $lost, $w);
 
         // A tree the reader rejects reads back with the fields a parse fills, so its read-back proves no misread.
         return $w->losses === [] || !$this->readerAccepts($tree, $options) ? $written
@@ -412,111 +411,6 @@ trait WriteLossAudit
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node $expected
-     * @param \MarkupCarve\Carve\Ast\Node $read
-     * @param array<string, bool> $changed What `ReadKeys` gives.
-     * @param array<string, bool> $lost
-     * @param \MarkupCarve\Carve\Writer\State $w
-     */
-    private function changedKeys(Node $expected, Node $read, array $changed, array $lost, State $w): void
-    {
-        foreach ($changed as $path => $isChanged) {
-            if ($isChanged && !isset($lost[$path])) {
-                $w->lose(substr($path, 0, -strlen('/key')), 'link', 'key');
-            }
-        }
-        $this->unreadReferenceKeys($expected, $read, '', $lost + $changed, $w);
-    }
-
-    /**
-     * C2-W-075: losing an inner node does not excuse a different key on its enclosing collapsed reference.
-     * The block comparison above deliberately skips fields below a structure loss, so compare these keys separately.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $expected
-     * @param \MarkupCarve\Carve\Ast\Node|null $read
-     * @param string $path
-     * @param array<string, bool> $lost
-     * @param \MarkupCarve\Carve\Writer\State $w
-     */
-    private function unreadReferenceKeys(Node $expected, ?Node $read, string $path, array $lost, State $w): void
-    {
-        if ($read === null || $this->nodeRead->kind($expected) !== $this->nodeRead->kind($read)) {
-            return;
-        }
-        if ($this->referenceKeyChanged($expected, $read) && !isset($lost[$path . '/key'])) {
-            $w->lose($path, 'link', 'key');
-        }
-        $this->unreadReferenceChildren($expected, $read, $path, $lost, $w);
-        $caption = $this->nodeRead->node($expected, 'caption');
-        $readCaption = $this->nodeRead->node($read, 'caption');
-        if ($caption instanceof Node) {
-            $this->unreadReferenceKeys(
-                $caption,
-                $readCaption instanceof Node ? $readCaption : null,
-                $path . '/caption',
-                $lost,
-                $w,
-            );
-        }
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node $expected
-     * @param \MarkupCarve\Carve\Ast\Node $read
-     * @param string $path
-     * @param array<string, bool> $lost
-     * @param \MarkupCarve\Carve\Writer\State $w
-     */
-    private function unreadReferenceChildren(Node $expected, Node $read, string $path, array $lost, State $w): void
-    {
-        $readChildren = $this->nodeRead->childList($read);
-        $readAt = 0;
-        $previousText = false;
-        foreach ($this->nodeRead->childList($expected) as $at => $child) {
-            $childPath = $path . '/children/' . $at;
-            if ($this->unreadReferenceChildWasOmitted($child, $childPath, $lost)) {
-                continue;
-            }
-            $isText = $this->nodeRead->is($child, NodeType::Text);
-            if ($isText && $previousText) {
-                continue;
-            }
-            $actual = $readChildren[$readAt++] ?? null;
-            $this->unreadReferenceKeys($child, $actual instanceof Node ? $actual : null, $path . '/children/' . $at, $lost, $w);
-            $previousText = $isText;
-        }
-    }
-
-    /**
-     * A lost child shifts later read-back siblings. An empty text node with a lost value and a lost structure have no
-     * matching read-back node, so neither consumes an index in the key comparison. Nor does a vanished block.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $child
-     * @param string $path
-     * @param array<string, bool> $lost
-     */
-    private function unreadReferenceChildWasOmitted(Node $child, string $path, array $lost): bool
-    {
-        return ($lost[$path] ?? false)
-            || ($this->nodeRead->is($child, NodeType::Text) && $this->nodeRead->string($child, 'value') === ''
-                && isset($lost[$path . '/value']))
-            || (new VanishedBlocks($this->nodeRead))->has($child);
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node $expected
-     * @param \MarkupCarve\Carve\Ast\Node $read
-     */
-    private function referenceKeyChanged(Node $expected, Node $read): bool
-    {
-        return $this->nodeRead->is($expected, NodeType::Link)
-            && in_array($this->nodeRead->string($expected, 'refForm'), Position::CONTENT_KEYS, true)
-            && $this->nodeRead->string($expected, 'refForm') === ($this->nodeRead->string($read, 'refForm'))
-            && $this->nodeRead->string($expected, 'key') !== null
-            && $this->nodeRead->string($expected, 'key') !== ($this->nodeRead->string($read, 'key'));
-    }
-
-    /**
      * The importer can skip the full supplied-tree readback. A collapsed key still needs the same check after writing.
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
@@ -525,7 +419,7 @@ trait WriteLossAudit
      */
     private function withReferenceKeyLosses(WriteResult $written, Node $tree, array $options): WriteResult
     {
-        if (!$this->hasCollapsedReference($tree)) {
+        if (!(new ReferenceKeyLosses($this->nodeRead))->compares($tree)) {
             return $written;
         }
         $read = $this->compare->withForms($this->compare->unpositioned($written->source, $options));
@@ -535,30 +429,10 @@ trait WriteLossAudit
             $lost[(string)$entry->path] = true;
         }
         $changedKeys = (new ReadKeys($this->nodeRead))->changed($tree, $read, $lost);
-        $this->changedKeys($tree, $read, $changedKeys, $lost, $w);
+        (new ReferenceKeyLosses($this->nodeRead))->report($tree, $read, $changedKeys, $lost, $w);
 
         return $w->losses === [] ? $written
             : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$w->losses]));
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     */
-    private function hasCollapsedReference(Node $node): bool
-    {
-        $refForm = $this->nodeRead->string($node, 'refForm');
-        if ($this->nodeRead->is($node, NodeType::Link) && in_array($refForm, Position::CONTENT_KEYS, true)) {
-            return true;
-        }
-        foreach ($this->nodeRead->childList($node) as $child) {
-            if ($this->hasCollapsedReference($child)) {
-                return true;
-            }
-        }
-
-        $caption = $this->nodeRead->node($node, 'caption');
-
-        return $caption !== null && $this->hasCollapsedReference($caption);
     }
 
     /**
