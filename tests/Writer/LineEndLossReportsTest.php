@@ -97,6 +97,34 @@ final class LineEndLossReportsTest extends TestCase
             ['structure-unspellable /children/0'],
         ];
 
+        // C2-W-146: a Markdown pair beside a CR keeps its backslashes.
+        yield 'pair of doubled marks behind a paragraph of one CR' => [
+            [['type' => 'div', 'children' => [self::paragraph("\r"), self::paragraph('**b**')]]],
+            ":::\n\r\n\n\\*\\*b**\n:::\n",
+            ['field-unspellable /children/0/children/0/children/0/value'],
+        ];
+
+        yield 'pair of doubled marks in a line block' => [
+            [
+                [
+                    'type' => 'line_block',
+                    'children' => [['type' => 'line'] + self::paragraph("a\r"), ['type' => 'line'] + self::paragraph('~~s~~')],
+                ],
+            ],
+            "::: |\na\r\n\\~\\~s~~\n:::\n",
+            ['field-unspellable /children/0/children/0/children/0/value'],
+        ];
+
+        yield 'soft break behind a CR below a paragraph of one CR' => [
+            [self::paragraph("\r"), self::paragraph("[z](u)\r", self::SOFT_BREAK)],
+            "\r\n\n\\[z](u)\r\n",
+            [
+                'field-unspellable /children/0/children/0/value',
+                'field-unspellable /children/1/children/0/value',
+                'structure-unspellable /children/1/children/1',
+            ],
+        ];
+
         // C2-W-166: `fmt` drops the CR, so only the recommended escapes conform.
         yield 'escapes before a CR' => [
             [self::paragraph("<===>\r")],

@@ -488,7 +488,7 @@ trait WriteCheckInitialization
         if ($result->diagnostics !== [] && ($crsOnly || $severalUndecided)) {
             $losses = [];
             [$source, $lost, $refused] = $this->passesRepair($tree, $layout, $options, $losses);
-            if (($severalUndecided && $lost) || ($crsOnly && !$refused && $this->losesOnlyCrs($losses))) {
+            if (($severalUndecided && $lost) || ($crsOnly && !$refused && $losses === [])) {
                 return $this->withLineEndLosses($tree, $result, new WriteResult($source, $this->lossDiagnostics($losses)));
             }
         }

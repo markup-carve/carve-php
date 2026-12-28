@@ -94,7 +94,8 @@ trait WriteLineEndLosses
 
     /**
      * C2-W-088: a CR at a line end never reads back, so the read-back of the whole tree cannot check the escapes that the
-     * local write placed beside one. The passes check them group by group, and their form counts where it loses nothing else.
+     * local write placed beside one. The passes check them group by group, and their form counts where every group reads
+     * back but for its CRs.
      */
     private function escapesBesideLineEndCrs(Node $tree, WriteResult $local): bool
     {
@@ -124,37 +125,51 @@ trait WriteLineEndLosses
     }
 
     /**
-     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $losses The losses of the passes.
+     * The paths of the lost soft breaks that end their block. None where a block holds only breaks and CRs: it reads back as
+     * no block, and a structural loss would then compare each block behind it with the wrong one.
+     *
+     * @return array<string, true>
      */
-    private function losesOnlyCrs(array $losses): bool
+    private function endingBreaks(Node $tree, WriteResult $local): array
     {
-        foreach ($losses as [$node, $field]) {
-            if ($field !== 'value' || !str_ends_with($node->value ?? '', "\r")) {
-                return false;
+        $paths = [];
+        $ends = [];
+        foreach ($local->diagnostics as $entry) {
+            $path = (string)$entry->path;
+            if (!$this->nodeRead->is($this->nodeAt($tree, $path), NodeType::SoftBreak)) {
+                continue;
+            }
+            $slash = (int)strrpos($path, '/');
+            $block = substr($path, 0, (int)strrpos(substr($path, 0, $slash), '/'));
+            $ends[$block] ??= $this->behindContent($this->nodeRead->childList($this->nodeAt($tree, $block)));
+            if ($ends[$block] === 0) {
+                return [];
+            }
+            if ((int)substr($path, $slash + 1) >= $ends[$block]) {
+                $paths[$path] = true;
             }
         }
 
-        return true;
+        return $paths;
     }
 
     /**
-     * The index of the first soft break that ends the block of `$children`. Null where the block holds only CRs beside its
-     * breaks, as it reads back as no block.
+     * The index behind the last inline that is no soft break, 0 where the inlines hold only breaks and CRs.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $inlines
      */
-    private function endingBreaks(array $children): ?int
+    private function behindContent(array $inlines): int
     {
-        $from = 0;
+        $behind = 0;
         $kept = false;
-        foreach ($children as $at => $child) {
-            if (!$this->nodeRead->is($child, NodeType::SoftBreak)) {
-                $from = $at + 1;
-                $kept = $kept || trim($this->nodeRead->string($child, 'value') ?? 'x', "\r") !== '';
+        foreach ($inlines as $at => $inline) {
+            if (!$this->nodeRead->is($inline, NodeType::SoftBreak)) {
+                $behind = $at + 1;
+                $kept = $kept || trim($this->nodeRead->string($inline, 'value') ?? 'x', "\r") !== '';
             }
         }
 
-        return $kept ? $from : null;
+        return $kept ? $behind : 0;
     }
 
     /**
@@ -173,18 +188,14 @@ trait WriteLineEndLosses
                 $lost[(string)$entry->path] = true;
             }
         }
+        $breaks = $this->endingBreaks($tree, $local);
         $added = [];
-        $breaks = [];
         foreach ($local->diagnostics as $entry) {
             $path = (string)$entry->path;
-            $lineEnd = $this->losesCr($tree, $path);
-            if (!$lineEnd && $this->nodeRead->is($this->nodeAt($tree, $path), NodeType::SoftBreak)) {
-                $slash = (int)strrpos($path, '/');
-                $block = substr($path, 0, (int)strrpos(substr($path, 0, $slash), '/'));
-                $breaks[$block] ??= $this->endingBreaks($this->nodeRead->childList($this->nodeAt($tree, $block))) ?? PHP_INT_MAX;
-                $lineEnd = (int)substr($path, $slash + 1) >= $breaks[$block];
-            }
-            if ($lineEnd && !isset($known[$path]) && $this->independentLineLoss($tree, $path, $lost)) {
+            if (
+                !isset($known[$path]) && (isset($breaks[$path]) || $this->losesCr($tree, $path))
+                && $this->independentLineLoss($tree, $path, $lost)
+            ) {
                 $added[] = $entry;
             }
         }
