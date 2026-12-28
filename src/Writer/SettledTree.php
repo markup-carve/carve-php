@@ -145,13 +145,7 @@ final class SettledTree
             $this->losses[$path][] = $entry;
             $this->lost[$path] = true;
         }
-        foreach ($this->hasCited ? [] : (new LineLosses())->in($this->tree) as $path => $entry) {
-            $this->lost[$path] = true;
-            if (!isset($this->losses[$path])) {
-                $this->losses[$path] = [$entry];
-                $this->unnamed += isset($silent[$path]) ? 0 : 1;
-            }
-        }
+        $this->addLineLosses($silent);
         foreach (array_keys($this->lost) as $path) {
             $this->addAbove($path, $this->above);
         }
@@ -169,6 +163,27 @@ final class SettledTree
         }
 
         return $this->supplied === [] || !$settled instanceof Document ? null : $settled;
+    }
+
+    /**
+     * @param array<string, true> $silent The paths of the nodes that are lost without a report.
+     */
+    private function addLineLosses(array $silent): void
+    {
+        if ($this->hasCited) {
+            return;
+        }
+        foreach ((new LineLosses())->in($this->tree) as $path => $entries) {
+            $this->lost[$path] = true;
+            // The report of a node covers its fields, and that of a field no other one.
+            $named = array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $this->losses[$path] ?? []);
+            foreach (in_array($path, $named, true) ? [] : $entries as $entry) {
+                if (!in_array((string)$entry->path, $named, true)) {
+                    $this->losses[$path][] = $entry;
+                    $this->unnamed += isset($silent[$path]) ? 0 : 1;
+                }
+            }
+        }
     }
 
     /**

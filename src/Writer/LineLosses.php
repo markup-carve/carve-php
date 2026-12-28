@@ -17,15 +17,15 @@ use MarkupCarve\Carve\Ast\Node\Text;
 
 /**
  * The losses of a tree that its line ends cause: a text with one or with a blank behind one, a break that makes a blank line,
- * and each inline node that a blank line ends. A write that names only the paragraph or the document for them leaves the
- * place open (C2-W-117).
+ * the fields of the break in front of it, and each inline node that a blank line ends. A write that names only the
+ * paragraph or the document for them leaves the place open (C2-W-117).
  *
  * @internal
  */
 final class LineLosses
 {
     /**
-     * @var array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic>
+     * @var array<string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>>
      */
     private array $losses = [];
 
@@ -43,7 +43,7 @@ final class LineLosses
     }
 
     /**
-     * @return array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> A report for each loss by the path of its node.
+     * @return array<string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>> The reports for each node by its path.
      */
     public function in(Document $tree): array
     {
@@ -84,11 +84,26 @@ final class LineLosses
         $isSplit = false;
         $before = null;
         foreach ($nodes as $index => $node) {
+            if ($before !== null && $this->isBlankLine($node, $before) && !isset($this->losses["$path/" . ($index - 1)])) {
+                $this->breakFields($before, "$path/" . ($index - 1));
+            }
             $isSplit = $this->inline($node, $before, "$path/$index") || $isSplit;
             $before = $node;
         }
 
         return $isSplit;
+    }
+
+    private function isBlankLine(Node $node, ?Node $before): bool
+    {
+        return $node instanceof SoftBreak && ($before instanceof SoftBreak || $before instanceof HardBreak);
+    }
+
+    private function breakFields(Node $break, string $path): void
+    {
+        foreach ($this->read->setFields($break, UnhostedFields::TEXT_FIELDS) as $field) {
+            $this->losses[$path][] = $this->entries->field($break, $path, $field);
+        }
     }
 
     /**
@@ -107,7 +122,7 @@ final class LineLosses
     {
         if ($node instanceof Text) {
             if (str_contains($node->value, "\n") || $this->isIndented($node, $before)) {
-                $this->losses[$path] = $this->entries->field($node, $path, 'value');
+                $this->losses[$path] = [$this->entries->field($node, $path, 'value')];
             }
 
             return $this->blank->holdsBlankLine($node);
@@ -116,11 +131,10 @@ final class LineLosses
         if ($node instanceof InlineExtension && $node->source !== null) {
             return false;
         }
-        $isBlankLine = $node instanceof SoftBreak && ($before instanceof SoftBreak || $before instanceof HardBreak);
-        $isSplit = $isBlankLine || $this->blank->holdsBlankLine($node)
+        $isSplit = $this->isBlankLine($node, $before) || $this->blank->holdsBlankLine($node)
             || $this->inlines($this->read->childList($node), "$path/children");
         if ($isSplit) {
-            $this->losses[$path] = $this->entries->node($node, $path);
+            $this->losses[$path] = [$this->entries->node($node, $path)];
         }
 
         return $isSplit;

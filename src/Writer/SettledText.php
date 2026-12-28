@@ -35,18 +35,26 @@ final readonly class SettledText
             return null;
         }
         $nodes = [];
-        // Each second part is what stands between two lines. A CR of its own is content (C2-B-010).
-        $parts = preg_split('/((?<![ \t])(?:[ \t]*+\r?\n)++[ \t]*+)/', $text->value, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
-        $last = count($parts) - 1;
-        foreach ($parts as $at => $part) {
-            if ($at % 2 === 1) {
-                $isAtEdge = ($isFirst && $at === 1 && $parts[0] === '') || ($isLast && $at === $last - 1 && $parts[$last] === '');
-                if (!$isAtEdge) {
-                    $nodes[] = substr_count($part, "\n") > 1 ? null : new SoftBreak();
-                }
-            } elseif ($part !== '') {
-                $nodes[] = $this->read->with($text, ['value' => $part]);
+        $lines = explode("\n", $text->value);
+        $last = count($lines) - 1;
+        $ends = 0;
+        foreach ($lines as $at => $line) {
+            // Blanks at a line end or start are dropped. A CR in front of the LF belongs to it, any other is content (C2-B-010).
+            $content = $at === 0 ? $line : ltrim($line, " \t");
+            if ($at < $last) {
+                $content = rtrim(str_ends_with($content, "\r") ? substr($content, 0, -1) : $content, " \t");
             }
+            if ($content !== '') {
+                if ($ends > 0 && ($nodes !== [] || !$isFirst)) {
+                    $nodes[] = $ends > 1 ? null : new SoftBreak();
+                }
+                $nodes[] = $this->read->with($text, ['value' => $content]);
+                $ends = 0;
+            }
+            $ends += $at < $last ? 1 : 0;
+        }
+        if ($ends > 0 && !$isLast && ($nodes !== [] || !$isFirst)) {
+            $nodes[] = $ends > 1 ? null : new SoftBreak();
         }
 
         return $nodes;
@@ -64,11 +72,11 @@ final readonly class SettledText
     }
 
     /**
-     * The text of a table cell, whose content is one line.
+     * The text of a table cell, whose content is one line. A CR stays, as in {@see CellLineFeeds}.
      */
     public function inCell(Text $text): ?Text
     {
-        $value = str_replace(["\r\n", "\n"], ' ', $text->value);
+        $value = str_replace("\n", ' ', $text->value);
 
         return $value === $text->value ? null : $this->read->with($text, ['value' => $value]);
     }

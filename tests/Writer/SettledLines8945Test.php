@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -50,6 +51,47 @@ final class SettledLines8945Test extends TestCase
             "`ab`\\[z]\\[a][OK](legit)x\ny\n",
             [...$second, 'field-unspellable /children/0/children/4/value'],
         ];
+
+        yield 'CR in front of a line feed in a cell' => [
+            [self::paragraph(...$label), self::cell(self::code('q'), self::text("a\r\nb"))],
+            "`ab`\\[z]\\[a][OK](legit)\n\n| `q`a\r b |\n",
+            [...$second, 'field-unspellable /children/1/children/0/children/0/children/0/children/0/children/1/value'],
+        ];
+
+        yield 'split text that loses its language too' => [
+            [
+                self::paragraph(...$label),
+                self::paragraph(['type' => 'strong', 'children' => [['lang' => 'en'] + self::text("a\n\nb")]]),
+            ],
+            "`ab`\\[z]\\[a][OK](legit)\n\n\\*a\n\nb*\n",
+            [
+                ...$second,
+                'structure-unspellable /children/1/children/0',
+                'field-unspellable /children/1/children/0/children/0/lang',
+                'field-unspellable /children/1/children/0/children/0/value',
+            ],
+        ];
+
+        foreach (['hard' => [$hard, '\\'], 'soft' => [$soft, '']] as $kind => [$break, $mark]) {
+            yield "$kind break with fields in front of a blank line" => [
+                [
+                    self::paragraph(...$label),
+                    self::paragraph(
+                        self::text('q'),
+                        ['attrs' => ['classes' => ['x']], 'lang' => 'en'] + $break,
+                        $soft,
+                        self::text('w'),
+                    ),
+                ],
+                "`ab`\\[z]\\[a][OK](legit)\n\nq$mark\n\nw\n",
+                [
+                    ...$second,
+                    'field-unspellable /children/1/children/1/attrs',
+                    'field-unspellable /children/1/children/1/lang',
+                    'structure-unspellable /children/1/children/2',
+                ],
+            ];
+        }
 
         yield 'text with blank lines in front of the link' => [
             [self::paragraph(self::text("\n\nx \n\t\n\r\n y[z][a]"), $legit)],
@@ -273,6 +315,20 @@ final class SettledLines8945Test extends TestCase
         ];
     }
 
+    public function testALongRunOfLineEndsKeepsTheTextAroundIt(): void
+    {
+        $limit = (string)ini_get('pcre.backtrack_limit');
+        ini_set('pcre.backtrack_limit', '1000');
+        try {
+            $lines = (array)(new SettledText())->lines(new Text('a' . str_repeat("\n", 1500) . 'b'), false, false);
+        } finally {
+            ini_set('pcre.backtrack_limit', $limit);
+        }
+
+        $value = static fn (?Node $node): ?string => $node instanceof Text ? $node->value : null;
+        $this->assertSame(['a', null, 'b'], array_map($value, $lines));
+    }
+
     public function testALongRunOfBlanksIsReadOnce(): void
     {
         $text = new Text('a' . str_repeat(' ', 200000) . "b\nc");
@@ -295,6 +351,22 @@ final class SettledLines8945Test extends TestCase
             'marker' => ['kind' => 'bullet', 'char' => '-'],
             'spacing' => 'loose',
             'children' => array_map(static fn (array $blocks): array => ['type' => 'list_item', 'children' => $blocks], $items),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> ...$inlines
+     *
+     * @return array<string, mixed> A table of one cell.
+     */
+    private static function cell(array ...$inlines): array
+    {
+        $cell = ['type' => 'table_cell', 'header' => false, 'children' => [['type' => 'cell_paragraph', 'children' => $inlines]]];
+
+        return [
+            'type' => 'table',
+            'columns' => [['type' => 'table_column']],
+            'children' => [['type' => 'table_body', 'children' => [['type' => 'table_row', 'children' => [$cell]]]]],
         ];
     }
 
