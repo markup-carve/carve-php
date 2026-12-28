@@ -483,11 +483,12 @@ trait WriteCheckInitialization
         if ($this->onlyUnspelledLosses($tree, $result)) {
             return $this->unspelledRepair($tree, $layout, $options, $result, $marked);
         }
-        if ($result->diagnostics !== [] && $undecided && $groups !== null && count($groups) > 1) {
+        $crsOnly = $parsed === null && $this->escapesBesideLineEndCrs($tree, $result);
+        if ($result->diagnostics !== [] && ($crsOnly || ($undecided && $groups !== null && count($groups) > 1))) {
             $losses = [];
-            [$source, $lost] = $this->passesRepair($tree, $layout, $options, $losses);
-            if ($lost) {
-                return new WriteResult($source, $this->lossDiagnostics($losses));
+            [$source, $lost, $refused] = $this->passesRepair($tree, $layout, $options, $losses);
+            if ($lost || ($crsOnly && !$refused)) {
+                return $this->withLineEndLosses($tree, $result, new WriteResult($source, $this->lossDiagnostics($losses)));
             }
         }
         if ($this->cellKinds && $result->diagnostics === []) {

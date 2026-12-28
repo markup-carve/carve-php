@@ -93,6 +93,61 @@ trait WriteLineEndLosses
     }
 
     /**
+     * C2-W-088: a CR at a line end never reads back, so the read-back of the whole tree cannot check the escapes that the
+     * local write placed beside one. The passes check them group by group where the tree loses nothing else.
+     */
+    private function escapesBesideLineEndCrs(Node $tree, WriteResult $local): bool
+    {
+        if ($local->diagnostics === [] || !str_contains($local->source, "\r\n") || !str_contains($local->source, Atom::ESCAPE)) {
+            return false;
+        }
+        foreach ($local->diagnostics as $entry) {
+            if (!$this->losesCr($tree, (string)$entry->path)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether `$path` is the value of a node that ends in a CR.
+     */
+    private function losesCr(Node $tree, string $path): bool
+    {
+        return str_ends_with($path, '/value')
+            && str_ends_with($this->nodeRead->string($this->nodeAt($tree, substr($path, 0, -6)), 'value') ?? '', "\r");
+    }
+
+    /**
+     * C2-W-016, C2-W-117: `$repaired` with the losses at line ends that only the local write reports: a CR, and a soft break
+     * that ends its block. No spelling keeps them, and the passes stop at the first loss of a group or, where it loses
+     * only CRs, report none.
+     */
+    private function withLineEndLosses(Node $tree, WriteResult $local, WriteResult $repaired): WriteResult
+    {
+        $lost = [];
+        $known = [];
+        foreach ($repaired->diagnostics as $entry) {
+            $known[(string)$entry->path] = true;
+            if ($entry->knownCode() === DiagnosticCode::StructureUnspellable) {
+                $lost[(string)$entry->path] = true;
+            }
+        }
+        $added = [];
+        foreach ($local->diagnostics as $entry) {
+            $path = (string)$entry->path;
+            $atLineEnd = $this->losesCr($tree, $path) || $this->nodeRead->is($this->nodeAt($tree, $path), NodeType::SoftBreak);
+            if ($atLineEnd && !isset($known[$path]) && $this->independentLineLoss($tree, $path, $lost)) {
+                $added[] = $entry;
+            }
+        }
+
+        return $added === [] ? $repaired
+            : new WriteResult($repaired->source, EntryOrder::sort($tree, [...$repaired->diagnostics, ...$added]));
+    }
+
+    /**
      * C2-W-117: the rounds changed more of the group than the CRs at its line ends. The group takes its lines from its
      * authored source, or else from its local write, where that changes nothing else; the values of the CRs are reported
      * there. Both spell a line below such a CR as a later line of its paragraph, so it takes its opener escape from the
