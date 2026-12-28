@@ -207,8 +207,10 @@ final class SettledTree
         $changes = [];
         foreach ($this->read->walkedValues($node) as $field => $value) {
             if (is_array($value) && array_is_list($value) && isset($value[0]) && $value[0] instanceof Node) {
-                $changed = $this->nodes($value, "$path/$field", "$at/$field");
-                if ($changed !== $value) {
+                /** @var array<\MarkupCarve\Carve\Ast\Node> $nodes */
+                $nodes = $value;
+                $changed = $this->nodes($nodes, "$path/$field", "$at/$field");
+                if ($changed !== $nodes) {
                     $changes[$field] = $changed;
                 }
             } elseif ($value instanceof Node && isset($this->above["$path/$field"])) {
