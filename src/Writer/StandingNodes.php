@@ -31,6 +31,8 @@ final class StandingNodes
 
     private readonly VanishedBlocks $vanished;
 
+    private CitedReading $cited;
+
     public function __construct(private readonly NodeRead $read)
     {
         $this->compare = new CompareSession(new TextWriteContext());
@@ -119,6 +121,7 @@ final class StandingNodes
     private function settled(Document $tree, WriteResult $written): WriteResult
     {
         $back = $this->compare->withForms($this->compare->unpositioned($written->source));
+        $this->cited = new CitedReading($tree);
         $crs = new ReportedCrs($this->read, $tree, $written->diagnostics);
         $this->collect((new ReadExtensions($this->read))->in($crs->cut(), $back, $written->diagnostics), $back, '');
         $kept = $this->paths === [] ? $written->diagnostics : array_values(array_filter(
@@ -137,7 +140,7 @@ final class StandingNodes
     private function collect(Node $node, Node $back, string $path): void
     {
         $supplied = array_filter($this->read->childList($node), fn (Node $child): bool => !$this->vanished->has($child));
-        [$nodes, $at] = (new CitedReading())->expanded($supplied);
+        [$nodes, $at] = $this->cited->expanded($supplied);
         $read = array_values($this->read->childList($back));
         $count = count($nodes);
         $extra = count($read) - $count;

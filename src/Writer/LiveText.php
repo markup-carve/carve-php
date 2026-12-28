@@ -41,7 +41,7 @@ final readonly class LiveText
         }
         $live = new LiveTree($tree, $written->diagnostics);
         $reading = $this->safest($live, $written->source);
-        if ($live->hasEscapedCitation() && !(new CitedReading())->isWhole($tree, $reading->read)) {
+        if ($live->hasEscapedCitation() && !$this->isKept($tree, $reading->read, $written)) {
             // The closing bracket of the citation or a text beside it takes part. `KeptNodes` writes what is lost then.
             $reading = $this->safest(new LiveTree($tree, $written->diagnostics, false), $written->source);
         }
@@ -50,6 +50,16 @@ final readonly class LiveText
         return $escaped->reporting(
             (new StandingNodes(new NodeRead()))->without($tree, $escaped->result, $reading->source !== $written->source),
         );
+    }
+
+    /**
+     * Whether all beside the citations reads back in `$back`, or only what `$written` reports does not.
+     */
+    private function isKept(Document $tree, Document $back, WriteResult $written): bool
+    {
+        $cited = new CitedReading($tree);
+
+        return $cited->isWhole($tree, $back) || $cited->holdsNodes($tree, $back, $written->diagnostics);
     }
 
     /**

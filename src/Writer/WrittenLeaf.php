@@ -67,6 +67,14 @@ final class WrittenLeaf
     public array $citedPaths = [];
 
     /**
+     * @param \MarkupCarve\Carve\Writer\LentDefinitions|null $definitions Those that a citation can name. Without them the raw of
+     *     one is not read.
+     */
+    public function __construct(public readonly ?LentDefinitions $definitions = null)
+    {
+    }
+
+    /**
      * @var array<string> The spelling of each text that the write reports. It keeps the escapes of the reported openers.
      */
     public array $lost = [];

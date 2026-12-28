@@ -17,6 +17,13 @@ use MarkupCarve\Carve\Attrs;
 final class LivePlaces
 {
     /**
+     * The nodes with their content in brackets.
+     *
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const BRACKETED = [NodeType::Span, NodeType::Link, NodeType::InlineFootnote, NodeType::InlineExtension];
+
+    /**
      * @var array<string, array<string, array<int>>>
      */
     private array $onHosts = [];
@@ -151,7 +158,7 @@ final class LivePlaces
         }
         [$start, $end] = $range;
         if ($construct->copiedEnd !== null) {
-            return [$tree->holdsBrackets($this->source, $construct->copiedEnd) ? $start : $construct->copiedEnd];
+            return $this->behindCopied($construct, $start, $construct->copiedEnd, $tree);
         }
         $text = substr($this->source, $start, $end - $start);
         if ($construct->part === LivePart::Raw) {
@@ -165,6 +172,32 @@ final class LivePlaces
         }
 
         return $at === false ? [] : [$start + $at];
+    }
+
+    /**
+     * The citation takes the backslash where a node gave the brackets behind it, else the brackets do. In a node in
+     * brackets the closing one takes it too: it would close that node.
+     *
+     * @param \MarkupCarve\Carve\Writer\LiveConstruct $construct
+     * @param int $start
+     * @param int $copiedEnd
+     * @param \MarkupCarve\Carve\Writer\LiveTree $tree
+     *
+     * @return array<int>
+     */
+    private function behindCopied(LiveConstruct $construct, int $start, int $copiedEnd, LiveTree $tree): array
+    {
+        if ($tree->holdsBrackets($this->source, $copiedEnd)) {
+            return [$start];
+        }
+        $above = $construct->place->above;
+        while ($above !== null && !in_array($above->node->type(), self::BRACKETED, true)) {
+            $above = $above->above;
+        }
+        $isClosed = $above !== null
+            && preg_match('/\G\[[^\\\\\]]*+(?:\\\\.[^\\\\\]]*+)*+(?=\])/s', $this->source, $label, 0, $copiedEnd) === 1;
+
+        return $isClosed ? [$copiedEnd, $copiedEnd + strlen($label[0])] : [$copiedEnd];
     }
 
     /**

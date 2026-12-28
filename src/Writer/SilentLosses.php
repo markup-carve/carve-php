@@ -61,8 +61,10 @@ final class SilentLosses
         // One with a source reads back as its name with other content.
         $read = $this->outside($back->nodes, array_fill_keys($sourced->pairs($places), true));
         $same = static fn (string $node): string => $node;
-        // What a copied citation holds stands as it is, so it chooses first.
-        $read = $this->matched(array_intersect_key($nodes, $held->citedPaths), $read, $same, $places)[0];
+        // What a copied citation holds stands as it is, so it chooses first. Text beside it can keep that from reading as nodes.
+        $cited = array_intersect_key($nodes, $held->citedPaths);
+        $cited = $cited === [] ? [] : array_diff_key($cited, $this->matched($nodes, $read, $same, $places)[1]);
+        $read = $this->matched($cited, $read, $same, $places)[0];
         $nodes = array_diff_key($nodes, $held->citedPaths);
         $missing = $this->matched($nodes, $read, $same, $places)[1];
         if ($missing === []) {

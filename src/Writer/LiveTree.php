@@ -9,7 +9,6 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
-use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -125,13 +124,10 @@ final class LiveTree
      */
     private array $doubtful = [];
 
-    /**
-     * @var array<string, string> The targets of the definitions that a copied source can name, by key.
-     */
-    private readonly array $targets;
+    private readonly LentDefinitions $definitions;
 
     /**
-     * @var array<string, true> The keys of those definitions as a reference is compared with them.
+     * @var array<string, true> The keys of the definitions as a reference is compared with them.
      */
     private readonly array $defined;
 
@@ -164,8 +160,8 @@ final class LiveTree
         if ($copied !== []) {
             $this->copied->addCore($walk->constructs);
         }
-        $this->targets = $copied === [] ? [] : $this->targets($tree);
-        $defined = array_map(static fn ($key): string => Chars::fold((string)$key), array_keys($this->targets));
+        $this->definitions = new LentDefinitions($tree);
+        $defined = array_map(static fn ($key): string => Chars::fold((string)$key), array_keys($this->definitions->targets));
         $this->defined = array_fill_keys($defined, true);
         foreach ($copied as $source) {
             if ($source->isLost) {
@@ -175,21 +171,6 @@ final class LiveTree
                 $this->copied->addCopied($this->addSource($source->source, true), $source->source);
             }
         }
-    }
-
-    /**
-     * @return array<string, string> The target of each definition of `$tree`, by key.
-     */
-    private function targets(Document $tree): array
-    {
-        $targets = [];
-        foreach ($tree->children as $child) {
-            if ($child instanceof LinkReferenceDefinition) {
-                $targets[$child->key] = $child->href;
-            }
-        }
-
-        return $targets;
     }
 
     /**
@@ -203,16 +184,8 @@ final class LiveTree
      */
     private function addSource(string $source, bool $isSetAside, array $citations = []): array
     {
-        preg_match_all('/\[([^\[\]^][^\[\]]*)\]/', $source, $names);
-        $definitions = '';
-        $lent = [];
-        foreach (array_unique($names[1]) as $name) {
-            if (isset($this->targets[$name])) {
-                $definitions .= "\n\n[" . $name . ']: ' . $this->targets[$name];
-                $lent[$name] = $this->targets[$name];
-            }
-        }
-        $read = (new ReadbackParse())->tree($source . $definitions, true);
+        $lent = $this->definitions->named($source);
+        $read = $this->definitions->read($source, true);
         $copied = [];
         $walk = $this->constructs->in($read, $this->quote(...), $copied);
         $this->addWalk($walk, $isSetAside, $this->citations->in($walk->constructs, $source, $citations));
@@ -220,7 +193,7 @@ final class LiveTree
             $this->copiedTails[substr($source, (int)strrpos($source, '['))] = true;
         }
         // A line that reads as something else added no definition to take back.
-        foreach (array_intersect_key($lent, $this->targets($read)) as $target) {
+        foreach (array_intersect_key($lent, (new LentDefinitions($read))->targets) as $target) {
             foreach (['target' => $target, NodeType::LinkReferenceDefinition->value => mb_strtolower($target)] as $type => $value) {
                 $key = $this->keys->verbatim($type, $value);
                 $this->counts[$key] = max(0, $this->count($key) - 1);

@@ -64,7 +64,7 @@ final readonly class WrittenLeaves
     public function in(Document $tree): array
     {
         $leaves = [];
-        $this->addBlock($tree, '', $leaves);
+        $this->addBlock($tree, '', $leaves, new LentDefinitions($tree));
 
         return $leaves;
     }
@@ -100,7 +100,7 @@ final readonly class WrittenLeaves
      */
     private function addCited(string $raw, string $path, WrittenLeaf $leaf): void
     {
-        foreach ($this->in((new ReadbackParse())->tree($raw)) as $at => $read) {
+        foreach ($leaf->definitions === null ? [] : $this->in($leaf->definitions->read($raw)) as $at => $read) {
             foreach ($read->nodes as $inner => $node) {
                 $leaf->nodes[$path . '/raw' . $inner] = $node;
                 $leaf->citedPaths[$path . '/raw' . $inner] = true;
@@ -128,8 +128,9 @@ final readonly class WrittenLeaves
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
+     * @param \MarkupCarve\Carve\Writer\LentDefinitions $definitions
      */
-    private function addBlock(Node $node, string $path, array &$leaves): void
+    private function addBlock(Node $node, string $path, array &$leaves, LentDefinitions $definitions): void
     {
         if ($node instanceof IncludeNode) {
             // It is written as its path.
@@ -138,7 +139,7 @@ final readonly class WrittenLeaves
         if ($node instanceof BlockExtension) {
             // Its source stands for what it holds.
             $inner = [];
-            $this->addBlockFields($node, $path, $inner);
+            $this->addBlockFields($node, $path, $inner, $definitions);
             foreach ($inner as $at => $leaf) {
                 $leaf->nodes = [];
                 $leaf->extensions = [];
@@ -147,22 +148,23 @@ final readonly class WrittenLeaves
 
             return;
         }
-        $this->addBlockFields($node, $path, $leaves);
+        $this->addBlockFields($node, $path, $leaves, $definitions);
     }
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
+     * @param \MarkupCarve\Carve\Writer\LentDefinitions $definitions
      */
-    private function addBlockFields(Node $node, string $path, array &$leaves): void
+    private function addBlockFields(Node $node, string $path, array &$leaves, LentDefinitions $definitions): void
     {
         foreach ($this->read->walkedValues($node) as $field => $value) {
             $at = $path . '/' . $field;
             if ($value instanceof Node) {
-                $this->addBlock($value, $at, $leaves);
+                $this->addBlock($value, $at, $leaves, $definitions);
             } elseif (is_array($value) && $this->isLeaf($node, $field)) {
-                $leaf = new WrittenLeaf();
+                $leaf = new WrittenLeaf($definitions);
                 $leaves[$at] = $leaf;
                 /** @var array<\MarkupCarve\Carve\Ast\Node> $nodes */
                 $nodes = $value;
@@ -179,7 +181,7 @@ final readonly class WrittenLeaves
             } elseif (is_array($value)) {
                 foreach ($value as $index => $child) {
                     if ($child instanceof Node) {
-                        $this->addBlock($child, $at . '/' . $index, $leaves);
+                        $this->addBlock($child, $at . '/' . $index, $leaves, $definitions);
                     }
                 }
             }

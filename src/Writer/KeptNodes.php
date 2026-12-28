@@ -38,7 +38,7 @@ final readonly class KeptNodes
         }
         $lost = $this->lost($tree, $written);
         $hasCited = $this->hasCited($tree);
-        if ($lost === [] && (!$hasCited || (new CitedReading())->isWhole($tree, $written->source(), true))) {
+        if ($lost === [] && (!$hasCited || (new CitedReading($tree))->isWhole($tree, $written->source(), true))) {
             return $written->result;
         }
         $first = $written;

@@ -135,6 +135,8 @@ final class CopiedCitationLink8957Test extends TestCase
      * @param array<string> $lost The paths of the reports below the paragraph.
      */
     #[DataProvider('neighbors')]
+    #[DataProvider('enclosed')]
+    #[DataProvider('definitions')]
     public function testTheNodesBesideTheCitationReadBack(array $nodes, string $source, array $lost): void
     {
         $definition = ['type' => 'link_reference_definition', 'key' => 'q', 'href' => 'u', 'namespace' => 'link'];
@@ -227,6 +229,72 @@ final class CopiedCitationLink8957Test extends TestCase
             '\\[@k][[@k][q][@k]](kc)',
             ['0', '1/children/0', '1/children/1'],
         ];
+    }
+
+    /**
+     * The closing bracket of a text in brackets would close the node around it.
+     *
+     * @return iterable<string, array{array<array<string, mixed>>, string, array<string>}>
+     */
+    public static function enclosed(): iterable
+    {
+        $short = self::citation('[@k]');
+        $brackets = self::text('[]');
+        $link = self::link();
+        $note = static fn (array ...$nodes): array => ['type' => 'inline_footnote', 'children' => $nodes];
+
+        yield 'span' => [[self::span($short, $brackets)], '[[@k]\\[\\]]{.c}', ['0/children/0']];
+        yield 'span before a citation and a link' => [
+            [self::span($short, $brackets), self::citation('[@k][q]'), $link],
+            '[[@k]\\[\\]]{.c}[@k][q][OK](ka)',
+            ['0/children/0', '1'],
+        ];
+
+        yield 'link' => [
+            [['type' => 'link', 'href' => 'kc', 'children' => [$short, $brackets]], $link],
+            '[[@k]\\[\\]](kc)[OK](ka)',
+            ['0/children/0'],
+        ];
+
+        yield 'footnote' => [[$note($short, $brackets), $link], '^[[@k]\\[\\]][OK](ka)', ['0/children/0']];
+        yield 'strong in a span' => [
+            [self::span(['type' => 'strong', 'children' => [$short, self::text('[x]')]])],
+            '[*[@k]\\[x\\]*]{.c}',
+            ['0/children/0/children/0'],
+        ];
+    }
+
+    /**
+     * @return iterable<string, array{array<array<string, mixed>>, string, array<string>}>
+     */
+    public static function definitions(): iterable
+    {
+        $named = self::citation('[@k, [q]]');
+
+        yield 'citation with a reference' => [[$named], '[@k, [q]]', ['0']];
+        yield 'citation with a reference before a link' => [[$named, self::link()], '\\[@k, [q]][OK](ka)', ['0']];
+        yield 'mention that a citation holds too' => [
+            [['type' => 'mention', 'kind' => 'user', 'target' => 'k'], self::text(' X'), self::citation('@k')], '@k X@k', ['2'],
+        ];
+    }
+
+    public function testALossBesideTheCitationKeepsTheLink(): void
+    {
+        $nodes = [self::text("a\n\nb [q] "), self::citation(self::LINKED), self::link()];
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                ['type' => 'paragraph', 'children' => $nodes],
+                ['type' => 'link_reference_definition', 'key' => 'q', 'href' => 'u', 'namespace' => 'link'],
+            ],
+        ])));
+
+        $this->assertSame("a\n\nb \\[q] \\[@k, [OK](ka)][OK](ka)\n\n[q]: u\n", $written->source);
+        $this->assertSame(
+            ['field-unspellable /children/0/children/0/value', 'structure-unspellable /children/0/children/1'],
+            array_map(static fn ($entry): string => $entry->code->value . ' ' . $entry->path, $written->diagnostics),
+        );
     }
 
     /**

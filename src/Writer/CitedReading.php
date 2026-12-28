@@ -8,7 +8,9 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -22,8 +24,14 @@ final readonly class CitedReading
 
     private ReadonlyInput $input;
 
-    public function __construct()
+    private LentDefinitions $definitions;
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree The tree with the definitions that a citation can name.
+     */
+    public function __construct(Document $tree)
     {
+        $this->definitions = new LentDefinitions($tree);
         $this->read = new NodeRead();
         $this->input = new ReadonlyInput(kinds: true, nodeIds: false);
     }
@@ -59,6 +67,43 @@ final readonly class CitedReading
         }
 
         return true;
+    }
+
+    /**
+     * Whether `$back` holds the inline nodes of `$tree` and no other ones. Those with a report can be gone.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $back
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     */
+    public function holdsNodes(Document $tree, Document $back, array $diagnostics): bool
+    {
+        $leaves = new WrittenLeaves();
+        $paths = new NodePaths();
+        $left = [];
+        foreach ($leaves->in($back) as $leaf) {
+            foreach ($leaf->nodes as $node) {
+                $left[$node] = ($left[$node] ?? 0) + 1;
+            }
+        }
+        $reported = array_fill_keys(array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $diagnostics), true);
+        $lost = [];
+        foreach ($leaves->in($tree) as $leaf) {
+            foreach ($leaf->nodes as $path => $node) {
+                if (!isset($leaf->citedPaths[$path]) && $paths->isIn($path, $reported)) {
+                    $lost[] = $node;
+                } elseif (($left[$node] ?? 0) === 0) {
+                    return false;
+                } else {
+                    $left[$node]--;
+                }
+            }
+        }
+        foreach ($lost as $node) {
+            $left[$node] = max(0, ($left[$node] ?? 0) - 1);
+        }
+
+        return array_filter($left) === [];
     }
 
     /**
@@ -142,7 +187,10 @@ final readonly class CitedReading
      */
     private function cited(CitationGroup $group): array
     {
-        $blocks = $this->read->childList((new ReadbackParse())->tree($group->raw));
+        $blocks = array_values(array_filter(
+            $this->read->childList($this->definitions->read($group->raw)),
+            static fn (Node $block): bool => !$block instanceof LinkReferenceDefinition,
+        ));
 
         return count($blocks) === 1 ? $this->read->childList($blocks[0]) : [$group];
     }
