@@ -19,7 +19,7 @@ final class ScanMark
      * The open brackets as a scan starts with them, each with the number of its token, and these tokens. Many scans go on
      * from one mark.
      *
-     * @var array{array<Frame>, array<array<mixed>>}|null
+     * @var array{array<Frame>, array<array{string, string, int, int, bool}>}|null
      */
     private ?array $opened = null;
 
@@ -57,7 +57,7 @@ final class ScanMark
      * The open brackets for a scan that starts at the mark, and a token of text for each. It stands for the opener and all
      * behind it up to the mark.
      *
-     * @return array{array<Frame>, array<array<mixed>>}
+     * @return array{array<Frame>, array<array{string, string, int, int, bool}>}
      */
     public function opened(): array
     {

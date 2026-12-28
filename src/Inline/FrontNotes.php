@@ -28,6 +28,11 @@ final class FrontNotes
     public readonly array $unclosed;
 
     /**
+     * @var array<int>
+     */
+    private readonly array $starts;
+
+    /**
      * The readings that tell of them, each with the brackets that are open in it when the note closes, those of them above
      * the note in front, and the room for more.
      *
@@ -36,24 +41,20 @@ final class FrontNotes
     private array $readings = [];
 
     /**
-     * @param array<int> $starts
-     * @param \MarkupCarve\Carve\Inline\TextNotes $texts
+     * Whether the record tells of each.
      */
-    private function __construct(private readonly array $starts, TextNotes $texts)
-    {
-        $this->unclosed = array_values(array_filter($starts, $texts->neverClosed(...)));
-    }
+    public readonly bool $areKnown;
 
     /**
-     * Those of a part that starts at an offset, or null where the record does not tell of each.
+     * The notes of a part that starts at an offset.
      */
-    public static function find(TextNotes $texts, NoteRecord $record, int $from, int $note): ?self
+    public function __construct(TextNotes $texts, NoteRecord $record, int $from, int $note)
     {
         $starts = array_filter($texts->starts(), static fn (int $start): bool => $start >= $from && $start < $note);
         sort($starts);
-        $front = new self($starts, $texts);
-
-        return count($starts) <= self::MOST && $front->keepReadings($record, $note) ? $front : null;
+        $this->starts = $starts;
+        $this->unclosed = array_values(array_filter($starts, $texts->neverClosed(...)));
+        $this->areKnown = count($starts) <= self::MOST && $this->keepReadings($record, $note);
     }
 
     private function keepReadings(NoteRecord $record, int $note): bool

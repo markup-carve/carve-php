@@ -145,8 +145,8 @@ final class NoteWalk
     private function enter(PartMark $start): bool
     {
         $from = $start->first->scan ?? $start->scan;
-        $front = FrontNotes::find($this->notes->texts, $this->record, $start->scan->at, $this->note);
-        if ($front === null || $from->at > $this->note) {
+        $front = new FrontNotes($this->notes->texts, $this->record, $start->scan->at, $this->note);
+        if (!$front->areKnown || $from->at > $this->note) {
             return false;
         }
         $this->front = $front;
