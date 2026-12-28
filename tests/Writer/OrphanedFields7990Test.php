@@ -130,7 +130,7 @@ final class OrphanedFields7990Test extends TestCase
         yield 'line feed in a strong' => [[self::strong($feed)], 'root', true];
         yield 'line feed behind a marker' => [[$feed], 'item', true];
         yield 'line feed behind the marker of a footnote' => [[$feed], 'footnote', true];
-        yield 'line feed behind a marker and a ruby without pairs' => [[['type' => 'ruby', 'pairs' => []], $feed], 'item', false];
+        yield 'line feed behind a marker and a ruby without pairs' => [[['type' => 'ruby', 'pairs' => []], $feed], 'item', true];
         yield 'comment behind a ruby without pairs and an empty text in small caps' => [
             [['type' => 'ruby', 'pairs' => []], $caps(self::text('')), $comment],
             'root',
@@ -141,7 +141,7 @@ final class OrphanedFields7990Test extends TestCase
         yield 'comment that takes small caps with a line feed' => [[$comment, $caps($feed)], 'root', false];
         yield 'line feed behind an empty paragraph at a marker' => [[$feed], 'item behind an empty paragraph', true];
         yield 'line feed in a later block of an item' => [[$feed], 'item behind a paragraph', false];
-        yield 'carriage return behind a marker' => [[self::text("\r\nb")], 'item', false];
+        yield 'carriage return behind a marker' => [[self::text("\r\nb")], 'item', true];
         yield 'nested empty strong' => [[self::strong(self::strong())], 'root', false];
         yield 'comment and text' => [[$comment, $break, $b], 'root', true];
         yield 'comment that takes the text' => [[$comment, $b], 'root', false];

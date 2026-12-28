@@ -14,13 +14,24 @@ use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 
 /**
- * What opens the first line of a block: the blank inline nodes and the line breaks in front of its first content.
+ * What opens the first line of a block: the blank inline nodes and the line breaks in front of its first content. Behind the
+ * marker of a body a line of a lone CR is blank as well, since the line ending takes the CR (C2-W-016, C2-W-057).
  *
  * @internal
  */
-final class LineStarts
+final readonly class LineStarts
 {
-    public function __construct(private readonly NodeRead $read, public readonly bool $inHeading)
+    /**
+     * @var string What keeps a line without other characters: the line ending takes only the last CR (C2-W-016).
+     */
+    private const KEPT_CR = '/\r[ \t]*+\r/';
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param bool $inHeading
+     * @param bool $takesCr Whether a line of a lone CR is blank.
+     */
+    public function __construct(private NodeRead $read, public bool $inHeading, private bool $takesCr)
     {
     }
 
@@ -46,23 +57,129 @@ final class LineStarts
      */
     public function areBlank(array $nodes): bool
     {
+        return $this->firstContent($nodes, false)[0] === count($nodes);
+    }
+
+    /**
+     * How many of the inline nodes stand before the first that does not leave its line empty, and whether a CR stands
+     * between the last line break and that node.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $behindCr Whether a CR stands before them on their line.
+     *
+     * @return array{int, bool}
+     */
+    private function firstContent(array $nodes, bool $behindCr): array
+    {
+        $count = 0;
         foreach ($nodes as $node) {
-            $isBlank = match (true) {
-                $node instanceof Text => trim($this->inHeading ? str_replace("\r\n", "\n", $node->value) : $node->value, " \t\n") === '',
-                $node instanceof Ruby => $this->inHeading && $node->pairs === [],
-                $node instanceof SoftBreak => true,
-                $node instanceof SmallCaps => $this->areBlank($node->children),
-                $node instanceof InlineExtension => !$this->read->spellsExtension($node)
-                    && $this->areBlank($node->fallback ?? $node->children),
-                default => $node instanceof Node
-                    && ($this->read->isOmittedPair($node) || ($this->inHeading && $this->isOmittedLink($node))),
-            };
-            if (!$isBlank) {
-                return false;
+            $endsInCr = $this->blankEnd($node, $behindCr);
+            if ($endsInCr === null) {
+                break;
+            }
+            $behindCr = $endsInCr;
+            $count++;
+        }
+
+        return [$count, $behindCr];
+    }
+
+    /**
+     * `firstContent()`, or the last node with a CR where none of them has content.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $behindCr
+     *
+     * @return array{int, bool}
+     */
+    public function firstKept(array $nodes, bool $behindCr): array
+    {
+        [$content, $behindCr] = $this->firstContent($nodes, $behindCr);
+        if ($content < count($nodes) || !$this->takesCr) {
+            return [$content, $behindCr];
+        }
+        for ($at = $content - 1; $at >= 0; $at--) {
+            if ($this->holdsCr([$nodes[$at]])) {
+                return [$at, false];
             }
         }
 
-        return true;
+        return [$content, $behindCr];
+    }
+
+    /**
+     * Whether a CR stands on the last line of the blank `$node`, null where the node has content.
+     */
+    public function blankEnd(InlineContent $node, bool $behindCr): ?bool
+    {
+        if ($node instanceof Text) {
+            return $this->blankTextEnd($node->value, $behindCr);
+        }
+        if ($node instanceof SoftBreak) {
+            return false;
+        }
+        $inner = $this->inner($node);
+        if ($inner === null) {
+            return $this->isOmitted($node) ? $behindCr : null;
+        }
+        [$count, $endsInCr] = $this->firstContent($inner, $behindCr);
+
+        return $count === count($inner) ? $endsInCr : null;
+    }
+
+    private function blankTextEnd(string $value, bool $behindCr): ?bool
+    {
+        if (trim($value, " \t\r\n") !== '') {
+            return null;
+        }
+        if (!$this->takesCr) {
+            return preg_match('/\r(?!\n)/', $value) === 1 ? null : false;
+        }
+        $lines = ($behindCr ? "\r" : '') . $value;
+        if (preg_match(self::KEPT_CR, $lines) !== 0) {
+            return null;
+        }
+
+        return str_contains(substr($lines, (int)strrpos($lines, "\n")), "\r");
+    }
+
+    /**
+     * Whether the writer writes nothing for `$node`, which has a form of its own.
+     */
+    private function isOmitted(InlineContent $node): bool
+    {
+        return ($node instanceof Ruby && $node->pairs === [])
+            || ($node instanceof Node && ($this->read->isOmittedPair($node) || $this->isOmittedLink($node)));
+    }
+
+    /**
+     * Whether a ruby without pairs or a reference without content stands in the blank `$nodes`.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    public function holdsOmitted(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof Ruby || $node instanceof Link || $this->holdsOmitted($this->inner($node) ?? [])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes Inline nodes that write nothing.
+     */
+    public function holdsCr(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof Text ? str_contains($node->value, "\r") : $this->holdsCr($this->inner($node) ?? [])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -152,34 +269,42 @@ final class LineStarts
      * Whether a line break stands before the first content of the inline nodes, or opens it.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $behindCr Whether a CR stands before them on their line.
      */
-    public function opensWithBreak(array $nodes): bool
+    public function opensWithBreak(array $nodes, bool $behindCr = false): bool
     {
-        $hasBreak = false;
-        foreach ($nodes as $node) {
-            if (!$this->areBlank([$node])) {
-                return $hasBreak || ($node instanceof Text
-                    ? $this->openingBreaks($node->value) > 0 : $this->opensWithBreak($this->inner($node) ?? []));
+        [$content, $behindCr] = $this->firstKept($nodes, $behindCr);
+        $first = $nodes[$content] ?? null;
+        if ($first === null) {
+            return false;
+        }
+        for ($at = 0; $at < $content; $at++) {
+            if ($this->breaksLine($nodes[$at])) {
+                return true;
             }
-            $hasBreak = $hasBreak || $this->breaksLine($node);
         }
 
-        return false;
+        return $first instanceof Text ? $this->openingBreaks($first->value, $behindCr) > 0
+            : $this->opensWithBreak($this->inner($first) ?? [], $behindCr);
     }
 
     /**
-     * The length of the line breaks that open `$value`, with the blanks in front of them. In a heading a CR in front of a
-     * line feed is part of the line ending.
+     * The length of the blank lines that open `$value`. A CR in front of a line feed is part of the line ending.
      */
-    public function openingBreaks(string $value): int
+    public function openingBreaks(string $value, bool $behindCr): int
     {
-        $lead = substr($value, 0, strspn($value, $this->inHeading ? " \t\r\n" : " \t\n"));
-        if (preg_match('/\r(?!\n)/', $lead, $match, PREG_OFFSET_CAPTURE) === 1) {
-            $lead = substr($lead, 0, $match[0][1]);
+        $lead = $behindCr ? "\r" : '';
+        $blank = $lead . substr($value, 0, strspn($value, " \t\r\n"));
+        if ($this->takesCr && strlen($blank) === strlen($lead . $value)) {
+            // The last CR can stand on the line of the content behind `$value`.
+            $blank = substr($blank, 0, (int)strrpos($blank, "\r"));
         }
-        $last = strrpos($lead, "\n");
+        if (preg_match($this->takesCr ? self::KEPT_CR : '/\r(?!\n)/', $blank, $match, PREG_OFFSET_CAPTURE) === 1) {
+            $blank = substr($blank, 0, $match[0][1]);
+        }
+        $break = strrpos($blank, "\n");
 
-        return $last === false ? 0 : $last + 1;
+        return $break === false ? 0 : $break + 1 - strlen($lead);
     }
 
     /**

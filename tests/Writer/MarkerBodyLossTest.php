@@ -30,19 +30,21 @@ final class MarkerBodyLossTest extends TestCase
         self::assertSame('/children/0/children/0/children/0/value', $written->diagnostics[0]->path);
     }
 
-    public function testOmittedSiblingDoesNotTurnATaskValueLossIntoANodeLoss(): void
+    public function testATaskOfOnlyACrKeepsItsMarkerBesideAnOmittedSibling(): void
     {
         $blocks = WriterTree::of(Carve::parse("- [x] \r"))['children'];
         array_unshift($blocks, ['type' => NodeType::Paragraph, 'children' => []]);
         $written = Writer::writeBlocksWithDiagnostics($blocks);
-        self::assertContains('/children/1/children/0/children/0/children/0/value', array_column($written->diagnostics, 'path'));
+        self::assertSame("- [x] %%\n", $written->source);
+        self::assertContains('/children/1/children/0/children/0/children/0', array_column($written->diagnostics, 'path'));
     }
 
-    public function testOmittedSiblingKeepsTheAttributedItemValueLoss(): void
+    public function testAnAttributedParagraphOfOnlyACrIsLostBesideAnOmittedSibling(): void
     {
         $blocks = WriterTree::of(Carve::parse("- {.c}\n  \r"))['children'];
         array_unshift($blocks, ['type' => NodeType::Paragraph, 'children' => []]);
         $written = Writer::writeBlocksWithDiagnostics($blocks);
-        self::assertContains('/children/1/children/0/children/0/children/0/value', array_column($written->diagnostics, 'path'));
+        self::assertSame("- %%\n", $written->source);
+        self::assertContains('/children/1/children/0/children/0', array_column($written->diagnostics, 'path'));
     }
 }
