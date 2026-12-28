@@ -36,10 +36,13 @@ trait PassesNearest
         [$log, $lost, $keys] = [$w->lossLog, $w->lost, $w->lostKeys];
         $this->restore($nearest);
         $lead = $first && !$w->blankFirst;
+        // One round: the fallback has escaped every text that does not read back, and what the comparison asks for beyond
+        // that comes from the loss that no spelling avoids.
         if (
             $this->escapedForm($document, $group, $lead, 1)
-            && $written->changes($this->readCounts($lead)) < $written->changes($settled)
+            && $written->isNearer($this->readCounts($lead), $settled)
         ) {
+            // The reports in `$log` are about the settled read, so that one tells which texts had moved.
             $this->keepLosses($log, $this->besideReadTexts($group, $settled));
 
             return;

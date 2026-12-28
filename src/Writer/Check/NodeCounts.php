@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
 
 /**
  * How a read group differs from the written one, by the number of its equal nodes.
@@ -70,11 +71,71 @@ final class NodeCounts
     }
 
     /**
-     * How many nodes `$read` misses or adds.
+     * Whether `$read` misses or adds fewer nodes than `$other`. A sign that a text reads back as can stand in for a lost one
+     * of its kind, so of two reads that are as near without their signs, the one without such signs is nearer.
      */
-    public function changes(self $read): int
+    public function isNearer(self $read, self $other): bool
     {
-        return $this->differences($this->nodes, $read->nodes) + $this->differences($this->texts, $read->texts);
+        [$signs, $changes] = $this->changes($read);
+        [$otherSigns, $otherChanges] = $this->changes($other);
+
+        return $signs + $changes < $otherSigns + $otherChanges
+            || ($changes <= $otherChanges && $this->dropsFalseSigns($read, $other));
+    }
+
+    /**
+     * Whether `$read` lacks signs of `$other` that came from texts. All are of one kind, as a written sign lost beside a false
+     * one is mostly of another, and the texts that `$other` breaks lack the source of each.
+     */
+    private function dropsFalseSigns(self $read, self $other): bool
+    {
+        $dropped = null;
+        foreach ($read->signs + $other->signs as $sign => $_) {
+            $fewer = ($other->signs[$sign] ?? 0) - ($read->signs[$sign] ?? 0);
+            if ($fewer < 0 || ($fewer > 0 && $dropped !== null)) {
+                return false;
+            }
+            if ($fewer > 0) {
+                $dropped = $sign;
+            }
+        }
+        $source = Tables::SMART_SOURCES[$dropped ?? ''] ?? null;
+        if ($source === null) {
+            return false;
+        }
+        $fewer = ($other->signs[$dropped] ?? 0) - ($read->signs[$dropped] ?? 0);
+
+        return $fewer <= $this->inTextsBeyond($other, $source) - $other->inTextsBeyond($this, $source);
+    }
+
+    /**
+     * How often `$source` stands in the texts that `$other` holds fewer of.
+     */
+    private function inTextsBeyond(self $other, string $source): int
+    {
+        $count = 0;
+        foreach ($this->texts as $text => $times) {
+            $count += max(0, $times - ($other->texts[$text] ?? 0)) * substr_count((string)$text, $source);
+        }
+
+        return $count;
+    }
+
+    /**
+     * How many signs, and how many other nodes, `$read` misses or adds.
+     *
+     * @return array{int, int}
+     */
+    private function changes(self $read): array
+    {
+        $isSign = static fn (string $key): bool => str_starts_with($key, NodeType::SmartPunctuation->value . "\0");
+        $signs = $this->differences(
+            array_filter($this->nodes, $isSign, ARRAY_FILTER_USE_KEY),
+            array_filter($read->nodes, $isSign, ARRAY_FILTER_USE_KEY),
+        );
+        $all = $this->differences($this->nodes, $read->nodes) + $this->differences($this->texts, $read->texts);
+
+        return [$signs, $all - $signs];
     }
 
     /**

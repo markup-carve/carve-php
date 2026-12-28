@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -175,6 +176,150 @@ final class EscapesBesideLosses8916Test extends TestCase
         $tree = Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => [$line]]));
 
         $this->assertStringContainsString('&lt;===&gt;', Carve::render(Carve::writeWithDiagnostics($tree)->source));
+    }
+
+    /**
+     * The arrow that the text reads back as makes up for the lost one in the count of nodes.
+     */
+    public function testAnArrowInPlaceOfALostOneIsNoNearerRead(): void
+    {
+        $arrow = ['type' => 'smart_punctuation', 'kind' => 'rightwards_double_arrow', 'glyph' => '⇒', 'source' => '==>'];
+        $written = [];
+        foreach (['<===>', 'word'] as $value) {
+            $line = [
+                'type' => 'paragraph',
+                'children' => [
+                    [
+                        'type' => 'superscript',
+                        'children' => [self::text($value), ['type' => 'comment', 'form' => 'line', 'value' => 'x']],
+                    ],
+                    ['type' => 'strong', 'children' => [$arrow]],
+                ],
+            ];
+            $written[] = Carve::writeWithDiagnostics(Carve::decodeTree(
+                (string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => [$line]]),
+            ));
+        }
+        $reports = array_map(
+            static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+            $written[0]->diagnostics,
+        );
+
+        $this->assertSame("{^\\<\\=\\=\\=\\> %% x^}*==>*\n", $written[0]->source);
+        $this->assertSame(
+            array_map(static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path, $written[1]->diagnostics),
+            $reports,
+        );
+        $this->assertContains('structure-unspellable /children/0/children/1/children/0', $reports);
+    }
+
+    /**
+     * The read before the repair tells which texts had moved: the repaired text is reported no more.
+     */
+    public function testARepairedTextIsNotReported(): void
+    {
+        $quote = [
+            'type' => 'block_quote',
+            'children' => [
+                ['type' => 'paragraph', 'children' => [self::text('<===>'), ['type' => 'code', 'value' => 'c']]],
+                [
+                    'type' => 'paragraph',
+                    'children' => [
+                        [
+                            'type' => 'emphasis',
+                            'children' => [['type' => 'comment', 'form' => 'line', 'value' => 'x'], self::text('_a')],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree(
+            (string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => [$quote]]),
+        ));
+
+        $this->assertStringStartsWith("> \\<\\=\\=\\=\\>`c`\n", $written->source);
+        $this->assertSame(
+            [
+                'structure-unspellable /children/0/children/1/children/0',
+                'field-unspellable /children/0/children/1/children/0/children/0/value',
+                'field-unspellable /children/0/children/1/children/0/children/1/value',
+            ],
+            array_map(static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path, $written->diagnostics),
+        );
+    }
+
+    /**
+     * A repair that joins the text to the signs behind it loses those, so it is no nearer.
+     */
+    public function testARepairThatLosesWrittenSignsIsNotTaken(): void
+    {
+        $arrow = ['type' => 'smart_punctuation', 'kind' => 'rightwards_double_arrow', 'glyph' => '⇒', 'source' => '==>'];
+        $atLeast = ['type' => 'smart_punctuation', 'kind' => 'greater_than_or_equal', 'glyph' => '≥', 'source' => '>='];
+        $quote = ['type' => 'smart_punctuation', 'kind' => 'right_double_quote', 'glyph' => '”', 'source' => '"'];
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'x'];
+        $joined = [
+
+            'type' => 'paragraph',
+            'children' => [
+                [
+                    'type' => 'superscript',
+                    'children' => [
+                        self::text('<===>'),
+                        $atLeast,
+                        $quote,
+                        self::text('abc'),
+                        $comment,
+                    ],
+                ],
+            ],
+        ];
+        $lost = [
+
+            'type' => 'paragraph',
+            'children' => [
+                ['type' => 'superscript', 'children' => [self::text('<===>'), $comment]],
+                ['type' => 'strong', 'children' => [$arrow]],
+            ],
+        ];
+        foreach ([[$joined], [$lost, $joined]] as $blocks) {
+            $written = Carve::writeWithDiagnostics(Carve::decodeTree(
+                (string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $blocks]),
+            ));
+
+            $this->assertStringContainsString('≥”abc', Carve::render($written->source));
+        }
+    }
+
+    /**
+     * The text also holds the source of the written sign: in part of its own arrow, or as a copy that reads back as text.
+     */
+    #[TestWith(['<===>', 'less_than_or_equal', '≤', '<='])]
+    #[TestWith(['>= <===>', 'greater_than_or_equal', '≥', '>='])]
+    #[TestWith(['==> <===>', 'rightwards_double_arrow', '⇒', '==>'])]
+    public function testAWrittenSignIsKeptBesideATextWithItsSource(string $text, string $kind, string $glyph, string $source): void
+    {
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                [
+
+                    'type' => 'paragraph',
+                    'children' => [
+                        [
+                            'type' => 'superscript',
+                            'children' => [
+                                self::text($text),
+                                ['type' => 'smart_punctuation', 'kind' => $kind, 'glyph' => $glyph, 'source' => $source],
+                                ['type' => 'comment', 'form' => 'line', 'value' => 'x'],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ])));
+
+        $this->assertStringEndsWith($glyph . '</p>', Carve::render($written->source));
     }
 
     /**
