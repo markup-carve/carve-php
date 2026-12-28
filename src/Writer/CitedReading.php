@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
@@ -189,7 +190,8 @@ final readonly class CitedReading
     {
         $blocks = array_values(array_filter(
             $this->read->childList($this->definitions->read($group->raw)),
-            static fn (Node $block): bool => !$block instanceof LinkReferenceDefinition,
+            static fn (Node $block): bool => !$block instanceof LinkReferenceDefinition
+                && !$block instanceof AbbreviationDef,
         ));
 
         return count($blocks) === 1 ? $this->read->childList($blocks[0]) : [$group];

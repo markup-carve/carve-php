@@ -185,7 +185,7 @@ final class LiveTree
     private function addSource(string $source, bool $isSetAside, array $citations = []): array
     {
         $lent = $this->definitions->named($source);
-        $read = $this->definitions->read($source, true);
+        $read = (new ReadbackParse())->tree($source . $this->definitions->links($source), true);
         $copied = [];
         $walk = $this->constructs->in($read, $this->quote(...), $copied);
         $this->addWalk($walk, $isSetAside, $this->citations->in($walk->constructs, $source, $citations));

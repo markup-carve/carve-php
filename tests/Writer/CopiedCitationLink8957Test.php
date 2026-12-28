@@ -298,6 +298,51 @@ final class CopiedCitationLink8957Test extends TestCase
     }
 
     /**
+     * @param array<array<string, mixed>> $nodes The children of a paragraph.
+     * @param string $source
+     * @param array<string> $lost
+     */
+    #[DataProvider('abbreviations')]
+    public function testACitationIsReadWithTheAbbreviations(array $nodes, string $source, array $lost): void
+    {
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                ['type' => 'paragraph', 'children' => $nodes],
+                ['type' => 'link_reference_definition', 'key' => 'q', 'href' => 'u', 'namespace' => 'link'],
+                ['type' => 'abbreviation_def', 'key' => 'HTML', 'expansion' => 'Hyper', 'namespace' => 'abbr'],
+            ],
+        ])));
+
+        $this->assertSame($source . "\n\n[q]: u\n\n*[HTML]: Hyper\n", $written->source);
+        $this->assertSame($lost, array_map(static fn ($entry): string => (string)$entry->path, $written->diagnostics));
+    }
+
+    /**
+     * @return iterable<string, array{array<array<string, mixed>>, string, array<string>}>
+     */
+    public static function abbreviations(): iterable
+    {
+        $shortcut = ['type' => 'link', 'key' => 'q', 'namespace' => 'link', 'refForm' => 'shortcut', 'children' => [self::text('q')]];
+        $first = '/children/0/children/0';
+
+        yield 'before a shortcut' => [[self::citation('[@k, HTML [q]]'), $shortcut], '\\[@k, HTML [q]][q]', [$first]];
+
+        yield 'in another citation' => [
+            [self::citation('[@k, HTML]'), self::text(' '), self::citation('[@k, [q]]'), $shortcut],
+            '[@k, HTML] \\[@k, [q]][q]',
+            [$first, '/children/0/children/2'],
+        ];
+
+        yield 'beside another loss' => [
+            [self::text("a\n\nb "), self::citation('[@k, HTML [OK](ka)]'), self::link()],
+            "a\n\nb \\[@k, HTML [OK](ka)][OK](ka)",
+            [$first . '/value', '/children/0/children/1'],
+        ];
+    }
+
+    /**
      * `[q]` has no definition, so it is lost with a report.
      */
     public function testATextBehindTheCitationGivesNoReference(): void
