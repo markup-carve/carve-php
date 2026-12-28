@@ -178,6 +178,22 @@ final class OrphanedFields7990Test extends TestCase
             false,
         ];
 
+        $code = static fn (string $value): array => ['type' => 'code', 'value' => $value];
+
+        yield 'comment in front of code spans with a blank line between them' => [[$comment, $code("a\n\n"), $code("\nb")], 'root', false];
+        yield 'escaped comment in front of code spans with a blank line between them' => [
+            [self::text(''), $comment, $code("a\n"), $code("\nb")],
+            'root',
+            true,
+        ];
+
+        yield 'comment that code with a carriage return in a blank line ends' => [[$comment, $code("a\n\r \nb")], 'root', true];
+        yield 'comment in front of a raw span with a blank line' => [
+            [$comment, ['type' => 'raw_inline', 'format' => 'html', 'value' => "a\n\n%% b"]],
+            'root',
+            false,
+        ];
+
         yield 'ruby without pairs' => [[['type' => 'ruby', 'pairs' => []]], 'root', false];
         yield 'abbreviation without a key' => [
             [['type' => 'abbreviation', 'key' => '', 'namespace' => 'abbr', 'expansion' => 'e']],

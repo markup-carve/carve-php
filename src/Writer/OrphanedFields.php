@@ -176,7 +176,7 @@ final class OrphanedFields
         $behindText = false;
         $comments = [];
         $last = '';
-        foreach ($this->written($this->read->childList($paragraph), $path) as $at => $inline) {
+        foreach ($this->codeRuns($this->written($this->read->childList($paragraph), $path)) as $at => $inline) {
             if ($this->isEmptyText($inline)) {
                 $behindText = true;
 
@@ -228,7 +228,7 @@ final class OrphanedFields
 
     private function isOneLine(Paragraph $paragraph): bool
     {
-        foreach ($this->read->childList($paragraph) as $inline) {
+        foreach ($this->codeRuns($this->written($this->read->childList($paragraph), '')) as $inline) {
             if (str_contains($this->spelled($inline), "\n")) {
                 return false;
             }
@@ -272,7 +272,10 @@ final class OrphanedFields
         }
         $spelled = 'x';
         foreach (self::SPELLED_LISTS as $field) {
-            $spelled .= implode('', array_map($this->spelled(...), $this->read->nodes($inline, $field) ?? [])) . 'x';
+            foreach ($this->codeRuns($this->written($this->read->nodes($inline, $field) ?? [], '')) as $inner) {
+                $spelled .= $this->spelled($inner);
+            }
+            $spelled .= 'x';
         }
         foreach ($this->spelledFields($inline) as $field) {
             $spelled .= $this->plain($this->read->string($inline, $field) ?? '') . 'x';
@@ -287,16 +290,55 @@ final class OrphanedFields
     }
 
     /**
-     * The writer joins a line of a verbatim span that would start a comment, and the blank lines of code.
+     * The writer joins the blank lines of code, and a line of a verbatim span above its first blank line that would start
+     * a comment.
      */
     private function joinedLines(Node $inline, string $spelled): string
     {
         if ($inline instanceof Code) {
-            $spelled = (string)preg_replace('/\n(?:[ \t\r]*+\n)++/', ' ', $spelled);
+            $spelled = (new CodeValue($spelled))->joined();
+        } elseif (!$inline instanceof Math && !$inline instanceof RawInline && !$inline instanceof LiteralInline) {
+            return $spelled;
         }
+        $end = preg_match('/\n[ \t]*+\n/', $spelled, $match, PREG_OFFSET_CAPTURE) === 1 ? $match[0][1] : strlen($spelled);
 
-        return $inline instanceof Code || $inline instanceof Math || $inline instanceof RawInline || $inline instanceof LiteralInline
-            ? (string)preg_replace('/\n(?=[ \t]*+%%)/', ' ', $spelled) : $spelled;
+        return preg_replace('/\n(?=[ \t]*+%%)/', ' ', substr($spelled, 0, $end)) . substr($spelled, $end);
+    }
+
+    /**
+     * `$inlines` with one code span for each run of them, as the writer joins them up to one with attributes.
+     *
+     * @param iterable<string, \MarkupCarve\Carve\Ast\Node> $inlines
+     *
+     * @return iterable<string, \MarkupCarve\Carve\Ast\Node>
+     */
+    private function codeRuns(iterable $inlines): iterable
+    {
+        $first = null;
+        $from = '';
+        $value = '';
+        foreach ($inlines as $at => $inline) {
+            if ($inline instanceof Code) {
+                $from = $first === null ? $at : $from;
+                $first ??= $inline;
+                $value .= $inline->value;
+                if (BraceBlock::of($inline) === '') {
+                    continue;
+                }
+            }
+            if ($first !== null) {
+                yield $from => $this->read->withValue($first, $value);
+
+                $first = null;
+                $value = '';
+            }
+            if (!$inline instanceof Code) {
+                yield $at => $inline;
+            }
+        }
+        if ($first !== null) {
+            yield $from => $this->read->withValue($first, $value);
+        }
     }
 
     /**
