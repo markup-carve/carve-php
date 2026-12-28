@@ -18,15 +18,17 @@ final class LeafText
     private string $text = '';
 
     /**
-     * @var array<string, array{int, int}> Where each node starts and ends, by its path.
+     * @var array<string, array{int, int, int}> Where each node starts and ends and how many blanks it holds, by its path.
      */
     private array $places = [];
+
+    private int $blanks = 0;
 
     private readonly NodeRead $read;
 
     /**
      * @param \MarkupCarve\Carve\Writer\WrittenLeaf $leaf
-     * @param array<string, string> $texts What stands for the content of a node, by path.
+     * @param array<string, array{string, int}> $texts What stands for the content of a node, as `in()` gives it, by path.
      */
     public function __construct(WrittenLeaf $leaf, private readonly array $texts = [])
     {
@@ -48,13 +50,15 @@ final class LeafText
     }
 
     /**
-     * The text of what stands in the node at `$path`.
+     * The text of what stands in the node at `$path`, and how many blanks it holds.
+     *
+     * @return array{string, int}
      */
-    public function in(string $path): string
+    public function in(string $path): array
     {
-        [$start, $end] = $this->places[$path] ?? [0, 0];
+        [$start, $end, $blanks] = $this->places[$path] ?? [0, 0, 0];
 
-        return substr($this->text, $start, $end - $start);
+        return [substr($this->text, $start, $end - $start), $blanks];
     }
 
     /**
@@ -76,9 +80,12 @@ final class LeafText
             return;
         }
         $start = strlen($this->text);
+        $blanks = $this->blanks;
         if (isset($this->texts[$path])) {
-            $this->text .= $this->texts[$path];
-            $this->places[$path] = [$start, strlen($this->text)];
+            [$text, $count] = $this->texts[$path];
+            $this->text .= $text;
+            $this->blanks += $count;
+            $this->places[$path] = [$start, strlen($this->text), $count];
 
             return;
         }
@@ -92,11 +99,12 @@ final class LeafText
                 $this->addNodes($nodes, $path . '/' . $field);
             }
         }
-        $this->places[$path] = [$start, strlen($this->text)];
+        $this->places[$path] = [$start, strlen($this->text), $this->blanks - $blanks];
     }
 
     private function addText(string $value): void
     {
-        $this->text .= str_replace([' ', "\t", "\r", "\n"], '', $value);
+        $this->text .= str_replace([' ', "\t", "\r", "\n"], '', $value, $count);
+        $this->blanks += $count;
     }
 }

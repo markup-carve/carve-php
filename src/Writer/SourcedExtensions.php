@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\InlineExtension;
-
 /**
  * Which extensions of a leaf read back are those of the tree with a `source`. It is written as it stands, so its spelling
  * tells them. A core extension of the tree can have the same one.
@@ -42,7 +39,7 @@ final class SourcedExtensions
 
     private readonly NodePaths $paths;
 
-    private readonly NodeRead $nodes;
+    private readonly ExtensionSpelling $spelling;
 
     /**
      * @param \MarkupCarve\Carve\Writer\WrittenLeaf $tree
@@ -57,14 +54,14 @@ final class SourcedExtensions
         private readonly array $reported,
     ) {
         $this->paths = new NodePaths();
-        $this->nodes = new NodeRead();
+        $this->spelling = new ExtensionSpelling();
         foreach ($tree->extensions as $key => $extensions) {
             // An array makes a number of a name of digits.
             $name = (string)$key;
             if ($this->addHeld($name, $extensions)) {
                 $back = $read->extensions[$name] ?? [];
                 $this->isWhole = $this->isWhole && count($back) === count($extensions);
-                $this->addBack($name, $back, $source);
+                $this->addBack($back, $source);
             }
         }
         $this->isWhole = $this->isWhole && array_map(count(...), $this->held) == array_map(count(...), $this->back);
@@ -83,14 +80,6 @@ final class SourcedExtensions
         }
 
         return $readings;
-    }
-
-    /**
-     * @return array<string> The paths of the extensions with a source.
-     */
-    public function paths(): array
-    {
-        return array_merge(...array_values($this->held));
     }
 
     /**
@@ -120,39 +109,6 @@ final class SourcedExtensions
     }
 
     /**
-     * The paths of the extensions read back that have the place of one with a source, but another spelling.
-     *
-     * @param array<string, string> $pairs What `pairs()` gives.
-     * @param \MarkupCarve\Carve\Writer\NodePlaces $places
-     *
-     * @return array<string>
-     */
-    public function altered(array $pairs, NodePlaces $places): array
-    {
-        $lost = [];
-        foreach ($this->held as $spelling => $paths) {
-            foreach (array_diff_key(array_flip($paths), $pairs, $this->reported) as $path => $at) {
-                $lost[$this->nameOf($spelling)][] = $path;
-            }
-        }
-        $taken = array_fill_keys($pairs, true);
-        $altered = [];
-        foreach ($lost as $name => $paths) {
-            $back = array_filter(
-                array_keys($this->read->extensions[$name] ?? []),
-                fn (string $path): bool => !$this->paths->isIn($path, $taken),
-            );
-            $core = $this->core[$name] ?? [];
-            array_push($altered, ...array_values(array_diff_key(
-                $this->paired([...$paths, ...$core], array_values($back), $places),
-                array_flip($core),
-            )));
-        }
-
-        return $altered;
-    }
-
-    /**
      * One of `$back` for each of `$held`, those with a report last.
      *
      * @param array<string> $held
@@ -170,11 +126,6 @@ final class SourcedExtensions
         $left = array_values(array_diff($back, $pairs));
 
         return $left === [] || $reported === [] ? $pairs : $pairs + $places->pairs(array_values($reported), $left);
-    }
-
-    private function nameOf(string $spelling): string
-    {
-        return substr($spelling, 0, (int)strpos($spelling, '['));
     }
 
     /**
@@ -201,7 +152,7 @@ final class SourcedExtensions
         }
         $rivals = [];
         foreach ($this->back as $spelling => $paths) {
-            $name = $this->nameOf($spelling);
+            $name = substr($spelling, 0, (int)strpos($spelling, '['));
             foreach ($paths as $path) {
                 $rivals[$path] = $core[$name . '[' . $read[$path] . ' ' . $places->backText($path)] ?? [];
             }
@@ -246,7 +197,9 @@ final class SourcedExtensions
                 $core[] = $path;
             } else {
                 $hasSource = true;
-                $this->held[$name . '[' . $this->folded($extension->source->body)][] = $path;
+                // The body can hold extensions of its own, and one with a report is written as its fallback.
+                $this->isWhole = $this->isWhole && !isset($this->reported[$path]) && !str_contains($extension->source->body, ':');
+                $this->held[$this->spelling->of($name, $extension->source->body)][] = $path;
             }
         }
         if ($hasSource && $core !== []) {
@@ -257,43 +210,16 @@ final class SourcedExtensions
     }
 
     /**
-     * @param string $name
      * @param array<string, \MarkupCarve\Carve\Ast\Node\InlineExtension> $extensions
      * @param string $source
      */
-    private function addBack(string $name, array $extensions, string $source): void
+    private function addBack(array $extensions, string $source): void
     {
         foreach ($extensions as $path => $extension) {
-            $spelling = $name . '[' . $this->folded($this->bodyIn($source, $name, $extension));
+            $spelling = $this->spelling->in($source, $extension);
             if (isset($this->held[$spelling])) {
                 $this->back[$spelling][] = $path;
             }
         }
-    }
-
-    /**
-     * What stands between the brackets of `$extension`.
-     */
-    private function bodyIn(string $source, string $name, InlineExtension $extension): string
-    {
-        $pos = $this->nodes->pos($extension);
-        if ($pos === null) {
-            return '';
-        }
-        $start = $pos->startOffset + strlen($name) + 2;
-        $last = $extension->children[count($extension->children) - 1] ?? null;
-        $from = $last instanceof Node ? $this->nodes->pos($last)?->endOffset : null;
-        $end = strpos($source, ']', $from ?? $start);
-
-        return $end === false ? '' : substr($source, $start, $end - $start);
-    }
-
-    /**
-     * `$body` without what the lines and the cells around it add: blanks and quote marks at a line end, and the backslash of
-     * a pipe.
-     */
-    private function folded(string $body): string
-    {
-        return (string)preg_replace('/[ \t]*(?:\r\n?|\n)[ \t>]*/', "\n", str_replace('\\|', '|', $body));
     }
 }

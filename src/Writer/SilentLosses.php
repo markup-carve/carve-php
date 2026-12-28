@@ -58,26 +58,8 @@ final class SilentLosses
         }
         $sourced = new SourcedExtensions($held, $back, $this->source, $this->reported);
         $places = new NodePlaces($held, $back, $sourced->readings());
-        $pairs = $sourced->pairs($places);
-        $unread = array_diff_key(array_flip($sourced->paths()), $pairs, $this->changed);
         // One with a source reads back as its name with other content.
-        $altered = $unread === [] ? [] : $sourced->altered($pairs, $places);
-        $read = $this->outside($back->nodes, array_fill_keys([...array_values($pairs), ...$altered], true));
-
-        return [...$this->unmatched($nodes, $read, $places), ...array_keys($unread)];
-    }
-
-    /**
-     * The paths of those of `$nodes` that found none in `$read`.
-     *
-     * @param array<string, string> $nodes
-     * @param array<string, string> $read
-     * @param \MarkupCarve\Carve\Writer\NodePlaces $places
-     *
-     * @return array<string>
-     */
-    private function unmatched(array $nodes, array $read, NodePlaces $places): array
-    {
+        $read = $this->outside($back->nodes, array_fill_keys($sourced->pairs($places), true));
         $same = static fn (string $node): string => $node;
         $missing = $this->matched($nodes, $read, $same, $places)[1];
         if ($missing === []) {

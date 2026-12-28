@@ -162,7 +162,7 @@ final readonly class KeptNodes
     private function filled(Document $tree): array
     {
         return array_filter($this->leaves->in($tree), static function (WrittenLeaf $leaf): bool {
-            if ($leaf->nodes !== []) {
+            if ($leaf->nodes !== [] || $leaf->extensions !== []) {
                 return true;
             }
             foreach ($leaf->texts as $text) {

@@ -35,11 +35,13 @@ final class NodePlaces
     }
 
     /**
-     * The text of what stands in the node at `$path` of the tree.
+     * The text of what stands in the node at `$path` of the tree, behind the number of its blanks.
      */
     public function heldText(string $path): string
     {
-        return $this->held()->in($path);
+        [$text, $blanks] = $this->held()->in($path);
+
+        return $blanks . ' ' . $text;
     }
 
     /**
@@ -47,7 +49,9 @@ final class NodePlaces
      */
     public function backText(string $path): string
     {
-        return $this->back()->in($path);
+        [$text, $blanks] = $this->back()->in($path);
+
+        return $blanks . ' ' . $text;
     }
 
     /**
@@ -58,10 +62,10 @@ final class NodePlaces
      */
     public function pairs(array $held, array $back): array
     {
-        if (count($held) <= count($back)) {
-            return array_combine($held, array_slice($back, 0, count($held)));
+        if (count($held) === count($back)) {
+            return array_combine($held, $back);
         }
-        if ($back === []) {
+        if ($held === [] || $back === []) {
             return [];
         }
         $heldText = $this->held();
@@ -80,18 +84,19 @@ final class NodePlaces
                     unset($back[$at]);
                 }
             }
-            if ($back === []) {
+            $held = array_filter($held, static fn (string $path): bool => !isset($pairs[$path]));
+            if ($held === [] || $back === []) {
                 return $pairs;
             }
-            $held = array_filter($held, static fn (string $path): bool => !isset($pairs[$path]));
         }
+        $count = min(count($held), count($back));
 
-        return $pairs + array_combine(array_slice($held, 0, count($back)), $back);
+        return $pairs + array_combine(array_slice($held, 0, $count), array_slice($back, 0, $count));
     }
 
     private function held(): LeafText
     {
-        return $this->heldText ??= new LeafText($this->held, array_map($this->backText(...), $this->readings));
+        return $this->heldText ??= new LeafText($this->held, array_map($this->back()->in(...), $this->readings));
     }
 
     private function back(): LeafText

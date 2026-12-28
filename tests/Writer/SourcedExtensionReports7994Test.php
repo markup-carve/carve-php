@@ -138,12 +138,11 @@ final class SourcedExtensionReports7994Test extends TestCase
             ['/children/0/children/1'],
         ];
 
-        yield 'changed source and a lost extension of its name' => [
+        yield 'source that stays and a lost extension of its name' => [
             [self::paragraph($split, $label, self::sourced('[OK](ka)'), self::text('m')), self::paragraph(self::wiki($split))],
-            "a\n\nb[z][a]:wiki[\\[OK](ka)]m\n\n:wiki[a\n\nb]\n",
+            "a\n\nb[z][a]:wiki[[OK](ka)]m\n\n:wiki[a\n\nb]\n",
             [
                 '/children/0/children/0/value',
-                '/children/0/children/2',
                 '/children/1/children/0',
                 '/children/1/children/0/children/0/value',
             ],
@@ -178,10 +177,87 @@ final class SourcedExtensionReports7994Test extends TestCase
             ['/children/1/children/0/value'],
         ];
 
-        yield 'source that reads as another one' => [
+        yield 'source behind a label that takes no escape' => [
             [self::paragraph($split, $label, self::sourced('[OK](ka)'), self::text('m'))],
-            "a\n\nb[z][a]:wiki[\\[OK](ka)]m\n",
-            ['/children/0/children/0/value', '/children/0/children/2'],
+            "a\n\nb[z][a]:wiki[[OK](ka)]m\n",
+            ['/children/0/children/0/value'],
+        ];
+
+        yield 'such a source beside an equal core extension' => [
+            [self::paragraph($split, $label, self::wiki(self::link('ka')), self::sourced('[OK](ka)'), self::text('m'))],
+            "a\n\nb[z][a]:wiki[[OK](ka)]:wiki[[OK](ka)]m\n",
+            ['/children/0/children/0/value'],
+        ];
+
+        yield 'such a source over two lines of a quote' => [
+            [
+                [
+
+                    'type' => 'block_quote',
+                    'children' => [
+                        self::paragraph($split, $label, self::sourced("x\n[OK](ka)"), self::text('m')),
+                    ],
+                ],
+            ],
+            "> a\n>\n> b[z][a]:wiki[x\n> [OK](ka)]m\n",
+            ['/children/0/children/0/children/0/value'],
+        ];
+
+        yield 'text that spells the source' => [
+            [self::paragraph($split, self::text(' :wiki[[OK](ka)] '), self::sourced('[OK](ka)'), self::text('m'))],
+            "a\n\nb \\:wiki[[OK\\](ka)] :wiki[[OK](ka)]m\n",
+            ['/children/0/children/0/value'],
+        ];
+
+        yield 'extension in a lost one of its name' => [
+            [
+                self::paragraph(
+                    self::wiki(self::text('m'), self::sourced('q')),
+                    self::text("a\n\nb "),
+                    self::wiki($split, self::wiki(self::sourced('q'))),
+                ),
+            ],
+            ":wiki[mq]a\n\nb :wiki[a\n\nb:wiki[:wiki[q]]]\n",
+            [
+                '/children/0/children/0/children/1',
+                '/children/0/children/1/value',
+                '/children/0/children/2',
+                '/children/0/children/2/children/0/value',
+                '/children/0/children/2/children/1',
+            ],
+        ];
+
+        yield 'extension with another text in front of a lost one' => [
+            [self::paragraph(self::wiki(self::text('m'), self::sourced('z')), self::text(' and '), self::wiki($split))],
+            ":wiki[mq] and :wiki[a\n\nb]\n",
+            [
+                '/children/0/children/0/children/1',
+                '/children/0/children/2',
+                '/children/0/children/2/children/0/value',
+            ],
+        ];
+
+        yield 'source without a fallback in its own paragraph' => [
+            [
+                self::paragraph(['fallback' => []] + self::sourced('z')),
+                self::paragraph(self::text('x '), self::wiki($split), self::text(' y')),
+            ],
+            ":wiki[z]\n\nx :wiki[a\n\nb] y\n",
+            ['/children/1/children/1', '/children/1/children/1/children/0/value'],
+        ];
+
+        yield 'lost source beside one that holds another' => [
+            [
+                self::paragraph(
+                    self::wiki(self::link('ka')),
+                    self::text(' '),
+                    self::sourced('[OK](ka) :wiki[m]'),
+                    $split,
+                    self::sourced('[OK](ka)'),
+                ),
+            ],
+            ":wiki[[OK](ka)] :wiki[[OK](ka) :wiki[m]]a\n\nbq\n",
+            ['/children/0/children/3/value', '/children/0/children/4'],
         ];
     }
 

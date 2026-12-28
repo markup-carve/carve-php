@@ -93,6 +93,8 @@ final class LiveTree
 
     private readonly LiveConstructs $constructs;
 
+    private readonly CopiedExtensions $copied;
+
     private readonly LiveOrder $order;
 
     private readonly LiveKeys $keys;
@@ -113,7 +115,12 @@ final class LiveTree
         $this->keys = new LiveKeys();
         $this->constructs = new LiveConstructs($this->keys);
         $copied = [];
-        $this->order = $this->add($tree, $copied, new LiveLosses($tree, $diagnostics));
+        $this->copied = new CopiedExtensions();
+        $walk = $this->add($tree, $copied, new LiveLosses($tree, $diagnostics));
+        $this->order = $walk->order;
+        if ($copied !== []) {
+            $this->copied->addCore($walk->constructs);
+        }
         $targets = $copied === [] ? [] : $this->targets($tree);
         foreach ($copied as $source) {
             $this->addSource($source, $targets);
@@ -152,8 +159,8 @@ final class LiveTree
                 $lent[$name] = $targets[$name];
             }
         }
-        $read = (new ReadbackParse())->tree($source . $definitions);
-        $this->add($read);
+        $read = (new ReadbackParse())->tree($source . $definitions, true);
+        $this->copied->addCopied($this->add($read)->constructs, $source);
         if (str_ends_with($source, ']')) {
             $this->copiedTails[substr($source, (int)strrpos($source, '['))] = true;
         }
@@ -171,7 +178,7 @@ final class LiveTree
      * @param array<string> $copied Takes the sources that the writer copies for nodes of `$tree`.
      * @param \MarkupCarve\Carve\Writer\LiveLosses|null $losses
      */
-    private function add(Document $tree, array &$copied = [], ?LiveLosses $losses = null): LiveOrder
+    private function add(Document $tree, array &$copied = [], ?LiveLosses $losses = null): LiveWalk
     {
         $walk = $this->constructs->in($tree, $this->quote(...), $copied, $losses);
         foreach ($walk->constructs as $construct) {
@@ -187,7 +194,7 @@ final class LiveTree
             }
         }
 
-        return $walk->order;
+        return $walk;
     }
 
     /**
@@ -263,7 +270,7 @@ final class LiveTree
             }
         }
 
-        return new LiveReading($source, $live, $missing, $read);
+        return new LiveReading($source, $this->copied->without($live, $walk->constructs, $source), $missing, $read);
     }
 
     /**
