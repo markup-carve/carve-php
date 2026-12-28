@@ -91,6 +91,68 @@ final class NodesInLineComment8001Test extends TestCase
             [...$taken, 'structure-unspellable /children/0/children/3'],
         ];
 
+        $math = ['type' => 'math', 'display' => false, 'value' => 'm'];
+
+        yield 'behind a code span with attributes and a note' => [
+            [
+                self::leaf(
+                    self::text('a'),
+                    self::comment('x'),
+                    $code + ['attrs' => ['classes' => ['k']]],
+                    ['type' => 'footnote_ref', 'namespace' => 'footnote', 'key' => 'n'],
+                    $math,
+                ),
+            ],
+            "a %% x`c`{.k}[^n]$`m`\n",
+            [...$taken, 'structure-unspellable /children/0/children/3', 'structure-unspellable /children/0/children/4'],
+        ];
+
+        yield 'behind a ruby that holds the comment' => [
+            [self::leaf(self::text('a'), self::ruby(self::comment('x')), $code)],
+            "ab( %% x)`c`\n",
+            [
+                'structure-unspellable /children/0/children/1',
+                'field-unspellable /children/0/children/1/pairs/0/annotation/0/value',
+                'structure-unspellable /children/0/children/2',
+            ],
+        ];
+
+        $kbd = ['type' => 'inline_extension', 'name' => 'kbd', 'children' => [self::text('a'), self::comment('x')]];
+
+        yield 'behind an extension that holds the comment' => [
+            [self::leaf($kbd, self::comment('y', 'braced'), $code)],
+            ":kbd[a %% x]{% y %}`c`\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'structure-unspellable /children/0/children/0/children/1',
+                'structure-unspellable /children/0/children/1',
+                'structure-unspellable /children/0/children/2',
+            ],
+        ];
+
+        $line = ['type' => 'line', 'children' => [self::text('a'), self::comment('x'), self::comment('x 2', 'braced'), $code]];
+
+        yield 'none in a line block, which leaves the comment out' => [
+            [['type' => 'line_block', 'children' => [$line]]],
+            "::: |\na{% x 2 %}`c`\n:::\n",
+            ['structure-unspellable /children/0/children/0/children/1'],
+        ];
+
+        $broken = [
+            'type' => 'strong',
+            'children' => [self::text('a'), self::comment('x'), self::ruby(['type' => 'soft_break'], self::text('d'))],
+        ];
+
+        yield 'no node that closes on a later line' => [
+            [self::leaf($broken)],
+            "*a %% xb(\nd)*\n",
+            [
+                'field-unspellable /children/0/children/0/children/1/value',
+                'structure-unspellable /children/0/children/0/children/2',
+                'field-unspellable /children/0/children/0/children/2/pairs/0/base/0/value',
+            ],
+        ];
+
         yield 'none behind the line of the comment' => [
             [
                 self::leaf(self::text('[z](u)'), self::comment('x'), $code, ['type' => 'soft_break'], $code),
@@ -109,6 +171,19 @@ final class NodesInLineComment8001Test extends TestCase
     private static function leaf(array ...$children): array
     {
         return ['type' => 'paragraph', 'children' => $children];
+    }
+
+    /**
+     * @param array<string, mixed> ...$annotation
+     *
+     * @return array<string, mixed>
+     */
+    private static function ruby(array ...$annotation): array
+    {
+        return [
+            'type' => 'ruby',
+            'pairs' => [['type' => 'ruby_pair', 'base' => [self::text('b')], 'annotation' => $annotation]],
+        ];
     }
 
     /**

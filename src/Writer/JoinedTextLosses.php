@@ -38,11 +38,6 @@ final class JoinedTextLosses
     private const BLANK = " \t";
 
     /**
-     * @var list<string>
-     */
-    private const KEPT_LINE_FEEDS = ['value', 'alt', 'href', 'src'];
-
-    /**
      * The changed fields by node path, with the kind of the node.
      *
      * @var array<string, string>
@@ -103,6 +98,8 @@ final class JoinedTextLosses
 
     private readonly VanishedBlocks $vanished;
 
+    private readonly InlineLineEnds $ends;
+
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
@@ -127,6 +124,7 @@ final class JoinedTextLosses
                 $this->lost[$at] = false;
             }
         }
+        $this->ends = new InlineLineEnds($read, $this->lost);
     }
 
     /**
@@ -433,6 +431,8 @@ final class JoinedTextLosses
             return $this->ruby($node, $path, $leaves, $this->takes($node, $path) || $lost);
         } elseif ($node instanceof InlineExtension && $lost) {
             $fallback = $this->read->nodes($node, 'fallback');
+            // The name and the brackets of a lost extension without a fallback stand in the text.
+            $this->delimiter($leaves, !$this->isSettled || $fallback !== null, $fallback !== null);
 
             return $this->inlines(
                 $fallback ?? $this->read->childList($node),
@@ -466,7 +466,7 @@ final class JoinedTextLosses
         $isSilent = $node instanceof SmallCaps;
         $lost = $this->takes($node, $path) || $lost;
         // C2-B-135: in a line of a line block a line comment is text, which takes no closer.
-        if (!$lost && !$isSilent && !$this->keepsLead && $this->endsInComment($node) === true) {
+        if (!$lost && !$isSilent && !$this->keepsLead && $this->ends->inComment($node, $path, $this->inCell) === true) {
             // In a cell the value of the comment names this loss.
             if (!$this->inCell) {
                 $this->gone[$path] = Kinds::name($node);
@@ -505,26 +505,6 @@ final class JoinedTextLosses
     }
 
     /**
-     * C2-I-024: whether a line comment takes the closer of the node, null where its content has no line comment or break.
-     */
-    private function endsInComment(Node $node): ?bool
-    {
-        foreach (array_reverse($this->read->childList($node)) as $child) {
-            $ends = match (true) {
-                $child instanceof Comment && $this->read->string($child, 'form') === 'line' => true,
-                $child instanceof SoftBreak, $child instanceof HardBreak, $this->hasLineFeed($child) => $this->inCell ? null : false,
-                $child instanceof Text => null,
-                default => $this->endsInComment($child),
-            };
-            if ($ends !== null) {
-                return $ends;
-            }
-        }
-
-        return null;
-    }
-
-    /**
      * Whether the source of the node has a line end outside its children, which ends an open line comment.
      */
     private function spansLines(Node $node, string $path): bool
@@ -534,21 +514,7 @@ final class JoinedTextLosses
         }
 
         // The fallback of a lost extension has no source of its own.
-        return !($node instanceof InlineExtension && ($this->lost[$path] ?? false)) && $this->hasLineFeed($node);
-    }
-
-    /**
-     * Whether a field of the node is written with a line feed. In a tooltip and an attribute it becomes a blank.
-     */
-    private function hasLineFeed(Node $node): bool
-    {
-        foreach (self::KEPT_LINE_FEEDS as $field) {
-            if (str_contains($this->read->string($node, $field) ?? '', "\n")) {
-                return true;
-            }
-        }
-
-        return $node instanceof InlineExtension && str_contains($this->read->inlineSourceText($node) ?? '', "\n");
+        return !($node instanceof InlineExtension && ($this->lost[$path] ?? false)) && $this->ends->hasLineFeed($node);
     }
 
     /**
@@ -614,6 +580,13 @@ final class JoinedTextLosses
         $value = $this->read->string($node, 'value') ?? $this->read->string($node, 'alt')
             ?? $this->read->string($node, 'target') ?? $this->read->string($node, 'raw') ?? $this->read->string($node, 'source');
 
+        if ($this->isSettled) {
+            // An attribute block is one line (C2-I-028).
+            $value ??= $this->read->string($node, 'key');
+
+            return $value !== null && !str_contains($value, "\n");
+        }
+
         return $value !== null && !str_contains($value, "\n") && !$this->read->has($node, 'attrs');
     }
 
@@ -633,7 +606,7 @@ final class JoinedTextLosses
                     return false;
                 }
                 // The parentheses of a lost ruby stand in the text.
-                $this->open = $lost && $covers === null ? null : $this->open;
+                $this->open = $lost && $covers === null && !$this->isSettled ? null : $this->open;
                 $this->delimiter($leaves, !$lost, false);
             }
         }
@@ -644,6 +617,10 @@ final class JoinedTextLosses
 
     private function comment(Comment $node, string $path, ReadLeaves $leaves): void
     {
+        // C2-B-135: a line of a line block has no line comment, so the next one that reads back is another node.
+        if ($this->isSettled && $this->keepsLead && $node->form === CommentForm::Line) {
+            return;
+        }
         $value = $this->plain(trim(str_replace("\n", ' ', $node->value), self::BLANK));
         if ($this->open !== null) {
             if ($this->open->takeComment($value)) {
