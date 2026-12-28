@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
 
 /**
  * How a read group differs from the written one, by the number of its equal nodes.
@@ -71,7 +72,7 @@ final class NodeCounts
 
     /**
      * Whether `$read` misses or adds fewer nodes than `$other`. A sign that a text reads back as can stand in for a lost one
-     * of its kind, so of two reads that are as near without their signs, the one with fewer signs is nearer.
+     * of its kind, so of two reads that are as near without their signs, the one without such signs is nearer.
      */
     public function isNearer(self $read, self $other): bool
     {
@@ -79,7 +80,47 @@ final class NodeCounts
         [$otherSigns, $otherChanges] = $this->changes($other);
 
         return $signs + $changes < $otherSigns + $otherChanges
-            || ($changes <= $otherChanges && array_sum($read->signs) < array_sum($other->signs));
+            || ($changes <= $otherChanges && $this->dropsFalseSigns($read, $other));
+    }
+
+    /**
+     * Whether `$read` holds fewer signs than `$other`, and a written text that `$other` misses has room for each of those.
+     * Any other sign was a written one.
+     */
+    private function dropsFalseSigns(self $read, self $other): bool
+    {
+        $broken = [];
+        foreach ($this->texts as $text => $count) {
+            $broken[$text] = max(0, $count - ($other->texts[$text] ?? 0));
+        }
+        $dropped = 0;
+        foreach ($read->signs + $other->signs as $sign => $_) {
+            $fewer = ($other->signs[$sign] ?? 0) - ($read->signs[$sign] ?? 0);
+            if ($fewer < 0 || ($fewer > 0 && $fewer > $this->signsIn($broken, $sign))) {
+                return false;
+            }
+            $dropped += $fewer;
+        }
+
+        return $dropped > 0;
+    }
+
+    /**
+     * @param array<array-key, int> $texts The number of each text, by value.
+     * @param string $sign
+     */
+    private function signsIn(array $texts, string $sign): int
+    {
+        $source = Tables::SMART_SOURCES[$sign] ?? null;
+        if ($source === null) {
+            return 0;
+        }
+        $count = 0;
+        foreach ($texts as $text => $times) {
+            $count += $times * substr_count((string)$text, $source);
+        }
+
+        return $count;
     }
 
     /**

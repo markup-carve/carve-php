@@ -248,6 +248,48 @@ final class EscapesBesideLosses8916Test extends TestCase
     }
 
     /**
+     * A repair that joins the text to the signs behind it loses those, so it is no nearer.
+     */
+    public function testARepairThatLosesWrittenSignsIsNotTaken(): void
+    {
+        $arrow = ['type' => 'smart_punctuation', 'kind' => 'rightwards_double_arrow', 'glyph' => '⇒', 'source' => '==>'];
+        $atLeast = ['type' => 'smart_punctuation', 'kind' => 'greater_than_or_equal', 'glyph' => '≥', 'source' => '>='];
+        $quote = ['type' => 'smart_punctuation', 'kind' => 'right_double_quote', 'glyph' => '”', 'source' => '"'];
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'x'];
+        $joined = [
+
+            'type' => 'paragraph',
+            'children' => [
+                [
+                    'type' => 'superscript',
+                    'children' => [
+                        self::text('<===>'),
+                        $atLeast,
+                        $quote,
+                        self::text('abc'),
+                        $comment,
+                    ],
+                ],
+            ],
+        ];
+        $lost = [
+
+            'type' => 'paragraph',
+            'children' => [
+                ['type' => 'superscript', 'children' => [self::text('<===>'), $comment]],
+                ['type' => 'strong', 'children' => [$arrow]],
+            ],
+        ];
+        foreach ([[$joined], [$lost, $joined]] as $blocks) {
+            $written = Carve::writeWithDiagnostics(Carve::decodeTree(
+                (string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $blocks]),
+            ));
+
+            $this->assertStringContainsString('≥”abc', Carve::render($written->source));
+        }
+    }
+
+    /**
      * With an authored source the step waits until that source has failed.
      */
     public function testALayoutKeepsTheEscapesToo(): void
