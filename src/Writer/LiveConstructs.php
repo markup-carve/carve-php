@@ -176,7 +176,7 @@ final class LiveConstructs
             || ($node instanceof InlineExtension && str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR));
         $isLost = $losses?->hasNode($node) === true;
         if ($node instanceof InlineExtension && $node->source !== null && $losses !== null && !$isLost) {
-            return [new Text(self::lettersIn($node->source->body))];
+            return [new Text($this->lettersIn($node->source->body))];
         }
         if (!$isQualified || ($node->source !== null && !$isLost)) {
             return null;
@@ -189,7 +189,7 @@ final class LiveConstructs
     /**
      * What stays of an inline source without the targets, keys, attributes and names in it.
      */
-    private static function lettersIn(string $body): string
+    private function lettersIn(string $body): string
     {
         return (string)preg_replace('/\]\([^)]*\)|\]\[[^\]]*\]|\{[^}]*\}|:[\w.-]+(?=\[)|[^\p{L}\p{N}]+/u', '', $body);
     }
