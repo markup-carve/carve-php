@@ -165,7 +165,8 @@ final class LiveConstructs
     }
 
     /**
-     * The only nodes in `$node` that are written: an extension that has no source gives way to its fallback.
+     * The only nodes in `$node` that are written: an extension that has no source gives way to its fallback, and one with a
+     * source to a text with the letters of that.
      *
      * @return array<\MarkupCarve\Carve\Ast\Node>|null
      */
@@ -173,12 +174,24 @@ final class LiveConstructs
     {
         $isQualified = $node instanceof BlockExtension
             || ($node instanceof InlineExtension && str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR));
-        if (!$isQualified || ($node->source !== null && $losses?->hasNode($node) !== true)) {
+        $isLost = $losses?->hasNode($node) === true;
+        if ($node instanceof InlineExtension && $node->source !== null && $losses !== null && !$isLost) {
+            return [new Text(self::lettersIn($node->source->body))];
+        }
+        if (!$isQualified || ($node->source !== null && !$isLost)) {
             return null;
         }
         $read = new NodeRead();
 
         return $read->nodes($node, 'fallback') ?? $read->childList($node);
+    }
+
+    /**
+     * What stays of an inline source without the targets, keys, attributes and names in it.
+     */
+    private static function lettersIn(string $body): string
+    {
+        return (string)preg_replace('/\]\([^)]*\)|\]\[[^\]]*\]|\{[^}]*\}|:[\w.-]+(?=\[)|[^\p{L}\p{N}]+/u', '', $body);
     }
 
     /**
@@ -222,6 +235,11 @@ final class LiveConstructs
         $last = $source === null || $place->node instanceof BlockExtension ? null : $place;
         if ($source === null) {
             return false;
+        }
+        if ($isLost && $last !== null && !$place->inCell) {
+            $last = null;
+
+            return true;
         }
         $new = new CopiedSource($source, $isLost);
         $joins = $last !== null && $before !== null && $before->above === $place->above;

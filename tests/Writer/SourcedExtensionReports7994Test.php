@@ -205,7 +205,7 @@ final class SourcedExtensionReports7994Test extends TestCase
 
         yield 'text that spells a lost source' => [
             [self::paragraph(self::text('x'), self::sourced('[OK](ka)')), self::paragraph(self::text("a\n\n:wiki[[OK](ka)]"))],
-            "xq\n\na\n\n:wiki[\\[OK](ka)]\n",
+            "xq\n\na\n\n\\:wiki[[OK\\](ka)]\n",
             ['', '/children/0/children/1', '/children/1'],
         ];
 
@@ -213,6 +213,24 @@ final class SourcedExtensionReports7994Test extends TestCase
             [self::paragraph($split, self::text(' '), self::sourced('[OK](ka)'), self::text(' [OK](ka)'))],
             "a\n\nb :wiki[[OK](ka)] \\[OK](ka)\n",
             ['/children/0/children/0/value'],
+        ];
+
+        yield 'link of the tree in front of such a source and text' => [
+            [
+                self::paragraph(self::text('see '), self::link('ka'), self::text(' now')),
+                self::paragraph($split, self::text(' '), self::sourced('[OK](ka)'), self::text(' [OK](ka)')),
+            ],
+            "see [OK](ka) now\n\na\n\nb :wiki[[OK](ka)] \\[OK](ka)\n",
+            ['/children/1/children/0/value'],
+        ];
+
+        yield 'lost source in front of such a source and text' => [
+            [
+                self::paragraph(self::text('x'), self::sourced('[OK](ka)')),
+                self::paragraph($split, self::text(' '), self::sourced('[OK](ka)'), self::text(' [OK](ka)')),
+            ],
+            "xq\n\na\n\nb :wiki[[OK](ka)] \\[OK](ka)\n",
+            ['/children/0/children/1', '/children/1/children/0/value'],
         ];
 
         yield 'text that spells the source' => [

@@ -186,10 +186,13 @@ final class LiveTree
     {
         $walk = $this->constructs->in($tree, $this->quote(...), $copied, $losses);
         foreach ($walk->constructs as $construct) {
+            // A copied source is read alone, which tells nothing about what stands behind it.
+            if ($losses !== null) {
+                $this->contexts[$construct->contextKey()] = true;
+            }
             $this->counts[$construct->key] = $this->count($construct->key) + 1;
             $this->typed[$construct->typedKey()] = true;
             $this->hasFootnote = $this->hasFootnote || $construct->type === NodeType::Footnote;
-            $this->contexts[$construct->contextKey()] = true;
             if ($construct->part === LivePart::Code) {
                 $this->codeEnds[$construct->trail] = true;
             }
