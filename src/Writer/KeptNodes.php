@@ -115,7 +115,7 @@ final readonly class KeptNodes
     private function lost(Document $tree, ReadWrite $written): array
     {
         $source = $written->source();
-        $silent = new SilentLosses($written->result->diagnostics);
+        $silent = new SilentLosses($written->result);
         $definitions = $this->leaves->definitions($tree);
         $lost = $definitions === [] ? [] : $silent->definitions($definitions, $this->leaves->definitions($source));
         $held = $this->filled($tree);

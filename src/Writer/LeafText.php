@@ -24,7 +24,11 @@ final class LeafText
 
     private readonly NodeRead $read;
 
-    public function __construct(WrittenLeaf $leaf)
+    /**
+     * @param \MarkupCarve\Carve\Writer\WrittenLeaf $leaf
+     * @param array<string, string> $texts What stands for the content of a node, by path.
+     */
+    public function __construct(WrittenLeaf $leaf, private readonly array $texts = [])
     {
         $this->read = new NodeRead();
         foreach ($leaf->lists as $path => $nodes) {
@@ -41,6 +45,16 @@ final class LeafText
         $from = max(0, $start - $before);
 
         return substr($this->text, $from, $start - $from) . "\0" . substr($this->text, $end, $behind);
+    }
+
+    /**
+     * The text of what stands in the node at `$path`.
+     */
+    public function in(string $path): string
+    {
+        [$start, $end] = $this->places[$path] ?? [0, 0];
+
+        return substr($this->text, $start, $end - $start);
     }
 
     /**
@@ -62,6 +76,12 @@ final class LeafText
             return;
         }
         $start = strlen($this->text);
+        if (isset($this->texts[$path])) {
+            $this->text .= $this->texts[$path];
+            $this->places[$path] = [$start, strlen($this->text)];
+
+            return;
+        }
         $this->addText($node instanceof Abbreviation ? $node->key : $this->read->value($node));
         foreach ($this->read->walkedValues($node) as $field => $value) {
             if ($value instanceof Node) {

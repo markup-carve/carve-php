@@ -24,12 +24,15 @@ final class SilentLosses
      */
     private array $changed = [];
 
-    /**
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
-     */
-    public function __construct(array $diagnostics)
+    private readonly string $source;
+
+    private readonly NodePaths $paths;
+
+    public function __construct(WriteResult $written)
     {
-        foreach ($diagnostics as $entry) {
+        $this->source = $written->source;
+        $this->paths = new NodePaths();
+        foreach ($written->diagnostics as $entry) {
             $path = (string)$entry->path;
             if ($entry->knownCode() === DiagnosticCode::StructureUnspellable) {
                 $this->reported[$path] = true;
@@ -53,15 +56,34 @@ final class SilentLosses
         if ($held->extensions === [] && array_values($nodes) === array_values($back->nodes)) {
             return [];
         }
-        $places = new NodePlaces($held, $back);
-        $read = $this->outside($back->nodes, $this->sourced($held, $back, $places));
+        $sourced = new SourcedExtensions($held, $back, $this->source);
+        $places = new NodePlaces($held, $back, $sourced->readings());
+        $pairs = $sourced->pairs($places);
+        $unread = array_diff_key(array_flip($sourced->paths()), $pairs, $this->changed);
+        // One with a source reads back as its name with other content.
+        $read = $this->outside($back->nodes, array_fill_keys($pairs, true));
+
+        return [...$this->unmatched($nodes, $read, $places), ...array_keys($unread)];
+    }
+
+    /**
+     * The paths of those of `$nodes` that found none in `$read`.
+     *
+     * @param array<string, string> $nodes
+     * @param array<string, string> $read
+     * @param \MarkupCarve\Carve\Writer\NodePlaces $places
+     *
+     * @return array<string>
+     */
+    private function unmatched(array $nodes, array $read, NodePlaces $places): array
+    {
         $same = static fn (string $node): string => $node;
         $missing = $this->matched($nodes, $read, $same, $places)[1];
         if ($missing === []) {
             return [];
         }
         // One with a loss below it can read as another node does, so it chooses last.
-        $above = $this->above($missing);
+        $above = $this->paths->above(array_keys($missing));
         $isChanged = fn (string $path): bool => isset($this->changed[$path]) || isset($above[$path]);
         $changed = array_filter($nodes, $isChanged, ARRAY_FILTER_USE_KEY);
         [$left, $missing] = $this->matched(array_diff_key($nodes, $changed), $read, $same, $places);
@@ -71,25 +93,6 @@ final class SilentLosses
         $gone = $this->matched($named, $left, $this->typeOf(...), $places)[1];
 
         return array_keys($missing + array_diff_key($renamed, $named) + $gone);
-    }
-
-    /**
-     * @param array<string, string> $nodes
-     *
-     * @return array<string, true> Each path above one of `$nodes`.
-     */
-    private function above(array $nodes): array
-    {
-        $above = [];
-        foreach (array_keys($nodes) as $path) {
-            $at = substr($path, 0, (int)strrpos($path, '/'));
-            while ($at !== '' && !isset($above[$at])) {
-                $above[$at] = true;
-                $at = substr($at, 0, (int)strrpos($at, '/'));
-            }
-        }
-
-        return $above;
     }
 
     /**
@@ -125,73 +128,17 @@ final class SilentLosses
     }
 
     /**
-     * The extensions of `$back` whose content is not compared: one that a source stands for reads back as its name with
-     * other content.
-     *
-     * @return array<string, bool> By path.
-     */
-    private function sourced(WrittenLeaf $held, WrittenLeaf $back, NodePlaces $places): array
-    {
-        $found = [];
-        foreach ($held->extensions as $name => $isSourced) {
-            $pending = in_array(true, $isSourced, true) ? [[$isSourced, $back->extensions[$name] ?? []]] : [];
-            while ($pending !== []) {
-                [$paths, $read] = array_pop($pending);
-                $paths = $this->nested($paths);
-                $read = $this->nested($read);
-                foreach ($places->pairs(array_keys($paths), array_keys($read)) as $path => $other) {
-                    if ($isSourced[$path]) {
-                        $found[$other] = true;
-                    } elseif (in_array(true, $paths[$path], true)) {
-                        $pending[] = [$paths[$path], $read[$other]];
-                    }
-                }
-            }
-        }
-
-        return $found;
-    }
-
-    /**
-     * The outermost ones of `$paths`, each with those that stand in it. The body of a source can hold its own name.
-     *
-     * @param array<string, bool> $paths In document order.
-     *
-     * @return array<string, array<string, bool>>
-     */
-    private function nested(array $paths): array
-    {
-        $found = [];
-        $last = null;
-        foreach ($paths as $path => $isSourced) {
-            if ($last === null || !str_starts_with($path, $last . '/')) {
-                $found[$path] = [];
-                $last = $path;
-            } else {
-                $found[$last][$path] = $isSourced;
-            }
-        }
-
-        return $found;
-    }
-
-    /**
      * Those of `$nodes` that are not at or below one of `$paths`.
      *
      * @param array<string, string> $nodes
-     * @param array<string, bool> $paths
+     * @param array<string, true> $paths
      *
      * @return array<string, string>
      */
     private function outside(array $nodes, array $paths): array
     {
-        return $paths === [] ? $nodes : array_filter($nodes, static function (string $path) use ($paths): bool {
-            while ($path !== '' && !isset($paths[$path])) {
-                $path = substr($path, 0, (int)strrpos($path, '/'));
-            }
-
-            return $path === '';
-        }, ARRAY_FILTER_USE_KEY);
+        return $paths === [] ? $nodes
+            : array_filter($nodes, fn (string $path): bool => !$this->paths->isIn($path, $paths), ARRAY_FILTER_USE_KEY);
     }
 
     private function hasReportedName(string $path): bool

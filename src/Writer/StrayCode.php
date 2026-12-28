@@ -187,7 +187,7 @@ final readonly class StrayCode
         $written = $spelled->result;
         $source = $spelled->source();
         $read = $this->leaves->in($source);
-        $losses = new SilentLosses($written->diagnostics);
+        $losses = new SilentLosses($written);
         $reported = $this->otherLosses($leaves, $written);
         $strayed = [];
         $pairs = new LeafPairs($leaves, $read, $source);
