@@ -70,8 +70,25 @@ final class LineStarts
      */
     private function isOmittedLink(Node $node): bool
     {
-        return $node instanceof Link && $this->read->writesNothing($node)
-            && !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS);
+        return $node instanceof Link && $this->read->writesNothing($node);
+    }
+
+    /**
+     * Whether `$node` leaves no byte between the nodes beside it.
+     */
+    private function isNothing(InlineContent $node): bool
+    {
+        $inner = $this->inner($node);
+        if ($inner === null) {
+            return ($node instanceof Ruby && $node->pairs === []) || ($node instanceof Node && $this->read->writesNothing($node));
+        }
+        foreach ($inner as $child) {
+            if (!$this->isNothing($child)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -86,7 +103,7 @@ final class LineStarts
     {
         $before = null;
         foreach ($nodes as $at => $node) {
-            if ($node instanceof Node && $this->read->writesNothing($node)) {
+            if ($this->isNothing($node)) {
                 continue;
             }
             if ($before !== null) {

@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\Section;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
@@ -535,6 +536,9 @@ final class EmptyBodies
             while ($count > 0 && !$this->starts->breaksLine($nodes[$count - 1])) {
                 $count--;
             }
+            while ($count > 0 && $this->splitsText($nodes[$count])) {
+                $count++;
+            }
         } elseif ($first instanceof Text) {
             $this->loseValue($list . '/' . $content);
             $kept[$content] = $this->read->with($first, ['value' => substr($first->value, $this->starts->openingBreaks($first->value))]);
@@ -553,6 +557,15 @@ final class EmptyBodies
         $this->cuts->add($list, $count);
 
         return array_slice($kept, $count);
+    }
+
+    /**
+     * Whether `$node` is an empty text whose `metadata` parts the text of a heading, so that the heading would not compare
+     * with its read-back.
+     */
+    private function splitsText(InlineContent $node): bool
+    {
+        return $this->starts->inHeading && $node instanceof Text && $node->value === '' && $node->metadata !== null;
     }
 
     /**
@@ -627,6 +640,8 @@ final class EmptyBodies
                 $this->lost[$below] = $this->loss($node, $below);
                 if ($this->starts->inHeading && $node instanceof SoftBreak) {
                     $this->loseBreakField($node, $below);
+                } elseif (($node instanceof Link || $node instanceof Ruby) && $node->dir !== null) {
+                    $this->loseField($node, $below, 'dir');
                 }
             }
             if ($isExtension) {

@@ -168,6 +168,30 @@ final class HeadingLeadBreaks7997Test extends TestCase
             ['field-unspellable /children/0/children/0/value', 'field-unspellable /children/0/children/2/value'],
         ];
 
+        yield 'CRLF around nodes without content' => [
+            self::heading('{"type":"text","value":"\r"}', '{"type":"ruby","pairs":[]}', '{"type":"text","value":"\na"}'),
+            "== a\n",
+            ['field-unspellable /children/0/children/0/value', $lost . '1', 'field-unspellable /children/0/children/2/value'],
+        ];
+
+        yield 'direction of a reference without content' => [
+            self::heading(str_replace('"key"', '"dir":"rtl","key"', self::LINK), self::SOFT, self::A),
+            "== a\n",
+            [$lost . '0', 'field-unspellable /children/0/children/0/dir', $lost . '1'],
+        ];
+
+        yield 'direction of a ruby without content' => [
+            self::heading('{"type":"ruby","pairs":[],"dir":"rtl"}', self::SOFT, self::A),
+            "== a\n",
+            [$lost . '0', 'field-unspellable /children/0/children/0/dir', $lost . '1'],
+        ];
+
+        yield 'metadata of an empty text behind the break' => [
+            self::heading(self::SOFT, '{"type":"text","value":"",' . self::METADATA . '}', self::A),
+            "== a\n",
+            [$lost . '0', 'field-unspellable /children/0/children/1/metadata'],
+        ];
+
         yield 'CR without a line feed' => [
             self::heading(self::SOFT, '{"type":"text","value":"\r"}', self::A),
             "== \ra\n",
