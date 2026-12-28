@@ -27,8 +27,21 @@ final readonly class BlankLineNodes
      */
     public function endsParagraph(Node $node): bool
     {
-        $text = $node instanceof Image ? (string)$node->alt : $this->read->value($node);
+        $text = $this->text($node);
 
         return strpbrk($text, "\r\n") !== false && !$node instanceof Code && preg_match('/(?:\r\n?+|\n)[ \t]*[\r\n]/', $text) === 1;
+    }
+
+    /**
+     * The same as the reader sees it, for which a CR of its own ends no line (C2-B-010).
+     */
+    public function holdsBlankLine(Node $node): bool
+    {
+        return !$node instanceof Code && preg_match('/\n[ \t]*+\r?\n/', $this->text($node)) === 1;
+    }
+
+    private function text(Node $node): string
+    {
+        return $node instanceof Image ? (string)$node->alt : $this->read->value($node);
     }
 }

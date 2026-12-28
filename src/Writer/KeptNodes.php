@@ -47,11 +47,14 @@ final readonly class KeptNodes
         // The report of a hard break can be wrong, so one is left out only beside a node that the write with it loses.
         // Where all beside the citations stands, only reports are missing.
         foreach ($isWhole ? [] : [1, 2] as $attempt) {
-            $settled = new SettledTree($tree, $write, $attempt === 1 ? [] : $lost);
+            $settled = new SettledTree($tree, $write, $attempt === 1 ? [] : $lost, $hasCited);
             foreach ([1, 2] as $choice) {
                 [$second, $hasNoLoss] = $this->settledWrite($settled, $first, $silent, $write);
                 $left = $second === null ? [] : $this->lost($tree, $second);
-                if ($second !== null && $this->isBetter($tree, [$second, $left], [$written, $lost], $hasCited && $hasNoLoss)) {
+                // The first write names the losses of some lines at a node above them only. A copied citation stands in the
+                // second one as what it reads as, so that one has to lose less by its reports.
+                $unnamed = $written === $first && !$hasCited ? $settled->unnamed() : 0;
+                if ($second !== null && $this->isBetter($tree, [$second, $left], [$written, $lost, $unnamed], $hasNoLoss, $hasCited)) {
                     [$written, $lost] = [$second, $left];
                 }
                 $isLast = $lost === [] || $choice === 2 || !$hasCited;
@@ -102,28 +105,34 @@ final readonly class KeptNodes
     }
 
     /**
-     * Whether `$second` loses fewer nodes than `$first` and has no more live text. Each stands with the nodes that it
-     * loses without a report. One that is whole beside its reports also stands for one that reads as something else: there
-     * a text is lost.
+     * Whether `$second` loses fewer nodes than `$first`, or as many in a source that `fmt` keeps, and has no more live text.
+     * Each stands with the nodes that it loses without a report. One that is whole beside its reports also stands for one
+     * that reads as something else beside a citation: there a text is lost.
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array{\MarkupCarve\Carve\Writer\ReadWrite, array<string>} $second
-     * @param array{\MarkupCarve\Carve\Writer\ReadWrite, array<string>} $first
+     * @param array{\MarkupCarve\Carve\Writer\ReadWrite, array<string>, int} $first With the number of its unnamed losses.
      * @param bool $isWhole
+     * @param bool $hasCited
      */
-    private function isBetter(Document $tree, array $second, array $first, bool $isWhole): bool
+    private function isBetter(Document $tree, array $second, array $first, bool $isWhole, bool $hasCited): bool
     {
-        $before = count($first[0]->result->diagnostics) + count($first[1]);
+        $before = count($first[0]->result->diagnostics) + count($first[1]) + $first[2];
         $after = count($second[0]->result->diagnostics) + count($second[1]);
 
         if (count($second[1]) > count($first[1]) || $after > $before) {
             return false;
         }
-        if ($isWhole && !(new LostShortcuts($tree))->isSame($first[0]->source(), $second[0]->source())) {
+        if ($isWhole && $hasCited && !(new LostShortcuts($tree))->isSame($first[0]->source(), $second[0]->source())) {
             return true;
         }
 
-        return [count($second[1]), $after] !== [count($first[1]), $before]
+        // As many silent losses are no gain where another node is one of them.
+        if (!$hasCited && count($second[1]) === count($first[1]) && array_diff($second[1], $first[1]) !== []) {
+            return false;
+        }
+
+        return (($isWhole && !$hasCited) || [count($second[1]), $after] !== [count($first[1]), $before])
             && !$this->isLessSafe($tree, $second[0]->result, $first[0]->result);
     }
 

@@ -410,9 +410,7 @@ final class SilentLinkLosses8945Test extends TestCase
             ],
             "a\n\nb[`a`[OK](x)](in)\\\n\n\\[z]\\[a][OK](legit)`ab`\n",
             [
-                'structure-unspellable ',
-                'structure-unspellable /children/0/children/1',
-                'structure-unspellable /children/0/children/2',
+                'field-unspellable /children/0/children/0/value',
                 'structure-unspellable /children/1/children/3',
             ],
         ];
@@ -436,9 +434,7 @@ final class SilentLinkLosses8945Test extends TestCase
             ],
             "a\n\nbq[`a`[OK](x)](in)\\\n\n[D](y)\n\n::: |\n`ab`\\[z]\\[a][OK](legit)\n:::\n",
             [
-                'structure-unspellable ',
-                'structure-unspellable /children/0/children/2',
-                'structure-unspellable /children/0/children/3',
+                'field-unspellable /children/0/children/0/value',
                 'structure-unspellable /children/2/children/0/children/0',
                 'structure-unspellable /children/2/children/0/children/1',
                 'structure-unspellable /children/2/children/0/children/2',
@@ -455,21 +451,21 @@ final class SilentLinkLosses8945Test extends TestCase
             $second,
         ];
 
-        yield 'first of two equal links is lost' => [
+        yield 'first of two equal links beside a text with a blank line' => [
             [self::paragraph(...$label, ...[self::text(' and '), $legit, self::text("a\n\nb")])],
-            "`ab`\\[z][a][OK](legit) and [OK](legit)a\n\nb\n",
-            [...$second, 'structure-unspellable /children/0/children/3', 'field-unspellable /children/0/children/6/value'],
+            "`ab`\\[z]\\[a][OK](legit) and [OK](legit)a\n\nb\n",
+            [...$second, 'field-unspellable /children/0/children/6/value'],
         ];
 
-        yield 'last of three equal links is lost' => [
+        yield 'last of three equal links beside a text with a blank line' => [
             [
                 self::paragraph(
                     ...$codes,
                     ...[self::text('q '), $legit, self::text(' r '), $legit, self::text(' s[z][a]'), $legit, self::text("a\n\nb")],
                 ),
             ],
-            "`ab`q [OK](legit) r [OK](legit) s\\[z][a][OK](legit)a\n\nb\n",
-            [...$second, 'structure-unspellable /children/0/children/7', 'field-unspellable /children/0/children/8/value'],
+            "`ab`q [OK](legit) r [OK](legit) s\\[z]\\[a][OK](legit)a\n\nb\n",
+            [...$second, 'field-unspellable /children/0/children/8/value'],
         ];
 
         yield 'link in an inline extension without a source' => [
@@ -543,11 +539,10 @@ final class SilentLinkLosses8945Test extends TestCase
         yield 'lost extension of the name and a link that the source holds too' => [
             '[OK](legit)',
             [self::text(' x '), $core(self::text('m'), self::text("a\n\nb")), ...$lost, ...[self::text("a\n\nb")]],
-            ":w[[OK](legit)] x :w[ma\n\nb]\\[z][a][OK](legit)a\n\nb\n",
+            ":w[[OK](legit)] x :w[ma\n\nb]\\[z]\\[a][OK](legit)a\n\nb\n",
             [
                 '/children/0/children/2',
                 '/children/0/children/2/children/1/value',
-                '/children/0/children/4',
                 '/children/0/children/5/value',
             ],
         ];
@@ -555,8 +550,8 @@ final class SilentLinkLosses8945Test extends TestCase
         yield 'source that holds its own name' => [
             '[OK](legit) :w[q]',
             [self::text(' x '), self::code('a'), self::code('b'), ...$lost, ...[self::text("a\n\nb")]],
-            ":w[[OK](legit) :w[q]] x `ab`\\[z][a][OK](legit)a\n\nb\n",
-            ['/children/0/children/3', '/children/0/children/5', '/children/0/children/6/value'],
+            ":w[[OK](legit) :w[q]] x `ab`\\[z]\\[a][OK](legit)a\n\nb\n",
+            ['/children/0/children/3', '/children/0/children/6/value'],
         ];
     }
 
