@@ -38,18 +38,20 @@ final readonly class KeptNodes
         }
         $lost = $this->lost($tree, $written);
         $hasCited = $this->hasCited($tree);
-        if ($lost === [] && (!$hasCited || (new CitedReading($tree))->isWhole($tree, $written->source(), true))) {
+        $isWhole = $hasCited && (new CitedReading($tree))->isWhole($tree, $written->source(), true);
+        if ($lost === [] && (!$hasCited || $isWhole)) {
             return $written->result;
         }
         $first = $written;
         $silent = $lost;
         // The report of a hard break can be wrong, so one is left out only beside a node that the write with it loses.
-        foreach ([1, 2] as $attempt) {
+        // Where all beside the citations stands, only reports are missing.
+        foreach ($isWhole ? [] : [1, 2] as $attempt) {
             $settled = new SettledTree($tree, $write, $attempt === 1 ? [] : $lost);
             foreach ([1, 2] as $choice) {
-                [$second, $isWhole] = $this->settledWrite($settled, $first, $silent, $write);
+                [$second, $hasNoLoss] = $this->settledWrite($settled, $first, $silent, $write);
                 $left = $second === null ? [] : $this->lost($tree, $second);
-                if ($second !== null && $this->isBetter($tree, [$second, $left], [$written, $lost], $hasCited && $isWhole)) {
+                if ($second !== null && $this->isBetter($tree, [$second, $left], [$written, $lost], $hasCited && $hasNoLoss)) {
                     [$written, $lost] = [$second, $left];
                 }
                 $isLast = $lost === [] || $choice === 2 || !$hasCited;

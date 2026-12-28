@@ -273,6 +273,7 @@ final class CopiedCitationLink8957Test extends TestCase
 
         yield 'citation with a reference' => [[$named], '[@k, [q]]', ['0']];
         yield 'citation with a reference before a link' => [[$named, self::link()], '\\[@k, [q]][OK](ka)', ['0']];
+
         yield 'mention that a citation holds too' => [
             [['type' => 'mention', 'kind' => 'user', 'target' => 'k'], self::text(' X'), self::citation('@k')], '@k X@k', ['2'],
         ];
@@ -340,6 +341,23 @@ final class CopiedCitationLink8957Test extends TestCase
             "a\n\nb \\[@k, HTML [OK](ka)][OK](ka)",
             [$first . '/value', '/children/0/children/1'],
         ];
+    }
+
+    public function testACitationStaysAsCopiedWhereOnlyAReportIsMissing(): void
+    {
+        $shortcut = ['type' => 'link', 'key' => 'q', 'namespace' => 'link', 'refForm' => 'shortcut', 'children' => [self::text('q')]];
+        $span = self::span(self::text('[x]'), self::citation('[@k, *b*]'), self::citation('[@k, `c]`]'));
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                ['type' => 'paragraph', 'children' => [$span, self::text('[x]{.c}'), $shortcut]],
+                ['type' => 'paragraph', 'children' => [self::citation('[@k, [q]]')]],
+                ['type' => 'link_reference_definition', 'key' => 'q', 'href' => 'u', 'namespace' => 'link'],
+            ],
+        ])));
+
+        $this->assertSame("[[x][@k, *b*][@k, `c]`]]{.c}\\[x]{.c}[q]\n\n[@k, [q]]\n\n[q]: u\n", $written->source);
     }
 
     /**
