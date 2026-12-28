@@ -39,18 +39,14 @@ use MarkupCarve\Carve\Diagnostics\Severity;
  * C2-W-057: an item, a description or a term without content is written as its marker and an empty line comment. The
  * comment stands in for the content before the write, so the read-back compares the list around it as it is written. The
  * blank blocks and line breaks that open any other body are taken out before the write, so its first content takes the
- * place behind the marker (C2-W-117).
+ * place behind the marker (C2-W-117). The line breaks that open a heading are taken out as well, since its marker alone
+ * on a line reads back as text.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class EmptyBodies
 {
-    /**
-     * @var string The line breaks that open a text, with the blanks in front of them.
-     */
-    private const OPENING_BREAKS = '/^[ \t\n]*\n/';
-
     /**
      * @var array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> The loss of each empty body and of each block that is taken
      * out, and of what they held, by path.
@@ -78,11 +74,35 @@ final class EmptyBodies
      */
     private array $notes = [];
 
+    /**
+     * @var array<string, true> The paths of the headings that are left out for what they hold.
+     */
+    private array $blankHeadings = [];
+
+    /**
+     * @var array<string, true> The paths of the headings that open a body, where the loss of small caps covers the breaks in them.
+     */
+    private array $openers = [];
+
+    private readonly LineStarts $headingStarts;
+
+    /**
+     * The rules for the block that the walk takes nodes out of, `$headingStarts` in a heading.
+     */
+    private LineStarts $starts;
+
+    /**
+     * Whether the loss of small caps covers the breaks in them.
+     */
+    private bool $capsCover = true;
+
     private LeadCuts $cuts;
 
     public function __construct(private readonly NodeRead $read)
     {
         $this->cuts = new LeadCuts();
+        $this->headingStarts = new LineStarts($read, true);
+        $this->starts = new LineStarts($read, false);
     }
 
     /**
@@ -90,7 +110,30 @@ final class EmptyBodies
      */
     public function mayChange(Node $node): bool
     {
-        return $this->isEmpty($node) || $this->isEmptyNote($node) || $this->leadCounts($node) !== [];
+        return $this->isEmpty($node) || $this->isEmptyNote($node)
+            || $this->isBrokenHeading($node) || $this->isBlankHeading($node)
+            || $this->leadCounts($node) !== [];
+    }
+
+    /**
+     * Whether `$node` is a heading with a line break between its marker and its first content.
+     */
+    private function isBrokenHeading(Node $node): bool
+    {
+        return $node instanceof Heading && $this->headingStarts->opensWithBreak($node->children);
+    }
+
+    private function isEmptyHeading(Heading $node): bool
+    {
+        return $this->headingStarts->areBlank($node->children);
+    }
+
+    /**
+     * Whether `$node` is a heading without content that holds a line feed or a ruby. The write leaves out any other one.
+     */
+    private function isBlankHeading(Node $node): bool
+    {
+        return $node instanceof Heading && $this->isEmptyHeading($node) && $this->headingStarts->holdsUnseenBlank($node->children);
     }
 
     private function isEmptyNote(Node $node): bool
@@ -112,7 +155,7 @@ final class EmptyBodies
     private function isEmpty(Node $node): bool
     {
         return match (true) {
-            $node instanceof DefinitionTerm => $this->areBlank($node->children),
+            $node instanceof DefinitionTerm => $this->starts->areBlank($node->children),
             $node instanceof ListItem, $node instanceof DefinitionDescription => $this->areBare($node->children),
             default => false,
         };
@@ -137,8 +180,8 @@ final class EmptyBodies
     private function isBare(BlockContent $block): bool
     {
         return match (true) {
-            $block instanceof Paragraph => $block->caption === null && $this->areBlank($block->children),
-            $block instanceof Heading => $this->areBlank($block->children),
+            $block instanceof Paragraph => $block->caption === null && $this->starts->areBlank($block->children),
+            $block instanceof Heading => $this->isEmptyHeading($block),
             $block instanceof ListNode, $block instanceof DefinitionList => $block->children === [],
             default => ($inner = $this->unwrapped($block)) !== null && $this->areBare($inner),
         };
@@ -187,81 +230,8 @@ final class EmptyBodies
 
     private function startsWithBreak(BlockContent $block): bool
     {
-        return ($block instanceof Paragraph || $block instanceof Heading) && $this->opensWithBreak($block->children);
-    }
-
-    /**
-     * Whether a line break stands before the first content of the inline nodes, or opens it.
-     *
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
-     */
-    private function opensWithBreak(array $nodes): bool
-    {
-        $hasBreak = false;
-        foreach ($nodes as $node) {
-            if (!$this->areBlank([$node])) {
-                return $hasBreak || ($node instanceof Text
-                    ? preg_match(self::OPENING_BREAKS, $node->value) === 1 : $this->opensWithBreak($this->inner($node) ?? []));
-            }
-            $hasBreak = $hasBreak || $this->breaksLine($node);
-        }
-
-        return false;
-    }
-
-    /**
-     * Whether the blank `$node` starts a line.
-     */
-    private function breaksLine(InlineContent $node): bool
-    {
-        if ($node instanceof Text) {
-            return str_contains($node->value, "\n");
-        }
-        foreach ($this->inner($node) ?? [] as $child) {
-            if ($this->breaksLine($child)) {
-                return true;
-            }
-        }
-
-        return $node instanceof SoftBreak;
-    }
-
-    /**
-     * The inline content that the writer writes in the place of `$node`, null where it has a form of its own.
-     *
-     * @return array<\MarkupCarve\Carve\Ast\InlineContent>|null
-     */
-    private function inner(InlineContent $node): ?array
-    {
-        return match (true) {
-            $node instanceof SmallCaps => $node->children,
-            $node instanceof InlineExtension && !$this->read->spellsExtension($node) => $node->fallback ?? $node->children,
-            default => null,
-        };
-    }
-
-    /**
-     * Whether each of the inline nodes leaves its line empty.
-     *
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
-     */
-    private function areBlank(array $nodes): bool
-    {
-        foreach ($nodes as $node) {
-            $isBlank = match (true) {
-                $node instanceof Text => trim($node->value, " \t\n") === '',
-                $node instanceof SoftBreak => true,
-                $node instanceof SmallCaps => $this->areBlank($node->children),
-                $node instanceof InlineExtension => !$this->read->spellsExtension($node)
-                    && $this->areBlank($node->fallback ?? $node->children),
-                default => $node instanceof Node && $this->read->isOmittedPair($node),
-            };
-            if (!$isBlank) {
-                return false;
-            }
-        }
-
-        return true;
+        return $block instanceof Heading ? $this->isBrokenHeading($block)
+            : $block instanceof Paragraph && $this->starts->opensWithBreak($block->children);
     }
 
     /**
@@ -275,6 +245,8 @@ final class EmptyBodies
         $this->lostValues = [];
         $this->comments = [];
         $this->notes = [];
+        $this->openers = [];
+        $this->blankHeadings = [];
         $this->cuts = new LeadCuts();
         $copy = $this->changed($tree, '', $this->fill(...));
 
@@ -384,6 +356,7 @@ final class EmptyBodies
         // A comment and a block that is taken out can have the same path.
         return array_diff_key($after->comments, $before->comments) !== []
             || array_diff_key($after->notes, $before->notes) !== []
+            || array_diff_key($after->blankHeadings, $before->blankHeadings) !== []
             || array_diff_key($after->cuts->removed(), $before->cuts->removed()) !== []
             || array_diff_key($after->lostValues, $before->lostValues) !== [];
     }
@@ -396,12 +369,16 @@ final class EmptyBodies
 
             return null;
         }
+        if ($node instanceof Heading) {
+            return $this->heading($node, $path);
+        }
         if (!$this->isEmpty($node)) {
             $counts = $this->leadCounts($node);
 
             if ($counts === []) {
                 return null;
             }
+            $this->markOpener($node, $path, $counts);
             $filled = $this->changedBelow($node, $path, $this->fill(...)) ?? $node;
 
             return $this->withoutLeads($filled, $path, $counts);
@@ -439,12 +416,74 @@ final class EmptyBodies
         $this->cuts->add($list, $count);
         if ($counts !== []) {
             $kept[0] = $this->withoutLeads($kept[0], $list . '/' . $count, $counts);
-        } elseif (($kept[0] instanceof Paragraph || $kept[0] instanceof Heading) && $this->startsWithBreak($kept[0])) {
+        } elseif ($kept[0] instanceof Paragraph && $this->startsWithBreak($kept[0])) {
             $inline = $this->withoutBreaks($kept[0]->children, $list . '/' . $count . '/children', false);
             $kept[0] = $this->read->withChildren($kept[0], $inline);
         }
 
         return $this->read->with($node, [$field => $kept]);
+    }
+
+    /**
+     * Records the path of the first content of the body `$node`, behind the blocks that `$counts` counts.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     * @param non-empty-list<int> $counts
+     */
+    private function markOpener(Node $node, string $path, array $counts): void
+    {
+        foreach ($counts as $count) {
+            $isExtension = $node instanceof BlockExtension;
+            $path .= ($isExtension ? '/fallback/' : '/children/') . $count;
+            $node = ($isExtension ? $this->nodesOf($node->fallback) : $this->read->childList($node))[$count];
+        }
+        $this->openers[$path] = true;
+    }
+
+    private function heading(Heading $heading, string $path): ?Node
+    {
+        if ($this->isBlankHeading($heading)) {
+            $this->blankHeadings[$path] = true;
+            $this->lost[$path] = $this->loss($heading, $path);
+            $this->loseInline($this->read->childList($heading), $path . '/children', false);
+            array_push($this->lostFields, ...$this->fieldLosses($heading, $path));
+
+            return $this->read->withChildren($heading, []);
+        }
+
+        return $this->isBrokenHeading($heading) ? $this->withoutLeadBreaks($heading, $path) : null;
+    }
+
+    /**
+     * C2-W-035, C2-W-117: `$heading` without the line breaks behind its marker. Each one is reported, with its first field.
+     */
+    private function withoutLeadBreaks(Heading $heading, string $path): Node
+    {
+        $outer = $this->starts;
+        $this->starts = $this->headingStarts;
+        $this->capsCover = isset($this->openers[$path]);
+        $inline = $this->withoutBreaks($heading->children, $path . '/children', false);
+        $this->starts = $outer;
+        $this->capsCover = true;
+
+        return $this->read->withChildren($heading, $inline);
+    }
+
+    /**
+     * Loses the first field of the break `$node`, as `InlineRules4::loseAtomAttributes()` does.
+     */
+    private function loseBreakField(SoftBreak $node, string $path): void
+    {
+        foreach (UnhostedFields::TEXT_FIELDS as $field) {
+            if ($this->read->has($node, $field)) {
+                $losses = new State([], false, false);
+                $losses->lose($path, Kinds::name($node), $field);
+                array_push($this->lostFields, ...$losses->losses);
+
+                return;
+            }
+        }
     }
 
     /**
@@ -459,23 +498,23 @@ final class EmptyBodies
     private function withoutBreaks(array $nodes, string $list, bool $inCaps): array
     {
         $content = 0;
-        while ($this->areBlank([$nodes[$content]])) {
+        while ($this->starts->areBlank([$nodes[$content]])) {
             $content++;
         }
         $first = $nodes[$content];
         $count = $content;
         $kept = $this->nodesOf($nodes);
-        if (!$this->opensWithBreak([$first])) {
-            while ($count > 0 && !$this->breaksLine($nodes[$count - 1])) {
+        if (!$this->starts->opensWithBreak([$first])) {
+            while ($count > 0 && !$this->starts->breaksLine($nodes[$count - 1])) {
                 $count--;
             }
         } elseif ($first instanceof Text) {
             $this->loseValue($list . '/' . $content);
-            $kept[$content] = $this->read->with($first, ['value' => preg_replace(self::OPENING_BREAKS, '', $first->value)]);
+            $kept[$content] = $this->read->with($first, ['value' => substr($first->value, $this->starts->openingBreaks($first->value))]);
         } elseif ($first instanceof SmallCaps || $first instanceof InlineExtension) {
             $field = $first instanceof InlineExtension && $first->fallback !== null ? 'fallback' : 'children';
             $below = $list . '/' . $content . '/' . $field;
-            $inner = $this->withoutBreaks($this->inner($first) ?? [], $below, $first instanceof SmallCaps);
+            $inner = $this->withoutBreaks($this->starts->inner($first) ?? [], $below, $first instanceof SmallCaps);
             $kept[$content] = $this->read->with($first, [$field => $inner]);
         }
         $taken = array_slice($kept, 0, $count);
@@ -499,11 +538,11 @@ final class EmptyBodies
     {
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
-            if ($node instanceof Text && $this->breaksLine($node)) {
+            if ($node instanceof Text && $this->starts->breaksLine($node)) {
                 $this->loseValue($below);
             }
             $field = $node instanceof InlineExtension && $node->fallback !== null ? 'fallback' : 'children';
-            $this->loseValues($this->inner($node) ?? [], $below . '/' . $field);
+            $this->loseValues($this->starts->inner($node) ?? [], $below . '/' . $field);
         }
     }
 
@@ -552,9 +591,12 @@ final class EmptyBodies
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
             $isExtension = $node instanceof InlineExtension;
-            $isNamed = $node instanceof Text || ($isCaps && $node instanceof SoftBreak);
+            $isNamed = $node instanceof Text || ($isCaps && $this->capsCover && $node instanceof SoftBreak);
             if ($isExtension || ($isAll && !$isNamed)) {
                 $this->lost[$below] = $this->loss($node, $below);
+                if ($this->starts->inHeading && $node instanceof SoftBreak) {
+                    $this->loseBreakField($node, $below);
+                }
             }
             if ($isExtension) {
                 $step = $node->fallback === null ? 'children' : 'fallback';

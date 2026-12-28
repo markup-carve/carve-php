@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\ListItem;
@@ -133,7 +134,7 @@ final class SuppliedScan
     private function isBody(Node $node): bool
     {
         return $node instanceof ListItem || $node instanceof DefinitionTerm || $node instanceof DefinitionDescription
-            || $node instanceof Footnote;
+            || $node instanceof Footnote || $node instanceof Heading;
     }
 
     private function node(Node $node): void
