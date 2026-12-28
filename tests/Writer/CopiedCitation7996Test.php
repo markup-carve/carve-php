@@ -142,6 +142,34 @@ final class CopiedCitation7996Test extends TestCase
 
         $reference = ['type' => 'link', 'key' => 'q', 'namespace' => 'link', 'refForm' => 'full', 'children' => [self::text('OK')]];
 
+        $taking = self::paragraph(self::text('[ [y](kb) '), self::citation(), self::text(' ^[n]'), self::link(), $tail);
+        $taken = '[ [y\\](kb) [@k, [OK](ka)] \\^[n\\][OK](ka) z';
+        $other = ['type' => 'link', 'key' => 'OK', 'namespace' => 'link', 'refForm' => 'full', 'children' => [self::text('other')]];
+
+        yield 'texts that would take in the link as a reference with a target' => [
+            [$taking, ['type' => 'link_reference_definition', 'key' => 'OK', 'href' => 'u', 'namespace' => 'link']],
+            $taken . "\n\n[OK]: u\n",
+            [$second],
+        ];
+
+        yield 'texts that would take in the link, with a reference of the same key elsewhere' => [
+            [$taking, self::paragraph($other)],
+            $taken . "\n\n[other][OK]\n",
+            [$second],
+        ];
+
+        yield 'reference of the tree with a target that is lost' => [
+            [self::paragraph(self::citation(), self::text(' '), ['href' => 'a'] + $reference, self::text('(ka)'))],
+            "[@k, [OK](ka)] [OK][q](ka)\n",
+            ['/children/0/children/0', '/children/0/children/2/href'],
+        ];
+
+        yield 'reference of the tree with two spaces in its key' => [
+            [self::paragraph(self::citation(), self::text(' '), ['key' => 'x  y'] + $reference, self::text('(ka)'))],
+            "[@k, [OK](ka)] [OK][x  y](ka)\n",
+            ['/children/0/children/0'],
+        ];
+
         yield 'reference of the tree before a parenthesis' => [
             [self::paragraph(self::citation(), self::text(' '), $reference, self::text('(ka)'))],
             "[@k, [OK](ka)] [OK][q](ka)\n",

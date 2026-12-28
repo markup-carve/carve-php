@@ -99,7 +99,7 @@ final class LiveTree
     private readonly CopiedCitations $citations;
 
     /**
-     * @var array<string, true> The keys of the references without a target.
+     * @var array<string, int> How many references the tree holds of each key.
      */
     private array $references = [];
 
@@ -257,8 +257,9 @@ final class LiveTree
             }
             $this->counts[$construct->key] = $this->count($construct->key) + 1;
             $this->typed[$construct->typedKey()] = true;
-            if ($construct->place->node instanceof Link && $construct->place->node->href === null) {
-                $this->references[(string)$construct->place->node->key] = true;
+            $reference = $this->reference($construct);
+            if ($reference !== null) {
+                $this->references[$reference] = ($this->references[$reference] ?? 0) + 1;
             }
             $this->hasFootnote = $this->hasFootnote || $construct->type === NodeType::Footnote;
             if ($construct->part === LivePart::Code) {
@@ -357,28 +358,51 @@ final class LiveTree
             }
         }
         // Only where nothing else is new: the escapes of the others mostly give the label back.
-        $isSettled = $live === [] && $citations !== [];
-        $starts = $isSettled ? $this->citations->starts($source) : [];
-        foreach ($isSettled ? $walk->constructs : [] as $construct) {
-            if (!isset($starts[$construct->range[0] ?? -1]) && $this->takesLabel($construct, $source)) {
-                $live[] = $construct;
-            }
+        if ($live === [] && $citations !== []) {
+            $live = $this->takenLabels($walk->constructs, $source);
         }
 
         return new LiveReading($source, $live, $missing, $read);
     }
 
     /**
-     * Whether `$construct` is a reference without a target, not one of the tree, that took the label of the link behind it.
-     * The count of links does not show that.
+     * The references that took the label of the link behind them. The count of links does not show them, but there are more
+     * references of their key than in the tree. One that starts with a copied citation stays.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs What `$source` reads as.
+     * @param string $source
+     *
+     * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
      */
-    private function takesLabel(LiveConstruct $construct, string $source): bool
+    private function takenLabels(array $constructs, string $source): array
+    {
+        $counts = [];
+        $taken = [];
+        foreach ($constructs as $construct) {
+            $key = $this->reference($construct);
+            if ($key === null) {
+                continue;
+            }
+            $counts[$key] = ($counts[$key] ?? 0) + 1;
+            if ($construct->range !== null && $construct->hasOwnRange && ($source[$construct->range[1]] ?? '') === '(') {
+                $taken[] = [$key, $construct->range[0], $construct];
+            }
+        }
+        $starts = $taken === [] ? [] : $this->citations->starts($source);
+        $isNew = fn (array $at): bool => $counts[$at[0]] > ($this->references[$at[0]] ?? 0) && !isset($starts[$at[1]]);
+
+        return array_column(array_filter($taken, $isNew), 2);
+    }
+
+    /**
+     * The key of the reference that `$construct` is, or null.
+     */
+    private function reference(LiveConstruct $construct): ?string
     {
         $node = $construct->place->node;
+        $isReference = $construct->part === LivePart::Node && ($node instanceof Link || $node instanceof Image) && $node->key !== null;
 
-        return $construct->part === LivePart::Node && $node instanceof Link && $node->href === null
-            && !isset($this->references[(string)$node->key]) && $construct->range !== null && $construct->hasOwnRange
-            && ($source[$construct->range[1]] ?? '') === '(';
+        return $isReference ? (new NodeRead())->foldedKey($node) : null;
     }
 
     /**

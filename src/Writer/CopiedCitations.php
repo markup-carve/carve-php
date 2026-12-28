@@ -35,6 +35,11 @@ final class CopiedCitations
     private array $lengths = [];
 
     /**
+     * @var array{string, array<string, array<array{int, int}>>} The last source with a range, which is asked several times.
+     */
+    private array $last = ['', []];
+
+    /**
      * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs What the tree holds.
      */
     public function __construct(array $constructs)
@@ -150,32 +155,51 @@ final class CopiedCitations
      */
     private function ranges(string $source): array
     {
-        if ($this->copies === []) {
+        if ($this->copies === [] || !str_contains($source, '[')) {
             return [];
         }
+        if ($source !== $this->last[0]) {
+            $this->last = [$source, $this->found($source)];
+        }
+
+        return $this->last[1];
+    }
+
+    /**
+     * @return array<string, array<array{int, int}>>
+     */
+    private function found(string $source): array
+    {
         preg_match_all(self::TOKENS, $source, $tokens, PREG_OFFSET_CAPTURE);
         $found = [];
         // The open brackets: all of them, and those without a backslash.
         $open = [[], []];
         $added = 0;
         foreach ($tokens[0] as [$token, $at]) {
-            $isEscaped = str_starts_with($token, '\\[') || str_starts_with($token, '\\]');
-            $bracket = $isEscaped ? substr($token, 1) : $token;
-            $at += strlen($token) - strlen($bracket);
-            if ($bracket === '[') {
+            $isEscaped = $token[0] === '\\' && ($token[1] === '[' || $token[1] === ']');
+            $mark = $isEscaped ? $token[1] : $token[0];
+            $at += $isEscaped ? 1 : 0;
+            if ($mark === '[') {
                 $open[0][] = [$at, $added];
                 if (!$isEscaped) {
                     $open[1][] = [$at, $added];
                 }
-            } elseif ($bracket[0] === ']') {
-                $starts = [array_pop($open[0]), $isEscaped ? null : array_pop($open[1])];
-                foreach (array_unique(array_filter($starts), SORT_REGULAR) as [$start, $before]) {
-                    foreach (array_unique([$at + 1, $at + strlen($bracket)]) as $end) {
-                        $this->find($source, [$start, $end], $added - $before, $found);
+            } elseif ($mark === ']') {
+                $end = $at + strlen($token) - ($isEscaped ? 1 : 0);
+                $all = array_pop($open[0]);
+                $plain = $isEscaped ? null : array_pop($open[1]);
+                foreach ($all === $plain ? [$all] : [$all, $plain] as $start) {
+                    if ($start !== null) {
+                        $this->find($source, [$start[0], $at + 1], $added - $start[1], $found);
+                    }
+                    if ($start !== null && $end > $at + 1) {
+                        $this->find($source, [$start[0], $end], $added - $start[1], $found);
                     }
                 }
-            } else {
-                $added += strlen($token) - strlen($this->spelling($token));
+            } elseif ($mark !== '\\') {
+                $added += strlen($token) - 1;
+            } elseif ($token === '\\|') {
+                $added++;
             }
         }
 
@@ -193,8 +217,12 @@ final class CopiedCitations
     private function find(string $source, array $range, int $added, array &$found): void
     {
         $length = $range[1] - $range[0];
-        $spelling = isset($this->lengths[$length - $added]) ? $this->spelling(substr($source, $range[0], $length)) : null;
-        if ($spelling !== null && isset($this->copies[$spelling])) {
+        if (!isset($this->lengths[$length - $added])) {
+            return;
+        }
+        $spelling = substr($source, $range[0], $length);
+        $spelling = $added === 0 && !str_contains($spelling, "\r") ? $spelling : $this->spelling($spelling);
+        if (isset($this->copies[$spelling])) {
             $found[$spelling][] = $range;
         }
     }
