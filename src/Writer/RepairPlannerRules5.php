@@ -355,11 +355,11 @@ trait RepairPlannerRules5
     private static function edgeOf(?array $item, bool $after): ?string
     {
         [$kind, , $value, $backslash] = $item ?? ['', '', '', false];
-        if (($kind === 'markup' && ($after || $value === '')) || ($kind === 'text' && $value === '')) {
-            return '!';
+        if ($kind === '' || $kind === 'break') {
+            return $after && $backslash ? Atom::ESCAPE : null;
         }
-        if ($kind !== 'text' && $kind !== 'markup') {
-            return $kind === 'break' && $after && $backslash ? Atom::ESCAPE : null;
+        if ($value === '' || ($after && $kind === 'markup')) {
+            return '!';
         }
 
         // One code point, as carve-js `codePointAt` reads it, not the grapheme around it.
@@ -392,28 +392,9 @@ trait RepairPlannerRules5
             } else {
                 $items[] = ['markup', $at, '', false];
                 self::flattenLeaf($nodeRead, self::childrenOf($nodeRead, $node), $at, $bare, $items);
-                $items[] = ['markup', $at, self::writtenName($nodeRead, $node), false];
+                $items[] = ['markup', $at, $nodeRead->writtenName($node), false];
             }
         }
-    }
-
-    /**
-     * The name that a node is written as, which ends in a character of the text's line (C2-I-047), or an empty string.
-     */
-    private static function writtenName(NodeRead $nodeRead, Node $node): string
-    {
-        foreach (['attrs', 'lang', 'dir'] as $host) {
-            if ($nodeRead->has($node, $host)) {
-                return '';
-            }
-        }
-
-        return match ($nodeRead->kind($node)) {
-            NodeType::Mention => $nodeRead->str($node, 'target'),
-            NodeType::Tag => $nodeRead->str($node, 'name'),
-            NodeType::Abbreviation => $nodeRead->str($node, 'key'),
-            default => '',
-        };
     }
 
     private function addEscape(string $path, int $offset): bool

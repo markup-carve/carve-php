@@ -138,7 +138,9 @@ trait KindsRules1
                 }
                 // The closer of a paired node starts with its mark in either form.
                 $mark = isset(Compare::BRACKETED[$node->type]) ? null : (Compare::CLOSING_MARKS[$node->type] ?? null);
-                $out[] = self::markup($markups, 'markup', $dash, $mark, false, self::nameEnd($node));
+                $name = $node->writtenName();
+                $last = $name === '' ? 0x21 : Chars::before($name, strlen($name));
+                $out[] = self::markup($markups, 'markup', $dash, $mark, false, $last);
             }
         }
     }
@@ -157,7 +159,7 @@ trait KindsRules1
      * @param bool $dash
      * @param string|null $mark
      * @param bool $backslash
-     * @param int $last
+     * @param int $last The character a bare name shows toward the text behind it, `!` for other markup (C2-I-047).
      *
      * @return \MarkupCarve\Carve\Writer\Check\KindLeaf
      */
@@ -172,22 +174,6 @@ trait KindsRules1
         $key = $kind . (int)$dash . (int)$backslash . ($mark ?? '') . "\0" . $last;
 
         return $markups[$key] ??= new KindLeaf(null, false, $kind, $dash, $mark, $backslash, false, $last);
-    }
-
-    /**
-     * C2-I-047: the last character that a node written as a bare name shows toward the text behind it, `!` for any other.
-     */
-    private static function nameEnd(Node $node): int
-    {
-        $name = match ($node->kind) {
-            NodeType::Mention => $node->string('target'),
-            NodeType::Tag => $node->string('name'),
-            NodeType::Abbreviation => $node->string('key'),
-            default => null,
-        };
-        $hosts = $node->field('attrs') ?? $node->field('lang') ?? $node->field('dir');
-
-        return $name === null || $name === '' || $hosts !== null ? 0x21 : Chars::before($name, strlen($name));
     }
 
     /**

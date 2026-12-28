@@ -388,4 +388,19 @@ final class NodeRead
 
         return $blank && ($children[$end - 1] ?? null) instanceof HardBreak ? $end : count($children);
     }
+
+    /**
+     * The name that a node is written as, which ends in a character of the text's line (C2-I-047), or an empty string.
+     */
+    public function writtenName(Node $node): string
+    {
+        $name = match ($this->kind($node)) {
+            NodeType::Mention => 'target',
+            NodeType::Tag => 'name',
+            NodeType::Abbreviation => 'key',
+            default => null,
+        };
+
+        return $name === null || $this->hasAny($node, ['attrs', 'lang', 'dir']) ? '' : $this->string($node, $name) ?? '';
+    }
 }

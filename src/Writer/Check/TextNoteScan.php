@@ -15,6 +15,18 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
  */
 final class TextNoteScan
 {
+    /**
+     * @var list<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const BRACKETED = [NodeType::Link, NodeType::Span];
+
+    /**
+     * The nodes whose texts the scan reads itself.
+     *
+     * @var list<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const MARKED = [NodeType::Strong, NodeType::Emphasis];
+
     public int $depth = 0;
 
     /**
@@ -88,9 +100,9 @@ final class TextNoteScan
             return;
         }
         // A link or span holds pairs of brackets, except where a `[^` takes the closer.
-        $opener = $child->kind === NodeType::Link || $child->kind === NodeType::Span
+        $opener = in_array($child->kind, self::BRACKETED, true)
             ? Atom::OPEN . Atom::CARET : Atom::OPEN;
-        if ($child->kind !== NodeType::Strong && $child->kind !== NodeType::Emphasis && self::holdsText($child, $opener)) {
+        if (!in_array($child->kind, self::MARKED, true) && $this->holdsText($child, $opener)) {
             $this->behind = null;
             $this->deferred = true;
         } elseif (!$taken && $this->behind !== null && Compare::holdsCaretPair($w, $child)) {
@@ -103,13 +115,13 @@ final class TextNoteScan
         }
     }
 
-    private static function holdsText(Node $node, string $part): bool
+    private function holdsText(Node $node, string $part): bool
     {
         foreach ($node->children() as $child) {
             $holds = match ($child->kind) {
                 NodeType::FootnoteRef => str_contains($child->string('key') ?? '', Atom::OPEN),
                 NodeType::Text => str_contains($child->value ?? '', $part),
-                default => self::holdsText($child, $part),
+                default => $this->holdsText($child, $part),
             };
             if ($holds) {
                 return true;

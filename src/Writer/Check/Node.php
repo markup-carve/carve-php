@@ -630,6 +630,23 @@ final class Node
     }
 
     /**
+     * The bare name this node is written as, or an empty string.
+     */
+    public function writtenName(): string
+    {
+        $name = match ($this->kind) {
+            NodeType::Mention => 'target',
+            NodeType::Tag => 'name',
+            NodeType::Abbreviation => 'key',
+            default => null,
+        };
+
+        $hosts = $this->field('attrs') ?? $this->field('lang') ?? $this->field('dir');
+
+        return $name === null || $hosts !== null ? '' : $this->string($name) ?? '';
+    }
+
+    /**
      * Scalar fields for a comparison that enumerates them: the fields that are not node lists, in the array form the
      * written nodes have; a read-back gives its type, value and offsets last.
      *
