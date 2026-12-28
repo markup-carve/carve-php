@@ -56,6 +56,8 @@ final class CommentCellContinuationLinearityTest extends TestCase
             static fn () => Carve::writeWithDiagnostics($large),
             8,
             1,
+            3,
+            2.0,
         );
         // A copy of the ranges per cell reads about 3.2 here, the shared trace about 0.9.
         $this->assertLessThanOrEqual(2.0, $excess);

@@ -66,7 +66,7 @@ final class LinearityTest extends TestCase
         $calls = 0;
         $large = static function () use ($spin, &$calls): void {
             // The warm-up is the first call; the first sample is a disturbed one.
-            $spin(++$calls === 2 ? 1200000 : 480000);
+            $spin(++$calls === 2 ? 4800000 : 480000);
         };
         $excess = Linearity::excess(static fn () => $spin(60000), $large, 8, 1, 3, 1.6);
 
