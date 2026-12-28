@@ -742,16 +742,18 @@ final class EmptyBodies
         $changes = [];
         foreach ($spelledOnly ? $this->writtenFields($node) : $this->read->fieldValues($node) as $field => $value) {
             $isList = !$value instanceof Node;
-            foreach ($isList ? $value : [$value] as $at => $child) {
+            $children = $isList ? $value : [$value];
+            $changed = [];
+            foreach ($children as $at => $child) {
                 $below = $child instanceof Node
                     ? $this->changed($child, $path . '/' . $field . ($isList ? '/' . $at : ''), $change, $spelledOnly) : null;
-                if ($below === null) {
-                    continue;
+                if ($below !== null) {
+                    $changed[$at] = $below;
                 }
-                if ($isList) {
-                    $value[$at] = $below;
-                }
-                $changes[$field] = $isList ? $value : $below;
+            }
+            if ($changed !== []) {
+                // One copy of the list, not one for each changed child.
+                $changes[$field] = $isList ? array_replace($children, $changed) : $changed[0];
             }
         }
 
