@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
- * The writes of a tree whose captions or cells hold what no source can hold there, from a tree without it.
+ * The writes of a tree whose captions, cells or paragraphs hold what no source can hold there, from a tree without it.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -42,7 +44,7 @@ trait WriteRespelledSlots
 
             return new WriteResult($written->source, EntryOrder::sort($tree, $feeds->losses($written->diagnostics)));
         }
-        $lead = $leadBreaks ? new CaptionLeadBreaks($this->nodeRead) : null;
+        $lead = $leadBreaks ? new LeadBreaks($this->nodeRead) : null;
         $leadChildren = $lead?->children($tree);
         if ($lead === null || $leadChildren === null) {
             return null;
@@ -51,5 +53,30 @@ trait WriteRespelledSlots
         $written = $this->writeWithDiagnostics($leadTree, $lead->layout($layout), $options, $readsSupplied);
 
         return new WriteResult($written->source, EntryOrder::sort($tree, $lead->losses($written->diagnostics)));
+    }
+
+    /**
+     * C2-W-117: the attribute line of a paragraph with nothing but lost soft breaks stands above no content.
+     */
+    private function withOrphanedAttributeLines(WriteResult $written, Node $tree): WriteResult
+    {
+        $lead = new LeadBreaks($this->nodeRead);
+        $losses = new State([], false, false);
+        $seen = [];
+        foreach ($written->diagnostics as $entry) {
+            $lost = $entry->code->value === 'structure-unspellable' ? '~/children/\d+$~' : '~/(?:attrs|lang)$~';
+            $path = preg_replace($lost, '', (string)$entry->path) ?? '';
+            if ($path === $entry->path || isset($seen[$path])) {
+                continue;
+            }
+            $seen[$path] = true;
+            $paragraph = $this->nodeAt($tree, $path);
+            foreach ($paragraph instanceof Paragraph ? $lead->orphanedFields($paragraph) : [] as $field) {
+                $losses->lose($path, Kinds::name($paragraph), $field);
+            }
+        }
+
+        return $losses->losses === [] ? $written
+            : new WriteResult($written->source, [...$written->diagnostics, ...$losses->losses]);
     }
 }
