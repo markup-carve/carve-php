@@ -56,6 +56,33 @@ final class PendingNoteFallbackTest extends TestCase
         yield 'no pair to keep' => ["^[ %%c] d\n^[a\\][b](u)\n", "^\\[ %% c] d\n^\\[a][b](u)\n"];
     }
 
+    public function testACloserInFrontOfAnUnclosedCaretBracketIsEscaped(): void
+    {
+        $formatted = Carve::format("^[ %%c\n^[a\\][^][]\n[^n]\\][^\n");
+        $this->assertSame("^[ %% c\n^[a\\][^][]\n[^n]\\][^\n", $formatted);
+        $this->assertSame($formatted, Carve::format($formatted));
+    }
+
+    /**
+     * The repair rounds decide a closer whose bracket the scan does not know, so nothing extra is escaped.
+     */
+    #[DataProvider('ambiguousClosers')]
+    public function testAnAmbiguousCloserIsLeftToTheRounds(string $source): void
+    {
+        $this->assertSame($source, Carve::write(Carve::parse($source)));
+        $this->assertSame($source, Carve::format($source));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function ambiguousClosers(): iterable
+    {
+        yield 'a caret bracket of text behind the closer' => ["^[a\\][^][]\\][^][]\n"];
+        yield 'a bracket in the key of a footnote reference' => ["^[a\\][^][][^[n]\\]]\n"];
+        yield 'three pairs' => ["^[a\\][^][]\\][^][]\\][^][]\n"];
+    }
+
     /**
      * @return array<string, mixed>
      */

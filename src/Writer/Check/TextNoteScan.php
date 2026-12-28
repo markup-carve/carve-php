@@ -96,9 +96,10 @@ final class TextNoteScan
         } elseif (!$taken && $this->behind !== null && Compare::holdsCaretPair($w, $child)) {
             $this->behind = null;
         } elseif ($this->behind !== null && $child->kind === NodeType::FootnoteRef) {
-            // C2-I-089: a note that a later `]` closes would take this reference as text. A `[` in its label stays open.
-            $this->behind['notes'] = 0;
-            $this->behind['brackets'] += substr_count($child->string('key') ?? '', Atom::OPEN);
+            // C2-I-089: a note that a later `]` closes would take this reference as text. The rounds decide which
+            // closer ends a `[` of its label.
+            $this->behind = str_contains($child->string('key') ?? '', Atom::OPEN) ? null
+                : ['brackets' => $this->behind['brackets'], 'notes' => 0];
         }
     }
 
@@ -127,15 +128,19 @@ final class TextNoteScan
     {
         $late = [];
         $brackets = Atom::OPEN . Atom::CLOSE;
-        $n = $this->behind === null ? 0 : strlen($value);
-        for ($at = strcspn($value, $brackets); $at < $n && $this->behind !== null; $at += 1 + strcspn($value, $brackets, $at + 1)) {
+        if ($this->behind === null) {
+            return $late;
+        }
+        $n = strlen($value);
+        for ($at = strcspn($value, $brackets); $at < $n; $at += 1 + strcspn($value, $brackets, $at + 1)) {
             if ($value[$at] === Atom::OPEN) {
                 if (($value[$at + 1] ?? '') === Atom::CARET) {
-                    // The rounds decide which bracket the closer behind a `[^` of text ends.
+                    // The rounds decide which bracket a closer behind a `[^` of text ends, so they decide this text.
                     $this->behind = null;
-                } else {
-                    $this->behind['brackets']++;
+
+                    return str_contains(substr($value, $at), Atom::CLOSE) ? [] : $late;
                 }
+                $this->behind['brackets']++;
             } elseif ($this->behind['brackets'] > 0) {
                 $this->behind['brackets']--;
             } elseif ($this->behind['notes'] > 0) {
