@@ -25,8 +25,9 @@ final class ImagesBehindOpenNotes8723Test extends TestCase
 
     #[TestWith([1])]
     #[TestWith([15])]
+    #[TestWith([34])]
     #[TestWith([35])]
-    #[TestWith([60])]
+    #[TestWith([93])]
     #[TestWith([100])]
     public function testEachImageForms(int $groups): void
     {
@@ -41,6 +42,31 @@ final class ImagesBehindOpenNotes8723Test extends TestCase
             '<p>' . implode("\n", array_fill(0, $groups, "^[{$image}")) . '</p>',
             Carve::render(str_repeat(self::OPEN_NOTE, $groups)),
         );
+    }
+
+    /**
+     * Each group leaves an entry open, so behind the depth limit (C2-I-118) no more images form.
+     */
+    #[TestWith([self::TEXT_NOTE, 250, 199])]
+    #[TestWith([self::OPEN_NOTE, 209, 198])]
+    #[TestWith([self::OPEN_NOTE, 250, 198])]
+    #[TestWith(["![^[ %% ]\n![[^x][[ %% ]](u)]\n", 221, 197])]
+    public function testImagesFormUpToTheDepthLimit(string $group, int $groups, int $images): void
+    {
+        self::assertSame($images, substr_count(Carve::render(str_repeat($group, $groups)), '<img '));
+    }
+
+    /**
+     * The `%%` in front of the last image is a comment, or that would be a second image in the last group.
+     */
+    #[TestWith([1])]
+    #[TestWith([34])]
+    #[TestWith([93])]
+    public function testNoImageFormsTooMany(int $groups): void
+    {
+        $html = Carve::render(str_repeat("^[a ![b{*% %% ]% ]\n[^x](u)![a %% b](v)\n", $groups));
+
+        self::assertSame($groups, substr_count($html, '<img '));
     }
 
     /**

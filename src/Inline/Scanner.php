@@ -579,12 +579,7 @@ final class Scanner
         $this->textNoteFloors = $mark->textNoteFloors;
         $this->depthTextNotes = $mark->textNotes;
         $this->notesOpen = $mark->openNotes;
-        foreach ($mark->frames as $number => $frame) {
-            $frame[1] = $number;
-            $this->frames[] = $frame;
-            // Stands for the opener and all behind it up to the mark.
-            $this->tok[] = [self::TEXT, '', $frame[2], $frame[3], false];
-        }
+        [$this->frames, $this->tok] = $mark->opened();
     }
 
     private function markAt(int $at): ScanMark

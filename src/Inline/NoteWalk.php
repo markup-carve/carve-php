@@ -72,6 +72,8 @@ final class NoteWalk
      */
     private array $inHidden = [];
 
+    private bool $isInImage = false;
+
     /**
      * Where images are open around the note, the line start behind it that the passes read on to.
      */
@@ -160,6 +162,7 @@ final class NoteWalk
             return false;
         }
         $this->mark = $last->markHere($last->next($at));
+        $this->isInImage = $this->mark->openImages > 0;
         if ($isHidden) {
             $this->hidden = new Trail($this->mark);
         }
@@ -249,7 +252,7 @@ final class NoteWalk
         }
         $this->closer = $close;
         $this->behind = null;
-        $isAsBefore = $this->front->stayOpen($close) && ($this->mark->openImages === 0 || $this->outerStayOpen($scanner, $close));
+        $isAsBefore = $this->front->stayOpen($close) && (!$this->isInImage || $this->outerStayOpen($scanner, $close));
 
         return $isAsBefore ? $close : null;
     }

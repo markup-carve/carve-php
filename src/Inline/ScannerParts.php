@@ -167,6 +167,8 @@ trait ScannerParts
 
     /**
      * Reads the token at an offset, or the text up to the next one, and returns the offset behind it.
+     *
+     * @phpstan-impure
      */
     public function next(int $i): int
     {

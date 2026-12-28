@@ -116,7 +116,7 @@ final class NoteImages extends AltImages
         $this->records?->startScan();
     }
 
-    public function ahead(): static
+    public function ahead(): self
     {
         $ahead = parent::ahead();
         $ahead->records = null;

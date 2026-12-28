@@ -37,6 +37,7 @@ final class FrontNotes
 
     /**
      * @param array<int> $starts
+     * @param \MarkupCarve\Carve\Inline\TextNotes $texts
      */
     private function __construct(private readonly array $starts, TextNotes $texts)
     {

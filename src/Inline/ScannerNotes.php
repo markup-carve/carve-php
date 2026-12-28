@@ -33,8 +33,9 @@ trait ScannerNotes
             return -1;
         }
         if ($this->notes?->texts->has($i)) {
+            $isUnclosed = $this->notes->texts->neverClosed($i);
             $this->readTextNote($i);
-            if ($this->notes->texts->neverClosed($i)) {
+            if ($isUnclosed) {
                 // C2-I-118: an unclosed note read as text still bounds what was read inside it while it was pushed.
                 $this->depthTextNotes++;
                 $this->textNoteFloors[] = [count($this->frames), count($this->capDelims)];

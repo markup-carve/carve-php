@@ -44,12 +44,30 @@ final class EntryList
     private int $belowImages = PHP_INT_MAX;
 
     /**
-     * The frames, the delimiters and the floors that the entries were read from. They most often stay the same from one
-     * line start to the next.
+     * The frames, the delimiters and the floors that the entries were read from. Most of them stay the same from one line
+     * start to the next.
      *
-     * @var array<array<array<int|string|array<int|string|array<int|string>>>>>
+     * @var array<array{0: int, 1: int, 2: int, 3: int, 4: string, 5: array<array{string, int, int, int}>, 6: array<string, int>}>
+     */
+    private array $frames = [];
+
+    /**
+     * @var array<array{0: string, 1: int, 2: int, 3: int}>
      */
     private array $source = [];
+
+    /**
+     * @var array<array{0: int, 1: int}>
+     */
+    private array $floors = [];
+
+    /**
+     * How the list stood behind each frame: the number of entries, the last one, the delimiters and the floors read, and the
+     * frames below the first image.
+     *
+     * @var array<array{int, \MarkupCarve\Carve\Inline\OpenEntry|null, int, int, int}>
+     */
+    private array $behind = [];
 
     /**
      * @param int $imageKind The kind of the frame of an image opener.
@@ -66,10 +84,11 @@ final class EntryList
      */
     public function read(array $frames, array $delimiters, array $marks, array $floors): OpenStack
     {
-        $source = [$frames, $delimiters, $floors];
-        if ($source !== $this->source) {
-            $this->source = $source;
+        if ($frames !== $this->frames || $delimiters !== $this->source || $floors !== $this->floors) {
             $this->readEntries($frames, $delimiters, $floors);
+            $this->frames = $frames;
+            $this->source = $delimiters;
+            $this->floors = $floors;
         }
         $places = $this->places;
         $code = $this->places($marks['*'], $marks['/']);
@@ -85,22 +104,52 @@ final class EntryList
      */
     private function readEntries(array $frames, array $delimiters, array $floors): void
     {
-        $this->count = 0;
-        $this->top = null;
+        $same = $this->sameFrames($frames, $delimiters, $floors);
+        [$this->count, $this->top, $this->delimiters, $floor, $this->belowImages] = $this->behind[$same - 1]
+            ?? [0, null, 0, 0, PHP_INT_MAX];
         $this->segment = 0;
-        $this->delimiters = 0;
-        $this->belowImages = PHP_INT_MAX;
-        $floor = reset($floors);
-        foreach ($frames as $number => $frame) {
-            for (; $floor !== false && $floor[0] <= $number; $floor = next($floors)) {
-                $this->addTextNote($delimiters, $floor[1]);
+        for ($number = $same, $count = count($frames); $number < $count; $number++) {
+            for (; isset($floors[$floor]) && $floors[$floor][0] <= $number; $floor++) {
+                $this->addTextNote($delimiters, $floors[$floor][1]);
             }
-            $this->addFrame($number, $frame, $delimiters);
+            $this->addFrame($number, $frames[$number], $delimiters);
+            $this->behind[$number] = [$this->count, $this->top, $this->delimiters, $floor, $this->belowImages];
         }
-        for (; $floor !== false; $floor = next($floors)) {
-            $this->addTextNote($delimiters, $floor[1]);
+        for (; isset($floors[$floor]); $floor++) {
+            $this->addTextNote($delimiters, $floors[$floor][1]);
         }
         $this->addDelimiters($delimiters, count($delimiters));
+    }
+
+    /**
+     * How many frames are those of the last read, with the same floors and delimiters among them.
+     *
+     * @param array<array{0: int, 1: int, 2: int, 3: int, 4: string, 5: array<array{string, int, int, int}>, 6: array<string, int>}> $frames
+     * @param array<array{0: string, 1: int, 2: int, 3: int}> $delimiters
+     * @param array<array{0: int, 1: int}> $floors
+     */
+    private function sameFrames(array $frames, array $delimiters, array $floors): int
+    {
+        $most = min(count($frames), count($this->frames));
+        for ($same = 0; $same < $most && $frames[$same] === $this->frames[$same];) {
+            $same++;
+        }
+        for ($floor = 0; ($floors[$floor] ?? null) === ($this->floors[$floor] ?? null) && isset($floors[$floor]);) {
+            $floor++;
+        }
+        // The first floor that differs stands behind that many frames.
+        $first = min($floors[$floor][0] ?? PHP_INT_MAX, $this->floors[$floor][0] ?? PHP_INT_MAX);
+        $same = min($same, $first);
+        if ($delimiters !== $this->source) {
+            for ($last = 0; isset($delimiters[$last]) && $delimiters[$last] === ($this->source[$last] ?? null);) {
+                $last++;
+            }
+            while ($same > 0 && $this->behind[$same - 1][2] > $last) {
+                $same--;
+            }
+        }
+
+        return $same;
     }
 
     /**
