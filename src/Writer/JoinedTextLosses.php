@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
@@ -102,8 +103,18 @@ final class JoinedTextLosses
 
     private readonly VanishedBlocks $vanished;
 
-    public function __construct(private readonly NodeRead $read, private readonly WriteResult $written)
-    {
+    /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param bool $isSettled Whether no pass writes the source again. Then only what a line comment takes is reported, also
+     *   behind a braced comment, where a report would change what such a pass writes. The blanks at the end of a line,
+     *   which the tree still holds, are no loss (C2-W-151).
+     */
+    public function __construct(
+        private readonly NodeRead $read,
+        private readonly WriteResult $written,
+        private readonly bool $isSettled = false,
+    ) {
         $this->vanished = new VanishedBlocks($read);
         foreach ($written->diagnostics as $entry) {
             $at = (string)$entry->path;
@@ -411,7 +422,7 @@ final class JoinedTextLosses
     private function inline(Node $node, string $path, ReadLeaves $leaves, bool $endsLine): bool
     {
         $lost = $this->lost[$path] ?? false;
-        if ($node instanceof Comment) {
+        if ($node instanceof Comment && !$this->isTakenWhole($node)) {
             $this->comment($node, $path, $leaves);
         } elseif ($node instanceof SoftBreak || $node instanceof HardBreak) {
             if ($node instanceof HardBreak && ($this->takesBreak || ($this->glued && $this->open !== null))) {
@@ -440,6 +451,14 @@ final class JoinedTextLosses
         }
 
         return true;
+    }
+
+    /**
+     * C2-I-024: whether a line comment is open and takes the braced comment `$node` as it takes any other node.
+     */
+    private function isTakenWhole(Comment $node): bool
+    {
+        return $this->isSettled && $this->open !== null && $node->form === CommentForm::Braced;
     }
 
     private function container(Node $node, string $path, ReadLeaves $leaves, bool $lost): bool
@@ -688,7 +707,7 @@ final class JoinedTextLosses
                 if ($ranges === null) {
                     return false;
                 }
-                foreach ($ranges as [$from, $to]) {
+                foreach ($this->isSettled ? [] : $ranges as [$from, $to]) {
                     $this->change($run, $path, $offset + $from, $offset + min($to, $kept));
                 }
             }
