@@ -6,16 +6,22 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
+use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\LiteralInline;
+use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\RawInline;
+use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -187,7 +193,7 @@ final class OrphanedFields
                 $last = $at;
             } elseif ($lead->inComment()) {
                 $spelled = $this->spelled($inline);
-                if (!in_array(explode("\n", $spelled, 2)[0], ['', "\r"], true)) {
+                if (trim(explode("\n", $spelled, 2)[0], " \t\r") !== '') {
                     // `JoinedTextLosses` reports the value of a comment that takes what stands behind it.
                     unset($comments[$last]);
                 }
@@ -237,7 +243,10 @@ final class OrphanedFields
     private function start(Node $inline): string
     {
         return match (true) {
-            $inline instanceof Text => str_replace(ParagraphLead::COMMENT, 'x', $inline->value),
+            $inline instanceof Text => $this->plain($inline->value),
+            $inline instanceof CitationGroup => $this->plain($inline->raw),
+            $inline instanceof Abbreviation => $this->plain($inline->key),
+            $inline instanceof Ruby && $inline->pairs === [] => '',
             $inline instanceof SoftBreak => "\n",
             $inline instanceof HardBreak => "x\n",
             default => 'x',
@@ -257,8 +266,7 @@ final class OrphanedFields
         if ($start !== 'x') {
             return $start;
         }
-        // These write their source.
-        $source = $inline instanceof CitationGroup ? $inline->raw : $this->read->inlineSourceText($inline);
+        $source = $this->read->inlineSourceText($inline);
         if ($source !== null) {
             return 'x' . $source;
         }
@@ -267,10 +275,28 @@ final class OrphanedFields
             $spelled .= implode('', array_map($this->spelled(...), $this->read->nodes($inline, $field) ?? [])) . 'x';
         }
         foreach ($this->spelledFields($inline) as $field) {
-            $spelled .= str_replace(ParagraphLead::COMMENT, 'x', $this->read->string($inline, $field) ?? '') . 'x';
+            $spelled .= $this->plain($this->read->string($inline, $field) ?? '') . 'x';
         }
 
-        return $spelled;
+        return $this->joinedLines($inline, $spelled);
+    }
+
+    private function plain(string $value): string
+    {
+        return str_replace(ParagraphLead::COMMENT, 'x', $value);
+    }
+
+    /**
+     * The writer joins a line of a verbatim span that would start a comment, and the blank lines of code.
+     */
+    private function joinedLines(Node $inline, string $spelled): string
+    {
+        if ($inline instanceof Code) {
+            $spelled = (string)preg_replace('/\n(?:[ \t\r]*+\n)++/', ' ', $spelled);
+        }
+
+        return $inline instanceof Code || $inline instanceof Math || $inline instanceof RawInline || $inline instanceof LiteralInline
+            ? (string)preg_replace('/\n(?=[ \t]*+%%)/', ' ', $spelled) : $spelled;
     }
 
     /**

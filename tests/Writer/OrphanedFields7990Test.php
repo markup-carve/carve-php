@@ -166,6 +166,25 @@ final class OrphanedFields7990Test extends TestCase
             true,
         ];
 
+        yield 'comment in front of code whose blank line is written as blanks' => [
+            [$comment, ['type' => 'code', 'value' => "a\n\nb"], $break, $b],
+            'root',
+            true,
+        ];
+
+        yield 'comment in front of code whose second line would be a comment' => [
+            [$comment, ['type' => 'code', 'value' => "a\n%% b"]],
+            'root',
+            false,
+        ];
+
+        yield 'ruby without pairs' => [[['type' => 'ruby', 'pairs' => []]], 'root', false];
+        yield 'abbreviation without a key' => [
+            [['type' => 'abbreviation', 'key' => '', 'namespace' => 'abbr', 'expansion' => 'e']],
+            'root',
+            false,
+        ];
+
         yield 'block comment' => [[['form' => 'block'] + $comment], 'root', false];
         yield 'block comment that takes the text' => [[['form' => 'block'] + $comment, $b], 'root', false];
         yield 'block comment and text' => [[['form' => 'block'] + $comment, $break, $b], 'root', true];
@@ -221,6 +240,23 @@ final class OrphanedFields7990Test extends TestCase
             'field-unspellable /children/1/children/1/value',
         ];
         $this->assertSame([" x\n\n{#a}\n%% kb\n", $losses], self::write((string)json_encode($blocks)));
+    }
+
+    public function testACommentInFrontOfANodeThatWritesNothingIsReported(): void
+    {
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'k'];
+        $children = [$comment, ['type' => 'ruby', 'pairs' => []], ['type' => 'soft_break'], self::text('b')];
+        $blocks = [
+            ['type' => 'paragraph', 'children' => [self::text(' x')]],
+            ['type' => 'paragraph', 'children' => $children],
+        ];
+
+        $losses = [
+            'field-unspellable /children/0/children/0/value',
+            'structure-unspellable /children/1/children/0',
+            'structure-unspellable /children/1/children/1',
+        ];
+        $this->assertSame([" x\n\n%% k\nb\n", $losses], self::write((string)json_encode($blocks)));
     }
 
     public function testACommentAboveOneThatTakesTwoNodesIsReported(): void

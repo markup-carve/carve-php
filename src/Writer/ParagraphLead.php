@@ -90,7 +90,7 @@ final class ParagraphLead
                 $this->inComment = false;
                 $at = $end + 1;
             }
-            $lines = preg_match('/\G(?:[ \t]*+\r?+\n)*+/', $written, $match, 0, $at) === 1 ? $match[0] : '';
+            $lines = $this->blankLines($written, $at);
             $this->leavesOutBlanks = $this->leavesOutBlanks && !str_contains($lines, "\r");
             $this->isCutOff = $this->isCutOff || (!$this->leavesOutBlanks && $lines !== '');
             $at += strlen($lines);
@@ -104,5 +104,18 @@ final class ParagraphLead
             $this->inComment = true;
             $this->leavesOutBlanks = false;
         }
+    }
+
+    /**
+     * The blank lines at `$at`. A carriage return is no blank where no line feed follows it.
+     */
+    private function blankLines(string $written, int $at): string
+    {
+        $blanks = substr($written, $at, strspn($written, " \t\r\n", $at));
+        if (preg_match('/\r(?!\n)/', $blanks, $match, PREG_OFFSET_CAPTURE) === 1) {
+            $blanks = substr($blanks, 0, $match[0][1]);
+        }
+
+        return substr($blanks, 0, (int)strrpos("\n" . $blanks, "\n"));
     }
 }
