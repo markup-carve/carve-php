@@ -26,7 +26,7 @@ final class PhysicalLineBoundaryTest extends TestCase
         $csv = "{table}\n````csv\n\"one\n```\r\r\ntwo\",y\na,b\n````\n";
         $layout = Carve::parseWithLayout($csv)->layout;
         $result = Carve::writeWithDiagnostics(Carve::parse(str_replace('a,', 'b,', $csv)), null, $layout);
-        self::assertSame("{table}\n```csv\n\"one\n```\r\ntwo\",y\nb,b\n```\n", $result->source);
+        self::assertSame("{table}\n```csv\n\"one\n```\r\ntwo\",y\nb,b\n\\```\n", $result->source);
         self::assertSame('/children/0/columns', $result->diagnostics[0]->path);
         self::assertSame(
             ['field-unspellable', 'structure-unspellable', 'structure-unspellable', 'structure-unspellable'],

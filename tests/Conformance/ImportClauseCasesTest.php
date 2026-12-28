@@ -35,6 +35,8 @@ final class ImportClauseCasesTest extends TestCase
         'CC-2847' => '0cutpin-php: nested stanza element copies consume the shared import budget first',
         'CC-2848' => '0cutpin-php: later stanzas share the import copy budget',
         'CC-3380' => 'carve-php#6885: typed error fields of carve#7843 (C2-T-080), import refusal diagnostics',
+        'CC-8310' => 'carve#8855: the pinned case does not report the emphasis around math yet, the next pin does',
+        'CC-8311' => 'carve#8855: the pinned case does not report the emphasis around math yet, the next pin does',
     ];
 
     /**
@@ -45,6 +47,15 @@ final class ImportClauseCasesTest extends TestCase
     private const LEGACY_DIFFERS = [
         'CC-2732' => 'libxml has no select scope, so the div end tag inside the open select closes the div',
         'CC-2867' => 'libxml splits an intervening block from its heading and drops its boundary whitespace',
+    ];
+
+    /**
+     * Cases that only an older libxml fallback may import differently; a newer one can read them as the HTML Standard does.
+     *
+     * @var array<string, string>
+     */
+    private const OLD_LIBXML_DIFFERS = [
+        'CC-9059' => 'carve-php#7806: libxml ends the tag name of `<a|` at the `|` and drops the attributes `<` and `#fig-x-a`',
     ];
 
     /**
@@ -90,6 +101,9 @@ final class ImportClauseCasesTest extends TestCase
             $this->markTestSkipped(self::LEGACY_DIFFERS[$case['id']]);
         }
         $mismatches = self::mismatches($case, false);
+        if (!HtmlParser::html5() && $mismatches && isset(self::OLD_LIBXML_DIFFERS[$case['id']])) {
+            $this->markTestSkipped(self::OLD_LIBXML_DIFFERS[$case['id']]);
+        }
         $owner = self::KNOWN_FAIL[$case['id']] ?? null;
         if ($owner === null) {
             $this->assertSame([], $mismatches, $case['id'] . ': ' . $case['summary']);
@@ -100,7 +114,7 @@ final class ImportClauseCasesTest extends TestCase
     }
 
     /**
-     * The libxml fallback gives the same result, except the entries of `LEGACY_DIFFERS`.
+     * The libxml fallback gives the same result, except the entries of `LEGACY_DIFFERS` and, on an older libxml, `OLD_LIBXML_DIFFERS`.
      *
      * @param array<string, mixed> $case
      *
@@ -122,6 +136,9 @@ final class ImportClauseCasesTest extends TestCase
             $this->assertNotSame([], $mismatches, $case['id'] . ' agrees now: remove it from LEGACY_DIFFERS');
 
             return;
+        }
+        if ($mismatches && isset(self::OLD_LIBXML_DIFFERS[$case['id']])) {
+            $this->markTestSkipped(self::OLD_LIBXML_DIFFERS[$case['id']]);
         }
         $this->assertSame([], $mismatches, $case['id'] . ': ' . $case['summary']);
     }

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTreeCheck;
 use MarkupCarve\Carve\Merge\GitWraps;
@@ -62,8 +63,8 @@ final class TreeChanges
     public function summary(Document $before, Document $after, ?TypedOptions $options): array
     {
         $this->checkedReader($options, $before, $after);
-        $old = json_decode(Carve::encodeTree($before), false, 100000, JSON_THROW_ON_ERROR);
-        $new = json_decode(Carve::encodeTree($after), false, 100000, JSON_THROW_ON_ERROR);
+        $old = DeepJson::decode(Carve::encodeTree($before));
+        $new = DeepJson::decode(Carve::encodeTree($after));
 
         return $old instanceof stdClass && $new instanceof stdClass ? (new TreeChangeSummary($old, $new))->changes() : [];
     }

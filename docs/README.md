@@ -4,7 +4,7 @@ carve-php (`markup-carve/carve-php`) implements Carve 0.2 under the namespace `M
 signature is listed in the [API reference](api.md). Everything else under `MarkupCarve\Carve` is internal. Hosts
 moving from 0.2.0 start with the [migration guide](migration.md); hosts moving from 0.1 read the [0.1 guide](migration-0.1.md) first.
 
-PHP 8.2 or later. HTML import needs `ext-dom`.
+PHP 8.2 or later with `ext-ctype` and `ext-mbstring`. HTML import needs `ext-dom`.
 
 Each example below runs in the test suite (`tests/PublicApi/DocsExamplesTest.php`).
 
@@ -21,8 +21,8 @@ use MarkupCarve\Carve\Ast\Node\Text;
 $document = new Document([new Paragraph([new Text('Hello')])]);
 ```
 
-`render()` takes Carve source or a tree. Options are one array, validated against the option table of the
-specification; an unknown name or a bad value throws `CarveOptionError`.
+`render()` takes Carve source or a tree. Options are one readonly `Options` object, validated against the option
+table of the specification when it is built; a bad value throws `CarveOptionError`.
 
 ```php
 use MarkupCarve\Carve\Ast\Node\Heading;
@@ -66,6 +66,7 @@ branches on the class and its fields, never on the message.
 | `CarveInputError` | `profile` (`RenderProfile`), `limit` (bytes) |
 | `CarveOptionError` | `option`, `path`, `reason` (`OptionErrorReason`) |
 | `CarveRenderError`, `Writer\CarveWriteError` | `diagnostics` |
+| `Export\CarveExportError` | `diagnostics`, `suppressedDiagnostics` |
 | `Json\CarveTreeError` | `path`, `reason` (`Json\TreeErrorReason`) |
 | `Json\CarvePatchError` | `path`, `reason` (`Json\PatchErrorReason`) |
 | `Layout\CarveLayoutError` | `path`, `reason` (`Layout\LayoutErrorReason`) |
@@ -115,11 +116,12 @@ with the `composer require` command, and HTML import keeps working. The step in 
 content stay raw nodes, a tight list stays tight when an item holds a second block, Markdown frontmatter (YAML or
 TOML), container directives (`:::note[Title]`) and GitHub alerts (`> [!NOTE]`) become
 frontmatter, admonitions and divs, and a Djot list keeps a start of `0`. Dollar math (`$x$` or a `$$` block) is
-literal by default for Markdown and GFM; pass `['from' => 'gfm', 'math' => true]` (or `'markdown'`) to import it as math.
+literal by default for Markdown and GFM; pass `new PhpImport(ImportFormat::Gfm, math: true)` (or `ImportFormat::Markdown`) to import it as math.
 The command-line equivalent is `carve import --from gfm --math`. Generated Djot heading ids are left to the Carve
-renderer. Known losses of the 0.2 language: a loose list of one item is tight, an empty heading or link is
-dropped, reference links become inline links, a code fence keeps only its language, and Djot smart punctuation keeps
-its glyph. Findings name no byte range, as the HTML they point into is not the caller's input.
+renderer. Known losses of the 0.2 language: a loose list of one item is tight, an empty heading is dropped
+(reported as `import-structure-repaired`, or `structure-unspellable` at the root of a Djot document), a Djot list delimiter `(1)` becomes `.` (reported as
+`import-element-mapped`), Djot reference links become inline links, a code fence keeps only its language, and Djot
+smart punctuation keeps its glyph. A finding names its byte range in the input where the importer can locate it.
 
 `Carve::importDocument($bbcode, null, new PhpImport(ImportFormat::Bbcode))` imports BBCode (C2-T-076 to C2-T-079) with no extra
 package. Tags pair by name, case-insensitive; an unclosed tag or a stray closer stays literal text, and the content
@@ -260,6 +262,10 @@ assert(Carve::render('{{ intro.crv }}', $options) === '<p>Included <strong>text<
 assert(Carve::includeDependencies('{{ intro.crv }}', $options)[0]->file === 'db:intro.crv');
 ```
 
+`Includes` also takes limits a host can lower and not raise: `depth` (16 levels), `bytes` (8,388,608 bytes of included
+text) and `count` (1,000 includes per expansion, refused ones too). Past `bytes` or `count` an include stays unexpanded
+and reports `include-budget`.
+
 ## Exports: Markdown, plain text and ANSI
 
 `Export\MarkdownExporter`, `Export\PlainTextExporter` and `Export\AnsiExporter` write a tree as Markdown (CommonMark
@@ -283,7 +289,7 @@ assert((new MarkdownExporter())->export(Carve::parse("::: x\nz\n:::\n"))->codes(
 
 Options: `smartTypography` (default `true`: the glyph of smart punctuation; `false`: the characters as typed),
 `strictLosses` (throw `Export\CarveExportError` with the `diagnostics` instead of returning a result that lost
-something) and `urlPolicy` (`['deny' => [...]]` or `['allow' => [...]]`; a denied destination is written empty and
+something) and `urlPolicy` (`new UrlPolicy(deny: [...])` or `new UrlPolicy(allow: [...])`; a denied destination is written empty and
 reported). `extensions` accepts the same registrations and bundles as `parse`. A registration can use
 `withExporter(ExportTarget::Markdown, $callback)`, `ExportTarget::Plain` or `ExportTarget::Ansi` (the
 `Export\ExportTarget` enum). The callback receives the resolved readonly extension node and an `Export\ExportHost`;
@@ -293,7 +299,7 @@ the fallback for that target. A target without a callback still writes the core 
 throws `CarveOptionError`.
 
 `profile` (`full`, `article`, `comment`, or `minimal`) applies the same degradation policy to Markdown, plain text, and ANSI export.
-For ANSI, `useColors => false` retains terminal layout without SGR codes:
+For ANSI, `new AnsiExporter(useColors: false)` retains terminal layout without SGR codes:
 
 ```php
 use MarkupCarve\Carve\Carve;
@@ -306,8 +312,8 @@ $colored = Carve::writeTo('ansi', $tree);
 
 The CLI spelling is `carve render --to ansi --no-color`.
 
-HTML rendering accepts `stripAuthoredStyle => true` to omit authored `style` attributes while retaining safe
-`data-*` attributes. It applies to `Carve::render()` and `Carve::writeTo('html', ...)`:
+HTML rendering accepts `new PhpRender(stripAuthoredStyle: true)` to omit authored `style` attributes while retaining
+safe `data-*` attributes. The render calls take it as their `PhpRender` argument; `Carve::writeTo('html', ...)` has none:
 
 ```php
 use MarkupCarve\Carve\Carve;
@@ -436,6 +442,10 @@ assert(Carve::writeTo('count', $tree, null, $registry) === '2');
 The `target` of `writeTo()` and of a registry stays a string, since a host may register its own targets; the
 built-in export targets are the values of `Export\ExportTarget`, which only the engine's exporters may register.
 
+The Carve writer writes a `colspan` of a supplied tree that no `<` cell gives as at most 1,000 columns. For a higher count
+`Carve::writeWithDiagnostics()` reports `field-unspellable` at the `colspan`, and `Carve::write()` throws `CarveWriteError`
+(C2-W-145). A `colspan` that `<` cells give has no limit, and HTML output keeps every count.
+
 ## Host helpers
 
 `Carve::plainText()` gives the plain text of a node or a node list of a tree (C2-H-143), the same text an extension
@@ -517,6 +527,15 @@ The transform and the renderers may also be objects: a transform implements `Cla
 (`transform(Claim $claim): ?Node`) and a renderer `NodeRenderer` (`render(Node $node, RenderHost $host): OutputNode`),
 the same contracts the closures above follow. Both work on readonly nodes only; a transform returns null to leave the
 core node in place.
+
+A transform may keep the claimed node in the node it makes, as a child or in a slot: that node stays core, while the
+nodes in it are claimed as usual. An inline extension, a leaf extension or a code block that a transform builds is
+claimed too. If that never ends, the claimed node stays core and the parse reports `extension-transform-failed` with
+the name of the extension; the limit is 32 claims, one in the result of the other.
+
+A transform that throws does not end the call: the claimed node stays core, the nodes in it are claimed as usual, and
+the parse reports `extension-transform-failed` with the name of the extension and the message of the exception. The same
+holds for an error of PHP, such as a `TypeError`.
 
 A renderer returns structured output, never HTML (C2-X-034, C2-X-083). The classes are in `Extension\Output`:
 `Element` (a name, a list of `Attribute` pairs whose value is a string or `true`, and children), `Text`, `Fragment`,

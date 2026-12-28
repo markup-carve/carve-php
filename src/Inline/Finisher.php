@@ -295,6 +295,7 @@ final class Finisher
     private function attach(array $items, bool $top): array
     {
         $out = [];
+        $run = new AttributeRun();
         foreach ($items as $item) {
             if ($item[0] === Scanner::NODE && $item[1] instanceof InlineBuilder && $item[1]->kind === NodeType::CaptionNumber) {
                 // caption-number.json: only the first bare mark of the top-level text counts.
@@ -314,7 +315,7 @@ final class Finisher
             $host = $last >= 0 && $out[$last][0] === Scanner::NODE && $out[$last][4] === true && $out[$last][3] === $item[2]
                 ? $out[$last][1] : null;
             if ($host instanceof InlineBuilder && (($item[4] ?? false) !== true || isset(self::EMPTY_BLOCK_HOSTS[$host->type]))) {
-                $attrs->applyToBuilder($host);
+                $run->add($attrs, $host);
                 $host->end = $this->sc->c->src($item[3]);
                 $out[$last][3] = $item[3];
 
@@ -334,6 +335,7 @@ final class Finisher
             $out[] = [Scanner::NODE, $this->sc->node(NodeType::CaptionNumber, $mark, $mark + 1), $mark, $mark + 1, false, null];
             $out[] = [Scanner::TEXT, substr($this->t, $mark + 1, $item[3] - $mark - 1), $mark + 1, $item[3], true];
         }
+        $run->finish();
 
         return $out;
     }

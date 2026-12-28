@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Directive;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -22,6 +26,8 @@ use WeakMap;
  */
 final class TypedFileScopes
 {
+    use TypedChildren;
+
     private readonly TypedViewScope $top;
 
     /**
@@ -79,19 +85,45 @@ final class TypedFileScopes
         $pending = [[$this->doc, $this->top]];
         while ($pending !== []) {
             [$node, $scope] = array_pop($pending);
-            if ($scope !== $this->top && ($node instanceof Link || $node instanceof Image || $node instanceof Directive)) {
-                $scopes[$node] = $scope;
-            }
-            if ($node instanceof IncludeNode && $node->children !== null) {
-                $scope = (new TypedViewScope($node->children, $scope))->referenceScope();
-            }
-            foreach ($walker->children($node) as $child) {
-                if (!$child instanceof Text) {
-                    $pending[] = [$child, $scope];
+            foreach ($this->below($node, $walker) as $child) {
+                $isText = $child instanceof Text || $child instanceof SoftBreak || $child instanceof SmartPunctuation;
+                if ($isText || !$child instanceof Node) {
+                    continue;
                 }
+                if ($scope !== $this->top && $this->looksUp($child)) {
+                    $scopes[$child] = $scope;
+                }
+                $inside = $scope;
+                if ($child instanceof IncludeNode && $child->children !== null) {
+                    $inside = (new TypedViewScope($child->children, $scope))->referenceScope();
+                }
+                $pending[] = [$child, $inside];
             }
         }
 
         return $scopes;
+    }
+
+    private function looksUp(Node $node): bool
+    {
+        return (($node instanceof Link || $node instanceof Image) && $node->key !== null) || $node instanceof Directive;
+    }
+
+    /**
+     * The nodes below `$node`. The walker, which reads every slot of any kind, costs several times as much, so it reads
+     * only the kinds that the renderer has no direct list for.
+     *
+     * @return array<object>
+     */
+    private function below(Node $node, NodeWalker $walker): array
+    {
+        if ($node instanceof BlockExtension || $node instanceof InlineExtension) {
+            return $walker->children($node);
+        }
+        try {
+            return $this->childrenOf($node)[1];
+        } catch (UnsupportedNode) {
+            return $walker->children($node);
+        }
     }
 }

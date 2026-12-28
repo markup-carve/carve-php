@@ -1,0 +1,318 @@
+{
+ "$schema": "../schema.json",
+ "kind": "clause-cases",
+ "cases": [
+  {
+   "id": "CC-649",
+   "clauses": [
+    "C2-H-116",
+    "C2-H-115",
+    "C2-W-138"
+   ],
+   "why": "C2-H-116: An authored attribute with a reserved name is dropped on every element, with `roundtrip` on or off, and reported as the render loss `carrier-attribute-dropped`. C2-H-115: The set is a list, not a prefix: another `data-carve-` name is an ordinary authored attribute. C2-W-138: Where that construct is a part of a node, such as an attribute, an option, a destination, a delimiter or a quote, the range is that part and not the node. ... An entry of a run on source carries that range, in the render-loss channel too",
+   "summary": "an authored reserved carrier name on a span is dropped and reported",
+   "kind": "render",
+   "input": "[a]{data-carve-ref=x}",
+   "options": {},
+   "expected": {
+    "diagnostics": [
+     {
+      "code": "carrier-attribute-dropped",
+      "line": 1,
+      "column": 5,
+      "channel": "render-loss",
+      "severity": "warning",
+      "endLine": 1,
+      "endColumn": 21
+     }
+    ]
+   },
+   "from": []
+  },
+  {
+   "id": "CC-650",
+   "clauses": [
+    "C2-H-116",
+    "C2-H-115"
+   ],
+   "why": "C2-H-116: An authored attribute with a reserved name is dropped on every element, with `roundtrip` on or off, and reported as the render loss `carrier-attribute-dropped`. C2-H-115: The set is a list, not a prefix: another `data-carve-` name is an ordinary authored attribute.",
+   "summary": "a data-carve- name outside the reserved list is an ordinary attribute and not reported",
+   "kind": "render",
+   "input": "[a]{data-carve-x=x}",
+   "options": {},
+   "expected": {
+    "notReported": [
+     "carrier-attribute-dropped"
+    ]
+   },
+   "from": []
+  },
+  {
+   "id": "CC-1161",
+   "clauses": [
+    "C2-H-116",
+    "C2-H-132",
+    "C2-W-106"
+   ],
+   "why": "Catalog carrier-attribute-dropped: an authored attribute with a reserved carrier name (C2-H-116) C2-W-106: A row may express that same message as one variant whose `when` is `every finding of this code`; it applies to every finding.",
+   "summary": "carrier attribute uses catalog message",
+   "kind": "render",
+   "input": "[t]{data-carve-raw=html}\n",
+   "options": {},
+   "expected": {
+    "diagnostics": [
+     {
+      "code": "carrier-attribute-dropped",
+      "line": 1,
+      "column": 5,
+      "endLine": 1,
+      "endColumn": 24,
+      "messageWhen": "every finding of this code"
+     }
+    ]
+   },
+   "from": []
+  },
+  {
+   "id": "CC-1524",
+   "clauses": [
+    "C2-H-116",
+    "C2-H-115"
+   ],
+   "why": "C2-H-116: An authored attribute with a reserved name is dropped on every element, with `roundtrip` on or off, and reported as the render loss `carrier-attribute-dropped`.",
+   "summary": "an authored data-carve-source-level is dropped and reported",
+   "kind": "render",
+   "input": "{data-carve-source-level=3}\n= A\n",
+   "options": {},
+   "expected": {
+    "html": "<section id=\"A\">\n  <h1>A</h1>\n</section>",
+    "diagnostics": [
+     "carrier-attribute-dropped"
+    ],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+  "id": "CC-2454",
+  "clauses": [
+   "C2-H-116",
+   "C2-H-115"
+  ],
+  "why": "C2-H-116: An authored attribute with a reserved name is dropped on every element, with `roundtrip` on or off, and reported as the render loss `carrier-attribute-dropped`. C2-H-115: The set is a list, not a prefix: another `data-carve-` name is an ordinary authored attribute.",
+  "summary": "an authored data-carve-loose on a list is dropped and reported",
+  "kind": "render",
+  "input": "{data-carve-loose}\n- a\n- b\n",
+  "options": {},
+  "expected": {
+   "html": "<ul>\n  <li>a</li>\n  <li>b</li>\n</ul>",
+   "diagnostics": [
+    {
+     "code": "carrier-attribute-dropped",
+     "channel": "render-loss",
+     "severity": "warning",
+     "line": 1,
+     "column": 2
+    }
+   ]
+  },
+  "from": []
+ },
+  {
+  "id": "CC-8859",
+  "clauses": [
+   "C2-H-116",
+   "C2-X-064",
+   "C2-X-074"
+  ],
+  "why": "C2-H-116: An authored attribute with a reserved name is dropped on every element, with `roundtrip` on or off, and reported as the render loss `carrier-attribute-dropped`.",
+  "summary": "the color and spoiler renderers drop a reserved name and report it (carve-js#6820)",
+  "kind": "render",
+  "input": ":color[red]{data-marker=x} :spoiler[a]{data-marker=x}\n",
+  "options": {
+   "extensions": [
+    "carve.colorSwatch",
+    "carve.spoiler"
+   ],
+   "renderers": {
+    "carve.colorSwatch": "standard",
+    "carve.spoiler": "standard"
+   }
+  },
+  "expected": {
+   "html": "<p><span class=\"swatch\"><span class=\"swatch-chip\" style=\"background-color:red\"></span> red</span> <span class=\"spoiler\">a</span></p>",
+   "diagnostics": [
+    {
+     "code": "carrier-attribute-dropped",
+     "channel": "render-loss",
+     "severity": "warning",
+     "line": 1,
+     "column": 13,
+     "endLine": 1,
+     "endColumn": 26
+    },
+    {
+     "code": "carrier-attribute-dropped",
+     "channel": "render-loss",
+     "severity": "warning",
+     "line": 1,
+     "column": 40,
+     "endLine": 1,
+     "endColumn": 53
+    }
+   ],
+   "diagnosticsComplete": true
+  },
+  "from": []
+ },
+  {
+   "id": "CC-9054",
+   "clauses": [
+    "C2-H-116",
+    "C2-W-138"
+   ],
+   "why": "C2-H-116: An authored attribute with a reserved name is dropped on every element, with `roundtrip` on or off, and reported as the render loss `carrier-attribute-dropped`. C2-W-138: an attribute range is its whole key and value as written",
+   "summary": "a heading, a list item and a cell each report their own attribute (carve-php#7800)",
+   "kind": "render",
+   "input": "{data-marker=x}\n= H\n\n-{data-marker=x} a\n-{data-marker=x} b\n\n| a |{data-marker=x} b |\n",
+   "options": {},
+   "expected": {
+    "html": "<section id=\"H\">\n  <h1>H</h1>\n  <ul>\n    <li>a</li>\n    <li>b</li>\n  </ul>\n  <table>\n    <tbody>\n      <tr><td>a</td><td>b</td></tr>\n    </tbody>\n  </table>\n</section>",
+    "diagnostics": [
+     {
+      "code": "carrier-attribute-dropped",
+      "channel": "render-loss",
+      "severity": "warning",
+      "line": 1,
+      "column": 2,
+      "endLine": 1,
+      "endColumn": 15
+     },
+     {
+      "code": "carrier-attribute-dropped",
+      "channel": "render-loss",
+      "severity": "warning",
+      "line": 4,
+      "column": 3,
+      "endLine": 4,
+      "endColumn": 16
+     },
+     {
+      "code": "carrier-attribute-dropped",
+      "channel": "render-loss",
+      "severity": "warning",
+      "line": 5,
+      "column": 3,
+      "endLine": 5,
+      "endColumn": 16
+     },
+     {
+      "code": "carrier-attribute-dropped",
+      "channel": "render-loss",
+      "severity": "warning",
+      "line": 7,
+      "column": 7,
+      "endLine": 7,
+      "endColumn": 20
+     }
+    ],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-9055",
+   "clauses": [
+    "C2-H-116",
+    "C2-H-010",
+    "C2-W-138"
+   ],
+   "why": "C2-H-116: An authored attribute with a reserved name is dropped on every element, with `roundtrip` on or off, and reported as the render loss `carrier-attribute-dropped`. C2-W-138: an attribute range is its whole key and value as written",
+   "summary": "the attribute of a link definition is reported in the definition (carve-php#7800)",
+   "kind": "render",
+   "input": "[a][r]\n\n[r]: /u {data-marker=x}\n",
+   "options": {},
+   "expected": {
+    "html": "<p><a href=\"/u\">a</a></p>",
+    "diagnostics": [
+     {
+      "code": "carrier-attribute-dropped",
+      "channel": "render-loss",
+      "severity": "warning",
+      "line": 3,
+      "column": 10,
+      "endLine": 3,
+      "endColumn": 23
+     }
+    ],
+    "diagnosticsComplete": true
+   },
+   "from": []
+  },
+  {
+   "id": "CC-9056",
+   "clauses": [
+    "C2-H-116",
+    "C2-H-205"
+   ],
+   "why": "C2-H-116: An authored attribute with a reserved name is dropped on every element, with `roundtrip` on or off, and reported as the render loss `carrier-attribute-dropped`. C2-H-205: In a render that is the order in which it reaches their constructs",
+   "summary": "the attribute of a span is reported before those of its content (carve-php#7800)",
+   "kind": "render",
+   "input": "[[a]{data-marker=x}]{data-marker=x}\n",
+   "options": {},
+   "expected": {
+    "html": "<p><span><span>a</span></span></p>",
+    "diagnostics": [
+     {
+      "code": "carrier-attribute-dropped",
+      "channel": "render-loss",
+      "severity": "warning",
+      "line": 1,
+      "column": 22,
+      "endLine": 1,
+      "endColumn": 35
+     },
+     {
+      "code": "carrier-attribute-dropped",
+      "channel": "render-loss",
+      "severity": "warning",
+      "line": 1,
+      "column": 6,
+      "endLine": 1,
+      "endColumn": 19
+     }
+    ],
+    "diagnosticsComplete": true,
+    "diagnosticsOrdered": true
+   },
+   "from": []
+  },
+  {
+  "id": "CC-9132",
+  "clauses": [
+   "C2-H-116"
+  ],
+  "why": "C2-H-116: An authored attribute with a reserved name is dropped on every element, with `roundtrip` on or off, and reported as the render loss `carrier-attribute-dropped`.",
+  "summary": "a reserved name above a footnote definition is reported at the definition",
+  "kind": "render",
+  "input": "{data-marker=x}\n[^a]: note\n\n[^a]\n",
+  "options": {},
+  "expected": {
+   "diagnostics": [
+    {
+     "code": "carrier-attribute-dropped",
+     "path": "/children/0",
+     "channel": "render-loss",
+     "severity": "warning",
+     "range": {
+      "startOffset": 1,
+      "endOffset": 14
+     }
+    }
+   ],
+   "diagnosticsComplete": true
+  },
+  "from": []
+ }
+ ]
+}

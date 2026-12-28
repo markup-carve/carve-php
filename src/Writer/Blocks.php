@@ -20,6 +20,7 @@ final class Blocks
     use BlocksRules4;
     use BlocksRules5;
     use BlocksRules6;
+    use LeavesOutEmptyMarkers;
 
     /**
      * @var int
@@ -51,12 +52,12 @@ final class Blocks
     private Inline $inline;
 
     /**
-     * @var array<int, bool> Quote forms already emitted in this block sequence.
+     * @var array<int, bool> Quote forms already emitted in this block sequence; the written tree holds the quotes.
      */
     private array $fencedQuotes = [];
 
     /**
-     * @var array<int, bool> First-line decisions by paragraph within this write.
+     * @var array<int, bool> First-line decisions by paragraph within this write; the written tree holds the paragraphs.
      */
     private array $typedLeads = [];
 

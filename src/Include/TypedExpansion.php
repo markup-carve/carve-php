@@ -20,6 +20,19 @@ final class TypedExpansion
     public array $children = [];
 
     /**
+     * C2-N-020: the definitions of the file outside a selection by lines or by region. They follow the children once
+     * their own includes are expanded.
+     *
+     * @var list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node>
+     */
+    public array $outside = [];
+
+    /**
+     * Where the parse of the whole file reports, for the includes in `$outside`.
+     */
+    public ?TypedFindingOrigin $outsideOrigin = null;
+
+    /**
      * A code or delimited table include: its child takes a copy of the directive's caption (C2-N-072).
      */
     public bool $copiesCaption = false;

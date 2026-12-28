@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -38,7 +39,7 @@ final class ContentLineContext8698Test extends TestCase
     {
         $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
 
-        self::assertSame($source, $result->source);
+        WrittenAs::assert($source, $result->source);
         $codes = array_map(static fn ($diagnostic): string => $diagnostic->code->value, $result->diagnostics);
         self::assertSame([], array_values(array_filter($codes, static fn (string $code): bool => str_ends_with($code, '-unspellable'))));
     }

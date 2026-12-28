@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Writer\CompareSession;
 use MarkupCarve\Carve\Writer\DivNames;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\TextWriteContext;
+use WeakMap;
 
 /**
  * What the comparison and the rounds read and change of the writer (the fields of carve-js `Writer` in write-state.ts
@@ -68,6 +69,12 @@ final class WriterState
 
     private ?DivNames $divNames = null;
 
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Writer\Check\Node, array<int, list<string>>> The prints of the core block of each
+     *   extension by its spelling (`BlockSources`).
+     */
+    public WeakMap $extensionCores;
+
     public function divNames(): DivNames
     {
         $extensions = $this->options['extensions'] ?? null;
@@ -88,6 +95,16 @@ final class WriterState
     public ?string $verifiedStageBSource = null;
 
     public bool $lintChecked = false;
+
+    /**
+     * Whether the lines are those of the plain fallback (C2-W-088).
+     */
+    public bool $plainKept = false;
+
+    /**
+     * Whether the escapes of `AttributeQuotes` were tried for the group.
+     */
+    public bool $quotesTried = false;
 
     /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Node> The text nodes of `escapes`, by id.
@@ -276,11 +293,14 @@ final class WriterState
     public bool $stageB = true;
 
     /**
-     * The kind rescue a group defers until its authored-block fallback has failed, with the group's first block.
-     *
-     * @var array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\KindRescue}|null
+     * The plain fallback a group defers until its authored-block fallback has failed.
      */
-    public ?array $deferredRescue = null;
+    public ?PlainFallback $plainFallback = null;
+
+    /**
+     * The plain fallback that failed, with the escapes of the texts that do not read back alone (`PassesNearest`).
+     */
+    public ?GroupSnapshot $nearest = null;
 
     /**
      * @var array<string, true> The keys of the link definitions of the document (carve-js `linkKeys`).
@@ -300,6 +320,7 @@ final class WriterState
     public function __construct(public Spell $spell, ?TextWriteContext $text = null, ?CompareSession $compare = null)
     {
         $this->shared = new Shared();
+        $this->extensionCores = new WeakMap();
         $this->text = $text ?? new TextWriteContext();
         $this->compare = $compare ?? new CompareSession($this->text);
     }
@@ -454,14 +475,6 @@ final class WriterState
         }
 
         return false;
-    }
-
-    /**
-     * Whether the deferred kind rescue places a backslash that no parse reported (C2-W-090).
-     */
-    public function rescuesSigns(): bool
-    {
-        return ($this->deferredRescue[1]->heads ?? []) !== [];
     }
 
     /**

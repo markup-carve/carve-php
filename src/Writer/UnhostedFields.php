@@ -107,6 +107,37 @@ final class UnhostedFields
             static fn (string $path): bool => !ctype_digit(substr((string)strrchr($path, '/'), 1)),
             ARRAY_FILTER_USE_KEY,
         );
+
+        return new WriteResult(
+            $written->source,
+            EntryOrder::sort($tree, [...$this->losses($structures, $lostFields), ...$written->diagnostics]),
+        );
+    }
+
+    /**
+     * The losses of the fields in `$node`, where the write gave the extensions at the paths `$structures` as their fallback.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|true> $structures
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    public function lossesBelow(Node $node, string $path, array $structures): array
+    {
+        $this->strip($node, $path, [], null);
+
+        return $this->losses($structures, []);
+    }
+
+    /**
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|true> $structures The paths of the lost nodes.
+     * @param array<string, true> $lostFields The paths of the lost fields.
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function losses(array $structures, array $lostFields): array
+    {
         $losses = [];
         foreach ($this->stripped as [$path, $type, $fields, $needed]) {
             if (array_diff_key($needed, $structures) !== [] || $this->isBelow($path, $lostFields)) {
@@ -127,7 +158,7 @@ final class UnhostedFields
             }
         }
 
-        return new WriteResult($written->source, EntryOrder::sort($tree, [...$losses, ...$written->diagnostics]));
+        return $losses;
     }
 
     /**
@@ -146,6 +177,7 @@ final class UnhostedFields
             return $changes === [] ? null : $this->read->with($node, $changes);
         }
         $changes = [];
+        $around = $needed;
         if ($this->isExtension($node)) {
             $this->markClaimedCaption($node, $path, $needed, $keeper);
             $needed[$path] = true;
@@ -155,7 +187,7 @@ final class UnhostedFields
                 $keeper ??= $path;
             }
         }
-        $changes += $this->stripped($node, $this->fieldsOf($node), $path, $needed, $keeper);
+        $changes += $this->stripped($node, $this->fieldsOf($node), $path, $around, $keeper);
         foreach ($this->writtenSlots($node) as $field => $value) {
             $at = $path . '/' . $field;
             [$slotNeeded, $slotKeeper] = $this->captions[$at] ?? [$needed, $keeper];
@@ -267,8 +299,8 @@ final class UnhostedFields
             return [];
         }
         $lost = $this->holdsContentData($node) ? $held : array_values(array_diff($held, ['data']));
-        // The source of an extension stands for all its fields, and the loss of one without a source covers them.
-        if ($lost !== [] && !$this->isQualified($node)) {
+        // The loss of an extension without a source covers its fields.
+        if ($lost !== [] && (!$this->isQualified($node) || $this->read->has($node, 'source'))) {
             $this->stripped[] = [$path, $node->type()->value, $lost, $needed];
         }
 

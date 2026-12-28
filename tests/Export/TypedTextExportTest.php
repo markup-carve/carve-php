@@ -48,6 +48,11 @@ final class TypedTextExportTest extends TestCase
             } catch (Throwable) {
                 continue;
             }
+            if ($id === self::TOO_DEEP) {
+                self::assertRefusedAsTooDeep(static fn (): mixed => (new TypedExports())->text($doc, null, ExportTarget::Plain));
+
+                continue;
+            }
             foreach ([ExportTarget::Plain, ExportTarget::Ansi] as $target) {
                 $typed = (new TypedExports())->text($doc, null, $target);
                 self::assertNotNull($typed, $target->value . ' ' . $id);

@@ -21,8 +21,8 @@ final class DjotImportPortsBatch3Test extends TestCase
             'unindented continuation' => ["{#one\nkey=1}\nalpha\n", "{\\#one\nkey=1}\nalpha\n", "<p>{#one\nkey=1}\nalpha</p>"],
             'quoted' => [
                 "> {#one\n> key=1}\n> alpha\n",
-                "> {\\#one\n> key=1}\n> alpha\n",
-                "<blockquote><p>{#one\nkey=1}\nalpha</p></blockquote>",
+                "> {\\#one\n> > key=1}\n> alpha\n",
+                "<blockquote><p>{#one\n&gt; key=1}\nalpha</p></blockquote>",
             ],
             'indented continuation is a run' => ["{#one\n key=1}\nalpha\n", "{#one key=1}\nalpha\n", '<p id="one" key="1">alpha</p>'],
         ];

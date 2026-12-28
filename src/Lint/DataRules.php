@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Generated\LintRules;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Utf8;
@@ -853,11 +854,9 @@ final class DataRules
     {
         if (isset($needInline['*'])) {
             $wildcardNeeded = false;
+            $wildcard = DataRuleSet::shared()->wildcardInlineLookups();
             foreach (array_merge($byKind['line'], $byKind['block'], $byKind['inline']) as $rule) {
-                $blocks = [];
-                $inline = [];
-                DataRulePlan::lookupTypes($rule, $blocks, $inline);
-                if (!isset($inline['*'])) {
+                if (!isset($wildcard[$rule['id']])) {
                     continue;
                 }
                 $leafs = $rule['over'] === 'line' ? DataRulePlan::requiredValues($rule['when'], 'leaf') : null;
@@ -2385,7 +2384,7 @@ final class DataRules
             $expr['types'] ?? null,
             $expr['key'] ?? null,
             $vars,
-        ], JSON_THROW_ON_ERROR);
+        ], JSON_THROW_ON_ERROR, DeepJson::DEPTH);
     }
 
     private function lookupField(string $field, stdClass $found): mixed

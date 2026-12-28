@@ -100,7 +100,9 @@ trait TableWriterRules1
         $groups = $this->shape->groups($node);
         $counts = $this->shape->rowCounts($groups);
         $rest = [];
-        if (in_array(NodeType::TableFoot, array_column($groups, 0), true)) {
+        $hasFoot = in_array(NodeType::TableFoot, array_column($groups, 0), true);
+        // An empty foot has no spelling (C2-W-117), but its count keeps a `footer-rows` of `attrs` from taking body rows.
+        if ($counts[NodeType::TableFoot->value] > 0 || ($hasFoot && $this->shape->keptKey($node, 'footer-rows') !== null)) {
             $rest[] = ['footer-rows', (string)$counts[NodeType::TableFoot->value]];
         }
         // C2-W-136: beside a body key that `attrs` keeps, the writer makes none of the three.

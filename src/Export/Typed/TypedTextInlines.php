@@ -95,6 +95,11 @@ final class TypedTextInlines implements TypedXrefText
     private ?TypedXrefs $xrefs = null;
 
     /**
+     * C2-N-098: the labels of the notes, where the document holds an included file.
+     */
+    public ?TypedNoteLabels $notes = null;
+
+    /**
      * The document cross-references read their targets from, where snippet copies or extensions change it.
      */
     public ?TypedMarkdownTargets $targets = null;
@@ -150,7 +155,15 @@ final class TypedTextInlines implements TypedXrefText
     }
 
     /**
-     * Text of a degraded construct as the profile's HTML holds it: Profile::plainInline() escapes it, which drops what
+     * Blocks on one line: their breaks fold into spaces.
+     */
+    public function oneLine(string $text): string
+    {
+        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', AnsiText::trim(str_replace(AnsiText::BLANK_HOLD, '', $text)));
+    }
+
+    /**
+     * Text of a degraded construct as the profile's HTML holds it: Profile::textOf() escaped, which drops what
      * HTML cannot hold, and Text::decodeHtml() reads it back.
      */
     public function htmlText(string $text): string
@@ -400,9 +413,11 @@ final class TypedTextInlines implements TypedXrefText
 
             return $out;
         }
-        $key = $this->clean($node->key);
+        $found = $node->number !== null || isset($this->footnotes[$node->key]);
+        $label = $this->notes === null ? ($found ? $node->key : null) : $this->notes->of($node);
         // An unresolved reference stays as typed and unstyled: the construct did not form.
-        if ($node->number === null && !isset($this->footnotes[$node->key])) {
+        if ($label === null) {
+            $key = $this->clean($node->key);
             $attrs = $node->attrs;
             if (
                 $attrs !== null && $attrs->id === null && count($attrs->classes ?? []) === 1 && $attrs->keyValues === null
@@ -414,7 +429,7 @@ final class TypedTextInlines implements TypedXrefText
             return '[^' . $key . ']' . $this->clean(AttributeText::of($this->nodes->attrs($attrs), $node->lang));
         }
 
-        return $this->style('[' . $key . ']', AnsiText::FG_CYAN . AnsiText::BOLD);
+        return $this->style('[' . $this->clean($label) . ']', AnsiText::FG_CYAN . AnsiText::BOLD);
     }
 
     private function math(Math $node): string

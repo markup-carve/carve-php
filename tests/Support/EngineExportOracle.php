@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Support;
 
+use Closure;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\ExportResult;
 use RuntimeException;
 
@@ -14,6 +16,28 @@ use RuntimeException;
 trait EngineExportOracle
 {
     use EngineOracleOutputs;
+
+    /**
+     * The clause case whose expanded snippets nest 2400 inlines, past the depth an export writes (`ExportText::MAX_DEPTH`).
+     *
+     * @var string
+     */
+    private const TOO_DEEP = 'CC-8321';
+
+    /**
+     * @param \Closure(): mixed $export
+     */
+    private static function assertRefusedAsTooDeep(Closure $export): void
+    {
+        try {
+            $export();
+        } catch (CarveOptionError $error) {
+            self::assertStringContainsString('nested deeper than 1000 levels', $error->getMessage());
+
+            return;
+        }
+        self::fail(self::TOO_DEEP . ' is exported now: compare it like the other cases');
+    }
 
     /**
      * @throws \RuntimeException

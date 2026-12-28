@@ -54,6 +54,7 @@ final class WriteSession
     use WriteTextFieldShape;
     use WriteWrappedLinkTicks;
     use WriteStructuralRecovery;
+    use WriteRespelledSlots;
 
     public readonly TextWriteContext $text;
 
@@ -63,12 +64,15 @@ final class WriteSession
 
     public readonly NodeRead $nodeRead;
 
+    private readonly FieldLossesOnly $fieldsOnly;
+
     public function __construct(?TextWriteContext $text = null, ?CompareSession $compare = null)
     {
         $this->text = $text ?? new TextWriteContext();
         $this->plan = new PlanSession($this->text);
         $this->compare = $compare ?? new CompareSession($this->text);
         $this->nodeRead = new NodeRead();
+        $this->fieldsOnly = new FieldLossesOnly($this->compare);
     }
 
     /**
@@ -186,10 +190,25 @@ final class WriteSession
     private ?string $authoredGroupForm = null;
 
     /**
+     * Whether each authored form of the last passes took only the slots that did not read back, not a whole group.
+     */
+    private bool $slotsRecovered = true;
+
+    /**
+     * Whether a group of the last passes took the plain fallback.
+     */
+    private bool $plainKept = false;
+
+    /**
      * Whether the write already reports a loss before its local write, so its read-back is skipped as carve-js skips
      * the check of a group with a loss.
      */
     private bool $lossReported = false;
+
+    /**
+     * Whether a tree of this write holds a block extension with a source.
+     */
+    private bool $hasBlockSources = false;
 
     /**
      * C2-W-134: `image-alt-unknown` is not among them.

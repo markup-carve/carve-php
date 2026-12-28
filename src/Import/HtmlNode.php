@@ -107,6 +107,15 @@ final class HtmlNode
         return $this->isElement('input') && strtolower($this->attr('type') ?? '') === 'checkbox';
     }
 
+    /**
+     * C2-M-032: a checkbox that its list item takes, as the task box or as a further one that is dropped.
+     */
+    public function isTaskBox(): bool
+    {
+        return $this->isCheckbox() && $this->parent?->isElement('li') === true
+            && in_array($this->parent->parent?->name, ['ul', 'ol', 'menu'], true);
+    }
+
     public function isText(): bool
     {
         return $this->kind === self::TEXT;

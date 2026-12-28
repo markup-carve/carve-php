@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
@@ -16,6 +17,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
+use MarkupCarve\Carve\Writer\Check\ReadForms;
 
 /**
  * @internal
@@ -87,23 +89,79 @@ trait BlocksRules5
         }
         $first = null;
         foreach ($entries as $entry) {
-            if (!$entry instanceof Comment) {
+            if (!$entry instanceof Comment && !$this->isLeftOut($entry)) {
                 $first = $entry;
 
                 break;
             }
         }
-        if ((!$first instanceof Node) || !$first instanceof DefinitionTerm) {
-            // C2-W-117: a list that opens with a description reads back as a paragraph.
-            $this->w->lose($path, 'definition_list', null);
+        if ($first instanceof DefinitionTerm) {
+            $this->loseMergedAttrs($node, $first, $path);
         }
         $this->attributeLine($node, $path, $this->attributePrefix($path, $prefix));
+        $this->w->openingTerm = $this->openingTerm($entries, $path);
         $this->untrackedDepth++;
         try {
             // C2-B-067: entries opened behind a marker-line lead stand at that lead's column.
             $this->siblings($entries, $path . '/children', $prefix . str_repeat(' ', $this->leadColumns($prefix)), self::ENTRIES);
         } finally {
             $this->untrackedDepth--;
+        }
+        foreach ((new ReadForms())->losses($node, $path) as [$lost, $type]) {
+            $this->w->lose($lost, $type, null);
+        }
+    }
+
+    /**
+     * C2-W-117: the path of the term that the list is written with first. Below another entry the attribute line of a
+     * term reads back as text or ends the list.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $entries
+     * @param string $path
+     */
+    private function openingTerm(array $entries, string $path): ?string
+    {
+        foreach ($entries as $at => $entry) {
+            if ($entry instanceof DefinitionDescription) {
+                return null;
+            }
+            if ($entry instanceof DefinitionTerm && !$this->isLeftOut($entry)) {
+                return $path . '/children/' . $at;
+            }
+        }
+
+        return null;
+    }
+
+    private function isLeftOut(Node $entry): bool
+    {
+        $children = $entry instanceof DefinitionTerm ? $this->w->read->leafChildren($entry) : [];
+
+        return $entry instanceof DefinitionTerm && ($this->onlyBlankText($children) || $this->holdNoContent($entry, $children));
+    }
+
+    /**
+     * C2-W-117: the attribute line of a first term is read as one of its list. There an id, a key or a language replaces
+     * that of the list and a class is added to its classes.
+     */
+    private function loseMergedAttrs(Node $list, DefinitionTerm $term, string $path): void
+    {
+        $read = $this->w->read;
+        $id = $read->attrId($term);
+        $inList = [];
+        foreach ($read->attrKeyValues($list) as [$key, $value]) {
+            $inList[strtolower($key)] = $value;
+        }
+        $changes = $read->attrClasses($term) !== [] || ($id !== null && $id !== $read->attrId($list));
+        foreach ($read->attrKeyValues($term) as [$key, $value]) {
+            $changes = $changes || ($inList[strtolower($key)] ?? null) !== $value;
+        }
+        if ($changes && $read->has($list, 'attrs')) {
+            $this->w->lose($path, 'definition_list', 'attrs');
+        }
+        $lang = $read->lang($list);
+        if ($lang !== null && $lang !== ($read->lang($term) ?? $lang)) {
+            $this->w->lose($path, 'definition_list', 'lang');
         }
     }
 
@@ -501,8 +559,10 @@ trait BlocksRules5
                 // C2-W-151: text of only spaces and tabs at the end of the line is dropped, so a hard break before it ends the line.
                 $blanks = [];
                 while ($inlines !== [] && $this->blankText(end($inlines))) {
-                    array_pop($inlines);
-                    $blanks[] = $path . '/children/' . $at . '/children/' . count($inlines);
+                    $blank = $read->value(array_pop($inlines));
+                    if ($blank !== '') {
+                        $blanks[] = $path . '/children/' . $at . '/children/' . count($inlines);
+                    }
                 }
                 $c = $this->context($inlines, true);
                 $c->inLineBlock = true;
@@ -520,6 +580,7 @@ trait BlocksRules5
                     }
                 }
                 $text = $this->endContent($text, $inlines, $c);
+                $this->loseEnd($inlines, $path . '/children/' . $at);
                 if ($this->w->takeSmartRun()) {
                     SmartReadBack::leafReadBack($this->w, $inlines, $text, $path . '/children/' . $at, 'line');
                 }
@@ -543,7 +604,7 @@ trait BlocksRules5
 
     /**
      * Takes the run of line comments that ends a line of a line block off its inlines, by path in source order: each is
-     * a lazy line below the line (carve#6472). CC-327, C2-B-135: any other line comment of the line reads back as text.
+     * a lazy line below the line (carve#6472). `LineBlockComments` left out any other line comment of the line.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $inlines
      * @param string $path
@@ -562,11 +623,6 @@ trait BlocksRules5
             }
             $lazy[$path . (count($inlines) - 1)] = $last;
             array_pop($inlines);
-        }
-        foreach ($inlines as $at => $inline) {
-            if ($isLine($inline)) {
-                $this->w->lose($path . $at, 'comment', null);
-            }
         }
 
         return array_reverse($lazy, true);

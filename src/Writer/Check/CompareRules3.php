@@ -351,10 +351,11 @@ trait CompareRules3
      * The parse ended inside the text node `es[at.i]` of `owner`.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param \MarkupCarve\Carve\Writer\Check\Node $owner
      * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
      */
-    private function parseEndsInText(array $es, Cursor $at, Node $owner): bool
+    private function parseEndsInText(array $es, array $as, Cursor $at, Node $owner): bool
     {
         // C2-W-125: the node before read on into this text; once its repair closes it in place, the text reads as written.
         if ($this->c->cut) {
@@ -383,10 +384,33 @@ trait CompareRules3
         } elseif (isset(self::CLOSING_MARKS[$owner->type])) {
             $this->closedEarly($es, $at->i, $at->vi, $owner);
         } else {
-            $this->c->losses[] = [$owner, null];
+            $this->c->losses[] = $as === [] ? $this->emptyTitleLoss($es, $at) ?? [$owner, null] : [$owner, null];
         }
 
         return false;
+    }
+
+    /**
+     * C2-W-124: the loss of a blank text that ends a title which reads back empty, null for any other text.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
+     *
+     * @return array{\MarkupCarve\Carve\Writer\Check\Node, string|null}|null
+     */
+    private function emptyTitleLoss(array $es, Cursor $at): ?array
+    {
+        $text = $es[$at->i] ?? null;
+        if (!$this->c->inTitle || $text?->kind !== NodeType::Text || trim($text->value ?? '', " \t") !== '') {
+            return null;
+        }
+        foreach (array_slice($es, $at->i + 1) as $node) {
+            if ($node->kind !== NodeType::Text || trim($node->value ?? '', " \t") !== '') {
+                return null;
+            }
+        }
+
+        return [$text, $text->value === '' ? null : 'value'];
     }
 
     /**
@@ -543,7 +567,7 @@ trait CompareRules3
             return false;
         }
 
-        return $this->escapeStream(new BraceStream($owner, [$text], [self::CLOSING_MARKS[$owner->type] ?? '']));
+        return $this->escapeStream(new BraceStream([$text], [self::CLOSING_MARKS[$owner->type] ?? '']));
     }
 
     /**
@@ -571,10 +595,12 @@ trait CompareRules3
     {
         $a = $as[$at->j] ?? null;
         if ($a === null) {
-            return $this->parseEndsInText($es, $at, $owner);
+            return $this->parseEndsInText($es, $as, $at, $owner);
         }
         if ($a->kind !== NodeType::Text) {
-            return $this->skipConstruct($e, $es, $a, $at, $owner);
+            // Blanks form no break, so they were lost in front of it (C2-W-117).
+            return !($a->isBreak() && $at->vi === 0 && trim($e->value ?? '', " \t") === '')
+                && $this->skipConstruct($e, $es, $a, $at, $owner);
         }
         if (!$this->matchCharacters($e, $a, $at, $es, $owner)) {
             return false;

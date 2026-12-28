@@ -121,6 +121,7 @@ trait WriteBareEscapeChecks
         }
 
         return !$this->comparable($tree) || $this->readsBack($result->source, $treePrint, $options)
+            || ($this->hasBlockSources && $this->readsBackAsTree($tree, $result->source, $options))
             || !$this->readerAccepts($tree, $options)
             ? $result
             : null;

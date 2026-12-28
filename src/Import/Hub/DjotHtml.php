@@ -17,7 +17,7 @@ final class DjotHtml
     public static function html(string $input, Sink $sink): string
     {
         $sink->djotAltCarrier = self::carrier($input, 'data-carve-djot-alt');
-        $sink->djotNoteRoleCarrier = self::carrier($input, 'data-carve-djot-note-role');
+        $sink->djotNoteCarrier = self::carrier($input, 'data-carve-djot-note');
         $envelope = DjotFrontmatter::split($input);
         if ($envelope !== null) {
             $sink->frontmatterFormat = 'yaml';
@@ -32,7 +32,7 @@ final class DjotHtml
         $sourceInput = $input;
         [$input, $abbreviationMarker] = self::protectAbbreviationText($input);
         $sink->djotSpaceMarker = DjotCommentSpaces::marker($input);
-        $parser = (new DjotBlockParser())->markCommentSpaces($sink->djotSpaceMarker);
+        $parser = (new DjotBlockParser())->markCommentSpaces($sink->djotSpaceMarker)->markReplacementCharacters($sentinel);
         $sink->djotNestedLinks = new DjotNestedLinks(
             $input,
             static fn (Link $node): bool => $parser->unresolvedReference($node) !== null,
@@ -49,7 +49,7 @@ final class DjotHtml
         $document = $converter->parse(str_contains($input, '{%') ? RejectedDjotComments::protect($input) : $input);
         $sink->djotAuthoredReferenceKeys = $parser->authoredReferenceKeys;
         if (DjotWhitespaceLoss::mayLose($input)) {
-            array_push($sink->losses, ...DjotWhitespaceLoss::losses($document));
+            array_push($sink->losses, ...DjotWhitespaceLoss::losses($document, $parser));
         }
         $renderer->shadowWith(new DjotShadowedReferences($parser->headingLabels, $sentinel));
         $html = $converter->render($document);

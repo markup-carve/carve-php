@@ -22,7 +22,7 @@ final class DjotUnclosedDeletion6941Test extends TestCase
             'four hyphens' => ["{----\n", "{-—\n"],
             'five hyphens' => ["{-----\n", "{-––\n"],
             'closed deletion' => ["{-a-}\n", "{-a-}\n"],
-            'attribute after an empty deletion' => ["{--}{.x}\n", "{[-\\-}]{.x}\n"],
+            'attribute after an empty deletion' => ["{--}{.x}\n", "{-[-}]{.x}\n"],
         ];
     }
 

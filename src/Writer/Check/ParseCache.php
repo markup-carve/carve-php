@@ -15,6 +15,11 @@ use MarkupCarve\Carve\Ast\Node\Document;
 final class ParseCache
 {
     /**
+     * @var int A longer source is charged at each parse.
+     */
+    public const MAX_KEPT_SOURCE = 8192;
+
+    /**
      * @var int The passes of one repair write the sources of earlier passes again; the trees kept for them are bounded
      *     by count and by characters, past the last two.
      */

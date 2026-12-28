@@ -115,16 +115,9 @@ final class TypedMarkdownSnippets
     public bool $headingCopies = false;
 
     /**
-     * The uses the expansion wrote as their spelling (C2-N-093, C2-N-094), whose findings the export does not report.
+     * The uses the expansion wrote as their spelling (C2-N-093, C2-N-094).
      */
     public int $refused = 0;
-
-    /**
-     * Each use the expansion wrote as its spelling, in the order the engine's expansion meets it.
-     *
-     * @var array<\MarkupCarve\Carve\Export\Typed\TypedSnippetRefusal>
-     */
-    public array $refusals = [];
 
     private string $refusal = '';
 
@@ -271,7 +264,9 @@ final class TypedMarkdownSnippets
             $node instanceof Admonition, $node instanceof Directive, $node instanceof Footnote, $node instanceof Section,
             $node instanceof DefinitionList, $node instanceof DefinitionDescription, $node instanceof Table,
             $node instanceof TableHead, $node instanceof TableBody, $node instanceof TableFoot, $node instanceof TableRow,
-            $node instanceof TableCell, $node instanceof FigureGroup, $node instanceof BlockExtension => $node->children,
+            $node instanceof TableCell, $node instanceof FigureGroup => $node->children,
+            // The slots hold the blocks of the fallback again (C2-X-032).
+            $node instanceof BlockExtension => [...$node->children, ...$node->fallback],
             default => [],
         };
     }
@@ -563,7 +558,8 @@ final class TypedMarkdownSnippets
             $node = $children === $node->children ? $node : $node->withChildren($children);
 
             $node = $this->captions->fallback($node, $this->caption(...));
-            if ($node !== $authored) {
+            // A walk in strip mode only looks for targets; its includes are not those of the expanded tree.
+            if ($node !== $authored && !$this->strip) {
                 $this->copyFiles->rebuilt($authored, $node);
             }
 
@@ -641,7 +637,7 @@ final class TypedMarkdownSnippets
         }
         if ($copy === null) {
             $source = $this->captions->source($use);
-            $this->refusals[] = new TypedSnippetRefusal($this->refusal, $placed[0], $source, $this->authoredUse($use));
+            $this->refuse($placed[0], $source, $use);
         }
         $this->captions->remember($use, $placed, $copy === null, $this->origins, $this->copyFiles);
         if ($copy === null || $copy->attrs !== null || $copy->wrapped) {
@@ -666,12 +662,21 @@ final class TypedMarkdownSnippets
         }
         if ($copy === null) {
             $source = $this->captions->source($use);
-            $this->refusals[] = new TypedSnippetRefusal($this->refusal, $placed, $source, $this->authoredUse($use));
+            $this->refuse($placed, $source, $use);
         }
         $this->captions->remember($use, [$placed], $copy === null, $this->origins, $this->copyFiles);
         $this->standIns->set($placed, $this->standIns->of($use));
 
         return $placed;
+    }
+
+    /**
+     * Expander::refuse(): records `$use`, written as `$placed`.
+     */
+    private function refuse(Node $placed, SnippetUse $source, SnippetUse $use): void
+    {
+        $message = $this->budget->message($this->refusal, $use->name, $this->depth);
+        $this->standIns->refusals[] = new TypedSnippetRefusal($this->refusal, $placed, $source, $this->authoredUse($use), $message);
     }
 
     /**
@@ -696,7 +701,6 @@ final class TypedMarkdownSnippets
         $copy = $this->admittedCopy($definition, $wraps ? 1 : 0, $bytes);
         if ($copy === null) {
             $this->refused++;
-            $this->refusal = 'snippet-budget';
 
             return null;
         }
@@ -727,6 +731,8 @@ final class TypedMarkdownSnippets
         // A claim costs less in a slot than as the core content of a fallback.
         $key = ($this->copier->isInFallback() ? 'fallback ' : '') . $definition->name;
         if ($this->budget->refuses($key, $nodes, $bytes)) {
+            $this->refusal = $this->budget->refusal($key, $nodes);
+
             return null;
         }
         $this->copier->reset();
@@ -734,7 +740,12 @@ final class TypedMarkdownSnippets
         $copy = $this->copier->inlines($definition->children);
         $this->budget->costs[$key] = [$this->copier->count, $this->copier->bytes];
 
-        return $this->budget->admits($this->copier->count + $nodes, $this->copier->bytes + $bytes) ? $copy : null;
+        if ($this->budget->admits($this->copier->count + $nodes, $this->copier->bytes + $bytes)) {
+            return $copy;
+        }
+        $this->refusal = $this->budget->refusal($key, $nodes);
+
+        return null;
     }
 
     /**

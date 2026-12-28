@@ -139,7 +139,7 @@ final class TableRenderer
         }
         foreach ($grid->rows as $r => [$row]) {
             foreach ($row->children ?? [] as $cell) {
-                $span = TableGrid::count($cell, 'rowspan');
+                $span = TableGrid::written($cell, 'rowspan');
                 if ($span > 1 && !isset($cell->f['span']) && $groupOf[min($r + $span - 1, count($grid->rows) - 1)] !== $groupOf[$r]) {
                     return [['tbody', $grid->rows, $grid->rows[0][1]]];
                 }
@@ -177,6 +177,7 @@ final class TableRenderer
     private function cells(Node $row, Node $group, TableGrid $grid, array $columns, int $depth): string
     {
         $out = '';
+        $table = $this->r->log->currentNode;
         foreach ($row->children ?? [] as $cell) {
             if ($cell->type !== 'table_cell' || isset($cell->f['span'])) {
                 continue;
@@ -188,6 +189,7 @@ final class TableRenderer
             $column = $columns[$index] ?? null;
             $authored = $cell->attrs();
             if ($authored instanceof Attrs) {
+                $this->r->log->currentNode = $cell;
                 $authored = clone $authored;
                 $authored->pairs = array_values(array_filter(
                     $authored->pairs,
@@ -203,6 +205,9 @@ final class TableRenderer
                 style: self::cellStyle($cell, $column),
                 dir: AttrWriter::dirOf($cell),
             );
+            if ($authored instanceof Attrs) {
+                $this->r->log->currentNode = $table;
+            }
             $out .= '<' . $tag . $attrs . '>' . $this->content($cell, $depth) . '</' . $tag . '>';
         }
 
@@ -222,7 +227,7 @@ final class TableRenderer
     {
         $structural = [];
         foreach (['rowspan', 'colspan'] as $field) {
-            $n = TableGrid::count($cell, $field);
+            $n = TableGrid::written($cell, $field);
             if ($n > 1) {
                 $structural[] = [$field, (string)$n];
             }

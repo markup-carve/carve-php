@@ -154,8 +154,8 @@ final class WriterClausesTest extends TestCase
         $item = ['type' => 'list_item', 'children' => [$paragraph]];
         $list = ['type' => 'list', 'marker' => ['kind' => 'bullet', 'char' => '-'], 'spacing' => 'tight', 'children' => [$item]];
         $nested = Writer::writeBlocksWithDiagnostics([$list]);
-        $this->assertSame("- `x\n  - y`\n", $nested->source);
-        $this->assertSame(['structure-unspellable', 'field-unspellable'], $nested->codes());
+        $this->assertSame("- `x - y`\n", $nested->source);
+        $this->assertSame(['field-unspellable'], $nested->codes());
     }
 
     public function testC2W016LineCommentStillInterruptsAnOpenSpan(): void
@@ -242,7 +242,8 @@ final class WriterClausesTest extends TestCase
     {
         $paragraph = ['type' => 'paragraph', 'children' => [['type' => 'code', 'value' => "x\n```y\nz"]]];
         $result = Writer::writeBlocksWithDiagnostics([$paragraph]);
-        $this->assertSame(['structure-unspellable', 'field-unspellable'], $result->codes());
+        $this->assertSame("`x ```y\nz`\n", $result->source);
+        $this->assertSame(['field-unspellable'], $result->codes());
     }
 
     public function testC2W002SpanReadsBackAsTheSameTree(): void

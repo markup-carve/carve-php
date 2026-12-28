@@ -62,7 +62,7 @@ final class Next2WriterCasesTest extends TestCase
                 self::assertCount(count($expected['diagnostics']), $result->diagnostics, $case['id']);
             }
         }
-        self::assertSame(11, $seen);
+        self::assertSame(18, $seen);
     }
 
     public function testDecorativeImageIsAWriterLoss(): void

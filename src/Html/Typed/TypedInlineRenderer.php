@@ -269,13 +269,17 @@ final class TypedInlineRenderer
      */
     public function other(InlineContent $node): string
     {
-        if (!$this->log->tracking) {
+        if (!$this->log->tracking || !$node instanceof TypedNode) {
             $html = $this->otherContent($node);
         } else {
             $previous = $this->log->currentTyped;
-            $this->log->currentTyped = $node instanceof TypedNode ? $node : null;
+            $from = count($this->log->losses);
+            $this->log->currentTyped = $node;
             $html = $this->otherContent($node);
             $this->log->currentTyped = $previous;
+            if (count($this->log->losses) > $from + 1) {
+                $this->log->attributesFirst($node, $from);
+            }
         }
 
         return $this->copyCarriers === null ? $html : $this->withCarriers($node, $html);
@@ -472,11 +476,30 @@ final class TypedInlineRenderer
     }
 
     /**
+     * The destination of a link outside any other, or null where it writes its spelling (C2-H-085, C2-H-177).
+     */
+    public function writtenDestination(Link $node): ?string
+    {
+        $href = $this->resolution->destination($node);
+        if ($href === null || $this->profile === null || $this->profile->headings) {
+            return $href;
+        }
+        $frozen = $node->data !== null && $this->frozenLink($node, $node->data) !== null;
+
+        return $frozen || ($node->key !== null && $this->definition($node) === null) ? null : $href;
+    }
+
+    /**
      * The definition that a reference resolves to: the first file that defines the key decides (C2-N-054).
      */
     private function definition(Link|Image $node): ?LinkReferenceDefinition
     {
-        return $node->key === null ? null : $this->files?->of($node)->link($node->key);
+        if ($node->key === null) {
+            return null;
+        }
+
+        return $this->resolution->resolvesDefinition($node)
+            ? $this->resolution->definition($node) : $this->files?->of($node)->link($node->key);
     }
 
     /**

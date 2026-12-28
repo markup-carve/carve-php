@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use SplPriorityQueue;
+use WeakMap;
 
 /**
  * Explicit source anchors available to parser-created anchor clones.
@@ -82,26 +83,34 @@ final class SourceAnchorMatches
     private array $clones = [];
 
     /**
-     * @var array<int, array{start: int, end: int}>
+     * Read during the whole import, while adapters drop nodes and create new ones: an object id would pass on.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, array{start: int, end: int}>
      */
-    private array $reports = [];
+    private WeakMap $reports;
 
     /**
-     * @var array<int, array{node: \MarkupCarve\Carve\Import\HtmlNode, start: int, end: int}>
+     * @var list<array{node: \MarkupCarve\Carve\Import\HtmlNode, start: int, end: int}>
      */
     private array $originalAnchors = [];
 
     /**
      * Start and close of the original behind a clone, where known.
      *
-     * @var array<int, array{start: int, close: int}>
+     * @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, array{start: int, close: int}>
      */
-    private array $origins = [];
+    private WeakMap $origins;
 
     /**
      * @var array<string, list<array{start: int, end: int}>>
      */
     private array $detachedCloses = [];
+
+    public function __construct()
+    {
+        $this->reports = new WeakMap();
+        $this->origins = new WeakMap();
+    }
 
     /**
      * @param array<string, list<array{start: int, end: int}>> $closes
@@ -151,7 +160,7 @@ final class SourceAnchorMatches
 
     public function noteOrigin(HtmlNode $node, int $start, int $close): void
     {
-        $this->origins[spl_object_id($node)] = ['start' => $start, 'close' => $close];
+        $this->origins[$node] = ['start' => $start, 'close' => $close];
     }
 
     /**
@@ -160,7 +169,7 @@ final class SourceAnchorMatches
      */
     public function cloneStart(HtmlNode $node, int $contentStart): int
     {
-        $origin = $this->origins[spl_object_id($node)] ?? null;
+        $origin = $this->origins[$node] ?? null;
 
         return $origin !== null && $contentStart >= $origin['close'] ? $origin['start'] : $contentStart;
     }
@@ -175,7 +184,7 @@ final class SourceAnchorMatches
             'end' => $node->sourceEnd,
             'fromParagraph' => $this->hasParagraphAncestor($node),
         ];
-        $this->originalAnchors[spl_object_id($node)] = [
+        $this->originalAnchors[] = [
             'node' => $node,
             'start' => $node->sourceStart,
             'end' => $node->sourceEnd,
@@ -184,13 +193,13 @@ final class SourceAnchorMatches
 
     public function finalizeOriginals(string $html): void
     {
-        foreach ($this->originalAnchors as $id => $original) {
+        foreach ($this->originalAnchors as $original) {
             $at = $original['node']->sourceEnd;
             if (
                 $at >= 0 && $at < $original['end'] && substr($html, $at, 2) !== '</'
                 && !$this->hasParagraphAncestor($original['node'])
             ) {
-                $this->reports[$id] = ['start' => $original['start'], 'end' => $original['end']];
+                $this->reports[$original['node']] = ['start' => $original['start'], 'end' => $original['end']];
             }
         }
         $this->originalAnchors = [];
@@ -285,7 +294,7 @@ final class SourceAnchorMatches
                 $textEnd = $this->fosteredContentEnd($clone['node'], $html, $origin['end'], $limit);
                 $end = max($end, $textEnd ?? $end, min($this->lastElementEnd($clone['node']), $limit));
             }
-            $this->reports[spl_object_id($clone['node'])] = $parent !== null
+            $this->reports[$clone['node']] = $parent !== null
                 && !$origin['fromParagraph'] && $parent->sourceStart > $origin['start'] && $parent->sourceEnd >= $position
                 ? ['start' => $parent->sourceStart, 'end' => $parent->sourceEnd]
                 : ['start' => $origin['start'], 'end' => $end];
@@ -621,6 +630,6 @@ final class SourceAnchorMatches
      */
     public function reportRange(HtmlNode $node): ?array
     {
-        return $this->reports[spl_object_id($node)] ?? null;
+        return $this->reports[$node] ?? null;
     }
 }

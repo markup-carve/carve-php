@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
-use MarkupCarve\Carve\Ast\Node\CodeBlock;
-use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Options as TypedOptions;
 
 /**
@@ -19,6 +18,81 @@ use MarkupCarve\Carve\Options as TypedOptions;
 final class Fixer
 {
     /**
+     * @var int
+     */
+    private const MAX_PASSES = 10;
+
+    /**
+     * Attempts that each hold back one edit per added finding. After them the number doubles, which bounds the lint runs.
+     *
+     * @var int
+     */
+    private const MAX_SINGLE_EXCLUSIONS = 20;
+
+    /**
+     * Runs that each may keep the labels of more references. After them every label is kept.
+     *
+     * @var int
+     */
+    private const MAX_LABEL_ROUNDS = 10;
+
+    /**
+     * Rules that may leave a finding beside a fixed one: their edits do not depend on each other.
+     *
+     * @var array<string, true>
+     */
+    private const PARTIAL_RULES = [
+        'snippet-in-heading-id' => true,
+        'deprecated-semantic-name-form' => true,
+        'fence-title-syntax' => true,
+    ];
+
+    /**
+     * @var array<string, true>
+     */
+    private array $fixable = [];
+
+    /**
+     * The migration notices of the catalog, which report how a 0.1 or Djot reader reads the fixed source.
+     *
+     * @var array<string, true>
+     */
+    private array $notices = [];
+
+    /**
+     * Keys of the findings this attempt leaves alone.
+     *
+     * @var array<string, true>
+     */
+    private array $excluded = [];
+
+    /**
+     * The labels this attempt leaves alone.
+     */
+    private FixKeptText $kept;
+
+    /**
+     * The one rule this attempt applies.
+     */
+    private ?string $only = null;
+
+    private readonly TypedOptions $typed;
+
+    private readonly TypedOptions $includes;
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    private function __construct(private readonly array $options)
+    {
+        $this->typed = (new CliOptions($options, CliOptions::LINT))->options;
+        $parse = array_intersect_key($options, ['includes' => true, 'extensions' => true, 'headingIds' => true]);
+        $this->includes = (new CliOptions($parse, CliOptions::PARSE))->options;
+        $this->kept = new FixKeptText();
+        $this->readCatalog();
+    }
+
+    /**
      * @param string $source
      * @param array<string, mixed> $options
      * @param array<string, int> $counts Applied edits by diagnostic code.
@@ -26,85 +100,256 @@ final class Fixer
     public static function fix(string $source, array $options, array &$counts = []): string
     {
         $counts = [];
-        $fixable = self::catalogFixes();
-        $typed = (new CliOptions($options, CliOptions::LINT))->options;
-        while (true) {
-            $selected = self::nonconflicting(self::edits($source, $options, $typed, $fixable));
-            if ($selected === []) {
+        $fixer = new self($options);
+        $findings = new FixFindings($source, $fixer->typed, $fixer->includes);
+        // A plus fix rewrites a whole block, so it runs before the fixes that must keep the labels in it.
+        if ($findings->has('plus-attach')) {
+            $findings = $fixer->step($findings, $counts, 'plus-attach')->findings;
+        }
+        for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
+            $run = $fixer->step($findings, $counts);
+            $findings = $run->findings;
+            if (!$run->withheld) {
                 break;
             }
-            $next = $source;
-            foreach (array_reverse($selected) as [$start, $end, $replacement]) {
-                $next = substr_replace($next, $replacement, $start, $end - $start);
-            }
-            if ($next === $source) {
-                break;
-            }
-            foreach ($selected as [, , , $code]) {
-                if ($code !== '') {
-                    $counts[$code] = ($counts[$code] ?? 0) + 1;
-                }
-            }
-            $source = $next;
         }
 
-        return $source;
+        return $findings->source;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Cli\FixFindings $findings
+     * @param array<string, int> $counts
+     * @param string|null $only
+     */
+    private function step(FixFindings $findings, array &$counts, ?string $only = null): FixRun
+    {
+        $this->only = $only;
+        $run = $this->quietRun($findings);
+        if ($run->findings->source === $findings->source) {
+            return $run->withWithheld(false);
+        }
+        foreach ($run->counts() as $code => $count) {
+            $counts[$code] = ($counts[$code] ?? 0) + $count;
+        }
+
+        return $run;
+    }
+
+    /**
+     * The fixes that add no finding and keep each reference. A fix in the label of a reference that would be lost is held
+     * back, and so is one that adds a finding, with every other edit of a rule that then still reports.
+     */
+    private function quietRun(FixFindings $original): FixRun
+    {
+        $this->excluded = [];
+        $this->kept = new FixKeptText();
+        $labels = null;
+        $attempt = $rounds = 0;
+        while (true) {
+            $run = $this->run($original);
+            if ($run->applied === []) {
+                return $run;
+            }
+            $lost = $this->lostUses($original, $run);
+            if ($lost !== []) {
+                $labels ??= new FixKeptLabels($original->references());
+                if ($rounds++ < self::MAX_LABEL_ROUNDS ? $labels->add($lost) : $labels->addAll()) {
+                    $this->kept = $labels->text($original->source);
+
+                    continue;
+                }
+            }
+            $added = $run->findings->addedSites($original, $this->allowedCodes($original, $run));
+            // A run that ends at the limit may repeat one edit that leaves its own finding, as in `~{~`.
+            $ended = count($run->maps) < self::MAX_PASSES;
+            if ($added === null && $lost === [] && $this->excluded === [] && $ended) {
+                return $run->withWithheld($run->kept === null || !$run->kept->isEmpty() && $run->applies('plus-attach'));
+            }
+            if ($this->excludeIncomplete($run)) {
+                continue;
+            }
+            if ($added === null && $lost === []) {
+                return $run->withWithheld(true);
+            }
+            $sites = array_map(static fn (FixLostUse $use): FixSite => $run->findings->site($use->at), $lost);
+            if (!$this->excludeCause([...$sites, ...$added ?? []], $run, 2 ** max(0, $attempt++ - self::MAX_SINGLE_EXCLUSIONS))) {
+                return new FixRun($original, [], [], $this->kept);
+            }
+        }
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Cli\FixLostUse>
+     */
+    private function lostUses(FixFindings $original, FixRun $run): array
+    {
+        $before = $original->references();
+
+        return $before->uses === []
+            ? []
+            : (new FixReferenceCheck($before, $run->findings->references(), $run->maps))->lost(strlen($run->findings->source));
+    }
+
+    private function run(FixFindings $findings): FixRun
+    {
+        $applied = $maps = [];
+        $kept = $this->kept;
+        while (true) {
+            $selected = $kept === null ? [] : self::nonconflicting($this->edits($findings, $kept));
+            $next = $findings->source;
+            foreach (array_reverse($selected) as $edit) {
+                $next = substr_replace($next, $edit->text, $edit->start, $edit->end - $edit->start);
+            }
+            if (count($maps) === self::MAX_PASSES || $kept === null || $next === $findings->source) {
+                return new FixRun($findings, $applied, $maps, $kept);
+            }
+            array_push($applied, ...$selected);
+            $map = new FixMap($findings->source, $selected);
+            $maps[] = $map;
+            $kept = $kept->moved($map);
+            $findings = new FixFindings($next, $this->typed, $this->includes);
+        }
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private function allowedCodes(FixFindings $original, FixRun $run): array
+    {
+        if (!$run->findings->has('plus-refused')) {
+            return $this->notices;
+        }
+        foreach ($run->applied as $edit) {
+            if ($edit->code !== 'plus-attach') {
+                return $this->notices;
+            }
+        }
+        // A plus-free rewrite may turn a literal plus into a new hint while the tree stays the same.
+        $same = $this->treeWithoutLength($original->source) === $this->treeWithoutLength($run->findings->source);
+
+        return $same ? $this->notices + ['plus-refused' => true] : $this->notices;
+    }
+
+    private function treeWithoutLength(string $source): string
+    {
+        return Carve::encodeTree(Carve::parse($source, null, false)->withSrcByteLength(null));
+    }
+
+    /**
+     * Holds back all edits of a rule that still reports a finding.
+     */
+    private function excludeIncomplete(FixRun $run): bool
+    {
+        $before = count($this->excluded);
+        foreach ($run->applied as $edit) {
+            if (!isset(self::PARTIAL_RULES[$edit->code]) && $this->reports($run, $edit->code)) {
+                $this->excluded[$edit->site->key] = true;
+            }
+        }
+
+        return count($this->excluded) > $before;
+    }
+
+    private function reports(FixRun $run, string $code): bool
+    {
+        return $run->findings->hasOutside($code, $run->kept ?? new FixKeptText());
+    }
+
+    /**
+     * Holds back the last edits at or before each site.
+     *
+     * @param list<\MarkupCarve\Carve\Cli\FixSite> $added
+     * @param \MarkupCarve\Carve\Cli\FixRun $run
+     * @param int $count Edits held back for each site.
+     */
+    private function excludeCause(array $added, FixRun $run, int $count): bool
+    {
+        $before = count($this->excluded);
+        $edits = array_values(array_filter(
+            $run->applied,
+            fn (FixEdit $edit): bool => $edit->code !== '' && !isset($this->excluded[$edit->site->key]),
+        ));
+        usort($edits, static fn (FixEdit $a, FixEdit $b): int => [$b->site->line, $b->site->column] <=> [$a->site->line, $a->site->column]);
+        usort($added, static fn (FixSite $a, FixSite $b): int => [$b->line, $b->column] <=> [$a->line, $a->column]);
+        $at = 0;
+        $previous = null;
+        foreach ($added as $site) {
+            if ($previous !== null && !$previous->isAfter($site)) {
+                continue;
+            }
+            $previous = $site;
+            while (isset($edits[$at]) && $edits[$at]->site->isAfter($site)) {
+                $at++;
+            }
+            for ($end = $at + $count; isset($edits[$at]) && $at < $end; $at++) {
+                $this->excluded[$edits[$at]->site->key] = true;
+            }
+        }
+
+        return count($this->excluded) > $before;
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Cli\FixEdit>
+     */
+    private function edits(FixFindings $findings, FixKeptText $kept): array
+    {
+        $edits = [];
+        $headings = [];
+        $ordinals = [];
+        $specials = new FixSpecials($findings->source, $this->fixable);
+        foreach ($findings->entries as $entry) {
+            if ($entry->range === null) {
+                continue;
+            }
+            $code = $entry->code->value;
+            $heading = $code === 'snippet-in-heading-id';
+            $edit = $heading ? null : ($specials->edit($entry) ?? $this->regularEdit($findings->source, $entry));
+            if ($edit === null && !$heading) {
+                continue;
+            }
+            $group = $code . ':' . $findings->site($entry->range->startOffset)->line;
+            $ordinals[$group] = ($ordinals[$group] ?? -1) + 1;
+            $site = $findings->site($entry->range->startOffset, $group . ':' . $ordinals[$group]);
+            if (isset($this->excluded[$site->key]) || !$this->mayFix($entry, $kept)) {
+                continue;
+            }
+            if ($edit === null) {
+                $headings[$entry->range->startOffset] = $site;
+
+                continue;
+            }
+            $edits[] = new FixEdit($edit[0], $edit[1], $edit[2], $edit[3], $site);
+        }
+
+        // The edits of a heading hold only together, so they wait for a pass without other edits to conflict with.
+        return $edits === [] && $headings !== [] ? $this->headingEdits($findings->source, $headings) : $edits;
+    }
+
+    private function mayFix(Diagnostic $entry, FixKeptText $kept): bool
+    {
+        $rule = $entry->code->value;
+        if ($this->only !== null && $rule !== $this->only) {
+            return false;
+        }
+
+        // An id line above the heading changes no label.
+        return $rule === 'snippet-in-heading-id' || $entry->range === null || !$kept->meets($rule, $entry->range);
     }
 
     /**
      * @param string $source
-     * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Options $typed
-     * @param array<string, true> $fixable
+     * @param array<int, \MarkupCarve\Carve\Cli\FixSite> $headings
      *
-     * @return array<array{int, int, string, string}>
+     * @return list<\MarkupCarve\Carve\Cli\FixEdit>
      */
-    private static function edits(string $source, array $options, TypedOptions $typed, array $fixable): array
+    private function headingEdits(string $source, array $headings): array
     {
         $edits = [];
-        $headings = [];
-        $specials = new FixSpecials($source, $fixable);
-        $fenceFix = null;
-        foreach (Carve::lint($source, $typed) as $entry) {
-            if ($entry->code->value === 'snippet-in-heading-id' && $entry->file === null && $entry->range !== null) {
-                $headings[$entry->range->startOffset] = true;
-            }
-            if ($entry->code->value === 'fence-title-syntax') {
-                if ($fenceFix === null) {
-                    $fenceFix = new FenceLineOptionsFix();
-                    foreach ((new NodeWalker(Carve::parse($source)))->filter(CodeBlock::class) as $block) {
-                        if ($block instanceof CodeBlock && $block->pos !== null) {
-                            $fenceFix->addCodeBlock($block->pos->startOffset, $block->pos->endOffset, $block->attrs);
-                        }
-                    }
-                }
-                $edit = $fenceFix->edit($source, $entry);
-                if ($edit !== null) {
-                    $edits[] = $edit;
-                }
-
-                continue;
-            }
-            if ($entry->code->value === 'plus-attach' || $entry->code->value === 'deprecated-semantic-name-form') {
-                $edit = $specials->edit($entry);
-                if ($edit !== null) {
-                    $edits[] = $edit;
-                }
-
-                continue;
-            }
-            $edit = self::regularEdit($source, $entry, $fixable);
-            if ($edit !== null) {
-                $edits[] = $edit;
-            }
-        }
-        if ($edits !== [] || $headings === []) {
-            return $edits;
-        }
-        // The edits of a heading hold only together, so they wait for a pass without other edits to conflict with.
-        foreach (array_intersect_key(HeadingIdFix::plans($source, $options), $headings) as $plan) {
+        foreach (array_intersect_key(HeadingIdFix::plans($source, $this->options), $headings) as $offset => $plan) {
             foreach ($plan as $index => [$start, $end, $text]) {
-                $edits[] = [$start, $end, $text, $index === 0 ? 'snippet-in-heading-id' : ''];
+                $edits[] = new FixEdit($start, $end, $text, $index === 0 ? 'snippet-in-heading-id' : '', $headings[$offset]);
             }
         }
 
@@ -114,14 +359,13 @@ final class Fixer
     /**
      * @param string $source
      * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $entry
-     * @param array<string, true> $fixable
      *
      * @return array{int, int, string, string}|null
      */
-    private static function regularEdit(string $source, Diagnostic $entry, array $fixable): ?array
+    private function regularEdit(string $source, Diagnostic $entry): ?array
     {
         $range = $entry->range;
-        if (!isset($fixable[$entry->code->value]) || $range === null || $entry->file !== null) {
+        if (!isset($this->fixable[$entry->code->value]) || $range === null) {
             return null;
         }
         $replacement = self::replacement($source, $entry->code->value, $range);
@@ -146,7 +390,7 @@ final class Fixer
     private static function opensList(string $source, ByteRange $range, string $replacement): bool
     {
         $changed = substr_replace($source, $replacement, $range->startOffset, $range->endOffset - $range->startOffset);
-        $tree = json_decode(Carve::encodeTree(Carve::parse($changed)), true);
+        $tree = DeepJson::decode(Carve::encodeTree(Carve::parse($changed)), true);
 
         return is_array($tree) && self::hasItemAt($tree, $range->startOffset);
     }
@@ -171,37 +415,37 @@ final class Fixer
         return false;
     }
 
-    /**
-     * @return array<string, true>
-     */
-    private static function catalogFixes(): array
+    private function readCatalog(): void
     {
         $catalog = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/lint-rules.json'), true);
         $rows = is_array($catalog) ? ($catalog['rules'] ?? []) : [];
-        $fixable = [];
         foreach (is_array($rows) ? $rows : [] as $rule) {
-            if (is_array($rule) && isset($rule['fix']) && is_string($rule['id'] ?? null)) {
-                $fixable[$rule['id']] = true;
+            if (!is_array($rule) || !is_string($rule['id'] ?? null)) {
+                continue;
+            }
+            if (isset($rule['fix'])) {
+                $this->fixable[$rule['id']] = true;
+            }
+            if (($rule['default'] ?? null) === 'upgrade') {
+                $this->notices[$rule['id']] = true;
             }
         }
-        $fixable['snippet-in-heading-id'] = true;
-
-        return $fixable;
+        $this->fixable['snippet-in-heading-id'] = true;
     }
 
     /**
-     * @param array<array{int, int, string, string}> $edits
+     * @param list<\MarkupCarve\Carve\Cli\FixEdit> $edits
      *
-     * @return array<array{int, int, string, string}>
+     * @return list<\MarkupCarve\Carve\Cli\FixEdit>
      */
     private static function nonconflicting(array $edits): array
     {
-        usort($edits, static fn (array $a, array $b): int => $a[0] <=> $b[0] ?: $b[1] <=> $a[1]);
+        usort($edits, static fn (FixEdit $a, FixEdit $b): int => $a->start <=> $b->start ?: $b->end <=> $a->end);
         $selected = [];
         foreach ($edits as $edit) {
-            $last = count($selected) - 1;
-            if ($last >= 0 && $edit[0] < $selected[$last][1]) {
-                if ($edit[0] === $selected[$last][0] && $edit[1] === $selected[$last][1] && $edit[2] !== $selected[$last][2]) {
+            $last = end($selected);
+            if ($last !== false && $edit->start < $last->end) {
+                if ($edit->start === $last->start && $edit->end === $last->end && $edit->text !== $last->text) {
                     array_pop($selected);
                 }
 

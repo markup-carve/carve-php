@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WrittenSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -63,19 +64,7 @@ final class ImportFixturesTest extends TestCase
      *
      * @var array<string, string>
      */
-    public const SUPERSEDED = [
-        'test-gfm-0233ab4105' => 'carve#8604: expects the joined backticks of a code span before a tag',
-        'test-gfm-3d9afcef27' => 'carve#8604: expects the joined backticks of a code span before a tag',
-        'test-gfm-5caf2d879f' => 'carve#8604: expects the joined backticks of a code span before a tag',
-        'test-gfm-662ab9bfd1' => 'carve#8604: expects the joined backticks of a code span before a tag',
-        'test-gfm-f004f76fa3' => 'carve#8604: expects the joined backticks of a code span before a tag',
-        'test-gfm-f42725d1b9' => 'carve#8604: expects the joined backticks of a code span before a tag',
-        'example-17' => 'carve#8724: expects a <br> of a table cell as a space',
-        'test-html-8484e8b355' => 'carve#8724: expects a <br> of a table cell as a space',
-        'test-html-a0453a2faf' => 'carve#8724: expects a <br> of a table cell as a space',
-        'test-html-e530b3a080' => 'carve#8724: expects a <br> of a table cell as a space',
-        'test-html-e84c849526-joined' => 'carve#8724: expects a <br> of a table cell as a space',
-    ];
+    public const SUPERSEDED = [];
 
     /**
      * Rows whose expected tree pins carve-js's document-level import provenance, which the import README leaves out of
@@ -91,24 +80,55 @@ final class ImportFixturesTest extends TestCase
      * @var array<string, array<string, mixed>>
      */
     public const CORRECTED = [
-        'test-commonmark-b60e13ef95' => [
+        // A definition follows the case of its heading like an inline link (markup-carve/carve#3323).
+        'test-gfm-a8f0db2a02' => [
             'tree' => [
-                'astVersion' => '3.0',
                 'type' => 'document',
+                'astVersion' => '3.0',
                 'children' => [
+                    [
+                        'type' => 'heading',
+                        'level' => 1,
+                        'generatedId' => 'Install-Steps',
+                        'children' => [['type' => 'text', 'value' => 'Install Steps']],
+                    ],
                     [
                         'type' => 'paragraph',
                         'children' => [
-                            ['type' => 'text', 'value' => 'x '],
-                            ['type' => 'raw_inline', 'format' => 'html', 'value' => '<!--carve-hub-raw-0-->'],
+                            [
+                                'type' => 'link',
+                                'href' => '#Install-Steps',
+                                'key' => 'go',
+                                'namespace' => 'link',
+                                'refForm' => 'full',
+                                'children' => [['type' => 'text', 'value' => 'steps']],
+                            ],
                         ],
                     ],
-                    ['type' => 'raw_block', 'format' => 'html', 'value' => "<div>y</div>\n"],
+                    [
+                        'type' => 'link_reference_definition',
+                        'href' => '#Install-Steps',
+                        'key' => 'go',
+                        'namespace' => 'link',
+                    ],
                 ],
             ],
-            'carve' => "x `<!--carve-hub-raw-0-->`{=html}\n\n```=html\n<div>y</div>\n```\n",
+            'carve' => "= Install Steps\n\n[steps][go]\n\n[go]: #Install-Steps\n",
             'losses' => [],
         ],
+    ];
+
+    /**
+     * Rows with two equal headings: the link to the second one takes its Carve id (markup-carve/carve#8811), until the
+     * pin moves.
+     *
+     * @var array<string, string>
+     */
+    public const REPEATED_HEADINGS = [
+        'test-gfm-581a7ba594' => 'constructoq',
+        'test-gfm-7363c28e14' => 'constructor',
+        'test-gfm-a0d2e749d7' => 'prototype',
+        'test-gfm-a1fa4c5b20' => 'prototypq',
     ];
 
     /**
@@ -182,6 +202,28 @@ final class ImportFixturesTest extends TestCase
     }
 
     /**
+     * @return array{tree: array<string, JsonValue>, carve: string}
+     */
+    private static function repeatedHeading(string $id): array
+    {
+        $heading = ['type' => 'heading', 'level' => 1, 'generatedId' => $id, 'children' => [['type' => 'text', 'value' => $id]]];
+        $link = ['type' => 'link', 'href' => "#$id-2", 'children' => [['type' => 'text', 'value' => 'a']]];
+
+        return [
+            'tree' => [
+                'type' => 'document',
+                'astVersion' => '3.0',
+                'children' => [
+                    $heading,
+                    ['generatedId' => "$id-2"] + $heading,
+                    ['type' => 'paragraph', 'children' => [$link]],
+                ],
+            ],
+            'carve' => "= $id\n\n= $id\n\n[a](#$id-2)\n",
+        ];
+    }
+
+    /**
      * @param array<string, JsonValue> $case
      * @param string $from
      *
@@ -190,8 +232,8 @@ final class ImportFixturesTest extends TestCase
     private function mismatches(array $case, string $from): array
     {
         $expected = self::CORRECTED[$case['id']] ?? $case['expected'];
-        if (isset($expected['carve'])) {
-            $expected['carve'] = (new WriterLintSpellings())->corrected($case['id'], $expected['carve']);
+        if (isset(self::REPEATED_HEADINGS[$case['id']])) {
+            $expected = self::repeatedHeading(self::REPEATED_HEADINGS[$case['id']]) + $expected;
         }
         if (isset(self::PROVENANCE[$case['id']])) {
             unset($expected['tree']['extensions'], $expected['tree']['data']);
@@ -221,7 +263,9 @@ final class ImportFixturesTest extends TestCase
                 $out[] = 'tree differs: got ' . json_encode($tree);
             }
         }
-        if (isset($expected['carve']) && $expected['carve'] !== $result->source) {
+        // C2-W-166: other backslashes conform only where the call reported exactly the stated losses.
+        $sameLosses = $this->lossMismatches(['lossesComplete' => true] + $expected, $result->diagnostics) === [];
+        if (isset($expected['carve']) && !WrittenSource::ofEngine()->conforms($expected['carve'], $result->source, $sameLosses)) {
             $out[] = 'carve differs: got ' . json_encode($result->source);
         }
 

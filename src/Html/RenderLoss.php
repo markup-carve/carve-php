@@ -15,6 +15,11 @@ use MarkupCarve\Carve\Node;
 final class RenderLoss
 {
     /**
+     * Set when the loss was held back until a later node reported.
+     */
+    public bool $released = false;
+
+    /**
      * @param string $code
      * @param string $severity
      * @param string $message

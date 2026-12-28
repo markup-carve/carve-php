@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use MarkupCarve\Carve\Writer\RoundTrace;
 use PHPUnit\Framework\TestCase;
 
@@ -22,7 +23,7 @@ final class CloserChain8014Test extends TestCase
 
     public function testEscapesEveryCloserOfTheChain(): void
     {
-        $this->assertSame('{^{^\\^}^}' . str_repeat('\\^}', 6) . "^}\n", $this->written(6)['source']);
+        WrittenAs::assert('{^{^\\^}^}' . str_repeat('\\^}', 6) . "^}\n", $this->written(6)['source']);
     }
 
     public function testTakesAsManyRoundsForManyClosersAsForFew(): void
@@ -30,7 +31,7 @@ final class CloserChain8014Test extends TestCase
         $few = $this->written(6);
         $many = $this->written(1024);
 
-        $this->assertSame('{^{^\\^}^}' . str_repeat('\\^}', 1024) . "^}\n", $many['source']);
+        WrittenAs::assert('{^{^\\^}^}' . str_repeat('\\^}', 1024) . "^}\n", $many['source']);
         $this->assertSame([0, 0], [$few['losses'], $many['losses']]);
         $this->assertSame($few['rounds'], $many['rounds']);
     }
@@ -40,7 +41,7 @@ final class CloserChain8014Test extends TestCase
         $few = $this->written(4, '^}{^x^}');
         $many = $this->written(64, '^}{^x^}');
 
-        $this->assertSame('{^{^\\^}^}' . str_repeat('\\^}\\{^x\\^}', 4) . "^}\n", $few['source']);
+        WrittenAs::assert('{^{^\\^}^}' . str_repeat('\\^}\\{^x\\^}', 4) . "^}\n", $few['source']);
         $this->assertSame([0, 0], [$few['losses'], $many['losses']]);
         $this->assertSame($few['rounds'], $many['rounds']);
     }
@@ -49,7 +50,7 @@ final class CloserChain8014Test extends TestCase
     {
         $result = Carve::importDocument("- ,^{^^}w^}w^}^}\\^}^}w^}{^w^\\{^\n", ...Opts::import(['from' => 'djot']));
 
-        $this->assertSame("- ,{^{^\\^}w^}w\\^}\\^}\\^}\\^}w\\^}\\{^w^}\\{^\n", $result->source);
+        WrittenAs::assert("- ,{^{^\\^}w^}w\\^}\\^}\\^}\\^}w\\^}\\{^w^}\\{^\n", $result->source);
     }
 
     /**

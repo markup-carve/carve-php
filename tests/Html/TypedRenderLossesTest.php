@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Html;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveRenderError;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Option\PhpRender;
@@ -106,6 +107,66 @@ final class TypedRenderLossesTest extends TestCase
         self::assertSame(
             $this->engineOutput(),
             self::engineDigest(self::outcome(static fn (): array => Carve::renderWithDiagnostics($source, $options)->jsonSerialize())),
+        );
+    }
+
+    /**
+     * C2-H-205, C2-X-036: a claimed node holds its nodes in `children` and in `fallback`; a loss in a written fallback
+     * is located there.
+     *
+     * @return array<string, array{string, list<string>}>
+     */
+    public static function writtenFallbacks(): array
+    {
+        $raw = '`<b>`{=html}';
+
+        return [
+            'an inline fallback' => [":spoiler[a $raw]\n", ['/children/0/children/0', '/children/0/children/0/fallback/1']],
+            'a mark inside it' => [":spoiler[a *b $raw*]\n", ['/children/0/children/0', '/children/0/children/0/fallback/1/children/1']],
+            'the span that replaces a nested spoiler' => [
+                ":spoiler[:spoiler[$raw]]\n",
+                ['/children/0/children/0', '/children/0/children/0/fallback/0/children/0'],
+            ],
+            'a block fallback' => [
+                "::: spoiler \"T $raw\"\n$raw\n:::\n",
+                ['/children/0', '/children/0/fallback/0/children/0/children/1', '/children/0/fallback/1/children/0'],
+            ],
+            'a loss beside the fallback' => [
+                ":spoiler[$raw] $raw\n",
+                ['/children/0/children/0', '/children/0/children/0/fallback/0', '/children/0/children/2'],
+            ],
+            'a node that a snippet expansion rebuilds' => [
+                "{\$v}: X[^1]\n\n:spoiler[{{ \$v }} $raw]\n\n[^1]: note\n",
+                ['/children/1/children/0', '/children/1/children/0/fallback/2'],
+            ],
+            'a loss without a fallback' => ["$raw\n", ['/children/0/children/0']],
+        ];
+    }
+
+    /**
+     * @param string $source
+     * @param list<string> $paths
+     */
+    #[DataProvider('writtenFallbacks')]
+    public function testALossInAWrittenFallbackIsLocatedThere(string $source, array $paths): void
+    {
+        $options = Opts::of(['extensions' => ['carve.spoiler'], 'profile' => 'article']);
+        $diagnostics = Carve::renderWithDiagnostics($source, $options)->diagnostics;
+
+        self::assertSame($paths, array_map(static fn (Diagnostic $entry): ?string => $entry->path, $diagnostics));
+    }
+
+    /**
+     * `allowLosses` drops the entry of the extension, not the place of the losses below it.
+     */
+    public function testAnAllowedFallbackKeepsThePathOfItsLosses(): void
+    {
+        $options = Opts::of(['extensions' => ['carve.spoiler'], 'profile' => 'article', 'allowLosses' => ['extension-fallback-rendered']]);
+        $diagnostics = Carve::renderWithDiagnostics(":spoiler[a `<b>`{=html}]\n", $options)->diagnostics;
+
+        self::assertSame(
+            ['/children/0/children/0/fallback/1'],
+            array_map(static fn (Diagnostic $entry): ?string => $entry->path, $diagnostics),
         );
     }
 

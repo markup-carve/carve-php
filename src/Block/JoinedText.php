@@ -27,15 +27,12 @@ final class JoinedText
     }
 
     /**
-     * `$joined` takes the place of `$before`, so it takes over its list: a copy per fragment would be quadratic.
+     * @param \MarkupCarve\Carve\Ast\Node\Text $text
+     * @param \ArrayObject<int, array{int, int}> $pieces The start and end byte of each piece.
      */
-    public function join(Text $joined, Text $before, Text $after): void
+    public function keep(Text $text, ArrayObject $pieces): void
     {
-        $pieces = $this->pieces[$before] ?? new ArrayObject($this->placed($before));
-        foreach ($this->placed($after) as $piece) {
-            $pieces->append($piece);
-        }
-        $this->pieces[$joined] = $pieces;
+        $this->pieces[$text] = $pieces;
     }
 
     /**
@@ -44,13 +41,5 @@ final class JoinedText
     public function of(Text $text): array
     {
         return ($this->pieces[$text] ?? null)?->getArrayCopy() ?? [];
-    }
-
-    /**
-     * @return array<int, array{int, int}>
-     */
-    private function placed(Text $text): array
-    {
-        return $text->pos === null ? [] : [[$text->pos->startOffset, $text->pos->endOffset]];
     }
 }

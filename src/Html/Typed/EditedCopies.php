@@ -7,8 +7,10 @@ namespace MarkupCarve\Carve\Html\Typed;
 use Closure;
 use Generator;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Extension\TableChart;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffNodeKeys;
 
 /**
@@ -47,6 +49,31 @@ final readonly class EditedCopies
             }
             if ($keys->sameButContent($from, $to) || $content->equal($from, $to)) {
                 yield $from => $to;
+            }
+        }
+
+        yield from $this->fallbackCopies($carries);
+    }
+
+    /**
+     * C2-X-091: the table of a chart moves into its slot, and its fallback holds a copy that nothing else pairs with it.
+     *
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node): bool $carries
+     *
+     * @return \Generator<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node>
+     */
+    private function fallbackCopies(Closure $carries): Generator
+    {
+        foreach ((new NodeWalker($this->changed))->all() as $node) {
+            $table = $node instanceof BlockExtension && $node->name === TableChart::NAME ? $node->slots?->items['table'][0] ?? null : null;
+            $copy = $table === null ? null : $node->fallback[0] ?? null;
+            if ($table === null || !$copy instanceof Node) {
+                continue;
+            }
+            foreach ((new ChangedNodes($table, $copy))->pairs() as $from => $to) {
+                if ($carries($from)) {
+                    yield $from => $to;
+                }
             }
         }
     }

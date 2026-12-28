@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Fuzz find import-djot-slow: a text holding n braced openers `{*` with no closer behind them scanned the rest of the
- * text once per opener, so writing it cost n². A Djot import of 12 KB of nested `{*a` took 3 s, 48 KB took 60 s.
+ * text once per opener, so writing it cost n².
  */
 final class BracedOpenerRunLinearityTest extends TestCase
 {
@@ -25,7 +25,7 @@ final class BracedOpenerRunLinearityTest extends TestCase
             'strong text' => ['carve', '*a ', 'b*'],
             'strong text before a code span' => ['carve', '*a ', '`c` b*'],
             'emphasis text' => ['carve', '/a ', 'b/'],
-            'djot nested strong' => ['djot', '{*a ', 'b'],
+            'djot openers' => ['djot', '{*a ', 'b'],
         ];
     }
 
@@ -33,8 +33,8 @@ final class BracedOpenerRunLinearityTest extends TestCase
     public function testWriteIsLinear(string $from, string $open, string $close): void
     {
         $mark = $from === 'djot' ? '{*a ' : '{' . $open[0] . 'a ';
-        $small = self::source($open, $mark, $close, $from, 250);
-        $large = self::source($open, $mark, $close, $from, 2000);
+        $small = self::source($open, $mark, $close, 250);
+        $large = self::source($open, $mark, $close, 2000);
         $excess = Linearity::excess(static fn () => self::write($small, $from), static fn () => self::write($large, $from), 8, 1);
 
         $this->assertLessThanOrEqual(Linearity::LIMIT, $excess);
@@ -59,11 +59,9 @@ final class BracedOpenerRunLinearityTest extends TestCase
         $this->assertSame($source, Carve::format($source));
     }
 
-    private static function source(string $open, string $mark, string $close, string $from, int $count): string
+    private static function source(string $open, string $mark, string $close, int $count): string
     {
-        $tail = $from === 'djot' ? str_repeat('*}', $count) : '';
-
-        return $open . str_repeat($mark, $count) . $close . $tail . "\n";
+        return $open . str_repeat($mark, $count) . $close . "\n";
     }
 
     private static function write(string $source, string $from): string

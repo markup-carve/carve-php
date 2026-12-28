@@ -19,7 +19,7 @@ composer test          # PHPUnit: the corpus, the clause cases and the unit test
 composer stan          # PHPStan level 9
 composer cs-check      # code style (composer cs-fix repairs most of it)
 composer tables-check  # the generated tables under src/Generated are current
-composer check         # cs-check, stan and test
+composer check         # cs-check, complexity, internal-types, stan and test
 ```
 
 `php scripts/generate-tables.php` regenerates `src/Generated/` from `spec/data/`; never edit those files by hand.

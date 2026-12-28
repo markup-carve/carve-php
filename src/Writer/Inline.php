@@ -27,6 +27,7 @@ final class Inline
     use InlineRules7;
     use InlineRules8;
     use InlineRules9;
+    use TrimsLineEnds;
 
     /**
      * C2-W-071, C2-W-116: the nodes that have only a braced form.
@@ -203,11 +204,6 @@ final class Inline
      * @var array<string, true>
      */
     private array $kindPaths = [];
-
-    /**
-     * @var array<string, array{array<mixed>, bool}> The `onlyEmptyAt()` answer of each content, with the content.
-     */
-    private array $emptyContent = [];
 
     /**
      * Whether a kind or pair round writes the leaf again; its first write reported the losses of the content.

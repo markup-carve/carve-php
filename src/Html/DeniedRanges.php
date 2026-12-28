@@ -19,9 +19,9 @@ use MarkupCarve\Carve\Node;
 final class DeniedRanges
 {
     /**
-     * @var array<string, \MarkupCarve\Carve\Diagnostics\ByteRange>
+     * @var array<string, \MarkupCarve\Carve\Diagnostics\ByteRange>|null
      */
-    private array $definitions = [];
+    private ?array $definitions = null;
 
     /**
      * @var array<string, \MarkupCarve\Carve\Diagnostics\ByteRange|null>
@@ -32,11 +32,28 @@ final class DeniedRanges
     {
     }
 
-    private function indexDefinitions(): void
+    /**
+     * The link definition of `$key` in the source, or null.
+     */
+    public function definition(?string $key): ?ByteRange
     {
+        if ($key === null) {
+            return null;
+        }
+        $this->definitions ??= $this->indexDefinitions();
+
+        return $this->definitions[$key] ?? null;
+    }
+
+    /**
+     * @return array<string, \MarkupCarve\Carve\Diagnostics\ByteRange>
+     */
+    private function indexDefinitions(): array
+    {
+        $definitions = [];
         foreach ($this->doc->children ?? [] as $child) {
             if ($child instanceof LinkReferenceDefinition && $child->pos !== null && $child->pos->file === null) {
-                $this->definitions[$child->key] ??= new ByteRange($child->pos->startOffset, $child->pos->endOffset);
+                $definitions[$child->key] ??= new ByteRange($child->pos->startOffset, $child->pos->endOffset);
             }
             if (
                 $child instanceof Node && $child->kind === NodeType::LinkReferenceDefinition
@@ -44,10 +61,12 @@ final class DeniedRanges
             ) {
                 $key = $child->f['key'] ?? null;
                 if (is_string($key)) {
-                    $this->definitions[$key] ??= new ByteRange($child->start, $child->end);
+                    $definitions[$key] ??= new ByteRange($child->start, $child->end);
                 }
             }
         }
+
+        return $definitions;
     }
 
     /**
@@ -59,10 +78,7 @@ final class DeniedRanges
      */
     public function locate(string $source, ?string $key, array $slots, int $start, int $end): ?ByteRange
     {
-        if ($key !== null && $this->definitions === []) {
-            $this->indexDefinitions();
-        }
-        $definition = $key === null ? null : $this->definitions[$key] ?? null;
+        $definition = $this->definition($key);
         if (isset($slots['attribute'])) {
             $range = $this->attribute($source, $slots, $start, $end);
             if ($range !== null || $definition === null) {
@@ -71,7 +87,7 @@ final class DeniedRanges
 
             return $this->attribute($source, $slots, $definition->startOffset, $definition->endOffset);
         }
-        if ($definition === null) {
+        if ($key === null || $definition === null) {
             return null;
         }
         if (!array_key_exists($key, $this->destinations)) {

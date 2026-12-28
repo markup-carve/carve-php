@@ -68,7 +68,7 @@ final readonly class AnnotationRange implements JsonSerializable
         if ($this->data !== null) {
             $data = new stdClass();
             foreach ($this->data as $key => $value) {
-                $data->{$key} = json_decode($value->json, false, 512, JSON_THROW_ON_ERROR);
+                $data->{$key} = DeepJson::decode($value->json);
             }
             $out['data'] = $data;
         }

@@ -175,6 +175,9 @@ final class TypedMarkdownTables
 
     private function cellText(TableCell $cell): string
     {
+        foreach ($this->listTables->captionHosts($cell) as $host) {
+            $this->run->losses->record($host, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
+        }
         $this->inline->singleLine++;
         try {
             $parts = [];
@@ -199,7 +202,14 @@ final class TypedMarkdownTables
 
             $special = preg_match('/[\\\\`*~\[\]_<&]/', $content) === 1;
 
-            return MarkdownSyntax::trimSpace($special ? MarkdownSyntax::escapeText($content) : MarkdownSyntax::clean($content));
+            $code = MarkdownSyntax::trimSpace($special ? MarkdownSyntax::escapeText($content) : MarkdownSyntax::clean($content));
+            if ($child->caption === null) {
+                return $code;
+            }
+            $this->run->losses->record($child, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
+            $caption = $this->flattened->captionText($child->caption);
+
+            return $code . ($code === '' || $caption === '' ? '' : ' ') . $caption;
         }
 
         return (string)preg_replace('/\n+/', ' ', MarkdownSyntax::trimSpace($this->blocks->blocks([$child])));

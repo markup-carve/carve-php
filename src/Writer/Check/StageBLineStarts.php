@@ -51,9 +51,9 @@ final class StageBLineStarts
     private int $openerBelow = 0;
 
     /**
-     * @var list<string> The lines of the written source the blocks were parsed from.
+     * @var list<string>|null The lines of the written source the blocks were parsed from, split where one is asked for.
      */
-    private array $lines;
+    private ?array $lines = null;
 
     /**
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $roots
@@ -62,7 +62,6 @@ final class StageBLineStarts
      */
     public function __construct(array $roots, private readonly string $source, private readonly array $leafBlocks)
     {
-        $this->lines = explode("\n", $source);
         $this->pending = array_reverse($roots);
         $this->block = array_pop($this->pending);
         $this->enter();
@@ -180,6 +179,7 @@ final class StageBLineStarts
         }
         $end = $this->endLine($block);
         $line = $block->line;
+        $this->lines ??= explode("\n", $this->source);
         for (; $line < $end; $line++) {
             $text = rtrim(substr($this->lines[$line - 1] ?? '', ($block->column ?? 1) - 1), " \t");
             if (!LineShapes::attributeLine($text, 0, strlen($text), new Attrs())) {

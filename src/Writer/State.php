@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
 use MarkupCarve\Carve\Writer\Check\AuthoredSlots;
@@ -217,6 +218,11 @@ final class State
     public ?string $prewritten = null;
 
     /**
+     * Path of the term that opens the description list written last: its attribute line stands above the list (C2-W-117).
+     */
+    public ?string $openingTerm = null;
+
+    /**
      * The first line of each block written, with its path and type, in order.
      *
      * @var array<array{0: int, 1: string, 2: string}>
@@ -377,7 +383,7 @@ final class State
             return;
         }
         if ($this->repairLimit === null) {
-            $encoded = json_encode($this->repairScope, JSON_INVALID_UTF8_SUBSTITUTE);
+            $encoded = json_encode($this->repairScope, JSON_INVALID_UTF8_SUBSTITUTE, DeepJson::DEPTH);
             $allowance = $encoded === false ? 0 : strlen($encoded) * 4;
             $this->repairLimit = max(self::REPAIR_FLOOR, self::REPAIR_FACTOR * $allowance);
         }
@@ -507,6 +513,14 @@ final class State
     {
         array_splice($this->losses, $mark[0]);
         $this->lost = $mark[1];
+    }
+
+    public function takeBackLoss(string $path): void
+    {
+        if (isset($this->lost[$path])) {
+            unset($this->lost[$path]);
+            $this->losses = array_values(array_filter($this->losses, static fn (Diagnostic $entry): bool => $entry->path !== $path));
+        }
     }
 
     public function lostAt(string $path): bool

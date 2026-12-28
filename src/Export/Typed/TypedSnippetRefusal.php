@@ -15,16 +15,18 @@ use MarkupCarve\Carve\Ast\Node\SnippetUse;
 final readonly class TypedSnippetRefusal
 {
     /**
-     * @param string $code The code the engine reports, `snippet-budget` for a use past a budget.
+     * @param string $code The code the engine reports.
      * @param \MarkupCarve\Carve\Ast\Node $placed The node written in the use's place.
      * @param \MarkupCarve\Carve\Ast\Node\SnippetUse $use
      * @param \MarkupCarve\Carve\Ast\Node\SnippetUse|null $authored The authored use, where the use stands in a copy.
+     * @param string|null $message Null for a use past the text budget that an earlier one reported already.
      */
     public function __construct(
         public string $code,
         public Node $placed,
         public SnippetUse $use,
         public ?SnippetUse $authored,
+        public ?string $message,
     ) {
     }
 }

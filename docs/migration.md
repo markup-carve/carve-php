@@ -188,7 +188,7 @@ $source = $result->source;
 $tree = $result->tree; // a readonly Document
 ```
 
-`PhpImport` also takes the Markdown dialect switches `math`, `highlight`, `fencedDivs`, `attributes`,
+`PhpImport` also takes the Markdown dialect switches `math`, `highlight`, `superscript`, `fencedDivs`, `attributes`,
 `inlineFootnotes` and `abbreviations`. The HTML budgets `maxNodes` and `maxDepth` are `Options` (C2-M-114).
 
 ### 9. Export a tree
@@ -357,8 +357,8 @@ and `parse()` throws `CarveOptionError` for it.
   `$startOffset` and `$endOffset` with `-1` for no range: read `$d->range?->startOffset` and test
   `$d->range === null` where 0.2.0 tested `$d->startOffset < 0`. An `IncludeSite` carries `?ByteRange $range` too.
   `new Diagnostic(..., $path, 2, 5)` becomes `new Diagnostic(..., $path, new ByteRange(2, 5))`.
-- `Diagnostic::$code` stays a string, since importers add codes of their own. `Diagnostic::knownCode()` reads it
-  as a `DiagnosticCode` case, the codes of `data/lint-rules.json`, and gives null for any other code.
+- `Diagnostic::$code` is a `RecordCode` whose string is in `value`, since importers add codes of their own; it casts to
+  that string and encodes to JSON as one. `Diagnostic::knownCode()` reads it as a `DiagnosticCode` case, the codes of `data/lint-rules.json`, and gives null for any other code.
 - Every result record (`ParseResult`, `LayoutResult`, `RenderResult`, `WriteResult`, `ExportResult`,
   `MigrationResult`, `MergeResult`, `SourcePatchResult`), `Diagnostic`, `IncludeSite`, `ByteRange` and
   `SourcePatchDiagnostic` is a `final readonly class` that implements `JsonSerializable`. `ImportResult` implements
@@ -437,7 +437,7 @@ pass `json_encode()` of the data instead. A direction that arrives as text goes 
 | `new ProseMirrorToCarve(['mapping' => $m])` | `new ProseMirrorToCarve($m)` |
 | `->convert($doc, array)`, `->convertWithDiagnostics($doc, array)` | `->convert($doc, ?Options)`, `->convertWithDiagnostics($doc, ?Options)` |
 | `->toTree($doc)`, an array | `->toTree($doc)`, a `Document` |
-| `->toTreeWithOrigins($doc)`, an array with `tree`, `origins` and `pointers` | a `ProseMirrorTree` with the same three fields, `tree` a `Document` |
+| `->toTreeWithOrigins($doc)`, an array with `tree`, `origins` and `pointers` | a `ProseMirrorTree` with the same three fields, `tree` a `Document`, and `ignoredAttributes` |
 
 `ProseMirrorToCarve::carveTypeFor()` and `proseMirrorNames()` stay static.
 

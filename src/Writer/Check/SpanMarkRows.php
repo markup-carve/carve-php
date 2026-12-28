@@ -27,6 +27,13 @@ final class SpanMarkRows
     public readonly array $rows;
 
     /**
+     * The cells whose row span no mark spells.
+     *
+     * @var list<string>
+     */
+    public readonly array $unspelled;
+
+    /**
      * The paths of the changed rows and of every node above them.
      *
      * @var array<string, true>
@@ -43,11 +50,14 @@ final class SpanMarkRows
     public function __construct(NodeRead $read, ReadonlyNode $tree)
     {
         $rows = [];
+        $unspelled = [];
         $pending = [[$tree, '']];
         while (($entry = array_pop($pending)) !== null) {
             [$node, $path] = $entry;
             if ($node instanceof Table) {
-                $rows += SpanMarks::of($read, $node, $path)->rows ?? [];
+                $marks = SpanMarks::of($read, $node, $path);
+                $rows += $marks->rows ?? [];
+                array_push($unspelled, ...($marks->unspelled ?? []));
 
                 continue;
             }
@@ -64,6 +74,7 @@ final class SpanMarkRows
             }
         }
         $this->rows = $rows;
+        $this->unspelled = $unspelled;
         $holders = $rows === [] ? [] : ['' => true];
         foreach (array_keys($rows) as $row) {
             for ($path = (string)$row; $path !== '' && !isset($holders[$path]); $path = substr($path, 0, (int)strrpos($path, '/'))) {

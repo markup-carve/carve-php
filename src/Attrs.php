@@ -219,11 +219,12 @@ final class Attrs
     }
 
     /**
-     * `applyTo()` for a scanned inline builder; the language stays on the node.
+     * `applyTo()` for a scanned inline builder; the language stays on the node. `endRun()` follows the last
+     * attribute block of `$node`.
      *
      * @internal
      */
-    public function applyToBuilder(InlineBuilder $node): void
+    public function applyToBuilder(InlineBuilder $node, ?AttributeKeyIndex $keys = null): void
     {
         if ($this->lang !== null) {
             if ($node->lang === null && $node->attrs !== null) {
@@ -236,19 +237,25 @@ final class Attrs
         }
         $existing = $node->attrs;
         if ($existing !== null) {
-            $existing->merge($this);
-            if ($node->kind !== NodeType::Span) {
-                $existing->mergeSemanticVariants();
-            }
+            $existing->merge($this, $keys);
 
             return;
         }
         $copy = clone $this;
         $copy->lang = null;
-        if ($node->kind !== NodeType::Span) {
-            $copy->mergeSemanticVariants();
-        }
         $node->attrs = $copy;
+    }
+
+    /**
+     * Behind the last attribute block of `$node`.
+     *
+     * @internal
+     */
+    public function endRun(InlineBuilder $node): void
+    {
+        if ($node->kind !== NodeType::Span) {
+            $this->mergeSemanticVariants();
+        }
     }
 
     /**

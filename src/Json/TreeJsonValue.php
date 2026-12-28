@@ -20,7 +20,7 @@ final class TreeJsonValue
      */
     public function of(Document $tree): stdClass
     {
-        $value = json_decode(Carve::encodeTree($tree), false, 100000, JSON_THROW_ON_ERROR);
+        $value = DeepJson::decode(Carve::encodeTree($tree));
 
         return $value instanceof stdClass ? $value : new stdClass();
     }

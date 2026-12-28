@@ -147,9 +147,12 @@ trait TypedMarkdownBlocks
     {
         $this->attributesLoss($node, $node->attrs);
 
-        $written = MarkdownSyntax::paragraphText($this->inline->inlines($node->children)) . "\n\n";
+        $text = MarkdownSyntax::paragraphText($this->inline->inlines($node->children));
+        if ($text === '' && $node->caption === null) {
+            return '';
+        }
 
-        return $this->flattened->captioned($node, $written, $node->caption, "\n");
+        return $this->flattened->captioned($node, $text . "\n\n", $node->caption, "\n");
     }
 
     private function heading(Heading $node): string
@@ -199,7 +202,8 @@ trait TypedMarkdownBlocks
         $token = preg_split('/[ \t\n]/', MarkdownSyntax::clean($node->syntax ?? ''))[0] ?? '';
         $title = $this->run->nodes->attrs($node->attrs)?->exact('title');
         if ($title === null && $node->title !== null) {
-            $title = (new TypedMarkdownSlugs($this->leaves, $this->run->nodes))->plain($node->title, false);
+            $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes, $this->listTables, $this->exporters, $this->profile);
+            $title = $slugs->plain($node->title, false);
         }
         $info = $token;
         if ($title !== null) {
@@ -310,7 +314,7 @@ trait TypedMarkdownBlocks
         // A tight list writes a paragraph bare only as the first block of its item (C2-H-034). Where no item starts
         // with one, every paragraph has `<p>`, which Markdown gives only a loose list.
         $tight = $node->spacing === ListSpacing::Tight && !$this->paragraphsAllWrapped($node);
-        $counter = $ordered ? $marker->start ?? 1 : 1;
+        $start = $ordered ? $marker->start ?? 1 : 1;
         $out = '';
         foreach ($node->children as $at => $item) {
             if (!$item instanceof ListItem) {
@@ -319,7 +323,9 @@ trait TypedMarkdownBlocks
             if (!$tight && $at > 0) {
                 $out .= "\n";
             }
-            $prefix = $ordered ? ($counter++) . $mark . ' ' : $mark . ' ';
+            // CommonMark reads at most nine digits in a marker, and takes the number of the first item alone.
+            $number = $start + $at > 999_999_999 ? 1 : $start + $at;
+            $prefix = $ordered ? $number . $mark . ' ' : $mark . ' ';
             $pad = strlen($prefix);
             if ($item->task !== null) {
                 $prefix .= $item->task->mark === TaskMark::X ? '[x] ' : '[ ] ';
@@ -446,7 +452,8 @@ trait TypedMarkdownBlocks
             return '';
         }
         $definitions = [];
-        foreach ($scan->definitions as $note) {
+        $labels = $this->run->notes;
+        foreach ($labels === null ? $scan->definitions : $labels->definitions as $note) {
             $depth = $this->run->linkDepth;
             $this->run->linkDepth = 0;
             try {
@@ -454,14 +461,15 @@ trait TypedMarkdownBlocks
             } finally {
                 $this->run->linkDepth = $depth;
             }
-            $marker = '[^' . MarkdownSyntax::escapeHtml($note->key) . ']: ';
+            $label = $labels?->of($note) ?? $note->key;
+            $marker = '[^' . MarkdownSyntax::escapeHtml($this->run->gfmNoteLabels[$label] ?? $label) . ']: ';
             $definitions[spl_object_id($note)] = MarkdownSyntax::withMarker($marker, $body, 4);
         }
         if ($definitions === [] && $this->run->inlineNotes === []) {
             return '';
         }
 
-        return $scan->ordered($doc, $definitions);
+        return $scan->ordered($doc, $definitions, $this->listTables);
     }
 
     private function frontmatter(Document $doc): string

@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\SourceFormat;
+use MarkupCarve\Carve\Writer\NodeRead;
 
 /**
  * Tables of readonly nodes as ProseMirror tables: rectangular, with the sections, comments and span marks they cannot
@@ -115,15 +116,25 @@ final class ProseMirrorTables
             return null;
         }
         // ProseMirror tables are rectangular: short rows get marked padding cells, which the way back drops while empty.
-        $widths = Kit::gridWidths($this->rowSpans($rows));
+        $sizes = $this->rowSpans($rows);
+        $widths = Kit::gridWidths($sizes);
+        $written = $this->writtenWidths($rows, $sizes) ?? $widths;
         $width = $widths === [] ? 0 : max($widths);
+        $writtenWidth = $written === [] ? 0 : max($written);
         $pad = ['type' => 'tableCell', 'attrs' => ['carve' => ['$pad' => true]], 'content' => [['type' => 'paragraph']]];
         foreach ($rows as $i => $row) {
-            $content = Kit::nodes($row['content']);
-            for ($column = $widths[$i]; $column < $width; $column++) {
-                $content[] = $pad;
+            $missing = $width - $widths[$i];
+            if ($missing === 0) {
+                continue;
             }
-            $rows[$i]['content'] = $content;
+            // The columns that are never written share the last padding cell, so no count sets the number of cells.
+            $length = max(1, min($missing, $writtenWidth - $written[$i]));
+            $cells = array_fill(0, $length, $pad);
+            if ($missing > $length) {
+                $rest = $missing - $length + 1;
+                $cells[$length - 1]['attrs'] = ['carve' => ['$pad' => true, '$padColumns' => $rest], 'colspan' => $rest];
+            }
+            $rows[$i]['content'] = [...Kit::nodes($row['content']), ...$cells];
         }
         $carve = $this->json->fields($node, ['caption']);
         $carve['$sections'] = $sections;
@@ -142,6 +153,34 @@ final class ProseMirrorTables
         }
 
         return ['type' => 'table', 'attrs' => ['carve' => $carve], 'content' => $rows];
+    }
+
+    /**
+     * The row widths with each count as it is written, null where no count is above the limit (C2-W-145).
+     *
+     * @param array<int, EditorNode> $rows
+     * @param list<list<array{int, int}>> $sizes
+     *
+     * @return array<int>|null
+     */
+    private function writtenWidths(array $rows, array $sizes): ?array
+    {
+        $wide = array_filter($sizes, static fn (array $cells): bool => max([0, ...array_column($cells, 0)]) > NodeRead::WRITTEN_COLSPAN);
+        if ($wide === []) {
+            return null;
+        }
+        $spans = new TableSpans();
+        $written = [];
+        foreach ($sizes as $index => $cells) {
+            $marked = isset($wide[$index]) ? $spans->marked(Kit::carveOf($rows[$index])) : [];
+            $row = [];
+            foreach ($cells as $at => [$colspan, $rowspan]) {
+                $row[] = [min($colspan, max(NodeRead::WRITTEN_COLSPAN, $marked[$at] ?? 1)), $rowspan];
+            }
+            $written[] = $row;
+        }
+
+        return Kit::gridWidths($written);
     }
 
     /**

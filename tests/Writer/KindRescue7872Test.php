@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -54,7 +55,7 @@ final class KindRescue7872Test extends TestCase
         $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '3.0', 'children' => [$block]]));
 
         $this->assertSame([], $result->diagnostics);
-        $this->assertSame($expected, $result->source);
+        WrittenAs::assert($expected, $result->source);
     }
 
     /**
@@ -80,6 +81,6 @@ final class KindRescue7872Test extends TestCase
         $result = Carve::importDocument($html);
 
         $this->assertSame([], $result->codes());
-        $this->assertSame($expected, $result->source);
+        WrittenAs::assert($expected, $result->source);
     }
 }

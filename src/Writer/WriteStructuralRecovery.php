@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Layout\Layout;
@@ -48,6 +49,16 @@ trait WriteStructuralRecovery
     private bool $splitTexts = false;
 
     /**
+     * Whether the supplied tree may hold blanks that `writeTrimmed()` leaves out.
+     */
+    private bool $endsLineBlank = false;
+
+    /**
+     * Whether a value in a table cell of the supplied tree may hold a line feed.
+     */
+    private bool $feedsCellLine = false;
+
+    /**
      * The core readings of the write in progress, where its tree declares an extension.
      */
     private ?CoreSources $coreSources = null;
@@ -79,6 +90,11 @@ trait WriteStructuralRecovery
     private bool $noteRetry = false;
 
     /**
+     * Whether a write met a group that `$noteRetry` would write otherwise.
+     */
+    private bool $notesToRetry = false;
+
+    /**
      * C2-W-134: the nearest source and the report.
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree A readonly tree, or a decoded 2.0 tree.
@@ -95,13 +111,58 @@ trait WriteStructuralRecovery
         if ($this->hosted) {
             return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
         }
+        if ($this->parsedSource === null) {
+            $tree = (new WriterInput())->node($tree);
+        }
+        $limit = $tree instanceof Document && ($this->parsedSource === null || isset($options['extensions']))
+            ? new SpanLimit($this->nodeRead, $tree) : null;
+        $limited = $limit?->tree();
+        if ($limited !== null) {
+            return $limit->reported($this->writeWithDiagnostics($limited, $layout, $options, $readsSupplied));
+        }
         // A parse gives no such field unless an extension made it.
         $written = $this->parsedSource !== null && !isset($options['extensions'])
             ? $this->writeRecovered($tree, $layout, $options, $readsSupplied)
             : $this->writeHosted($tree, $layout, $options, $readsSupplied);
+        if ($written->diagnostics !== [] && $this->parsedSource === null && $tree instanceof Document) {
+            $spans = new SpelledSpans($this->nodeRead, $tree);
+            $marked = $spans->tree();
+            $written = $marked === null ? $this->withNamedLosses($tree, $written, $options, $readsSupplied)
+                : $spans->located($this->withNamedLosses($marked, $spans->placed($written), $options, $readsSupplied));
+        }
         $bare = $this->inNoteForms($written->source, $options);
 
         return $bare === $written->source ? $written : new WriteResult($bare, $written->diagnostics);
+    }
+
+    /**
+     * The write of `$tree` with the losses and the table rows that another loss hides.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function withNamedLosses(Document $tree, WriteResult $written, array $options, bool $readsSupplied): WriteResult
+    {
+        $parse = fn (string $source): Document => $this->compare->positioned($source, $options);
+        $written = (new IndependentLosses($this->nodeRead))->with(
+            $tree,
+            $written,
+            fn (Document $spelled): WriteResult => $this->writeHosted($spelled, null, $options, $readsSupplied),
+            $parse,
+        );
+        $aligned = ($options['alignTables'] ?? false) === true;
+        if (!$aligned && $this->fieldsOnly->covers($tree, $written)) {
+            return $written;
+        }
+
+        return (new TableRepair(
+            $this->nodeRead,
+            fn (Document $tables, Layout $layout): WriteResult => $this->writeHosted($tables, $layout, $options, $readsSupplied),
+            $parse,
+            $aligned,
+        ))->with($tree, $written);
     }
 
     /**
@@ -131,24 +192,160 @@ trait WriteStructuralRecovery
             if (!$tree instanceof Document) {
                 return $this->writeRecovered($tree, $layout, $options, $readsSupplied);
             }
-            $tree = $this->withCoreSources($tree, $options);
-            $scan = new SuppliedScan($this->nodeRead, $tree);
-            $this->mayOmit = $scan->mayOmit();
-            $this->splitTexts = $scan->hasSplitTexts();
 
-            $this->unhosted = $scan->hasUnhosted();
-
-            return $this->unhosted
-                ? $this->writeWithoutUnhosted($tree, $layout, $options, $readsSupplied)
-                : $this->writeOmitting($tree, $layout, $options, $readsSupplied);
+            return (new FieldReports($this->nodeRead))->settled(
+                $tree,
+                $this->writeSnippetLines($tree, $layout, $options, $readsSupplied),
+            );
         } finally {
             $this->hosted = false;
             $this->unhosted = false;
             $this->mayOmit = false;
             $this->splitTexts = false;
+            $this->endsLineBlank = false;
+            $this->feedsCellLine = false;
             $this->coreSources = null;
             $this->sourceRounds = 0;
         }
+    }
+
+    /**
+     * The write of `$tree` with each snippet value on one line. The fallback of an extension changes only where its source
+     * is lost, because the source is compared with the node (C2-X-049).
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeSnippetLines(Document $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
+    {
+        $failed = [];
+        do {
+            $this->sourceRounds = 0;
+            $snippets = new SnippetLines($this->nodeRead, $failed);
+            $children = $snippets->children($tree);
+            if ($children === null) {
+                $written = $this->writeScanned($tree, $layout, $options, $readsSupplied);
+            } else {
+                $lines = $this->nodeRead->withChildren($tree, $children);
+                $written = $this->writeScanned($lines, $snippets->layout($layout), $options, $readsSupplied);
+                $written = new WriteResult($written->source, $snippets->losses($written->diagnostics));
+            }
+            $refused = $snippets->refused($written->diagnostics);
+            $failed += $refused;
+        } while ($refused !== []);
+
+        return $children === null ? $written : new WriteResult($written->source, EntryOrder::sort($tree, $written->diagnostics));
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeScanned(Document $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
+    {
+        $core = $this->withCoreSources($tree, $options);
+        $scan = new SuppliedScan($this->nodeRead, $core);
+        if (!$scan->mayHoldBlankBody()) {
+            return $this->writeAsScanned($scan, $core, $layout, $options, $readsSupplied);
+        }
+        $bodies = new EmptyBodies($this->nodeRead);
+        $filled = $bodies->filled($core);
+        $written = $filled === null
+            ? $this->writeAsScanned($scan, $core, $layout, $options, $readsSupplied)
+            : $this->writeFilled($bodies, $filled, $layout, $options, $readsSupplied);
+        // The supplied tree has the fallbacks of the core sources.
+        $sourceless = $bodies->withoutRefusedSources($tree, $written);
+        if ($sourceless !== null) {
+            return $this->writeScanned($sourceless, $layout, $options, $readsSupplied);
+        }
+
+        return $filled === null && !$bodies->hasEmptyNotes() ? $written : $bodies->withLosses($tree, $written);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param \Closure(string): ?string $path The place of a node in the written tree.
+     */
+    private function placedLayout(?Layout $layout, Closure $path): ?Layout
+    {
+        return (new MovedLayout($path))->of($layout);
+    }
+
+    /**
+     * The write of `$filled`, which `$bodies` made, with its losses at the paths of the supplied tree.
+     *
+     * @param \MarkupCarve\Carve\Writer\EmptyBodies $bodies
+     * @param \MarkupCarve\Carve\Ast\Node\Document $filled
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeFilled(
+        EmptyBodies $bodies,
+        Document $filled,
+        ?Layout $layout,
+        array $options,
+        bool $readsSupplied,
+    ): WriteResult {
+        $moved = $this->placedLayout($layout, $bodies->filledPath(...));
+
+        return $bodies->located(
+            $this->writeAsScanned(new SuppliedScan($this->nodeRead, $filled), $filled, $moved, $options, $readsSupplied),
+        );
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\SuppliedScan $scan
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeAsScanned(
+        SuppliedScan $scan,
+        Document $tree,
+        ?Layout $layout,
+        array $options,
+        bool $readsSupplied,
+    ): WriteResult {
+        $spans = $scan->hasSpans() ? new SpelledSpans($this->nodeRead, $tree) : null;
+        $marked = $spans?->tree();
+        if ($spans !== null && $marked !== null) {
+            return $spans->located(
+                $this->writeWithSpans($scan, $marked, $this->placedLayout($layout, $spans->writtenPath(...)), $options, $readsSupplied),
+            );
+        }
+
+        return $this->writeWithSpans($scan, $tree, $layout, $options, $readsSupplied);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\SuppliedScan $scan
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeWithSpans(
+        SuppliedScan $scan,
+        Document $tree,
+        ?Layout $layout,
+        array $options,
+        bool $readsSupplied,
+    ): WriteResult {
+        $this->mayOmit = $scan->mayOmit();
+        $this->splitTexts = $scan->hasSplitTexts();
+        $this->endsLineBlank = $scan->endsLineBlank();
+        $this->feedsCellLine = $scan->feedsCellLine();
+        $this->unhosted = $scan->hasUnhosted();
+
+        return $this->unhosted
+            ? $this->writeWithoutUnhosted($tree, $layout, $options, $readsSupplied)
+            : $this->writeOmitting($tree, $layout, $options, $readsSupplied);
     }
 
     /**
@@ -215,7 +412,11 @@ trait WriteStructuralRecovery
             return $written;
         }
         $read ??= $this->compare->unpositioned($written->source, $options);
+        if ($this->fieldsOnly->in($tree, $written, $read)) {
+            return $written;
+        }
         $found = (new CellBreakLosses($this->nodeRead, $written))->with($tree, $read);
+        $found = (new LineBlockLosses($this->nodeRead, $found))->with($tree, $read);
         $found = (new JoinedTextLosses($this->nodeRead, $found))->with($tree, $read);
 
         return $found === $written ? $written : new WriteResult($found->source, EntryOrder::sort($tree, $found->diagnostics));
@@ -239,21 +440,65 @@ trait WriteStructuralRecovery
     ): WriteResult {
         if ($this->mayOmit || $spliced) {
             $fallbacks = new SplicedFallbacks($this->nodeRead, $tree);
+            // The comments go first: what stands beside them decides whether another node is written as nothing.
             $omitted = new OmittedNodes($this->nodeRead);
-            $kept = $fallbacks->omitting($omitted->in($tree));
+            $comments = (new LineBlockComments($this->nodeRead))->in($tree);
+            $kept = $fallbacks->omitting($comments ?: $omitted->in($tree));
             if ($kept !== null) {
-                $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
+                $moved = $this->placedLayout($layout, $fallbacks->splicedPath(...));
+                $written = $fallbacks->restored($this->writeOmitting($kept, $moved, $options, $readsSupplied, $spliced));
+                $written = $omitted->withSlotLosses($tree, (new LineBlockLosses($this->nodeRead, $written))->withoutKept($tree));
 
-                return $omitted->withSlotLosses(
-                    $tree,
-                    $fallbacks->restored($this->writeOmitting($kept, $moved, $options, $readsSupplied, $spliced)),
-                );
+                return $this->withLazyComments($tree, $comments, $written, $layout, $options, $readsSupplied);
             }
         }
 
-        return $this->splitTexts || $this->unhosted || $this->mayOmit || $spliced
+        $written = $this->splitTexts || $this->unhosted || $this->mayOmit || $spliced
             ? $this->writeJoined($tree, $layout, $options, $readsSupplied, $spliced)
             : $this->writeSpliced($tree, $layout, $options, $readsSupplied);
+        $sourceless = (new RefusedLineSources($this->nodeRead, $written))->without($tree);
+        if ($sourceless === null) {
+            return $written;
+        }
+        $this->mayOmit = true;
+
+        return $this->writeOmitting($sourceless, $layout, $options, $readsSupplied, $spliced);
+    }
+
+    /**
+     * C2-B-024: a comment before an extension whose source is refused ends its line where the fallback writes nothing. The
+     * tree is then written once more with the fallbacks in place.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|null> $comments What `LineBlockComments` left out, by path.
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function withLazyComments(
+        Document $tree,
+        array $comments,
+        WriteResult $written,
+        ?Layout $layout,
+        array $options,
+        bool $readsSupplied,
+    ): WriteResult {
+        $fallbacks = new SplicedFallbacks($this->nodeRead, $tree, $this->coreSources);
+        $spliced = $comments === [] || $this->coreSources === null ? null : $fallbacks->without($written->diagnostics);
+        if ($spliced === null) {
+            return $written;
+        }
+        $left = (new LineBlockComments($this->nodeRead))->in($spliced);
+        foreach (array_keys(array_filter($comments)) as $path) {
+            if (!array_key_exists((string)$fallbacks->splicedPath($path), $left)) {
+                $moved = $this->placedLayout($layout, $fallbacks->splicedPath(...));
+
+                return $fallbacks->restored($this->writeOmitting($spliced, $moved, $options, $readsSupplied, true));
+            }
+        }
+
+        return $written;
     }
 
     /**
@@ -305,7 +550,7 @@ trait WriteStructuralRecovery
             $fallbacks = new SplicedFallbacks($this->nodeRead, $tree);
             $spliced = $fallbacks->without($written->diagnostics ?? $this->misplaced($tree, $layout, $options));
             if ($spliced !== null) {
-                $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
+                $moved = $this->placedLayout($layout, $fallbacks->splicedPath(...));
 
                 return $fallbacks->restored($this->writeOmitting($spliced, $moved, $options, $readsSupplied, true));
             }
@@ -339,7 +584,7 @@ trait WriteStructuralRecovery
             return $written;
         }
         $this->sourceRounds++;
-        $moved = $layout === null ? null : $this->movedLayout($layout, $fallbacks);
+        $moved = $this->placedLayout($layout, $fallbacks->splicedPath(...));
 
         return $fallbacks->restored($this->writeOmitting($spliced, $moved, $options, $readsSupplied, true));
     }
@@ -372,22 +617,6 @@ trait WriteStructuralRecovery
     }
 
     /**
-     * The record with the paths of the spliced tree, without the entries of the replaced extensions.
-     */
-    private function movedLayout(Layout $layout, SplicedFallbacks $fallbacks): Layout
-    {
-        $nodes = [];
-        foreach ($layout->nodes as $entry) {
-            $moved = $this->remappedEntry($entry, $fallbacks->splicedPath(...));
-            if ($moved !== null) {
-                $nodes[] = $moved;
-            }
-        }
-
-        return $layout->withNodes($nodes);
-    }
-
-    /**
      * The losses of one write without its checks, which reports each source that does not read back where it stands.
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
@@ -414,19 +643,20 @@ trait WriteStructuralRecovery
      */
     private function writeRecovered(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
+        $trimmedOnly = $this->writeTrimmedOnly($tree, $layout, $options, $readsSupplied);
+        if ($trimmedOnly !== null) {
+            return $trimmedOnly;
+        }
         $written = $this->noteRecovered($tree, $layout, $options, $readsSupplied);
         if (!$tree instanceof Node || $this->legacyRecovery || $this->noteRetry || ($written->diagnostics === [] && !$this->unhosted)) {
             return $written;
         }
-        $removed = [];
-        $trimmed = $this->parsedSource === null && $tree instanceof Document
-            ? $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed) : $tree;
-        if ($trimmed !== $tree) {
-            // C2-W-151: without the blanks that end a line, what stands before them ends it.
-            $written = $this->writeRecovered($trimmed, LineEndBlanks::remapLayout($layout, $removed), $options, $readsSupplied);
-
-            return $removed === [] ? $written
-                : new WriteResult($written->source, (new SuppliedLossPaths($removed))->losses($written->diagnostics));
+        if ($this->fieldsOnly->covers($tree, $written)) {
+            return $written;
+        }
+        $trimmed = $this->writeTrimmed($tree, $layout, $options, $readsSupplied);
+        if ($trimmed !== null) {
+            return $trimmed;
         }
         if ($written->diagnostics === []) {
             return $written;
@@ -446,6 +676,46 @@ trait WriteStructuralRecovery
     }
 
     /**
+     * The write of `$tree` without the blanks that end a line where its own write is certain to lose something, which
+     * `writeRecovered()` then throws away.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeTrimmedOnly(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): ?WriteResult
+    {
+        $first = $this->endsLineBlank && $this->parsedSource === null && !$this->legacyRecovery && !$this->noteRetry;
+
+        return $first && $tree instanceof Document && (new UnreadableShapes())->in($tree)
+            ? $this->writeTrimmed($tree, $layout, $options, $readsSupplied) : null;
+    }
+
+    /**
+     * C2-W-151: the write of `$tree` without the blanks that end a line, or null where it holds none. Without them, what
+     * stands before them ends the line.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param bool $readsSupplied
+     */
+    private function writeTrimmed(Node $tree, ?Layout $layout, array $options, bool $readsSupplied): ?WriteResult
+    {
+        $removed = [];
+        $trimmed = $this->parsedSource === null && $tree instanceof Document
+            ? $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed) : $tree;
+        if ($trimmed === $tree) {
+            return null;
+        }
+        $written = $this->writeRecovered($trimmed, LineEndBlanks::remapLayout($layout, $removed), $options, $readsSupplied);
+
+        return $removed === [] ? $written
+            : new WriteResult($written->source, (new SuppliedLossPaths($removed))->losses($written->diagnostics));
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
@@ -453,9 +723,16 @@ trait WriteStructuralRecovery
      */
     private function noteRecovered(Node|array $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
-        $written = $this->structurallyRecovered($tree, $layout, $options, $readsSupplied);
+        $outer = $this->notesToRetry;
+        $this->notesToRetry = false;
+        try {
+            $written = $this->structurallyRecovered($tree, $layout, $options, $readsSupplied);
+        } finally {
+            $toRetry = $this->notesToRetry;
+            $this->notesToRetry = $outer || $toRetry;
+        }
         if (
-            $written->diagnostics === [] || $this->legacyRecovery || $this->noteRetry
+            !$toRetry || $written->diagnostics === [] || $this->legacyRecovery || $this->noteRetry
             || preg_match(self::NOTE_AND_PAIR[0], $written->source) !== 1
             || preg_match(self::NOTE_AND_PAIR[1], $written->source) !== 1
         ) {
@@ -473,6 +750,8 @@ trait WriteStructuralRecovery
     }
 
     /**
+     * @phpstan-impure
+     *
      * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
@@ -485,7 +764,10 @@ trait WriteStructuralRecovery
         bool $readsSupplied,
     ): WriteResult {
         $written = $this->writeOnceWithDiagnostics($tree, $layout, $options, $readsSupplied);
-        if ($this->legacyRecovery || !$this->onlyStructuralLoss($written)) {
+        if (
+            $this->legacyRecovery || !$this->onlyStructuralLoss($written)
+            || ($tree instanceof Document && (new UnreadableShapes())->in($tree))
+        ) {
             return $written;
         }
         $this->legacyRecovery = true;
@@ -498,17 +780,20 @@ trait WriteStructuralRecovery
         return $recovered->diagnostics === [] ? $recovered : $written;
     }
 
+    /**
+     * A changed reference key beside a structural loss can come from it, so it keeps no write from the recovery.
+     */
     private function onlyStructuralLoss(WriteResult $written): bool
     {
-        if ($written->diagnostics === []) {
-            return false;
-        }
+        $isStructural = false;
         foreach ($written->diagnostics as $entry) {
-            if (!isset(self::RECOVERABLE_CODES[$entry->code->value])) {
+            $isRecoverable = isset(self::RECOVERABLE_CODES[$entry->code->value]);
+            if (!$isRecoverable && !str_ends_with((string)$entry->path, '/key')) {
                 return false;
             }
+            $isStructural = $isStructural || $isRecoverable;
         }
 
-        return true;
+        return $isStructural;
     }
 }

@@ -48,6 +48,11 @@ final class EngineOptions
      */
     public bool $parseIds = false;
 
+    /**
+     * With `parseIds`, the value under which a heading without an id gets one; null leaves it without.
+     */
+    public ?HeadingIds $missingIds = null;
+
     public RenderMode $mode = RenderMode::Interactive;
 
     public RenderProfile $profile = RenderProfile::Full;
@@ -179,6 +184,8 @@ final class EngineOptions
     public int $includeDepth = Tables::INCLUDE_DEPTH;
 
     public int $includeBytes = Tables::INCLUDE_BYTES;
+
+    public int $includeCount = Tables::INCLUDE_COUNT;
 
     public int $includeDiagnostics = Tables::INCLUDE_DIAGNOSTICS;
 

@@ -336,6 +336,35 @@ trait CompareRules7
      */
     public function compareBlocks(array $es, array $as, Node $owner, bool $absorbed = false): void
     {
+        $readForms = new ReadForms();
+        foreach ($readForms->unread($this->c->w, $es) as $block) {
+            $this->c->losses[] = [$block, null];
+        }
+        $es = $readForms->read($this->c->w, $es);
+        $forms = count($this->c->forms);
+        $losses = count($this->c->losses);
+        $this->compareRead($es, $as, $owner, $absorbed);
+        if (count($this->c->losses) === $losses) {
+            return;
+        }
+        foreach ($es as $e) {
+            if (self::isInlineParent($e) && $e->holdsBlankLine()) {
+                $this->c->settlesByText = true;
+                (new PlacedComparison($this->c))->compare($es, $as, $forms);
+
+                return;
+            }
+        }
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     * @param bool $absorbed
+     */
+    private function compareRead(array $es, array $as, Node $owner, bool $absorbed): void
+    {
         $before = $this->c->changes();
         $skipped = 0;
         if (!$this->compareInOrder($es, $as, $absorbed, $skipped)) {
@@ -415,7 +444,6 @@ trait CompareRules7
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
-     * @param bool $rescueRound
      * @param \MarkupCarve\Carve\Writer\Check\Node|null $parsed
      * @param bool $stageB
      * @param string $source
@@ -430,11 +458,9 @@ trait CompareRules7
         bool $first,
         bool $stageB = false,
         ?Node $parsed = null,
-        bool $rescueRound = false,
     ): Check {
         $check = new Check($w);
         $check->stageB = $stageB;
-        $check->rescueRound = $rescueRound;
         $check->source = $source;
         if ($parsed === null) {
             // The previous parse is not needed past this point, and a long group holds two full trees otherwise.
@@ -453,6 +479,7 @@ trait CompareRules7
         $check->compare()->compareBlocks($group, $parsed->children(), $document);
         $check->compare()->escapeOpeners($parsed, $first ? 1 : 2);
         (new StageBLines())->placeOpenedLineEscapes($check);
+        (new ReadForms())->dropStandIns($check);
         if (
             getenv('CARVE_COUNTER_CHECK') === '1' && $first && count($group) === 1
             && $group[0]->kind === NodeType::Paragraph && count($parsed->children()) === 1

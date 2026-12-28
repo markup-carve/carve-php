@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Import\ImportInputReason;
 use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\Import\ImportLimitOption;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\PatchErrorReason;
 use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Layout\LayoutErrorReason;
@@ -220,7 +221,8 @@ final class ErrorTable7850Test extends TestCase
 
     public function testMigrationJsonBeyondTheDecoderDepthIsTooDeep(): void
     {
-        $json = '{"type":"document","astVersion":"3.0","children":' . str_repeat('[', 4096) . str_repeat(']', 4096) . '}';
+        $lists = str_repeat('[', DeepJson::DEPTH) . str_repeat(']', DeepJson::DEPTH);
+        $json = '{"type":"document","astVersion":"3.0","children":' . $lists . '}';
         try {
             Carve::migrateTree($json);
             $this->fail('no CarveTreeError');

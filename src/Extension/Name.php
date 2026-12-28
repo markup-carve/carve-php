@@ -15,7 +15,6 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text;
@@ -74,6 +73,7 @@ enum Name: string
         'smart_quotes' => [SmartQuotes::class, 'bundle'],
         'spoiler' => [Spoiler::class, 'bundle'],
         'tab_normalize' => [Transforms::class, 'tabNormalize'],
+        'table_chart' => [TableChart::class, 'bundle'],
         'table_of_contents' => [Navigation::class, 'tableOfContents'],
         'toc_placement' => [Navigation::class, 'tocPlacement'],
         'vega_lite' => [FencedRender::class, 'vegaLite'],
@@ -110,6 +110,7 @@ enum Name: string
     case SmartQuotes = 'smart_quotes';
     case Spoiler = 'spoiler';
     case TabNormalize = 'tab_normalize';
+    case TableChart = 'table_chart';
     case TableOfContents = 'table_of_contents';
     case Tabs = 'tabs';
     case TocPlacement = 'toc_placement';
@@ -451,7 +452,7 @@ enum Name: string
             renderer: new ClosureRenderer(static function (TypedNode $node, RenderHost $host) use ($class): OutputNode {
                 $body = $node instanceof BlockExtension ? (new Props($node->props))->string('body') : null;
 
-                return new Element('pre', [new Attribute('class', $class)], [new Text($body ?? '')]);
+                return new Element('pre', FenceAttributes::of($node, $host, $class, ''), [new Text($body ?? '')]);
             }),
         );
     }

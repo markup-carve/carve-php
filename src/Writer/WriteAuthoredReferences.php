@@ -52,7 +52,7 @@ trait WriteAuthoredReferences
         }
         // A minimal empty document has no nodes or root fields to audit, and needs only C2-W-022's final line feed.
         if (
-            $layout === null && $options === [] && $tree->children === []
+            $layout === null && $options === [] && $tree->children === [] && $tree->resources === null
             && $tree == new Document([], AstVersion::CURRENT)
         ) {
             return new WriteResult("\n", []);
@@ -65,21 +65,9 @@ trait WriteAuthoredReferences
 
             return new WriteResult($written->source, EntryOrder::sort($tree, [...$rootLost->losses, ...$written->diagnostics]));
         }
-        $leadBreaks = false;
-        $flat = FlatSlots::of($this->nodeRead, $tree, $leadBreaks);
-        if ($flat !== null) {
-            $flatTree = $this->nodeRead->withChildren($tree, $flat->children);
-            $written = $this->writeWithDiagnostics($flatTree, $flat->layout($layout), $options, $readsSupplied);
-
-            return new WriteResult($written->source, EntryOrder::sort($tree, $flat->losses($written->diagnostics)));
-        }
-        $lead = $leadBreaks ? new CaptionLeadBreaks($this->nodeRead) : null;
-        $leadChildren = $lead?->children($tree);
-        if ($lead !== null && $leadChildren !== null) {
-            $leadTree = $this->nodeRead->withChildren($tree, $leadChildren);
-            $written = $this->writeWithDiagnostics($leadTree, $lead->layout($layout), $options, $readsSupplied);
-
-            return new WriteResult($written->source, EntryOrder::sort($tree, $lead->losses($written->diagnostics)));
+        $respelled = $this->writeRespelled($tree, $layout, $options, $readsSupplied);
+        if ($respelled !== null) {
+            return $respelled;
         }
 
         // A write nested in another, as of an extension body, keeps its own group check.
@@ -100,7 +88,7 @@ trait WriteAuthoredReferences
             $parsedSource = $this->parsedSource;
             $findings = $this->attributeValueFindings($tree);
             $tree = $this->attributeValuesSpelled($tree, $findings);
-            $this->lossReported = $findings->losses !== [];
+            $this->lossReported = $findings->hasKeyValueLoss();
             // C2-W-088, C2-W-075 (carve-js#5201): the rounds write every reference from the tree, so the escapes
             // outside a reference never depend on its authored spelling; the verbatim texts are taken after them.
             $verbatim = $this->verbatimTexts($tree, $layout, $options);
@@ -137,10 +125,11 @@ trait WriteAuthoredReferences
                 $this->authoredGroupForm = $outerAuthored;
             }
 
-            $written = $this->withAttributeValueLosses($written, $findings->losses, $findings->fallbackNodes);
+            $written = $this->withAttributeValueLosses($written, $findings);
             $written = $this->withUnreadLosses($written, $tree, $layout, $options);
             $written = $this->withUnspelledTextField($written, $tree);
             $written = $this->withLostTextShape($written, $tree);
+            $written = $this->withOrphanedAttributeLines($written, $tree);
             $written = $this->withEmptyCodeLosses($written, $tree);
             $written = (new AltLineEndLosses($this->nodeRead))->with($tree, $written);
             if (!$this->readsSupplied) {
@@ -446,7 +435,7 @@ trait WriteAuthoredReferences
                 if ($pos[1] !== $to) {
                     return null;
                 }
-                $text .= $this->withoutPrefixes($decode($at, $pos[0]), $prefix, $quotes) . $spelled;
+                $text .= $this->withoutPrefixes($decode($at, $pos[0]), $prefix, $quotes) . rtrim($spelled, " \t");
                 $at = $to;
 
                 continue;
@@ -458,7 +447,7 @@ trait WriteAuthoredReferences
         }
         $text .= $this->withoutPrefixes($decode($at, $to), $prefix, $quotes);
 
-        return (new AuthoredContent($this->nodeRead))->normalize($text, $leaf, $authored, $from, $prefix, $quotes);
+        return (new AuthoredContent($this->nodeRead))->normalize($text, $leaf);
     }
 
     /**

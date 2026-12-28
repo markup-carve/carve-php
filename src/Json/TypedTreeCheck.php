@@ -62,6 +62,7 @@ final readonly class TypedTreeCheck
         $json = json_encode(
             (new ReadonlyInput(jsonObjects: true))->tree($tree),
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE,
+            DeepJson::DEPTH,
         );
         TreeReader::check($json === false ? '' : $json, $this->reader);
     }

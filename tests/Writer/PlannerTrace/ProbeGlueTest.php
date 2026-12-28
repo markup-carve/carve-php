@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer\PlannerTrace;
 
 use MarkupCarve\Carve\Test\Support\ReadonlyTree;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -57,7 +58,7 @@ final class ProbeGlueTest extends TestCase
             ],
         ];
 
-        $this->assertSame('{*\\` *}{*\\`b*+*}', self::repaired($paragraph));
+        WrittenAs::assert('{*\\` *}{*\\`b*+*}', self::repaired($paragraph));
     }
 
     /**

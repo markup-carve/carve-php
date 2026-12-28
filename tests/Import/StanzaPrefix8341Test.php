@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use PHPUnit\Framework\TestCase;
 
 final class StanzaPrefix8341Test extends TestCase
 {
-    public function testStanzaMathKeepsItsContainerAndReportsTheSpan(): void
+    public function testStanzaMathKeepsItsContainerAndReportsTheEmphasisAndTheSpan(): void
     {
         $cases = [
             [
@@ -28,9 +29,16 @@ final class StanzaPrefix8341Test extends TestCase
         foreach ($cases as [$html, $source, $path]) {
             $result = Carve::importDocument($html);
             self::assertSame($source, $result->source);
-            self::assertCount(1, $result->diagnostics);
-            self::assertSame('structure-unspellable', $result->diagnostics[0]->code->value);
-            self::assertSame($path, $result->diagnostics[0]->path);
+            self::assertSame(
+                [
+                    'structure-unspellable ' . substr($path, 0, -strlen('/children/0')),
+                    'structure-unspellable ' . $path,
+                ],
+                array_map(
+                    static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+                    $result->diagnostics,
+                ),
+            );
         }
     }
 }

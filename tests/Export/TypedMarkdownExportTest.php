@@ -52,6 +52,13 @@ final class TypedMarkdownExportTest extends TestCase
             } catch (Throwable) {
                 continue;
             }
+            if ($id === self::TOO_DEEP) {
+                self::assertRefusedAsTooDeep(
+                    static fn (): mixed => (new TypedMarkdownExport(EngineOptions::from([])))->export($doc, TypedSources::origin($doc)),
+                );
+
+                continue;
+            }
             $markdown = (new TypedMarkdownExport(EngineOptions::from([])))->export($doc, TypedSources::origin($doc));
             if ($markdown === null) {
                 continue;

@@ -190,8 +190,8 @@ final class MarkdownSyntax
         $value = self::clean($url);
         $pipes = str_contains($value, '|');
         $out = (string)preg_replace_callback('/[ ()<>\\\\|\n]/', static fn (array $m): string => match ($m[0][0]) {
-            // A backslash before punctuation would escape it, so it is escaped itself there.
-            '\\' => $pipes ? '%5C' : (isset($value[$m[0][1] + 1]) && Compare::isAsciiPunctuation($value[$m[0][1] + 1]) ? '\\\\' : '\\'),
+            // A backslash before punctuation, or before the parenthesis that closes the destination, is escaped itself.
+            '\\' => $pipes ? '%5C' : (Compare::isAsciiPunctuation($value[$m[0][1] + 1] ?? ')') ? '\\\\' : '\\'),
             '|' => '%7C',
             ' ' => '%20',
             "\n" => '%0A',
@@ -612,8 +612,10 @@ final class MarkdownSyntax
     {
         $lines = explode("\n", $text);
         $out = [];
+        $first = true;
         foreach ($lines as $at => $line) {
-            $written = self::protectLine($line, $at === 0);
+            $written = self::protectLine($line, $first);
+            $first = $first && $written === '';
             if (str_starts_with($written, '|') && isset($lines[$at + 1]) && self::isDelimiterRow($lines[$at + 1], $line)) {
                 $written = '\\' . $written;
             }
@@ -644,7 +646,7 @@ final class MarkdownSyntax
         $last = count($lines) - 1;
         $out = [];
         foreach ($lines as $at => $line) {
-            if ($line !== '' || $at === 0 || $at === $last) {
+            if ($line !== '' || $at === $last) {
                 $out[] = $line;
             }
         }

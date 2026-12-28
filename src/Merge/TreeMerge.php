@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Merge;
 
 use Closure;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\DeepJson;
 use stdClass;
 
 /**
@@ -45,7 +46,8 @@ final class TreeMerge
             throw new CarveMergeError('the merged root was removed');
         }
         try {
-            $tree = $read((string)json_encode($merged, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
+            $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION;
+            $tree = $read((string)json_encode($merged, $flags, DeepJson::DEPTH));
         } catch (CarveTreeError $e) {
             return new MergeResult(null, [new MergeConflict($e->path, ConflictReason::ResultInvalid)]);
         }

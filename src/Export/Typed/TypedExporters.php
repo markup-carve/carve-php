@@ -28,7 +28,7 @@ final class TypedExporters
      * @param \MarkupCarve\Carve\EngineOptions $o
      * @param \MarkupCarve\Carve\Export\ExportTarget $target
      */
-    public function __construct(Options $o, private ExportTarget $target)
+    public function __construct(private Options $o, private ExportTarget $target)
     {
         foreach ($o->extensions as $definition) {
             $this->definitions[$definition->name] = $definition;
@@ -48,6 +48,20 @@ final class TypedExporters
         }
 
         return $this->definitions[$node->name]->exporters[$this->target->value]->export($node, new ExportHost($this->target, $fallback));
+    }
+
+    /**
+     * The renderers of the extensions that have an exporter for the target.
+     *
+     * @return array<string, \MarkupCarve\Carve\Extension\NodeRenderer>
+     */
+    public function rendered(): array
+    {
+        return array_filter(
+            $this->o->rendered,
+            fn (string $key): bool => isset($this->definitions[strstr($key, "\0", true)]->exporters[$this->target->value]),
+            ARRAY_FILTER_USE_KEY,
+        );
     }
 
     public function has(BlockExtension|InlineExtension $node): bool

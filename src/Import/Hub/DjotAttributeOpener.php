@@ -23,45 +23,6 @@ final class DjotAttributeOpener
      */
     private const NOT_ID = '][~!@#$%^&*(){}`,.<>\\|=+/?';
 
-    /**
-     * @var string An id, outside quoted values and comments.
-     */
-    private const ID = '/(?:"(?:[^"\\\\]|\\\\.)*+"|\\\\.|%[^%}]*+%?)(*SKIP)(*FAIL)|(?<![^\s{%])#([^\]\[~!@#$%^&*(){}`,.<>\\\\|=+\/?'
-        . DjotHtmlRenderer::JS_SPACE . ']++)(?=[\s}]|\z)/su';
-
-    /**
-     * The attributes with each `#id` the library refuses as `id="..."`: it reads ASCII ids only (carve-php#6592).
-     */
-    public static function spellIds(string $attributes): string
-    {
-        if (!str_contains($attributes, '#')) {
-            return $attributes;
-        }
-
-        return preg_replace_callback(self::ID, static fn (array $match): string => preg_match('/\A[\w:-]+\z/', $match[1]) === 1
-            ? $match[0]
-            : 'id="' . str_replace('"', '\\"', $match[1]) . '"', $attributes) ?? $attributes;
-    }
-
-    /**
-     * Where the run at `$at` ends when an id of it holds a quote, which the library reads as the start of a value.
-     */
-    public static function quotedIdEnd(string $text, int $at): ?int
-    {
-        return preg_match('/\G\{(?=(?:[^{}"%]|%[^%}]*+%|"(?:[^"\\\\]|\\\\.)*+")*?#[^\s{}"\']*["\'])/s', $text, offset: $at) === 1
-            && preg_match('/\G' . self::RUN . '/s', $text, $run, 0, $at) === 1
-            ? $at + strlen($run[0]) - 1 : null;
-    }
-
-    public function afterQuotedRun(string $text, int $at): ?int
-    {
-        if (preg_match('/\G' . self::RUN . '/s', $text, $run, 0, $at) !== 1 || !str_contains($run[0], '="')) {
-            return null;
-        }
-
-        return $at + strlen($run[0]);
-    }
-
     public static function opens(string $line): bool
     {
         if (!str_starts_with($line, '{') || str_starts_with(ltrim(substr($line, 1), " \t"), '%')) {
@@ -69,51 +30,6 @@ final class DjotAttributeOpener
         }
 
         return self::feed([$line]) === null;
-    }
-
-    /**
-     * A percent sign inside an id refuses the whole attribute run in djot.js.
-     */
-    public function percentIdRunEnd(string $line): ?int
-    {
-        if (($line[0] ?? '') !== '{') {
-            return null;
-        }
-        $state = 'scan';
-        $length = strlen($line);
-        for ($at = 1; $at < $length; $at++) {
-            $char = $line[$at];
-            if ($state === 'id' && $char === '%') {
-                return $this->refusedRunEnd($line, $at);
-            }
-            $state = self::step($state, $char);
-            if ($state === 'fail' || $state === 'done') {
-                return null;
-            }
-        }
-
-        return null;
-    }
-
-    private function refusedRunEnd(string $line, int $from): int
-    {
-        $quoted = false;
-        $escaped = false;
-        $length = strlen($line);
-        for ($at = $from; $at < $length; $at++) {
-            $char = $line[$at];
-            if ($escaped) {
-                $escaped = false;
-            } elseif ($quoted && $char === '\\') {
-                $escaped = true;
-            } elseif ($char === '"') {
-                $quoted = !$quoted;
-            } elseif (!$quoted && $char === '}') {
-                return $at + 1;
-            }
-        }
-
-        return $length;
     }
 
     /**
@@ -138,20 +54,38 @@ final class DjotAttributeOpener
         if (!str_starts_with($text, '{')) {
             return -1;
         }
-        $state = 'scan';
-        $text .= "\n";
+        [$state, $at] = self::advance('scan', $text . "\n", 1);
+
+        return match ($state) {
+            'done' => $at,
+            'fail' => -1,
+            default => null,
+        };
+    }
+
+    /**
+     * Feeds the state machine to its end, its failure or the end of the text.
+     *
+     * @return array{string, int} The state and the offset it was reached at.
+     */
+    public static function advance(string $state, string $text, int $at): array
+    {
         $length = strlen($text);
-        for ($pos = 1; $pos < $length; $pos++) {
-            $state = self::step($state, $text[$pos]);
-            if ($state === 'done') {
-                return $pos;
+        for (; $at < $length; $at++) {
+            $space = $state === 'id' && $text[$at] > "\x7F" ? DjotAttributeGroup::spaceWidth($text, $at) : 0;
+            if ($space > 0) {
+                $state = 'scan';
+                $at += $space - 1;
+
+                continue;
             }
-            if ($state === 'fail') {
-                return -1;
+            $state = self::step($state, $text[$at]);
+            if ($state === 'done' || $state === 'fail') {
+                break;
             }
         }
 
-        return null;
+        return [$state, $at];
     }
 
     private static function step(string $state, string $c): string

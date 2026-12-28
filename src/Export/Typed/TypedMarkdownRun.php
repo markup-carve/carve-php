@@ -41,6 +41,26 @@ final class TypedMarkdownRun
      */
     public array $reservedNoteKeys = [];
 
+    /**
+     * C2-N-098: the labels of the notes, where the document holds an included file.
+     */
+    public ?TypedNoteLabels $notes = null;
+
+    /**
+     * C2-N-098: the label written for each note label that GFM does not read as one of its own.
+     *
+     * @var array<string>
+     */
+    public array $gfmNoteLabels = [];
+
+    /**
+     * The numbers of the captions in the rows of the list tables, by the `spl_object_id` of their node: the resolution
+     * numbers those of the fallback.
+     *
+     * @var array<int, int>
+     */
+    public array $rowCaptionNumbers = [];
+
     public readonly TypedMarkdownNodes $nodes;
 
     public readonly TypedExportLosses $losses;

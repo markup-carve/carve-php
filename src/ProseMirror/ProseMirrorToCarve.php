@@ -16,12 +16,14 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Writer\CarveWriteError;
+use MarkupCarve\Carve\Writer\StrayCode;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
 use TypeError;
@@ -300,7 +302,7 @@ final class ProseMirrorToCarve
         $tree = $this->saved($doc)['tree'];
         $document = $this->readonly($tree);
         if ($document !== null) {
-            $readback = $this->needsSuppliedReadback(json_encode($tree, JSON_PARTIAL_OUTPUT_ON_ERROR));
+            $readback = $this->needsSuppliedReadback(json_encode($tree, JSON_PARTIAL_OUTPUT_ON_ERROR, DeepJson::DEPTH));
             // Released before the write, so the writer does not run next to the array tree.
             $tree = [];
 
@@ -334,7 +336,7 @@ final class ProseMirrorToCarve
         if ($document === null) {
             return $this->unholdable($tree, $options);
         }
-        $readback = $this->needsSuppliedReadback(json_encode($tree, JSON_PARTIAL_OUTPUT_ON_ERROR));
+        $readback = $this->needsSuppliedReadback(json_encode($tree, JSON_PARTIAL_OUTPUT_ON_ERROR, DeepJson::DEPTH));
         $tree = [];
 
         return $this->generatedWrite($document, $options, $readback);
@@ -362,7 +364,7 @@ final class ProseMirrorToCarve
         return $nodes->report($this->generatedWrite(
             $document,
             $options,
-            $this->needsSuppliedReadback(json_encode($tree, JSON_PARTIAL_OUTPUT_ON_ERROR)),
+            $this->needsSuppliedReadback(json_encode($tree, JSON_PARTIAL_OUTPUT_ON_ERROR, DeepJson::DEPTH)),
         ));
     }
 
@@ -382,7 +384,10 @@ final class ProseMirrorToCarve
             }
         }
 
-        return Writer::writeWithDiagnostics($document, null, $format, $readback);
+        return (new StrayCode())->without(
+            $document,
+            static fn (Document $written): WriteResult => Writer::writeWithDiagnostics($written, null, $format, $readback),
+        );
     }
 
     /**

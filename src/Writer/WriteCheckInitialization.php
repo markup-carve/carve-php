@@ -42,13 +42,13 @@ trait WriteCheckInitialization
             $node = $this->nodeRead->with($this->nodeRead->without($node, 'decorative'), ['alt' => '']);
         }
 
-        return $this->nodeRead->withEachNode($node, $this->spelledDecorative(...), self::NON_NODE_FIELDS)
+        return $this->nodeRead->withEachNode($node, $this->text->keepingBlanks($this->spelledDecorative(...)), self::NON_NODE_FIELDS)
             ?? ($spelled ? $node : null);
     }
 
     /**
-     * A space for the line feed of each attribute value at or below `$node`; null where there is none. Only a tree with
-     * a reported value changes, so the writer's other attribute paths share the same spelling.
+     * `$node` with the attributes at or below it as `AttributeSpelling` gives them; null where nothing changes. Only a tree
+     * with a reported value changes, so the writer's other attribute paths share the same spelling.
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      *
@@ -56,20 +56,12 @@ trait WriteCheckInitialization
      */
     private function spelledAttributeValues(Node $node): ?Node
     {
-        $pairs = $this->nodeRead->keyValues($node);
-        $spelled = false;
-        foreach ($pairs as $at => [$key, $value]) {
-            if (BraceBlock::isKey($key) && str_contains($value, "\n")) {
-                $pairs[$at][1] = str_replace("\n", ' ', $value);
-                $spelled = true;
-            }
-        }
-        if ($spelled) {
-            $node = $this->nodeRead->withKeyValues($node, $pairs);
-        }
+        $spelled = (new AttributeSpelling($this->nodeRead, $this->coreSources))->of($node);
+        $node = $spelled ?? $node;
         $skip = $this->nodeRead->is($node, NodeType::IncludeNode) ? [...self::NON_NODE_FIELDS, 'children'] : self::NON_NODE_FIELDS;
+        $copied = $this->text->keepingBlanks($this->spelledAttributeValues(...));
 
-        return $this->nodeRead->withEachNode($node, $this->spelledAttributeValues(...), $skip) ?? ($spelled ? $node : null);
+        return $this->nodeRead->withEachNode($node, $copied, $skip) ?? $spelled;
     }
 
     /**
@@ -491,11 +483,13 @@ trait WriteCheckInitialization
         if ($this->onlyUnspelledLosses($tree, $result)) {
             return $this->unspelledRepair($tree, $layout, $options, $result, $marked);
         }
-        if ($result->diagnostics !== [] && $undecided && $groups !== null && count($groups) > 1) {
+        $severalUndecided = $undecided && $groups !== null && count($groups) > 1;
+        $crsOnly = $parsed === null && $this->escapesBesideLineEndCrs($tree, $result);
+        if ($result->diagnostics !== [] && ($crsOnly || $severalUndecided)) {
             $losses = [];
-            [$source, $lost] = $this->passesRepair($tree, $layout, $options, $losses);
-            if ($lost) {
-                return new WriteResult($source, $this->lossDiagnostics($losses));
+            [$source, $lost, $refused] = $this->passesRepair($tree, $layout, $options, $losses);
+            if (($severalUndecided && $lost) || ($crsOnly && !$refused && $losses === [])) {
+                return $this->withLineEndLosses($tree, $result, new WriteResult($source, $this->lossDiagnostics($losses)));
             }
         }
         if ($this->cellKinds && $result->diagnostics === []) {
@@ -656,7 +650,7 @@ trait WriteCheckInitialization
             return null;
         }
         $rounds = $this->passesResult($tree, $layout, $options, $parsed, [], $plainBare);
-        if (!is_string($rounds) || !$this->readsBack($rounds, $this->trimmedPrint($tree, $layout, $options), $options)) {
+        if (!is_string($rounds) || !$this->cappedReadsBack($tree, $rounds, $layout, $options)) {
             return null;
         }
 

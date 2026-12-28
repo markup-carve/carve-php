@@ -669,7 +669,7 @@ trait OptionsSetters
     }
 
     /**
-     * C2-N-064, C2-N-065, C2-T-024: a host may lower a limit and may not raise it.
+     * C2-N-064, C2-N-065, C2-N-067, C2-T-024: a host may lower a limit and may not raise it.
      *
      * @param string $key
      * @param mixed $item
@@ -681,6 +681,7 @@ trait OptionsSetters
         $limit = match ($key) {
             'depth' => Tables::INCLUDE_DEPTH,
             'bytes' => Tables::INCLUDE_BYTES,
+            'count' => Tables::INCLUDE_COUNT,
             'maxDiagnostics' => Tables::INCLUDE_DIAGNOSTICS,
             default => null,
         };
@@ -690,6 +691,7 @@ trait OptionsSetters
         match ($key) {
             'depth' => $this->includeDepth = $item,
             'bytes' => $this->includeBytes = $item,
+            'count' => $this->includeCount = $item,
             default => $this->includeDiagnostics = $item,
         };
 

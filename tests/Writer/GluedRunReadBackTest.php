@@ -47,7 +47,7 @@ final class GluedRunReadBackTest extends TestCase
             ],
             'a blank line behind the run' => [
                 [$code('a'), $raw('r'), ['type' => 'soft_break'], ['type' => 'soft_break'], ['type' => 'text', 'value' => 'z']],
-                "`a``r`{=html}\n\nz\n",
+                "`a``r`\\{=html}\n\nz\n",
                 ['structure-unspellable 0', 'structure-unspellable 3'],
             ],
         ];

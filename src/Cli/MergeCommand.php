@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Cli;
 use JsonSerializable;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Merge\CarveMergeError;
 use MarkupCarve\Carve\Merge\MergeResult;
 use MarkupCarve\Carve\Merge\MergeStatus;
@@ -180,7 +181,9 @@ final class MergeCommand
 
     private function json(JsonSerializable $result): string
     {
-        return (string)json_encode($result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION;
+
+        return (string)json_encode($result, $flags, DeepJson::DEPTH);
     }
 
     /**

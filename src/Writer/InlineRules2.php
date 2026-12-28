@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
@@ -155,6 +156,8 @@ trait InlineRules2
             if (!$text || $length > 0) {
                 $this->lastVisible = [$visible, $visibleNode];
             }
+        } else {
+            $visible = $this->visibleBehindComment($node, $visible);
         }
 
         return $hyphens;
@@ -220,7 +223,8 @@ trait InlineRules2
         $this->commentBehind = $this->isBracedComment($following);
         // The first character behind the node, which `listed()` reads too; past a braced comment it is searched.
         $firstFollowing = $this->firstBehind($nodes, $at, $c, $next);
-        $this->visibleNext = $this->characterBehind($nodes, $at, $c, $next, $firstFollowing);
+        $this->visibleNext = $firstFollowing !== null && !$this->commentBehind && !$node instanceof Comment
+            ? $firstFollowing : $this->characterBehind($nodes, $at, $c, $next);
         $this->textNext = $this->textFollows($nodes, $at);
         $this->quoteNext = $type === NodeType::SmartPunctuation ? $this->quoteNeighbor($nodes, $at) : -1;
         $c->lineTail = null;
@@ -234,6 +238,7 @@ trait InlineRules2
         if ($c->inCell) {
             $this->prepareCellNode($nodes, $at, $path, $type, $c, $out);
         }
+        $out .= $this->w->text->blankBefore($node);
 
         $this->spanAfterBang = $type === NodeType::Span && $this->followsBareBang($node, $out);
 
@@ -241,20 +246,64 @@ trait InlineRules2
     }
 
     /**
+     * The first character written behind the node at `$at` past braced comments, `$next` at the end of the list.
+     *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
-     * @param int|null $first The first character of the node behind `$at`, null at the end of the list.
+     *
+     * @return int
      */
-    private function characterBehind(array $nodes, int $at, Context $c, int $next, ?int $first): int
+    private function visibleNext(array $nodes, int $at, Context $c, int $next): int
     {
-        if ($nodes[$at] instanceof Comment) {
-            return $this->nextWritten($nodes, $at, $c, $next);
+        $count = count($nodes);
+        for ($k = $at + 1; $k < $count; $k++) {
+            $left = $this->behindComment($nodes[$k]);
+            if ($left !== '') {
+                return $left === null ? $this->first($nodes[$k], $c) : Chars::at($left, 0);
+            }
         }
 
-        return $first !== null && !$this->isBracedComment($nodes[$at + 1] ?? null)
-            ? $first : $this->visibleNext($nodes, $at, $c, $next);
+        return $next;
+    }
+
+    /**
+     * The last character that the source of a braced comment gives as text, or `$visible`.
+     */
+    private function visibleBehindComment(AstNode $comment, int $visible): int
+    {
+        $behind = (string)$this->behindComment($comment);
+
+        return $behind === '' ? $visible : Chars::before($behind, strlen($behind));
+    }
+
+    /**
+     * What the source of a braced comment gives as text: all behind the first closer in its value, without the comments
+     * there (C2-W-059). Null for another node.
+     */
+    private function behindComment(AstNode $node): ?string
+    {
+        if (!$node instanceof Comment || !$this->isBracedComment($node)) {
+            return null;
+        }
+        $at = strpos($node->value, Marks::COMMENT_CLOSE);
+
+        $behind = $at === false ? '' : substr($node->value, $at + strlen(Marks::COMMENT_CLOSE)) . ' ' . Marks::COMMENT_CLOSE;
+
+        return (string)preg_replace('/\{%.*?%\}/s', '', $behind);
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     */
+    private function characterBehind(array $nodes, int $at, Context $c, int $next): int
+    {
+        return $nodes[$at] instanceof Comment
+            ? $this->nextWritten($nodes, $at, $c, $next) : $this->visibleNext($nodes, $at, $c, $next);
     }
 
     /**
@@ -570,7 +619,7 @@ trait InlineRules2
         if (!in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)) {
             return null;
         }
-        $value = $this->read->value($node);
+        $value = $type === NodeType::Code ? (new CodeValue($this->read->value($node)))->joined() : $this->read->value($node);
         if (!str_contains($value, "\n")) {
             return null;
         }

@@ -241,6 +241,8 @@ final class CoreSources
             version: implode(' ', array_keys($this->kinds($node))),
             source: $source,
             id: $node->id,
+            data: $node->data,
+            metadata: $node->metadata,
         );
     }
 

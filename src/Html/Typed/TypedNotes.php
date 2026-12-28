@@ -416,7 +416,8 @@ final class TypedNotes
         if ($number === null) {
             return null;
         }
-        $note = $mark instanceof InlineFootnote ? $mark : $this->definitionOf($mark->key);
+        $note = $mark instanceof InlineFootnote
+            ? $mark : $this->resolution->footnote($mark) ?? $this->definitionOf($mark->key);
         if ($note !== null) {
             $this->notes[$number] ??= $note;
         }

@@ -126,8 +126,9 @@ trait BlockReaderSections
     }
 
     /**
-     * C2-M-061, C2-M-064: the notes of the footnote section; a section with a title, a label or blocks after it gives a
-     * `footnotes` directive at its place. Ordinary blocks around the note list stay at the section's place (carve#7327).
+     * C2-M-061, C2-M-064: the notes of the footnote section, without an item whose key would be empty; a section with a
+     * title, a label or blocks after it gives a `footnotes` directive at its place. Ordinary blocks around the note list
+     * stay at the section's place (carve#7327).
      *
      * @return array<array<string, mixed>>
      */
@@ -152,6 +153,11 @@ trait BlockReaderSections
                 continue;
             }
             $key = $note->label ?? InlineCarriers::footnoteKey($id);
+            if ($key === '') {
+                $this->context->report($item, 'import-structure-repaired', 'Footnote key is empty');
+
+                continue;
+            }
             $note = ['type' => 'footnote', 'key' => $key, 'namespace' => 'footnote'];
             $this->context->footnotes[] = $note + ['children' => $this->blocks($item)];
         }
@@ -269,10 +275,20 @@ trait BlockReaderSections
                 continue;
             }
             $index++;
-            $out[$field] = $field === 'title' ? $this->inline->children($candidate) : $candidate->plain();
+            $out[$field] = $field === 'title' ? $this->inline->children($candidate) : self::labelText($candidate->plain());
         }
         $out['rest'] = array_slice($nodes, $index);
 
         return $out;
+    }
+
+    /**
+     * The label as HTML shows it: a line ending and each run of spaces read as one space.
+     */
+    private static function labelText(string $value): string
+    {
+        $line = (string)preg_replace('/[ \t]*(?:\r\n?|\n)[ \t]*/', ' ', $value);
+
+        return trim((string)preg_replace('/ {2,}/', ' ', $line), ' ');
     }
 }

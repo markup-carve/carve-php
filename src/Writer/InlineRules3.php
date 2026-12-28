@@ -84,7 +84,9 @@ trait InlineRules3
             default => '',
         };
 
-        return $prefix . $this->w->text->codeSpan($this->read->value($node))
+        $value = $this->read->value($node);
+
+        return $prefix . $this->w->text->codeSpan($type === NodeType::Code ? (new CodeValue($value))->joined() : $value)
             . ($type === NodeType::RawInline ? Position::RAW_SUFFIX . ($this->read->str($node, 'format')) . '}' : '');
     }
 
@@ -141,7 +143,7 @@ trait InlineRules3
         $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
             $c->lineTail = $this->followingLineTail($following) ?? $this->splitCaretTail($nodes, $at, $c);
-            $after = $this->behindText($nodes, $at, $c, $after, $next);
+            $after = $following === null ? $after : $this->behindText($nodes, $at, $c, $after, $next);
         }
         if (
             isset(self::PAIRED[$type->value ?? '']) && $followingType === $type && ($following instanceof Node)
@@ -149,7 +151,10 @@ trait InlineRules3
         ) {
             $after = Marks::LBRACE_CODE;
         }
-        $after = $this->lineEdge($nodes, $at, $c, $after, $next);
+        // Only a no-break space and the end of the list can change the character here.
+        if ($next === -1 || $after === -1 || $node instanceof NonBreakingSpace) {
+            $after = $this->lineEdge($nodes, $at, $c, $after, $next);
+        }
         $retry = $type === NodeType::Text && isset(self::PAIRED[$followingType->value ?? ''])
             && str_ends_with($this->read->value($node), Marks::LBRACE);
         $snapshot = null;
@@ -185,13 +190,15 @@ trait InlineRules3
         return match (Kinds::of($nodes[$at + 1] ?? null)) {
             NodeType::SmallCaps => $after === 10 ? $this->beforeInnerBreak($nodes[$at], $c) : $after,
             NodeType::NonBreakingSpace => $this->beforeNoBreakSpace($nodes, $at + 1, $c, $after, $next),
-            NodeType::Text => ($after === 32 || $after === 9) && !$c->inCell ? $this->beforeBlanks($nodes, $at, $c, $after, $next) : $after,
+            NodeType::Text => !$c->inCell && in_array($after, [32, 9, 13], true)
+                ? $this->beforeBlanks($nodes, $at, $c, $after, $next) : $after,
             default => $after,
         };
     }
 
     /**
-     * C2-W-151: the texts of blanks behind a text go where they end the line, so the blanks that end the text go too.
+     * C2-W-151: the texts of blanks behind a text go where they end the line, so the blanks that end the text go too. The
+     * line ending takes a CR there (C2-W-016).
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
@@ -205,7 +212,7 @@ trait InlineRules3
             return $after;
         }
         if ($this->blankRun === null || $at >= $this->blankRun[1] || $at < $this->blankRun[2] || $this->blankRun[0] !== $nodes) {
-            $this->blankRun = [$nodes, $this->behindBlanks($nodes, $at + 1), $at];
+            $this->blankRun = [$nodes, $this->behindBlanks($nodes, $at + 1, $c->inCell || $c->inSnippet), $at];
         }
         $beyond = $nodes[$this->blankRun[1]] ?? null;
         $end = $beyond === null ? $next : ($beyond instanceof SoftBreak ? 10 : $after);
@@ -216,13 +223,18 @@ trait InlineRules3
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
+     * @param bool $cr Whether no line ending takes a CR here: one is taken already, or it is data.
      */
-    private function behindBlanks(array $nodes, int $at): int
+    private function behindBlanks(array $nodes, int $at, bool $cr): int
     {
         while (
-            ($nodes[$at] ?? null) instanceof ReadonlyText && trim($this->read->value($nodes[$at]), " \t") === ''
-            && !$this->read->hasAny($nodes[$at], LineEndBlanks::KEEPING_FIELDS)
+            ($nodes[$at] ?? null) instanceof ReadonlyText && !$this->read->hasAny($nodes[$at], LineEndBlanks::KEEPING_FIELDS)
         ) {
+            $rest = trim($this->read->value($nodes[$at]), " \t");
+            if ($rest !== '' && ($cr || $rest !== "\r")) {
+                break;
+            }
+            $cr = $cr || $rest !== '';
             $at++;
         }
 
@@ -273,23 +285,14 @@ trait InlineRules3
         if ($next === -1 && $this->terminalHardBreak($nodes, $at + 1, $c)) {
             return Atom::ESCAPE_CODE;
         }
-        $space = $node instanceof NonBreakingSpace;
-        if (!$space && !($after === -1 && $node instanceof ReadonlyText && str_ends_with(rtrim($node->value, " \t"), "\r"))) {
+        if ($node instanceof NonBreakingSpace) {
+            return $this->behindSpace($nodes, $at, $c, $after, $next);
+        }
+        if (!($after === -1 && $node instanceof ReadonlyText && str_ends_with(rtrim($node->value, " \t"), "\r"))) {
             return $after;
         }
-        $index = $at + 1;
-        $following = $nodes[$index] ?? null;
-        if ($space) {
-            $index++;
-        }
+        $index = (new TextsBehind($this->read))->pastEmpty($nodes, $at + 1);
         $beyond = $nodes[$index] ?? null;
-        while ($beyond instanceof ReadonlyText && $beyond->value === '' && BraceBlock::of($beyond) === '') {
-            $beyond = $nodes[++$index] ?? null;
-        }
-        if ($space) {
-            return $this->spaceAtLineEnd($following, $beyond, $c, $next) ? -1 : $after;
-        }
-
         if ($c->inCell && $beyond instanceof SoftBreak) {
             return 32;
         }
@@ -301,6 +304,25 @@ trait InlineRules3
         }
 
         return $beyond === null ? $next : $this->first($beyond, $c);
+    }
+
+    /**
+     * `lineEdge()` for the no-break space at `$at`: -1 or a line feed where its line ends.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $after
+     * @param int $next
+     */
+    private function behindSpace(array $nodes, int $at, Context $c, int $after, int $next): int
+    {
+        if (!$c->inCell && (new TextsBehind($this->read))->openWithCrLf($nodes, $at + 1)) {
+            return 10;
+        }
+        $beyond = $nodes[(new TextsBehind($this->read))->pastEmpty($nodes, $at + 2)] ?? null;
+
+        return $this->spaceAtLineEnd($nodes[$at + 1] ?? null, $beyond, $c, $next) ? -1 : $after;
     }
 
     /**
@@ -460,28 +482,6 @@ trait InlineRules3
 
         return ($nodes[$k] ?? null) instanceof Node
             && $nodes[$k] instanceof ReadonlyText;
-    }
-
-    /**
-     * The first character written behind the node at `$at` past braced comments, `$next` at the end of the list.
-     *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
-     * @param int $at
-     * @param \MarkupCarve\Carve\Writer\Context $c
-     * @param int $next
-     *
-     * @return int
-     */
-    private function visibleNext(array $nodes, int $at, Context $c, int $next): int
-    {
-        $count = count($nodes);
-        for ($k = $at + 1; $k < $count; $k++) {
-            if (!$this->isBracedComment($nodes[$k])) {
-                return $this->first($nodes[$k], $c);
-            }
-        }
-
-        return $next;
     }
 
     /**
@@ -764,19 +764,20 @@ trait InlineRules3
         $value = '';
         $end = $at;
         $last = null;
-        while (($span = $nodes[$end] ?? null) instanceof Node) {
-            if (!$span instanceof Code) {
-                break;
-            }
+        while (($span = $nodes[$end] ?? null) instanceof Code) {
             if ($end > $at) {
                 $this->w->lose($path . '/' . $end, NodeType::Code->value, null);
             }
-            $value .= $this->read->str($span, 'value');
+            $value .= $span->value;
             $last = $span;
             $end++;
             if (BraceBlock::of($span) !== '') {
                 break;
             }
+        }
+        $value = (new CodeValue($value))->joined();
+        if ($nodes[$at] instanceof Code) {
+            $this->codeValue($nodes[$at], $path . '/' . $at, $c, $value);
         }
         $out = $this->w->text->codeSpan($value) . ($last === null ? '' : BraceBlock::of($last, ['pipes' => $c->inCell]));
         $this->moved($c, $out);

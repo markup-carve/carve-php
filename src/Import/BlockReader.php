@@ -351,7 +351,11 @@ final class BlockReader
     {
         return match ($node->name) {
             'p' => $this->withContent($this->paragraphElement($node), $node),
-            'h1', 'h2', 'h3', 'h4', 'h5', 'h6' => $this->withContent($this->heading($node, (int)$node->name[1]), $node),
+            'h1', 'h2', 'h3', 'h4', 'h5', 'h6' => $this->withContent(
+                $this->heading($node, (int)$node->name[1]),
+                $node,
+                $this->context->throughHub,
+            ),
             'hr' => [['type' => 'thematic_break'] + Attrs::of($node, $this->context)],
             'blockquote' => [['type' => 'block_quote', 'children' => $this->blocks($node)] + Attrs::of($node, $this->context)],
             'section' => $this->section($node, false),
@@ -362,19 +366,23 @@ final class BlockReader
 
     /**
      * C2-M-069: a paragraph, heading or term with no content is dropped; a drop that loses an attribute is reported.
+     * So is a heading of Djot, Markdown or GFM (carve#8879): its author wrote a heading, where empty HTML tags carry nothing.
      *
      * @param array<string, mixed> $block
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param bool $authoredHeading Whether the block is a heading of Djot, Markdown or GFM input.
      *
      * @return array<array<string, mixed>>
      */
-    public function withContent(array $block, HtmlNode $node): array
+    public function withContent(array $block, HtmlNode $node, bool $authoredHeading = false): array
     {
         if ($block['children'] !== []) {
             return [$block];
         }
         if (isset($block['attrs']) || isset($block['lang']) || isset($block['dir'])) {
             $this->context->report($node, 'import-structure-repaired', 'Empty HTML ' . $node->name . ' with attributes dropped');
+        } elseif ($authoredHeading) {
+            $this->context->report($node, 'import-structure-repaired', 'Empty heading dropped');
         }
 
         return [];
@@ -450,7 +458,6 @@ final class BlockReader
         $generated = $node->has('data-carve-generated-id');
         if ($explicit && $generated) {
             $this->context->ignoredCarrier($node, 'data-carve-explicit-id', 'an id is authored or generated, not both');
-            $this->context->ignoredCarrier($node, 'data-carve-generated-id', 'an id is authored or generated, not both');
 
             return [$this->authoredId($node, $id)];
         }
@@ -498,7 +505,11 @@ final class BlockReader
         $rest = $parts['rest'];
         unset($parts['rest']);
         $generated = $this->context->labels['admonition' . ucfirst($kind)] ?? null;
-        $omit = $node->attr('aria-label') === $generated ? ['aria-label', 'aria-labelledby'] : ['aria-labelledby'];
+        // The renderer names an admonition by its title, so without a title the name is the author's.
+        $omit = [
+            ...(isset($parts['title']) ? ['aria-labelledby'] : []),
+            ...($node->attr('aria-label') === $generated ? ['aria-label'] : []),
+        ];
         $mapped = Attrs::withoutKeys(Attrs::withoutClasses(Attrs::of($node, $this->context), ['admonition', $kind]), $omit);
 
         return [['type' => 'admonition', 'kind' => $kind] + $parts + ['children' => $this->flow($rest, $node)] + $mapped];

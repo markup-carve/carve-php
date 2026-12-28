@@ -120,10 +120,7 @@ trait CompareRules6
         $this->stepOverBlankLines($es, $as, $at, $owner);
         $esCount = count($es);
         while ($at->i < $esCount) {
-            // Behind a content that ended early both cursors can stand at a node start without standing at the same byte.
-            if (!$this->c->rescueRound || !$this->c->cut) {
-                self::setAnchor($es, $as, $at);
-            }
+            self::setAnchor($es, $as, $at);
             $e = $es[$at->i];
             $more = $e->kind === NodeType::Text
                 ? $this->matchText($e, $es, $as, $at, $owner)
@@ -237,9 +234,6 @@ trait CompareRules6
 
     private function compareInline(Node $e, Node $a): void
     {
-        if (self::sourceCoreEquivalent($e, $a)) {
-            return;
-        }
         if ($e->field('key') !== null && $this->hasOtherForm($e)) {
             $this->compareRaw($e, $a);
 
@@ -253,15 +247,6 @@ trait CompareRules6
         $this->c->flags = $this->contentFlags($e);
         $this->compareInlines($e->children(), $a->children(), $e);
         $this->c->flags = $outer;
-    }
-
-    /**
-     * carve-js `sourceCoreEquivalent` (write-extension-source.ts). Extension source forms are not ported yet, so no
-     * node is equivalent through them.
-     */
-    private static function sourceCoreEquivalent(Node $e, Node $a): bool
-    {
-        return false;
     }
 
     /**
@@ -472,11 +457,32 @@ trait CompareRules6
     }
 
     /**
+     * C2-X-082: the caption of a claimed fence is compared as that of a code block. Returns false where the fences differ.
+     */
+    private function compareClaimedFence(Node $e, Node $a): bool
+    {
+        $sources = new BlockSources($this->c->w, $this->c->hardDiv);
+        $caption = $e->kind === NodeType::BlockExtension ? $sources->caption($e) : null;
+        if ($caption === null || !$sources->sameBlock($e, $a)) {
+            return false;
+        }
+        $parsed = ($a->slot('caption') ?? [])[0] ?? null;
+        if ($parsed === null) {
+            $this->c->losses[] = [$caption, null];
+        } else {
+            $this->compareBlock($caption, $parsed);
+        }
+
+        return true;
+    }
+
+    /**
      * Compares one block with its parse. Returns false where the blocks behind it cannot be compared.
      */
-    private function compareBlock(Node $e, Node $a, bool $absorbed = false): bool
+    public function compareBlock(Node $e, Node $a, bool $absorbed = false): bool
     {
-        if ($this->c->w->isLost($e) || self::sourceCoreEquivalent($e, $a)) {
+        $sources = new BlockSources($this->c->w, $this->c->hardDiv);
+        if ($this->c->w->isLost($e) || $this->compareClaimedFence($e, $a) || $sources->readBack($e, $a)) {
             return true;
         }
         if ($e->type !== $a->type) {
@@ -512,7 +518,10 @@ trait CompareRules6
             }
             $this->c->stopNode = $outerStop ?? $this->c->stopNode;
         } else {
+            $hard = $this->c->hardDiv;
+            $this->c->hardDiv = $hard || $sources->isHardDiv($a);
             $this->compareChildren($e, $a, $absorbed);
+            $this->c->hardDiv = $hard;
         }
         $this->compareSlots($e, $a);
         $this->c->spanMarks = $marks;

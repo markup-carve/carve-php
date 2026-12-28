@@ -41,6 +41,12 @@ final class SplicedFallbacks
     private array $replaced = [];
 
     /**
+     * @var array<string, \MarkupCarve\Carve\Ast\Node> What the fallbacks that write nothing hold, by path. The loss of a
+     * pair around one covers it in the spliced tree (C2-W-117).
+     */
+    private array $held = [];
+
+    /**
      * @var array<string, bool> Whether an extension name stands in the tree beside its replaced nodes.
      */
     private array $names = [];
@@ -147,7 +153,13 @@ final class SplicedFallbacks
             );
         }
 
-        return new WriteResult($spliced->source, EntryOrder::sort($this->tree, $entries));
+        $known = array_column($entries, null, 'path');
+        $state = new State([], false, false);
+        foreach (array_diff_key($this->held, $known) as $path => $node) {
+            $state->lose($path, $node->type()->value, null);
+        }
+
+        return new WriteResult($spliced->source, EntryOrder::sort($this->tree, [...$entries, ...$state->losses]));
     }
 
     private function suppliedPath(string $path): string
@@ -239,6 +251,9 @@ final class SplicedFallbacks
                 continue;
             }
             $this->replaced[$from] = $lost[$from];
+            if (!$this->omits && $node instanceof InlineExtension && $this->read->holdNothing($fallback)) {
+                $this->held += (new HeldExtensions($this->read))->in($node, $from);
+            }
             foreach ($fallback as $index => $child) {
                 $out[] = $child;
                 $supplied[] = $from . ($node instanceof SmallCaps ? '/children/' : '/fallback/') . $index;

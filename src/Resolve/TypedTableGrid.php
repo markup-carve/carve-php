@@ -24,7 +24,7 @@ use MarkupCarve\Carve\Node;
 final class TypedTableGrid
 {
     /**
-     * The readonly node of each shadow node, by object id.
+     * The readonly node of each shadow node, by object id; a grid entry holds the shadow nodes it is read with.
      *
      * @var array<int, \MarkupCarve\Carve\Ast\Node>
      */
@@ -53,6 +53,33 @@ final class TypedTableGrid
         }
 
         return $out;
+    }
+
+    /**
+     * The columns and the spans of the cells, by object id, in a table whose marks do not spell every count.
+     *
+     * @return array{array<int, int>, array<int, array{0: int, 1: int}>} Per cell its column, and its rows and columns.
+     */
+    public function placed(Table $table): array
+    {
+        $grid = TableGrid::of($this->shadow($table));
+        $grid->deriveSpans(true);
+        $columns = [];
+        $spans = [];
+        foreach ($grid->rows as [$row]) {
+            foreach ($row->children ?? [] as $cell) {
+                if ($cell->kind === NodeType::TableCell) {
+                    $id = spl_object_id($this->typed[spl_object_id($cell)]);
+                    $columns[$id] = $grid->column[spl_object_id($cell)];
+                    $spans[$id] = array_map(
+                        static fn (string $field): int => TableGrid::written($cell, $field),
+                        ['rowspan', 'colspan'],
+                    );
+                }
+            }
+        }
+
+        return [$columns, $spans];
     }
 
     private function shadow(Table $table): Node

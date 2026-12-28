@@ -118,6 +118,7 @@ final class TypedOptionsStageBTest extends TestCase
         foreach (
             [
                 static fn (): Includes => new Includes($resolver, depth: Tables::INCLUDE_DEPTH + 1),
+                static fn (): Includes => new Includes($resolver, count: Tables::INCLUDE_COUNT + 1),
                 static fn (): UrlPolicy => new UrlPolicy(allow: ['https'], deny: ['javascript']),
                 static fn (): Social => new Social(mentionUrl: 'https://x/{wrong}'),
             ] as $make

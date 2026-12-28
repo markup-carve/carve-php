@@ -34,12 +34,16 @@ trait DiffRendererBlocks
         if ($a === null || $b === null) {
             return $html;
         }
-        if (!preg_match('~(<(?:caption|figcaption)\\b[^>]*>)(.*?)(</(?:caption|figcaption)>)~s', $html, $match)) {
+        $table = $next['type'] === NodeType::Table->value;
+        // The caption of a table stands before its cells, any other last in its figure, on a line of its own.
+        $open = $table ? strpos($html, '<caption') : strrpos($html, "\n  <figcaption");
+        $start = $open === false ? false : strpos($html, '>', $open);
+        $end = $table ? strpos($html, '</caption>') : strrpos($html, '</figcaption>');
+        if ($start === false || $end === false || $end < $start) {
             return $html;
         }
-        $content = $this->inlineSteps($a, $b);
 
-        return str_replace($match[0], $match[1] . $content . $match[3], $html);
+        return substr($html, 0, $start + 1) . $this->inlineSteps($a, $b) . substr($html, $end);
     }
 
     /**
@@ -74,7 +78,10 @@ trait DiffRendererBlocks
         if ($step['kind'] === 'same' && $this->markup->inert($before) === $this->markup->inert($after)) {
             return $after;
         }
-        if ($step['kind'] === 'same' && $this->markup->inert($this->fragment($old, false, true, $inner)) === $this->markup->inert($after)) {
+        if (
+            ($step['kind'] === 'same' || $this->isProfiled())
+            && $this->markup->inert($this->fragment($old, false, true, $inner)) === $this->markup->inert($after)
+        ) {
             return $after;
         }
 
@@ -98,6 +105,10 @@ trait DiffRendererBlocks
             in_array($next['type'], [NodeType::Paragraph->value, NodeType::Heading->value, NodeType::CellParagraph->value], true)
             && isset($old['children'], $next['children'])
         ) {
+            // C2-H-019: a paragraph that writes nothing has no element for the marks.
+            if ($after === '') {
+                return $this->markup->replaced($before, $after);
+            }
             if (str_starts_with($after, '<figure') || str_starts_with($after, '<img')) {
                 return self::equal($old['children'], $next['children'])
                     ? $this->captionDiff($after, $old, $next) : $this->markup->replaced($before, $after);
@@ -137,11 +148,9 @@ trait DiffRendererBlocks
     {
         $a = $old['children'] ?? [];
         $b = $next['children'] ?? [];
-        if (
-            count($a) === 1 && count($b) === 1 && $a[0]['type'] === 'paragraph' && $b[0]['type'] === 'paragraph'
-            && preg_match('/^<blockquote\b[^>]*><p\b/', $html) === 1
-        ) {
-            return $this->markup->replaceText($html, $this->inlineSteps($a[0]['children'] ?? [], $b[0]['children'] ?? []));
+        $text = preg_match('/^<blockquote\b[^>]*><p\b/', $html) === 1 ? $this->loneText($a, $b) : null;
+        if ($text !== null) {
+            return $this->markup->replaceText($html, $text);
         }
         $start = strpos($html, '<blockquote');
         $open = $start === false ? false : strpos($html, '>', $start);
@@ -238,7 +247,7 @@ trait DiffRendererBlocks
                 $this->fragment(...),
             );
         }
-        $live = $step['kind'] === 'same' ? $this->itemHtml($old, $step['old'], false, true) : null;
+        $live = $step['kind'] === 'same' || $this->isProfiled() ? $this->itemHtml($old, $step['old'], false, true) : null;
         if ($live !== null && $this->markup->inert($live) === $this->markup->inert($after)) {
             return $after;
         }
@@ -257,19 +266,10 @@ trait DiffRendererBlocks
         $left = $step['old']['children'] ?? [];
         $right = $step['next']['children'] ?? [];
         $task = isset($step['next']['task']);
-        if (count($left) === 1 && count($right) === 1) {
-            $a = $left[0];
-            $b = $right[0];
-            if ($a['type'] === 'paragraph' && $b['type'] === 'paragraph') {
-                return $this->markup->replaceItemText(
-                    $after,
-                    $this->inlineSteps($a['children'] ?? [], $b['children'] ?? []),
-                    $task,
-                );
-            }
-        }
+        $text = $this->loneText($left, $right);
 
-        return $this->nestedItem($left, $right, $after, $task);
+        return $text === null ? $this->nestedItem($left, $right, $after, $task)
+            : $this->markup->replaceItemText($after, $text, $task);
     }
 
     /**
@@ -657,6 +657,12 @@ trait DiffRendererBlocks
         if ($step['kind'] === 'same' && $this->markup->inert($before) === $this->markup->inert($after)) {
             return $after;
         }
+        if (
+            $this->isProfiled()
+            && $this->markup->inert($this->definitionElement($old, $a, false, true)) === $this->markup->inert($after)
+        ) {
+            return $after;
+        }
 
         return $this->pairedDefinition($a, $b, $before, $after);
     }
@@ -675,6 +681,12 @@ trait DiffRendererBlocks
     private function pairedDefinition(array $a, array $b, string $before, string $after): string
     {
         if ($b['type'] === 'definition_description') {
+            // C2-H-221: the text of a lone paragraph stands in the description itself, and so do its marks.
+            $text = preg_match('/<p[\s>]/', $after) ? null : $this->loneText($a['children'] ?? [], $b['children'] ?? []);
+            if ($text !== null) {
+                return $this->markup->withInside($after, $text);
+            }
+
             return $this->descriptionLayout($this->nestedItem($a['children'] ?? [], $b['children'] ?? [], $after, false));
         }
         $left = $a['type'] === 'definition_term' ? ($a['children'] ?? []) : ($a['children'][0]['children'] ?? null);
@@ -683,6 +695,34 @@ trait DiffRendererBlocks
         return $left !== null && $right !== null && !str_contains($after, '<p')
             ? $this->markup->withInside($after, $this->inlineSteps($left, $right))
             : $this->markup->pairInside($before, $after);
+    }
+
+    /**
+     * The marked text of two containers that hold one paragraph each, or null where those are compared as blocks: a
+     * caption stands outside the text, and so do changed attributes, which no mark in the text would show.
+     *
+     * @param list<DiffNode> $a
+     * @param list<DiffNode> $b
+     */
+    private function loneText(array $a, array $b): ?string
+    {
+        $paragraph = NodeType::Paragraph->value;
+        if (count($a) !== 1 || count($b) !== 1 || $a[0]['type'] !== $paragraph || $b[0]['type'] !== $paragraph) {
+            return null;
+        }
+        [$old, $next] = [$a[0], $b[0]];
+        if (isset($old['caption']) || isset($next['caption'])) {
+            return null;
+        }
+        // An image or equation alone writes no element that would hold the attributes.
+        if (($old['role'] ?? $next['role'] ?? null) !== null && ($old['attrs'] ?? $next['attrs'] ?? null) !== null) {
+            return null;
+        }
+        $text = $this->inlineSteps($old['children'] ?? [], $next['children'] ?? []);
+        $slot = ['children' => true];
+
+        return $this->markup->hasMarks($text) || self::equal(array_diff_key($old, $slot), array_diff_key($next, $slot))
+            ? $text : null;
     }
 
     private function descriptionLayout(string $html): string
@@ -701,11 +741,12 @@ trait DiffRendererBlocks
      * @param array<mixed> $list
      * @param array<mixed> $child
      * @param bool $deleted
+     * @param bool $oldLive
      */
-    private function definitionElement(array $list, array $child, bool $deleted): string
+    private function definitionElement(array $list, array $child, bool $deleted, bool $oldLive = false): string
     {
         $list['children'] = [$child];
-        $html = $this->fragment($list, $deleted);
+        $html = $this->fragment($list, $deleted, $oldLive);
         $tag = $child['type'] === 'definition_term' ? 'dt' : 'dd';
 
         return preg_match('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $html, $match) ? $match[0] : '';

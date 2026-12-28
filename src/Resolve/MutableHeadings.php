@@ -32,7 +32,7 @@ trait MutableHeadings
         foreach ($this->notes as $note) {
             if ($note->kind === NodeType::Footnote) {
                 $at = $this->pos[spl_object_id($note)];
-                $ranges[] = [$at, $this->end[$at]];
+                array_push($ranges, ...$this->noteRanges->ofNote($at, $this->end[$at]));
             }
         }
         foreach ($ranges as [$from, $to]) {

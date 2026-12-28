@@ -138,89 +138,11 @@ final class WhitespaceSources
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param array<int, true> $droppedNodes
      */
-    public static function firstLossSource(array $nodes, array $droppedNodes): ?HtmlNode
-    {
-        $first = null;
-        $candidates = [
-            self::textBeforeSplitLineFeed($nodes, $droppedNodes),
-            self::textBeforeBreak($nodes),
-            self::changedDirectLineEndingText($nodes),
-            self::lineFeedAfterBreak($nodes),
-        ];
-        foreach ($candidates as $candidate) {
-            if ($candidate !== null && ($first === null || $candidate->sourceStart < $first->sourceStart)) {
-                $first = $candidate;
-            }
-        }
-
-        return $first ?? self::lineEndingText($nodes);
-    }
-
     /**
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param bool $last
      * @param bool $rawHtml
      */
-    public static function edgeSource(array $nodes, bool $last, bool $rawHtml): ?HtmlNode
-    {
-        if ($last) {
-            $nodes = array_reverse($nodes);
-        }
-        foreach ($nodes as $at => $node) {
-            if ($node->isText()) {
-                return $node->sourceStart >= 0 ? $node : null;
-            }
-            if ($node->isElement('br')) {
-                return $node;
-            }
-            $special = self::specialEdgeSource($node, $nodes[$at + 1] ?? null, $last, $rawHtml);
-            if ($special !== null) {
-                return $special;
-            }
-            if ($node->children !== []) {
-                $found = self::edgeSource($node->children, $last, $rawHtml);
-                if ($found !== null) {
-                    return $found;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    private static function specialEdgeSource(HtmlNode $node, ?HtmlNode $adjacent, bool $last, bool $rawHtml): ?HtmlNode
-    {
-        if (!$rawHtml && !$node->isComment() && Elements::isRaw($node) && $node->sourceStart >= 0) {
-            $inSourceOrder = $adjacent !== null && ($last
-                ? $adjacent->sourceEnd <= $node->sourceStart
-                : $adjacent->sourceStart >= $node->sourceEnd);
-            if ($adjacent?->isText() && $inSourceOrder) {
-                $edgeText = $last
-                    ? rtrim($adjacent->name, Whitespace::EDGE) !== $adjacent->name
-                    : ltrim($adjacent->name, Whitespace::EDGE) !== $adjacent->name;
-                if ($edgeText) {
-                    return $adjacent;
-                }
-            }
-
-            return $node;
-        }
-        // C2-M-051: a denied image's alt can own the edge. A blank alt after a break folds into that break.
-        if (!$node->deniedImage || $node->sourceStart < 0) {
-            return null;
-        }
-        $alt = self::textOf($node);
-        if ($alt === '') {
-            return null;
-        }
-        if (trim($alt, Whitespace::EDGE) !== '') {
-            return $node;
-        }
-        $siblings = $node->parent->children ?? [];
-        $at = array_search($node, $siblings, true);
-
-        return !is_int($at) || $at === 0 || !$siblings[$at - 1]->isElement('br') ? $node : null;
-    }
 
     /**
      * An edge trimmed inside a span is reported at the break it removed last, else at the block's edge text.
@@ -275,72 +197,17 @@ final class WhitespaceSources
     /**
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      */
-    private static function lineEndingText(array $nodes): ?HtmlNode
-    {
-        $beforeBreak = self::textBeforeBreak($nodes);
-        $changed = self::changedDirectLineEndingText($nodes);
-        if ($beforeBreak !== null && $changed !== null) {
-            return $beforeBreak->sourceStart < $changed->sourceStart ? $beforeBreak : $changed;
-        }
-
-        return $beforeBreak ?? $changed ?? self::changedLineEndingText($nodes) ?? self::lastLineEndingText($nodes);
-    }
-
     /**
      * C2-M-017 removes a line feed directly before a break, so the preceding text owns that change.
      *
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      */
-    private static function textBeforeBreak(array $nodes): ?HtmlNode
-    {
-        for ($i = 0, $count = count($nodes); $i < $count; $i++) {
-            $node = $nodes[$i];
-            if (
-                $node->isText() && $node->sourceStart >= 0 && str_ends_with($node->name, "\n")
-                && isset($nodes[$i + 1]) && $nodes[$i + 1]->isElement('br')
-            ) {
-                return $node;
-            }
-        }
-
-        return null;
-    }
-
     /**
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      */
-    private static function changedLineEndingText(array $nodes): ?HtmlNode
-    {
-        $direct = self::changedDirectLineEndingText($nodes);
-        if ($direct !== null) {
-            return $direct;
-        }
-        foreach ($nodes as $node) {
-            $found = self::changedLineEndingText($node->children);
-            if ($found !== null) {
-                return $found;
-            }
-        }
-
-        return null;
-    }
-
     /**
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      */
-    private static function changedDirectLineEndingText(array $nodes): ?HtmlNode
-    {
-        foreach ($nodes as $node) {
-            if (
-                $node->isText() && $node->sourceStart >= 0
-                && preg_match('/[ \t][\r\n]|[\r\n][ \t]|[\r\n][ \t\r\n]*[\r\n]/', $node->name) === 1
-            ) {
-                return $node;
-            }
-        }
-
-        return null;
-    }
 
     /**
      * The plain text synthesized from a leaf element has not already normalized any descendant.
@@ -387,21 +254,6 @@ final class WhitespaceSources
      *
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      */
-    private static function lineFeedAfterBreak(array $nodes): ?HtmlNode
-    {
-        $previous = null;
-        foreach ($nodes as $node) {
-            if (
-                $previous?->isElement('br') && $node->isText() && $node->sourceStart >= 0
-                && $node->name !== '' && ($node->name[0] === "\n" || $node->name[0] === "\r")
-            ) {
-                return ($nodes[0] ?? null) === $previous ? $previous : $node;
-            }
-            $previous = $node;
-        }
-
-        return null;
-    }
 
     /**
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
@@ -421,19 +273,4 @@ final class WhitespaceSources
     /**
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      */
-    private static function lastLineEndingText(array $nodes): ?HtmlNode
-    {
-        for ($i = count($nodes) - 1; $i >= 0; $i--) {
-            $node = $nodes[$i];
-            $found = self::lastLineEndingText($node->children);
-            if ($found !== null) {
-                return $found;
-            }
-            if ($node->isText() && $node->sourceStart >= 0 && strpbrk($node->name, "\r\n") !== false) {
-                return $node;
-            }
-        }
-
-        return null;
-    }
 }

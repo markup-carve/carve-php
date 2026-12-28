@@ -241,7 +241,7 @@ final class MarkdownDialectInlineParser implements InlineParserInterface
         if (count($this->inlineCache) >= 1024) {
             $this->inlineCache = [];
         }
-        $this->references?->author($context);
+        $this->references?->author();
         $sink = new Sink($body, $this->dialect);
         $html = MarkdownHtml::html(
             $body,

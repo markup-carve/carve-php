@@ -218,6 +218,7 @@ final class TypedViewResolver
      *   copy of an expanded view.
      * @param bool $export Resolve for an export, which writes every kind: a kind the readonly renderer does not write
      *   is walked through its schema slots, and the table columns are left to the export (C2-A-089).
+     * @param bool $captions Walk the caption of a claimed list table with its fallback, as the text exports write them.
      */
     public function __construct(
         private readonly Options $o,
@@ -225,9 +226,10 @@ final class TypedViewResolver
         private readonly bool $expandUses = true,
         private readonly ?TypedCopyFiles $copyFiles = null,
         private readonly bool $export = false,
+        bool $captions = false,
     ) {
         // C2-X-032: an extension node a renderer claims is walked through its view, as the renderer walks it.
-        $this->extensionView = $o->rendered === [] ? null : new TypedExtensionView($o->rendered);
+        $this->extensionView = $o->rendered === [] && !$captions ? null : new TypedExtensionView($o->rendered, $captions);
         $this->fences = $this->extensionView ?? new TypedExtensionView([]);
     }
 
@@ -257,9 +259,10 @@ final class TypedViewResolver
         foreach ($view->children as $block) {
             $found = [];
             $this->collect([$block], $found);
-            $this->headings[$block] = $found;
+            $this->headings[$block] ??= $found;
         }
         $this->numberNotes($view);
+        $this->resolution->notes = $this->notes;
         $ranges = $this->ranges($view);
         $this->headingIds($ranges);
         $this->captions($ranges);
@@ -336,6 +339,14 @@ final class TypedViewResolver
 
                 continue;
             }
+            if ($node instanceof Footnote) {
+                // An included definition is read as a note, not with the block it stands in.
+                $found = [];
+                $this->collect($children, $found);
+                $this->headings[$node] = $found;
+
+                continue;
+            }
             $this->collect($children, $headings);
         }
     }
@@ -391,7 +402,7 @@ final class TypedViewResolver
         if ($def === null || isset($this->copying[spl_object_id($def)]) || count($this->copying) + 1 > Expander::DEPTH) {
             return Syntax::spelling($use->name);
         }
-        [$count, $bytes] = $this->copySizes[spl_object_id($def)] ??= $this->copySize($def->children);
+        [$count, $bytes] = $this->copySizes[spl_object_id($def)] ??= $this->plain->sizeOf($def->children);
         $this->copyNodes += $count;
         $this->copyCost += Expander::NODE_COST * $count + $bytes;
         if ($this->copyNodes > Expander::NODES || $this->copyCost > $this->copyBudget) {
@@ -403,27 +414,6 @@ final class TypedViewResolver
         } finally {
             unset($this->copying[spl_object_id($def)]);
         }
-    }
-
-    /**
-     * The node count and the text bytes of inline content.
-     *
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
-     *
-     * @return array{0: int, 1: int}
-     */
-    private function copySize(array $nodes): array
-    {
-        $count = 0;
-        $bytes = 0;
-        while ($nodes !== []) {
-            $node = array_pop($nodes);
-            $count++;
-            $bytes += $node instanceof Text ? strlen($node->value) : 0;
-            array_push($nodes, ...$this->plain->children($node));
-        }
-
-        return [$count, $bytes];
     }
 
     /**
@@ -575,7 +565,8 @@ final class TypedViewResolver
      */
     private function headingIds(array $ranges): void
     {
-        $mode = $this->o->headingIds;
+        $mode = $this->o->parseIds ? $this->o->missingIds ?? HeadingIds::Off : $this->o->headingIds;
+        $missing = [];
         foreach ($ranges as $block) {
             foreach ($this->headings[$block] ?? [] as $heading) {
                 if ($heading->attrs?->id !== null) {
@@ -584,11 +575,16 @@ final class TypedViewResolver
                 if ($this->o->parseIds) {
                     if ($heading->generatedId !== null) {
                         $this->taken[$heading->generatedId] = true;
+                    } else {
+                        $missing[] = $heading;
                     }
                 } elseif ($mode !== HeadingIds::Off) {
                     $this->generateId($heading, $mode);
                 }
             }
+        }
+        foreach ($mode === HeadingIds::Off ? [] : $missing as $heading) {
+            $this->generateId($heading, $mode);
         }
         $this->headingTargets($ranges);
     }
@@ -637,7 +633,7 @@ final class TypedViewResolver
     private function captions(array $ranges): void
     {
         foreach ($ranges as $block) {
-            $this->captionsIn([$block], false, false);
+            $this->captionsIn($block instanceof Footnote ? $block->children : [$block], false, false);
         }
     }
 
@@ -649,6 +645,9 @@ final class TypedViewResolver
     private function captionsIn(array $nodes, bool $owned, bool $panels): void
     {
         foreach ($nodes as $node) {
+            if ($node instanceof Footnote) {
+                continue;
+            }
             [$attrs, $children] = $this->walkChildren($node, false);
             $panel = $panels && $this->isPanel($node);
             $mark = $this->mark($node);
@@ -781,7 +780,7 @@ final class TypedViewResolver
     {
         $definition = $this->scopeOf($node)->link($key);
         if ($definition !== null) {
-            $this->results[$node] = new TypedReference($definition->href, $definition->tooltip);
+            $this->results[$node] = new TypedReference($definition->href, $definition->tooltip, $definition);
 
             return;
         }

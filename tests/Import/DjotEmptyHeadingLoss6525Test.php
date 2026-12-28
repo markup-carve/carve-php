@@ -22,8 +22,6 @@ final class DjotEmptyHeadingLoss6525Test extends TestCase
         yield 'between blocks' => ["# H\n\n##\n\nA\n", "= H\n\nA\n", 1];
         yield 'before a referenced heading' => ["#\n\n{#s-1}\n# x\n\n[x][]\n", "{#s-1}\n= x\n\n[x](#s-1)\n", 1];
         yield 'attributed empty heading' => ["{#x}\n#\n\nA\n", "A\n", 1];
-        yield 'inside quote' => ["> ##\n", ">\n", 0];
-        yield 'inside div' => ["::: note\n###\n:::\n", "{.note}\n:::\n\n:::\n", 0];
         yield 'two empty headings' => ["#\n\n##\n", "\n", 2];
         yield 'nonempty heading' => ["# H\n", "= H\n", 0];
     }

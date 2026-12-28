@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use Djot\Node\Inline\EscapedText;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
-use Djot\Node\Inline\Text;
 use WeakMap;
 
 /**
@@ -44,28 +42,48 @@ trait DjotDiagnosticReferences
 
     private function collapsedKey(Link $node, string $key): string
     {
-        return $this->collapsedKeys[$node] ?? $this->escapedCollapsedKey($node, $key);
+        return $this->collapsedKeys[$node] ?? $key;
     }
 
     /**
-     * The Djot library drops escapes from a collapsed label's key. Carve keeps them in the key.
+     * Whether the reference names a heading outside the notes whose id Carve gives.
      */
-    private function escapedCollapsedKey(Link $node, string $key): string
+    public function namesGeneratedHeading(Link|Image $node): bool
     {
-        $source = '';
-        $escaped = false;
-        foreach ($node->getChildren() as $child) {
-            if (!$child instanceof Text && !$child instanceof EscapedText) {
-                return $key;
+        $key = $this->referenceKey($node);
+
+        return $key !== null && ($this->generatedHeadings[$key] ?? false) && !isset($this->authoredReferenceKeys[$key]);
+    }
+
+    /**
+     * The authored `][label]{attributes}` of a reference.
+     */
+    public function referenceSource(Link|Image $node): string
+    {
+        return $this->djotInline->referenceSources[$node] ?? DjotShadowedReferences::suffix($node);
+    }
+
+    /**
+     * The authored suffix of a reference with an empty key and without attributes, which stays text.
+     */
+    public function emptyReferenceSource(Link|Image $node): ?string
+    {
+        return $this->referenceKey($node) === '' && $node->getAttributes() === [] && ($node instanceof Image || !$this->holdsLink($node))
+            ? $this->referenceSource($node) : null;
+    }
+
+    private function holdsLink(Link $link): bool
+    {
+        $pending = $link->getChildren();
+        while ($pending !== []) {
+            $child = array_pop($pending);
+            if ($child instanceof Link || $child instanceof Image) {
+                return true;
             }
-            if ($child instanceof EscapedText) {
-                $source .= '\\';
-                $escaped = true;
-            }
-            $source .= $child->getContent();
+            array_push($pending, ...$child->getChildren());
         }
 
-        return $escaped && preg_replace('/\\\\(.)/u', '$1', $source) === $key ? $source : $key;
+        return false;
     }
 
     /**
@@ -75,6 +93,16 @@ trait DjotDiagnosticReferences
     public function holdImageChildren(Image $image, array $children): void
     {
         $this->imageChildren[$image] = $children;
+    }
+
+    /**
+     * The content of an image, whose node holds only its alt text.
+     *
+     * @return array<\Djot\Node\Node>
+     */
+    public function imageChildren(Image $image): array
+    {
+        return $this->imageChildren[$image] ?? [];
     }
 
     public function unresolvedImageLinks(Image $image): int

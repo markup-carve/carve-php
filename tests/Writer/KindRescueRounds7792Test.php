@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 use MarkupCarve\Carve\Writer\WriteSession;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -53,7 +54,7 @@ final class KindRescueRounds7792Test extends TestCase
         $line = "<strong>a &lt;/#x*}&gt; b</strong>\n";
 
         self::assertSame(self::parses(str_repeat($line, 5)), self::parses(str_repeat($line, 60)));
-        self::assertSame(
+        WrittenAs::assert(
             str_repeat("{*a \\</\\#x\\*}> b*}\n", 5),
             Carve::importDocument('<p>' . rtrim(str_repeat($line, 5)) . '</p>', ...Opts::import(['from' => 'html']))->source,
         );
@@ -68,6 +69,6 @@ final class KindRescueRounds7792Test extends TestCase
         $tree = Carve::importDocument("<p>{$items}</p>", ...Opts::import(['from' => 'html']))->tree;
         $session->writeWithDiagnostics($tree, readsSupplied: false);
 
-        return $session->compare->positionedReads - $session->compare->windowReads;
+        return $session->compare->positionedReads;
     }
 }

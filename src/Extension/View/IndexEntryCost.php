@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
@@ -25,6 +26,7 @@ use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Html\AttributeText;
 use MarkupCarve\Carve\Html\AttrValuePolicy;
 use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Html\Typed\TypedViewScope;
 use MarkupCarve\Carve\Html\UrlPolicy;
@@ -40,10 +42,14 @@ final class IndexEntryCost
 {
     /**
      * @param \MarkupCarve\Carve\Html\Typed\TypedViewScope $file The definitions of the file that the index stands in.
+     * @param \MarkupCarve\Carve\Extension\View\IndexHeadings $headings The headings of the whole view.
      * @param \MarkupCarve\Carve\EngineOptions $options The options of the render that writes the index.
      */
-    public function __construct(private readonly TypedViewScope $file, private readonly EngineOptions $options)
-    {
+    public function __construct(
+        private readonly TypedViewScope $file,
+        private readonly IndexHeadings $headings,
+        private readonly EngineOptions $options,
+    ) {
     }
 
     /**
@@ -61,10 +67,11 @@ final class IndexEntryCost
         while ($pending !== []) {
             [$node, $inLink] = array_pop($pending);
             $target = $this->target($node);
-            $anchor = !$node instanceof Image && $target?->url !== null;
+            $anchor = !$node instanceof Image && $target?->url !== null && $target->certain;
             // C2-H-081: a link inside link text writes no element. An unresolved reference is written there too.
             if (!$inLink || !$anchor) {
-                $bytes += $this->ofNode($node, $target) + $this->silent($node);
+                $written = $this->ofNode($node, $target);
+                $bytes += ($target->certain ?? true ? $written : max($written, $this->literal($node))) + $this->silent($node);
             }
             // A note stands outside the link that its mark is in.
             $below = !$node instanceof InlineFootnote && ($inLink || ($node instanceof Link && $anchor));
@@ -96,8 +103,10 @@ final class IndexEntryCost
             return new IndexTarget($definition->href, $definition->tooltip, $definition);
         }
 
-        // Without a definition only a heading resolves it (C2-H-083), and a heading belongs to every file.
-        return new IndexTarget($url !== null && str_starts_with($url, '#') ? $url : null);
+        // C2-H-083, C2-I-081, C2-I-083: a heading comes last, and never for a shortcut reference or an image.
+        $fallsBack = $node instanceof Link && $node->refForm !== RefForm::Shortcut;
+
+        return ($fallsBack ? $this->headings->target($node->key) : null) ?? new IndexTarget(null);
     }
 
     /**
@@ -106,12 +115,22 @@ final class IndexEntryCost
     private function silent(Node $node): int
     {
         return match (true) {
-            $node instanceof RawInline && $node->format === 'html'
-                => strlen($this->options->rawHtml ? $node->value : Escape::text($node->value)),
+            $node instanceof RawInline => $this->raw($node),
             $node instanceof InlineFootnote => strlen(Escape::text((new TypedPlainText(false, null))->of($node->children))),
             $node instanceof Symbol => strlen($this->options->symbols[$node->name] ?? $node->name),
             default => 0,
         };
+    }
+
+    private function raw(RawInline $node): int
+    {
+        // C2-H-165: a profile without raw content writes the content of every format as text.
+        $asText = !Profile::admitsInlineType($this->options->profile->value, NodeType::RawInline->value);
+        if (!$asText && $node->format !== 'html') {
+            return 0;
+        }
+
+        return strlen($this->options->rawHtml && !$asText ? $node->value : Escape::text($node->value));
     }
 
     private function ofNode(Node $node, ?IndexTarget $target): int

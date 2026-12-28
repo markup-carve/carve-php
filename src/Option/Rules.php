@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Option;
 
+/**
+ * Lint rule states as typed settings, for the `rules` option. The last setting of a rule wins.
+ */
 final readonly class Rules
 {
     /**

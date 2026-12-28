@@ -8,13 +8,17 @@ use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -43,10 +47,13 @@ final class OmittedNodes
 
     private readonly FieldLossScan $slotFields;
 
+    private readonly HeldExtensions $held;
+
     public function __construct(private readonly NodeRead $read)
     {
         $this->slotLosses = new State([], false, false);
         $this->slotFields = new FieldLossScan($this->slotLosses);
+        $this->held = new HeldExtensions($read);
     }
 
     /**
@@ -65,7 +72,18 @@ final class OmittedNodes
      */
     public function withSlotLosses(Document $tree, WriteResult $written): WriteResult
     {
-        $losses = $this->slotLosses->losses;
+        $known = [];
+        foreach ($written->diagnostics as $entry) {
+            $known[$entry->code->value . ' ' . $entry->path] = true;
+        }
+        $losses = [];
+        foreach ($this->slotLosses->losses as $entry) {
+            $key = $entry->code->value . ' ' . $entry->path;
+            if (!isset($known[$key])) {
+                $known[$key] = true;
+                $losses[] = $entry;
+            }
+        }
 
         return $losses === [] ? $written
             : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$losses]));
@@ -113,7 +131,8 @@ final class OmittedNodes
             return $node->fallback === [] && $this->isWrittenAsFallback($node);
         }
 
-        return $this->read->writesNothing($node) && !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS);
+        return $this->read->isOmittedPair($node)
+            || ($this->read->writesNothing($node) && !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS));
     }
 
     private function node(Node $node, string $path): void
@@ -132,16 +151,74 @@ final class OmittedNodes
             $below = $path . '/' . $field;
             if ($value instanceof Node) {
                 $this->node($value, $below);
+            } elseif ($field === 'children' && $this->isEmptyLeaf($node, $value)) {
+                // The loss of the leaf covers what it holds, a heading's all but the extensions and a pair beside a blank.
+                $holdsBlank = false;
+                foreach ($value as $child) {
+                    $holdsBlank = $holdsBlank || ($child instanceof Text && $child->value !== '');
+                }
+                foreach ($value as $at => $child) {
+                    $isNamed = $holdsBlank && $child instanceof Node && $this->read->isOmittedPair($child);
+                    $this->found[$below . '/' . $at] = $isNamed ? $this->loss($child, $below . '/' . $at) : null;
+                }
+                if ($node instanceof Heading) {
+                    $this->held->lose($this->slotLosses, $node, $path);
+                }
             } else {
                 $inContent = $field === 'children';
                 $this->nodes(
                     $value,
                     $below,
-                    $inContent && $this->keepsContent($value),
+                    $inContent && ($this->keepsContent($value) || $this->spellsEmpty($node, $value)),
                     $inContent && LineEndBlanks::holdsLines($node->type()),
                 );
             }
         }
+    }
+
+    /**
+     * C2-W-116, C2-W-151: whether `$node` is a heading or a term that needs content, and `$nodes` write none but blanks.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<DecodedValue> $nodes
+     */
+    private function isEmptyLeaf(Node $node, array $nodes): bool
+    {
+        return ($node instanceof Heading || $node instanceof DefinitionTerm)
+            && $this->writeNoContent($nodes) && !$this->holdOnlyBlanks($nodes);
+    }
+
+    /**
+     * @param array<DecodedValue> $nodes
+     */
+    private function holdOnlyBlanks(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if (!$node instanceof SoftBreak && !$node instanceof Text) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<DecodedValue> $nodes
+     */
+    private function writeNoContent(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            $isEmpty = $node instanceof SoftBreak || ($node instanceof Text && $node->attrs === null && trim($node->value, " \t") === '')
+                || ($node instanceof SmallCaps && $this->writeNoContent($node->children))
+                || ($node instanceof InlineExtension && !$this->read->spellsExtension($node)
+                    && $this->writeNoContent($this->read->writtenFallback($node)))
+                || ($node instanceof Node && $this->read->isOmittedPair($node));
+            if (!$isEmpty) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -156,6 +233,10 @@ final class OmittedNodes
         $last = array_key_last($nodes);
         $splicesContent = $this->holdsContent($nodes);
         foreach ($nodes as $at => $node) {
+            // A text with a value is written, and holds no nodes.
+            if ($node instanceof Text && $node->value !== '') {
+                continue;
+            }
             $below = $path . '/' . $at;
             if (is_array($node)) {
                 $this->nodes($node, $below, false);
@@ -165,10 +246,14 @@ final class OmittedNodes
                         : $this->isWrittenAsFallback($node, $holdsLines && $at === $last));
                 if ($omits) {
                     $this->found[$below] = $node instanceof Text ? null : $this->loss($node, $below);
+                    if (!$node instanceof Text && $this->isNothing($node)) {
+                        $this->held->lose($this->slotLosses, $node, $below);
+                    }
                     if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->slots !== null) {
                         $this->slotFields->scanSlots($node, $below);
                     }
-                } else {
+                } elseif (!$this->read->isOmittedPair($node)) {
+                    // The write of a pair without content reports what it holds.
                     $this->node($node, $below);
                 }
             }
@@ -227,20 +312,33 @@ final class OmittedNodes
     }
 
     /**
-     * Whether the list holds a node that is written as something, blanks aside. An emptied parent would be another loss.
+     * Whether the list holds a node that is written as something. An emptied parent would be another loss. A list of
+     * blanks and pairs keeps its blanks, which are the loss of a leaf (C2-W-151).
      *
      * @param array<DecodedValue> $nodes
      */
     private function keepsContent(array $nodes): bool
     {
         foreach ($nodes as $node) {
-            $blank = $node instanceof Text && trim($node->value) === '';
-            if ($node instanceof Node && !$blank && !$this->isNothing($node)) {
+            if ($node instanceof Node && !$this->isNothing($node)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Whether `$node` writes its brackets around no content, so that the write without the pairs in it tells whether it
+     * reads back. An empty text is its loss (C2-W-117), so one that holds a text keeps its content.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<DecodedValue> $nodes
+     */
+    private function spellsEmpty(Node $node, array $nodes): bool
+    {
+        return ($node instanceof Link || $node instanceof Span || $node instanceof InlineFootnote)
+            && array_filter($nodes, static fn (mixed $child): bool => $child instanceof Text) === [];
     }
 
     /**

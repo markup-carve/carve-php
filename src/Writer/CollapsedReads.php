@@ -69,20 +69,18 @@ final class CollapsedReads
      */
     public function label(Node $link, string $content, Closure $spell): ?string
     {
-        $known = $this->labels[$link] ?? [];
-        if (array_key_exists($content, $known)) {
-            return $known[$content];
+        if (array_key_exists($content, $this->labels[$link] ?? [])) {
+            return $this->labels[$link][$content];
         }
         $label = $spell();
         $bytes = strlen($content) + strlen($label ?? '');
         if ($this->labelBytes + $bytes > self::MAX_BYTES) {
             $this->labels = new WeakMap();
             $this->labelBytes = 0;
-            $known = [];
         }
         $this->labelBytes += $bytes;
-        $known[$content] = $label;
-        $this->labels[$link] = $known;
+        $this->labels[$link] ??= [];
+        $this->labels[$link][$content] = $label;
 
         return $label;
     }

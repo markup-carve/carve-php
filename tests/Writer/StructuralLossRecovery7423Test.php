@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -37,7 +38,7 @@ final class StructuralLossRecovery7423Test extends TestCase
     {
         $written = Carve::writeWithDiagnostics(Carve::parse($source));
 
-        self::assertSame($source, $written->source);
+        WrittenAs::assert($source, $written->source);
         self::assertSame([], $written->diagnostics);
         self::assertSame($source, Carve::format($source));
     }

@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Json\TreeDecoder;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\TableGrid;
@@ -37,7 +38,11 @@ trait TableWriterRules2
     private function loseUnreadGroup(AstNode $node, string $path, string $attributeLine, array $written): void
     {
         $groups = $this->writtenGroups($node, $path);
-        if ($groups === null || $groups === [] || $this->shape->plainGroups($groups)) {
+        if ($groups === null || $groups === []) {
+            return;
+        }
+        $between = $this->commentsBetween($node, $path);
+        if ($between === [] && $this->shape->plainGroups($groups)) {
             return;
         }
         $source = ($attributeLine === '' ? '' : $attributeLine . "\n") . implode("\n", $written) . "\n";
@@ -56,6 +61,14 @@ trait TableWriterRules2
             if ($read[$k][2] === $kinds) {
                 continue;
             }
+            // A comment between two groups reads back at the end of the group above, which is held as it is.
+            $moved = $between[$at] ?? [];
+            foreach ($moved as $comment) {
+                $this->w->lose($comment, 'comment', null);
+            }
+            if ($moved !== [] && $read[$k][2] === $kinds . str_repeat('c', count($moved))) {
+                continue;
+            }
             // A comment before the first row of a group reads back at the end of the group above.
             $this->w->lose($path . '/children/' . $at, $type->value, null);
             $next = $groups[$k + 1] ?? null;
@@ -69,6 +82,31 @@ trait TableWriterRules2
             [$type, , $at] = $groups[count($groups) - 1];
             $this->w->lose($path . '/children/' . $at, $type->value, null);
         }
+    }
+
+    /**
+     * The paths of the comments that stand directly between two groups of the table, by the index of the group above.
+     *
+     * @return array<int, list<string>>
+     */
+    private function commentsBetween(AstNode $node, string $path): array
+    {
+        $between = [];
+        $behind = [];
+        $above = null;
+        foreach ($this->w->read->childList($node) as $at => $child) {
+            if ($child instanceof Comment) {
+                $behind[] = $path . '/children/' . $at;
+
+                continue;
+            }
+            if ($above !== null && $behind !== []) {
+                $between[$above] = $behind;
+            }
+            [$above, $behind] = [$at, []];
+        }
+
+        return $between;
     }
 
     /**
@@ -196,18 +234,18 @@ trait TableWriterRules2
      */
     private function spanCounts(AstNode $node, string $path): void
     {
+        if ($this->spans === null && !$this->shape->hasSpanFields($node)) {
+            return;
+        }
+        // C2-W-117: every written cell, mark or not, is one column, so a row span with no marks shortens the rows.
+        if ($this->shape->writtenWidth($node, $path, $this->spans) !== count($this->w->read->columns($node))) {
+            $this->w->lose($path, 'table', 'columns');
+        }
         if ($this->spans !== null) {
-            // C2-W-117: every written cell, mark or not, is one column, so a row span with no marks shortens the rows.
-            if ($this->shape->writtenWidth($node, $path, $this->spans) !== count($this->w->read->columns($node))) {
-                $this->w->lose($path, 'table', 'columns');
-            }
             foreach ($this->spans->unspelled as $at) {
                 $this->w->lose($at, 'table_cell', 'rowspan');
             }
 
-            return;
-        }
-        if (!$this->shape->hasSpanFields($node)) {
             return;
         }
         $fields = [];
@@ -401,7 +439,9 @@ trait TableWriterRules2
         // C2-B-169, C2-W-088: a bare run of a cell that pairs with a run of a later cell reads as a code span, whose
         // opener reports the backtick kind of that cell, as the first read-back round would. A cell found again is
         // left to the rounds.
-        $ticked = $this->w->repairTrace === null && $this->tickedCells($row) >= 2;
+        // A line without backticks and pipes in its cells splits at its own pipes alone.
+        $mayPair = $continued !== [] || strpbrk(implode('', $first), Atom::TICK . Shape::PIPE) !== false;
+        $ticked = $mayPair && $this->w->repairTrace === null && $this->tickedCells($row) >= 2;
         while ($ticked) {
             $cells = self::cellsPairedAcross([$first, ...self::continuedSegments($first, $continued, $height)]);
             if ($cells === [] || array_intersect_key($cells, $this->tickedCells) !== [] || !$this->plainTicks($row, $path, $cells)) {
@@ -414,7 +454,7 @@ trait TableWriterRules2
             [$first, $continued, $height] = $this->cellLines($row, $path, $head, $bodyHeader, $below, $start, [$cells, $first, $continued]);
         }
         $this->tickedCells = [];
-        foreach ($this->escapedForms($row) as $form) {
+        foreach ($mayPair ? $this->escapedForms($row) : [] as $form) {
             if (!self::splitsOtherwise([$first, ...self::continuedSegments($first, $continued, $height)])) {
                 break;
             }
@@ -489,7 +529,8 @@ trait TableWriterRules2
             [$prefix, $fragments] = $this->cell($cell, $at, $head, $bodyHeader, $below, $covers);
             $this->tickedRow = false;
             $text = $fragments[0][0] ?? '';
-            $first[] = $text === '' ? $prefix . ' ' : $prefix . ' ' . $text . ' ';
+            // C2-B-171: blanks alone are padding, which a second write would not give again.
+            $first[] = trim($text, " \t") === '' ? $prefix . ' ' : $prefix . ' ' . $text . ' ';
             if (count($fragments) > 1) {
                 $continued[$index] = $fragments;
                 $height = max($height, max(array_keys($fragments)) + 1);

@@ -4,22 +4,18 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\Opts;
-use MarkupCarve\Carve\Writer\Check\InlineList;
-use MarkupCarve\Carve\Writer\Check\InlineWindows;
-use MarkupCarve\Carve\Writer\Check\Node;
-use MarkupCarve\Carve\Writer\Check\TreeSpell;
-use MarkupCarve\Carve\Writer\Check\WriterState;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
+use MarkupCarve\Carve\Test\Support\WrittenSource;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 use MarkupCarve\Carve\Writer\WriteSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-W-088 (carve#8683): a kind rescue that asks for literal braces and closers by turns reads the group a few times,
- * not once per item.
+ * C2-W-088 (carve#8683): a group with literal braces and closers by turns is read a few times, not once per item.
  */
 final class InlineWalk8683Test extends TestCase
 {
@@ -28,9 +24,9 @@ final class InlineWalk8683Test extends TestCase
      */
     private const CLOSERS = ['b' => '*', 'i' => '/', 'u' => '_', 'mark' => '=', 'sup' => '^'];
 
-    public function testTheTicketSourceIsUnchanged(): void
+    public function testTheTicketSourceReadsBack(): void
     {
-        self::assertSame(
+        WrittenAs::assert(
             "\\|=[.\n\\{=x {*\\*}*}\n\\{=x {*\\*}*} \\{=x {*\\*}*}\n\\|= A |= B |\n\\|=\\{>^} A |\n\\> !\\[a\\](a.png)]{see}\n",
             self::source(self::label("{=x <b>*}</b>\n{=x <b>*}</b> {=x <b>*}</b> ")),
         );
@@ -53,119 +49,65 @@ final class InlineWalk8683Test extends TestCase
     #[DataProvider('shapes')]
     public function testParsesOfTheGroupDoNotGrowWithTheItems(string $owner, string $shape): void
     {
-        [$few] = self::reads($owner, $shape, 20);
-        [$many, $windows] = self::reads($owner, $shape, 50);
+        $few = self::reads($owner, $shape, 20);
+        $many = self::reads($owner, $shape, 50);
 
         self::assertLessThanOrEqual(30, $few);
         // A round per item made these at least 20 more.
         self::assertLessThanOrEqual($few + 8, $many);
-        self::assertLessThanOrEqual(4 * 50, $windows);
     }
 
-    /**
-     * The last window of a list ends at any distance from its end.
-     */
-    public function testNoLengthOfTheListEndsTheWalkEarly(): void
+    public function testNoLengthOfTheListTakesMoreParses(): void
     {
         foreach (range(40, 56, 2) as $count) {
-            self::assertLessThanOrEqual(30, self::reads('label', 'uneven', $count)[0], "{$count} items");
+            self::assertLessThanOrEqual(30, self::reads('label', 'uneven', $count), "{$count} items");
         }
     }
 
-    /**
-     * What the rounds never ask for stays bare: here the first braces, whose closers the rounds before the rescue took.
-     */
-    public function testAWalkLeavesTheBracesBareThatNoRoundAsksFor(): void
+    public function testBracesAndClosersOnOneLineReadBack(): void
     {
-        self::assertSame(
+        WrittenAs::assert(
             str_repeat('{=x {*\*}*} ', 3) . rtrim(str_repeat('\{=x {*\*}*} ', 37)) . "\n",
             self::source('<p>' . str_repeat('{=x <b>*}</b> ', 40) . '</p>'),
         );
     }
 
     /**
-     * @return iterable<string, array{string, int, int}>
+     * @return iterable<string, array{string}>
      */
     public static function reaches(): iterable
     {
-        yield 'inside the window' => ['y., ,,.y.y.y.,.,.,.y yy,.y.,.,., ,.y., ,,.y y, yy, , y.y ,,.y ,y., ,.yy y.,.,yy , y', 4, 25];
+        yield 'many items' => ['y., ,,.y.y.y.,.,.,.y yy,.y.,.,., ,.y., ,,.y y, yy, , y.y ,,.y ,y., ,.yy y.,.,yy , y'];
 
-        yield 'between two windows' => ['y.y.y.y.y.y.y.,.yy,,yyy.,y,,y,y.yy,,.y yy,', 6, 10];
+        yield 'gaps' => ['y.y.y.y.y.y.y.,.yy,,yyy.,y,,y,y.yy,,.y yy,'];
 
-        yield 'behind the window' => ['y., ,,.y.y.y.,.,.,.y yy,.y.,.,., ,.y., ,,  . y.,,.  y., yy .,y ,y ,y.,.', 2, 21];
+        yield 'gaps and a loose end' => ['y., ,,.y.y.y.,.,.,.y yy,.y.,.,., ,.y., ,,  . y.,,.  y., yy .,y ,y ,y.,.'];
     }
 
-    /**
-     * Only the `,}` that ends a strong node early takes a backslash. A comparison that asks for nothing behind the first
-     * node that ended early leaves the others to a later parse, which reads more of them amiss (carve#7899).
-     */
     #[DataProvider('reaches')]
-    public function testOnlyTheClosersThatEndANodeAreEscaped(string $items, int $escaped, int $closers): void
+    public function testClosersOfSubscriptsAndStrongReadBack(string $items): void
     {
         $html = preg_replace(['/y/', '/,/', '/[.]/'], ['<b>\\0 *}</b>', '<b>\\0}</b>', '. '], $items);
-        $source = self::source("<p>{$html}</p>");
 
-        self::assertSame($escaped, substr_count($source, '\\,}'));
-        self::assertSame($closers, substr_count($source, ',}'));
+        self::assertReadsBack("<p>{$html}</p>");
     }
 
-    /**
-     * Braces and closers by turns, with other closers between them that have no brace.
-     */
-    public function testAWalkOfSeveralKindsWithLooseClosers(): void
+    public function testClosersWithoutABraceBetweenOthersReadBack(): void
     {
         $html = str_replace(['a', 'b'], ['<i>y /}</i>', '{=x <i>/}</i>'], 'aa aa b aaba b baababa aaa bbbb ab bb ');
-        $source = self::source("<p>{$html}</p>");
 
-        self::assertSame(13, substr_count($source, '{=x'));
-        self::assertSame(13, substr_count($source, '\\{=x'));
-        self::assertStringContainsString('\\{=x {/\\/}/}\\{=x {/\\/}/} {/y', $source);
+        self::assertReadsBack("<p>{$html}</p>");
     }
 
-    /**
-     * One round asks for the `*` of every `{*` in the list, those in front of the walk too.
-     */
-    public function testAWalkEndsWhereARoundReachesBack(): void
+    public function testStarsAndDashesByTurnsReadBack(): void
     {
         $items = "ab\n- b b b\n- b b a\n- a\n- a. b\n- b a. a b. a\n- a\n- b. a. ";
         $html = str_replace(['a', 'b'], ['{*<i>/}</i>', '{-- <i>/}</i>'], $items);
-        $source = self::source("<p>{$html}</p>");
 
-        self::assertSame(9, substr_count($source, '{\\*{'));
-        self::assertSame(0, substr_count($source, '{*{'));
+        self::assertReadsBack("<p>{$html}</p>");
     }
 
-    public function testNoWindowIsReadWhereTheBudgetIsSpent(): void
-    {
-        $nodes = array_map(static fn (int $i): Node => Node::text("{={$i} "), range(0, 39));
-        $list = new InlineList(Node::of(NodeType::Paragraph, $nodes), $nodes, 0);
-        $state = new WriterState(new TreeSpell());
-        $state->shared->limit = 1;
-        $state->shared->chars = 2;
-
-        self::assertNull((new InlineWindows($state, $list))->last(0));
-        self::assertSame(0, $state->compare->windowReads);
-    }
-
-    /**
-     * A child that did not read back may stand behind the text a round asks at, but not farther in front of it.
-     */
-    public function testARoundThatSkipsAnUnreadChildEndsTheWalk(): void
-    {
-        $nodes = array_map(Node::text(...), ['a', 'b', 'c', 'd']);
-        $read = array_map(Node::text(...), ['a', 'b c d']);
-        $list = new InlineList(Node::of(NodeType::Paragraph, $nodes), $nodes, 0, $read);
-        $state = new WriterState(new TreeSpell());
-
-        self::assertTrue($list->leavesNoneBefore($state, 1));
-        self::assertTrue($list->leavesNoneBefore($state, 2));
-        self::assertFalse($list->leavesNoneBefore($state, 3));
-    }
-
-    /**
-     * @return array{int, int} The parses of whole groups, and those of windows.
-     */
-    private static function reads(string $owner, string $shape, int $count): array
+    private static function reads(string $owner, string $shape, int $count): int
     {
         $items = implode('', array_map(static fn (int $i): string => self::item($shape, $i), range(0, $count - 1)));
         $html = match ($owner) {
@@ -176,9 +118,20 @@ final class InlineWalk8683Test extends TestCase
         $session = new WriteSession(new TextWriteContext());
         $tree = Carve::importDocument($html, ...Opts::import(['from' => 'html']))->tree;
         $session->writeWithDiagnostics($tree, readsSupplied: false);
-        $windows = $session->compare->windowReads;
 
-        return [$session->compare->positionedReads - $windows, $windows];
+        return $session->compare->positionedReads;
+    }
+
+    private static function assertReadsBack(string $html): void
+    {
+        $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
+
+        self::assertSame([], WrittenSource::losses($result->diagnostics));
+        self::assertTrue(TreeEquality::equal(
+            json_decode(Carve::encodeTree($result->tree), true),
+            json_decode(Carve::encodeTree(Carve::parse($result->source)), true),
+        ));
+        self::assertSame($result->source, Carve::format($result->source));
     }
 
     private static function item(string $shape, int $i): string

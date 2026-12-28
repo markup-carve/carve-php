@@ -6,13 +6,12 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
-use MarkupCarve\Carve\Diagnostics\IncludeSite;
+use MarkupCarve\Carve\Diagnostics\IncludeChains;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
 use MarkupCarve\Carve\Diagnostics\TypedNodePaths;
@@ -20,8 +19,9 @@ use MarkupCarve\Carve\Generated\Tables;
 use WeakMap;
 
 /**
- * `extension-fallback-rendered` for each refused claim (C2-X-050), at its core node where the claim pass left it: the
- * engine refuses a claim inside a claimed node in that node's slots, never in a fallback, which holds copies.
+ * `extension-fallback-rendered`, or `extension-transform-failed` for a failed transform, for each refused claim (C2-X-050),
+ * at its core node where the claim pass left it: the engine refuses a claim inside a claimed node in that node's slots,
+ * never in a fallback, which holds copies.
  *
  * @internal
  */
@@ -38,21 +38,23 @@ final class RefusedClaimReport
     public function entries(array $refused, Node $claimed, Document $before): array
     {
         $located = $this->ordered($this->located($refused, $claimed, $before), $claimed);
-        $code = DiagnosticCode::ExtensionFallbackRendered;
-        [$severity, $channel] = Tables::DIAGNOSTICS[$code->value];
+        $chains = new IncludeChains($claimed, $before);
         $out = [];
         foreach ($located as $place) {
+            $failure = $place->claim->failure;
+            $code = $failure === null ? DiagnosticCode::ExtensionFallbackRendered : DiagnosticCode::ExtensionTransformFailed;
+            [$severity, $channel] = Tables::DIAGNOSTICS[$code->value];
             $pos = property_exists($place->claim->node, 'pos') ? $place->claim->node->pos : null;
             $file = $pos instanceof Position ? $pos->file : null;
             $out[] = (new TypedDiagnostic(
                 $code,
                 Severity::from($severity),
                 Channel::from($channel),
-                'Invalid transform of ' . $place->claim->name . '; the core source node was retained',
+                RefusedClaim::message($place->claim->name, $failure),
                 $place->path,
                 $pos instanceof Position ? new ByteRange($pos->startOffset, $pos->endOffset) : null,
                 $file,
-                includedBy: $file === null ? null : $this->includeSites($place->root, $place->node),
+                includedBy: $chains->of($place->node, $file),
             ))->toPublic();
         }
 
@@ -123,33 +125,5 @@ final class RefusedClaimReport
     private function skips(Node $node, string $slot): bool
     {
         return $slot === 'fallback';
-    }
-
-    /**
-     * C2-T-020: the include sites from the top-level document inward.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $root
-     * @param \MarkupCarve\Carve\Ast\Node $target
-     *
-     * @return list<\MarkupCarve\Carve\Diagnostics\IncludeSite>|null
-     */
-    private function includeSites(Node $root, Node $target): ?array
-    {
-        $walker = new NodeWalker($root);
-        $stack = [[$root, []]];
-        while ($stack !== []) {
-            [$node, $sites] = array_pop($stack);
-            if ($node === $target) {
-                return $sites === [] ? null : $sites;
-            }
-            if ($node instanceof IncludeNode && $node->pos !== null) {
-                $sites = [...$sites, new IncludeSite($node->pos->file, new ByteRange($node->pos->startOffset, $node->pos->endOffset))];
-            }
-            foreach (array_reverse($walker->children($node)) as $child) {
-                $stack[] = [$child, $sites];
-            }
-        }
-
-        return null;
     }
 }

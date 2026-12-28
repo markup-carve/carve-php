@@ -9,7 +9,7 @@ use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
- * C2-W-088 (carve#8014, carve#8031): the braced closers one repeated round of the kind rescue escapes. Behind an
+ * C2-W-088 (carve#8014, carve#8031): the braced closers one repeated round escapes. Behind an
  * escaped `m}`, each later `m}` in its owner's direct text children ends that node early once the one before it is
  * escaped, so one round takes the chain up to the first unescaped `{m`, across text children (carve-js#6507).
  *

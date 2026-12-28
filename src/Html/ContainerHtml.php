@@ -5,18 +5,19 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Extension\BoundRenderer;
 use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Extension\Output\OutputWriter;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\TrustedRawRenderer;
 use MarkupCarve\Carve\Extension\TypedRenderHelpers;
-use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Snippet\Placement;
 use MarkupCarve\Carve\Writer\IncludeDirective;
 use Throwable;
 
@@ -166,6 +167,7 @@ trait ContainerHtml
     {
         $children = [];
         foreach ($node->children ?? [] as $child) {
+            $this->log->currentNode = $child;
             $html = match ($child->type) {
                 'paragraph', 'code_block', 'block_quote' => self::hasFigureCaption($child) && $this->allowed($child, $depth + 1)
                     ? $this->captionedBlock($child, $depth + 1, true)
@@ -188,6 +190,7 @@ trait ContainerHtml
                 $children[] = $html;
             }
         }
+        $this->log->currentNode = $node;
         $caption = $node->caption();
         if ($caption instanceof Node) {
             $children[] = $this->caption('figcaption', $caption, $depth + 1);
@@ -241,11 +244,6 @@ trait ContainerHtml
         return $this->container($open, '</' . $tag . '>', $blocks, $depth);
     }
 
-    private static function includePathOf(Node $node): string
-    {
-        return Expander::shownPath($node);
-    }
-
     /**
      * C2-H-133, C2-H-171: the directive as text.
      *
@@ -292,7 +290,7 @@ trait ContainerHtml
             $depth,
             $captioned,
         );
-        $output = $renderer->render($map->typed($node), $host);
+        $output = (new BoundRenderer($renderer, $services))->render($map->typed($node), $host);
         $svgImage = str_starts_with(PlainText::str($node->f['name'] ?? ''), 'carve.imgFence.');
         $pad = $block ? $this->state->pad($depth) : '';
 
@@ -309,8 +307,24 @@ trait ContainerHtml
             fn (array $nodes): string => PlainText::of($nodes, quotes: $this->o->textQuotes()),
             $this->hostAttributes(...),
             $this->hostNextId(...),
+            $this->hostWrittenText(...),
+            $this->hostReport(...),
             $map,
         );
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     */
+    private function hostWrittenText(array $nodes): string
+    {
+        return PlainText::written($nodes, $this->o->smartTypography, $this->o->textQuotes());
+    }
+
+    private function hostReport(string $name, Node $at, string $message): void
+    {
+        $this->log->loss('extension-fallback-rendered', 'warning', ['name' => $name], $at->file, node: $at);
+        $this->log->lastMessage($message);
     }
 
     /**
@@ -386,7 +400,9 @@ trait ContainerHtml
             return null;
         }
         $inner = clone $node;
+        $inner->layout[Placement::STANDS_FOR] ??= $node;
         $figure = clone $node;
+        $figure->layout[Placement::STANDS_FOR] ??= $node;
         $attrs = $node->attrs();
         if ($attrs instanceof Attrs) {
             [$outer, $kept] = LineOptions::split($attrs, LineOptions::RENDERER_KEYS);
@@ -408,6 +424,7 @@ trait ContainerHtml
         if ($html === null) {
             $core = clone $fence;
             $core->f['attrs'] = $attrs;
+            $core->layout[Placement::STANDS_FOR] ??= $node;
             $core->start = $node->start;
             $core->end = $node->end;
             foreach (['lang', 'dir'] as $key) {

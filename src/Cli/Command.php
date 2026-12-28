@@ -161,6 +161,7 @@ Carve 0.2 command line
 Usage: carve [command] [flags] [file ...]
        carve import --from FORMAT [flags] [file]
        carve merge [--json | --keep-layout] BASE OURS THEIRS
+       carve git diff|merge ... (drivers that Git calls)
 
 Commands: render (default), ast, diagnostics, lint, fix, flatten, fmt, import, merge, migrate-ast
 Input: a file path or - for standard input; no file reads standard input.
@@ -175,7 +176,7 @@ Render: --to html|markdown|plain|ansi, --heading-ids MODE, --heading-shift N, --
   --allow-loss CODE, --max-render-losses N, --report-losses FILE
 Render, AST, lint and fmt: --extensions JSON (standard extension names),
   --extension-options JSON (their renderer options by name)
-AST: --view parsed|render, --positions, --no-positions
+AST: --view parsed|render, --positions, --no-positions, --envelope
 Lint and fix: --rules JSON, --platforms JSON, --upgrade, --ignore FILE-ID,
   --strict, --json, --llms, --fix, --write
 Fmt: --check, --diff, --write, --normalize, --align-tables, --from-ast
@@ -184,7 +185,7 @@ Import: --from markdown|gfm|djot|bbcode|html, --math --highlight --superscript -
   --strict-losses, --directory SOURCE --output TARGET (Markdown tree import)
 Common file options: --output FILE (-o), --include-root DIR,
   --includes, --no-includes, --report-includes FILE
-Other command options: --option NAME=JSON (except import)
+Other command options: --option NAME=JSON (except import and merge)
 
 HELP;
             fwrite($out, $help);
@@ -337,15 +338,13 @@ HELP;
     private static function runFiles(array $parsed, array $files, $in, $out, $err): array
     {
         $path = $parsed['values']['output'] ?? null;
-        $target = is_string($path) ? @fopen($path, 'wb') : null;
-        if ($target === false) {
-            throw new InputError($path . ': cannot be written', 'output-unwritable');
-        }
+        $target = is_string($path) ? new OutputFile($path, $files) : null;
         $status = 0;
         $records = [];
         $includeRecords = [];
         try {
-            foreach ($files as $file) {
+            foreach (array_values($files) as $index => $file) {
+                $target?->begin($index);
                 [$code, $record, $includeRecord] = self::one($parsed, $file, $in, $target ?? $out, $err);
                 $status = max($status, $code);
                 if ($record !== null) {
@@ -363,9 +362,7 @@ HELP;
 
             throw $e;
         } finally {
-            if (is_resource($target)) {
-                fclose($target);
-            }
+            $target?->finish();
         }
 
         return [$status, $records, $includeRecords];

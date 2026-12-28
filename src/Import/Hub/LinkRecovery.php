@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use League\CommonMark\Environment\EnvironmentInterface;
-use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
-use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
-use League\CommonMark\Node\Inline\AdjacentTextMerger;
 use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\InlineParserContext;
 use League\CommonMark\Util\LinkParserHelper;
@@ -30,22 +26,19 @@ final class LinkRecovery
 
     private ?Cursor $cursor = null;
 
-    private ?ParenRuns $runs = null;
-
-    public function __construct(private EnvironmentInterface $environment)
+    public function __construct(private readonly BracketWrap $wrap)
     {
     }
 
     /**
      * At a `]` followed by `(`: whether the recovered link or image now stands in place of its opener.
      */
-    public function parse(InlineParserContext $context): bool
+    public function parse(InlineParserContext $context, ParenRuns $runs): bool
     {
         $cursor = $context->getCursor();
         if ($cursor !== $this->cursor) {
             $this->cursor = $cursor;
             $this->failedTitleUntil = [];
-            $this->runs = null;
         }
         $opener = $context->getDelimiterStack()->getLastBracket();
         if ($opener === null || (!$opener->isImage() && !$opener->isActive())) {
@@ -53,7 +46,7 @@ final class LinkRecovery
         }
         $line = $cursor->getLine();
         $at = $cursor->getBytePosition();
-        $tail = $this->nativeTail($line, $at);
+        $tail = $this->nativeTail($line, $at, $runs);
         if ($tail === null) {
             return false;
         }
@@ -65,27 +58,7 @@ final class LinkRecovery
         }
         $consumed = $read->getBytePosition() - $delta;
         $cursor->advanceBy(1 + mb_strlen(substr($line, $at + 1, $consumed), 'UTF-8'));
-        $inline = $opener->isImage() ? new Image($link[0], null, $link[1]) : new Link($link[0], null, $link[1]);
-        $opener->getNode()->replaceWith($inline);
-        while (($label = $inline->next()) !== null) {
-            if ($label instanceof Link) {
-                foreach ($label->children() as $child) {
-                    $label->insertBefore($child);
-                }
-                $label->detach();
-            } else {
-                $inline->appendChild($label);
-            }
-        }
-        $stack = $context->getDelimiterStack();
-        $bottom = $opener->getPosition();
-        $stack->processDelimiters($bottom, $this->environment->getDelimiterProcessors());
-        $stack->removeBracket();
-        $stack->removeAll($bottom);
-        AdjacentTextMerger::mergeChildNodes($inline);
-        if (!$opener->isImage()) {
-            $stack->deactivateLinkOpeners();
-        }
+        $this->wrap->wrap($context, $opener, ...$link);
 
         return true;
     }
@@ -96,10 +69,9 @@ final class LinkRecovery
      *
      * @return array{string, int}|null The tail and the bytes added to it.
      */
-    private function nativeTail(string $line, int $at): ?array
+    private function nativeTail(string $line, int $at, ParenRuns $runs): ?array
     {
-        $this->runs ??= new ParenRuns($line);
-        $span = $this->runs->destination($at + 1);
+        $span = $runs->destination($at + 1);
         if ($span === null) {
             return null;
         }
@@ -108,7 +80,7 @@ final class LinkRecovery
         if ($close === null) {
             return null;
         }
-        $open = $this->runs->openers($run, $from);
+        $open = $runs->openers($run, $from);
         $tail = '';
         $from = $at + 1;
         foreach ($open as $paren) {

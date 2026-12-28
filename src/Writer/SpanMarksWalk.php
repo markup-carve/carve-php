@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 
 /**
@@ -122,23 +123,36 @@ final class SpanMarksWalk
      */
     private function row(Node $row, string $path): ?array
     {
+        if ($this->isApart($row)) {
+            return null;
+        }
         $read = $this->read;
         $this->out = [];
         $this->column = 0;
         $changed = false;
+        $isOpen = false;
         $children = $read->childList($row);
         $cells = array_values($children);
         $keys = array_keys($children);
         foreach ($cells as $n => $cell) {
-            $changed = $this->takePending($cell) || $changed;
+            // A `<` with no cell before it joins nothing.
+            if ($read->span($cell) === 'colspan' && $isOpen) {
+                $this->cover($this->column);
+            }
+            $isMarked = $this->takePending($cell);
+            $changed = $isMarked || $changed;
+            $isOpen = $read->span($cell) === null || ($isOpen && !$isMarked && $read->span($cell) === 'colspan');
             $at = $path . '/children/' . $keys[$n];
             $this->out[] = [$cell, $at];
             if ($read->span($cell) === 'rowspan' && isset($this->pending[$this->column])) {
                 $this->pending[$this->column][1]--;
             }
-            $colspan = $read->colspan($cell) ?? 1;
+            $colspan = $read->writtenColspan($cells, $n);
             $missing = $this->addColumns($cells, $n, $colspan, $at);
             $changed = $changed || $missing > 0;
+            for ($covered = 1; $covered <= $missing; $covered++) {
+                $this->cover($this->column + $covered);
+            }
             $rowspan = $read->rowspan($cell) ?? 1;
             if ($rowspan > 1) {
                 $this->pending[$this->column] = [$at, $rowspan - 1, $colspan];
@@ -155,6 +169,27 @@ final class SpanMarksWalk
         }
 
         return $changed ? $this->out : null;
+    }
+
+    /**
+     * Whether no span starts in the row, marks a cell of it or reaches it from above.
+     */
+    private function isApart(Node $row): bool
+    {
+        foreach ($this->pending as [, $left]) {
+            if ($left > 0) {
+                return false;
+            }
+        }
+        foreach ($this->read->childList($row) as $cell) {
+            if (
+                !$cell instanceof TableCell || $cell->span !== null || ($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1
+            ) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -218,6 +253,17 @@ final class SpanMarksWalk
         }
 
         return $added;
+    }
+
+    /**
+     * Ends a row span from above in a column that a cell of this row covers: a `^` below that cell joins nothing.
+     */
+    private function cover(int $column): void
+    {
+        if (($this->pending[$column][1] ?? 0) > 0) {
+            $this->addUnspelled($this->pending[$column][0]);
+            $this->pending[$column][1] = 0;
+        }
     }
 
     private function addUnspelled(string $at): void

@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Json\DeepJson;
 
 /**
  * A cohesive part of the ProseMirror to Carve converter.
@@ -61,7 +62,7 @@ trait ProseMirrorToCarveBlocks
                 continue;
             }
             $this->ignored[] = new IgnoredAttribute($path, $type, (string)$attribute, new JsonValue(
-                json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, DeepJson::DEPTH),
             ));
         }
         // A `^` below a cell of more than one column joins nothing (C2-B-172), so such a cell keeps only its columns.
@@ -70,7 +71,7 @@ trait ProseMirrorToCarveBlocks
             && Kit::spanCount($attrs['colspan'] ?? null) > 1 && Kit::spanCount($attrs['rowspan'] ?? null) > 1
         ) {
             $this->ignored[] = new IgnoredAttribute($path, $type, 'rowspan', new JsonValue(
-                json_encode($attrs['rowspan'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                json_encode($attrs['rowspan'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, DeepJson::DEPTH),
             ));
         }
         $this->ignoredChildren($pm, 'marks', $path, true);
@@ -774,6 +775,7 @@ trait ProseMirrorToCarveBlocks
                 $owned[$name] = is_string($value) ? $value : json_encode(
                     $value,
                     JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+                    DeepJson::DEPTH,
                 );
             }
         }

@@ -31,10 +31,21 @@ final class NodeKeys
      */
     private WeakMap $scopes;
 
+    /**
+     * The number of each object a key names by identity. An object id would pass to a later object while a memo keeps
+     * the key.
+     *
+     * @var \WeakMap<object, int>
+     */
+    private WeakMap $identities;
+
+    private int $identified = 0;
+
     public function __construct()
     {
         $this->documents = new WeakMap();
         $this->scopes = new WeakMap();
+        $this->identities = new WeakMap();
     }
 
     /**
@@ -67,6 +78,14 @@ final class NodeKeys
         } finally {
             $this->keys = [];
         }
+    }
+
+    /**
+     * The number of `$object`, which no other object of this write takes.
+     */
+    public function identity(object $object): int
+    {
+        return $this->identities[$object] ??= ++$this->identified;
     }
 
     /**
@@ -171,7 +190,7 @@ final class NodeKeys
             return serialize($value);
         }
         if (!str_starts_with($value::class, self::AST_NAMESPACE)) {
-            return 'x' . spl_object_id($value);
+            return 'x' . $this->identity($value);
         }
 
         return 'o' . $this->cached($value);

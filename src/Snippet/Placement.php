@@ -51,6 +51,16 @@ final class Placement
     }
 
     /**
+     * The use `$node` stands in place of, or null.
+     */
+    public function useOf(Node $node): ?Node
+    {
+        $use = $node->layout[self::REPLACES] ?? null;
+
+        return $use instanceof Node ? $use : null;
+    }
+
+    /**
      * Records that `$nodes` stand in their list of `$doc` in place of `$use`, or of the use `$use` itself replaced.
      *
      * @param \MarkupCarve\Carve\Node $doc

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use BackedEnum;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
@@ -12,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -41,6 +43,11 @@ trait NodeReadInline
         $value = $node->{$field} ?? null;
 
         return is_string($value) ? $value : ($value instanceof BackedEnum ? (string)$value->value : '');
+    }
+
+    public function isLineComment(Node $node): bool
+    {
+        return $node instanceof Comment && $node->form === CommentForm::Line;
     }
 
     /**
@@ -106,6 +113,16 @@ trait NodeReadInline
     }
 
     /**
+     * The content that is written for an extension without a source.
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>
+     */
+    public function writtenFallback(InlineExtension $node): array
+    {
+        return $this->nodes($node, 'fallback') ?? $this->childList($node);
+    }
+
+    /**
      * Whether what follows the node still meets the text before it: a braced comment, or a node the writer spells
      * nothing for.
      */
@@ -127,23 +144,62 @@ trait NodeReadInline
     }
 
     /**
-     * Whether the writer spells nothing for the node: an empty text, a lost pair without content, or a collapsed
-     * or shortcut reference without content. A full reference keeps its label, and an attribute block stands without its host.
+     * Whether every node is an empty text, or small caps, a pair or a written fallback around nothing else.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    public function holdNothing(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            $isEmpty = match (true) {
+                $node instanceof Text => $node->value === '',
+                $node instanceof InlineExtension => !$this->spellsExtension($node) && $this->holdNothing($this->writtenFallback($node)),
+                default => ($node instanceof SmallCaps || $this->isPair($node)) && $this->holdNothing($this->childList($node)),
+            };
+            if (!$isEmpty) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * C2-W-116, C2-W-117: whether the node is a pair without content. Its two delimiters alone are text, so it is left out
+     * with its attributes.
+     */
+    public function isOmittedPair(Node $node): bool
+    {
+        return $this->isPair($node) && $this->holdNothing($this->childList($node));
+    }
+
+    private function isPair(Node $node): bool
+    {
+        $kind = $node->type()->value;
+
+        return isset(Marks::BARE[$kind]) || isset(Marks::BRACED_ONLY[$kind]);
+    }
+
+    /**
+     * Whether the writer spells nothing for the node: an empty text, a pair without content, or a collapsed or shortcut
+     * reference without content. A full reference keeps its label, and an attribute block stands without that reference.
      */
     public function writesNothing(?Node $node): bool
     {
-        if ($node === null || $this->childList($node) !== [] || BraceBlock::of($node) !== '') {
+        if ($node === null) {
+            return false;
+        }
+        if ($this->isOmittedPair($node)) {
+            return true;
+        }
+        if ($this->childList($node) !== [] || BraceBlock::of($node) !== '') {
             return false;
         }
         if ($node instanceof Link) {
             return in_array($node->refForm, [RefForm::Collapsed, RefForm::Shortcut], true);
         }
-        if ($node instanceof Text) {
-            return $node->value === '';
-        }
-        $kind = $node->type()->value;
 
-        return isset(Marks::BARE[$kind]) || isset(Marks::BRACED_ONLY[$kind]);
+        return $node instanceof Text && $node->value === '';
     }
 
     /**
@@ -212,6 +268,30 @@ trait NodeReadInline
                 : ($item instanceof Node ? $this->textHolds($item, $mark)
                 : (is_array($item) ? $this->valuesHold($item, $mark) : str_contains($this->stringOf($item) ?? '', $mark)))
             ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether a break stands in `$nodes`, at any depth.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    public function holdsBreak(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof SoftBreak || $node instanceof HardBreak) {
+                return true;
+            }
+            foreach ($node instanceof Ruby ? $node->pairs : [] as $pair) {
+                if ($this->holdsBreak($this->nodes($pair, 'base') ?? []) || $this->holdsBreak($this->nodes($pair, 'annotation') ?? [])) {
+                    return true;
+                }
+            }
+            if ($this->holdsBreak($this->childList($node))) {
                 return true;
             }
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
@@ -12,6 +13,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -338,9 +340,11 @@ trait TextContextRules2
         if ($at === 0 || $flat[$at - 1] !== "\0" || isset(self::NO_HOSTS[$host])) {
             return null;
         }
-        $spelled = $this->spelledFrom($c, $at);
-        if (AttributeParser::readRun($spelled, 0, strlen($spelled), new Attrs()) < 0) {
-            return null;
+        if ($host !== NodeType::Code->value || !$this->isRawSuffix($flat, $at)) {
+            $spelled = $this->spelledFrom($c, $at);
+            if (AttributeParser::readRun($spelled, 0, strlen($spelled), new Attrs()) < 0) {
+                return null;
+            }
         }
         if (!isset(self::HOSTS[$host])) {
             return $this->undecided();
@@ -350,6 +354,30 @@ trait TextContextRules2
         $c->gluedNode = false;
 
         return true;
+    }
+
+    /**
+     * C2-I-021: whether `{=name}` stands at `$at`, which turns the code span before it into raw content.
+     */
+    private function isRawSuffix(string $flat, int $at): bool
+    {
+        if (substr_compare($flat, Position::RAW_SUFFIX, $at, 2) !== 0 || strspn($flat, Tables::RAW_NAME_FIRST, $at + 2, 1) === 0) {
+            return false;
+        }
+
+        return ($flat[$at + 3 + strspn($flat, Tables::RAW_NAME_REST, $at + 3)] ?? '') === Marks::RBRACE;
+    }
+
+    /**
+     * @param string $value
+     * @param array{string, bool, bool, bool, int, array<\MarkupCarve\Carve\Ast\Node>, int} $span
+     */
+    private function isRawBehindCode(string $value, array $span): bool
+    {
+        // Behind the last text, the closer of a deleted span ends the name: `{=html-}`.
+        $source = $span[1] ? $value : $value . $span[0] . Marks::RBRACE;
+
+        return ($span[5][$span[6] - 2] ?? null) instanceof Code && $this->isRawSuffix($source, 0);
     }
 
     /**
@@ -377,7 +405,10 @@ trait TextContextRules2
         // A node behind the text may supply the closer, or keep the brace from forming; the read-back decides.
         $later = Text::laterSpanText($span, $next);
         // C2-I-036: behind a node a brace may open its attribute block; a bare `/` or `*` opener behind may close.
-        if ($i === 0 && $span[2] && $this->escapedBehindNode($next, $later, $span[5])) {
+        if (
+            $i === 0 && $span[2]
+            && ($this->isRawBehindCode($value, $span) || $this->escapedBehindNode($next, $later, array_slice($span[5], $span[6], 1)))
+        ) {
             return true;
         }
         // A later node of the brace's mark takes the closer it spells; the span's own closer of that mark stays free.

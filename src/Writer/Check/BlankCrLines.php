@@ -20,10 +20,29 @@ final class BlankCrLines
      * Whether `$expected` reads back as `$actual` once those first lines and the CR at the end of each other line of text
      * are gone.
      */
-    public function readBack(WriterState $w, Node $expected, Node $actual): bool
+    public function readBack(WriterState $w, Node $expected, Node $actual, ?bool $crEnds = null): bool
     {
-        return $this->written($w)
-            && TreeEquality::fingerprint($this->trimLineEnds($this->without($expected->toArray()))) === $actual->print();
+        return ($crEnds ?? $this->written($w)) && $this->losesOnlyEnds([$expected], [$actual]);
+    }
+
+    /**
+     * As `readBack()` for each block, where a written line is known to end in a CR.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $actual
+     */
+    public function losesOnlyEnds(array $expected, array $actual): bool
+    {
+        if (count($expected) !== count($actual)) {
+            return false;
+        }
+        foreach ($expected as $at => $block) {
+            if (TreeEquality::fingerprint($this->trimLineEnds($this->without($block->toArray()))) !== $actual[$at]->print()) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

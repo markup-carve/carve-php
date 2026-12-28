@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -40,6 +41,6 @@ final class DepthCapOpeners8029Test extends TestCase
         $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
         $result = Writer::writeWithDiagnostics($tree);
         self::assertSame([], $result->diagnostics);
-        self::assertSame($expected, $result->source);
+        WrittenAs::assert($expected, $result->source);
     }
 }

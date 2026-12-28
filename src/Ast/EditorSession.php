@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Options;
 use function count;
 use function is_array;
@@ -294,7 +295,7 @@ final class EditorSession
      */
     private static function decoded(Document $tree): array
     {
-        $decoded = json_decode(Carve::encodeTree($tree), true, 4096, JSON_THROW_ON_ERROR);
+        $decoded = DeepJson::decode(Carve::encodeTree($tree), true);
 
         return is_array($decoded) ? $decoded : [];
     }

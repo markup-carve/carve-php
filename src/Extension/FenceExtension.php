@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionPayloadItem;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Json\DeepJson;
 use function is_string;
 
 /**
@@ -35,7 +36,7 @@ final readonly class FenceExtension
     public static function source(Node $node): string
     {
         $item = $node instanceof BlockExtension ? $node->payload[0] ?? null : null;
-        $value = $item === null ? null : json_decode($item->value->json, false, 512, JSON_THROW_ON_ERROR);
+        $value = $item === null ? null : DeepJson::decode($item->value->json);
         $value = is_string($value) ? $value : '';
 
         return str_ends_with($value, "\n") ? substr($value, 0, -1) : $value;

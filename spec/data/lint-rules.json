@@ -1262,16 +1262,17 @@
       "severity": "warning",
       "channel": "parse",
       "status": "kept",
-      "messages": ["Include \"${path}\" was not expanded: the included texts reach the size cap of ${limit} bytes."],
+      "messages": [{"when": "the include is refused by the size cap include_bytes", "text": "Include \"${path}\" was not expanded: the included texts reach the size cap of ${limit} bytes."}, {"when": "the include is refused by the count cap include_count", "text": "Include \"${path}\" was not expanded: the document reaches the cap of ${limit} includes."}],
       "message_origin": "data_file",
-      "reports": "an include refused by the size cap, before or after its resolver was called (C2-N-065)",
-      "change": "the cap is the row include_bytes of limits.json over the texts the resolver returns, not max(1 MB, 8 x input length) over the output",
-      "clauses": ["C2-N-061", "C2-N-065"]
+      "reports": "an include refused by the size cap, before or after its resolver was called (C2-N-065), or by the count cap (C2-N-067)",
+      "change": "the cap is the row include_bytes of limits.json over the texts the resolver returns, not max(1 MB, 8 x input length) over the output; the count cap, the row include_count, reports here too",
+      "clauses": ["C2-N-061", "C2-N-065", "C2-N-067"]
     },
     {
       "id": "include-call-limit",
       "status": "obsolete",
-      "why": "there is no separate bound on resolver calls; the depth limit and the size cap bound them (C2-N-067)",
+      "replaced_by": "include-budget",
+      "why": "the cap on the number of includes reports the code of the size cap (C2-N-067)",
       "clauses": ["C2-N-067"]
     },
     {
@@ -2339,25 +2340,25 @@
         "The ${marker} fence opened here has no closing fence; ${ending}. Add a closing ${marker} where the code should stop."
       ],
       "message_notes": [
-        "`${ending}` is \"it runs to the end of the document\" or \"it ends at the end of its container on line ${line}\"."
+        "`${ending}` is \"it runs to the end of the document\", \"a continuation marker on line ${line} ends it\" (C2-B-256) or \"it ends at the end of its container on line ${line}\"."
       ],
       "message_origin": "data_file",
-      "channel_reports": "a code fence that runs to the end of its container (C2-B-111)",
-      "change": "severity error; the block ends with its container (C2-B-111)",
-      "reports": "a code fence, a raw fence included, that has no closing fence before its container ends, so it ends with its container or with the document, once per fence; the range is the block (C2-B-111)",
-      "clauses": ["C2-B-111"]
+      "channel_reports": "a code fence that runs to the end of its container (C2-B-111) or to a plus (C2-B-256)",
+      "change": "severity error; the block ends with its container (C2-B-111) or at a plus (C2-B-256)",
+      "reports": "a code fence, a raw fence included, that has no closing fence before its container ends, so it ends with its container, at a plus (C2-B-256) or with the document, once per fence; the range is the block (C2-B-111)",
+      "clauses": ["C2-B-111", "C2-B-256"]
     },
     {
       "id": "unclosed-comment-fence",
       "severity": "error",
       "channel": "parse",
       "status": "kept",
-      "messages": [{"when": "every finding of this code", "text": "The ${opener} comment fence opened here has no closing fence and hides everything to the end of its container (or: the document). Add a closing ${opener} where the comment should stop."}],
+      "messages": [{"when": "no plus ends the block", "text": "The ${opener} comment fence opened here has no closing fence and hides everything to the end of its container (or: the document). Add a closing ${opener} where the comment should stop."}, {"when": "a plus on line `${line}` ends the block (C2-B-256)", "text": "The ${opener} comment fence opened here has no closing fence; a continuation marker on line ${line} ends it. Add a closing ${opener} where the comment should stop."}],
       "message_origin": "engine_0_1",
-      "channel_reports": "a comment block that runs to the end of its container (C2-B-111)",
-      "change": "severity error; the block ends with its container (C2-B-111)",
-      "reports": "a comment block, opened by a run of three or more percent signs, that has no closing run before its container ends, so it ends with its container or with the document, once per block; the range is the block (C2-B-111)",
-      "clauses": ["C2-B-111"]
+      "channel_reports": "a comment block that runs to the end of its container (C2-B-111) or to a plus (C2-B-256)",
+      "change": "severity error; the block ends with its container (C2-B-111) or at a plus (C2-B-256)",
+      "reports": "a comment block, opened by a run of three or more percent signs, that has no closing run before its container ends, so it ends with its container, at a plus (C2-B-256) or with the document, once per block; the range is the block (C2-B-111)",
+      "clauses": ["C2-B-111", "C2-B-256"]
     },
     {
       "id": "unclosed-container-fence",

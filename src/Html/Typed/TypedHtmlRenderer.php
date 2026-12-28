@@ -169,7 +169,7 @@ final class TypedHtmlRenderer
         $this->inline->extensionRenderer = $this->o->extensions === [] && $this->o->rendered === []
             ? null : new TypedExtensionRenderer($this, $this->inline, $this->aw, $this->log, $this->figures);
         $this->unclaimed = null;
-        $this->tables = new TypedTableRenderer($this, $this->figures, $this->inline, $this->aw);
+        $this->tables = new TypedTableRenderer($this, $this->figures, $this->inline, $this->aw, $this->log);
         $this->tasks = new TypedTaskItems($this, $this->inline, $this->aw);
         $this->includes = new TypedIncludes($this);
         $this->containers = new TypedContainers($this, $this->inline, $this->aw);
@@ -199,7 +199,8 @@ final class TypedHtmlRenderer
      * @param bool $lossless Losses are reported, so each one must name its node.
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a source render.
      * @param bool $snippets False when the parse saw no snippet definition or use.
-     * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The results of a changed view.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The results or the definitions of a view
+     *   resolved again.
      * @param \MarkupCarve\Carve\Ast\Node\Document|null $targets The tree `$doc` is a fragment of.
      * @param \MarkupCarve\Carve\Html\Typed\TypedCopyCarriers|null $copyCarriers The roundtrip carriers of the copies an
      *   expanded view holds.
@@ -217,9 +218,8 @@ final class TypedHtmlRenderer
         if (!$this->supports()) {
             return null;
         }
-        $resolution ??= new TypedResolution();
-        if ($this->used || $resolution->changed()) {
-            $this->resolution = $resolution;
+        if ($this->used || $resolution !== null) {
+            $this->resolution = $resolution ?? new TypedResolution();
             $this->start();
         }
         $this->inline->extensionRenderer?->view->declare($doc);
@@ -344,6 +344,14 @@ final class TypedHtmlRenderer
     }
 
     /**
+     * A soft break as this renderer writes it.
+     */
+    public function softBreak(): string
+    {
+        return $this->inline->softBreak;
+    }
+
+    /**
      * The document's blocks with the facts of one render: the derived-text budget, the profile and the snippets.
      */
     private function document(Document $doc): string
@@ -416,13 +424,17 @@ final class TypedHtmlRenderer
 
     public function block(BlockContent $node, int $depth, ?QuoteBody $quote = null): ?string
     {
-        if (!$this->log->tracking) {
+        if (!$this->log->tracking || !$node instanceof TypedNode) {
             return $this->blockContent($node, $depth, $quote);
         }
         $previous = $this->log->currentTyped;
-        $this->log->currentTyped = $node instanceof TypedNode ? $node : null;
+        $from = count($this->log->losses);
+        $this->log->currentTyped = $node;
         $html = $this->blockContent($node, $depth, $quote);
         $this->log->currentTyped = $previous;
+        if (count($this->log->losses) > $from + 1) {
+            $this->log->attributesFirst($node, $from);
+        }
 
         return $html;
     }
@@ -465,7 +477,8 @@ final class TypedHtmlRenderer
             $node instanceof BlockExtension => $this->extensions()->block($node, $depth),
             $node instanceof FigureGroup => $this->figures->figureGroup($node, $depth),
             $node instanceof IncludeNode => $this->includes->block($node, $depth),
-            $node instanceof LinkReferenceDefinition, $node instanceof Comment, $node instanceof Footnote,
+            $node instanceof Footnote => $this->aw->loseReservedNames($node->attrs),
+            $node instanceof LinkReferenceDefinition, $node instanceof Comment,
             $node instanceof Frontmatter, $node instanceof AbbreviationDef => null,
             $node instanceof SnippetDefinition, $node instanceof SnippetUse => $this->snippet($node, $depth),
             default => throw new UnsupportedNode(),
@@ -473,32 +486,11 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * A paragraph at its place among blocks, followed by the long descriptions of the images it wrote (C2-H-080).
-     */
-    public function paragraphBlock(Paragraph $node, int $depth, ?QuoteBody $quote = null): ?string
-    {
-        $from = count($this->inline->longImages);
-        $html = $this->paragraph($node, $depth, false);
-
-        if (count($this->inline->longImages) === $from) {
-            return $html;
-        }
-        $images = $this->inline->takeLongImages($from);
-        if ($quote !== null) {
-            $quote->describe($depth, fn (int $at): ?string => $this->figures->withLongDescriptions(null, $images, $at));
-
-            return $html;
-        }
-
-        return $this->figures->withLongDescriptions($html, $images, $depth);
-    }
-
-    /**
      * C2-H-018 to C2-H-020: a paragraph of only line breaks writes nothing.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function paragraph(Paragraph $node, int $depth, bool $bare): ?string
+    private function paragraphOf(Paragraph $node, int $depth, bool $bare): ?string
     {
         if (!$this->visible($node)) {
             if ($this->log->tracking) {
@@ -653,7 +645,14 @@ final class TypedHtmlRenderer
                 throw new UnsupportedNode();
             }
             $task = $task || $item->task !== null;
+            $previous = $this->log->currentTyped;
+            $from = count($this->log->losses);
+            $this->log->currentTyped = $item;
             $items[] = $this->item($item, $depth + 1, $tight, $ordered);
+            $this->log->currentTyped = $previous;
+            if (count($this->log->losses) > $from + 1) {
+                $this->log->attributesFirst($item, $from);
+            }
         }
         $tag = $ordered ? 'ol' : 'ul';
         $structural = $marker instanceof ListNodeMarkerOrdered ? $this->carriers->ordered($marker) : [];
@@ -768,7 +767,7 @@ final class TypedHtmlRenderer
      */
     public function expanded(array $nodes): array
     {
-        foreach ($nodes as $node) {
+        foreach ($this->includesExpanded ? $nodes : [] as $node) {
             if ($this->flattens($node)) {
                 $nodes = $this->includes->flatten($nodes);
 

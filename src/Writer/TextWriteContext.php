@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutEncoding;
 use WeakMap;
@@ -36,6 +37,60 @@ final class TextWriteContext extends Text
      * @var array<string, string>|null
      */
     public ?array $leadMemo = null;
+
+    /**
+     * The blanks to write in front of a node, although no parse reads them (`LostLines`).
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, string>|null
+     */
+    private ?WeakMap $lineBlanks = null;
+
+    /**
+     * The place in the line stays a line start behind the blanks: a block opener there is one too.
+     */
+    public function blankBefore(Node $node): string
+    {
+        return $this->lineBlanks === null ? '' : $this->lineBlanks[$node] ?? '';
+    }
+
+    /**
+     * Whether `LostLines` put `$node` in place of a break, or blanks in front of it.
+     */
+    public function isPlaced(Node $node): bool
+    {
+        return $this->lineBlanks !== null && isset($this->lineBlanks[$node]);
+    }
+
+    /**
+     * `$rewrite`, which gives the copy of a node or null, with the blanks in front of the node kept for the copy.
+     *
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node): (\MarkupCarve\Carve\Ast\Node|null) $rewrite
+     *
+     * @return \Closure(\MarkupCarve\Carve\Ast\Node): (\MarkupCarve\Carve\Ast\Node|null)
+     */
+    public function keepingBlanks(Closure $rewrite): Closure
+    {
+        return function (Node $node) use ($rewrite): ?Node {
+            $copy = $rewrite($node);
+            $blank = $copy === null ? '' : $this->blankBefore($node);
+            if ($copy !== null && $blank !== '' && $this->lineBlanks !== null) {
+                $this->lineBlanks[$copy] = $blank;
+            }
+
+            return $copy;
+        };
+    }
+
+    /**
+     * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, string> $blanks
+     */
+    public function addLineBlanks(WeakMap $blanks): void
+    {
+        foreach ($blanks as $node => $blank) {
+            $this->lineBlanks ??= new WeakMap();
+            $this->lineBlanks[$node] = $blank;
+        }
+    }
 
     /**
      * @var array<string, array<string>>
@@ -90,11 +145,6 @@ final class TextWriteContext extends Text
     public readonly TrimmedTrees $trimmedTrees;
 
     public readonly CollapsedReads $collapsedReads;
-
-    /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, false> The memo of `CodeAcrossCloser`.
-     */
-    public readonly WeakMap $tickNodes;
 
     /**
      * Position-free keys of the nodes the write memos read.
@@ -193,7 +243,6 @@ final class TextWriteContext extends Text
         $this->blockListScans = new BlockListScans();
         $this->trimmedTrees = new TrimmedTrees();
         $this->collapsedReads = new CollapsedReads();
-        $this->tickNodes = new WeakMap();
     }
 
     private ?Inline $inline = null;

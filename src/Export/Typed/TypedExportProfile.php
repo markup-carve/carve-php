@@ -410,18 +410,18 @@ final class TypedExportProfile
         $out = match (true) {
             $node instanceof Table => [$this->rows($node)],
             $node instanceof DefinitionList => $this->definitionTexts($node),
-            $node instanceof BlockExtension => $this->blockList($node->fallback),
+            $node instanceof BlockExtension => $this->extensionTexts($node),
             $node instanceof ListItem, $node instanceof DefinitionDescription, $node instanceof Footnote,
             $node instanceof FigureGroup, $node instanceof Section, $node instanceof Caption,
             $node instanceof TableCell => $this->blockList($node->children),
             default => [[$this->plainOf($node)]],
         };
-        $caption = $this->captionOf($node);
+        $caption = $this->nodes->captionOf($node);
         if ($caption === null) {
             return $out;
         }
         foreach ($caption->children as $block) {
-            $out[] = [$this->written->of($this->captionInlines($block))];
+            $out[] = [$this->blockInlineText($this->captionInlines($block))];
         }
 
         return $out;
@@ -462,6 +462,29 @@ final class TypedExportProfile
     }
 
     /**
+     * The fallback of a list table does not hold its caption, so it degrades as the div it claimed.
+     *
+     * @return array<array<string>>
+     */
+    private function extensionTexts(BlockExtension $node): array
+    {
+        $caption = (new TypedListTableTitle())->caption($node);
+
+        return $caption === [] ? $this->blockList($node->fallback) : [[$this->titledText($caption, $node->fallback)]];
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $title
+     * @param array<object> $blocks
+     */
+    private function titledText(array $title, array $blocks): string
+    {
+        $parts = [$this->blockInlineText($title), $this->joined($blocks)];
+
+        return implode(' ', array_filter($parts, static fn (string $part): bool => $part !== ''));
+    }
+
+    /**
      * Profile::plainOf(): the plain text of a block behind the mark of its kind.
      */
     private function plainOf(object $node): string
@@ -469,10 +492,8 @@ final class TypedExportProfile
         return match (true) {
             $node instanceof Paragraph, $node instanceof DefinitionTerm, $node instanceof CellParagraph, $node instanceof Line,
             $node instanceof LeafExtension => $this->blockInlineText($node->children),
-            $node instanceof Div, $node instanceof Admonition, $node instanceof Directive => implode(' ', array_filter(
-                [$this->written->of($node->title ?? []), $this->joined($node->children)],
-                static fn (string $part): bool => $part !== '',
-            )),
+            $node instanceof Div, $node instanceof Admonition, $node instanceof Directive
+                => $this->titledText($node->title ?? [], $node->children),
             $node instanceof Heading => str_repeat('#', $node->level + $this->o->headingShift) . ' '
                 . $this->blockInlineText($node->children),
             $node instanceof BlockQuote => $this->quoteText($node->children),
@@ -487,7 +508,8 @@ final class TypedExportProfile
             $node instanceof Table => implode(' ', $this->rows($node)),
             $node instanceof ThematicBreak => '---',
             $node instanceof CodeBlock, $node instanceof RawBlock => rtrim($node->value, "\n"),
-            $node instanceof BlockExtension => $this->joined($node->fallback),
+            $node instanceof BlockExtension
+                => $this->titledText((new TypedListTableTitle())->caption($node), $node->fallback),
             $node instanceof IncludeNode => (new TypedIncludeText())->text($node),
             default => $this->joined($this->blockChildren($node)),
         };
@@ -529,8 +551,8 @@ final class TypedExportProfile
                 continue;
             }
             $parts[] = $this->plainOf($block);
-            foreach ($this->captionOf($block)->children ?? [] as $para) {
-                $parts[] = $this->written->of($this->captionInlines($para));
+            foreach ($this->nodes->captionOf($block)->children ?? [] as $para) {
+                $parts[] = $this->blockInlineText($this->captionInlines($para));
             }
         }
 
@@ -585,12 +607,6 @@ final class TypedExportProfile
         }
 
         return $out;
-    }
-
-    private function captionOf(object $node): ?Caption
-    {
-        return $node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote
-            || $node instanceof Table || $node instanceof FigureGroup || $node instanceof IncludeNode ? $node->caption : null;
     }
 
     /**

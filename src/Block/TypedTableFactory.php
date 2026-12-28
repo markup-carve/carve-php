@@ -27,9 +27,9 @@ use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Inline\InlineSyntax;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Utf8;
+use WeakMap;
 use function array_slice;
 use function count;
-use function strlen;
 
 /**
  * Finalizes ordinary pipe rows directly from the block parser's row records.
@@ -39,9 +39,11 @@ use function strlen;
 final class TypedTableFactory
 {
     /**
-     * @var array<int, array{0: int, 1: int}>
+     * A header row replaces its first copy, which is freed then.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\TableRow, array{0: int, 1: int}>
      */
-    private array $joinedRowRanges = [];
+    private WeakMap $joinedRowRanges;
 
     public function __construct(
         private ?TypedPositions $positions,
@@ -53,7 +55,7 @@ final class TypedTableFactory
 
     public function create(Frame $frame): Table
     {
-        $this->joinedRowRanges = [];
+        $this->joinedRowRanges = new WeakMap();
         $this->checkTable($frame);
         $headCount = TableBuilder::count($frame->attrs, 'header-rows');
         $footCount = TableBuilder::count($frame->attrs, 'footer-rows');
@@ -395,8 +397,8 @@ final class TypedTableFactory
             $this->findings?->replaced($row, $closed);
         }
         $this->layout?->replaced($row, $closed);
-        if (isset($this->joinedRowRanges[spl_object_id($row)])) {
-            $this->joinedRowRanges[spl_object_id($closed)] = $this->joinedRowRanges[spl_object_id($row)];
+        if (isset($this->joinedRowRanges[$row])) {
+            $this->joinedRowRanges[$closed] = $this->joinedRowRanges[$row];
         }
 
         return $closed;
@@ -477,7 +479,7 @@ final class TypedTableFactory
             $item->attrs?->lang,
         );
         if ($item->cont !== []) {
-            $this->joinedRowRanges[spl_object_id($row)] = [$item->start, max($item->end, $item->continuationEnd)];
+            $this->joinedRowRanges[$row] = [$item->start, max($item->end, $item->continuationEnd)];
             // C2-L-013, C2-L-019: the range from the row to its last continuation row.
             $this->layout?->addUnplaced($row, [
                 'continuationLines' => count($item->cont),
@@ -596,6 +598,7 @@ final class TypedTableFactory
     private function joinedInline(TableCell $cell, array &$joins = []): array
     {
         $children = [];
+        $run = null;
         for ($at = 0, $count = count($cell->lines); $at + 1 < $count; $at += 2) {
             $start = $cell->lines[$at];
             $end = $cell->lines[$at + 1];
@@ -607,42 +610,42 @@ final class TypedTableFactory
                 // C2-B-184, C2-L-048: no space joins the first content of the cell or the content behind a hard break.
                 $joins[intdiv($at, 2)] = [count($children), 0];
             } else {
-                $this->appendJoined($children, new Text(' '));
-                $last = $children[count($children) - 1];
-                $joins[intdiv($at, 2)] = [count($children) - 1, $last instanceof Text ? strlen($last->value) : 0];
+                $run = $this->appendJoined($children, new Text(' '), $run);
+                $joins[intdiv($at, 2)] = [count($children) - 1, $run?->length() ?? 0];
             }
             foreach ($nodes as $node) {
-                $this->appendJoined($children, $node);
+                $run = $this->appendJoined($children, $node, $run);
             }
         }
+        if ($run !== null) {
+            $children[count($children) - 1] = $run->text();
+        }
 
-        return $children;
+        return array_values($children);
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
+     * The last child is the first text of an open run until the run ends, so a cell holds one run at a time.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
      * @param \MarkupCarve\Carve\Ast\InlineContent $node
+     * @param \MarkupCarve\Carve\Block\JoinedRun|null $run
+     *
+     * @return \MarkupCarve\Carve\Block\JoinedRun|null The run that is open after the node.
      */
-    private function appendJoined(array &$children, InlineContent $node): void
+    private function appendJoined(array &$children, InlineContent $node, ?JoinedRun $run): ?JoinedRun
     {
-        $last = count($children) - 1;
-        $prior = $children[$last] ?? null;
-        if (!$prior instanceof Text || !$node instanceof Text) {
-            $children[] = $node;
+        if ($run !== null && $node instanceof Text) {
+            $run->append($node);
 
-            return;
+            return $run;
         }
-        $position = $prior->pos !== null && $node->pos !== null
-            && $prior->pos->endOffset === $node->pos->startOffset
-                ? $this->positions?->typedPosition(
-                    $this->positions->local($prior->pos->startOffset),
-                    $this->positions->local($node->pos->endOffset),
-                ) : null;
-        $children[$last] = $prior->withValue($prior->value . $node->value)->withPos($position);
-        if ($position === null && $this->positions !== null) {
-            $this->positions->joinedText ??= new JoinedText();
-            $this->positions->joinedText->join($children[$last], $prior, $node);
+        if ($run !== null) {
+            $children[count($children) - 1] = $run->text();
         }
+        $children[] = $node;
+
+        return $node instanceof Text ? new JoinedRun($node, $this->positions) : null;
     }
 
     /**
@@ -673,6 +676,6 @@ final class TypedTableFactory
             return [$this->positions->local($node->pos->startOffset), $this->positions->local($node->pos->endOffset)];
         }
 
-        return $this->joinedRowRanges[spl_object_id($node)] ?? null;
+        return $this->joinedRowRanges[$node] ?? null;
     }
 }

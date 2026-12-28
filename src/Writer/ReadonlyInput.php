@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Generated\WriterPositions as WriterPosition;
 use MarkupCarve\Carve\Html\Typed\TypedViewOrigin;
 use MarkupCarve\Carve\Html\Typed\TypedViewOverlay;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
 use WeakMap;
@@ -405,7 +406,7 @@ final class ReadonlyInput
             return $out;
         }
         if ($value instanceof JsonValue) {
-            return json_decode($value->json, !$this->jsonObjects, 4096, JSON_THROW_ON_ERROR);
+            return DeepJson::decode($value->json, !$this->jsonObjects);
         }
         if ($value instanceof BackedEnum) {
             return $value->value;

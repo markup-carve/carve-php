@@ -4,7 +4,7 @@ The public methods and signatures are in the [API reference](api.md).
 
 All entry points are static methods on `MarkupCarve\Carve\Carve`, or methods of a `CarveEngine` that keeps one set of options. Options are a readonly `MarkupCarve\Carve\Options` with one named argument per option of the specification, such as `smartTypography`, `rawHtml`, `extensions` and `urlPolicy`; enum options take the enums under `MarkupCarve\Carve\Option`. PHP-only switches have their own objects: `PhpRender` (`xhtml`, `stripAuthoredStyle`) for the render calls and `PhpImport` for import. A malformed option throws `CarveOptionError` when the object is built, and a call throws it for an option it does not read; every engine error implements `CarveException`.
 
-Rendering, formatting and linting need no optional extension. Import needs `ext-dom`: PHP 8.4 and later use `Dom\HTMLDocument`, while earlier supported versions use `DOMDocument`. The optional importer libraries are listed in the [library guide](README.md#format-write-and-import).
+Rendering, formatting and linting need `ext-ctype` and `ext-mbstring`, which the package requires, and no optional extension. Import needs `ext-dom`: PHP 8.4 and later use `Dom\HTMLDocument`, while earlier supported versions use `DOMDocument`. The optional importer libraries are listed in the [library guide](README.md#format-write-and-import).
 
 The Markdown, plain-text and ANSI exports are `Export\MarkdownExporter`, `Export\PlainTextExporter` and
 `Export\AnsiExporter`; each `export(Document $tree, ?Options $options)` returns an `Export\ExportResult` with the text and the losses.
@@ -35,7 +35,7 @@ name, `new Labels(extensions: ['carve.details' => 'Mehr'])`; an unqualified exte
 the HTML importer: `league/commonmark` (CommonMark 0.31 and the GFM
 extensions) and `php-collective/djot`, both optional (see the [library guide](README.md#format-write-and-import)), render HTML, which the HTML importer reads. Includes: an
 `Includes` object in the `includes` option, built from an `Include\IncludeResolver` such as
-`Include\FileResolver::forRoot($root)` (or a closure from `IncludeRequest` to `IncludeResponse`) and the lowered limits `depth`, `bytes` and `maxDiagnostics` (include failures kept, at most 100).
+`Include\FileResolver::forRoot($root)` (or a closure from `IncludeRequest` to `IncludeResponse`) and the lowered limits `depth`, `bytes`, `count` (includes per expansion, at most 1,000) and `maxDiagnostics` (include failures kept, at most 100).
 
 Extensions are passed as `ExtensionDefinition` or `ExtensionProvider` objects in the `extensions` option.
 `Extension\Tabs::bundle()` registers the standard tabs claims with their renderer; the default `TabsMode::Css` writes

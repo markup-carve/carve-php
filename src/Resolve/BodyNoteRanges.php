@@ -7,18 +7,72 @@ namespace MarkupCarve\Carve\Resolve;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
- * Body intervals for the render passes that visit definitions later through their numbered notes.
+ * Intervals of the pre-order for the passes that read the body first and each note later through its number. A
+ * definition of an included file stands where the include does, in the body or in another note, and is read in neither.
  *
  * @internal
  */
 final readonly class BodyNoteRanges
 {
     /**
+     * The interval of each footnote definition, by its place among them.
+     *
+     * @var list<array{0: int, 1: int}>
+     */
+    private array $definitions;
+
+    /**
+     * The place of the first definition inside another one, by the index of the outer one.
+     *
+     * @var array<int, int>
+     */
+    private array $nested;
+
+    /**
      * @param array<int, \MarkupCarve\Carve\Node> $nodes
      * @param array<int, int> $end
      */
-    public function __construct(private array $nodes, private array $end)
+    public function __construct(array $nodes, array $end)
     {
+        $definitions = $nested = [];
+        $outer = $to = -1;
+        foreach ($nodes as $at => $node) {
+            if ($node->kind === NodeType::Footnote) {
+                if ($at < $to) {
+                    $nested[$outer] = count($definitions);
+                }
+                $definitions[] = [$at, $end[$at]];
+                [$outer, $to] = [$at, $end[$at]];
+            }
+        }
+        $this->definitions = $definitions;
+        $this->nested = $nested;
+    }
+
+    /**
+     * The intervals of the content of the note at `$at`, without the definitions that the includes in it bring.
+     *
+     * @return list<array{0: int, 1: int}>
+     */
+    public function ofNote(int $at, int $to): array
+    {
+        if (!isset($this->nested[$at])) {
+            return [[$at + 1, $to]];
+        }
+        $out = [];
+        $from = $at + 1;
+        for ($i = $this->nested[$at]; isset($this->definitions[$i]) && $this->definitions[$i][0] < $to; $i++) {
+            [$start, $last] = $this->definitions[$i];
+            if ($from < $start) {
+                $out[] = [$from, $start];
+            }
+            $from = max($from, $last);
+        }
+        if ($from < $to) {
+            $out[] = [$from, $to];
+        }
+
+        return $out;
     }
 
     /**
@@ -30,12 +84,7 @@ final readonly class BodyNoteRanges
      */
     public function withoutDefinitions(array $body): array
     {
-        $definitions = [];
-        foreach ($this->nodes as $at => $node) {
-            if ($node->kind === NodeType::Footnote) {
-                $definitions[] = [$at, $this->end[$at]];
-            }
-        }
+        $definitions = $this->definitions;
         $out = [];
         $next = 0;
         foreach ($body as [$from, $to]) {

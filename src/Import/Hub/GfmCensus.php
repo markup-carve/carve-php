@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Json\DeepJson;
 
 /**
  * The node counts and destinations of an imported tree for `GfmAssessmentFinish`.
@@ -107,7 +108,7 @@ final class GfmCensus
     private function tree(): array
     {
         if ($this->tree === null) {
-            $tree = json_decode($this->json, true, 100000);
+            $tree = DeepJson::decode($this->json, true);
             $this->tree = is_array($tree) ? $tree : [];
         }
 

@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use WeakMap;
 
@@ -64,8 +65,9 @@ final class DiffNodeKeys
 
     /**
      * @param bool $contentOnly Whether attributes, language, direction and metadata make no change either.
+     * @param bool $joinsTexts Whether adjacent texts read as one, as in a tree a profile rewrote.
      */
-    public function __construct(private readonly bool $contentOnly = false)
+    public function __construct(private readonly bool $contentOnly = false, private readonly bool $joinsTexts = false)
     {
         $this->deep = new WeakMap();
         $this->shallow = new WeakMap();
@@ -193,6 +195,9 @@ final class DiffNodeKeys
         if (!is_array($value)) {
             return is_scalar($value) ? $this->scalar($value) : 'n';
         }
+        if ($this->joinsTexts && array_is_list($value)) {
+            $value = (new JoinedTexts())->of($value);
+        }
         $out = '[';
         foreach ($value as $key => $item) {
             if (is_string($key) && $this->skipped($key, $deep, false)) {
@@ -242,7 +247,7 @@ final class DiffNodeKeys
         }
         if ($value instanceof JsonValue) {
             // The tree JSON reads a payload as arrays, so an empty object is an empty list there.
-            return 'J' . $this->label((string)json_encode(json_decode($value->json, true, 4096, JSON_THROW_ON_ERROR)));
+            return 'J' . $this->label((string)json_encode(DeepJson::decode($value->json, true), 0, DeepJson::DEPTH));
         }
         if ($value instanceof Attributes) {
             return $this->attributes($value, $deep);

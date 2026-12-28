@@ -392,7 +392,8 @@ final class TableShape
     }
 
     /**
-     * C2-W-066: a delimited table needs cells of plain text, its head as its first rows and no spans.
+     * C2-W-066: a delimited table needs cells of plain text, its head as its first rows and no spans, and it holds no
+     * comment (C2-A-082).
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      *
@@ -400,6 +401,9 @@ final class TableShape
      */
     public function allowsDelimited(Node $node): bool
     {
+        if ($this->holdsComment($node)) {
+            return false;
+        }
         foreach ($this->read->childList($node) as $group) {
             if ($this->read->has($group, 'attrs')) {
                 return false;
@@ -423,6 +427,25 @@ final class TableShape
         }
 
         return true;
+    }
+
+    /**
+     * Whether a comment stands among the groups of a table or among the rows of one.
+     */
+    private function holdsComment(Node $table): bool
+    {
+        foreach ($this->read->childList($table) as $group) {
+            if ($group instanceof Comment) {
+                return true;
+            }
+            foreach ($this->read->childList($group) as $row) {
+                if ($row instanceof Comment) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -486,9 +509,9 @@ final class TableShape
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
-     * @param \MarkupCarve\Carve\Writer\SpanMarks $spans
+     * @param \MarkupCarve\Carve\Writer\SpanMarks|null $spans
      */
-    public function writtenWidth(Node $node, string $path, SpanMarks $spans): int
+    public function writtenWidth(Node $node, string $path, ?SpanMarks $spans): int
     {
         $width = 0;
         foreach ($this->read->childList($node) as $g => $group) {
@@ -499,7 +522,7 @@ final class TableShape
                 if (!$row instanceof TableRow) {
                     continue;
                 }
-                $cells = $spans->rows[$path . '/children/' . $g . '/children/' . $r]
+                $cells = $spans?->rows[$path . '/children/' . $g . '/children/' . $r]
                     ?? $this->read->childList($row);
                 $width = max($width, count($cells));
             }

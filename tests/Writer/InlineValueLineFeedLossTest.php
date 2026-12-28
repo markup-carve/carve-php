@@ -75,7 +75,10 @@ final class InlineValueLineFeedLossTest extends TestCase
                     ],
                 ],
                 "> ::: |\n> /$`c\n> d`/\n> :::\n",
-                ['structure-unspellable /children/0/children/0/children/0/children/0/children/0'],
+                [
+                    'structure-unspellable /children/0/children/0/children/0/children/0',
+                    'structure-unspellable /children/0/children/0/children/0/children/0/children/0',
+                ],
             ],
             'braced comment with a space before the line feed' => [
                 $paragraph([$text('a'), $braced("c \nd")]),

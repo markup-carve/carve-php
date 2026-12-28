@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Extension\Toc;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use function strlen;
@@ -129,7 +130,7 @@ final readonly class TocPlacement implements BuildsFallbacks
         ]);
         $title = $directive->title === null ? null : array_map($input->subtree(...), $directive->title);
 
-        return 6 * strlen((string)json_encode([$attrs, $title, $directive->groupLabel], self::JSON));
+        return 6 * strlen((string)json_encode([$attrs, $title, $directive->groupLabel], self::JSON, DeepJson::DEPTH));
     }
 
     /**
@@ -186,7 +187,7 @@ final readonly class TocPlacement implements BuildsFallbacks
         }
         $label = $directive->groupLabel === null
             ? null
-            : new JsonValue((string)json_encode(['label' => $directive->groupLabel], self::JSON));
+            : new JsonValue((string)json_encode(['label' => $directive->groupLabel], self::JSON, DeepJson::DEPTH));
         $classes = ['toc', ...array_values(array_filter($attrs->classes ?? [], static fn (string $c): bool => $c !== 'toc'))];
         $pairs = array_values(array_filter($attrs->keyValues ?? [], static fn (array $p): bool => !isset(self::WINDOW_KEYS[$p[0]])));
 

@@ -63,10 +63,7 @@ trait InlineRules5
         if ($c->lineStart) {
             $this->reportLeadingValueLoss($value, $c, $next);
         }
-        // C2-W-117: outside a cell a line feed in text reads back as a soft break, so the value does not survive.
-        if (!$c->inCell && str_contains($value, "\n")) {
-            $this->w->lose($c->textPath, 'text', 'value');
-        }
+        $blank = $c->inCell || !str_contains($value, "\n") ? '' : (new LineFeedLoss($this->w))->report($value, $c, $next);
         $value = $this->trimLineEnd($value, $c, $next);
         $length = strlen($value);
         $prefix = ($before !== null || $c->last === Atom::CLOSE_CODE) && !isset($c->markTexts[$c->textPath])
@@ -107,7 +104,7 @@ trait InlineRules5
         $c->nextSmart = '';
         $c->extensionNext = null;
 
-        return $prefix . $written;
+        return $blank . $prefix . $written;
     }
 
     /**
@@ -146,7 +143,7 @@ trait InlineRules5
     private function trimLineEnd(string $value, Context $c, int $next): string
     {
         if (($next === 10 && !$c->bareBreaks) || ($next === -1 && !$c->openEnd)) {
-            return rtrim($value, " \t");
+            return $this->trimLine($value, $c->inCell || $c->inSnippet);
         }
 
         return $value;
@@ -449,10 +446,14 @@ trait InlineRules5
         // Each base and annotation is written as content of its own. The first base shares the paired-mark boundary
         // with a paired node immediately before the ruby; a bracket around the ruby still reaches its text (C2-W-125).
         $beforeType = $this->read->kind($before instanceof Node ? $before : null);
+        // A mark that starts the first base follows the text in front of the ruby, which decides whether it can open
+        // (C2-I-047).
+        $last = $c->last;
         foreach ($this->read->nodes($node, 'pairs') ?? [] as $k => $pair) {
             $base = $this->read->nodes($pair, 'base') ?? [];
             $annotation = $this->read->nodes($pair, 'annotation') ?? [];
-            $c->last = 0;
+            $first = $this->read->kind($base[0] ?? null);
+            $c->last = $k === 0 && $first !== null && isset(self::PAIRED[$first->value]) ? $last : 0;
             if (
                 $k === 0 && $beforeType !== null && ($base[0] ?? null) !== null
                 && $beforeType === $this->read->kind($base[0])
@@ -574,8 +575,9 @@ trait InlineRules5
     {
         $mark = (string)self::bareMark($type->value);
         $children = $this->read->childList($node);
-        if ($children === []) {
+        if ($this->read->holdNothing($children)) {
             $this->w->lose($path, $type->value, null);
+            (new HeldExtensions($this->read))->lose($this->w, $node, $path);
 
             return '';
         }
@@ -586,7 +588,7 @@ trait InlineRules5
             $next = $this->visibleNext;
         }
         // The attached attribute block immediately follows this closer; the next sibling follows the block.
-        if ($this->read->has($node, 'attrs') && BraceBlock::of($node) !== '') {
+        if (BraceBlock::of($node) !== '') {
             $next = Marks::LBRACE_CODE;
         }
         $c->last = ord($mark);
@@ -661,7 +663,7 @@ trait InlineRules5
         $last = count($children) - 1;
         foreach ($children as $k => $child) {
             if ($child instanceof ReadonlyText) {
-                $c->spanTexts[$path . '/' . $k] = [$mark, $k < $last, $k > 0, $braced, $next, array_slice($children, $k + 1)];
+                $c->spanTexts[$path . '/' . $k] = [$mark, $k < $last, $k > 0, $braced, $next, $children, $k + 1];
             }
         }
     }

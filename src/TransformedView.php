@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
-use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
@@ -12,6 +11,7 @@ use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Html\LossOrder;
 use MarkupCarve\Carve\Html\RenderLossRange;
 use MarkupCarve\Carve\Resolve\Facts;
 
@@ -54,7 +54,11 @@ final readonly class TransformedView
         [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $this->facts, true, $this->shiftAbove, true);
         $entries = $parseEntries ? $this->findings->finish($this->findingsRoot) : [];
         array_push($entries, ...$this->failures);
-        foreach ((new RenderLossRange())->findings($log, $source, $doc)->finish($doc) as $i => $loss) {
+        if (count($log->entries) > 1) {
+            (new LossOrder($doc))->apply($log);
+        }
+        $losses = $log->entries === [] ? [] : (new RenderLossRange())->findings($log, $source, $doc)->finish($doc);
+        foreach ($losses as $i => $loss) {
             $entry = $log->entries[$i];
             $severity = $opts->strictLosses ? Severity::Error : Severity::from($entry['severity']);
             $path = $entry['code'] === HeadingShift::CODE ? $this->shiftPath : $loss->path;
@@ -71,12 +75,11 @@ final readonly class TransformedView
                 $path,
                 $loss->range,
                 $loss->file,
+                includedBy: $loss->includedBy,
             );
         }
 
-        [$entries, $suppressed] = Cap::apply($entries, $opts, true);
-
-        return new RenderResult($opts->strictLosses && $log->entries !== [] ? '' : $html, $entries, $suppressed);
+        return (new StrictLosses($opts))->record($html, $entries);
     }
 
     /**
@@ -84,6 +87,8 @@ final readonly class TransformedView
      */
     public function html(EngineOptions $opts): string
     {
-        return (new StrictLosses($opts))->html($this->result($opts, false));
+        $strict = new StrictLosses($opts);
+
+        return $strict->html($this->result($strict->keepingOne(), $opts->strictLosses));
     }
 }

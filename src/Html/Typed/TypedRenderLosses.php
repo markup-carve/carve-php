@@ -11,14 +11,17 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Diagnostics\IncludeChains;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
@@ -27,6 +30,7 @@ use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\DeniedRanges;
 use MarkupCarve\Carve\Html\RenderLoss;
 use MarkupCarve\Carve\Html\RenderLossRange;
+use WeakMap;
 
 /**
  * The render-loss entries of a render of readonly nodes (C2-H-132, C2-A-173): each loss with the path, range and
@@ -36,8 +40,44 @@ use MarkupCarve\Carve\Html\RenderLossRange;
  */
 final class TypedRenderLosses
 {
-    public function __construct(private readonly Options $o)
+    /**
+     * The extension nodes whose fallback the render wrote, and their positions, which a copy in an expanded view shares.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\Value\Position, true>
+     */
+    private WeakMap $fallbacks;
+
+    /**
+     * @param \MarkupCarve\Carve\EngineOptions $o
+     * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses Every loss of the render, those `allowLosses` names included.
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $before The tree before the document transforms, which may
+     *   have moved a node out of its include.
+     */
+    public function __construct(private readonly Options $o, array $losses, private readonly ?Document $before = null)
     {
+        $this->fallbacks = new WeakMap();
+        foreach ($losses as $loss) {
+            $node = $loss->at;
+            if (
+                ($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->fallback !== null
+                && in_array($loss->code, ['extension-fallback-rendered', 'extension-renderer-failed'], true)
+            ) {
+                $this->fallbacks[$node] = true;
+                if ($node->pos !== null) {
+                    $this->fallbacks[$node->pos] = true;
+                }
+            }
+        }
+    }
+
+    /**
+     * C2-H-130: whether one of the losses of a render makes it throw under `strictLosses`.
+     *
+     * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses
+     */
+    public function fail(array $losses): bool
+    {
+        return $this->o->strictLosses && $this->counted($losses) !== [];
     }
 
     /**
@@ -77,7 +117,7 @@ final class TypedRenderLosses
         }
         // A node the expansion kept is located in the authored tree, as the engine locates it; only the nodes it
         // rebuilt are located in the view.
-        $paths = (new TypedNodePaths())->collect($authored ?? $doc, $targets);
+        $paths = $this->writtenPaths($authored ?? $doc, $targets);
         if ($authored !== null) {
             $missing = array_values(array_filter($targets, static fn (Node $node): bool => !isset($paths[$node])));
             foreach ((new TypedNodePaths($skips))->collect($doc, $missing) as $node => $path) {
@@ -87,6 +127,7 @@ final class TypedRenderLosses
         $denied = new DeniedRanges($authored ?? $doc);
         $out = [];
         $ranges = new RenderLossRange();
+        $chains = new IncludeChains(...array_values(array_filter([$this->before, $authored, $doc])));
         foreach ($losses as $loss) {
             $node = $loss->at;
             $path = $node === null ? '' : ($paths[$node] ?? null);
@@ -105,10 +146,44 @@ final class TypedRenderLosses
                 $path,
                 (new OffsetRange())($start, $end),
                 $file,
+                includedBy: $chains->of($node, $file),
             );
         }
 
         return $out;
+    }
+
+    /**
+     * A claimed node holds the same nodes in its `children` and its `fallback`: a loss is located in the one that was
+     * written (C2-H-205, C2-X-036).
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
+     * @param list<\MarkupCarve\Carve\Ast\Node> $targets
+     *
+     * @return \WeakMap<\MarkupCarve\Carve\Ast\Node, string>
+     */
+    private function writtenPaths(Document $doc, array $targets): WeakMap
+    {
+        $unwritten = fn (Node $node, string $slot): bool => match ($slot) {
+            'children', 'slots' => $this->wroteFallback($node),
+            'fallback' => !$this->wroteFallback($node),
+            default => false,
+        };
+        $paths = (new TypedNodePaths($unwritten))->collect($doc, $targets);
+        $missing = array_values(array_filter($targets, static fn (Node $node): bool => !isset($paths[$node])));
+        if ($missing !== []) {
+            foreach ((new TypedNodePaths())->collect($doc, $missing) as $node => $path) {
+                $paths[$node] = $path;
+            }
+        }
+
+        return $paths;
+    }
+
+    private function wroteFallback(Node $node): bool
+    {
+        return ($node instanceof BlockExtension || $node instanceof InlineExtension)
+            && (isset($this->fallbacks[$node]) || $node->pos !== null && isset($this->fallbacks[$node->pos]));
     }
 
     /**
@@ -141,11 +216,44 @@ final class TypedRenderLosses
         }
 
         return match (DiagnosticCode::tryFrom($loss->code)) {
-            DiagnosticCode::CarrierAttributeDropped =>
-                $ranges->droppedRange($source, $loss->slots, $start, $end, $this->childPlaces($loss->at), $this->literal($loss->at)),
+            DiagnosticCode::CarrierAttributeDropped => $this->droppedRange($source, $loss, $start, $end, $ranges, $denied),
             DiagnosticCode::DestinationDenied => $this->destinationRange($source, $loss->at, $start, $end, $ranges),
             default => [$start, $end],
         };
+    }
+
+    /**
+     * @return array{int, int}
+     */
+    private function droppedRange(
+        string $source,
+        RenderLoss $loss,
+        int $start,
+        int $end,
+        RenderLossRange $ranges,
+        DeniedRanges $denied,
+    ): array {
+        $node = $loss->at;
+        // C2-H-010: a reference takes the attributes it does not have itself from its definition.
+        if (($node instanceof Link || $node instanceof Image) && !$this->holds($node->attrs, (string)($loss->slots['key'] ?? ''))) {
+            $definition = $denied->definition($node->key);
+            if ($definition !== null) {
+                return $ranges->droppedRange($source, $loss->slots, $definition->startOffset, $definition->endOffset, [], false);
+            }
+        }
+
+        return $ranges->droppedRange($source, $loss->slots, $start, $end, $this->childPlaces($node), $this->literal($node));
+    }
+
+    private function holds(?Attributes $attributes, string $name): bool
+    {
+        foreach ($attributes->keyValues ?? [] as [$key]) {
+            if (strcasecmp($key, $name) === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function literal(?Node $node): bool

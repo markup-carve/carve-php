@@ -65,6 +65,7 @@ final class ResolverBridge
             $count('depth'),
             $count('bytes'),
             $count('maxDiagnostics'),
+            $count('count'),
         );
     }
 

@@ -34,6 +34,8 @@ use MarkupCarve\Carve\Option\PhpRender;
 use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use MarkupCarve\Carve\Writer\LiveText;
+use MarkupCarve\Carve\Writer\ReadbackParse;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
 use function array_key_exists;
@@ -84,8 +86,9 @@ trait OutputOperations
      */
     private static function sourceHtml(string $source, TypedOptions|array $options, EngineOptions $opts): string
     {
-        if (self::registeredTransforms($opts->extensions) !== []) {
-            return self::transformedHtml($source, $options, $opts);
+        // Under `strictLosses` a failed claim transform refuses the render, which only the entries of the parse tell.
+        if (self::registeredTransforms($opts->extensions) !== [] || ($opts->strictLosses && $opts->extensions !== [])) {
+            return self::transformedHtml($source, $opts);
         }
         self::checkRenderInput($source, $opts);
         $unselected = $options === [] || ($options instanceof TypedOptions && (new OptionsConverter($options))->isUnselected());
@@ -276,7 +279,10 @@ trait OutputOperations
     ): WriteResult {
         $input = $options instanceof TypedOptions ? (new OptionsConverter($options))->toFormatArray() : self::normalize($options);
 
-        return Writer::formatWithDiagnostics($source, $input, (new LayoutDecoder())->record($layout));
+        $written = Writer::formatWithDiagnostics($source, $input, (new LayoutDecoder())->record($layout));
+
+        return Writer::refusing($written->diagnostics) === [] ? $written
+            : (new LiveText())->escaped((new ReadbackParse())->tree($source), $written);
     }
 
     /**
@@ -309,24 +315,23 @@ trait OutputOperations
         $opts->replay = $replay;
         $opts->fragmentTargets = $fragment;
 
-        return self::treeHtml($input, $options, $opts);
+        return self::treeHtml($input, $opts);
     }
 
     /**
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $input
-     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\EngineOptions $opts
      *
      * @throws \MarkupCarve\Carve\CarveRenderError
      *
      * @return string
      */
-    private static function treeHtml(Node|array $input, TypedOptions|array $options, EngineOptions $opts): string
+    private static function treeHtml(Node|array $input, EngineOptions $opts): string
     {
         // A diff fragment is part of a view that was transformed and shifted as a whole.
         $fragment = $opts->fragmentTargets !== null;
         if (!$fragment && self::registeredTransforms($opts->extensions) !== []) {
-            return self::transformedHtml($input, $options, $opts);
+            return self::transformedHtml($input, $opts);
         }
         [$doc, $source, $facts] = self::resolvedTree($input, $opts);
         if (!$fragment) {

@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Extension\View\TableOfContents;
 use MarkupCarve\Carve\Extension\View\TocPlacement;
+use MarkupCarve\Carve\Json\DeepJson;
 use function count;
 use function is_array;
 
@@ -175,7 +176,7 @@ final class Toc
 
     private static function flag(BlockExtension $node, string $key): bool
     {
-        $decoded = $node->props === null ? null : json_decode($node->props->json, true, 512, JSON_THROW_ON_ERROR);
+        $decoded = $node->props === null ? null : DeepJson::decode($node->props->json, true);
 
         return is_array($decoded) && ($decoded[$key] ?? false) === true;
     }

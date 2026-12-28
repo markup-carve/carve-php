@@ -722,19 +722,25 @@ trait WriteUnspelledGroupChecks
         if ($recoverGroups) {
             $typed = $this->authoredLines($authored, $span);
             [$authored, $span] = (new BlankCrLines())->dropFrom($authored, $span);
-            // C2-W-088: the authored spelling of a sign that no parse reports comes before the kind rescue.
-            if ($w->lost !== [] && $w->rescuesSigns()) {
+            // C2-W-088: the authored spelling comes before the plain fallback.
+            if ($w->lost !== [] && $w->plainFallback !== null) {
                 $this->keepLocalGroup($w, $group, $index, $lead, $typed);
             }
         }
         // The lint round reads a written form without its CRs. The authored spelling it kept is no text of the writer
         // (C2-W-146).
-        $restored = !$recoverGroups && $w->rescuesSigns() && (new BlankCrLines())->endsLine($this->authoredLines($authored, $span) ?? '');
+        $restored = !$recoverGroups && $w->plainFallback !== null
+            && (new BlankCrLines())->endsLine($this->authoredLines($authored, $span) ?? '');
         if ($restored) {
-            $w->deferredRescue = null;
+            $w->plainFallback = null;
         }
-        $lines = $this->deferredKindRescue($w, $group, $lead, $authored, $span);
-        if ($this->noteRetry && $lines === null && $w->lost !== [] && !$w->refused() && !$w->exhausted()) {
+        if (!$restored) {
+            $w->passes()->restoreLostQuotes($group, $lead);
+        }
+        $lines = $this->recoverOrEscape($w, $group, $lead, $authored, $span);
+        $unread = $lines === null && $w->lost !== [] && !$w->refused() && !$w->exhausted();
+        $this->notesToRetry = $this->notesToRetry || ($unread && $w->passes()->mayRetryNotes($group));
+        if ($this->noteRetry && $unread) {
             $spent = max($w->shared->chars - $chars, $w->shared->rewritten - $rewritten);
             if ($fresh->passes()->pendingNoteRetry($document, $group, $lead, $spent)) {
                 $w = $fresh;
@@ -752,6 +758,7 @@ trait WriteUnspelledGroupChecks
         if ($lines === null && !$restored) {
             $w->passes()->spellJoinedSigns($document, $group, $lead);
             $w->passes()->spellPendingNotes($document, $group, $lead);
+            $w->passes()->takeNearest($document, $group, $lead);
         }
 
         return $lines;

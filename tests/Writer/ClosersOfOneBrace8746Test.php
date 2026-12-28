@@ -43,6 +43,6 @@ final class ClosersOfOneBrace8746Test extends TestCase
         $session = new WriteSession(new TextWriteContext());
         $session->writeWithDiagnostics($tree, readsSupplied: false);
 
-        return $session->compare->positionedReads - $session->compare->windowReads;
+        return $session->compare->positionedReads;
     }
 }

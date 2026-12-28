@@ -175,6 +175,8 @@ final class Resolver
      */
     private array $body = [];
 
+    private BodyNoteRanges $noteRanges;
+
     /**
      * @var array<int, int>
      */
@@ -249,7 +251,7 @@ final class Resolver
         private ?Findings $findings,
         private ?WeakMap $published = null,
     ) {
-        $this->walkView = new WalkView($o->rendered);
+        $this->walkView = new WalkView($o->rendered, $o->profile);
         $this->ids = new GeneratedIds();
         $this->footnoteNumbers = new FootnoteNumbers();
         $this->referenceTargets = new ReferenceTargets();
@@ -329,7 +331,8 @@ final class Resolver
                 $r->duplicateSnippets();
             }
             $r->prepare();
-            $r->body = Walk::bodyRanges($doc, $r->pos, $r->end, $r->nodes);
+            $r->noteRanges = new BodyNoteRanges($r->nodes, $r->end);
+            $r->body = Walk::bodyRanges($doc, $r->pos, $r->end, $r->noteRanges);
             $r->numberFootnotes();
             $r->headingIds();
             $r->captions();

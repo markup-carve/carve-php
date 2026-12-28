@@ -13,6 +13,11 @@ namespace MarkupCarve\Carve\Import\Hub;
 final class ParenRuns
 {
     /**
+     * @var string
+     */
+    public const CONTROL = '/[\x01-\x08\x0b\x0c\x0e-\x1f\x7f]/';
+
+    /**
      * By offset of a `(`: its run, the offset of its `)` (-1 when the run does not close it) and, when unmatched, its
      * index among the run's unmatched openers.
      *
@@ -33,6 +38,11 @@ final class ParenRuns
      * @var array<int, array{int, array<int>, int}>
      */
     private array $runs = [];
+
+    /**
+     * @var array<int>|null
+     */
+    private ?array $controls = null;
 
     private int $length;
 
@@ -73,6 +83,21 @@ final class ParenRuns
     }
 
     /**
+     * CommonMark 6.3: whether a control character stands in the bare destination after the `(` at `$paren`.
+     */
+    public function hasControl(int $paren): bool
+    {
+        $start = $paren + 1 + strspn($this->line, " \t\n\r", $paren + 1);
+        if ($start >= $this->length || $this->line[$start] === '<') {
+            return false;
+        }
+        $run = $start === $paren + 1 ? $this->parens[$paren][0] : $this->starts[$start];
+        $close = $start === $paren + 1 ? $this->parens[$paren][1] : $this->runs[$run][2];
+
+        return $this->nextControl($start) < ($close === -1 ? $this->runs[$run][0] : $close);
+    }
+
+    /**
      * The unmatched openers of a run from an index on.
      *
      * @return array<int>
@@ -80,6 +105,19 @@ final class ParenRuns
     public function openers(int $run, int $from): array
     {
         return array_slice($this->runs[$run][1], $from);
+    }
+
+    /**
+     * The offset of the first control character at or after `$from`, the line's length when there is none.
+     */
+    private function nextControl(int $from): int
+    {
+        if ($this->controls === null) {
+            preg_match_all(self::CONTROL, $this->line, $matches, PREG_OFFSET_CAPTURE);
+            $this->controls = array_column($matches[0], 1);
+        }
+
+        return $this->controls[TickRuns::firstAtLeast($this->controls, $from)] ?? $this->length;
     }
 
     private function read(): void
@@ -102,10 +140,11 @@ final class ParenRuns
         $this->starts[$at] = $run;
         $stack = [];
         $stray = -1;
-        for (; $at < $this->length; $at++) {
+        for (; ($at += strcspn($this->line, "\\() \t\n\r", $at)) < $this->length; $at++) {
             $char = $this->line[$at];
             if ($char === '\\') {
-                $at++;
+                // An escape needs a character: a backslash before whitespace ends the run with it.
+                $at += strspn($this->line, " \t\n\r", $at + 1, 1) === 0 ? 1 : 0;
             } elseif ($char === '(') {
                 $stack[] = $at;
                 $this->parens[$at] = [$run, -1, -1];
@@ -116,7 +155,7 @@ final class ParenRuns
                 } elseif ($stray === -1) {
                     $stray = $at;
                 }
-            } elseif ($char === ' ' || $char === "\t" || $char === "\n" || $char === "\r") {
+            } else {
                 break;
             }
         }

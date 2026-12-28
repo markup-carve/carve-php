@@ -181,6 +181,7 @@ final class TableGenerator
         $consts['INLINE_DEPTH'] = ['C2-I-118 limits.json inline_depth', $limits['inline_depth']];
         $consts['INCLUDE_DEPTH'] = ['C2-N-064 limits.json include_depth', $limits['include_depth']];
         $consts['INCLUDE_BYTES'] = ['C2-N-065 limits.json include_bytes', $limits['include_bytes']];
+        $consts['INCLUDE_COUNT'] = ['C2-N-067 limits.json include_count', $limits['include_count']];
         $consts['INCLUDE_DIAGNOSTICS'] = ['C2-T-024 limits.json include_diagnostics', $limits['include_diagnostics']];
         $causes = [];
         foreach ($load('includes')['causes'] as $row) {

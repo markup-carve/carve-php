@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Resolve\SpelledCounts;
 use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
 use WeakMap;
 
@@ -53,15 +54,17 @@ final class ReadbackPrint
 
     private HashContext $context;
 
+    private readonly SpelledCounts $counts;
+
     /**
      * @var array<string, true>
      */
     private array $stop = [];
 
     /**
-     * `fieldOrder()` by node class, whether the node holds a `key`, and whether its table has span marks.
+     * `fieldOrder()` by node class, and whether the node holds a `key`.
      *
-     * @var array<class-string, array<int, array<int, array{string, array<string, string>, array<string, true>}>>>
+     * @var array<class-string, array<int, array{string, array<string, string>, array<string, true>}>>
      */
     private array $orders = [];
 
@@ -86,6 +89,7 @@ final class ReadbackPrint
         public readonly bool $written = false,
         public readonly ?SpanMarkRows $marks = null,
     ) {
+        $this->counts = new SpelledCounts();
         $this->prints = new WeakMap();
         $this->parts = new WeakMap();
         $this->context = hash_init('xxh128');
@@ -98,7 +102,7 @@ final class ReadbackPrint
             return $print;
         }
         $this->start($tree, false);
-        $this->node($tree, false);
+        $this->node($tree);
         hash_update($this->context, $this->stream);
         $this->stream = '';
 
@@ -117,7 +121,7 @@ final class ReadbackPrint
         $this->stream = '';
         $this->whole = false;
         $this->arrays->unbounded();
-        $this->node($node, false);
+        $this->node($node);
         hash_update($this->context, $this->stream);
         $this->stream = '';
 
@@ -130,7 +134,19 @@ final class ReadbackPrint
      */
     public function proven(Node $a, Node $b): bool
     {
-        return $this->sameNode($a, $b, false);
+        return $this->sameNode($a, $b);
+    }
+
+    /**
+     * `proven()` of two trees but for fields of `$b`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $a
+     * @param \MarkupCarve\Carve\Ast\Node $b
+     * @param array<string, bool> $lost True at the path of each such field, false at the paths that lead to one.
+     */
+    public function provenBeside(Node $a, Node $b, array $lost): bool
+    {
+        return $this->sameBeside($a, $b, $lost, '');
     }
 
     /**
@@ -181,9 +197,9 @@ final class ReadbackPrint
      *
      * @return array{array<string, mixed>, array<string, string>}
      */
-    private function fields(Node $node, bool $spanMarks): array
+    private function fields(Node $node): array
     {
-        [$type, $order, $omitEmpty] = $this->order($node, $spanMarks);
+        [$type, $order, $omitEmpty] = $this->order($node);
         $kept = [];
         foreach ($order as $name => $_) {
             $value = $name === 'type' ? $type : $node->{$name};
@@ -205,18 +221,17 @@ final class ReadbackPrint
      *
      * @return array{string, array<string, string>, array<string, true>}
      */
-    private function order(Node $node, bool $spanMarks): array
+    private function order(Node $node): array
     {
         // Generated nodes hold public properties only; the order names the ones equality keeps, so no other is read.
         $hasKey = isset($node->key);
 
         $hidesSource = $node instanceof InlineExtension && !str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR);
 
-        return $this->orders[$node::class][$hidesSource ? 2 : (int)$hasKey][(int)$spanMarks] ??= $this->fieldOrder(
+        return $this->orders[$node::class][$hidesSource ? 2 : (int)$hasKey] ??= $this->fieldOrder(
             $node->type()->value,
             array_diff(array_keys(get_object_vars($node)), $hidesSource ? ['source', 'fallback', 'version'] : []),
             $hasKey,
-            $spanMarks,
         );
     }
 
@@ -227,15 +242,14 @@ final class ReadbackPrint
      * @param string $type
      * @param array<int|string> $names
      * @param bool $hasKey
-     * @param bool $spanMarks
      *
      * @return array{string, array<string, string>, array<string, true>} The node type, the names and the omitted ones.
      */
-    private function fieldOrder(string $type, array $names, bool $hasKey, bool $spanMarks): array
+    private function fieldOrder(string $type, array $names, bool $hasKey): array
     {
         $kept = ['type' => 's:4:"type";'];
         foreach ($names as $name) {
-            if (is_string($name) && $name !== 'id' && !TreeEquality::skipped($type, $name, $hasKey, $spanMarks)) {
+            if (is_string($name) && $name !== 'id' && !TreeEquality::skipped($type, $name, $hasKey)) {
                 $kept[$name] = 's:' . strlen($name) . ':"' . $name . '";';
             }
         }
@@ -244,23 +258,23 @@ final class ReadbackPrint
         return [$type, $kept, array_intersect_key(TreeEncoder::OMIT_EMPTY, $kept)];
     }
 
-    private function node(Node $node, bool $spanMarks): void
+    private function node(Node $node): void
     {
         if (!$this->whole && strlen($this->stream) > self::CHUNK) {
             hash_update($this->context, $this->stream);
             $this->stream = '';
         }
         if ($node instanceof Table) {
-            $spanMarks = $this->hasSpanMarks($node);
+            $node = $this->counts->without($node);
         }
-        [$fields, $spelled] = $this->fields($node, $spanMarks);
+        [$fields, $spelled] = $this->fields($node);
         $this->stream .= 'm' . count($fields) . ':';
         foreach ($fields as $name => $value) {
             if (is_string($value)) {
                 $this->stream .= $spelled[$name] . 's:' . strlen($value) . ':"' . $value . '";';
             } else {
                 $this->stream .= $spelled[$name];
-                $this->value($value, $spanMarks);
+                $this->value($value);
             }
         }
     }
@@ -277,14 +291,15 @@ final class ReadbackPrint
         $own = false;
         if ($node instanceof Table) {
             $spanMarks = $this->hasSpanMarks($node);
+            $node = $this->counts->without($node);
         }
-        [$fields, $spelled] = $this->fields($node, $spanMarks);
+        [$fields, $spelled] = $this->fields($node);
         $this->stream .= 'm' . count($fields) . ':';
         foreach ($fields as $name => $value) {
             $this->stream .= $spelled[$name];
             if ($name !== 'children' || !is_array($value) || !array_is_list($value) || $this->hasTextPair($value)) {
                 $own = $own || $name === 'children';
-                $this->value($value, $spanMarks);
+                $this->value($value);
 
                 continue;
             }
@@ -294,7 +309,7 @@ final class ReadbackPrint
                     $this->nodeParts($child, $spanMarks, $path . '/children/' . $k);
                 } else {
                     $own = true;
-                    $this->value($child, $spanMarks);
+                    $this->value($child);
                 }
             }
         }
@@ -303,7 +318,7 @@ final class ReadbackPrint
         }
     }
 
-    private function value(mixed $value, bool $spanMarks): void
+    private function value(mixed $value): void
     {
         if (is_string($value)) {
             $this->stream .= 's:' . strlen($value) . ':"' . $value . '";';
@@ -311,7 +326,7 @@ final class ReadbackPrint
             return;
         }
         if ($value instanceof Node) {
-            $this->node($value, $spanMarks);
+            $this->node($value);
 
             return;
         }
@@ -319,7 +334,7 @@ final class ReadbackPrint
             $this->stream .= 'l' . count($value) . ':';
             foreach ($value as $item) {
                 if ($item instanceof Node) {
-                    $this->node($item, $spanMarks);
+                    $this->node($item);
                 } elseif (is_string($item)) {
                     $this->stream .= 's:' . strlen($item) . ':"' . $item . '";';
                 }
@@ -329,10 +344,10 @@ final class ReadbackPrint
         }
         // Scalars, value objects, JSON payloads and lists that join text: the array form, hashed as the array tree is.
         $chunk = $this->whole ? PHP_INT_MAX : self::CHUNK;
-        TreeEquality::feed($this->context, $this->stream, $this->arrays->value($value), $spanMarks, $chunk);
+        TreeEquality::feed($this->context, $this->stream, $this->arrays->value($value), $chunk);
     }
 
-    private function sameNode(Node $a, Node $b, bool $spanMarks): bool
+    private function sameNode(Node $a, Node $b): bool
     {
         // An expansion is printed only within the budget of its own tree, so the prints decide it.
         if (
@@ -342,14 +357,22 @@ final class ReadbackPrint
             return false;
         }
         if ($a instanceof Table && $b instanceof Table) {
-            $spanMarks = $this->hasSpanMarks($a);
-            if ($spanMarks !== $this->hasSpanMarks($b)) {
-                return false;
-            }
+            $a = $this->counts->without($a);
+            $b = $this->counts->without($b);
         }
-        [, $order, $omitEmpty] = $this->order($a, $spanMarks);
+        [, $order, $omitEmpty] = $this->order($a);
         foreach ($order as $name => $_) {
-            if ($name !== 'type' && !$this->sameField($a, $b, $name, isset($omitEmpty[$name]), $spanMarks)) {
+            if ($name === 'type') {
+                continue;
+            }
+            // Most fields are unset or plain values, which need no form.
+            $left = $a->{$name};
+            $right = $b->{$name};
+            if ($left === null || $right === null || is_scalar($left) || is_scalar($right)) {
+                if ($left !== $right) {
+                    return false;
+                }
+            } elseif (!$this->sameField($a, $b, $name, isset($omitEmpty[$name]))) {
                 return false;
             }
         }
@@ -357,15 +380,74 @@ final class ReadbackPrint
         return true;
     }
 
-    private function sameField(Node $a, Node $b, string $name, bool $omitEmpty, bool $spanMarks): bool
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $a
+     * @param \MarkupCarve\Carve\Ast\Node $b
+     * @param array<string, bool> $lost
+     * @param string $path
+     */
+    private function sameBeside(Node $a, Node $b, array $lost, string $path): bool
+    {
+        if ($a::class !== $b::class || isset($a->key) !== isset($b->key) || $a instanceof Abbreviation) {
+            return false;
+        }
+        if ($a instanceof Table && $b instanceof Table) {
+            $a = $this->counts->without($a);
+            $b = $this->counts->without($b);
+        }
+        [, $order, $omitEmpty] = $this->order($a);
+        foreach (array_keys($order) as $name) {
+            $isLost = $lost[$path . '/' . $name] ?? null;
+            if ($name === 'type' || $isLost === true) {
+                continue;
+            }
+            $same = $a->{$name} === $b->{$name} || ($isLost === null
+                ? $this->sameField($a, $b, $name, isset($omitEmpty[$name]))
+                : $this->sameItemsBeside($a, $b, $name, $lost, $path . '/' . $name));
+            if (!$same) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $a
+     * @param \MarkupCarve\Carve\Ast\Node $b
+     * @param string $name
+     * @param array<string, bool> $lost
+     * @param string $path
+     */
+    private function sameItemsBeside(Node $a, Node $b, string $name, array $lost, string $path): bool
     {
         $left = $a->{$name};
         $right = $b->{$name};
-        if ($left === null || $right === null || is_string($left) || is_string($right)) {
-            return $left === $right;
+        if (!is_array($left) || !is_array($right) || count($left) !== count($right) || !$this->nodeList($left)) {
+            return false;
         }
+        foreach ($left as $at => $item) {
+            $other = $right[$at] ?? null;
+            if (!$item instanceof Node || !$other instanceof Node) {
+                return false;
+            }
+            $below = $path . '/' . $at;
+            $same = isset($lost[$below]) ? $this->sameBeside($item, $other, $lost, $below)
+                : $this->sameNode($item, $other);
+            if (!$same) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function sameField(Node $a, Node $b, string $name, bool $omitEmpty): bool
+    {
+        $left = $a->{$name};
+        $right = $b->{$name};
         if ($left instanceof Node || $right instanceof Node) {
-            return $left instanceof Node && $right instanceof Node && !$omitEmpty && $this->sameNode($left, $right, $spanMarks);
+            return $left instanceof Node && $right instanceof Node && !$omitEmpty && $this->sameNode($left, $right);
         }
         if (is_array($left) && is_array($right)) {
             $list = array_is_list($left) && $this->nodeList($left);
@@ -373,7 +455,7 @@ final class ReadbackPrint
                 return false;
             }
             if ($list) {
-                return !$omitEmpty && $this->sameItems($a, $b, $name, $spanMarks);
+                return !$omitEmpty && $this->sameItems($a, $b, $name);
             }
         }
 
@@ -384,7 +466,7 @@ final class ReadbackPrint
     /**
      * The node lists `$name` of the two nodes, item by item.
      */
-    private function sameItems(Node $a, Node $b, string $name, bool $spanMarks): bool
+    private function sameItems(Node $a, Node $b, string $name): bool
     {
         $left = $a->{$name};
         $right = $b->{$name};
@@ -394,7 +476,7 @@ final class ReadbackPrint
         foreach ($left as $at => $item) {
             $other = $right[$at] ?? null;
             $same = $item instanceof Node
-                ? $other instanceof Node && $this->sameNode($item, $other, $spanMarks)
+                ? $other instanceof Node && $this->sameNode($item, $other)
                 : $item === $other;
             if (!$same) {
                 return false;

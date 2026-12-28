@@ -16,6 +16,13 @@ use League\CommonMark\Parser\InlineParserContext;
  */
 final class GfmControlUrlParser implements InlineParserInterface
 {
+    private readonly GfmUrlBounds $bounds;
+
+    public function __construct()
+    {
+        $this->bounds = new GfmUrlBounds();
+    }
+
     public function getMatchDefinition(): InlineParserMatch
     {
         return InlineParserMatch::regex('https?:\/\/[\x01-\x08\x0e-\x1f]');
@@ -42,8 +49,8 @@ final class GfmControlUrlParser implements InlineParserInterface
             $end++;
         }
         $url = substr($line, $start, $end - $start);
-        $url = self::trimTail($url);
-        if (!self::validHost($url, strlen($match[0]))) {
+        $url = $this->bounds->trimTail($url);
+        if (!$this->validHost($url, strlen($match[0]))) {
             return false;
         }
         $cursor->advanceBy(mb_strlen($url, 'UTF-8'));
@@ -57,71 +64,10 @@ final class GfmControlUrlParser implements InlineParserInterface
         return true;
     }
 
-    private static function trimTail(string $url): string
+    private function validHost(string $url, int $prefixLength): bool
     {
-        $at = strlen($url) - 1;
-        $opens = substr_count($url, '(');
-        $closes = substr_count($url, ')');
-        while ($at >= 0) {
-            $char = $url[$at];
-            if ($char === ';') {
-                $entityStart = $at - 1;
-                while ($entityStart >= 0 && ctype_alpha($url[$entityStart])) {
-                    $entityStart--;
-                }
-                if ($entityStart >= 0 && $entityStart < $at - 1 && $url[$entityStart] === '&') {
-                    $at = $entityStart - 1;
+        $host = $this->bounds->host($url, $prefixLength);
 
-                    continue;
-                }
-            }
-            if ($char === ')' && $closes <= $opens) {
-                break;
-            }
-            if (!str_contains('!"\')*,.:;?_~', $char)) {
-                break;
-            }
-            if ($char === ')') {
-                $closes--;
-            }
-            $at--;
-        }
-
-        return substr($url, 0, $at + 1);
-    }
-
-    private static function validHost(string $url, int $prefixLength): bool
-    {
-        $host = substr($url, $prefixLength);
-        $dots = 0;
-        $lastUnderscore = false;
-        $previousUnderscore = false;
-        foreach (preg_split('//u', $host, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $char) {
-            if ($char === '\\') {
-                return false;
-            }
-            if ($char === '.') {
-                $previousUnderscore = $lastUnderscore;
-                $lastUnderscore = false;
-                $dots++;
-            } elseif ($char === '_') {
-                $lastUnderscore = true;
-            } elseif (self::hostBoundary($char)) {
-                break;
-            }
-        }
-
-        return $dots > 10 || (!$lastUnderscore && !$previousUnderscore);
-    }
-
-    private static function hostBoundary(string $char): bool
-    {
-        $code = ord($char[0]);
-        if ($code < 128) {
-            return $code !== 45 && ($code >= 33 && $code <= 47 || $code >= 58 && $code <= 64
-                || $code >= 91 && $code <= 96 || $code >= 123 && $code <= 126);
-        }
-
-        return preg_match('/[\p{P}\p{S}\s]/u', $char) === 1;
+        return ($url[$prefixLength + strlen($host)] ?? '') !== '\\' && $this->bounds->validHost($host);
     }
 }

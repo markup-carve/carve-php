@@ -43,10 +43,35 @@ trait WriteDirectCappedPass
         if (
             !is_string($candidate)
             || (!$verified && !$this->readsBack($candidate, $this->trimmedPrint($tree, $layout, $options), $options))
+            || $this->losesCarriageReturn($tree, $candidate, $options)
         ) {
             return null;
         }
 
         return new WriteResult($candidate, []);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param string $written
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     */
+    private function cappedReadsBack(Node $tree, string $written, ?Layout $layout, array $options): bool
+    {
+        return $this->readsBack($written, $this->trimmedPrint($tree, $layout, $options), $options)
+            && !$this->losesCarriageReturn($tree, $written, $options);
+    }
+
+    /**
+     * C2-W-117: the checks of a group pass over a lone CR that ends a line, whose loss a result without entries hides.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param string $written
+     * @param array<string, DecodedValue> $options
+     */
+    private function losesCarriageReturn(Node $tree, string $written, array $options): bool
+    {
+        return str_contains($written, "\r") && !$this->readsBackAsTree($tree, $written, $options);
     }
 }

@@ -56,7 +56,7 @@ final class FlatSlots
     private array $wrapped = [];
 
     /**
-     * Whether a caption it leaves in place starts with a soft break, which `CaptionLeadBreaks` takes out.
+     * Whether a caption or a paragraph that it leaves in place holds a soft break that `LeadBreaks` takes out.
      */
     private bool $leadBreaks = false;
 
@@ -72,9 +72,24 @@ final class FlatSlots
      */
     private readonly CellMarks $marks;
 
-    private function __construct(private readonly NodeRead $nodeRead)
+    private readonly BlankNodes $blanks;
+
+    private readonly RowBreakLimit $limit;
+
+    private readonly LostLines $lines;
+
+    /**
+     * Whether the other cells of the table wait for the pass behind the one that writes its blocks flat.
+     */
+    private bool $waits = false;
+
+    private function __construct(private readonly NodeRead $nodeRead, ?Layout $layout, ?TextWriteContext $text)
     {
+        $this->blanks = new BlankNodes($nodeRead);
+        $rows = new RecordedRows($layout);
         $this->marks = new CellMarks($nodeRead);
+        $this->limit = new RowBreakLimit($nodeRead, $rows);
+        $this->lines = new LostLines($nodeRead, $rows, $this->marks, $text);
     }
 
     /**
@@ -83,11 +98,18 @@ final class FlatSlots
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param bool $leadBreaks Set to whether a caption left in place starts with a soft break.
+     * @param bool $leadBreaks Set to whether `LeadBreaks` has a break to take out.
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param \MarkupCarve\Carve\Writer\TextWriteContext|null $text The context of the write, which gets the blanks to write.
      */
-    public static function of(NodeRead $nodeRead, Node $tree, bool &$leadBreaks = false): ?self
-    {
-        $flat = new self($nodeRead);
+    public static function of(
+        NodeRead $nodeRead,
+        Node $tree,
+        bool &$leadBreaks = false,
+        ?Layout $layout = null,
+        ?TextWriteContext $text = null,
+    ): ?self {
+        $flat = new self($nodeRead, $layout, $text);
         $children = $nodeRead->children($tree);
         $children = $children !== null ? $flat->list($children, '/children') : null;
         $leadBreaks = $flat->leadBreaks;
@@ -98,6 +120,10 @@ final class FlatSlots
         foreach ($flat->marks->split as $path => $mark) {
             $flat->lose($mark, (string)$path);
         }
+        foreach ($flat->lines->losses($flat->limit->lost) as [$path, $node, $field]) {
+            $flat->lose($node, $path, $field);
+        }
+        $text?->addLineBlanks($flat->lines->blanks);
 
         return $flat;
     }
@@ -111,10 +137,10 @@ final class FlatSlots
      */
     public function layout(?Layout $layout): ?Layout
     {
-        return $this->marks->layout($layout?->withNodes(array_values(array_filter(
+        return LineEndBlanks::remapLayout($this->marks->layout($layout?->withNodes(array_values(array_filter(
             $layout->nodes,
             fn (LayoutNode $entry): bool => $this->slotOrigin($entry->path) === $entry->path,
-        ))));
+        )))), $this->lines->removed);
     }
 
     /**
@@ -188,7 +214,9 @@ final class FlatSlots
      */
     private function origin(string $path): ?string
     {
-        return $this->slotOrigin($this->marks->origin($path));
+        $path = $this->lines->origin($path);
+
+        return $path === null ? null : $this->slotOrigin($this->marks->origin($path));
     }
 
     private function slotOrigin(string $path): ?string
@@ -268,69 +296,66 @@ final class FlatSlots
     {
         $type = $this->nodeRead->kind($node);
         // A slot that source can hold has one leaf of inline content, so nothing below it is a slot.
-        if ($type === NodeType::Caption || $type === NodeType::TableCell) {
+        if ($type === NodeType::TableCell) {
+            return $this->cell($node, $path);
+        }
+        if ($type === NodeType::Caption) {
             if (!$this->isSpelled($node)) {
                 return $this->replaced($node, $path);
             }
-            $this->leadBreaks = $this->leadBreaks || ($type === NodeType::Caption && $this->nodeRead->is(
-                $this->nodeRead->childList($this->nodeRead->childList($node)[0] ?? null)[0] ?? null,
-                NodeType::SoftBreak,
-            ));
+            $this->leadBreaks = $this->leadBreaks || (new LeadBreaks($this->nodeRead))->leadsCaption($node);
 
-            return $this->marks->cell($node, $path);
+            return null;
         }
         if ($type === null || !$this->nodeRead->holdsInlines($type)) {
-            return $this->fields($node, $path);
+            return $type === NodeType::Table ? $this->table($node, $path) : $this->fields($node, $path);
         }
-        $caption = $type === NodeType::Paragraph ? $this->nodeRead->node($node, 'caption') : null;
+
+        $this->leadBreaks = $this->leadBreaks
+            || ($type === NodeType::Paragraph && (new LeadBreaks($this->nodeRead))->cutsAttributes($node));
+
+        return $type === NodeType::Paragraph ? $this->withCaption($node, $path, $this->lines->paragraph($node, $path)) : null;
+    }
+
+    private function table(Node $table, string $path): ?Node
+    {
+        $limited = $this->limit->table($table, $path);
+        if ($this->limit->isPlain) {
+            return $this->withCaption($table, $path, null);
+        }
+        $outer = $this->waits;
+        $this->waits = $this->limit->holdsBlocks;
+        $changed = $this->fields($limited ?? $table, $path) ?? $limited;
+        $this->waits = $outer;
+
+        return $changed;
+    }
+
+    private function cell(Node $cell, string $path): ?Node
+    {
+        if ($this->nodeRead->isTextCell($cell)) {
+            return null;
+        }
+        if (!$this->isSpelled($cell)) {
+            return $this->replaced($cell, $path);
+        }
+        if ($this->waits) {
+            return null;
+        }
+        $split = $this->marks->cell($cell, $path);
+
+        return $this->lines->cell($split ?? $cell, $path) ?? $split;
+    }
+
+    /**
+     * `$written`, or `$node` where that is null, with its caption changed; `$written` where the caption stays as it is.
+     */
+    private function withCaption(Node $node, string $path, ?Node $written): ?Node
+    {
+        $caption = $this->nodeRead->node($node, 'caption');
         $changed = $caption !== null ? $this->changed($caption, $path . '/caption') : null;
 
-        return $changed === null ? null : $this->nodeRead->with($node, ['caption' => $changed]);
-    }
-
-    /**
-     * Whether the writer writes nothing for `$nodes` but blanks.
-     *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
-     */
-    private function areBlank(array $nodes): bool
-    {
-        foreach ($nodes as $node) {
-            if (!$this->isBlank($node)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     */
-    private function isBlank(Node $node): bool
-    {
-        $type = $this->nodeRead->kind($node);
-        if ($type === NodeType::Text || $type === NodeType::SoftBreak) {
-            return !$this->nodeRead->has($node, 'attrs') && trim($this->nodeRead->str($node, 'value'), " \t\r\n") === '';
-        }
-        $children = $this->nodeRead->childList($node);
-        if ($type === NodeType::SmallCaps) {
-            return $this->areBlank($children);
-        }
-
-        return self::needsContent($type) && $children === [] && BraceBlock::of($node, [], $this->nodeRead) === '';
-    }
-
-    /**
-     * C2-W-116: the formatting that is written only around content.
-     */
-    private static function needsContent(?NodeType $type): bool
-    {
-        return match ($type) {
-            NodeType::Emphasis, NodeType::Strong, NodeType::Underline, NodeType::Strike, NodeType::Highlight,
-            NodeType::Superscript, NodeType::Subscript, NodeType::Insert, NodeType::Delete => true,
-            default => false,
-        };
+        return $changed === null ? $written : $this->nodeRead->with($written ?? $node, ['caption' => $changed]);
     }
 
     /**
@@ -351,7 +376,7 @@ final class FlatSlots
         }
 
         return $type === NodeType::Paragraph && !$this->nodeRead->has($block, 'caption')
-            && !$this->areBlank($this->nodeRead->childList($block));
+            && !$this->blanks->areBlank($this->nodeRead->childList($block));
     }
 
     /**
@@ -398,17 +423,35 @@ final class FlatSlots
     {
         foreach ($content as $item) {
             // A made text holds the merged value of the texts it stands for.
-            if (!$this->isBlank($item->isMadeText() ? $this->nodeRead->text($item->value) : $item->node)) {
+            if (!$this->blanks->isBlank($item->isMadeText() ? $this->nodeRead->text($item->value) : $item->node)) {
                 return $content;
             }
         }
         foreach ($content as $item) {
-            if ($item->path !== null && $item->type !== NodeType::Text && $item->type !== NodeType::SoftBreak) {
-                $this->lose($item->node, $item->path);
+            if ($item->path !== null) {
+                $this->loseBlank($item->node, $item->path);
             }
         }
 
         return [];
+    }
+
+    /**
+     * The loss of a node that writes nothing but blanks. That of small caps does not cover what they hold (C2-A-175).
+     */
+    private function loseBlank(Node $node, string $path): void
+    {
+        $type = $this->nodeRead->kind($node);
+        if ($type === NodeType::Text || $type === NodeType::SoftBreak) {
+            return;
+        }
+        $this->lose($node, $path);
+        foreach ($type === NodeType::SmallCaps ? $this->nodeRead->childList($node) : [] as $at => $child) {
+            $this->loseBlank($child, $path . '/children/' . $at);
+        }
+        foreach ($type === NodeType::SmallCaps ? [] : (new HeldExtensions($this->nodeRead))->in($node, $path) as $below => $held) {
+            $this->lose($held, $below);
+        }
     }
 
     /**

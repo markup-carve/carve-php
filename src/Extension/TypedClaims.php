@@ -32,7 +32,6 @@ use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Image;
-use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\LeafExtension;
@@ -48,7 +47,6 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
-use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Resolve\TypedPlainText;
 use MarkupCarve\Carve\Writer\ClaimedDivSpelling;
 use MarkupCarve\Carve\Writer\ExtensionSource;
@@ -63,6 +61,9 @@ use function strlen;
 /**
  * C2-X-005: the claim pass of the typed parse, as `Extensions` runs it on engine nodes. Each claimed core node is
  * replaced with the node its transform gives, outside in; a fallback is not claimed again (C2-X-016).
+ *
+ * @phpstan-type ClaimedNode \MarkupCarve\Carve\Ast\Node\Div|\MarkupCarve\Carve\Ast\Node\CodeBlock
+ *   |\MarkupCarve\Carve\Ast\Node\InlineExtension|\MarkupCarve\Carve\Ast\Node\LeafExtension
  *
  * @internal
  */
@@ -109,21 +110,32 @@ final class TypedClaims
 
     private ?FallbackLowering $lowering = null;
 
+    private ?ChildListRewriter $rewriter = null;
+
     private readonly ClaimLines $claimLines;
 
     private readonly UnclaimedOpeners $openers;
 
     /**
-     * The core nodes of refused claims, as found and as kept, which the rewriter does not enter again.
+     * The core nodes refused in the innermost result, as found and as kept, which the rewriter does not enter again.
      *
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true>
      */
     private WeakMap $kept;
 
     /**
-     * @var (\Closure(\MarkupCarve\Carve\Ast\Node): bool)|null
+     * @var (\Closure(\MarkupCarve\Carve\Ast\Node): (bool|\MarkupCarve\Carve\Ast\Node))|null
      */
     private ?Closure $enter = null;
+
+    private readonly ClaimChain $chain;
+
+    /**
+     * The claim of each extension node a transform gave.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Extension\TypedClaimResult>
+     */
+    private WeakMap $results;
 
     /**
      * A definition names the extension slot that alone may hold its node (C2-X-002).
@@ -131,11 +143,9 @@ final class TypedClaims
     private bool $parented = false;
 
     /**
-     * The extension slots each node is an item of, in the order the rewriter edits them.
-     *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, list<\MarkupCarve\Carve\Extension\ParentSlot>>
+     * The slots of the items in the innermost result, or outside of results.
      */
-    private WeakMap $slotItems;
+    private SlotPlaces $places;
 
     /**
      * The declared slot names of each extension, in the order the rewriter visits them.
@@ -173,8 +183,10 @@ final class TypedClaims
         $this->headed = new WeakMap();
         $this->moves = new ClaimMoves();
         $this->kept = new WeakMap();
-        $this->slotItems = new WeakMap();
+        $this->results = new WeakMap();
         $this->claimLines = new ClaimLines();
+        $this->chain = new ClaimChain();
+        $this->places = new SlotPlaces();
         $this->openers = new UnclaimedOpeners($definitions, $sourceNames);
         $types = ['div' => Div::class, 'fence' => CodeBlock::class, 'inline' => InlineExtension::class, 'leaf' => LeafExtension::class];
         foreach ($definitions as $definition) {
@@ -235,10 +247,16 @@ final class TypedClaims
         if ($this->claimants === []) {
             return $doc;
         }
-        $copied = $this->includes ? $this->copiedCaptions($doc) : null;
-        $this->enter = function (Node $node) use ($copied): bool {
-            if ($this->parented && ($node instanceof BlockExtension || $node instanceof InlineExtension)) {
-                $this->noteSlotItems($node);
+        $copied = $this->includes ? (new CopiedCaptions())->of($doc) : null;
+        $this->enter = function (Node $node) use ($copied): bool|Node {
+            if ($node instanceof BlockExtension || $node instanceof InlineExtension) {
+                $result = $this->results[$node] ?? null;
+                if ($result !== null) {
+                    return $this->rewriteResult($node, $result);
+                }
+                if ($this->parented) {
+                    $this->places->note($node, $this->slotOrder[$node->name] ?? []);
+                }
             }
 
             return !isset($this->kept[$node]) && ($copied === null || !isset($copied[$node]));
@@ -262,24 +280,6 @@ final class TypedClaims
         }
 
         return $out->withExtensions($declarations);
-    }
-
-    /**
-     * The caption of an expanded include, which its expansion holds a copy of: the engine claims only the copy.
-     *
-     * @return \WeakMap<\MarkupCarve\Carve\Ast\Node, true>|null
-     */
-    private function copiedCaptions(Document $doc): ?WeakMap
-    {
-        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true> $copied */
-        $copied = new WeakMap();
-        foreach ((new NodeWalker($doc))->walk() as $node) {
-            if ($node instanceof IncludeNode && $node->children !== null && $node->caption !== null) {
-                $copied[$node->caption] = true;
-            }
-        }
-
-        return count($copied) === 0 ? null : $copied;
     }
 
     /**
@@ -308,7 +308,7 @@ final class TypedClaims
             if ($item instanceof Heading && isset($this->claimants[InlineExtension::class])) {
                 $this->markHeaded($item);
             }
-            $out[] = $this->replace($item, $slot === ChildSlot::Slots ? $this->slotOf($item) : null);
+            $out[] = $this->replace($item, $slot === ChildSlot::Slots ? $this->places->of($item) : null);
         }
 
         return $out;
@@ -316,36 +316,12 @@ final class TypedClaims
 
     private function rewriter(): ChildListRewriter
     {
-        return new ChildListRewriter($this->editList(...), [ChildSlot::Fallback, ChildSlot::Columns], $this->slotOrder, $this->enter);
-    }
-
-    /**
-     * C2-X-002: the slot each item of an extension node's slots sits in, for a definition with a parent.
-     */
-    private function noteSlotItems(BlockExtension|InlineExtension $node): void
-    {
-        $items = $node->slots->items ?? [];
-        // The rewriter visits the declared slots first, then the others in stored order.
-        foreach (array_unique([...$this->slotOrder[$node->name] ?? [], ...array_keys($items)]) as $slot) {
-            $parent = new ParentSlot($node->name, (string)$slot);
-            foreach ($items[$slot] ?? [] as $item) {
-                $places = $this->slotItems[$item] ?? [];
-                $places[] = $parent;
-                $this->slotItems[$item] = $places;
-            }
-        }
-    }
-
-    private function slotOf(Node $item): ?ParentSlot
-    {
-        $places = $this->slotItems[$item] ?? null;
-        if ($places === null) {
-            return null;
-        }
-        $parent = array_shift($places);
-        $this->slotItems[$item] = $places;
-
-        return $parent;
+        return $this->rewriter ??= new ChildListRewriter(
+            $this->editList(...),
+            [ChildSlot::Fallback, ChildSlot::Columns],
+            $this->slotOrder,
+            $this->enter,
+        );
     }
 
     private function replace(Node $node, ?ParentSlot $parent = null): Node
@@ -361,8 +337,20 @@ final class TypedClaims
             $unresolved->nameCopies($this->sourceNames);
             $site = new TypedClaimSite($unresolved, $this);
             $claim = new Claim($matcher->form, $matcher->name, $source, $site, $this->quotes);
-            $transformed = $transform->transform($claim);
-            $this->calls[] = new ClaimRecord($transform, $claim, $transformed);
+            if ($this->chain->inside()) {
+                if ($this->chain->repeats($claim)) {
+                    return $node;
+                }
+                if ($this->placed($definition, $parent) && $this->chain->failed($definition->name, $claim)) {
+                    return $this->refuse($node, $definition->name, EndlessClaim::FAILURE);
+                }
+            }
+            $call = (new ClaimRecord($transform, $claim))->called();
+            $this->calls[] = $call;
+            if ($call->failure !== null) {
+                return $this->refuse($node, $definition->name, $call->failure);
+            }
+            $transformed = $call->result;
             if ($transformed === null) {
                 continue;
             }
@@ -370,13 +358,17 @@ final class TypedClaims
             if ($node instanceof InlineExtension && isset($this->headed[$node])) {
                 $this->claimedInHeading = true;
             }
-            if (!$this->conforms($transformed, $claim, $definition) || !$this->placed($definition, $parent)) {
+            $nesting = $this->chain->nesting($transformed, $site);
+            if ($nesting === null || !$this->conforms($transformed, $claim, $definition) || !$this->placed($definition, $parent)) {
                 return $this->refuse($node, $definition->name);
             }
             $extension = $this->attach($this->valid($transformed, $claim, $definition, $unresolved), $source, $node, $claim);
             $this->given[] = $extension;
             $unresolved->moveCopies($this->moves);
             $this->moves->claimed($node, $extension);
+            if ($extension->children !== [] || $extension->slots !== null || $this->chain->inside()) {
+                $this->results[$extension] = new TypedClaimResult($node, $definition->name, $this->chain->link($claim, $nesting));
+            }
 
             return $extension;
         }
@@ -388,14 +380,50 @@ final class TypedClaims
      * C2-X-050: the engine keeps the claimed core node of a transform it refuses, claims below it, and reports it. The
      * claims below run here, so the node the report names is the one the tree keeps.
      */
-    private function refuse(Node $node, string $name): Node
+    private function refuse(Node $node, string $name, ?string $failure = null): Node
     {
         $this->kept[$node] = true;
         $kept = $this->rewriter()->rewrite($node);
         $this->kept[$kept] = true;
-        $this->refused[] = new RefusedClaim($kept, $name);
+        $this->refused[] = new RefusedClaim($kept, $name, $failure);
 
         return $kept;
+    }
+
+    /**
+     * Claims the nodes in the result of a claim, or gives back the core node where they are claimed without end.
+     */
+    private function rewriteResult(BlockExtension|InlineExtension $extension, TypedClaimResult $result): Node
+    {
+        [$places, $kept] = [$this->places, $this->kept];
+        $this->kept = new WeakMap();
+        $refused = count($this->refused);
+        $given = count($this->given);
+        $moves = $this->moves->count();
+        $resolves = [$this->claimedInHeading, $this->resolveAgain];
+        try {
+            $rewritten = $this->chain->read($result->link, $result->name, function () use ($extension): Node {
+                if ($this->parented) {
+                    $this->places = new SlotPlaces();
+                    $this->places->note($extension, $this->slotOrder[$extension->name] ?? []);
+                }
+
+                return $this->rewriter()->rewrite($extension);
+            });
+        } finally {
+            $this->places = $places;
+            $this->kept = $kept;
+        }
+        if ($rewritten !== null) {
+            return $rewritten;
+        }
+        array_splice($this->refused, $refused);
+        array_splice($this->given, $given);
+        $this->moves->rewind($moves);
+        $this->moves->kept($result->node);
+        [$this->claimedInHeading, $this->resolveAgain] = $resolves;
+
+        return $this->refuse($result->node, $result->name, EndlessClaim::FAILURE);
     }
 
     /**
@@ -411,6 +439,9 @@ final class TypedClaims
         }
     }
 
+    /**
+     * @phpstan-assert-if-true ClaimedNode $node
+     */
     private function matches(Node $node, string $form, string $name): bool
     {
         return match (true) {
@@ -531,7 +562,7 @@ final class TypedClaims
     /**
      * @param \MarkupCarve\Carve\Ast\Node\BlockExtension|\MarkupCarve\Carve\Ast\Node\InlineExtension $node
      * @param \MarkupCarve\Carve\Ast\Value\BlockExtensionSource|\MarkupCarve\Carve\Ast\Value\InlineExtensionSource $source
-     * @param \MarkupCarve\Carve\Ast\Node $claimed
+     * @param ClaimedNode $claimed
      * @param \MarkupCarve\Carve\Extension\Claim $claim
      *
      * @throws \LogicException
@@ -539,48 +570,21 @@ final class TypedClaims
     private function attach(
         BlockExtension|InlineExtension $node,
         BlockExtensionSource|InlineExtensionSource $source,
-        Node $claimed,
+        Div|CodeBlock|InlineExtension|LeafExtension $claimed,
         Claim $claim,
     ): BlockExtension|InlineExtension {
         $attrs = $claim->form === BlockExtensionForm::Div && $claimed instanceof Div
-            ? $claim->divAttrs($claimed->attrs) : $this->attrsOf($claimed);
+            ? $claim->divAttrs($claimed->attrs) : $claimed->attrs;
         $node = $attrs === null ? $node : $node->withAttrs($attrs);
         // C2-I-029, C2-X-024: the language is a part of the attribute block too.
-        $lang = $this->langOf($claimed);
-        $node = $lang === null ? $node : $node->withLang($lang);
+        $node = $claimed->lang === null ? $node : $node->withLang($claimed->lang);
         $node = match (true) {
             $node instanceof InlineExtension && $source instanceof InlineExtensionSource => $node->withSource($source),
             $node instanceof BlockExtension && $source instanceof BlockExtensionSource => $node->withSource($source),
             default => throw new LogicException('A ' . $source->form->value . ' source on a ' . $node::class),
         };
 
-        return $node->withPos($this->positionOf($claimed));
-    }
-
-    private function positionOf(Node $node): ?Position
-    {
-        return match (true) {
-            $node instanceof Div, $node instanceof CodeBlock => $node->pos,
-            $node instanceof InlineExtension, $node instanceof LeafExtension => $node->pos,
-            default => null,
-        };
-    }
-
-    private function langOf(Node $node): ?string
-    {
-        return match (true) {
-            $node instanceof Div, $node instanceof CodeBlock => $node->lang,
-            $node instanceof InlineExtension, $node instanceof LeafExtension => $node->lang,
-            default => null,
-        };
-    }
-
-    private function attrsOf(Node $node): ?Attributes
-    {
-        return match (true) {
-            $node instanceof CodeBlock, $node instanceof InlineExtension, $node instanceof LeafExtension => $node->attrs,
-            default => null,
-        };
+        return $node->withPos($claimed->pos);
     }
 
     /**

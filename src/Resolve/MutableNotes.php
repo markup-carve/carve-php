@@ -47,7 +47,9 @@ trait MutableNotes
         while (isset($this->notes[$i])) {
             $at = $this->pos[spl_object_id($this->notes[$i])] ?? null;
             if ($at !== null) {
-                $this->noteRefs($at + 1, $this->end[$at]);
+                foreach ($this->noteRanges->ofNote($at, $this->end[$at]) as [$from, $to]) {
+                    $this->noteRefs($from, $to);
+                }
             }
             $i++;
         }

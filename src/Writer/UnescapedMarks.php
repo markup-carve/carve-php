@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
@@ -29,8 +30,8 @@ final readonly class UnescapedMarks
     }
 
     /**
-     * C2-W-069, C2-I-048: raw citations, ruby and fallbacks take no escape, so a mark in them can close the bare pair
-     * around them. The parts join in the source, so the written content decides (carve#8524). Where the braced form
+     * C2-W-069, C2-I-048: raw citations, abbreviation keys, ruby and fallbacks take no escape, so a mark in them can
+     * close the bare pair around them. The parts join in the source, so the written content decides (carve#8524). Where the braced form
      * closes early too, the pair stays bare.
      */
     public function closeEarly(Node $node, NodeType $type, string $inner, string $mark): bool
@@ -46,7 +47,8 @@ final readonly class UnescapedMarks
     private function holdsUnescaped(Node $node): bool
     {
         foreach ($this->read->childList($node) as $child) {
-            $unescaped = $child instanceof CitationGroup || $child instanceof Ruby || $child instanceof SmallCaps
+            $unescaped = $child instanceof Abbreviation || $child instanceof CitationGroup
+                || $child instanceof Ruby || $child instanceof SmallCaps
                 || ($child instanceof InlineExtension && str_contains($child->name, Position::QUALIFIED_NAME_SEPARATOR));
             if ($unescaped || $this->holdsUnescaped($child)) {
                 return true;

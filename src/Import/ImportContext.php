@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\ImportTables;
 use SplObjectStorage;
+use WeakMap;
 
 /**
  * The state of one import: the option, the diagnostics record (C2-M-080) and what the first passes collect.
@@ -135,9 +136,10 @@ final class ImportContext
     public array $joinedValues = [];
 
     /**
-     * A source format through the hub: an empty term keeps an empty line comment, as an empty item does (C2-A-186).
+     * Djot, Markdown and GFM through the hub: an empty term keeps an empty line comment, as an empty item does
+     * (C2-A-186), and a dropped empty heading is reported.
      */
-    public bool $commentEmptyTerms = false;
+    public bool $throughHub = false;
 
     /**
      * A line of an alt text opens as a list item does, which the writer does not escape (carve#7523).
@@ -146,7 +148,7 @@ final class ImportContext
 
     public ?string $djotImageAlt = null;
 
-    public ?string $djotNoteRoleCarrier = null;
+    public ?string $djotNoteCarrier = null;
 
     /**
      * Parsed HTML nodes plus covered slots charged as the table reader builds cells.
@@ -167,9 +169,9 @@ final class ImportContext
     /**
      * Earliest source token for each HTML root reported by this import.
      *
-     * @var array<int, int>
+     * @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, int>
      */
-    private array $htmlOwnerStarts = [];
+    private WeakMap $htmlOwnerStarts;
 
     /**
      * Whether a node holds a key `Breaks::strip()` removes again (`Breaks::SOURCE`, `Breaks::FALLBACK`).
@@ -189,6 +191,7 @@ final class ImportContext
     public function __construct(public readonly bool $rawHtml, public readonly array $labels, public CopyBudget $copyBudget)
     {
         $this->templates = new SplObjectStorage();
+        $this->htmlOwnerStarts = new WeakMap();
         $this->referenceAttrs = new ReferenceAttrs($this);
     }
 
@@ -293,9 +296,8 @@ final class ImportContext
         $start = $range['start'] ?? $node->sourceStart;
         $end = $range['end'] ?? $node->sourceEnd;
         if ($node->isElement('html') && $start >= 0) {
-            $id = spl_object_id($node);
-            $this->htmlOwnerStarts[$id] ??= min($start, $this->firstSourceStart($node, $node) ?? $start);
-            $start = $this->htmlOwnerStarts[$id];
+            $this->htmlOwnerStarts[$node] ??= min($start, $this->firstSourceStart($node, $node) ?? $start);
+            $start = $this->htmlOwnerStarts[$node];
         }
         if ($start < 0 && $node->isElement()) {
             $candidate = $this->firstSourceStart($node, $node);

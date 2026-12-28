@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Inline\Chars;
 
 /**
  * The writer's one read layer over a readonly node. Stateless: `State::$read` holds the one a write uses. What the
@@ -121,6 +122,29 @@ final class NodeRead
 
         /** @var array<int, \MarkupCarve\Carve\Ast\Node> */
         return is_array($children) ? $children : [];
+    }
+
+    /**
+     * The node at `$path`.
+     */
+    public function at(Node $tree, string $path): ?Node
+    {
+        $at = $tree;
+        foreach (array_slice(explode('/', $path), 1) as $step) {
+            $at = is_array($at) ? $at[$step] ?? null : (is_object($at) ? $at->{$step} ?? null : null);
+        }
+
+        return $at instanceof Node ? $at : null;
+    }
+
+    /**
+     * The key of a definition or a reference as the reader compares it, null where the node carries none.
+     */
+    public function foldedKey(Node $node): ?string
+    {
+        $key = $this->string($node, 'key');
+
+        return $key === null ? null : Chars::fold($key);
     }
 
     /**
@@ -363,5 +387,20 @@ final class NodeRead
         }
 
         return $blank && ($children[$end - 1] ?? null) instanceof HardBreak ? $end : count($children);
+    }
+
+    /**
+     * The name that a node is written as, which ends in a character of the text's line (C2-I-047), or an empty string.
+     */
+    public function writtenName(Node $node): string
+    {
+        $name = match ($this->kind($node)) {
+            NodeType::Mention => 'target',
+            NodeType::Tag => 'name',
+            NodeType::Abbreviation => 'key',
+            default => null,
+        };
+
+        return $name === null || $this->hasAny($node, ['attrs', 'lang', 'dir']) ? '' : $this->string($node, $name) ?? '';
     }
 }

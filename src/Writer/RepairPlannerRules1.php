@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -51,7 +52,7 @@ trait RepairPlannerRules1
                 }
             }
         }
-        $encoded = json_encode($tree, JSON_INVALID_UTF8_SUBSTITUTE);
+        $encoded = json_encode($tree, JSON_INVALID_UTF8_SUBSTITUTE, DeepJson::DEPTH);
         $allowance = $encoded === false ? 0 : strlen($encoded) * 4;
         $this->limit = max(24_000_000, 1000 * $allowance);
         self::textOrder($this->nodeRead, $tree, '', $this->textOrder);

@@ -17,12 +17,21 @@ final readonly class WriteResult implements JsonSerializable
 {
     use DiagnosticsJson;
 
+    public string $source;
+
+    /**
+     * @var list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    public array $diagnostics;
+
     /**
      * @param string $source
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics The keys are dropped, so a filtered array stays a list.
      */
-    public function __construct(public string $source, public array $diagnostics)
+    public function __construct(string $source, array $diagnostics)
     {
+        $this->source = $source;
+        $this->diagnostics = array_values($diagnostics);
     }
 
     /**

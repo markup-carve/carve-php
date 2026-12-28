@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\SourcePatch;
 
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -65,7 +66,7 @@ final class TreeIdentity
     {
         $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION;
 
-        return (string)json_encode($this->stripped($this->drop($node)), $flags);
+        return (string)json_encode($this->stripped($this->drop($node)), $flags, DeepJson::DEPTH);
     }
 
     /**

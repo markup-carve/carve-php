@@ -179,7 +179,14 @@ final class TypedDocumentWriter
         }
         $out[] = $this->r->pad(count($open)) . '<section' . $this->carriers->section($heading) . '>';
         $open[] = $level;
+        $previous = $this->log->currentTyped;
+        $from = count($this->log->losses);
+        $this->log->currentTyped = $heading;
         $out[] = $this->r->heading($heading, count($open), true);
+        $this->log->currentTyped = $previous;
+        if (count($this->log->losses) > $from + 1) {
+            $this->log->attributesFirst($heading, $from);
+        }
     }
 
     /**

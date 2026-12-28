@@ -8,9 +8,11 @@ Each factory returns an `Extension\Bundle`. Pass it in the `extensions` option o
 has any. `Bundle::merge(...)` combines bundles, and two claims of one name fail with `CarveOptionError` (C2-X-014).
 `$bundle->withoutRenderers()` keeps the claims and writes every fallback (C2-X-035).
 
-Every name of the catalog can also be passed as a string in `extensions`. A name with a matcher, as
-`carve.codeGroup` or `carve.fencedRender.d2`, writes its fallback without a renderer. A name marked `transform`
-(C2-X-072), as `carve.headingPermalinks` or `carve.toc`, runs its document transform with its default options.
+An `Extension\Name` case in `extensions` stands for its bundle with the default options: `Name::Tabs` is
+`Tabs::bundle()`. `Name::FencedRender` and `Name::DefaultAttributes` have required options, so pass the bundle of
+their `create([...])` instead. `Name::HeadingPermalinks` and the other [navigation](#navigation) names run their document transform
+with its default options. A string such as `'carve.tabs'` is refused with `CarveOptionError`; the catalog names are for
+the command line and for `Option\Renderers`.
 `Tabs::bundle()` registers `carve.tab` and `carve.tabs` with the tabs renderer; its `TabsMode` argument picks the
 output:
 
@@ -51,10 +53,10 @@ The names are those of `data/extensions.json`: `carve.autolink`, `carve.cite`, `
 `.d2`, `.dot`, `.graphviz`, `.mermaid`, `.plantuml`, `.puml`, `.vega-lite` and `.wavedrom`, `carve.glossary`,
 `carve.headingNumbers`, `carve.headingPermalinks`, `carve.headingReference`, `carve.imgFence.image`,
 `carve.imgFence.img`, `carve.index`, `carve.indexTerm`, `carve.listTable`, `carve.mathBlock`, `carve.semanticSpan`,
-`carve.smartQuotes`, `carve.spoiler`, `carve.spoilerBlock`, `carve.tab`, `carve.tabNormalize`, `carve.tabs`,
-`carve.term`, `carve.toc`, `carve.tocPlacement` and `carve.wiki`. `carve.glossary` registers `carve.term` with it, and
-`carve.index` registers `carve.indexTerm`. Any other name is a usage error, and so is an options entry for an
-extension that `--extensions` does not list. Host extensions stay library-only.
+`carve.smartQuotes`, `carve.spoiler`, `carve.spoilerBlock`, `carve.tab`, `carve.tableChart`, `carve.tabNormalize`,
+`carve.tabs`, `carve.term`, `carve.toc`, `carve.tocPlacement` and `carve.wiki`. `carve.glossary` registers
+`carve.term` with it, and `carve.index` registers `carve.indexTerm`. Any other name is a usage error, and so is an
+options entry for an extension that `--extensions` does not list. Host extensions stay library-only.
 
 ```php
 use MarkupCarve\Carve\Carve;
@@ -124,6 +126,46 @@ $source = "```mermaid\ngraph TD; A-->B\n```\n";
 $bundle = FencedRender::mermaid(build: fn (string $source): string => '<svg></svg>');
 Carve::render($source, new Options(extensions: [$bundle], mode: RenderMode::Static));
 ```
+
+## Charts from tables
+
+`TableChart::bundle(build, table, summary)` draws a chart from each pipe table that carries the attribute `chart=bar`,
+`chart=line` or `chart=pie` (`carve.tableChart`). The first column gives the labels, and each further column is one
+series named by its header cell. The output is the marker element of the `chart` fence with the Chart.js configuration
+made from the cells, so the page loads Chart.js as it does for the fence.
+
+```crv
+{#sales chart=bar}
+|= Quarter |= North |= South |
+| Q1 | 120 | 98 |
+| Q2 | 135 | 104 |
+^ Sales by region
+```
+
+```php
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\TableChart;
+use MarkupCarve\Carve\Extension\TableDisplay;
+use MarkupCarve\Carve\Options;
+
+$source = "{chart=bar}\n|= Quarter |= North |\n| Q1 | 120 |\n";
+Carve::render($source, new Options(extensions: [TableChart::bundle(table: TableDisplay::Details)]));
+```
+
+The chart and the table stand in a `<figure class="chart-figure">`, which takes the id, the language, the direction and
+the caption of the table, so a link to the table still works. The caption is also the accessible name of the chart.
+
+- `build` is a host function from the Chart.js JSON to self-contained HTML, for static mode. Without it static mode
+  writes the plain table and reports `extension-fallback-rendered`.
+- `table: TableDisplay::Visible` (default) writes the table below the chart. `TableDisplay::Details` puts it in a
+  collapsed `<details>`, which static mode writes open.
+- `summary` is the text of the `<summary>` of that `<details>`, `Data table` by default.
+
+A data cell holds a plain number and nothing else: `1200`, `-3` or `4.5`. A pie chart takes one data column. The rows of
+a table foot are not drawn. A table stays a table, with one `extension-fallback-rendered` diagnostic that names the
+reason and the row and column of the cell, where it has a merged, empty or non-numeric data cell, rows of different lengths, a label or series name without
+text, no data column or data row, not exactly one header row, or an unknown chart type. A panel of a figure group and
+a table inside another chart table stay tables without a diagnostic. The tree, the written source and every export keep the plain table.
 
 ## Math block
 

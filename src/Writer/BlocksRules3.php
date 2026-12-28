@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\ListItem;
@@ -125,7 +126,7 @@ trait BlocksRules3
         $type = Kinds::name($node);
         // C2-W-151: content of only spaces and tabs that end its line is dropped, which leaves the leaf empty.
         $emptyText = $read->isPlainEmptyParagraph($node);
-        if ($this->onlyBlankText($children) && !$emptyText) {
+        if (($this->onlyBlankText($children) && !$emptyText) || $this->holdNoContent($node, $children)) {
             $this->w->lose($path, $type, null);
 
             return null;
@@ -142,7 +143,9 @@ trait BlocksRules3
             $this->loseLeadingBlank($children, $path, $this->w);
         }
         $lines = count($this->w->lines);
-        $this->attributeLine($node, $path, $prefix);
+        if (!$node instanceof DefinitionTerm || $this->w->openingTerm === $path) {
+            $this->attributeLine($node, $path, $prefix);
+        }
         if ($node instanceof Heading) {
             // C2-B-154: behind a lead wider than the body column, a continuation still stands past the marker.
             $indent = str_repeat(' ', $this->leadColumns($prefix)) . $indent;
@@ -154,6 +157,7 @@ trait BlocksRules3
         $attributed = $read->is($node, NodeType::Paragraph) && BraceBlock::of($node) !== '';
         $c = $this->context($children, $mark === '', $prefix);
         $c->headingHost = $type === 'heading';
+        $c->inSnippet = $node instanceof SnippetDefinition;
         $c->attributed = $attributed;
         $outer = $this->w->takeSmartRun();
         $text = $this->inline->content($children, $path . '/children', $c, -1);
@@ -179,6 +183,7 @@ trait BlocksRules3
             $text = $protected;
         }
         $text = $this->endContent($text, $children, $c);
+        $this->loseEnd($children, $path);
         if ($mark === '' && $node instanceof Paragraph && $this->metadataLead($children, $path, $text)) {
             $text = $this->metadataLeadText($node, $path, $text, count($this->w->lines) > $lines);
         }
@@ -502,7 +507,8 @@ trait BlocksRules3
     }
 
     /**
-     * C2-W-022: the line ending of a hard break at the end of the content is the line ending of the leaf.
+     * C2-W-020, C2-W-022: the line ending of the leaf ends its last line, so a break or an empty text behind the content
+     * adds no line of its own.
      *
      * @param string $text
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
@@ -512,17 +518,58 @@ trait BlocksRules3
      */
     private function endContent(string $text, array $children, Context $c): string
     {
-        $last = end($children);
-        if (
-            !$last instanceof AstNode || !$last instanceof HardBreak
-            || !str_ends_with($text, "\n")
-        ) {
+        if (!str_ends_with($text, "\n")) {
+            return $text;
+        }
+        $text = rtrim($text, "\n");
+        if (!$c->bareBreaks || $this->w->read->endBreak($children, '') === null) {
             return $text;
         }
         // C2-I-102: in a hard-break block a line ending alone is no break at the end of the content.
-        $spelled = str_ends_with($text, "\\\n") && (strlen($text) === 2 || str_contains("\n \t", $text[strlen($text) - 3]));
+        $spelled = str_ends_with($text, Atom::ESCAPE) && (strlen($text) === 1 || str_contains("\n \t", $text[strlen($text) - 2]));
 
-        return $c->bareBreaks && !$spelled ? substr($text, 0, -1) . '\\' : substr($text, 0, -1);
+        return $spelled ? $text : $text . Atom::ESCAPE;
+    }
+
+    /**
+     * C2-W-117: reports the soft breaks and the empty texts behind the content of a leaf. A text beside them coalesces
+     * with an empty one (C2-A-040).
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param string $path
+     */
+    private function loseEnd(array $children, string $path): void
+    {
+        $empty = [];
+        $breaks = false;
+        for ($at = count($children) - 1; $at >= 0; $at--) {
+            $node = $children[$at];
+            if ($node instanceof SoftBreak) {
+                $this->loseTexts($empty);
+                $this->w->lose($path . '/children/' . $at, 'soft_break', null);
+                [$empty, $breaks] = [[], true];
+            } elseif ($node instanceof ReadonlyText && $node->value === '') {
+                $empty[] = $path . '/children/' . $at;
+            } else {
+                break;
+            }
+        }
+        if ($breaks && !($children[$at] ?? null) instanceof ReadonlyText) {
+            $this->loseTexts($empty);
+        }
+    }
+
+    /**
+     * A lost text has no loss of its value.
+     *
+     * @param list<string> $paths
+     */
+    private function loseTexts(array $paths): void
+    {
+        foreach ($paths as $path) {
+            $this->w->takeBackLoss($path . '/value');
+            $this->w->lose($path, 'text', null);
+        }
     }
 
     /**

@@ -23,7 +23,7 @@ final class RepairPassMemoryTest extends TestCase
         $peak = memory_get_peak_usage() - $before;
 
         self::assertSame([], $result->diagnostics);
-        self::assertSame('\[a /\[a]\[]/\[x]: \/u', explode("\n", $result->source)[100]);
+        self::assertSame('\[a /\[a\]\[\]/\[x\]\: \/u', explode("\n", $result->source)[100]);
         // One tree per round held about 370 MB here.
         self::assertLessThan(96 * 1024 * 1024, $peak);
     }

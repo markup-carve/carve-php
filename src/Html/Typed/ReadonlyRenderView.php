@@ -33,6 +33,7 @@ use MarkupCarve\Carve\Extension\UnresolvedClaim;
 use MarkupCarve\Carve\Extension\View\ViewRewrite;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Html\Typed\Diff\TypedDiffView;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
@@ -62,6 +63,11 @@ final class ReadonlyRenderView
      * The last view `of()` encoded, before its heading shift.
      */
     public ?Document $encoded = null;
+
+    /**
+     * What the marks and references of the last view of a diff resolved to.
+     */
+    private ?TypedResolution $written = null;
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $input
@@ -121,10 +127,10 @@ final class ReadonlyRenderView
      *
      * @throws \MarkupCarve\Carve\CarveInputError C2-H-163: the source of a parse past the profile's length bound.
      */
-    public function diffView(Document $input, Options $opts): ?Document
+    public function diffView(Document $input, Options $opts): ?TypedDiffView
     {
         if ($this->isOwnView($input, $opts)) {
-            return $input;
+            return new TypedDiffView($input, new TypedResolution(), false);
         }
         $origin = TypedSources::origin($input);
         if ($origin !== null && $origin->headingIds === null) {
@@ -134,11 +140,15 @@ final class ReadonlyRenderView
             throw new CarveInputError($opts->profile, (int)Profile::maxLength($opts->profile));
         }
 
-        return $this->resolvedAgain($input, $opts, null);
+        $view = $this->resolvedAgain($input, $opts, null);
+
+        return $view === null || $this->written === null
+            ? null : new TypedDiffView($view, $this->written, $origin->includes ?? true);
     }
 
     private function resolvedAgain(Document $doc, Options $opts, ?TypedViewOrigins $origins, bool $carriers = false): ?Document
     {
+        $files = null;
         try {
             if ($this->scan($doc)) {
                 $refs = new TypedMarkdownCopyRefs($doc, $opts);
@@ -147,16 +157,19 @@ final class ReadonlyRenderView
                 $refs->targets = new TypedMarkdownTargets($expander, $doc);
                 $doc = $origins === null ? $expander->expand($doc) : $expander->expandWithOrigins($doc, $origins);
                 $this->expansion = $expander;
+                $files = $expander->copyFiles();
                 // A use the expansion refuses is a loss, which `strictLosses` refuses at a render (C2-H-130).
                 if ($origins === null && $opts->strictLosses && $expander->refused > 0) {
                     throw new CarveRenderError();
                 }
             }
-            $writer = new TypedResultWriter((new TypedViewResolver($opts))->resolve($doc));
+            $resolution = (new TypedViewResolver($opts, copyFiles: $files))->resolve($doc);
+            $writer = new TypedResultWriter($resolution);
         } catch (UnsupportedNode) {
             return null;
         }
         $resolved = $writer->document($doc);
+        $this->written = $origins === null ? $resolution->written($writer->replaced($resolved, $doc)) : null;
         $carriers = $this->expansion?->carriers;
         if ($origins !== null || $carriers !== null) {
             foreach ($writer->replaced($resolved, $doc) as $from => $to) {

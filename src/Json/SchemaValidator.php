@@ -286,7 +286,7 @@ final class SchemaValidator
             return $a === $b;
         }
 
-        return json_encode($a) === json_encode($b);
+        return json_encode($a, 0, DeepJson::DEPTH) === json_encode($b, 0, DeepJson::DEPTH);
     }
 
     /**

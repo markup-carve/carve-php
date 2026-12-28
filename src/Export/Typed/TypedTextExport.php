@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\Admonition;
@@ -47,6 +48,7 @@ use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\AnsiText;
 use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\ExportText;
+use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
 use MarkupCarve\Carve\Html\Typed\TypedIncludeText;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -108,9 +110,14 @@ final class TypedTextExport
      * @param \MarkupCarve\Carve\Export\Typed\TypedStandIns|null $standIns Set for a
      *   tree whose snippet uses are expanded: the authored node each placed node stands for.
      * @param \MarkupCarve\Carve\Option\HeadingIds|null $parsed The value the tree's parse resolved it with.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedCopyFiles|null $copyFiles The file of each reference in a snippet copy.
      */
-    public function export(Document $doc, ?TypedStandIns $standIns = null, ?HeadingIds $parsed = null): string
-    {
+    public function export(
+        Document $doc,
+        ?TypedStandIns $standIns = null,
+        ?HeadingIds $parsed = null,
+        ?TypedCopyFiles $copyFiles = null,
+    ): string {
         $nodes = new TypedMarkdownNodes();
         $scan = $this->scan($doc, $nodes);
         $losses = new TypedExportLosses();
@@ -125,10 +132,10 @@ final class TypedTextExport
             $expanded = $snippets->expand($doc);
             if ($snippets->headingCopies) {
                 // The headings take new ids, and every reference to them resolves again (ExportHeadingIds).
-                $resolved = new TypedResolvedView($doc, $this->o, $parsed);
-                [$doc, $copies] = [$resolved->document, $resolved->standIns];
+                $resolved = new TypedResolvedView($doc, $this->o, $parsed, target: $this->target);
+                [$doc, $copies, $copyFiles] = [$resolved->document, $resolved->standIns, $resolved->copyFiles];
             } else {
-                [$doc, $copies] = [$expanded, $snippets->standIns()];
+                [$doc, $copies, $copyFiles] = [$expanded, $snippets->standIns(), $snippets->copyFiles()];
             }
             $losses->standIns($copies);
             $scan = $this->scan($doc, $nodes);
@@ -136,6 +143,7 @@ final class TypedTextExport
         $this->exporters = new TypedExporters($this->o, $this->target);
         $this->inline = new TypedTextInlines($this->o, $this->target, $doc, $scan->footnotes, $losses, $nodes, $this->exporters);
         $this->inline->abbreviationDefs = $scan->abbreviationDefs;
+        $this->inline->notes = $scan->includes ? new TypedNoteLabels($doc, $nodes, null, $copyFiles) : null;
         if ($uses || $scan->snippetDefinitions || $nodes->extensions) {
             $refs = new TypedMarkdownCopyRefs($doc, $this->o);
             $this->inline->targets = new TypedMarkdownTargets(new TypedMarkdownSnippets($doc, $refs), $doc);
@@ -152,7 +160,7 @@ final class TypedTextExport
         $ansi = $this->inline->ansi;
         $text = $ansi ? AnsiText::trim($body) : AnsiText::trimEnd((string)preg_replace('/^\n+/', '', $body));
 
-        return ExportText::stripBidi(str_replace(AnsiText::NBSP_HOLD, ' ', $text . "\n"));
+        return ExportText::stripBidi(str_replace([AnsiText::BLANK_HOLD, AnsiText::NBSP_HOLD], ['', ' '], $text . "\n"));
     }
 
     /**
@@ -201,8 +209,8 @@ final class TypedTextExport
     }
 
     /**
-     * Exporter::eachNode(): every node below the document, the nodes in fields included, the named slots of an
-     * extension not.
+     * Exporter::eachNode(): every node below the document, the nodes in fields included, of the named
+     * slots of an extension only the caption of a list table.
      */
     private function scanNodes(Document $doc, TypedTextScan $scan, TypedMarkdownNodes $nodes): void
     {
@@ -215,11 +223,12 @@ final class TypedTextExport
             }
             // The type, not instanceof: a test against a class not loaded yet looks it up on every node.
             match ($node->type()) {
-                NodeType::Footnote, NodeType::Link, NodeType::Image => $this->keyed($node, $scan),
+                NodeType::Footnote, NodeType::Link, NodeType::Image, NodeType::IncludeNode => $this->keyed($node, $scan),
                 NodeType::AbbreviationDef => $scan->abbreviations = true,
                 NodeType::SnippetUse => $scan->snippetUses = true,
                 NodeType::SnippetDefinition => $scan->snippetDefinitions = true,
-                NodeType::BlockExtension, NodeType::InlineExtension, NodeType::LeafExtension => $nodes->extensions = true,
+                NodeType::BlockExtension, NodeType::InlineExtension, NodeType::LeafExtension
+                    => array_push($stack, ...$this->claimed($node, $nodes)),
                 default => null,
             };
             foreach ($this->slots[$node::class] ??= $this->nodeSlots($node) as $slot) {
@@ -238,12 +247,31 @@ final class TypedTextExport
     }
 
     /**
-     * A footnote definition, or a resolved link or image reference, whose definition writes no line.
+     * The nodes of an extension that its fallback does not hold and the export writes.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function claimed(Node $node, TypedMarkdownNodes $nodes): array
+    {
+        $nodes->extensions = true;
+
+        $caption = $node instanceof BlockExtension ? (new TypedListTableTitle())->caption($node) : [];
+
+        return array_values(array_filter($caption, static fn (InlineContent $inline): bool => $inline instanceof Node));
+    }
+
+    /**
+     * An expanded include, a footnote definition, or a resolved link or image reference, whose definition writes no line.
      */
     private function keyed(Node $node, TypedTextScan $scan): void
     {
         if ($node instanceof Footnote) {
             $scan->footnotes[$node->key] = true;
+
+            return;
+        }
+        if ($node instanceof IncludeNode) {
+            $scan->includes = $scan->includes || $node->children !== null;
 
             return;
         }
@@ -342,14 +370,39 @@ final class TypedTextExport
     private function extensionBlock(BlockContent $node): string
     {
         return match (true) {
-            $node instanceof BlockExtension => $this->exporters->output(
-                $node,
-                fn (): string => $this->blocks($node->fallback !== [] ? $node->fallback : $node->children),
-            ),
+            $node instanceof BlockExtension => $this->blockExtension($node),
             $node instanceof LeafExtension => $node->children === [] ? '' : $this->inline->inlines($node->children) . "\n\n",
             $node instanceof AbbreviationDef => $this->abbreviationDefinition($node),
             default => $this->tables->block($node),
         };
+    }
+
+    /**
+     * An exporter reads its fallback with real empty code lines. Where its output holds that text, the lines are marked
+     * again, so that the join of blank lines keeps them.
+     */
+    private function blockExtension(BlockExtension $node): string
+    {
+        $title = new TypedListTableTitle();
+        $write = fn (): string => $this->titleLine($title->caption($node), $title->label($node))
+            . $this->blocks($node->fallback !== [] ? $node->fallback : $node->children);
+        if (!$this->exporters->has($node)) {
+            return $write();
+        }
+        $marked = [];
+        $output = $this->exporters->output($node, static function () use ($write, &$marked): string {
+            $held = $write();
+            if (!str_contains($held, AnsiText::BLANK_HOLD)) {
+                return $held;
+            }
+            $text = str_replace(AnsiText::BLANK_HOLD, '', $held);
+            $marked[$text] = $held;
+            $marked[AnsiText::trim($text)] = trim($held, " \t\n\r" . AnsiText::BLANK_HOLD);
+
+            return $text;
+        });
+
+        return strtr($output, $marked);
     }
 
     /**
@@ -385,7 +438,7 @@ final class TypedTextExport
 
     public function captionLine(Caption $caption): string
     {
-        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', AnsiText::trim($this->blocks($caption->children)));
+        return $this->inline->oneLine($this->blocks($caption->children));
     }
 
     public function captionBlock(Caption $caption): string
@@ -452,7 +505,10 @@ final class TypedTextExport
             $out .= $this->inline->style($this->inline->clean($node->groupLabel), AnsiText::BOLD) . "\n\n";
         }
         if (!$this->inline->ansi) {
-            return $out . $content . "\n";
+            // The first pass takes every second empty line of a run, the second pass the ones between.
+            $held = str_replace(["\n\n", "\n\n"], "\n" . AnsiText::BLANK_HOLD . "\n", $content);
+
+            return $out . (str_starts_with($held, "\n") ? AnsiText::BLANK_HOLD : '') . $held . "\n";
         }
         if ($node->syntax !== null && $node->syntax !== '') {
             $out .= $this->inline->style('┌── ' . $this->inline->clean($node->syntax) . ' ', AnsiText::DIM) . "\n";
@@ -642,7 +698,7 @@ final class TypedTextExport
     }
 
     /**
-     * The first definition of each key, among the document's blocks and those of its expanded includes.
+     * The first definition of each key in its file.
      */
     private function footnoteSection(Document $doc): string
     {
@@ -651,8 +707,9 @@ final class TypedTextExport
         }
         $out = '';
         $keys = [];
-        foreach ($this->definitions($doc->children) as $note) {
-            if (isset($keys[$note->key])) {
+        $labels = $this->inline->notes;
+        foreach ($labels === null ? $doc->children : $labels->definitions as $note) {
+            if (!$note instanceof Footnote || ($labels === null && isset($keys[$note->key]))) {
                 continue;
             }
             $keys[$note->key] = true;
@@ -660,28 +717,9 @@ final class TypedTextExport
             $this->inline->linkDepth = 0;
             $body = AnsiText::trim($this->blocks($note->children));
             $this->inline->linkDepth = $links;
-            $key = $this->inline->clean($note->key);
+            $key = $this->inline->clean($labels?->of($note) ?? $note->key);
             $label = $this->inline->ansi ? $this->inline->style('[^' . $key . ']', AnsiText::FG_CYAN . AnsiText::DIM) : '[^' . $key . ']:';
             $out .= $label . ' ' . $body . "\n";
-        }
-
-        return $out;
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $nodes
-     *
-     * @return array<\MarkupCarve\Carve\Ast\Node\Footnote>
-     */
-    private function definitions(array $nodes): array
-    {
-        $out = [];
-        foreach ($nodes as $node) {
-            if ($node instanceof IncludeNode) {
-                array_push($out, ...$this->definitions($node->children ?? []));
-            } elseif ($node instanceof Footnote) {
-                $out[] = $node;
-            }
         }
 
         return $out;

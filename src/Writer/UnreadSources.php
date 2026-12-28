@@ -207,11 +207,17 @@ final class UnreadSources
 
     /**
      * The attributes are written apart from the source, so they are no part of the content. The same content in a cell
-     * has another spelling (C2-W-098).
+     * has another spelling (C2-W-098). A name with a dot needs a fallback and a version (C2-A-122), so it gets the same ones
+     * on both sides.
      */
     private function count(InlineExtension $node, string $path, string $leaf, bool $inCell, bool $supplied): void
     {
-        $bare = $this->nodes->without($node, 'attrs', 'lang', 'dir', 'source', 'fallback', 'version');
+        $isNamespaced = str_contains($node->name, '.');
+        $bare = $this->nodes->with($node, [
+            ...array_fill_keys(['attrs', 'lang', 'dir', 'source'], null),
+            'fallback' => $isNamespaced ? [] : null,
+            'version' => $isNamespaced ? '1' : null,
+        ]);
         $content = ($inCell ? 'cell ' : '') . TreeEquality::fingerprint($this->input->subtree($bare));
         if ($supplied) {
             $this->wanted[$content] = ($this->wanted[$content] ?? 0) + 1;

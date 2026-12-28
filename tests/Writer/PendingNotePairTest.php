@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -42,7 +43,7 @@ final class PendingNotePairTest extends TestCase
     {
         $result = HtmlImporter::import('<p>' . $html . '</p>', []);
 
-        self::assertSame($expected . "\n", $result->source);
+        WrittenAs::assert($expected . "\n", $result->source);
         self::assertSame([], $result->diagnostics);
         self::assertSame($result->source, Carve::format($result->source));
         self::assertTrue(TreeEquality::equal(

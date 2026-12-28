@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Ruby;
+use MarkupCarve\Carve\Ast\Node\RubyPair;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Span;
@@ -285,6 +287,20 @@ final class CellLineBreaksTest extends TestCase
         self::assertSame(['0'], self::losses($written->diagnostics));
     }
 
+    public function testASplitReferenceWithAnEscapedPipeInItsKeyKeepsItsForm(): void
+    {
+        $document = Carve::parse("[a\\|b\\\nc][]\n\n[a|b c]: /x\n");
+        [$paragraph, $definition] = $document->children;
+        self::assertInstanceOf(Paragraph::class, $paragraph);
+        $table = self::table($paragraph->children)->children[0];
+        $source = Carve::writeWithDiagnostics($document->withChildren([$table, $definition]))->source;
+
+        self::assertStringStartsWith("| [a\\|b][]\\ |\n+ [c][] |\n", $source);
+        $read = Carve::parse($source)->children[0];
+        self::assertInstanceOf(Table::class, $read);
+        self::assertCount(1, $read->columns);
+    }
+
     public function testKeepsTheSpaceOfEachSoftBreakBehindAnEscapedBackslash(): void
     {
         $content = [new Text('a\\'), new SoftBreak(), new SoftBreak(), new Text('b')];
@@ -299,6 +315,45 @@ final class CellLineBreaksTest extends TestCase
         $edited = Opts::document(json_decode(str_replace('"value":"b"', '"value":"c"', $tree), true, 512, JSON_THROW_ON_ERROR));
 
         self::assertSame("| %% x |\n+ a\\ |\n+ c |\n", Carve::write($edited, layout: $parsed->layout));
+    }
+
+    /**
+     * carve#8759: a recorded row can start behind a break, so it adds no row of its own.
+     *
+     * @param string $source
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $added
+     * @param string $expected
+     * @param list<string> $losses The paths below the cell.
+     */
+    #[DataProvider('addedBreaks')]
+    public function testAnAddedBreakKeepsTheRecordedRowsOfALineComment(
+        string $source,
+        array $added,
+        string $expected,
+        array $losses = [],
+    ): void {
+        $parsed = Carve::parseWithLayout($source);
+        $paragraph = $parsed->tree->children[0]->children[0]->children[0]->children[0]->children[0] ?? null;
+        self::assertInstanceOf(CellParagraph::class, $paragraph);
+        $edited = self::table([...$paragraph->children, ...$added]);
+        $written = Carve::writeWithDiagnostics($edited, null, $parsed->layout);
+
+        self::assertSame([$expected, $losses], [$written->source, self::losses($written->diagnostics)]);
+    }
+
+    /**
+     * @return iterable<string, array{0: string, 1: list<\MarkupCarve\Carve\Ast\InlineContent>, 2: string, 3?: list<string>}>
+     */
+    public static function addedBreaks(): iterable
+    {
+        [$a, $b, $c, $hard] = [new Text('a'), new Text('b'), new Text('c'), new HardBreak()];
+        $rows = "| %% x |\n+ a\\ |\n+ b";
+
+        yield 'one break' => [$rows . " |\n", [$hard, $c], $rows . "\\ |\n+ c |\n"];
+        yield 'two breaks' => [$rows . " |\n", [$hard, $c, $hard, $b], $rows . "\\ |\n+ c\\ |\n+ b |\n"];
+        yield 'behind a recorded row without a break' => [$rows . " |\n+ c |\n", [$hard, $a], $rows . " |\n+ c\\ |\n+ a |\n"];
+        yield 'in small caps' => [$rows . " |\n", [new SmallCaps([$hard, $c])], $rows . "\\ |\n+ c |\n", ['4']];
+        yield 'behind a comment that ends in a backslash' => ["| %% x\\ |\n+ a |\n", [$hard, $b], "| %% x\\ |\n+ a\\ |\n+ b |\n"];
     }
 
     public function testEveryMixOfUpToThreeNodesReadsBack(): void
@@ -361,6 +416,64 @@ final class CellLineBreaksTest extends TestCase
     {
         yield 'in the cell' => [false];
         yield 'inside a strong' => [true];
+    }
+
+    /**
+     * carve#8751: a ruby base is written flat into the row, so a mark in it splits around a break (C2-W-067, C2-A-175).
+     *
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $content
+     * @param string $source
+     * @param list<string> $losses The paths below the cell.
+     */
+    #[DataProvider('rubies')]
+    public function testSplitsAMarkInARubyBase(array $content, string $source, array $losses): void
+    {
+        $document = self::table($content);
+        $before = serialize($document);
+        $written = Carve::writeWithDiagnostics($document);
+
+        self::assertSame([$source, $losses], [$written->source, self::losses($written->diagnostics)]);
+        self::assertSame($before, serialize($document));
+    }
+
+    /**
+     * @return iterable<string, array{list<\MarkupCarve\Carve\Ast\InlineContent>, string, list<string>}>
+     */
+    public static function rubies(): iterable
+    {
+        [$a, $b, $c, $hard] = [new Text('a'), new Text('b'), new Text('c'), new HardBreak()];
+        $ruby = static fn (array $base, ?array $annotation = null): Ruby => new Ruby([new RubyPair($base, $annotation ?? [$c])]);
+
+        yield 'in a ruby base' => [[$ruby([new Strong([$a, $hard, $b])])], "| *a*\\ |\n+ *b*(c) |\n", ['0', '0/pairs/0/base/0']];
+        yield 'in a ruby base behind a word' => [
+            [new Text('p'), $ruby([new Strong([$a, $hard, $b])])],
+            "| p{*a*}\\ |\n+ *b*(c) |\n",
+            ['1', '1/pairs/0/base/0'],
+        ];
+
+        yield 'between text in a ruby base' => [
+            [new Text('x '), $ruby([new Text('p'), new Strong([$a, $hard, $b]), new Text('q')]), new Text(' y')],
+            "| x p{*a*}\\ |\n+ {*b*}q(c) y |\n",
+            ['1', '1/pairs/0/base/1'],
+        ];
+
+        yield 'in a nested ruby base' => [
+            [$ruby([$ruby([new Emphasis([$a, $hard, $b])])])],
+            "| /a/\\ |\n+ /b/(c)(c) |\n",
+            ['0', '0/pairs/0/base/0', '0/pairs/0/base/0/pairs/0/base/0'],
+        ];
+
+        yield 'around a ruby, which stays whole' => [
+            [new Strong([$ruby([$a, $hard, $b])])],
+            "| *a\\ b(c)* |\n",
+            ['0/0', '0/0/pairs/0/base/1'],
+        ];
+
+        yield 'in a ruby annotation' => [
+            [$ruby([$a], [new Strong([$b, $hard, $c])])],
+            "| a(*b\\ c*) |\n",
+            ['0', '0/pairs/0/annotation/0/1'],
+        ];
     }
 
     /**

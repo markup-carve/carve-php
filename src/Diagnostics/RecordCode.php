@@ -8,6 +8,9 @@ use JsonSerializable;
 use MarkupCarve\Carve\CarveOptionError;
 use Stringable;
 
+/**
+ * The code of a diagnostic: `value` is the string, `known()` the catalog case or null for an importer's or extension's code.
+ */
 final readonly class RecordCode implements JsonSerializable, Stringable
 {
     public string $value;

@@ -6,15 +6,19 @@ namespace MarkupCarve\Carve\Html;
 
 use Generator;
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use MarkupCarve\Carve\Writer\StrayCode;
 use MarkupCarve\Carve\Writer\Writer;
+use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
  * HTML rendering methods for the mutable tree.
@@ -116,7 +120,7 @@ trait DocumentHtml
      *
      * @return \Generator<\MarkupCarve\Carve\Node>
      */
-    private function documentBlocks(array $nodes): Generator
+    public function documentBlocks(array $nodes): Generator
     {
         foreach ($nodes as $node) {
             if (
@@ -140,7 +144,7 @@ trait DocumentHtml
                     $this->log->loss(
                         'include-expanded-roundtrip',
                         'warning',
-                        ['path' => self::includePathOf($node)],
+                        ['path' => Expander::shownPath($node)],
                         $node->file,
                         node: $node,
                     );
@@ -243,7 +247,11 @@ trait DocumentHtml
         }
         $doc = new Node('document', $children);
         $doc->f['astVersion'] = AstVersion::CURRENT;
-        $written = Writer::writeWithDiagnostics(TypedTree::fromInternal($doc, null));
+        $document = TypedTree::fromInternal($doc, null);
+        $written = (new StrayCode())->without(
+            $document,
+            static fn (Document $tree): WriteResult => Writer::writeWithDiagnostics($tree),
+        );
         foreach ($written->diagnostics as $entry) {
             $this->log->loss($entry->code, 'warning', [], $run[0]->file, node: $run[0]);
             $this->log->lastMessage($entry->message);

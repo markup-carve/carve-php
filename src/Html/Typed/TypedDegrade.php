@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Admonition;
+use MarkupCarve\Carve\Ast\Node\Autolink;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
@@ -36,6 +40,7 @@ use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Strike;
 use MarkupCarve\Carve\Ast\Node\Strong;
@@ -275,15 +280,8 @@ final class TypedDegrade
         if ($this->profile->reportedSilently($node) || !$this->r->visible($node)) {
             return null;
         }
-        // The render already charged this text where it wrote it.
-        $this->inline->spans->uncharged = true;
-        try {
-            $parts = $this->lineParts($node);
-        } finally {
-            $this->inline->spans->uncharged = false;
-        }
         $out = [];
-        foreach ($parts as $lines) {
+        foreach ($this->lineParts($node) as $lines) {
             $children = [];
             foreach ($lines as $line) {
                 if ($children !== []) {
@@ -293,6 +291,91 @@ final class TypedDegrade
             }
             if ($this->escaped($lines) !== '') {
                 $out[] = new Paragraph($children);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * C2-H-201: the texts are read again in the order of the render, so each fits the budget where it did there.
+     */
+    public function readAgain(): void
+    {
+        $this->inline->spans->refill();
+    }
+
+    /**
+     * Whether the profile writes `$node`, in inline content, as itself.
+     */
+    public function admits(InlineContent $node): bool
+    {
+        return $this->profile->allowsInline($node);
+    }
+
+    /**
+     * Whether the profile writes the notes of the document.
+     */
+    public function writesNotes(): bool
+    {
+        return $this->profile->notes === true;
+    }
+
+    /**
+     * C2-H-163: whether a link outside any other writes its text because its destination is denied.
+     */
+    public function refuses(Link|Autolink $node): bool
+    {
+        $href = $node instanceof Autolink ? $node->href : $this->inline->writtenDestination($node);
+
+        return $href !== null && $this->profile->writesAsText($href, $this->r->o);
+    }
+
+    /**
+     * C2-H-085: whether a reference writes its spelling and no link.
+     */
+    public function isUnresolved(Link $node): bool
+    {
+        return $this->inline->writtenDestination($node) === null;
+    }
+
+    /**
+     * C2-H-165: the text that stands for an inline node.
+     */
+    public function textOf(InlineContent $node): string
+    {
+        return $this->profile->text($node, $this->plain, $this->inline);
+    }
+
+    /**
+     * C2-H-019, C2-H-069: the inline nodes without the comments a profile leaves out and the breaks beside them; a list
+     * of comments and breaks alone stays, as it writes nothing.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param bool $nested
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    public function withoutComments(array $nodes, bool $nested): array
+    {
+        $comment = null;
+        $written = $nested;
+        $inlines = [];
+        foreach ($nodes as $node) {
+            if (!$node instanceof InlineContent) {
+                return $nodes;
+            }
+            $comment = $node instanceof Comment ? $node : $comment;
+            $written = $written || (!$node instanceof Comment && !$node instanceof SoftBreak && !$node instanceof HardBreak);
+            $inlines[] = $node;
+        }
+        if ($comment === null || !$written || $this->profile->allowsInline($comment)) {
+            return $nodes;
+        }
+        $out = [];
+        foreach ($this->inline->dropCommentLineBreaks($inlines, $nested, $this->profile) as $node) {
+            if ($node instanceof Node && !$node instanceof Comment) {
+                $out[] = $node;
             }
         }
 

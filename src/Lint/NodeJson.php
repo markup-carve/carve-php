@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEncoder;
 
 /**
@@ -38,7 +39,7 @@ final readonly class NodeJson
             return $part === 'type' ? $value->type()->value : $this->nodeField($value, $part);
         }
         if ($value instanceof JsonValue) {
-            return $this->part(json_decode($value->json, true, 4096, JSON_THROW_ON_ERROR), $part);
+            return $this->part(DeepJson::decode($value->json, true), $part);
         }
         if ($value instanceof Attributes) {
             return $this->attributes($value)[$part] ?? null;
@@ -108,7 +109,7 @@ final readonly class NodeJson
     private function members(mixed $value): mixed
     {
         if ($value instanceof JsonValue) {
-            return json_decode($value->json, true, 4096, JSON_THROW_ON_ERROR);
+            return DeepJson::decode($value->json, true);
         }
         if (is_object($value) && !$value instanceof Node && !$value instanceof Attributes && !$value instanceof BackedEnum) {
             $fields = (array)$value;
@@ -142,7 +143,7 @@ final readonly class NodeJson
             return $this->position($value);
         }
         if ($value instanceof JsonValue) {
-            return json_decode($value->json, true, 4096, JSON_THROW_ON_ERROR);
+            return DeepJson::decode($value->json, true);
         }
         if ($value instanceof BackedEnum) {
             return $value->value;

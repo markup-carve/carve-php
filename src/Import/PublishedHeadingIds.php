@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Import;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\ImportFormat;
@@ -149,7 +150,8 @@ final class PublishedHeadingIds
      */
     private static function skipped(array $children, array $ids): array
     {
-        $json = json_encode(['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children], JSON_THROW_ON_ERROR);
+        $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children];
+        $json = json_encode($document, JSON_THROW_ON_ERROR, DeepJson::DEPTH);
         $doc = TreeReader::read($json, []);
         $copies = self::headingsOf($doc);
         /** @var \WeakMap<\MarkupCarve\Carve\Node, string> $published */

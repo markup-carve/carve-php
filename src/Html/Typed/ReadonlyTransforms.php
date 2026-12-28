@@ -16,7 +16,6 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\CarveInputError;
-use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
@@ -44,6 +43,7 @@ use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\ParseResult;
 use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Carve\RenderView;
+use MarkupCarve\Carve\StrictLosses;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use Throwable;
 use UnexpectedValueException;
@@ -107,6 +107,13 @@ final class ReadonlyTransforms
     private ?TypedCopyCarriers $carriers = null;
 
     /**
+     * @param int $leastLosses The least number of losses the record keeps, over `maxLosses`: 1 for `StrictLosses::html()`.
+     */
+    public function __construct(private readonly int $leastLosses = 0)
+    {
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
      * @param array<object> $transforms
      * @param \MarkupCarve\Carve\Options|null $options
@@ -119,6 +126,7 @@ final class ReadonlyTransforms
         $this->opts = $options === null
             ? Options::from([], ['parse', 'resolve', 'render'])
             : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render']);
+        $this->opts->maxLosses = max($this->leastLosses, $this->opts->maxLosses);
         $host?->apply($this->opts);
         // C2-X-032: an extension node a renderer claims is walked through its view, as the renderer walks it.
         $this->extensionView = $this->opts->rendered === [] ? null : new TypedExtensionView($this->opts->rendered);
@@ -197,7 +205,7 @@ final class ReadonlyTransforms
         [$final, $failures] = $run;
         // Without a transform the engine finishes the findings against the parse itself (C2-X-055).
         $entries = [...$all === [] ? $parsed->diagnostics : $this->parseEntries($parsed->diagnostics), ...$failures];
-        [$entries, $suppressed] = $this->entries($entries, $parsed->suppressedDiagnostics);
+        $suppressed = $parsed->suppressedDiagnostics;
         if ($final === null) {
             return $html->ofParsed($parsed, $source, $this->opts, $ownLines, $entries, $suppressed, true);
         }
@@ -238,10 +246,9 @@ final class ReadonlyTransforms
         if ($run === null) {
             return null;
         }
-        [$final, $failures] = $run;
-        [$entries, $suppressed] = $this->entries($failures, 0);
+        [$final, $entries] = $run;
         if ($final === null) {
-            return (new ReadonlyHtml())->transformedTree($doc, $this->opts, $entries, $suppressed);
+            return (new ReadonlyHtml())->transformedTree($doc, $this->opts, $entries, 0);
         }
 
         $origin = TypedSources::origin($doc);
@@ -252,7 +259,7 @@ final class ReadonlyTransforms
 
         $ownLines = $this->ownLinesOf($origin?->ownLines, $view, $doc);
 
-        return $this->changed($final, $view, $entries, $suppressed, $origin?->source, $ownLines, $expansion);
+        return $this->changed($final, $view, $entries, 0, $origin?->source, $ownLines, $expansion);
     }
 
     /**
@@ -313,8 +320,8 @@ final class ReadonlyTransforms
         ?OwnLines $ownLines,
         array $expansion = [],
     ): ?RenderResult {
-        // A copy of a snippet an include defines resolves in the scopes around that file, which only the engine keeps.
-        if ($this->copies !== null && $this->unexpanded?->included() === true) {
+        // C2-N-092: a copy resolves in the file of its definition, which only the engine keeps through a transform.
+        if ($this->copies !== null && ($this->unexpanded?->included() === true || $this->holdsOwnScope($view))) {
             return null;
         }
         $final = $this->snippetNodes ? $this->unexpanded?->rewrite($final) ?? $final : $final;
@@ -340,12 +347,12 @@ final class ReadonlyTransforms
         $first = [...$expansion, ...$this->unexpanded->losses ?? []];
         $out = $first === [] ? $out : new TypedRendered($out->html, array_values([...$first, ...$out->losses]), $out->authored);
 
-        return $this->result($final, $out, $entries, $suppressed, $source, $shifted);
+        return $this->result($final, $out, $entries, $suppressed, $source, $view);
     }
 
     /**
      * C2-X-055: the findings finish against the transformed view, which holds no node of the parse, so a parse entry
-     * keeps its range and loses its node path and include chain.
+     * keeps its range and loses its node path and include chain. A render loss keeps the chain (C2-T-020).
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
@@ -364,26 +371,11 @@ final class ReadonlyTransforms
             $d->range,
             $d->file,
             $d->foreignType,
-            null,
+            $d->channel === Channel::RenderLoss ? $d->includedBy : null,
             $d->sourceLine,
             $d->fidelity,
             $d->confidence,
         ), $diagnostics);
-    }
-
-    /**
-     * The parse entries and the transform failures capped as one list (C2-H-205), with the count the parse dropped.
-     *
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
-     * @param int $suppressed
-     *
-     * @return array{array<\MarkupCarve\Carve\Diagnostics\Diagnostic>, int}
-     */
-    private function entries(array $entries, int $suppressed): array
-    {
-        [$kept, $capped] = Cap::apply($entries, $this->opts, true);
-
-        return [$kept, $suppressed + $capped];
     }
 
     /**
@@ -394,8 +386,8 @@ final class ReadonlyTransforms
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param int $suppressed
      * @param string|null $source
-     * @param \MarkupCarve\Carve\Ast\Node\Document|null $shifted The view before the transforms, where the
-     *   heading shift's loss is located.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $view The view before the transforms, where the heading shift's
+     *   loss is located.
      *
      * @return \MarkupCarve\Carve\RenderResult
      */
@@ -405,23 +397,22 @@ final class ReadonlyTransforms
         array $entries,
         int $suppressed,
         ?string $source,
-        ?Document $shifted = null,
+        Document $view,
     ): RenderResult {
-        $losses = new TypedRenderLosses($this->opts);
+        $losses = new TypedRenderLosses($this->opts, $out->losses, $view);
         $counted = $losses->counted($out->losses);
         $located = $this->copies === null
             ? $losses->diagnostics($doc, $counted, $source)
             : $this->copies->located($losses, $doc, $counted, $source);
         foreach ($counted as $i => $loss) {
             // The engine names the heading the shift raised in the view before the transforms.
-            if ($shifted !== null && $loss->code === HeadingShift::CODE) {
-                $located[$i] = $losses->diagnostics($shifted, [$loss], $source)[0];
+            if ($this->opts->headingShift !== 0 && $loss->code === HeadingShift::CODE) {
+                $located[$i] = $losses->diagnostics($view, [$loss], $source)[0];
             }
         }
         array_push($entries, ...$located);
-        [$entries, $capped] = Cap::apply($entries, $this->opts, true);
 
-        return new RenderResult($this->opts->strictLosses && $counted !== [] ? '' : $out->html, $entries, $suppressed + $capped);
+        return (new StrictLosses($this->opts))->record($out->html, $entries, $suppressed);
     }
 
     /**

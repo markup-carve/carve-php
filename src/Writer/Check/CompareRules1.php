@@ -200,7 +200,8 @@ trait CompareRules1
         if ($e->kind === NodeType::Table && count($e->slot('columns') ?? []) !== count($a->slot('columns') ?? [])) {
             return 'columns';
         }
-        foreach ($e->fieldMap() as $name => $field) {
+        $expected = $e->fieldMap();
+        foreach ($expected as $name => $field) {
             $name = (string)$name;
             $value = $name === 'attrs' ? $this->writtenAttrs($e) : $field;
             if ($value !== null && $this->isCompared($e, $name) && !self::sameValue($value, $a->field($name))) {
@@ -209,7 +210,9 @@ trait CompareRules1
         }
         foreach ($a->fieldMap() as $name => $value) {
             $name = (string)$name;
-            if ($value !== null && !isset($e->fieldMap()[$name]) && $this->isCompared($a, $name)) {
+            // The content of a title that reads back empty is compared as a slot.
+            $isSlot = $name === 'title' && $e->hasSlot($name);
+            if ($value !== null && !$isSlot && !isset($expected[$name]) && $this->isCompared($a, $name)) {
                 return $name;
             }
         }
@@ -266,18 +269,13 @@ trait CompareRules1
     }
 
     /**
-     * Asks for a backslash before the last brace of the stream and records the stream for the rounds behind it.
+     * Asks for a backslash before the last brace of the stream.
      */
     public function escapeStream(BraceStream $stream): bool
     {
         $brace = $stream->last($this);
-        if ($brace === null || !$this->escapeAt($brace->node, $brace->at)) {
-            return false;
-        }
-        $stream->asked = $this->c->last();
-        $this->c->braceStreams[spl_object_id($stream->asked)] = $stream;
 
-        return true;
+        return $brace !== null && $this->escapeAt($brace->node, $brace->at);
     }
 
     public static function isAsciiPunctuation(string $char): bool
@@ -525,7 +523,8 @@ trait CompareRules1
         }
         // C2-W-069: a pair braced for its content or place has no bare form; asking for one would only restart the rounds.
         if ($node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong) {
-            return !$this->c->w->isBracedAnyway($node);
+            // Braces do not close a pair over a blank line either.
+            return !$this->c->w->isBracedAnyway($node) && !$node->holdsBlankLine();
         }
         if ($node->kind === NodeType::Comment) {
             return true;

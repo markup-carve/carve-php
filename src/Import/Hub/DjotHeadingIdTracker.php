@@ -9,6 +9,9 @@ use Djot\Node\Block\Heading;
 use Djot\Node\Inline\EscapedText;
 use Djot\Node\Node;
 use Djot\Renderer\HeadingIdTracker;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Resolve\Slug;
 
 /**
  * The library labels a heading by its rendered text, djot.js by its string content.
@@ -17,8 +20,16 @@ use Djot\Renderer\HeadingIdTracker;
  */
 final class DjotHeadingIdTracker extends HeadingIdTracker
 {
-    public function __construct(private readonly DjotInlineParser $inlineParser, ?Closure $idTransformer = null)
-    {
+    /**
+     * @param \MarkupCarve\Carve\Import\Hub\DjotInlineParser $inlineParser
+     * @param \Closure(string): string|null $idTransformer
+     * @param string|null $sentinel The character `DjotHtml` stands in for an authored U+FFFD.
+     */
+    public function __construct(
+        private readonly DjotInlineParser $inlineParser,
+        ?Closure $idTransformer = null,
+        private readonly ?string $sentinel = null,
+    ) {
         parent::__construct($idTransformer);
     }
 
@@ -71,6 +82,27 @@ final class DjotHeadingIdTracker extends HeadingIdTracker
         }
 
         return parent::generateId($node);
+    }
+
+    public function trackId(string $id): void
+    {
+        parent::trackId($this->native($id));
+    }
+
+    /**
+     * The slug Carve gives the heading.
+     */
+    public function normalizeId(string $text): string
+    {
+        $text = $this->native($text);
+        $slug = Slug::of($text, HeadingIds::KeepCase);
+
+        return $slug === 's' && preg_match('/[0-9A-Za-z\x80-\xFF]/', str_replace(Tables::SLUG_REMOVED, '', $text)) !== 1 ? '' : $slug;
+    }
+
+    private function native(string $text): string
+    {
+        return $this->sentinel === null ? $text : str_replace($this->sentinel, "\u{FFFD}", $text);
     }
 
     private function effectiveId(Node $node): ?string

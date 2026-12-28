@@ -33,6 +33,7 @@ use MarkupCarve\Carve\ProseMirror\MappingEntry;
 use MarkupCarve\Carve\ProseMirror\Placement;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -61,7 +62,7 @@ final class EditorEditsTest extends TestCase
     {
         $bridge = new ProseMirrorToCarve();
         self::assertEquals($tree, $bridge->savedTree($doc)['tree']);
-        self::assertSame($source, $bridge->convert($doc));
+        WrittenAs::assert($source, $bridge->convert($doc));
     }
 
     public function testMovedBlocksKeepTheirPointersAndLoadedOrigins(): void

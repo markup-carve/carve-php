@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Extension\Output\Fragment;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text as OutText;
 use MarkupCarve\Carve\Extension\View\CodeCalloutsTransform;
+use MarkupCarve\Carve\Json\DeepJson;
 use function array_slice;
 use function count;
 use function is_string;
@@ -133,7 +134,7 @@ final class CodeCallouts
     private static function payload(TypedNode $node): string
     {
         $item = $node instanceof BlockExtension ? $node->payload[0] ?? null : null;
-        $value = $item === null ? null : json_decode($item->value->json, true, 512, JSON_THROW_ON_ERROR);
+        $value = $item === null ? null : DeepJson::decode($item->value->json, true);
 
         return is_string($value) ? $value : '';
     }

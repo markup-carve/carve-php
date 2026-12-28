@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\Node\Block\Comment;
+use Djot\Node\Block\Footnote;
 use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\Table;
 use Djot\Node\Document;
 use Djot\Node\Node;
-use Djot\Parser\Utility\AttributeParser;
 use Djot\Parser\Utility\IndentationHelper;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Import\ImportInputError;
+use MarkupCarve\Carve\Import\ImportInputReason;
+use MarkupCarve\Carve\Option\ImportFormat;
 
 /**
  * A cohesive part of the Djot block parser.
@@ -122,6 +126,18 @@ trait DjotBlockLists
     }
 
     /**
+     * djot.js has no line blocks.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseLineBlock(Node $parent, array $lines, int $start): ?int
+    {
+        return null;
+    }
+
+    /**
      * djot.js ends a list at an unindented line that opens an attribute block left open on that line; the library
      * reads it as lazy text of the item.
      *
@@ -211,7 +227,7 @@ trait DjotBlockLists
                 continue;
             }
             if (IndentationHelper::isBlankLine($lines[$i])) {
-                $blank = true;
+                $blank = $blank || !isset($this->noteBlanks[$this->sourceIndex($i)]);
                 $paragraph = false;
 
                 continue;
@@ -381,7 +397,8 @@ trait DjotBlockLists
             return true;
         }
 
-        return parent::isBlockElementStart($line);
+        // An item that starts with an attribute group is read as blocks, which tell a refused group.
+        return str_starts_with($line, '{') || parent::isBlockElementStart($line);
     }
 
     /**
@@ -534,33 +551,6 @@ trait DjotBlockLists
     }
 
     /**
-     * The library reads a block group only when its first key starts with a letter and its ids are ASCII. Behind an
-     * empty comment it reads any key.
-     *
-     * @param array<string> $run
-     */
-    private function readOddKeys(array $run): ?int
-    {
-        $group = implode(' ', $run);
-        // djot.js consumes a class with no name; the library emits it as text.
-        if (preg_match('/^\{\.\}[ \t]*$/', $group) === 1) {
-            return count($run);
-        }
-        $spelled = DjotAttributeOpener::spellIds($group);
-        $odd = $spelled !== $group || preg_match('/^\{\s*[0-9_:-]/', implode("\n", array_slice($run, 0, 2))) === 1;
-        if (!$odd || !DjotAttributeOpener::closes($run)) {
-            return null;
-        }
-        if (parent::tryParseBlockAttributes(['{%%' . substr($spelled, 1)], 0) === null) {
-            return null;
-        }
-        array_pop($this->pendingAttributeSourceLines);
-        array_push($this->pendingAttributeSourceLines, ...$run);
-
-        return count($run);
-    }
-
-    /**
      * The list parser puts a line of its own between an item's lines and an attribute line, which djot.js reads as
      * text of a paragraph the line before opened.
      */
@@ -583,24 +573,6 @@ trait DjotBlockLists
         usort($out, static fn (array $a, array $b): int => $a <=> $b);
 
         return $out;
-    }
-
-    protected function parseAttributeString(string $attrStr): void
-    {
-        $parsed = AttributeParser::parseOrdered($attrStr);
-        $this->groupSets = $this->groupSets || $parsed !== [];
-        if (array_filter(array_keys($parsed), is_int(...)) === []) {
-            parent::parseAttributeString($attrStr);
-
-            return;
-        }
-        foreach ($parsed as $key => $value) {
-            if ($key === 'class' && isset($this->pendingAttributes['class'])) {
-                $this->pendingAttributes['class'] .= ' ' . $value;
-            } else {
-                $this->pendingAttributes[DjotInlineParser::attributeKey($key)] = $value;
-            }
-        }
     }
 
     /**
@@ -700,11 +672,24 @@ trait DjotBlockLists
      * @param array<string> $lines
      * @param int $indent
      * @param array<int>|null $lineMap
+     *
+     * @throws \MarkupCarve\Carve\Import\ImportInputError
      */
     protected function parseBlocks(Node $parent, array $lines, int $indent, ?array $lineMap = null): void
     {
         if ($parent instanceof Document) {
             $this->document = $parent;
+        }
+        // The library writes containers past its limit as text, which the tree limit (C2-A-171) would never see.
+        if (count($this->lineMaps) >= Tables::BLOCK_DEPTH && trim(implode('', $lines)) !== '') {
+            throw new ImportInputError(
+                ImportFormat::Djot,
+                ImportInputReason::TooDeep,
+                'The input exceeds the nesting limits of a tree (C2-A-171)',
+            );
+        }
+        if ($parent instanceof Footnote && str_starts_with($lines[0] ?? '', ' ')) {
+            $lines[0] = $this->noteListColumn($lines[0], $parent->getLabel());
         }
         $this->lineMaps[] = $lineMap;
         $this->groupFrames[] = [];
@@ -714,6 +699,16 @@ trait DjotBlockLists
             array_pop($this->lineMaps);
             $this->dropGroups(array_pop($this->groupFrames));
         }
+    }
+
+    /**
+     * djot.js counts the columns before a list on the marker line of a note in UTF-16 units, the library in bytes.
+     */
+    private function noteListColumn(string $line, string $label): string
+    {
+        $excess = strlen($label) - intdiv(strlen(mb_convert_encoding($label, 'UTF-16LE', 'UTF-8')), 2);
+
+        return substr($line, min($excess, strspn($line, ' ')));
     }
 
     /**

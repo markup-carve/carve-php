@@ -50,7 +50,10 @@ final class DataRuleSet
 
     private readonly bool $enabled;
 
-    private ?bool $markerOnlyWildcardInlineLookup = null;
+    /**
+     * @var array<string, true>|null
+     */
+    private ?array $wildcardInlineLookups = null;
 
     /**
      * @var array<string, bool>|null
@@ -135,19 +138,30 @@ final class DataRuleSet
      */
     public function markerOnlyWildcardInlineLookup(): bool
     {
-        if ($this->markerOnlyWildcardInlineLookup !== null) {
-            return $this->markerOnlyWildcardInlineLookup;
+        return array_diff_key($this->wildcardInlineLookups(), ['block-marker-as-text' => true]) === [];
+    }
+
+    /**
+     * The ids of the rules that look up every inline node.
+     *
+     * @return array<string, true>
+     */
+    public function wildcardInlineLookups(): array
+    {
+        if ($this->wildcardInlineLookups !== null) {
+            return $this->wildcardInlineLookups;
         }
+        $ids = [];
         foreach ($this->rules as $rule) {
             $blocks = [];
             $inline = [];
             DataRulePlan::lookupTypes($rule, $blocks, $inline);
-            if (isset($inline['*']) && $rule['id'] !== 'block-marker-as-text') {
-                return $this->markerOnlyWildcardInlineLookup = false;
+            if (isset($inline['*'])) {
+                $ids[$rule['id']] = true;
             }
         }
 
-        return $this->markerOnlyWildcardInlineLookup = true;
+        return $this->wildcardInlineLookups = $ids;
     }
 
     /**

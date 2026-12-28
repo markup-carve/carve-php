@@ -337,7 +337,8 @@ trait TypedInlineLeaves
         if ($copy !== null && $copy !== $this->linkCopy) {
             $structural[] = ['data-carve-snippet-mark', (string)$copy];
         }
-        $mark = '<a' . $this->aw->build($structural, '', $this->attrsOf($node->attrs), element: 'a') . '><sup>' . $number . '</sup></a>';
+        $attributes = $this->aw->build($structural, '', $this->attrsOf($node->attrs), $node->lang, dir: $node->dir?->value, element: 'a');
+        $mark = '<a' . $attributes . '><sup>' . $number . '</sup></a>';
         if ($this->linkDepth > 0) {
             $this->moved .= $mark;
 

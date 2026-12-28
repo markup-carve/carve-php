@@ -252,11 +252,11 @@ final class TypedSnippets
         foreach ($nodes as $node) {
             if ($node instanceof SnippetUse) {
                 $this->walkUse($node, $refused);
-            } elseif ($node instanceof IncludeNode && $this->inline->profile?->degrades($node) === true) {
+            } elseif ($node instanceof IncludeNode && $node->children !== null && $this->inline->profile?->degrades($node) === true) {
                 // The engine reports the refused uses inside an include its profile degrades only beside another
                 // report, so the render meets each refused use itself and takes the engine path there.
                 $inside = [];
-                $this->walkUses($node->children ?? [], $inside);
+                $this->walkUses($this->childrenOf($node)[1], $inside);
                 if ($inside !== []) {
                     throw new UnsupportedNode();
                 }
@@ -538,6 +538,8 @@ final class TypedSnippets
         $carriers = $this->r->o->roundtrip ? $this->carriers ?? throw new UnsupportedNode() : null;
         $n = $carriers?->enter($use);
         $this->enter($def);
+        $outer = $this->inline->log->typedUse;
+        $this->inline->log->typedUse ??= $use;
         $this->inline->copies++;
         try {
             $single = $this->single($def);
@@ -553,6 +555,7 @@ final class TypedSnippets
             return $carriers->onElement($html, $carriers->attributes($use, $n, true), $single instanceof Link);
         } finally {
             $this->inline->copies--;
+            $this->inline->log->typedUse = $outer;
             unset($this->stack[spl_object_id($def)]);
             $carriers?->leave();
         }
@@ -680,11 +683,14 @@ final class TypedSnippets
         $carriers = $this->r->o->roundtrip && $use !== null ? $this->carriers ?? throw new UnsupportedNode() : null;
         $carriers?->enter($use ?? throw new UnsupportedNode());
         $this->enter($def);
+        $outer = $this->inline->log->typedUse;
+        $this->inline->log->typedUse ??= $use;
         $this->inline->copies++;
         try {
             return $read();
         } finally {
             $this->inline->copies--;
+            $this->inline->log->typedUse = $outer;
             unset($this->stack[spl_object_id($def)]);
             $carriers?->leave();
         }

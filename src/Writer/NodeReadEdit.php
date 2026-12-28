@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text;
+use ReflectionProperty;
 
 /**
  * The writer's node edits and the nodes it makes, behind `NodeRead`: an edit is a copy of the readonly node with the
@@ -86,6 +87,29 @@ trait NodeReadEdit
     public function without(Node $node, string ...$fields): Node
     {
         return $this->with($node, array_fill_keys($fields, null));
+    }
+
+    /**
+     * `$node` with none of `$fields`, or with an empty text in one that it cannot do without.
+     *
+     * @template T of \MarkupCarve\Carve\Ast\Node
+     *
+     * @param T $node
+     * @param array<string, true> $fields
+     *
+     * @return T
+     */
+    public function emptied(Node $node, array $fields): Node
+    {
+        $changes = [];
+        foreach (array_keys($fields) as $field) {
+            if ($this->has($node, $field)) {
+                $isOptional = (new ReflectionProperty($node, $field))->getType()?->allowsNull() === true;
+                $changes[$field] = $isOptional ? null : (is_string($node->{$field}) ? '' : $node->{$field});
+            }
+        }
+
+        return $changes === [] ? $node : $this->with($node, $changes);
     }
 
     /**

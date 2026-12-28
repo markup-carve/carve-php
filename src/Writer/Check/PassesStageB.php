@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Writer\NodeRead;
 
 /**
  * C2-W-088 Stage B (carve#6579): one bare comparison, one complete candidate with the C2-W-125 table rows, one verify
@@ -83,11 +84,16 @@ trait PassesStageB
      * Writes the group again with the escapes and forms of the state and charges the written bytes (C2-W-133).
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param list<string>|null $lines The lines of the group where they are known.
      */
-    private function rewrite(array $group): void
+    private function rewrite(array $group, ?array $lines = null): void
     {
         $this->resetLines();
-        $this->w->writeGroup($group);
+        if ($lines === null) {
+            $this->w->writeGroup($group);
+        } else {
+            $this->w->lines = $lines;
+        }
         foreach ($this->w->lines as $line) {
             $this->w->shared->rewritten += strlen($line) + 1;
         }
@@ -113,12 +119,11 @@ trait PassesStageB
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      * @param \MarkupCarve\Carve\Writer\Check\Node|null $parsed
-     * @param bool $rescueRound
      */
-    private function stageBCompare(Node $document, array $group, bool $first, ?Node $parsed = null, bool $rescueRound = false): Check
+    private function stageBCompare(Node $document, array $group, bool $first, ?Node $parsed = null): Check
     {
         $source = $this->stageBSource($first);
-        $check = Compare::compareGroup($this->w, $document, $group, $source, $first, true, $parsed, $rescueRound);
+        $check = Compare::compareGroup($this->w, $document, $group, $source, $first, true, $parsed);
         if ($check->readsBack) {
             $this->w->verifiedStageBSource = $source;
         }
@@ -237,7 +242,6 @@ trait PassesStageB
             unset($bare->constructs[$id]);
         }
         $reported = array_values($bare->constructs);
-        $kinds = $bare->kinds()->constructKinds($group);
         $caseEight = Notes::earlyTextNoteClosers($this->w, $group, true);
         $rows = $bare->compare();
         $rows->repairBracketContent($group);
@@ -253,7 +257,7 @@ trait PassesStageB
         $moved = $this->movedNoteOpeners($bare, $group, $caseEight !== []);
         $this->placeBulkKinds($bare, $group, $moved, $caseEight);
 
-        return new StageBChoices($moved, $repairs, $reported, $kinds);
+        return new StageBChoices($moved, $repairs, $reported);
     }
 
     /**
@@ -412,7 +416,9 @@ trait PassesStageB
         if (!str_contains($check->source ?? '', Shape::LINE_COMMENT)) {
             return;
         }
-        foreach (self::groupNodes($group) as $node) {
+        $nodes = self::groupNodes($group);
+        $behindBlanks = (new CommentOpeners(new NodeRead()))->behindBlanks($group, $nodes);
+        foreach ($nodes as $node) {
             if ($node->kind !== NodeType::Text) {
                 continue;
             }
@@ -422,7 +428,9 @@ trait PassesStageB
                 $at !== false;
                 $at = strpos($value, Shape::LINE_COMMENT, $at + strlen(Shape::LINE_COMMENT))
             ) {
-                if ($at > 0 && ($value[$at - 1] === ' ' || $value[$at - 1] === "\t") && !$this->escapedAt($value, $at)) {
+                $blank = $at === 0 ? isset($behindBlanks[spl_object_id($node)])
+                    : ($value[$at - 1] === ' ' || $value[$at - 1] === "\t") && !$this->escapedAt($value, $at);
+                if ($blank) {
                     $check->escapes[] = new Escape($node, $at);
                 }
             }

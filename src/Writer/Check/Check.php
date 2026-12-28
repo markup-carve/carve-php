@@ -8,10 +8,13 @@ namespace MarkupCarve\Carve\Writer\Check;
  * One comparison of written blocks with their parse: what it asks the next write to change (carve-js `Check`,
  * write-check.ts). Sets of escapes are keyed by `spl_object_id` of the `Escape`, sets of nodes by that of the `Node`.
  *
+ * @phpstan-import-type MarkedWrite from \MarkupCarve\Carve\Writer\Check\MarkedTrace
  * @internal
  */
 final class Check
 {
+    private ?MarkedTrace $markedTrace = null;
+
     /**
      * Whether a nonempty set of escapes marks only backticks.
      *
@@ -32,13 +35,6 @@ final class Check
      * @var list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
     public array $escapes = [];
-
-    /**
-     * Literal hyphens between runs, for the kind rescue if the authored source cannot be reused.
-     *
-     * @var list<\MarkupCarve\Carve\Writer\Check\Escape>
-     */
-    public array $dashRepairs = [];
 
     /**
      * @var list<\MarkupCarve\Carve\Writer\Check\Escape> Escapes of an earlier round that did not help and are taken back (C2-W-088).
@@ -68,6 +64,11 @@ final class Check
     public bool $misaligned = false;
 
     /**
+     * C2-W-124: the blocks hold a lost node that other blocks are read from, so the texts alone tell what to repair.
+     */
+    public bool $settlesByText = false;
+
+    /**
      * @var list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> What no change repairs.
      */
     public array $losses = [];
@@ -81,6 +82,11 @@ final class Check
      * C2-A-093: the counts of a cell are a resolution result in a table that has span marks.
      */
     public bool $spanMarks = false;
+
+    /**
+     * Whether the blocks stand in a div with hard breaks (`BlockSources`).
+     */
+    public bool $hardDiv = false;
 
     public ?Node $owner = null;
 
@@ -277,22 +283,6 @@ final class Check
     public bool $readsBack = false;
 
     /**
-     * C2-W-088: a repeated round of the kind rescue, where rows one and five also reach placements the bare
-     * comparison does not.
-     */
-    public bool $rescueRound = false;
-
-    /**
-     * @var array<int, \MarkupCarve\Carve\Writer\Check\BraceStream> The streams of the row-one escapes, by the object id of the escape.
-     */
-    public array $braceStreams = [];
-
-    /**
-     * @var array<int, \MarkupCarve\Carve\Writer\Check\InlineList> The long lists a rescue round compared, by the id of their owner.
-     */
-    public array $longLists = [];
-
-    /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape> Escapes C2-W-125 rows one and five place in the bare
      *   round (carve#7900): a construct reported there keeps its kind.
      */
@@ -351,6 +341,35 @@ final class Check
         }
 
         return $this->placedAt[spl_object_id($node)][$at] ?? null;
+    }
+
+    /**
+     * Removes the escapes from the one at `$from` on and returns them.
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    public function takeEscapes(int $from): array
+    {
+        $this->indexed = min($this->indexed, $from);
+
+        return array_splice($this->escapes, $from);
+    }
+
+    /**
+     * The trace of `$write`, kept for the next block of the same comparison.
+     *
+     * @phpstan-param MarkedWrite $write
+     *
+     * @param array{source: string, ...} $write
+     * @param string $source
+     */
+    public function markedTrace(array $write, string $source): MarkedTrace
+    {
+        if ($this->markedTrace?->isOf($write, $source) !== true) {
+            $this->markedTrace = new MarkedTrace($write, $source);
+        }
+
+        return $this->markedTrace;
     }
 
     /**

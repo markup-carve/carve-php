@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Extension;
 use Closure;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
-use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
@@ -59,6 +58,8 @@ final class Extensions
 
     private ?ClaimReplay $replay = null;
 
+    private readonly ClaimChain $chain;
+
     /**
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
      * @param \Closure(\MarkupCarve\Carve\Node): string $body The canonical spelling of the blocks of a div (C2-X-026).
@@ -73,6 +74,7 @@ final class Extensions
         private array $texts,
         private ?array $quotes,
     ) {
+        $this->chain = new ClaimChain();
         foreach ($definitions as $definition) {
             $type = self::CLAIMED_TYPES[$definition->matcher?->form->value ?? ''] ?? null;
             if ($type !== null && $definition->transform !== null) {
@@ -366,25 +368,42 @@ final class Extensions
             if ($transform === null || $claim === null) {
                 continue;
             }
-            $typed = $this->transformed($transform, $claim, $site);
+            if ($this->chain->repeats($claim)) {
+                break;
+            }
+            if ($this->placed($definition, $parent) && $this->chain->failed($definition->name, $claim)) {
+                $this->noteFailed($node, $definition->name, EndlessClaim::FAILURE);
+
+                break;
+            }
+            $call = $this->called($transform, $claim, $site);
+            if ($call->failure !== null) {
+                $this->noteFailed($node, $definition->name, $call->failure);
+
+                break;
+            }
+            $typed = $call->result;
             if ($typed === null) {
                 continue;
             }
-            $transformed = $site->engineOf($typed);
-            self::coreFallbacks($transformed);
-            if (!$this->valid($transformed, $claim, $definition, $parent)) {
+            $nesting = $this->chain->nesting($typed, $site);
+            $transformed = $nesting === null ? null : $this->validated($site->engineOf($typed), $claim, $definition, $parent);
+            if ($nesting === null || $transformed === null) {
                 $this->findings?->add(
                     'extension-fallback-rendered',
                     $node,
-                    message: 'Invalid transform of ' . $definition->name . '; the core source node was retained',
+                    $node->file,
+                    message: RefusedClaim::message($definition->name, null),
                 );
 
                 break;
             }
             $this->attach($transformed, $claim, $node);
-            $this->replaceIn($transformed);
+            if ($this->replaceInResult($transformed, $this->chain->link($claim, $nesting), $node, $definition->name)) {
+                return $transformed;
+            }
 
-            return $transformed;
+            break;
         }
         $this->replaceIn($node);
 
@@ -392,81 +411,62 @@ final class Extensions
     }
 
     /**
-     * C2-X-022: a fallback holds no extension node, so a claimed body copied into one gives each of its unqualified
-     * inline extensions as the span the renderer writes for it (C2-A-124). The qualified nodes a transform creates in
-     * its slots, as the tabs of a group, are checked too.
+     * The transformed node with core fallbacks, or null for one that is no valid result.
      *
-     * @param \MarkupCarve\Carve\Node $node
-     *
-     * @return void
+     * @param \MarkupCarve\Carve\Node $transformed
+     * @param \MarkupCarve\Carve\Extension\Claim $claim
+     * @param \MarkupCarve\Carve\Extension\ExtensionDefinition $definition
+     * @param array{name: string, slot: string}|null $parent
      */
-    private static function coreFallbacks(Node $node): void
+    private function validated(Node $transformed, Claim $claim, ExtensionDefinition $definition, ?array $parent): ?Node
     {
-        $fallback = $node->f['fallback'] ?? null;
-        if (is_array($fallback)) {
-            $root = new Node('div', PlainText::nodes($fallback));
-            $found = false;
-            Apparatus::walk($root, static function (Node $child) use (&$found): ?bool {
-                $found = $found || self::coreExtension($child);
+        (new EngineCoreFallbacks())->lower($transformed);
 
-                return $found ? false : null;
-            });
-            if ($found) {
-                $root->children = array_map(self::copy(...), $root->children ?? []);
-                Apparatus::walk($root, self::lowered(...));
-                $node->f['fallback'] = $root->children;
-            }
-        }
-        foreach (is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [] as $list) {
-            foreach (PlainText::nodes($list) as $child) {
-                $name = PlainText::str($child->f['name'] ?? '');
-                if (in_array($child->kind, [NodeType::BlockExtension, NodeType::InlineExtension], true) && str_contains($name, '.')) {
-                    self::coreFallbacks($child);
-                }
-            }
-        }
-    }
-
-    private static function coreExtension(Node $node): bool
-    {
-        return $node->kind === NodeType::InlineExtension && !str_contains(PlainText::str($node->f['name'] ?? ''), '.');
-    }
-
-    private static function lowered(Node $node): ?Node
-    {
-        if (!self::coreExtension($node)) {
-            return null;
-        }
-        $inner = new Node('div', $node->children ?? []);
-        Apparatus::walk($inner, self::lowered(...));
-        $span = new Node('span', $inner->children);
-        $own = $node->attrs();
-        $attrs = $own instanceof Attrs ? clone $own : new Attrs();
-        $attrs->classes = ['ext-' . PlainText::str($node->f['name'] ?? ''), ...$attrs->classes];
-        $span->f['attrs'] = $attrs;
-        foreach (['lang', 'dir'] as $field) {
-            if (isset($node->f[$field])) {
-                $span->f[$field] = $node->f[$field];
-            }
-        }
-        $span->start = $node->start;
-        $span->end = $node->end;
-
-        return $span;
+        return $this->valid($transformed, $claim, $definition, $parent) ? $transformed : null;
     }
 
     /**
-     * What the transform gives for the claim, or what it gave the typed pass that fell back before this one.
+     * Claims the nodes in the result of a claim. False if they are claimed without end, which is noted at `$node`.
      */
-    private function transformed(ClaimTransform $transform, Claim $claim, EngineClaimSite $site): ?TypedNode
+    private function replaceInResult(Node $transformed, ClaimLink $link, Node $node, string $name): bool
+    {
+        if (($transformed->children ?? []) === [] && !isset($transformed->f['slots']) && !$this->chain->inside()) {
+            $this->replaceIn($transformed);
+
+            return true;
+        }
+        $noted = $this->findings?->count() ?? 0;
+        $read = $this->chain->read($link, $name, function () use ($transformed): Node {
+            $this->replaceIn($transformed);
+
+            return $transformed;
+        });
+        if ($read !== null) {
+            return true;
+        }
+        $this->findings?->rewind($noted);
+        $this->noteFailed($node, $name, EndlessClaim::FAILURE);
+
+        return false;
+    }
+
+    private function noteFailed(Node $node, string $name, string $failure): void
+    {
+        $this->findings?->add('extension-transform-failed', $node, $node->file, message: RefusedClaim::message($name, $failure));
+    }
+
+    /**
+     * The transform's call for the claim, or the one the typed pass made that fell back before this one.
+     */
+    private function called(ClaimTransform $transform, Claim $claim, EngineClaimSite $site): ClaimRecord
     {
         $record = $this->replay?->next($transform, $claim);
         if ($record === null) {
-            return $transform->transform($claim);
+            return (new ClaimRecord($transform, $claim))->called();
         }
         $site->adopt($record->claim->typedNode());
 
-        return $record->result;
+        return $record;
     }
 
     private function claim(Node $node, ExtensionDefinition $definition, EngineClaimSite $site): ?Claim
@@ -635,6 +635,19 @@ final class Extensions
     }
 
     /**
+     * C2-X-015: a definition with a parent claims only an item of that extension slot.
+     *
+     * @param \MarkupCarve\Carve\Extension\ExtensionDefinition $definition
+     * @param array{name: string, slot: string}|null $parent
+     */
+    private function placed(ExtensionDefinition $definition, ?array $parent): bool
+    {
+        $own = $definition->parent;
+
+        return $own === null || $parent !== null && $own->name === $parent['name'] && $own->slot === $parent['slot'];
+    }
+
+    /**
      * C2-X-015, C2-X-018: one extension node of the claimed role, with the declared name and version, in the slot its
      * declaration names, whose fallback holds no extension node.
      *
@@ -653,8 +666,7 @@ final class Extensions
             return false;
         }
 
-        $own = $definition->parent;
-        if ($own !== null && ($parent === null || $own->name !== $parent['name'] || $own->slot !== $parent['slot'])) {
+        if (!$this->placed($definition, $parent)) {
             return false;
         }
         $fallback = $node->f['fallback'] ?? [];
@@ -708,6 +720,7 @@ final class Extensions
         }
         $node->start = $claimed->start;
         $node->end = $claimed->end;
+        $node->file = $claimed->file;
     }
 
     /**

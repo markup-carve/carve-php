@@ -40,6 +40,11 @@ final class TypedCopyView
     public ?TypedCopyCarriers $carriers = null;
 
     /**
+     * The file of each reference in the copies of the last view (C2-N-092).
+     */
+    public ?TypedCopyFiles $files = null;
+
+    /**
      * The expanded view of `$doc` when a definition holds a note mark, or null for any other document or a view the
      * readonly expansion does not give as the engine does. `$reportsLosses` refuses a view where a use was refused.
      */
@@ -74,6 +79,7 @@ final class TypedCopyView
 
         $this->standIns = $expander->standIns();
         $this->carriers = $expander->carriers;
+        $this->files = $expander->copyFiles();
 
         return $view;
     }

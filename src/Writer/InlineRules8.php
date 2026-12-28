@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Generated\Tables;
@@ -363,7 +365,8 @@ trait InlineRules8
     private function spanValue(Node $node, string $path, Context $c, string $prefix): string
     {
         $kind = Kinds::name($node);
-        $value = $this->cellValue($node, $path, $c, $this->read->value($node), true);
+        $value = $node instanceof Code ? $this->codeValue($node, $path, $c) : $this->read->value($node);
+        $value = $this->cellValue($node, $path, $c, $value, true);
         $spelling = $prefix . $this->w->text->codeSpan($value);
         if ($c->inLineBlock && !$c->inCell && str_contains($value, "\n")) {
             return $spelling;
@@ -384,6 +387,24 @@ trait InlineRules8
         }
 
         return $spelling;
+    }
+
+    /**
+     * The value of `$node` as it is written, which is reported where a blank line is joined. `$run` is the value of the
+     * run of code spans that starts with it.
+     */
+    private function codeValue(Code $node, string $path, Context $c, ?string $run = null): string
+    {
+        $value = (new CodeValue($node->value))->joined();
+        // C2-W-124: in a line block a line feed that stays loses the whole span.
+        $isLost = $c->inLineBlock && !$c->inCell && str_contains($run ?? $value, "\n");
+        if ($isLost && $node->value !== ($run ?? $value)) {
+            $this->w->lose($path, NodeType::Code->value, null);
+        } elseif ($value !== $node->value && !$this->w->lostAt($path)) {
+            $this->w->lose($path, NodeType::Code->value, 'value');
+        }
+
+        return $value;
     }
 
     /**
@@ -435,13 +456,9 @@ trait InlineRules8
 
     /**
      * C2-I-002, C2-W-117: keep the code node and replace unreadable breaks.
-     * Blank lines lose the span itself (C2-W-124), so leave that loss to the structural check.
      */
     private function repairImportedCodeEdges(string $value, Context $c): string
     {
-        if (preg_match('/\n[ \t]*\n/', $value) === 1) {
-            return $value;
-        }
         $parts = explode("\n", $value);
         $joined = $parts[0];
         $last = count($parts) - 1;
@@ -517,6 +534,7 @@ trait InlineRules8
             } elseif ($at === $last) {
                 if (!$this->spellableFinalSpanLine($line, $c)) {
                     $this->w->lose($path, $kind, 'value');
+                    $unsafe = $kind === NodeType::Code->value && $this->w->text->opensBlock($line, $c);
                 }
             } elseif (trim($line, " \t") === '') {
                 // C2-W-124: a blank line ends the paragraph, so the span itself does not read back.
@@ -531,17 +549,40 @@ trait InlineRules8
                 $separators[$at] = ' ';
             }
         }
+
+        return in_array(' ', $separators, true) ? $this->joinedLines($parts, $separators, $kind === NodeType::Code->value, $c) : $value;
+    }
+
+    /**
+     * `$parts` with `$separators`, where a space gives way to its line feed again if the joined line opens no block. A math,
+     * literal or raw span is tested with its closing run on each line, so it keeps the line feed before a table row.
+     *
+     * @param array<int, string> $parts
+     * @param array<int, string> $separators
+     * @param bool $isCode
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     */
+    private function joinedLines(array $parts, array $separators, bool $isCode, Context $c): string
+    {
+        $value = implode("\n", $parts);
         $run = str_repeat(Atom::TICK, strspn($this->w->text->codeSpan($value), Atom::TICK));
-        $separatorCount = count($separators);
-        for ($at = $separatorCount - 1; $at >= 0; $at--) {
-            if (!$this->mayRecheckSpanBreak($separators[$at], $parts[$at], $parts[$at + 1], $run)) {
-                continue;
-            }
-            $nextLine = $parts[$at + 1];
-            for ($following = $at + 1; $following < $separatorCount && $separators[$following] === ' '; $following++) {
-                $nextLine .= ' ' . $parts[$following + 1];
-            }
-            if (!$this->w->text->opensBlock($nextLine . $run, $c)) {
+        $closing = (str_ends_with($value, Atom::TICK) ? ' ' : '') . $run;
+        $last = count($separators) - 1;
+        $line = '';
+        $isLastLine = true;
+        // A line that grows with every join is read again each time, so the bytes read are bounded by the value.
+        $budget = 16 * strlen($value) + 4096;
+        for ($at = $last; $at >= 0 && $budget > 0; $at--) {
+            $isJoined = $at < $last && $separators[$at + 1] === ' ';
+            $isLastLine = $at === $last || ($isJoined && $isLastLine);
+            $line = $parts[$at + 1] . ($isJoined ? ' ' . $line : '');
+            $budget -= strlen($line);
+            // Only the last line holds the closing run, and a row that ends in it is no row.
+            $behind = $isCode ? ($isLastLine ? $closing : '') : $run;
+            if (
+                $this->mayRecheckSpanBreak($separators[$at], $parts[$at], $parts[$at + 1], $run)
+                && !$this->opensInSpan($line . $behind, $c)
+            ) {
                 $separators[$at] = "\n";
             }
         }
@@ -551,7 +592,52 @@ trait InlineRules8
             $spelling .= $separator . $parts[$at + 1];
         }
 
-        return $spelling;
+        return $isCode ? $this->withoutOpeners($spelling, $value, $closing, $c) : $spelling;
+    }
+
+    /**
+     * `$joined`, or `$value` with fewer line feeds where a joined line opens a block.
+     */
+    private function withoutOpeners(string $joined, string $value, string $closing, Context $c): string
+    {
+        $first = (int)strpos($value, "\n") + 1;
+        $last = (int)strrpos($value, "\n");
+        $candidates = [
+            $joined,
+            substr($value, 0, $first) . str_replace("\n", ' ', substr($value, $first)),
+            str_replace("\n", ' ', substr($value, 0, $last)) . substr($value, $last),
+        ];
+        foreach ($candidates as $candidate) {
+            if (!$this->holdsOpener($candidate . $closing, $c)) {
+                return $candidate;
+            }
+        }
+
+        return str_replace("\n", ' ', $value);
+    }
+
+    private function holdsOpener(string $spelling, Context $c): bool
+    {
+        foreach (array_slice(explode("\n", $spelling), 1) as $line) {
+            if ($this->mayInterruptOrdered($line, $c) || $this->opensInSpan($line, $c)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * `opensBlock()` also takes star runs with a gap, which are no thematic break.
+     */
+    private function opensInSpan(string $line, Context $c): bool
+    {
+        $shape = trim($line, " \t");
+        if (preg_match('/^\*\*[* \t]*$/D', $shape) === 1) {
+            return LineShapes::isThematic($shape, 0, strlen($shape));
+        }
+
+        return $this->w->text->opensBlock($line, $c);
     }
 
     private function isInterruptingOrderedMarkerLine(string $line): bool

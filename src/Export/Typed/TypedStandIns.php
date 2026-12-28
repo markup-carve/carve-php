@@ -22,6 +22,13 @@ final class TypedStandIns
      */
     private SplObjectStorage $authored;
 
+    /**
+     * Each use the expansion wrote as its spelling, in the order the engine's expansion meets it.
+     *
+     * @var array<\MarkupCarve\Carve\Export\Typed\TypedSnippetRefusal>
+     */
+    public array $refusals = [];
+
     public function __construct()
     {
         $this->authored = new SplObjectStorage();

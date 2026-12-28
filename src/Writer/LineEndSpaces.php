@@ -46,6 +46,11 @@ final class LineEndSpaces
     private array $lost = [];
 
     /**
+     * @var array<string, true> The values of the texts that stand for a space alone, whose loss that of the space covers.
+     */
+    private array $replaced = [];
+
+    /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $losses The losses of the tree as supplied.
      */
@@ -88,6 +93,9 @@ final class LineEndSpaces
         $losses = $this->kept;
         foreach ($entries as $entry) {
             $path = $entry->path === null ? null : LineEndBlanks::suppliedPath($entry->path, $this->removed);
+            if (isset($this->replaced[(string)$path])) {
+                continue;
+            }
             $losses[] = $path === $entry->path ? $entry
                 : new Diagnostic(new RecordCode($entry->code->value), $entry->severity, $entry->channel, $entry->message, $path);
         }
@@ -159,6 +167,7 @@ final class LineEndSpaces
                 $this->removed[$slot][] = (int)$at;
             } else {
                 $out[] = new Text("\u{A0}");
+                $this->replaced[$path . '/value'] = true;
             }
         }
 

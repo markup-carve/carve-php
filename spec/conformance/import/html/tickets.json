@@ -1220,14 +1220,14 @@
         },
         "losses": [
           {
-            "code": "structure-unspellable",
-            "path": "/children/0/children/0/children/0"
+            "code": "field-unspellable",
+            "path": "/children/0/children/0/children/0/value"
           }
         ],
         "lossesComplete": true
       },
       "clauses": [
-        "C2-W-124"
+        "C2-W-016"
       ],
       "origin": {
         "ticket": "markup-carve/carve-rs#5354"
@@ -1460,7 +1460,7 @@
           ]
         },
         "losses": [],
-        "carve": "\\<\\/\\#a> \\<\\/\\#b> \\<\\/\\#c>\n",
+        "carve": "\\<\\/\\#a\\> \\<\\/\\#b\\> \\<\\/\\#c\\>\n",
         "lossesComplete": true
       },
       "clauses": [
@@ -1492,7 +1492,7 @@
           ]
         },
         "losses": [],
-        "carve": "x \\<\\/\\#a> y \\<\\/\\#b> z \\<\\/\\#c>\n",
+        "carve": "x \\<\\/\\#a\\> y \\<\\/\\#b\\> z \\<\\/\\#c\\>\n",
         "lossesComplete": true
       },
       "clauses": [
@@ -1541,7 +1541,7 @@
           ]
         },
         "losses": [],
-        "carve": "{*a \\</\\#x\\*}> b*}\n{*a \\</\\#x\\*}> b*}\n",
+        "carve": "{*a \\<\\/\\#x\\*\\}\\> b*}\n{*a \\<\\/\\#x\\*\\}\\> b*}\n",
         "lossesComplete": true
       },
       "clauses": [
@@ -1858,7 +1858,7 @@
           ]
         },
         "losses": [],
-        "carve": "/\\_a_\\{t=“/”{.c} b*{t=c/}\n/\\_a_\\{t=“/”{.c} b*{t=c/}\n",
+        "carve": "/\\_a_\\{t=“/”{.c} b\\*{t=c/}\n/\\_a_\\{t=“/”{.c} b\\*{t=c/}\n",
         "lossesComplete": true
       },
       "clauses": [

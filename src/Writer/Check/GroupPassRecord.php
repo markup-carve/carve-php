@@ -18,6 +18,7 @@ final class GroupPassRecord
      * @param int $chars The parse work the pass charged.
      * @param int $rewritten The rewritten bytes the pass charged.
      * @param bool $lintChecked Whether the pass checked its lines for the lint escapes.
+     * @param bool $plainKept Whether the lines are those of the plain fallback.
      * @param list<string>|null $authored The lines of the group in its authored source, where the pass gave them.
      */
     public function __construct(
@@ -27,6 +28,7 @@ final class GroupPassRecord
         public readonly int $chars,
         public readonly int $rewritten,
         public readonly bool $lintChecked,
+        public readonly bool $plainKept,
         public readonly ?array $authored,
     ) {
     }

@@ -7,10 +7,12 @@ namespace MarkupCarve\Carve\Html;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Snippet\Placement;
 
 /**
  * HTML rendering methods for the mutable tree.
@@ -324,7 +326,7 @@ trait BlockHtml
      */
     private function unexpandedInclude(Node $node, int $depth, bool $bare): string
     {
-        $this->log->loss('include-unresolved', 'warning', ['path' => self::includePathOf($node)], $node->file, node: $node);
+        $this->log->loss('include-unresolved', 'warning', ['path' => Expander::shownPath($node)], $node->file, node: $node);
         $text = Escape::text(self::includeText($node));
         if ($bare) {
             return $this->state->pad($depth) . $text;
@@ -370,6 +372,7 @@ trait BlockHtml
                 $inner->f['attrs'] = $line;
                 $figure = clone $node;
                 $figure->f['attrs'] = $outer;
+                $figure->layout[Placement::STANDS_FOR] ??= $node;
             }
         }
         $children = $this->blocks([$inner], $depth + 1);
@@ -492,7 +495,10 @@ trait BlockHtml
             return '';
         }
 
-        return $this->aw->build(
+        // A loss names the item, row or paragraph that holds the attribute, not the block being written.
+        $previous = $this->log->currentNode;
+        $this->log->currentNode = $node;
+        $html = $this->aw->build(
             $structural,
             null,
             $attrs instanceof Attrs ? $attrs : null,
@@ -505,6 +511,9 @@ trait BlockHtml
             AttrWriter::dirOf($node),
             $element,
         );
+        $this->log->currentNode = $previous;
+
+        return $html;
     }
 
     /**

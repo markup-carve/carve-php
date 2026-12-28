@@ -13,6 +13,7 @@ use Exception;
  * a hit restores the state the write left.
  *
  * @phpstan-import-type WriteState from \MarkupCarve\Carve\Writer\Text
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -225,29 +226,37 @@ final class PlanSession
     }
 
     /**
-     * An extension registered with closures is keyed by the identity of its objects, which live as long as the write.
+     * The content of the inputs. An object that cannot be serialized, as an extension with a closure, is keyed by its
+     * identity; everything beside it keeps its content, since a write frees the trees, layouts and states it probes.
      *
      * @param array<mixed> $inputs
      * @param \MarkupCarve\Carve\Writer\NodeKeys $keys
      */
     public static function key(array $inputs, NodeKeys $keys): string
     {
+        $content = $keys->inputs($inputs);
         try {
-            return hash('xxh128', serialize($keys->inputs($inputs)));
+            return hash('xxh128', serialize($content));
         } catch (Exception) {
-            return hash('xxh128', serialize(self::objectIds($inputs)));
+            return hash('xxh128', self::parts($content, $keys));
         }
     }
 
-    private static function objectIds(mixed $value): mixed
+    /**
+     * @param array<array-key, DecodedValue> $inputs
+     * @param \MarkupCarve\Carve\Writer\NodeKeys $keys
+     */
+    private static function parts(array $inputs, NodeKeys $keys): string
     {
-        if (is_object($value)) {
-            return [$value::class, spl_object_id($value)];
-        }
-        if (!is_array($value)) {
-            return $value;
+        $parts = [];
+        foreach ($inputs as $at => $input) {
+            try {
+                $parts[$at] = serialize($input);
+            } catch (Exception) {
+                $parts[$at] = is_object($input) ? $input::class . '#' . $keys->identity($input) : '[' . self::parts((array)$input, $keys);
+            }
         }
 
-        return array_map(self::objectIds(...), $value);
+        return serialize($parts);
     }
 }

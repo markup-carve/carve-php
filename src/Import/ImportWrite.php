@@ -7,8 +7,10 @@ namespace MarkupCarve\Carve\Import;
 use JsonException;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\DecodedExpansions;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
@@ -16,7 +18,9 @@ use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Writer\HeapPages;
 use MarkupCarve\Carve\Writer\Kinds;
+use MarkupCarve\Carve\Writer\StrayCode;
 use MarkupCarve\Carve\Writer\TextWriteContext;
+use MarkupCarve\Carve\Writer\WriteResult;
 use MarkupCarve\Carve\Writer\WriteSession;
 
 /**
@@ -104,7 +108,10 @@ final class ImportWrite
         }
         $parked = new JsonPark($json);
         $session = new WriteSession(new TextWriteContext(importing: true));
-        $written = $session->writeWithDiagnostics($writerTree, readsSupplied: $this->readsSupplied);
+        $written = (new StrayCode())->without(
+            $writerTree,
+            fn (Document $tree): WriteResult => $session->writeWithDiagnostics($tree, readsSupplied: $this->readsSupplied),
+        );
         unset($writerTree);
         $this->json = $parked->take();
         $this->tree = $tree;
@@ -117,13 +124,23 @@ final class ImportWrite
     }
 
     /**
+     * C2-M-112: the losses of a format that reads `listTable` name the option while it is off.
+     */
+    public function nameListTableOption(EngineOptions $options, bool $readsListTable): void
+    {
+        if ($readsListTable && !$options->listTable) {
+            $this->losses = (new ListTableHint($this->tree))->apply($this->losses);
+        }
+    }
+
+    /**
      * @param array<DecodedValue> $document
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError
      */
     public function encode(array $document): string
     {
-        $json = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE, 100000);
+        $json = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE, DeepJson::DEPTH);
         if ($json === false) {
             throw new ImportInputError(ImportFormat::Html, ImportInputReason::TooDeep, self::TOO_DEEP);
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -15,14 +16,14 @@ final class CloserChain8031Test extends TestCase
 {
     public function testWritesTheIssueReproduction(): void
     {
-        $this->assertSame("{^{^\\^}^}\\^}{^x^}\\^}{^x^}\\^}^}\n", $this->written(2)['source']);
+        WrittenAs::assert("{^{^\\^}^}\\^}{^x^}\\^}{^x^}\\^}^}\n", $this->written(2)['source']);
     }
 
     public function testEscapesTheClosersOfEveryLaterTextChild(): void
     {
         $written = $this->written(256);
 
-        $this->assertSame('{^{^\\^}^}\\^}' . str_repeat('{^x^}\\^}', 256) . "^}\n", $written['source']);
+        WrittenAs::assert('{^{^\\^}^}\\^}' . str_repeat('{^x^}\\^}', 256) . "^}\n", $written['source']);
         $this->assertSame(0, $written['losses']);
     }
 

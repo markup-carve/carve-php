@@ -147,7 +147,7 @@ final class DirectoryLinks
         if ($newPath === null) {
             return $this->unresolved($href, 'invalid URL', $reported);
         }
-        if ($mapped !== $normalized && $newPath === $rawPath) {
+        if ($rawPath !== '' && $mapped !== $normalized && $newPath === $rawPath) {
             return $this->unresolved($href, 'encoded extension needs manual rewrite', $reported);
         }
         $newHref = self::rewrittenHref($newPath, $parts, $fragment, $resolved);

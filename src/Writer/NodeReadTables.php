@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 
 /**
@@ -18,6 +21,13 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 trait NodeReadTables
 {
     /**
+     * C2-W-145: `written_colspan` of `data/limits.json`.
+     *
+     * @var int
+     */
+    public const WRITTEN_COLSPAN = 1000;
+
+    /**
      * Whether a table cell is a header cell.
      */
     public function header(?Node $cell): bool
@@ -28,11 +38,43 @@ trait NodeReadTables
     }
 
     /**
+     * C2-W-145: the columns the cell at `$at` is written with. A count that no mark cell gives has a limit; the mark
+     * cells are nodes of the tree, which the writer keeps.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $cells The cells of the row.
+     * @param int $at
+     */
+    public function writtenColspan(array $cells, int $at): int
+    {
+        $colspan = $this->colspan($cells[$at]) ?? 1;
+        // A mark cell adds no marks for a count of its own.
+        if ($colspan <= self::WRITTEN_COLSPAN || $this->span($cells[$at]) !== null) {
+            return $colspan;
+        }
+        $marked = 1;
+        while ($marked < $colspan && $this->span($cells[$at + $marked] ?? null) === 'colspan') {
+            $marked++;
+        }
+
+        return max(self::WRITTEN_COLSPAN, $marked);
+    }
+
+    /**
      * The `span` of a mark cell (`colspan` or `rowspan`), null on a cell with content.
      */
     public function span(?Node $cell): ?string
     {
         return $this->stringOf($cell->span ?? null);
+    }
+
+    /**
+     * Whether a cell holds one text and nothing else.
+     */
+    public function isTextCell(Node $cell): bool
+    {
+        $block = $cell instanceof TableCell && count($cell->children) === 1 ? $cell->children[0] : null;
+
+        return $block instanceof CellParagraph && count($block->children) === 1 && $block->children[0] instanceof Text;
     }
 
     public function colspan(?Node $cell): ?int

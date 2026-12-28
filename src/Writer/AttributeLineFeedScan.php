@@ -4,17 +4,23 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
- * C2-W-050, C2-W-011: one walk of a tree for attribute values with a line feed, nodes with a `fallback` and decorative
+ * C2-W-050, C2-W-011: one walk of a tree for attributes that no attribute block holds, nodes with a `fallback` and decorative
  * images. Paths are kept as a step stack and spelled only for a finding.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
@@ -41,13 +47,23 @@ final class AttributeLineFeedScan
     private array $losses = [];
 
     /**
+     * @var array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private array $classLosses = [];
+
+    /**
      * @var array<string, true>
      */
     private array $fallbackNodes = [];
 
+    /**
+     * @var array<string, bool>
+     */
+    private array $sourceNodes = [];
+
     private bool $decorative = false;
 
-    public function __construct(private NodeRead $read)
+    public function __construct(private readonly NodeRead $read, private readonly AttributeSpelling $spelling)
     {
     }
 
@@ -58,7 +74,7 @@ final class AttributeLineFeedScan
             $this->node($child);
         }
 
-        return new AttributeValueFindings($this->losses, $this->fallbackNodes, $this->decorative);
+        return new AttributeValueFindings($this->losses, $this->classLosses, $this->fallbackNodes, $this->sourceNodes, $this->decorative);
     }
 
     private function node(Node $node): void
@@ -71,11 +87,17 @@ final class AttributeLineFeedScan
         if (is_array($fallback) && ($fallback === [] || array_is_list($fallback))) {
             $this->fallbackNodes[$this->path()] = true;
         }
+        if ($this->isSourceOnly($node)) {
+            $this->sourceNodes[$this->path()] = $node instanceof BlockExtension && $this->isCaptioned($node);
+        }
         if (($node->decorative ?? null) === true) {
             $this->decorative = true;
         }
         $attrs = $node->attrs ?? null;
-        if ($attrs instanceof Attributes) {
+        if ($attrs !== null || isset($node->lang)) {
+            $this->fields($node);
+        }
+        if ($attrs instanceof Attributes || $attrs instanceof SnippetDefinitionAttrs) {
             $this->keyValues($attrs);
         }
         $include = $node instanceof IncludeNode;
@@ -115,7 +137,48 @@ final class AttributeLineFeedScan
         unset($this->steps[$depth]);
     }
 
-    private function keyValues(Attributes $attrs): void
+    /**
+     * C2-X-023: whether `$node` may be written as its source alone. The children of an unqualified extension are its content.
+     */
+    private function isSourceOnly(Node $node): bool
+    {
+        return ($node instanceof BlockExtension
+            || ($node instanceof InlineExtension && str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR)))
+            && $node->source !== null;
+    }
+
+    /**
+     * C2-X-026: whether the caption of the code block that a fence falls back to is written below the source.
+     */
+    private function isCaptioned(BlockExtension $node): bool
+    {
+        return $node->source?->form === BlockExtensionForm::Fence && count($node->fallback) === 1
+            && $node->fallback[0] instanceof CodeBlock;
+    }
+
+    private function fields(Node $node): void
+    {
+        $changed = $this->spelling->changedFields($node);
+        foreach ($changed as $field) {
+            $this->losses[] = $this->loss($node, $field);
+        }
+        if (($changed[0] ?? '') !== 'attrs' && $this->spelling->splitsClass($node)) {
+            $this->classLosses[] = $this->loss($node, 'attrs');
+        }
+    }
+
+    private function loss(Node $node, string $field): Diagnostic
+    {
+        return new Diagnostic(
+            new RecordCode('field-unspellable'),
+            Severity::Warning,
+            Channel::RenderLoss,
+            "Carve source cannot spell the $field field of a {$node->type()->value} node here",
+            $this->path() . '/' . $field,
+        );
+    }
+
+    private function keyValues(Attributes|SnippetDefinitionAttrs $attrs): void
     {
         foreach ($attrs->keyValues ?? [] as $at => [$key, $value]) {
             if (BraceBlock::isKey($key) && str_contains($value, "\n")) {

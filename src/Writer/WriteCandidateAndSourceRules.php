@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use LogicException;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Delete;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Emphasis;
@@ -377,6 +378,9 @@ trait WriteCandidateAndSourceRules
      */
     private function readonlyRoundRisk(Node $node, bool $pairedBefore, bool $bracketedBefore): bool
     {
+        if ($node instanceof ReadonlyText) {
+            return $pairedBefore && !$bracketedBefore && strpbrk($node->value, Position::CROSSING_OPENERS) !== false;
+        }
         /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
         $children = $node->children ?? [];
         $paired = 0;
@@ -395,15 +399,17 @@ trait WriteCandidateAndSourceRules
                     break;
                 }
             }
+            // An import keeps the space after a comment in the source as an empty text, which reads back as none.
+            if ($previous instanceof Comment && $child instanceof ReadonlyText && $child->value === '') {
+                return true;
+            }
             $previous = $child;
         }
         $pairedHere = $pairedBefore || $paired >= 2;
         $bracketed = $bracketedBefore || in_array($node->type(), Position::BRACKETED_KINDS, true);
-        if ($pairedHere && !$bracketed && $node instanceof ReadonlyText && strpbrk($node->value, Position::CROSSING_OPENERS) !== false) {
-            return true;
-        }
+        $textsAtRisk = $pairedHere && !$bracketed;
         foreach ($children as $child) {
-            if ($this->readonlyRoundRisk($child, $pairedHere, $bracketed)) {
+            if (($textsAtRisk || !$child instanceof ReadonlyText) && $this->readonlyRoundRisk($child, $pairedHere, $bracketed)) {
                 return true;
             }
         }

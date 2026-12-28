@@ -32,14 +32,14 @@ final class WriterClauseCasesTest extends TestCase
      * @var array<string, string>
      */
     private const KNOWN_FAIL = [
-        'CC-3569' => 'carve#8413: the pin glues the language of a text behind it',
+        'CC-8692' => 'carve-php#7806: the key of a collapsed image behind an open note is lost before a lost CR',
     ];
 
     /**
      * @var array<string>
      */
     private const DIAGNOSTIC_FIELDS = [
-        'code', 'severity', 'channel', 'path', 'file', 'line', 'column', 'endLine', 'endColumn',
+        'code', 'severity', 'channel', 'path', 'file', 'line', 'column', 'endLine', 'endColumn', 'range',
     ];
 
     /**
@@ -99,9 +99,6 @@ final class WriterClauseCasesTest extends TestCase
     public static function mismatches(array $case): array
     {
         $expected = $case['expected'];
-        if (isset($expected['carve'])) {
-            $expected['carve'] = (new WriterLintSpellings())->corrected($case['id'], $expected['carve']);
-        }
         $options = $case['options'] ?? [];
         try {
             $result = $case['kind'] === 'format'
@@ -259,6 +256,7 @@ final class WriterClauseCasesTest extends TestCase
             $range = $diagnostic->range;
             $actual = match ($field) {
                 'line', 'column' => $range === null ? null : Carve::positionOf($source, $range->startOffset)->{$field},
+                'range' => $range === null ? null : ['startOffset' => $range->startOffset, 'endOffset' => $range->endOffset],
                 'endLine' => $range === null ? null : Carve::positionOf($source, $range->endOffset)->line,
                 'endColumn' => $range === null ? null : Carve::positionOf($source, $range->endOffset)->column,
                 default => $diagnostic->{$field},

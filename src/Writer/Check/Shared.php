@@ -44,6 +44,16 @@ final class Shared
     public array $lostContent = [];
 
     /**
+     * @var \WeakMap<\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\ReadForm> By definition list.
+     */
+    public WeakMap $readForms;
+
+    /**
+     * @var array<int, true> The nodes that stand in for a lost list, by id. `$readForms` keeps them alive.
+     */
+    public array $readStandIns = [];
+
+    /**
      * @var array<int, int> The id of each node in the keys of the probes.
      */
     public array $nodeIds = [];
@@ -128,6 +138,7 @@ final class Shared
     {
         $this->parseCache = new ParseCache();
         $this->inlineMembers = new WeakMap();
+        $this->readForms = new WeakMap();
         $this->pathNodeTokens = new WeakMap();
         $this->codeSpells = new WeakMap();
         $this->plainTexts = new WeakMap();

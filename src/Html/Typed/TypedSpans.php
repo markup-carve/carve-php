@@ -39,12 +39,6 @@ final class TypedSpans
     private bool $budgetReported = false;
 
     /**
-     * Set while text is built that the render does not write (the degraded blocks a diff compares), which draws
-     * nothing on the budget.
-     */
-    public bool $uncharged = false;
-
-    /**
      * Every loss sends the render to the engine path (TypedHtmlRenderer::strict()).
      */
     public bool $strict = false;
@@ -197,6 +191,11 @@ final class TypedSpans
         $this->budgetReported = false;
     }
 
+    public function refill(): void
+    {
+        $this->derivedRemaining = $this->derivedBudget;
+    }
+
     /**
      * C2-H-201: whether derived text fits the budget, which it then draws on; the first overrun is reported, and the
      * caller writes the text the derived text stands for. The engine charges every snippet copy before the render, so
@@ -207,9 +206,6 @@ final class TypedSpans
      */
     public function fits(int $cost, ?Node $at = null): bool
     {
-        if ($this->uncharged) {
-            return true;
-        }
         if ($cost <= $this->derivedRemaining) {
             $this->derivedRemaining -= $cost;
 

@@ -85,13 +85,13 @@ final class TreeMigration
         // The envelope's extension declarations admit the document's `data` (C2-A-013); a vocabulary the migration
         // kept with a loss is no part of the tree.
         unset($read['vocabulary']);
-        $tree = TreeReader::document(json_encode($read, $flags));
+        $tree = TreeReader::document(json_encode($read, $flags, DeepJson::DEPTH));
 
         return new MigrationResult(
             $tree,
             (new SidecarReader(new TreeSlots($tree)))->json(json_encode($result['layout'], $flags)),
             $result['diagnostics'],
-            $envelope === null ? null : json_encode($envelope, $flags),
+            $envelope === null ? null : json_encode($envelope, $flags, DeepJson::DEPTH),
         );
     }
 
@@ -117,7 +117,7 @@ final class TreeMigration
         $layout = $this->layout($old, $document);
         if (is_string($options['source'] ?? null)) {
             $parsed = Carve::parseWithLayout($source);
-            $parsedDocument = json_decode(Carve::encodeTree($parsed->tree), true, 4096, JSON_THROW_ON_ERROR);
+            $parsedDocument = DeepJson::decode(Carve::encodeTree($parsed->tree), true);
             if (TreeEquality::equal($document, $parsedDocument)) {
                 $layout = $parsed->layout->jsonSerialize();
             }
@@ -243,7 +243,7 @@ final class TreeMigration
      */
     private function check(array $tree): void
     {
-        $json = json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        $json = json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE, DeepJson::DEPTH);
         TreeReader::check($json === false ? '' : $json);
     }
 
@@ -349,7 +349,7 @@ final class TreeMigration
     private function encoded(array $document): string
     {
         return json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
-            | JSON_UNESCAPED_LINE_TERMINATORS | JSON_INVALID_UTF8_SUBSTITUTE) ?: '';
+            | JSON_UNESCAPED_LINE_TERMINATORS | JSON_INVALID_UTF8_SUBSTITUTE, DeepJson::DEPTH) ?: '';
     }
 
     /**
@@ -437,7 +437,7 @@ final class TreeMigration
     {
         if (is_string($input)) {
             try {
-                $decoded = json_decode($input, false, 4096, JSON_THROW_ON_ERROR);
+                $decoded = DeepJson::decode($input);
                 $input = $decoded instanceof stdClass ? $this->decodedObject($decoded) : $decoded;
             } catch (JsonException $e) {
                 throw $this->refusedJson($e);

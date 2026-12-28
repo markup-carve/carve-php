@@ -93,6 +93,118 @@ trait WriteLineEndLosses
     }
 
     /**
+     * C2-W-088: a CR at a line end never reads back, so the read-back of the whole tree cannot check the escapes that the
+     * local write placed beside one. The passes check them group by group, and their form counts where every group reads
+     * back but for its CRs.
+     */
+    private function escapesBesideLineEndCrs(Node $tree, WriteResult $local): bool
+    {
+        if ($local->diagnostics === [] || !str_contains($local->source, "\r\n")) {
+            return false;
+        }
+        // Escapes that only keep a sign apart settle in the local write, as they do without a CR (C2-W-090).
+        if (substr_count($local->source, Atom::ESCAPE) === array_sum(array_map('count', $this->text->signEscapes))) {
+            return false;
+        }
+        foreach ($local->diagnostics as $entry) {
+            if (!$this->losesCr($tree, (string)$entry->path)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether `$path` is the value of a node that ends in a CR.
+     */
+    private function losesCr(Node $tree, string $path): bool
+    {
+        return str_ends_with($path, '/value')
+            && str_ends_with($this->nodeRead->string($this->nodeAt($tree, substr($path, 0, -6)), 'value') ?? '', "\r");
+    }
+
+    /**
+     * The paths of the lost soft breaks that end their block. None where a block holds only breaks and CRs: it reads back as
+     * no block, and a structural loss would then compare each block behind it with the wrong one.
+     *
+     * @return array<string, true>
+     */
+    private function endingBreaks(Node $tree, WriteResult $local): array
+    {
+        $paths = [];
+        $ends = [];
+        foreach ($local->diagnostics as $entry) {
+            $path = (string)$entry->path;
+            if (!$this->nodeRead->is($this->nodeAt($tree, $path), NodeType::SoftBreak)) {
+                continue;
+            }
+            $slash = (int)strrpos($path, '/');
+            $block = substr($path, 0, (int)strrpos(substr($path, 0, $slash), '/'));
+            $ends[$block] ??= $this->behindContent($this->nodeRead->childList($this->nodeAt($tree, $block)));
+            if ($ends[$block] === 0) {
+                return [];
+            }
+            if ((int)substr($path, $slash + 1) >= $ends[$block]) {
+                $paths[$path] = true;
+            }
+        }
+
+        return $paths;
+    }
+
+    /**
+     * The index behind the last inline that is no soft break, 0 where the inlines hold only breaks and CRs.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $inlines
+     */
+    private function behindContent(array $inlines): int
+    {
+        $behind = 0;
+        $kept = false;
+        foreach ($inlines as $at => $inline) {
+            if (!$this->nodeRead->is($inline, NodeType::SoftBreak)) {
+                $behind = $at + 1;
+                $kept = $kept || trim($this->nodeRead->string($inline, 'value') ?? 'x', "\r") !== '';
+            }
+        }
+
+        return $kept ? $behind : 0;
+    }
+
+    /**
+     * C2-W-016, C2-W-117: `$repaired` with the losses at line ends that only the local write reports: a CR, and a soft break
+     * that ends its block. No spelling keeps them, and the passes stop at the first loss of a group or, where it loses
+     * only CRs, report none.
+     */
+    private function withLineEndLosses(Node $tree, WriteResult $local, WriteResult $repaired): WriteResult
+    {
+        $lost = [];
+        $known = [];
+        foreach ($repaired->diagnostics as $entry) {
+            $known[(string)$entry->path] = true;
+            // A loss of the document stands for blocks that moved, not for each block.
+            if ($entry->path !== '' && $entry->knownCode() === DiagnosticCode::StructureUnspellable) {
+                $lost[(string)$entry->path] = true;
+            }
+        }
+        $breaks = $this->endingBreaks($tree, $local);
+        $added = [];
+        foreach ($local->diagnostics as $entry) {
+            $path = (string)$entry->path;
+            if (
+                !isset($known[$path]) && (isset($breaks[$path]) || $this->losesCr($tree, $path))
+                && $this->independentLineLoss($tree, $path, $lost)
+            ) {
+                $added[] = $entry;
+            }
+        }
+
+        return $added === [] ? $repaired
+            : new WriteResult($repaired->source, EntryOrder::sort($tree, [...$repaired->diagnostics, ...$added]));
+    }
+
+    /**
      * C2-W-117: the rounds changed more of the group than the CRs at its line ends. The group takes its lines from its
      * authored source, or else from its local write, where that changes nothing else; the values of the CRs are reported
      * there. Both spell a line below such a CR as a later line of its paragraph, so it takes its opener escape from the
@@ -282,23 +394,26 @@ trait WriteLineEndLosses
         return null;
     }
 
-    private function vanishingParagraph(Node $node): bool
-    {
-        return $node instanceof Paragraph && count($node->children) === 1 && $node->children[0] instanceof Text
-            && $node->children[0]->value === "\r" && BraceBlock::of($node) === '' && BraceBlock::of($node->children[0]) === '';
-    }
-
     /**
+     * C2-W-124: whether `$node` is a paragraph that reads back as no block and has a report for that.
+     *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, bool> $lost
      */
     private function lostParagraphBody(Node $node, string $path, array $lost): bool
     {
-        $first = $path . '/children/0';
+        if (!$node instanceof Paragraph || !(new VanishedBlocks($this->nodeRead))->has($node)) {
+            return false;
+        }
+        foreach ($node->children as $at => $_) {
+            $child = $path . '/children/' . $at;
+            if (isset($lost[$child]) || isset($lost[$child . '/value'])) {
+                return true;
+            }
+        }
 
-        return ($this->nodeRead->isPlainEmptyParagraph($node) && ($lost[$first] ?? false))
-            || ((isset($lost[$first . '/value']) || ($lost[$first] ?? false)) && $this->vanishingParagraph($node));
+        return false;
     }
 
     /**

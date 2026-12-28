@@ -62,11 +62,19 @@ final class TypedContentCollector
     public array $innerNotes = [];
 
     /**
-     * The contents of each footnote definition, by object id: those of an included file resolve in its scope.
+     * The contents of each footnote definition, by object id: those of an included file resolve in its scope. A
+     * definition that an include brings into another one keeps its own contents, so each content has one definition.
      *
      * @var array<int, list<\MarkupCarve\Carve\Resolve\TypedContent>>
      */
     public array $byFootnote = [];
+
+    /**
+     * The contents that stand in a footnote definition, by object id.
+     *
+     * @var array<int, true>
+     */
+    public array $inFootnote = [];
 
     /**
      * Whether a content is a caption: only then do captions take numbers.
@@ -133,11 +141,32 @@ final class TypedContentCollector
         $from = count($out);
         $closed = $item->claimable ? $this->visitClaimable($item, $out) : $this->visitBuilder($item, $out);
         if ($item->kind === Frame::FOOTNOTE) {
-            $this->byFootnote[spl_object_id($item)] = array_slice($out, $from);
+            $this->byFootnote[spl_object_id($item)] = $this->claimed(array_slice($out, $from));
         }
         $this->leaves = $leaves;
 
         return $closed;
+    }
+
+    /**
+     * The contents of a footnote definition that no definition inside it holds.
+     *
+     * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $contents
+     *
+     * @return list<\MarkupCarve\Carve\Resolve\TypedContent>
+     */
+    private function claimed(array $contents): array
+    {
+        $own = [];
+        foreach ($contents as $content) {
+            $id = spl_object_id($content);
+            if (!isset($this->inFootnote[$id])) {
+                $this->inFootnote[$id] = true;
+                $own[] = $content;
+            }
+        }
+
+        return $own;
     }
 
     /**

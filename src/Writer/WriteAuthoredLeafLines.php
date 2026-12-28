@@ -46,7 +46,10 @@ trait WriteAuthoredLeafLines
     private function authoredSpans(array $children, array $ranges, ?Layout $layout, array $options): array
     {
         $spans = $this->blockSpans($layout);
-        $moved = $this->lastBlock($layout) >= count($children) || $this->standsElsewhere($children, $spans);
+        // The blocks of a read-back stand in its source; those of its tree show whether one moved.
+        $placed = $this->readTree !== null && count($this->readTree->children) === count($children)
+            ? $this->nodeRead->childList($this->readTree) : $children;
+        $moved = $this->lastBlock($layout) >= count($children) || $this->standsElsewhere($placed, $spans);
         $source = $moved ? $layout?->bytes() : null;
         if ($source === null) {
             return $spans;

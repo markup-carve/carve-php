@@ -620,10 +620,13 @@ trait PassesRules1
             $prefix .= $text->value;
         }
         $value = $read->value ?? '';
-        if ($prefix === '' || $value === $prefix || !str_starts_with($value, $prefix)) {
+        $next = $children[$i] ?? null;
+        // C2-W-151: the blanks in front of a break do not read back.
+        $breaks = $next?->isBreak() === true;
+        $prefix = $breaks ? rtrim($prefix, " \t") : $prefix;
+        if ($prefix === '' || (!$breaks && $value === $prefix) || !str_starts_with($value, $prefix)) {
             return null;
         }
-        $next = $children[$i] ?? null;
         $following = $parsed[$at + 1] ?? null;
         if ($next !== null && $following !== null && Compare::writerEqual($this->w, $next, $following)) {
             return null;

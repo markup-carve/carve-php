@@ -37,9 +37,15 @@ final class Notes
     {
         $found = [];
         $pending = $roots;
+        $inNote = [];
         while (($node = array_pop($pending)) !== null) {
             $children = $node->children();
-            self::scanTextNoteClosers($w, $children, $found, $allPairs);
+            // C2-I-089: a caret bracket inside an inline footnote is text, so no note is pending there.
+            $note = $node->kind === NodeType::InlineFootnote || isset($inNote[spl_object_id($node)]);
+            foreach ($note ? $children : [] as $child) {
+                $inNote[spl_object_id($child)] = true;
+            }
+            self::scanTextNoteClosers($w, $children, $found, $allPairs, !$note);
             array_push($pending, ...$children);
         }
 
@@ -51,9 +57,15 @@ final class Notes
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $found
      * @param bool $allPairs Stage B (C2-W-088): every caret pair, not only a lone caret link, takes the case.
+     * @param bool $late Whether a closer behind the caret pair takes it too.
      */
-    private static function scanTextNoteClosers(WriterState $w, array $children, array &$found, bool $allPairs): void
-    {
+    private static function scanTextNoteClosers(
+        WriterState $w,
+        array $children,
+        array &$found,
+        bool $allPairs,
+        bool $late,
+    ): void {
         $pair = static fn (Node $child): bool => $child->kind === NodeType::Link
             && ($allPairs ? Compare::holdsCaretPair($w, $child) : self::caretLink($child));
         $holdsPair = $w->noteRounds ? static fn (Node $child): bool => Compare::holdsCaretPair($w, $child) : $pair;
@@ -61,7 +73,7 @@ final class Notes
             return;
         }
         // With its closers escaped the note stays open, so each `]` at its own depth closes it early.
-        $scan = new TextNoteScan();
+        $scan = new TextNoteScan($allPairs && $late);
         foreach ($children as $child) {
             self::scanTextNoteChild($w, $child, $scan, $found, $pair, $allPairs);
         }
@@ -90,12 +102,15 @@ final class Notes
                 // A bracket behind the escaped caret can close the note, so the rounds decide.
                 $scan->reset();
             }
-            $scan->scan($child, $allPairs, $w->noteRounds ? $w->escapesOf($child) : []);
+            array_push($found, ...$scan->scan($child, $allPairs, $w->noteRounds ? $w->escapesOf($child) : []));
 
             return;
         }
-        if ($pair($child) && $scan->closers !== []) {
+        $taken = $scan->closers !== [] && $pair($child);
+        $scan->enter($w, $child, $taken);
+        if ($taken) {
             array_push($found, ...$scan->closers);
+            $scan->passCaretPair();
             $form = $child->field('refForm');
             $raw = $w->recordedRaw($child);
             if ($form !== 'collapsed' && $form !== 'shortcut' && ($raw === null || str_starts_with($raw, Atom::REFERENCE))) {
@@ -104,7 +119,7 @@ final class Notes
         } elseif ($allPairs && in_array($child->kind, self::TRANSPARENT, true)) {
             foreach ($child->children() as $nested) {
                 if ($nested->kind === NodeType::Text) {
-                    $scan->scan($nested, true, $w->noteRounds ? $w->escapesOf($nested) : []);
+                    array_push($found, ...$scan->scan($nested, true, $w->noteRounds ? $w->escapesOf($nested) : []));
                 } elseif ($w->noteRounds && ($pair($nested) || in_array($nested->kind, self::TRANSPARENT, true))) {
                     // C2-I-089: the note can stand before the node that holds the caret pair.
                     self::scanTextNoteChild($w, $nested, $scan, $found, $pair, true);

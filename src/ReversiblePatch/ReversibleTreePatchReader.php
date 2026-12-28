@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\ReversiblePatch;
 use JsonException;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\CarvePatchError;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\PatchEntryReader;
 use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\PatchOperationCheck;
@@ -50,7 +51,7 @@ final class ReversibleTreePatchReader
     public function fromJson(string $json): ReversibleTreePatch
     {
         try {
-            $data = json_decode($json, false, 100000, JSON_THROW_ON_ERROR);
+            $data = DeepJson::decode($json);
         } catch (JsonException) {
             throw new CarveReversiblePatchError('', ReversiblePatchReason::InvalidPatch);
         }

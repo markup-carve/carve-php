@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Json\DeepJson;
+use MarkupCarve\Carve\Resolve\TableGrid;
+use MarkupCarve\Carve\Resolve\TakenColumns;
 use stdClass;
 
 /**
@@ -22,6 +25,13 @@ use stdClass;
  */
 final class Kit
 {
+    /**
+     * The widest cell in a width, so that no sum of counts overflows.
+     *
+     * @var int
+     */
+    private const WIDEST = 2 ** 40;
+
     /**
      * @var array<string, array<string>>
      */
@@ -203,7 +213,9 @@ final class Kit
             if ($value !== null) {
                 $keyValues[] = [
                     $name,
-                    is_string($value) ? $value : json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                    is_string($value)
+                        ? $value
+                        : json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR, DeepJson::DEPTH),
                 ];
             }
         }
@@ -305,25 +317,20 @@ final class Kit
      */
     public static function gridWidths(array $rows): array
     {
-        $below = [];
+        $taken = new TakenColumns();
         $out = [];
-        foreach ($rows as $cells) {
-            $taken = array_map(static fn (int $count): bool => $count > 0, $below);
+        foreach (array_values($rows) as $row => $cells) {
+            $taken->startRow($row);
             $column = 0;
             foreach ($cells as [$colspan, $rowspan]) {
-                while ($taken[$column] ?? false) {
-                    $column++;
+                $column = $taken->free($column, $row);
+                $columns = min($colspan, self::WIDEST);
+                if ($rowspan > 1) {
+                    $taken->take($column, $columns, $row + min($rowspan, TableGrid::UNBOUNDED) - 1);
                 }
-                for ($offset = 0; $offset < $colspan; $offset++) {
-                    if ($rowspan > 1) {
-                        $below[$column + $offset] = max($below[$column + $offset] ?? 0, $rowspan);
-                    }
-                    $taken[$column + $offset] = true;
-                }
-                $column += $colspan;
+                $column += $columns;
             }
-            $out[] = max($column, $taken === [] ? 0 : max(array_keys($taken)) + 1);
-            $below = array_map(static fn (int $count): int => max(0, $count - 1), $below);
+            $out[] = max($column, $taken->end($row));
         }
 
         return $out;
@@ -486,7 +493,7 @@ final class Kit
      */
     public static function decode(string $json): mixed
     {
-        return self::arrays(json_decode($json, false, 512, JSON_THROW_ON_ERROR));
+        return self::arrays(DeepJson::decode($json));
     }
 
     /**
@@ -497,7 +504,7 @@ final class Kit
      */
     public static function encode(array $value, int $flags = 0): string
     {
-        return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR | $flags);
+        return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR | $flags, DeepJson::DEPTH);
     }
 
     private static function arrays(mixed $value): mixed

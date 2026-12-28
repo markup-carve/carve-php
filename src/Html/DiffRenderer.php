@@ -13,16 +13,19 @@ use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffStepKind;
 use MarkupCarve\Carve\Html\Typed\Diff\LinkNoteMarks;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
 use UnexpectedValueException;
 
 /**
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  * @phpstan-type DiffNode array{
  *     type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,
  *     task?:array<string, string>,key?:string,name?:string,marker?:array{kind:string,start?:int|null},
- *     pos?:array{startOffset?:int,endOffset?:int,file?:string},diffTaskName?:string,
+ *     href?:string,fallback?:list<DiffNode>,role?:string,attrs?:Json,pos?:array{startOffset?:int,endOffset?:int,file?:string},diffTaskName?:string,
+ *     diffKey?:string,
  * }
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *
@@ -86,6 +89,7 @@ final class DiffRenderer
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Node $oldView The view `$old` was read from, whose targets its fragments keep.
      * @param \MarkupCarve\Carve\Node $nextView
+     * @param \MarkupCarve\Carve\EngineOptions $engineOptions The same options, as the engine reads them.
      */
     private function __construct(
         private array $old,
@@ -93,6 +97,7 @@ final class DiffRenderer
         private array $options,
         Node $oldView,
         Node $nextView,
+        private EngineOptions $engineOptions,
     ) {
         $this->oldTargets = new DiffFragmentTargets($oldView);
         $this->nextTargets = new DiffFragmentTargets($nextView);
@@ -125,7 +130,7 @@ final class DiffRenderer
         if (self::equal($old, $next)) {
             return $nextRender->html(clone $opts);
         }
-        $diff = new self($old, $next, $options, $oldView, $nextView);
+        $diff = new self($old, $next, $options, $oldView, $nextView, $opts);
         $html = $diff->documentSteps($old['children'] ?? [], $next['children'] ?? []);
         $notes = $diff->diffNotes();
         if ($notes !== '') {
@@ -144,7 +149,7 @@ final class DiffRenderer
      */
     private static function readView(Node $view): array
     {
-        $value = json_decode(Engine::encodeTree($view), true, 512, JSON_THROW_ON_ERROR);
+        $value = DeepJson::decode(Engine::encodeTree($view), true);
         self::validateNode($value);
 
         return $value;
@@ -227,6 +232,7 @@ final class DiffRenderer
         if (!is_array($a) || !is_array($b)) {
             return false;
         }
+        unset($a[DiffInlineKeys::FIELD], $b[DiffInlineKeys::FIELD]);
 
         return ($a['type'] ?? null) === ($b['type'] ?? null)
             && TreeEquality::normalize(self::normalized($a, false, false))
@@ -247,16 +253,13 @@ final class DiffRenderer
     {
         $table = [];
         $ids = [[], []];
+        $keys = new DiffInlineKeys();
         foreach ([$a, $b] as $side => $items) {
             foreach ($items as $item) {
-                $value = TreeEquality::normalize(self::normalized($item, metadata: false));
-                if (is_array($value)) {
-                    // `===` holds for -0.0 and 0.0, serialize() tells them apart.
-                    array_walk_recursive($value, static function (string|int|float|bool|null &$leaf): void {
-                        $leaf = $leaf === 0.0 ? 0.0 : $leaf;
-                    });
+                $key = is_array($item) ? $item[DiffInlineKeys::FIELD] ?? null : null;
+                if (!is_string($key)) {
+                    $key = $keys->text(TreeEquality::normalize(self::normalized($item, metadata: false)));
                 }
-                $key = is_string($value) ? 's' . $value : 'v' . serialize($value);
                 $ids[$side][] = $table[$key] ??= count($table);
             }
         }
@@ -491,8 +494,8 @@ final class DiffRenderer
      * @phpstan-param DiffNode $a
      * @phpstan-param DiffNode $b
      *
-     * @param array<mixed> $a
-     * @param array<mixed> $b
+     * @param array<string, Json> $a
+     * @param array<string, Json> $b
      */
     private function pairedInline(array $a, array $b): string
     {
@@ -503,15 +506,17 @@ final class DiffRenderer
         if ($a['type'] === NodeType::InlineFootnote->value && $b['type'] === $a['type']) {
             return $this->sameInline($a, $b);
         }
-        $slots = ['children' => true];
+        $slots = ['children' => true, DiffInlineKeys::FIELD => true];
         if (!isset($a['children'], $b['children']) || !self::equal(array_diff_key($a, $slots), array_diff_key($b, $slots))) {
             return $this->markedInline(DiffStepKind::Old, $a) . $this->markedInline(DiffStepKind::New, $b);
         }
+        $keys = new DiffInlineKeys();
+        [$a, $b] = [$keys->with($a), $keys->with($b)];
         if ($b['type'] === NodeType::Link->value) {
             return $this->pairedLink($a, $b);
         }
 
-        return $this->markup->withInside($this->inlineFragment($b), $this->inlineSteps($a['children'], $b['children']));
+        return $this->markup->withInside($this->shell($b), $this->inlineSteps($a['children'] ?? [], $b['children'] ?? []));
     }
 
     /**
@@ -523,7 +528,7 @@ final class DiffRenderer
     private function inlineSteps(array $a, array $b): string
     {
         $out = '';
-        foreach (self::align($a, $b) as $step) {
+        foreach ($this->alignInlines($a, $b) as $step) {
             $kind = $step['kind'];
             if ($kind === 'old' && isset($step['old'])) {
                 $out .= $this->markedInline(DiffStepKind::Old, $step['old']);

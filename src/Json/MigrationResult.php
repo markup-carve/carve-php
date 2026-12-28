@@ -56,7 +56,7 @@ final readonly class MigrationResult implements JsonSerializable
     public function jsonSerialize(): array
     {
         $out = ['tree' => (new TreeJsonValue())->of($this->tree), 'layout' => $this->layout, 'diagnostics' => $this->diagnosticsJson()];
-        $envelope = $this->envelope === null ? null : json_decode($this->envelope, false, 100000, JSON_THROW_ON_ERROR);
+        $envelope = $this->envelope === null ? null : DeepJson::decode($this->envelope);
         if ($envelope instanceof stdClass) {
             $out['envelope'] = $envelope;
         }

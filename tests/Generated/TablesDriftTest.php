@@ -13,13 +13,6 @@ use TableGenerator;
 final class TablesDriftTest extends TestCase
 {
     /**
-     * The data files that hold a change the pinned commit does not have yet.
-     *
-     * @var array
-     */
-    private const AHEAD_OF_PIN = ['cli.json', 'lint-model.json', 'lint-rules.json', 'smart-punctuation.json'];
-
-    /**
      * @return void
      */
     public function testGeneratedTablesMatchSpecData(): void
@@ -34,8 +27,7 @@ final class TablesDriftTest extends TestCase
     }
 
     /**
-     * The copy equals the commit in spec/PINNED, read from a `carve` clone next to the repository. A file in
-     * `AHEAD_OF_PIN` has to differ, so a pin move that brings it also takes it out of the list.
+     * The copy equals the commit in spec/PINNED, read from a `carve` clone next to the repository.
      */
     public function testPinnedSpecDataMatchesClone(): void
     {
@@ -54,7 +46,7 @@ final class TablesDriftTest extends TestCase
                 $differ[] = $file;
             }
         }
-        $this->assertSame(self::AHEAD_OF_PIN, $differ);
+        $this->assertSame([], $differ, 'spec/data differs from the commit in spec/PINNED');
     }
 
     /**

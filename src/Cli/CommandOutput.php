@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use JsonException;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveEngine;
@@ -16,6 +17,7 @@ use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Html\SourceRoute;
 use MarkupCarve\Carve\Include\ArrayFileResolver;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\RenderResult;
@@ -30,19 +32,17 @@ trait CommandOutput
 {
     /**
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @phpstan-param list<array<string, mixed>> $dependencies
      *
-     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     * @phpstan-return array{int, array<string, mixed>|null}
      *
      * @param array<string, mixed> $parsed
      * @param string $file
      * @param string $display
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<string, mixed> $dependencies
      * @param bool $hasParseEntries
      * @param \MarkupCarve\Carve\Export\ExportResult $export
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @return array<mixed>
@@ -53,7 +53,6 @@ trait CommandOutput
         string $display,
         string $source,
         array $options,
-        array $dependencies,
         bool $hasParseEntries,
         ExportResult $export,
         $out,
@@ -80,24 +79,21 @@ trait CommandOutput
 
         return [
             $strictLoss || (($parsed['values']['strict'] ?? false) && ($hasParseEntries || $losses !== [])) ? 1 : 0, $record,
-            isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
         ];
     }
 
     /**
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @phpstan-param list<array<string, mixed>> $dependencies
      *
-     * @phpstan-return array{int, array<string, mixed>|null, array<string, mixed>|null}
+     * @phpstan-return array{int, array<string, mixed>|null}
      *
      * @param array<string, mixed> $parsed
      * @param string $file
      * @param string $display
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<string, mixed> $dependencies
      * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @return array<mixed>
@@ -108,7 +104,6 @@ trait CommandOutput
         string $display,
         string $source,
         array $options,
-        array &$dependencies,
         Document|string $input,
         $out,
         $err,
@@ -157,7 +152,6 @@ trait CommandOutput
 
         return [
             $strictLoss || ($strict && $result->diagnostics !== []) ? 1 : 0, $record,
-            isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
         ];
     }
 
@@ -167,7 +161,7 @@ trait CommandOutput
      * @param string $display
      * @param string $source
      * @param array<string, mixed> $options
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
@@ -233,7 +227,7 @@ trait CommandOutput
      * @param string $file
      * @param string $display
      * @param string $source
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      *
@@ -250,10 +244,10 @@ trait CommandOutput
         $diff = ($values['diff'] ?? false) === true;
         $write = ($values['write'] ?? false) === true;
         if ($check && $changed && !$diff) {
-            fwrite($out, self::firstChange($display, $source, $output));
+            self::product(self::firstChange($display, $source, $output), $out);
         }
         if ($diff && $changed) {
-            fwrite($out, self::unified($display, $source, $output));
+            self::product(self::unified($display, $source, $output), $out);
         }
         if ($write && $changed && @file_put_contents($file, $output) === false) {
             throw new InputError($file . ': cannot be written');
@@ -371,11 +365,15 @@ trait CommandOutput
 
     /**
      * @param string $source
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      */
     private static function product(string $source, $out): void
     {
-        fwrite($out, $source);
+        if ($out instanceof OutputFile) {
+            $out->write($source);
+        } else {
+            fwrite($out, $source);
+        }
     }
 
     /**
@@ -383,7 +381,7 @@ trait CommandOutput
      * @param string $source
      * @param string $display
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param resource $err
      */
     private static function flatten(string $source, array $options, string $display, array $parsed, $out, $err): int
@@ -424,7 +422,11 @@ trait CommandOutput
      */
     private static function writtenTree(string $json, array $options): string
     {
-        $tree = json_decode($json, true, 100000);
+        try {
+            $tree = DeepJson::decode($json, true);
+        } catch (JsonException) {
+            $tree = null;
+        }
         if (!is_array($tree) || ($tree['type'] ?? null) !== 'document') {
             throw new InputError('the input is not AST JSON', 'ast-json-invalid');
         }
@@ -548,7 +550,7 @@ trait CommandOutput
      * @param array{0: string, 1: string, 2: string|null} $entry The display name, the source and the include root.
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param bool $json
-     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param int $suppressed The entries a cap held back (C2-T-021).
      *
      * @return array<string, mixed>|null
@@ -592,8 +594,9 @@ trait CommandOutput
                 $chain[] = ($site['file'] ?? $display) . $at;
             }
             $suffix = $chain === [] ? '' : ' (included from ' . implode(' > ', $chain) . ')';
-            fwrite($out, $where . $finding->severity->value . ' ' . $finding->code->value . ' ' . $finding->message . $suffix . "
-");
+            $line = $where . $finding->severity->value . ' ' . $finding->code->value . ' ' . $finding->message . $suffix . "
+";
+            self::product($line, $out);
         }
 
         return $json ? ['file' => $display, 'diagnostics' => $rows, 'suppressed' => $suppressed] : null;

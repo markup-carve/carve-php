@@ -13,11 +13,6 @@ namespace MarkupCarve\Carve\Import\Hub;
  */
 final class GfmAbbreviationFollowers
 {
-    /**
-     * @var string
-     */
-    private const DEFINITION = '/\A((?: {0,3}> ?)*)( {0,3})([-+*] |[0-9]{1,9}[.)] )?(\*\[[^\]\r\n]+\]:[ \t]+.*)\z/s';
-
     public static function protect(string $input): string
     {
         if (!str_contains($input, '*[')) {
@@ -30,10 +25,11 @@ final class GfmAbbreviationFollowers
             if (!isset($lines[$i + 1]) || GfmAbbreviationCodeFold::inFence($body, $fence)) {
                 continue;
             }
-            if (preg_match(self::DEFINITION, $body, $match) !== 1) {
+            $definition = GfmDefinitionLine::read($body);
+            if ($definition === null) {
                 continue;
             }
-            $prefix = $match[1] . str_repeat(' ', strlen($match[2]) + strlen($match[3]));
+            $prefix = $definition->next();
             $next = rtrim($lines[$i + 1], "\r\n");
             if (!str_starts_with($next, $prefix)) {
                 continue;
@@ -62,10 +58,13 @@ final class GfmAbbreviationFollowers
      */
     private static function underlined(array &$lines, int $at): void
     {
-        for ($i = $at; $i >= 0 && preg_match(self::DEFINITION, rtrim($lines[$i], "\r\n"), $match) === 1; $i--) {
-            $offset = strlen($match[1] . $match[2] . $match[3]);
-            $lines[$i] = substr($lines[$i], 0, $offset) . '\\' . substr($lines[$i], $offset);
-            if ($match[3] !== '') {
+        for ($i = $at; $i >= 0; $i--) {
+            $definition = GfmDefinitionLine::read(rtrim($lines[$i], "\r\n"));
+            if ($definition === null) {
+                break;
+            }
+            $lines[$i] = substr_replace($lines[$i], '\\', strlen($definition->prefix), 0);
+            if ($definition->opensItem) {
                 break;
             }
         }

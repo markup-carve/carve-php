@@ -365,6 +365,13 @@ final class InlineRenderer
      */
     public function node(Node $node, int $depth = 0): string
     {
+        if ($this->profile !== null && $this->log->entersUse($node)) {
+            try {
+                return $this->node($node, $depth);
+            } finally {
+                $this->log->use = null;
+            }
+        }
         $previous = $this->log->currentNode;
         $this->log->currentNode = $node;
         try {
@@ -734,8 +741,9 @@ final class InlineRenderer
         if ($this->o->profile === RenderProfile::Comment && !UrlPolicy::passes(PlainText::str($href), $this->o)) {
             $this->destination(PlainText::str($href));
 
-            return $this->profile?->plainInline($node)
-                ?? Escape::text(PlainText::of($node->children ?? [], quotes: $this->o->textQuotes()));
+            return Escape::text(
+                $this->profile?->textOf($node) ?? PlainText::of($node->children ?? [], quotes: $this->o->textQuotes()),
+            );
         }
         $merged = self::mergeDefinition($attrs, $def);
         $structural = $this->linkStructural($node, is_string($key) ? $key : null, PlainText::str($href), $def, $merged);
@@ -1100,7 +1108,16 @@ final class InlineRenderer
             $structural[] = ['data-carve-snippet-mark', (string)$use];
         }
         $attrs = $node->attrs();
-        $attributes = $this->aw->build($structural, '', $attrs instanceof Attrs ? $attrs : null, element: 'a');
+        $lang = $node->f['lang'] ?? null;
+        $lang = is_string($lang) ? $lang : null;
+        $attributes = $this->aw->build(
+            $structural,
+            '',
+            $attrs instanceof Attrs ? $attrs : null,
+            $lang,
+            dir: AttrWriter::dirOf($node),
+            element: 'a',
+        );
         $mark = '<a' . $attributes . '><sup>' . $number . '</sup></a>';
         if ($this->linkDepth > 0) {
             $this->moved .= $mark;

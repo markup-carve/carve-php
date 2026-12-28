@@ -32,7 +32,9 @@ trait MutableCaptions
         foreach ($this->notes as $note) {
             if ($note->kind === NodeType::Footnote) {
                 $at = $this->pos[spl_object_id($note)];
-                $this->captionsIn($at, $this->end[$at]);
+                foreach ($this->noteRanges->ofNote($at, $this->end[$at]) as [$from, $to]) {
+                    $this->captionsIn($from, $to);
+                }
             }
         }
     }

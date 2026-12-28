@@ -93,6 +93,11 @@ final class DjotBlockParser extends BlockParser
     public array $headingLabels = [];
 
     /**
+     * @var array<string, bool> Whether the first heading of each label has no authored id.
+     */
+    private array $generatedHeadings = [];
+
+    /**
      * @var array<string, true>
      */
     public array $authoredReferenceKeys = [];
@@ -148,6 +153,8 @@ final class DjotBlockParser extends BlockParser
     public array $notePositions = [];
 
     private ?string $spaceMarker = null;
+
+    private ?string $replacementSentinel = null;
 
     /**
      * @var \WeakMap<\Djot\Node\Node, array<array{0: int, 1: \Djot\Node\Block\Footnote, 2: int}>> Each note by its container.
@@ -219,7 +226,7 @@ final class DjotBlockParser extends BlockParser
     {
         $this->notes = new WeakMap();
         $this->djotInline->attributeIds = new WeakMap();
-        $this->djotInline->emptyReferenceSources = new WeakMap();
+        $this->djotInline->referenceSources = new WeakMap();
         $this->noteDefinitions = [];
         $this->attachedNotes = [];
         $this->attributeGroups = [];
@@ -227,9 +234,11 @@ final class DjotBlockParser extends BlockParser
         $this->blockLine = -1;
         $this->nestedNotes = [];
         $this->noteStack = [];
+        $this->noteBlanks = [];
         $this->movedDefinitionLists = [];
         $this->document = null;
         $this->headingLabels = [];
+        $this->generatedHeadings = [];
         $this->groupFrames = [];
         $this->droppedGroups = [];
         $this->noteIdsApplied = false;
@@ -319,7 +328,8 @@ final class DjotBlockParser extends BlockParser
             $lineMap = $map;
             $start = 0;
         }
-        $quote = (new DjotQuoteColumns($this->sourceLines, $this->opensBlock))->shift($lines, $start, $lineMap);
+        $quote = (new DjotQuoteColumns($this->sourceLines, $this->opensBlock, new DjotOpenRun($this->djotLists)))
+            ->shift($lines, $start, $lineMap);
         if ($quote === null) {
             $consumed = parent::tryParseBlockQuote($parent, $lines, $start, $lineMap);
         } else {
@@ -511,6 +521,16 @@ final class DjotBlockParser extends BlockParser
         return in_array(true, $this->attachedNotes, true);
     }
 
+    /**
+     * @param string|null $sentinel The character `DjotHtml` stands in for an authored U+FFFD.
+     */
+    public function markReplacementCharacters(?string $sentinel): self
+    {
+        $this->replacementSentinel = $sentinel;
+
+        return $this;
+    }
+
     public function markCommentSpaces(?string $marker): self
     {
         $this->spaceMarker = $marker;
@@ -583,11 +603,6 @@ final class DjotBlockParser extends BlockParser
         return $this->labels[$node] ?? null;
     }
 
-    public function emptyReferenceSource(Link|Image $node): ?string
-    {
-        return $this->djotInline->emptyReferenceSources[$node] ?? null;
-    }
-
     /**
      * The library with the heading labels of `DjotHeadingIdTracker`.
      */
@@ -595,7 +610,7 @@ final class DjotBlockParser extends BlockParser
     {
         $this->authoredReferenceKeys = array_fill_keys(array_keys($this->references), true);
         $this->applyNoteIds($document);
-        $tracker = new DjotHeadingIdTracker($this->djotInline, $this->headingIdTransformer);
+        $tracker = new DjotHeadingIdTracker($this->djotInline, $this->headingIdTransformer, $this->replacementSentinel);
         $tracker->reserveExplicitIds($document);
         $references = [];
         $this->collectHeadingIds($document, $tracker, $references);
@@ -649,7 +664,9 @@ final class DjotBlockParser extends BlockParser
             }
             if ($child instanceof Heading) {
                 $plain = $tracker->getPlainText($child);
-                $labels[] = preg_replace('/\s+/', ' ', trim($plain)) ?? $plain;
+                $label = preg_replace('/\s+/', ' ', trim($plain)) ?? $plain;
+                $labels[] = $label;
+                $this->generatedHeadings[$label] ??= $child->getFoldedAttribute('id') === null;
             } else {
                 array_push($labels, ...$this->bodyHeadingLabels($child, $tracker));
             }
@@ -710,60 +727,9 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * A pipe in a quoted attribute value does not delimit a Djot table cell.
-     *
-     * @param \Djot\Node\Node $parent
-     * @param array<string> $lines
-     * @param int $start
+     * @var array{int, int, bool}|null The start line and line count of a refused attribute run, and whether a dedent refused it.
      */
-    protected function tryParseTable(Node $parent, array $lines, int $start): ?int
-    {
-        if (self::quotedAttributeHidesOnlyCellSeparator($lines[$start])) {
-            return null;
-        }
-
-        return parent::tryParseTable($parent, $lines, $start);
-    }
-
-    private static function quotedAttributeHidesOnlyCellSeparator(string $line): bool
-    {
-        if (!str_contains($line, '`') || !str_contains($line, '"')) {
-            return false;
-        }
-        $count = 0;
-        $quotedPipe = false;
-        $quoted = false;
-        $code = false;
-        $attribute = false;
-        $escaped = false;
-        foreach (str_split($line) as $char) {
-            if ($escaped) {
-                $escaped = false;
-            } elseif ($char === '\\') {
-                $escaped = true;
-            } elseif ($attribute && $char === '"') {
-                $quoted = !$quoted;
-                $code = false;
-            } elseif ($quoted && $char === '`') {
-                $code = !$code;
-            } elseif (!$quoted && $char === '{') {
-                $attribute = true;
-            } elseif (!$quoted && $char === '}') {
-                $attribute = false;
-            } elseif ($quoted && $code && $char === '|') {
-                $quotedPipe = true;
-            } elseif ($char === '|') {
-                $count++;
-            }
-        }
-
-        return $quotedPipe && $count < 3;
-    }
-
-    /**
-     * @var array{0: int, 1: int, 2?: int}|null The start line, line count and optional byte end of the refused run.
-     */
-    private ?array $refusedRun = null;
+    private ?array $refusedLines = null;
 
     /**
      * carve#7402: a block attribute group applies only to the next block in its own container. Per open body, the

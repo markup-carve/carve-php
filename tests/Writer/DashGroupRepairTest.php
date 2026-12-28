@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\WrittenAs;
 use PHPUnit\Framework\TestCase;
 
 final class DashGroupRepairTest extends TestCase
@@ -19,10 +20,10 @@ final class DashGroupRepairTest extends TestCase
     public function testStructuralRecoveryStillSeesLaterPunctuation(): void
     {
         $arrow = 'x --------------\---- -\--->' . "\n";
-        self::assertSame($arrow, Carve::write(Carve::parse($arrow)));
+        WrittenAs::assert($arrow, Carve::write(Carve::parse($arrow)));
         $input = 'x --------\---- !--------\- !----\->' . "\n";
         $expected = 'x --------\---- \!--------\- !----\->' . "\n";
-        self::assertSame($expected, Carve::write(Carve::parse($input)));
+        WrittenAs::assert($expected, Carve::write(Carve::parse($input)));
     }
 
     public function testStalledRepairReachesTheLastRun(): void
@@ -30,7 +31,7 @@ final class DashGroupRepairTest extends TestCase
         $line = 'x --------------\------- --------\---- !----\->';
         foreach ([$line, '/' . $line . '/ q'] as $input) {
             $source = $input . "\n";
-            self::assertSame($source, Carve::write(Carve::parse($source)));
+            WrittenAs::assert($source, Carve::write(Carve::parse($source)));
             self::assertSame($source, Carve::format($source));
         }
     }
@@ -39,6 +40,6 @@ final class DashGroupRepairTest extends TestCase
     {
         $input = 'x --------\---- !--------------\- !----\->' . "\n";
         $expected = 'x --------\---- \!--------------\- !----\->' . "\n";
-        self::assertSame($expected, Carve::write(Carve::parse($input)));
+        WrittenAs::assert($expected, Carve::write(Carve::parse($input)));
     }
 }

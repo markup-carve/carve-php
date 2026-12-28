@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\Superscript;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
@@ -90,12 +91,14 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
         }
         $budget = new IndexBudget(max(self::BUDGET_BYTES, self::BUDGET_FACTOR * ($view->srcByteLength ?? 0)));
         $files = new TypedFileScopes($view);
+        $headings = new IndexHeadings($view, $entries->shown(), $typography->plain(), $this->options);
         $claimed = false;
-        $claim = function (Node $node) use ($entries, $files, $budget, $typography, &$claimed): Node|false|null {
+        $claim = function (Node $node) use ($entries, $files, $headings, $budget, $typography, &$claimed): Node|false|null {
             if (!$node instanceof Directive || $node->kind !== DirectiveKind::Index) {
                 return null;
             }
-            $list = $budget->spent() ? null : $this->indexList($entries, $files->of($node)->referenceScope(), $budget, $typography);
+            $list = $budget->spent()
+                ? null : $this->indexList($entries, $files->of($node)->referenceScope(), $headings, $budget, $typography);
             if ($list === null) {
                 return false;
             }
@@ -111,13 +114,14 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
 
     /**
      * Gives each counted marker its id. A marker in a note is not counted: the note may render elsewhere or not at all.
+     * C2-N-090: a snippet definition renders nothing, so its markers count where a use copies them.
      */
     private function marked(Document $view, IndexEntries $entries, TypedPlainText $plain): Document
     {
         $pool = $this->apparatus->ids($view);
 
         return $this->apparatus->walk($view, function (Node $node) use ($entries, $pool, $plain): Node|false|null {
-            if ($node instanceof Footnote || $node instanceof InlineFootnote) {
+            if ($node instanceof Footnote || $node instanceof InlineFootnote || $node instanceof SnippetDefinition) {
                 return false;
             }
             if (!$node instanceof InlineExtension || $node->name !== IndexTerms::MARKER) {
@@ -144,12 +148,17 @@ final readonly class IndexTransform implements ScopedViewTransform, BuildsFallba
         return $this->apparatus->withoutIds($this->apparatus->coreInlines($term), InlineContent::class);
     }
 
-    private function indexList(IndexEntries $entries, TypedViewScope $file, IndexBudget $budget, ViewTypography $typography): ?ListNode
-    {
+    private function indexList(
+        IndexEntries $entries,
+        TypedViewScope $file,
+        IndexHeadings $headings,
+        IndexBudget $budget,
+        ViewTypography $typography,
+    ): ?ListNode {
         $plain = $typography->plain();
         $items = [];
         foreach ($entries->sorted() as $entry) {
-            if (!$budget->spend(strlen($plain->of($entry->display)) + $entry->bytes($file, $this->options) + 10)) {
+            if (!$budget->spend(strlen($plain->of($entry->display)) + $entry->bytes($file, $headings, $this->options) + 10)) {
                 break;
             }
             $items[] = new ListItem([new Paragraph($this->line($entry, $budget, $typography->written()))]);

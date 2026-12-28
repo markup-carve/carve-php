@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Json\AnnotationRangesReader;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -35,6 +36,7 @@ final class TypedCoreClauseTest extends TestCase
      * @var array<string, string>
      */
     private const KNOWN_FAIL = [
+        'CC-1233' => 'carve#8878: a panel takes the attributes of its tab, stated after the pinned spec',
         'CC-3341' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
         'CC-3342' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
         'CC-3343' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
@@ -54,6 +56,9 @@ final class TypedCoreClauseTest extends TestCase
         'CC-3357' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
         'CC-3571' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
         'CC-3572' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-9087' => 'carve#8723, carve#8743: images behind notes and delimiters that stay open',
+        'CC-9088' => 'carve#8723, carve#8743: images behind notes and delimiters that stay open',
+        'CC-9089' => 'carve#8723, carve#8743: images behind notes and delimiters that stay open',
     ];
 
     /**
@@ -239,10 +244,20 @@ final class TypedCoreClauseTest extends TestCase
             $options['annotations'] = $case['annotations'];
         }
         if (isset($expected['refusal'])) {
-            $this->expectException(CarveTreeError::class);
-            TreeReader::read($json, $options);
+            // The typed reader also applies the rules of the registered extensions (C2-X-038).
+            try {
+                $ranges = isset($options['annotations'])
+                    ? (new AnnotationRangesReader())->fromJson((string)json_encode($options['annotations'])) : null;
+                Carve::decodeTree($json, Opts::of(array_diff_key($options, ['annotations' => true])), $ranges);
+            } catch (CarveTreeError $error) {
+                $path = $expected['refusal']['path'] ?? null;
+                $same = $path === '' ? $error->path === '' : str_starts_with($error->path, $path ?? '');
+                self::assertTrue($same, 'refused at ' . $error->path);
+                self::assertSame($expected['refusal']['reason'] ?? $error->reason->value, $error->reason->value);
 
-            return;
+                return;
+            }
+            self::fail('the reader accepts the tree');
         }
         $tree = TreeReader::read($json, $options);
         self::assertNotNull($tree);
@@ -304,6 +319,14 @@ final class TypedCoreClauseTest extends TestCase
             return false;
         }
         if (isset($item['file']) && $item['file'] !== $entry->file) {
+            return false;
+        }
+        if (
+            isset($item['range']) && $item['range'] !== [
+                'startOffset' => $entry->range?->startOffset,
+                'endOffset' => $entry->range?->endOffset,
+            ]
+        ) {
             return false;
         }
         if (isset($item['messageWhen']) && !self::messageMatchesVariant($item['messageWhen'], $entry)) {

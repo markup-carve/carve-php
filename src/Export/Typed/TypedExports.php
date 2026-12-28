@@ -33,15 +33,18 @@ final class TypedExports
         $o = $this->engineOptions($options, $target->value);
         $this->checkLength($origin?->source, $o);
         $direct = $origin === null && $target === ExportTarget::Plain && (new TypedPlainView())->canRead($tree);
-        $view = $origin === null && !$direct ? new TypedResolvedView($tree, $o, TypedSources::resolvedHeadingIds($tree)) : null;
-        $doc = $view->document ?? $tree;
+        // A parse resolves the view of an extension node that its renderer writes, not the fallback (C2-X-032).
+        $parsed = $origin === null ? $tree : (new TypedParsedView())->of($tree);
+        $view = $parsed === null || ($origin === null && !$direct)
+            ? new TypedResolvedView($tree, $o, $origin->headingIds ?? TypedSources::resolvedHeadingIds($tree), target: $target) : null;
+        $doc = $view->document ?? $parsed ?? $tree;
         $run = new TypedTextExport($o, $target);
-        $output = $run->export($doc, $view?->standIns, $origin?->headingIds);
+        $output = $run->export($doc, $view?->standIns, $origin?->headingIds, $view?->copyFiles);
         if ($run->abbreviations()) {
             // A definition's line depends on whether the occurrences after it wrote its expansion, so a document with
             // one runs twice, the first time only to learn that.
             $run = new TypedTextExport($o, $target, $run->expanded());
-            $output = $run->export($doc, $view?->standIns, $origin?->headingIds);
+            $output = $run->export($doc, $view?->standIns, $origin?->headingIds, $view?->copyFiles);
         }
         $result = $run->losses()->finish($run->document(), $output, $o, $tree);
 

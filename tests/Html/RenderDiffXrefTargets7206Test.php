@@ -37,13 +37,13 @@ final class RenderDiffXrefTargets7206Test extends TestCase
         $full = static fn (string $ref): string => "<section id=\"h\">\n  <h1>ABC</h1>\n  <p>"
             . '<ins class="carve-diff"><a href="#h">' . $ref . '</a></ins><del class="carve-diff">x</del>'
             . '<ins class="carve-diff"> </ins><ins class="carve-diff"><a href="#h">' . $ref . "</a></ins></p>\n</section>";
-        $comment = static fn (string $ref): string => "<p># ABC</p>\n<p><ins class=\"carve-diff\">" . $ref
-            . '</ins><del class="carve-diff">x</del><ins class="carve-diff"> </ins><ins class="carve-diff">' . $ref . '</ins></p>';
+        $comment = static fn (string $refs): string => "<p># ABC</p>\n<p><del class=\"carve-diff\">x</del>"
+            . '<ins class="carve-diff">' . $refs . '</ins></p>';
 
         return [
-            'comment within the budget' => [RenderProfile::Comment, null, $comment('ABC')],
-            'comment, label fits each fragment' => [RenderProfile::Comment, 3, $comment('ABC')],
-            'comment past the budget' => [RenderProfile::Comment, 2, $comment('h')],
+            'comment within the budget' => [RenderProfile::Comment, null, $comment('ABC ABC')],
+            'comment, one label fits, as in the render' => [RenderProfile::Comment, 3, $comment('ABC h')],
+            'comment past the budget' => [RenderProfile::Comment, 2, $comment('h h')],
             'full, label fits each fragment' => [RenderProfile::Full, 3, $full('ABC')],
             'full past the budget' => [RenderProfile::Full, 2, $full('h')],
         ];
@@ -71,7 +71,7 @@ final class RenderDiffXrefTargets7206Test extends TestCase
         );
 
         $this->assertSame(
-            "<p># ABC</p>\n<p><del class=\"carve-diff\">ABC</del><del class=\"carve-diff\"> y</del><ins class=\"carve-diff\">x</ins></p>",
+            "<p># ABC</p>\n<p><del class=\"carve-diff\">ABC y</del><ins class=\"carve-diff\">x</ins></p>",
             $diff,
         );
     }
@@ -100,8 +100,7 @@ final class RenderDiffXrefTargets7206Test extends TestCase
             'cross-reference, comment' => [
                 self::AFTER,
                 'comment',
-                "<p># ABC</p>\n<p><ins class=\"carve-diff\">ABC</ins><del class=\"carve-diff\">x</del>"
-                . '<ins class="carve-diff"> </ins><ins class="carve-diff">ABC</ins></p>',
+                "<p># ABC</p>\n<p><del class=\"carve-diff\">x</del><ins class=\"carve-diff\">ABC ABC</ins></p>",
             ],
             'heading reference link' => [
                 "{#h}\n= ABC\n\n[ABC][] y\n",

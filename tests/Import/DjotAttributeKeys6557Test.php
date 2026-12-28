@@ -39,7 +39,7 @@ final class DjotAttributeKeys6557Test extends TestCase
             ['Attribute 5' . self::NO_KEY, 'Attribute 7' . self::NO_KEY],
         ];
 
-        yield 'table row' => ["| a |{5=v}\n", "| a |\n", ['Attribute 5' . self::NO_KEY]];
+        yield 'table row' => ["| a |{5=v}\n", "\\| a [|]{}\n", ['Attribute 5' . self::NO_KEY]];
         yield 'item of an input with NUL' => ["a\0\n\n- x\n  {5=v}\n", "a\u{FFFD}\n\n- x\n", ['Djot trailing soft break removed']];
         yield 'underscore, block' => ["{_x=v}\np\n", "{_x=v}\np\n", []];
         yield 'underscore, code' => ["{_x=v}\n```\nx\n```\n", "{_x=v}\n```\nx\n```\n", []];
