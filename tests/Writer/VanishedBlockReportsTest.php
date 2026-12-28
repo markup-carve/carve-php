@@ -1,0 +1,143 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C2-W-016, C2-W-117, C2-W-124: beside a block that reads back as none, every lost CR is reported and no block that reads
+ * back is.
+ */
+final class VanishedBlockReportsTest extends TestCase
+{
+    private const BREAK = ['type' => 'soft_break'];
+
+    /**
+     * @param array<array<string, mixed>> $blocks
+     * @param string $source
+     * @param array<string> $losses
+     */
+    #[DataProvider('trees')]
+    public function testOnlyLossesAreReported(array $blocks, string $source, array $losses): void
+    {
+        $tree = Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $blocks]));
+        $written = Carve::writeWithDiagnostics($tree);
+
+        $this->assertSame($source, $written->source);
+        $this->assertSame($losses, array_map(
+            static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+            $written->diagnostics,
+        ));
+    }
+
+    /**
+     * @return iterable<string, array{array<array<string, mixed>>, string, array<string>}>
+     */
+    public static function trees(): iterable
+    {
+        // CC-9479
+        yield 'heading with a CR behind a paragraph of one break, in a quote' => [
+            [self::quote(self::leaf(self::BREAK), self::heading("a\r"))],
+            ">\n>\n> == a\r\n",
+            [
+                'structure-unspellable /children/0/children/0/children/0',
+                'field-unspellable /children/0/children/1/children/0/value',
+            ],
+        ];
+
+        yield 'the same at the top level' => [
+            [self::leaf(self::BREAK), self::heading("a\r")],
+            "\n\n\n== a\r\n",
+            ['structure-unspellable /children/0/children/0', 'field-unspellable /children/1/children/0/value'],
+        ];
+
+        yield 'joined texts with a CR behind a paragraph of one break' => [
+            [self::quote(self::leaf(self::BREAK), self::leaf('""', "a\r"))],
+            ">\n>\n> \\\"\\\"a\r\n",
+            [
+                'structure-unspellable /children/0/children/0/children/0',
+                'field-unspellable /children/0/children/1/children/1/value',
+            ],
+        ];
+
+        yield 'heading with a CR behind a paragraph of a CR and a break' => [
+            [self::leaf("\r", self::BREAK), self::heading("a\r")],
+            "\r\n\n== a\r\n",
+            [
+                'field-unspellable /children/0/children/0/value',
+                'structure-unspellable /children/0/children/1',
+                'field-unspellable /children/1/children/0/value',
+            ],
+        ];
+
+        yield 'direction of the paragraph that vanishes' => [
+            [['dir' => 'rtl'] + self::leaf(self::BREAK), self::heading("a\r")],
+            "\n\n\n== a\r\n",
+            [
+                'field-unspellable /children/0/dir',
+                'structure-unspellable /children/0/children/0',
+                'field-unspellable /children/1/children/0/value',
+            ],
+        ];
+
+        // The CR stands inside the line, so it reads back.
+        yield 'escaped text with a CR behind a paragraph of one break' => [
+            [self::quote(self::leaf(self::BREAK), self::heading("[z](u)\r", 'a'))],
+            ">\n>\n> == \\[z](u)\ra\n",
+            ['structure-unspellable /children/0/children/0/children/0'],
+        ];
+
+        yield 'escaped text behind an empty heading' => [
+            [self::quote(self::heading(self::BREAK), self::leaf('[z](u)a'))],
+            "> \\[z](u)a\n",
+            ['structure-unspellable /children/0/children/0'],
+        ];
+
+        yield 'escaped text in front of a CR and of a paragraph of one break' => [
+            [self::leaf("[z](u)\r", 'b'), self::leaf("a\r"), self::leaf(self::BREAK)],
+            "\\[z](u)\rb\n\na\r\n",
+            ['field-unspellable /children/1/children/0/value', 'structure-unspellable /children/2/children/0'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> ...$blocks
+     *
+     * @return array<string, mixed>
+     */
+    private static function quote(array ...$blocks): array
+    {
+        return ['type' => 'block_quote', 'children' => $blocks];
+    }
+
+    /**
+     * @param array<string, mixed>|string ...$inlines
+     *
+     * @return array<string, mixed>
+     */
+    private static function heading(array|string ...$inlines): array
+    {
+        return ['type' => 'heading', 'level' => 2] + self::leaf(...$inlines);
+    }
+
+    /**
+     * @param array<string, mixed>|string ...$inlines
+     *
+     * @return array<string, mixed>
+     */
+    private static function leaf(array|string ...$inlines): array
+    {
+        return [
+            'type' => 'paragraph',
+            'children' => array_map(
+                static fn (array|string $inline): array => is_string($inline) ? ['type' => 'text', 'value' => $inline] : $inline,
+                $inlines,
+            ),
+        ];
+    }
+}
