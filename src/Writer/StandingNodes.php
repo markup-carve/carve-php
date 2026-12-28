@@ -119,10 +119,12 @@ final class StandingNodes
     private function settled(Document $tree, WriteResult $written): WriteResult
     {
         $back = $this->compare->withForms($this->compare->unpositioned($written->source));
-        $this->collect((new ReadExtensions($this->read))->in($tree, $back, $written->diagnostics), $back, '');
+        $crs = new ReportedCrs($this->read, $tree, $written->diagnostics);
+        $this->collect((new ReadExtensions($this->read))->in($crs->cut(), $back, $written->diagnostics), $back, '');
         $kept = $this->paths === [] ? $written->diagnostics : array_values(array_filter(
             $written->diagnostics,
-            fn (Diagnostic $entry): bool => !$this->isContent($entry) || !$this->stands((string)$entry->path),
+            fn (Diagnostic $entry): bool => !$this->isContent($entry) || !$this->stands((string)$entry->path)
+                || $crs->has((string)$entry->path),
         ));
 
         return $kept === [] ? $written : new WriteResult($written->source, $kept);

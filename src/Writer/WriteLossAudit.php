@@ -294,7 +294,11 @@ trait WriteLossAudit
             $structure = $structure || $entry->code->value === 'structure-unspellable';
             $multilineCode = $multilineCode || $this->multilineWarning($tree, $entry);
         }
-        if ((!$structure && !$multilineCode) || !$this->comparableShape($tree)) {
+        if (
+            $written->diagnostics === []
+            || (!$structure && !$multilineCode && !(new VanishedBlocks($this->nodeRead))->hasEmptyParagraph($tree))
+            || !$this->comparableShape($tree)
+        ) {
             return $written;
         }
         $read = $this->compare->withForms($this->compare->unpositioned($written->source, $options));
@@ -316,7 +320,7 @@ trait WriteLossAudit
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $expected = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options));
         $expected = $expected instanceof Document ? $this->asRead($expected, $read, $written->diagnostics) : $expected;
-        $this->unreadBlocks($expected, $read, '', $lost, $below, $w, !$structure);
+        $this->unreadBlocks($expected, $read, '', $lost, $below, $w, $multilineCode && !$structure);
         $this->unreadReferenceKeys($expected, $read, '', $lost, $w);
 
         // A tree the reader rejects reads back with the fields a parse fills, so its read-back proves no misread.
@@ -556,6 +560,9 @@ trait WriteLossAudit
         ) {
             return;
         }
+        if ($read !== null && count($kept) > count($this->nodeRead->childList($read))) {
+            $kept = $this->withoutVanished($kept, $w);
+        }
         $pruned = $this->pruned($expected, $kept);
         if ($read !== null && $pruned !== null && $this->readEqual($pruned, $read)) {
             return;
@@ -626,6 +633,27 @@ trait WriteLossAudit
                 && !$this->lostParagraphBody($child, $childPath, $lost)
             ) {
                 $kept[$childPath] = $child;
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * C2-W-117, C2-W-124: `$kept` without the blocks that read back as none, whose loss nothing has reported yet.
+     *
+     * @param array<string, \MarkupCarve\Carve\Ast\Node> $kept
+     * @param \MarkupCarve\Carve\Writer\State $w
+     *
+     * @return array<string, \MarkupCarve\Carve\Ast\Node>
+     */
+    private function withoutVanished(array $kept, State $w): array
+    {
+        $vanished = new VanishedBlocks($this->nodeRead);
+        foreach ($kept as $path => $child) {
+            if ($vanished->has($child)) {
+                $w->lose((string)$path, Kinds::name($child), null);
+                unset($kept[$path]);
             }
         }
 

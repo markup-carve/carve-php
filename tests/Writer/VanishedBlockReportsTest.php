@@ -15,6 +15,9 @@ use PHPUnit\Framework\TestCase;
  */
 final class VanishedBlockReportsTest extends TestCase
 {
+    /**
+     * @var array
+     */
     private const BREAK = ['type' => 'soft_break'];
 
     /**
@@ -102,6 +105,60 @@ final class VanishedBlockReportsTest extends TestCase
             [self::leaf("[z](u)\r", 'b'), self::leaf("a\r"), self::leaf(self::BREAK)],
             "\\[z](u)\rb\n\na\r\n",
             ['field-unspellable /children/1/children/0/value', 'structure-unspellable /children/2/children/0'],
+        ];
+
+        yield 'empty paragraph in front of a CR, in a quote' => [
+            [self::quote(self::leaf(''), self::leaf("a\r"))],
+            ">\n>\n> a\r\n",
+            ['structure-unspellable /children/0/children/0', 'field-unspellable /children/0/children/1/children/0/value'],
+        ];
+
+        yield 'empty paragraph in front of a CR, beside another loss' => [
+            [self::quote(self::leaf(''), self::leaf("a\r")), self::heading(self::BREAK)],
+            ">\n>\n> a\r\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'field-unspellable /children/0/children/1/children/0/value',
+                'structure-unspellable /children/1',
+            ],
+        ];
+
+        yield 'empty paragraph in a quote in a list' => [
+            [
+                self::leaf("a\r"),
+                [
+                    'type' => 'list',
+                    'marker' => ['kind' => 'bullet', 'char' => '-'],
+                    'spacing' => 'tight',
+                    'children' => [['type' => 'list_item', 'children' => [self::quote(self::leaf(''), self::leaf('b'))]]],
+                ],
+            ],
+            "a\r\n\n- >\n  >\n  > b\n",
+            [
+                'field-unspellable /children/0/children/0/value',
+                'structure-unspellable /children/1/children/0/children/0/children/0',
+            ],
+        ];
+
+        // Only the last CR of the heading ends a line.
+        yield 'two texts with a CR behind a paragraph of a CR and a break' => [
+            [self::quote(self::leaf("\r", self::BREAK), self::heading("\r", "a\r"))],
+            "> \r\n>\n> == \ra\r\n",
+            [
+                'field-unspellable /children/0/children/0/children/0/value',
+                'structure-unspellable /children/0/children/0/children/1',
+                'field-unspellable /children/0/children/1/children/1/value',
+            ],
+        ];
+
+        yield 'escaped text and a CR in one block behind two losses' => [
+            [self::leaf(self::BREAK), self::leaf('b', self::BREAK), self::leaf("[z](u)\r", '"', self::BREAK, "a\r")],
+            "\n\n\nb\n\n\\[z](u)\r\\\"\na\r\n",
+            [
+                'structure-unspellable /children/0',
+                'structure-unspellable /children/1/children/1',
+                'field-unspellable /children/2/children/3/value',
+            ],
         ];
     }
 
