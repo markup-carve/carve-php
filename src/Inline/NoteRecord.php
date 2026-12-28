@@ -37,6 +37,27 @@ final class NoteRecord
      */
     private ?BracketReading $opened = null;
 
+    private ?BracketText $brackets = null;
+
+    public function __construct(private readonly string $text = '')
+    {
+    }
+
+    /**
+     * Forgets what the scans so far recorded.
+     */
+    public function forget(): void
+    {
+        $this->whole = [];
+        $this->joined = null;
+        $this->opened = null;
+    }
+
+    private function text(): BracketText
+    {
+        return $this->brackets ??= new BracketText($this->text);
+    }
+
     /**
      * The text behind an offset reads as it did, so what the earlier scans read holds there.
      */
@@ -57,21 +78,50 @@ final class NoteRecord
     }
 
     /**
-     * Whether the notes that are open at a line start stay open, with room for that many more entries: where every caret
-     * pair opens, or where each one is an ordinary bracket.
+     * Whether the notes that are open at a line start stay open where every caret pair opens, with room for that many more
+     * entries, that many other brackets open in the last of them, and whatever becomes of each `%%` behind.
      */
-    public function staysOpen(int $at, int $room, bool $caretsOpen): bool
+    public function staysOpened(int $at, int $room, int $above): bool
     {
-        if ($caretsOpen) {
-            return $this->opened?->staysOpen($at, $room) === true;
-        }
-        foreach ($this->whole as $reading) {
-            if ($reading->staysOpen($at, $room)) {
-                return true;
-            }
+        return $this->opened?->startsLine($at) === true && $this->opened->staysOpen($this->text(), $at, $room, $above);
+    }
+
+    /**
+     * Whether the note at a caret stays open with room for that many more entries, whatever becomes of each `%%` behind it.
+     */
+    public function staysText(int $start, int $room): bool
+    {
+        return $this->reading($start)?->staysOpen($this->text(), $start + 2, $room - 1, 0) === true;
+    }
+
+    /**
+     * Whether the last scan with every caret pair open tells what stands behind an offset.
+     */
+    public function openedMeets(int $at): bool
+    {
+        return $this->opened?->meetsAt($at) === true;
+    }
+
+    /**
+     * Whether that scan had that many brackets open at an offset, and nothing but brackets counts.
+     */
+    public function openedStandsAt(int $at, int $depth): bool
+    {
+        return $this->opened?->meetsAt($at) === true && $this->opened->isPlain() && $this->opened->depthAt($at) === $depth;
+    }
+
+    /**
+     * Whether the notes that this scan left open stay so where that many brackets are open now at an offset, some of them
+     * above the last of these notes, with room for that many more entries.
+     */
+    public function openedStays(int $at, int $depth, int $above, int $room): bool
+    {
+        if ($this->opened?->meetsAt($at) !== true) {
+            return false;
         }
 
-        return false;
+        return ($this->opened->isPlain() && $depth >= $this->opened->depthAt($at))
+            || $this->opened->fallsWithin($at, $above, $room);
     }
 
     public function isEmpty(): bool
@@ -124,12 +174,20 @@ final class NoteRecord
      */
     public function closes(int $start, int $room, bool $likely = false): ?bool
     {
+        return $this->reading($start)?->closes($start + 1, $room, $likely);
+    }
+
+    /**
+     * The reading that holds the note at a caret.
+     */
+    public function reading(int $start): ?BracketReading
+    {
         if ($this->joined?->holds($start + 1)) {
-            return $this->joined->closes($start + 1, $room, $likely);
+            return $this->joined;
         }
         foreach ($this->whole as $whole) {
             if ($whole->holds($start + 1)) {
-                return $whole->closes($start + 1, $room, $likely);
+                return $whole;
             }
         }
 

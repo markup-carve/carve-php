@@ -33,6 +33,7 @@ trait ScannerNotes
             return -1;
         }
         if ($this->notes?->texts->has($i)) {
+            $this->readTextNote($i);
             if ($this->notes->texts->neverClosed($i)) {
                 // C2-I-118: an unclosed note read as text still bounds what was read inside it while it was pushed.
                 $this->depthTextNotes++;
@@ -71,8 +72,8 @@ trait ScannerNotes
     {
         $this->notesOpen++;
         $this->noteStates[$start] = -1;
-        if ($this->notes?->mayClose($start) || ($this->readsNotesFirst() && $this->notesOpen === 1)) {
-            $this->reading = new BracketReading($start + 1);
+        if ($this->notes?->mayClose($start)) {
+            $this->reading = new BracketReading($start, $start + 1, 0, Tables::INLINE_DEPTH - $this->openEntries() - 1);
         }
     }
 
@@ -84,17 +85,9 @@ trait ScannerNotes
         if ($this->notesOpen === 0 && $this->notes === null && !$this->caretsOpen) {
             $this->altImages?->leaveNotes();
         }
-        if ($this->notes?->mayClose($start) || ($this->readsNotesFirst() && $this->notesOpen === 0)) {
+        if ($this->notes?->mayClose($start)) {
             $this->reading = null;
         }
-    }
-
-    /**
-     * Whether this is the first scan of a part: inside its notes each caret pair is an ordinary bracket.
-     */
-    private function readsNotesFirst(): bool
-    {
-        return $this->noteRecord !== null && $this->notes === null && !$this->caretsOpen;
     }
 
     /**
@@ -151,8 +144,8 @@ trait ScannerNotes
      */
     private function learnFrom(self $ahead): void
     {
-        if ($this->altImages !== null && $ahead->altImages !== null) {
-            $this->altImages->unsureTo = max($this->altImages->unsureTo, $ahead->altImages->unsureTo);
+        if ($ahead->altImages instanceof NoteImages) {
+            $this->noteImages?->doubt($ahead->altImages->unsureTo);
         }
     }
 
@@ -162,6 +155,7 @@ trait ScannerNotes
     private function forgetOutput(int $start): void
     {
         $this->altImages = $this->altImages?->ahead();
+        $this->noteImages = null;
         $this->closer = null;
         $this->attributeMemo = null;
         $this->tok = [];
@@ -206,6 +200,7 @@ trait ScannerNotes
     {
         if ($this->notesOpen > 0 && $this->notes === null) {
             $this->altImages?->caretInNote($i);
+            $this->caretInNote = $this->caretInNote || $this->noteImages !== null;
         }
         if (!$this->caretsOrdinary($i)) {
             return false;

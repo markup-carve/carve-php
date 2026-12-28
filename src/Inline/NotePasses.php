@@ -23,13 +23,6 @@ final class NotePasses
     private const MAX_PASSES = 8;
 
     /**
-     * Notes that may close, by caret offset, with their close, or -1 while one has not closed yet.
-     *
-     * @var array<int, int>
-     */
-    private array $candidates = [];
-
-    /**
      * The notes hidden from the scan with open caret pairs that stay open while they are read as it reads.
      *
      * @var array<int, true>
@@ -44,65 +37,51 @@ final class NotePasses
     public TextNotes $texts;
 
     /**
-     * Whether the last pass left nothing to change.
+     * How far a note reaches that closes only as the scans read ahead: what is settled up to there may open it again.
      */
-    public bool $isSettled = false;
+    public int $hiddenTo = 0;
 
     /**
      * @param \MarkupCarve\Carve\Inline\ReadBudget $budget What the notes of the content may read on their own.
-     * @param \MarkupCarve\Carve\Inline\NoteRecord $record
+     * @param \MarkupCarve\Carve\Inline\NoteRecord $record What earlier reads recorded, if they did.
+     * @param array<int, int> $candidates Notes that may close, by caret offset, with their close, or -1 while one has not
+     *   closed yet.
      */
-    public function __construct(private readonly ReadBudget $budget, private readonly NoteRecord $record)
-    {
+    public function __construct(
+        private readonly ReadBudget $budget,
+        private readonly NoteRecord $record = new NoteRecord(),
+        private array $candidates = [],
+    ) {
         $this->texts = new TextNotes();
     }
 
     /**
-     * Reads with one scanner after the other until the notes settle. A scan may read on past the end of the part, which
-     * then ends there. Returns the last scanner and its tokens, or null where one ran on to the end of the content.
+     * Reads with one scanner after the other until the notes settle. Returns the last scanner and its tokens, or null
+     * where a scan ran past the end of the part.
      *
-     * @param \Closure(int): \MarkupCarve\Carve\Inline\Scanner $scanner Gives a scanner that reads at least to an offset.
+     * @param \Closure(): \MarkupCarve\Carve\Inline\Scanner $scanner
      * @param int $end The end of the part.
      *
      * @return array{\MarkupCarve\Carve\Inline\Scanner, \MarkupCarve\Carve\Inline\TokenList}|null
      */
     public function run(Closure $scanner, int $end): ?array
     {
-        $open = $scanner($end)->withCaretsOpen();
+        $open = $scanner()->withCaretsOpen();
         $open->scan();
-        if ($open->end === $open->n && $open->reading !== null) {
-            $this->record->finishOpened($open->reading);
+        if ($open->end !== $end) {
+            return null;
         }
-        $end = $this->endBehind($open, $end);
         $this->candidates = $open->noteStates;
         $pass = 0;
-        while ($end !== null) {
-            $last = $scanner($end)->withNotes($this);
+        do {
+            $last = $scanner()->withNotes($this);
             $tokens = new TokenList($last->scan());
-            $end = $this->endBehind($last, $end);
-            $this->isSettled = !$this->narrow($last);
-            if ($end !== null && ($this->isSettled || ++$pass >= self::MAX_PASSES)) {
-                return [$last, $tokens];
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * The end of the part behind a scan that was to read to an offset, or null where it ran on to the end of the content.
-     */
-    private function endBehind(Scanner $scanner, int $end): ?int
-    {
-        if ($scanner->end > $end) {
-            if ($scanner->end === $scanner->n) {
+            if ($last->end !== $end) {
                 return null;
             }
-            // The notes there are found ahead of the scan (`findHidden()`).
-            $scanner->altImages?->doubtFrom($end);
-        }
+        } while (++$pass < self::MAX_PASSES && $this->narrow($last));
 
-        return $scanner->end;
+        return [$last, $tokens];
     }
 
     public function mayClose(int $start): bool
@@ -133,7 +112,18 @@ final class NotePasses
             $this->unclosed[$start] = true;
         } else {
             $this->candidates[$start] = $close;
+            $this->hiddenTo = max($this->hiddenTo, $close + 1);
         }
+    }
+
+    /**
+     * The carets of the notes that may close.
+     *
+     * @return array<int>
+     */
+    public function starts(): array
+    {
+        return array_keys($this->candidates);
     }
 
     /**
@@ -191,7 +181,7 @@ final class NotePasses
     /**
      * Keeps the notes that closed in the last pass, and returns whether the content needs another one.
      */
-    private function narrow(Scanner $last): bool
+    public function narrow(Scanner $last): bool
     {
         $changed = false;
         foreach ($last->noteStates as $start => $close) {

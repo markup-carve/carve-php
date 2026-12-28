@@ -16,13 +16,13 @@ final class LineRecords
     /**
      * The line starts of the current scan, and the last one of them.
      */
-    private OpenLines $current;
+    private LineReading $current;
 
     private ?LineStart $line = null;
 
-    private ?OpenLines $whole = null;
+    private ?LineReading $whole = null;
 
-    private ?OpenLines $near = null;
+    private ?LineReading $near = null;
 
     private bool $isUntold = false;
 
@@ -33,12 +33,12 @@ final class LineRecords
 
     public function __construct()
     {
-        $this->current = new OpenLines();
+        $this->current = new LineReading();
     }
 
     public function startScan(): void
     {
-        $this->current = new OpenLines();
+        $this->current = new LineReading();
         $this->isUntold = false;
         $this->cutTo = -1;
     }
@@ -48,7 +48,7 @@ final class LineRecords
      */
     public function forgetScan(): void
     {
-        $this->current = new OpenLines();
+        $this->current = new LineReading();
     }
 
     public function startLine(LineStart $line): void
@@ -88,7 +88,7 @@ final class LineRecords
         } else {
             $this->near = $this->current;
         }
-        $this->current = new OpenLines();
+        $this->current = new LineReading();
     }
 
     /**
@@ -103,6 +103,15 @@ final class LineRecords
         $this->isUntold = $this->isUntold || $from === null;
 
         return $from;
+    }
+
+    /**
+     * Whether an earlier scan tells that no image which is open at the last line start forms behind it.
+     */
+    public function formsNone(): bool
+    {
+        return $this->line !== null && ($this->whole?->formsFrom($this->line) === PHP_INT_MAX
+            || $this->near?->formsFrom($this->line) === PHP_INT_MAX);
     }
 
     /**

@@ -54,26 +54,9 @@ final class ImageNotePasses
     private ?ReadBudget $ownReads = null;
 
     /**
-     * What the scans of the parts tell of the brackets of the content.
-     */
-    private NoteRecord $record;
-
-    /**
      * The bytes the scans of the parts read.
      */
     private int $read = 0;
-
-    /**
-     * The passes of the last read that needed some.
-     */
-    private ?NotePasses $passes = null;
-
-    /**
-     * The carets of the notes that are text and that a part ended in.
-     *
-     * @var array<int>
-     */
-    private array $endedIn = [];
 
     public function __construct(
         private readonly Content $content,
@@ -82,7 +65,6 @@ final class ImageNotePasses
         private readonly int $mode,
         private readonly ?InlineCloser $closer = null,
     ) {
-        $this->record = new NoteRecord();
     }
 
     /**
@@ -93,30 +75,15 @@ final class ImageNotePasses
     public function scan(): array
     {
         $altImages = $this->ctx->altImages($this->content->t);
-        $parts = $altImages !== null;
-        if ($parts) {
-            $this->memo = new ScanMemo();
+        if ($altImages !== null) {
+            // A comment takes the rest of a cell, so there are no parts to read (C2-B-223).
+            $altImages->mayGuess = ($this->mode & Scanner::CELL) !== 0 || $this->ctx->inCell;
         }
-        for (;;) {
-            [$scanner, $tokens] = $this->read($altImages, null, PHP_INT_MAX);
-            if ($this->closesAny($scanner)) {
-                // What the parts settled inside the note does not hold, so no part ends in a note from now on.
-                $altImages = $this->startOver();
-                $parts = true;
-
-                continue;
-            }
-            if ($altImages === null || !$altImages->isUnsettled()) {
-                break;
-            }
-            if ($parts && $this->exceedsReads($scanner, $altImages)) {
-                // One last read builds the tokens with every comment of the parts in place.
-                $parts = false;
-                $this->readParts($altImages);
-                $altImages->startPart();
-            } elseif (!$altImages->settle($scanner)) {
-                break;
-            }
+        [$scanner, $tokens] = $this->scanContent($altImages);
+        if ($altImages?->stopped) {
+            $last = $this->readInNotes();
+            [$scanner, $tokens] = $last === null
+                ? $this->startOver() : [$last->scanner, $last->tokens];
         }
         if (!$scanner->delims && !$scanner->images) {
             // The delimiter pass would return the list as it is.
@@ -128,33 +95,67 @@ final class ImageNotePasses
     }
 
     /**
-     * Whether a note that a part ended in closes after all, since a `%%` behind it was settled.
+     * Reads the content in parts that may end in notes which stay open, or null where that would take a guess too.
      */
-    private function closesAny(Scanner $scanner): bool
+    private function readInNotes(): ?NoteScan
     {
-        $notes = $this->endedIn;
-        $this->endedIn = [];
-        foreach ($notes as $start) {
-            $wasClosed = $this->passes?->texts->has($start) && !$this->passes->texts->neverClosed($start);
-            if ($wasClosed || ($scanner->noteStates[$start] ?? -1) >= 0) {
-                return true;
+        $text = $this->content->t;
+        $scanners = new NoteScanners(
+            $this->content,
+            $this->ctx,
+            $this->depth,
+            $this->mode,
+            $this->closer,
+            new NoteImages($text, $this->ctx->linkKeys !== []),
+            new NoteRecord($text),
+        );
+
+        return (new NoteParts($scanners, $text))->read();
+    }
+
+    /**
+     * Reads the content from its start on, with a guess.
+     *
+     * @return array{\MarkupCarve\Carve\Inline\Scanner, \MarkupCarve\Carve\Inline\TokenList}
+     */
+    private function startOver(): array
+    {
+        $this->ownReads = null;
+        $this->read = 0;
+
+        return $this->scanContent($this->ctx->altImages($this->content->t));
+    }
+
+    /**
+     * Reads the content in parts outside every note, and stops where it would take a guess that it may not take.
+     *
+     * @return array{\MarkupCarve\Carve\Inline\Scanner, \MarkupCarve\Carve\Inline\TokenList}
+     */
+    private function scanContent(?AltImages $altImages): array
+    {
+        $parts = $altImages !== null;
+        if ($parts) {
+            $this->memo = new ScanMemo();
+        }
+        for (;;) {
+            [$scanner, $tokens] = $this->read($altImages, null, PHP_INT_MAX);
+            if ($altImages === null || !$altImages->isUnsettled()) {
+                break;
+            }
+            if ($parts && $this->exceedsReads($scanner, $altImages)) {
+                // One last read builds the tokens with every comment of the parts in place.
+                $parts = false;
+                $this->readParts($altImages);
+                if ($altImages->stopped) {
+                    break;
+                }
+                $altImages->startPart();
+            } elseif (!$altImages->settle($scanner)) {
+                break;
             }
         }
 
-        return false;
-    }
-
-    private function startOver(): ?AltImages
-    {
-        $this->memo = new ScanMemo();
-        $this->ownReads = null;
-        $this->record = new NoteRecord();
-        $altImages = $this->ctx->altImages($this->content->t);
-        if ($altImages !== null) {
-            $altImages->partsInNotes = false;
-        }
-
-        return $altImages;
+        return [$scanner, $tokens];
     }
 
     /**
@@ -179,17 +180,14 @@ final class ImageNotePasses
         while ($mark->at < $n) {
             $before = $this->read;
             $next = $this->settlePart($altImages, $mark, $goal);
-            if ($next->textNoteFloors !== [] && $next->at < $n) {
-                array_push($this->endedIn, ...$this->passes?->texts->unclosed() ?? []);
-            }
-            // Behind a note that may close after all, each `%%` has to show that once more.
-            if ($this->endedIn === []) {
-                $altImages->settleRest($mark->at, $next->at);
-            }
             $altImages->endPart($next->at);
             $ahead->spend(max(0, $this->read - $before - self::READS_OF_PART * ($next->at - $mark->at)));
             if ($ahead->isSpent()) {
                 $goal = $n;
+                $altImages->stopped = !$altImages->mayGuess;
+            }
+            if ($altImages->stopped) {
+                return;
             }
             $mark = $next;
         }
@@ -215,57 +213,28 @@ final class ImageNotePasses
      */
     private function read(?AltImages $altImages, ?ScanMark $mark, int $goal): array
     {
-        $this->startRead($altImages);
+        $altImages?->startRead();
         $scanner = $this->scanner($altImages, $mark, $goal);
         $tokens = new TokenList($scanner->scan());
-        $this->countRead($scanner);
-        if ($mark !== null && $scanner->end === $scanner->n && $scanner->reading !== null) {
-            $this->record->finish($scanner->reading);
-        }
+        $this->read += $scanner->end - $scanner->from;
         if (!$this->hasOpenNote($scanner)) {
-            $altImages?->finishScan($scanner->end, $scanner->depthPeak, $scanner->formed);
-
             return [$scanner, $tokens];
         }
         // The later scans read the part that the first one found.
-        $this->startRead($altImages);
+        $end = $scanner->end;
+        $altImages?->startRead();
         $this->ownReads ??= new ReadBudget(self::FREE_OWN, self::READS_OWN, $scanner->n);
-        $this->passes = $passes = new NotePasses($this->ownReads, $this->record);
-        $last = null;
-        $settled = $passes->run(function (int $end) use ($altImages, $mark, &$last): Scanner {
-            $this->countRead($last);
+        $settled = (new NotePasses($this->ownReads))->run(function () use ($altImages, $mark, $end): Scanner {
+            $this->read += $end - ($mark->at ?? 0);
 
-            return $last = $this->scanner($altImages, $mark, $end);
-        }, $scanner->end);
-        $this->countRead($last);
+            return $this->scanner($altImages, $mark, $end);
+        }, $end);
         if ($settled === null) {
             // Most often a note is left open there, and the part takes the rest of the content.
             return $this->read($altImages, $mark, PHP_INT_MAX);
         }
-        if ($passes->isSettled) {
-            $altImages?->finishScan($settled[0]->end, $settled[0]->depthPeak, $settled[0]->formed);
-        }
 
         return $settled;
-    }
-
-    private function countRead(?Scanner $scanner): void
-    {
-        $this->read += $scanner === null ? 0 : $scanner->end - $scanner->from;
-    }
-
-    /**
-     * What stands behind the last `%%` that was settled, or that a scan was not sure of, reads as it did.
-     */
-    private function startRead(?AltImages $altImages): void
-    {
-        if ($altImages?->inParts) {
-            $this->record->holdBehind(max($altImages->settledNow, $altImages->unsureTo));
-            $altImages->settledNow = -1;
-        } else {
-            $this->record = new NoteRecord();
-        }
-        $altImages?->startRead();
     }
 
     private function hasOpenNote(Scanner $scanner): bool
@@ -278,6 +247,6 @@ final class ImageNotePasses
         $scanner = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $altImages, $this->memo))
             ->withCloser($this->closer);
 
-        return $mark === null ? $scanner : $scanner->withPart($mark, $goal, $this->record);
+        return $mark === null ? $scanner : $scanner->withPart($mark, $goal);
     }
 }

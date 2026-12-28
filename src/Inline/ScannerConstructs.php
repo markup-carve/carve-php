@@ -317,6 +317,8 @@ trait ScannerConstructs
             return -1;
         }
         if ($this->altImages?->keeps($i, count($this->frames), count($this->capDelims) + $this->depthTextNotes)) {
+            $this->reading?->keepPercent($i);
+
             return -1;
         }
         $start = $i;

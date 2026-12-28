@@ -54,13 +54,13 @@ final class TextNotes
     }
 
     /**
-     * The carets of the notes that never closed.
+     * The carets of the notes.
      *
      * @return array<int>
      */
-    public function unclosed(): array
+    public function starts(): array
     {
-        return array_keys(array_filter($this->ends, static fn (int $end, int $start): bool => $end === $start + 1, ARRAY_FILTER_USE_BOTH));
+        return array_keys($this->ends);
     }
 
     /**

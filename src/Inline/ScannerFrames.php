@@ -127,6 +127,7 @@ trait ScannerFrames
             [, $close] = $this->altImages?->keepsInLabel($stop) ? $this->labelEnd($q, false) : [$stop, -1];
             if ($close >= 0) {
                 $this->altImages?->keepInLabel($stop);
+                $this->reading?->keepPercent($stop);
             }
         }
 
