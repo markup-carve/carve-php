@@ -94,11 +94,15 @@ trait WriteLineEndLosses
 
     /**
      * C2-W-088: a CR at a line end never reads back, so the read-back of the whole tree cannot check the escapes that the
-     * local write placed beside one. The passes check them group by group where the tree loses nothing else.
+     * local write placed beside one. The passes check them group by group, and their form counts where it loses nothing else.
      */
     private function escapesBesideLineEndCrs(Node $tree, WriteResult $local): bool
     {
-        if ($local->diagnostics === [] || !str_contains($local->source, "\r\n") || !str_contains($local->source, Atom::ESCAPE)) {
+        if ($local->diagnostics === [] || !str_contains($local->source, "\r\n")) {
+            return false;
+        }
+        // Escapes that only keep a sign apart settle in the local write, as they do without a CR (C2-W-090).
+        if (substr_count($local->source, Atom::ESCAPE) === array_sum(array_map('count', $this->text->signEscapes))) {
             return false;
         }
         foreach ($local->diagnostics as $entry) {
@@ -120,6 +124,40 @@ trait WriteLineEndLosses
     }
 
     /**
+     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $losses The losses of the passes.
+     */
+    private function losesOnlyCrs(array $losses): bool
+    {
+        foreach ($losses as [$node, $field]) {
+            if ($field !== 'value' || !str_ends_with($node->value ?? '', "\r")) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The index of the first soft break that ends the block of `$children`. Null where the block holds only CRs beside its
+     * breaks, as it reads back as no block.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     */
+    private function endingBreaks(array $children): ?int
+    {
+        $from = 0;
+        $kept = false;
+        foreach ($children as $at => $child) {
+            if (!$this->nodeRead->is($child, NodeType::SoftBreak)) {
+                $from = $at + 1;
+                $kept = $kept || trim($this->nodeRead->string($child, 'value') ?? 'x', "\r") !== '';
+            }
+        }
+
+        return $kept ? $from : null;
+    }
+
+    /**
      * C2-W-016, C2-W-117: `$repaired` with the losses at line ends that only the local write reports: a CR, and a soft break
      * that ends its block. No spelling keeps them, and the passes stop at the first loss of a group or, where it loses
      * only CRs, report none.
@@ -130,15 +168,23 @@ trait WriteLineEndLosses
         $known = [];
         foreach ($repaired->diagnostics as $entry) {
             $known[(string)$entry->path] = true;
-            if ($entry->knownCode() === DiagnosticCode::StructureUnspellable) {
+            // A loss of the document stands for blocks that moved, not for each block.
+            if ($entry->path !== '' && $entry->knownCode() === DiagnosticCode::StructureUnspellable) {
                 $lost[(string)$entry->path] = true;
             }
         }
         $added = [];
+        $breaks = [];
         foreach ($local->diagnostics as $entry) {
             $path = (string)$entry->path;
-            $atLineEnd = $this->losesCr($tree, $path) || $this->nodeRead->is($this->nodeAt($tree, $path), NodeType::SoftBreak);
-            if ($atLineEnd && !isset($known[$path]) && $this->independentLineLoss($tree, $path, $lost)) {
+            $lineEnd = $this->losesCr($tree, $path);
+            if (!$lineEnd && $this->nodeRead->is($this->nodeAt($tree, $path), NodeType::SoftBreak)) {
+                $slash = (int)strrpos($path, '/');
+                $block = substr($path, 0, (int)strrpos(substr($path, 0, $slash), '/'));
+                $breaks[$block] ??= $this->endingBreaks($this->nodeRead->childList($this->nodeAt($tree, $block))) ?? PHP_INT_MAX;
+                $lineEnd = (int)substr($path, $slash + 1) >= $breaks[$block];
+            }
+            if ($lineEnd && !isset($known[$path]) && $this->independentLineLoss($tree, $path, $lost)) {
                 $added[] = $entry;
             }
         }

@@ -81,6 +81,22 @@ final class LineEndLossReportsTest extends TestCase
             ],
         ];
 
+        yield 'moved blocks in front of another CR' => [
+            [
+                self::paragraph('*b*', self::SOFT_BREAK, "\r", self::SOFT_BREAK, 'z'),
+                self::paragraph("y\r"),
+            ],
+            "\\*b*\n\r\nz\n\ny\r\n",
+            ['field-unspellable /children/0/children/2/value', 'field-unspellable /children/1/children/0/value'],
+        ];
+
+        // The marker keeps no line, so the text behind it takes the escape of a line of its own.
+        yield 'heading that starts with a CR' => [
+            [['type' => 'heading', 'level' => 2] + self::paragraph("\r", self::SOFT_BREAK, '%% c')],
+            "== \r\n   \\%% c\n",
+            ['structure-unspellable /children/0'],
+        ];
+
         // C2-W-166: `fmt` drops the CR, so only the recommended escapes conform.
         yield 'escapes before a CR' => [
             [self::paragraph("<===>\r")],
