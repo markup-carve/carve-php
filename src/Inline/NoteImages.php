@@ -116,17 +116,15 @@ final class NoteImages extends AltImages
         $this->records?->startScan();
     }
 
-    public function ahead(): static
+    protected function startAhead(): void
     {
-        $ahead = parent::ahead();
-        $ahead->records = null;
-        $ahead->before = [];
-        $ahead->nextBefore = 0;
-        $ahead->hiddenLoose = [];
-        $ahead->formed = [];
-        $ahead->openers = [];
-
-        return $ahead;
+        parent::startAhead();
+        $this->records = null;
+        $this->before = [];
+        $this->nextBefore = 0;
+        $this->hiddenLoose = [];
+        $this->formed = [];
+        $this->openers = [];
     }
 
     public function doubt(int $to): void

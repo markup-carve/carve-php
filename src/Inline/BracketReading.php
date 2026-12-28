@@ -73,7 +73,7 @@ final class BracketReading
     private array $fall = [];
 
     /**
-     * @var array<int> The offset of each bracket.
+     * @var array<int> The offset of each bracket, listed when a depth is asked for: a long reading may never need it.
      */
     private array $offsets = [];
 
@@ -188,7 +188,7 @@ final class BracketReading
     {
         if ($this->worst === null) {
             $this->worst = new WorstFall($text, $this->to, $this->rest?->worstFall($text));
-            $this->worst->read($this->start, array_combine($this->offsets, $this->steps), $this->percents, $this->lineStarts);
+            $this->worst->read($this->start, array_combine(array_keys($this->numbers), $this->steps), $this->percents, $this->lineStarts);
         }
 
         return $this->worst;
@@ -220,6 +220,9 @@ final class BracketReading
      */
     private function numberAt(int $at): int
     {
+        if (count($this->offsets) !== count($this->numbers)) {
+            $this->offsets = array_keys($this->numbers);
+        }
         $low = 0;
         $high = count($this->offsets);
         while ($low < $high) {
@@ -271,7 +274,6 @@ final class BracketReading
         $extension = end($this->extensions);
         $this->numbers[$at] = count($this->steps);
         $this->steps[] = $step;
-        $this->offsets[] = $at;
         $this->above[] = $extension === false ? PHP_INT_MAX : $open - $extension - 1;
     }
 

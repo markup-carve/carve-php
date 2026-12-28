@@ -204,21 +204,26 @@ class AltImages
     /**
      * What reads a note ahead of the scan: it takes each `%%` as the scan does, which learns nothing from it.
      */
-    public function ahead(): static
+    public function ahead(): self
     {
         $ahead = clone $this;
-        $ahead->settledBehind = $this->settlesNext();
-        $ahead->cutBefore = $this->cut;
-        $ahead->kept = [];
-        $ahead->inLabels = [];
-        $ahead->numbers = [];
-        $ahead->cut = [];
-        $ahead->keptInFront = $this->lastKept();
-        $ahead->lines = new ClosedLines();
-        $ahead->starts = null;
-        $ahead->isAhead = true;
+        $ahead->startAhead();
 
         return $ahead;
+    }
+
+    protected function startAhead(): void
+    {
+        $this->settledBehind = $this->settlesNext();
+        $this->keptInFront = $this->lastKept();
+        $this->cutBefore = $this->cut;
+        $this->kept = [];
+        $this->inLabels = [];
+        $this->numbers = [];
+        $this->cut = [];
+        $this->lines = new ClosedLines();
+        $this->starts = null;
+        $this->isAhead = true;
     }
 
     /**
