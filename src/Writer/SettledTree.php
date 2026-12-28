@@ -8,15 +8,19 @@ use Closure;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\CarveNodeError;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
@@ -68,6 +72,11 @@ final class SettledTree
     private array $above = [];
 
     /**
+     * @var array<string, true> The path of each node and list above a node that is lost without a report.
+     */
+    private array $costly = [];
+
+    /**
      * @var array<string, \MarkupCarve\Carve\Ast\Node> The definitions of the tree by the type and the key.
      */
     private array $definitions = [];
@@ -75,11 +84,23 @@ final class SettledTree
     private bool $hasKeptHardBreak = false;
 
     /**
+     * How many losses the write of the supplied tree names at a node above only.
+     */
+    private int $unnamed = 0;
+
+    /**
      * @var array<string, true> The path of each node and list above an unsaved node. Reported hard breaks in such a list are left out.
      */
     private array $unsaved = [];
 
+    /**
+     * The block whose content is walked, null outside of the ones whose texts have another form.
+     */
+    private Paragraph|Heading|CellParagraph|null $leaf = null;
+
     private readonly NodeRead $read;
+
+    private readonly SettledText $text;
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
@@ -100,6 +121,7 @@ final class SettledTree
             }
         }
         $this->read = new NodeRead();
+        $this->text = new SettledText();
     }
 
     /**
@@ -110,16 +132,28 @@ final class SettledTree
      */
     public function without(array $diagnostics, array $silent): ?Document
     {
-        $this->lost = array_fill_keys($silent, true);
+        // One tree can be settled for another list of silent losses again.
+        $this->supplied = $this->moved = $this->standIns = $this->carried = $this->losses = $this->above = $this->costly = [];
+        $this->unnamed = 0;
+        $silent = array_fill_keys($silent, true);
+        $this->lost = $silent;
+        foreach (array_keys($silent) as $path) {
+            $this->addAbove($path, $this->costly);
+        }
         foreach ($diagnostics as $entry) {
             $path = $this->hostPath((string)$entry->path);
             $this->losses[$path][] = $entry;
             $this->lost[$path] = true;
         }
-        foreach (array_keys($this->lost) as $path) {
-            for ($at = $path; $at !== '' && !isset($this->above[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
-                $this->above[$at] = true;
+        foreach ((new LineLosses())->in($this->tree) as $path => $entry) {
+            $this->lost[$path] = true;
+            if (!isset($this->losses[$path])) {
+                $this->losses[$path] = [$entry];
+                $this->unnamed += isset($silent[$path]) ? 0 : 1;
             }
+        }
+        foreach (array_keys($this->lost) as $path) {
+            $this->addAbove($path, $this->above);
         }
         foreach ($this->tree->children as $child) {
             if ($child instanceof Node && $this->isDefinition($child)) {
@@ -137,9 +171,28 @@ final class SettledTree
         return $this->supplied === [] || !$settled instanceof Document ? null : $settled;
     }
 
+    /**
+     * @param string $path
+     * @param array<string, true> $paths Gets `$path` and each one above it.
+     */
+    private function addAbove(string $path, array &$paths): void
+    {
+        for ($at = $path; $at !== '' && !isset($paths[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
+            $paths[$at] = true;
+        }
+    }
+
     public function hasKeptHardBreak(): bool
     {
         return $this->hasKeptHardBreak;
+    }
+
+    /**
+     * How many losses the write of the supplied tree names at a node above only.
+     */
+    public function unnamed(): int
+    {
+        return $this->unnamed;
     }
 
     /**
@@ -254,46 +307,173 @@ final class SettledTree
      */
     private function nodes(array $nodes, string $path, string $at): array
     {
-        $out = [];
-        $supplied = [];
+        return $this->settledParts($nodes, $path, new SettledList($at))[0];
+    }
+
+    /**
+     * The blocks that stand for `$node`, several where its source has a blank line.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path The path in the supplied tree.
+     * @param \MarkupCarve\Carve\Writer\SettledList $list The settled list that takes the blocks.
+     * @param string $at The path of that list.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function blocks(Node $node, string $path, SettledList $list, string $at): array
+    {
+        $around = $this->leaf;
+        if ($node instanceof Paragraph || $node instanceof Heading || $node instanceof CellParagraph) {
+            $this->leaf = $node;
+        } elseif ($node instanceof BlockContent) {
+            $this->leaf = null;
+        }
+        try {
+            // A blank line ends the caption too.
+            $isSplittable = ($node instanceof Heading || ($node instanceof Paragraph && $node->caption === null))
+                && !str_ends_with($at, '/caption/children');
+            if (!$isSplittable) {
+                $settled = $this->node($node, $path, $list->next());
+
+                return [$settled instanceof ListNode ? $this->spaced($settled, $path) : $settled];
+            }
+            $content = new SettledList($list->next() . '/children', $at, $list->count());
+            $parts = $this->settledParts($this->read->childList($node), "$path/children", $content);
+            $first = $parts[0] === $node->children ? $node : $this->read->with($node, ['children' => $parts[0]]);
+            $others = array_map(
+                static fn (array $part): Paragraph => new Paragraph(
+                    array_values(array_filter($part, static fn (Node $child): bool => $child instanceof InlineContent)),
+                ),
+                array_slice($parts, 1),
+            );
+
+            return [$first, ...$others];
+        } finally {
+            $this->leaf = $around;
+        }
+    }
+
+    /**
+     * `$list` with the spacing that it reads as where its own is lost: one item of one block reads as tight.
+     */
+    private function spaced(ListNode $list, string $path): ListNode
+    {
+        $isOneBlock = count($list->children) === 1 && count($this->read->childList($list->children[0])) === 1;
+        if (!$isOneBlock || $list->spacing !== ListSpacing::Loose) {
+            return $list;
+        }
+        foreach ($this->losses[$path] ?? [] as $entry) {
+            if ((string)$entry->path === $path . '/spacing') {
+                $this->carried[] = $entry;
+
+                return $list->withSpacing(ListSpacing::Tight);
+            }
+        }
+
+        return $list;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\SettledList $list Gets what stands for `$nodes`.
+     *
+     * @return array<int, array<\MarkupCarve\Carve\Ast\Node>>
+     */
+    private function settledParts(array $nodes, string $path, SettledList $list): array
+    {
         $moved = [];
         $count = count($nodes);
+        $at = $list->path();
         [$start, $end] = $this->breaksAtEdges($nodes);
         for ($index = 0; $index < $count; $index += $length) {
-            $length = $this->runLength($nodes, $index);
+            $isEdge = $index < $start || $index >= $end;
+            $length = $this->runLength($nodes, $index, !$isEdge && $list->canSplit());
             $run = array_slice($nodes, $index, $length);
             $paths = array_map(static fn (int $next): string => $path . '/' . ($index + $next), array_keys($run));
             $isLost = array_intersect_key(array_flip($paths), $this->lost) !== [];
             // The rounds of a block that stands in no other one end alone.
             $isAlone = !$isLost || $path === '/children' || !$this->isWritable($run[0]);
-            $settled = $isAlone ? null : $this->settled($run, $paths[0], $index < $start || $index >= $end);
-            foreach ($run as $next => $node) {
-                $from = $paths[$next];
-                $to = $at . '/' . count($out);
-                $moved[$from] = $settled === null ? $to : null;
-                if ($settled === null) {
-                    $supplied[] = $from;
-                    // What stands in a node that was written alone has no other loss.
-                    $out[] = $isAlone && isset($this->above[$from]) ? $this->node($node, $from, $to) : $node;
-                }
+            $settled = null;
+            if ($isLost && $run[0] instanceof Text) {
+                $settled = $this->settledText($run[0], $list, $index + 1 === $count, isset($this->costly[$path]));
+            } elseif (!$isAlone) {
+                $settled = $this->settled($run, $paths[0], $isEdge);
             }
-            if ($settled !== null) {
+            if (!$list->canSplit() && in_array(null, $settled ?? [], true)) {
+                $settled = null;
+            }
+            if ($settled === null) {
                 foreach ($run as $next => $node) {
-                    array_push($this->carried, ...$this->lossesIn($node, $paths[$next]));
+                    $from = $paths[$next];
+                    $moved[$from] = $list->next();
+                    // What stands in a node that was written alone has no other loss.
+                    $blocks = $isAlone && isset($this->above[$from]) ? $this->blocks($node, $from, $list, $at) : [$node];
+                    foreach ($blocks as $block) {
+                        $list->add($block, $from);
+                    }
                 }
-                foreach (array_keys($settled) as $next) {
-                    $this->standIns[$at . '/' . (count($out) + $next)] = true;
-                }
-                array_push($out, ...$settled);
-                array_push($supplied, ...array_fill(0, count($settled), $path . '/' . $index));
+
+                continue;
             }
+            foreach ($run as $next => $node) {
+                $moved[$paths[$next]] = null;
+                array_push($this->carried, ...$this->lossesIn($node, $paths[$next]));
+            }
+            $this->addStandIns($settled, $paths[0], $list);
         }
-        if ($out !== $nodes) {
-            $this->supplied[$at] = $supplied;
+        $parts = $list->parts();
+        if ($parts !== [$nodes]) {
+            $this->supplied += $list->supplied();
             $this->moved += $moved;
         }
 
-        return $out;
+        return $parts;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node|null> $settled Null for a blank line.
+     * @param string $path The supplied path that they stand for.
+     * @param \MarkupCarve\Carve\Writer\SettledList $list
+     */
+    private function addStandIns(array $settled, string $path, SettledList $list): void
+    {
+        foreach ($settled as $node) {
+            if ($node === null) {
+                $list->split();
+            } else {
+                $this->standIns[$list->next()] = true;
+                $list->add($node, $path);
+            }
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Text $text
+     * @param \MarkupCarve\Carve\Writer\SettledList $list
+     * @param bool $isLast
+     * @param bool $isCostly Whether its block loses a node without a report. Only there the first blanks are left out.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node|null>|null
+     */
+    private function settledText(Text $text, SettledList $list, bool $isLast, bool $isCostly): ?array
+    {
+        if ($this->leaf instanceof CellParagraph) {
+            $inCell = $this->text->inCell($text);
+
+            return $inCell === null ? null : [$inCell];
+        }
+
+        if ($this->leaf === null) {
+            return null;
+        }
+
+        $isFirst = $list->canSplit() && $list->isAtStart();
+        $isIndented = $list->canSplit() && $list->isAtLineStart() && ($isCostly || !$list->isEmpty());
+        $flush = $isIndented ? $this->text->withoutIndent($text) : $text;
+
+        return $this->text->lines($flush, $isFirst, $list->canSplit() && $isLast)
+            ?? ($flush === $text ? null : ($flush->value === '' ? [] : [$flush]));
     }
 
     /**
@@ -336,17 +516,23 @@ final class SettledTree
     }
 
     /**
-     * How many nodes from `$index` on are taken together: the writer joins the code or math spans side by side.
+     * How many nodes from `$index` on are taken together: the writer joins the code or math spans side by side, and the soft
+     * breaks behind a break make a blank line.
      *
      * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $index
+     * @param bool $canSplit Whether a blank line can stand there.
      */
-    private function runLength(array $nodes, int $index): int
+    private function runLength(array $nodes, int $index, bool $canSplit): int
     {
         $first = $nodes[$index];
-        $isJoined = $first instanceof Code || $first instanceof Math;
+        $next = match (true) {
+            $first instanceof Code, $first instanceof Math => $first::class,
+            $canSplit && $this->isBreak($first) => SoftBreak::class,
+            default => null,
+        };
         $length = 1;
-        while ($isJoined && isset($nodes[$index + $length]) && $nodes[$index + $length] instanceof $first) {
+        while ($next !== null && ($nodes[$index + $length] ?? null) instanceof $next) {
             $length++;
         }
 
@@ -386,12 +572,16 @@ final class SettledTree
      * @param string $path The path of the first one.
      * @param bool $isEdge Whether they are breaks before or behind all else. Only there a break is lost for itself.
      *
-     * @return array<\MarkupCarve\Carve\Ast\Node>|null
+     * @return array<\MarkupCarve\Carve\Ast\Node|null>|null Null in the list for a blank line.
      */
     private function settled(array $nodes, string $path, bool $isEdge): ?array
     {
         $first = $nodes[0];
         if ($first instanceof SoftBreak || $first instanceof HardBreak) {
+            if (count($nodes) > 1) {
+                return $first instanceof HardBreak ? [new HardBreak(), null] : [null];
+            }
+
             return $isEdge ? $this->settledBreak($first, $path) : null;
         }
         if (!$first instanceof InlineContent) {
@@ -404,7 +594,15 @@ final class SettledTree
             return $back;
         }
 
-        return count($back) === 1 && $back[0] instanceof Paragraph ? $this->read->childList($back[0]) : null;
+        $settled = [];
+        foreach ($back as $at => $block) {
+            if (!$block instanceof Paragraph) {
+                return null;
+            }
+            array_push($settled, ...($at === 0 ? [] : [null]), ...$this->read->childList($block));
+        }
+
+        return $settled;
     }
 
     /**
@@ -444,7 +642,8 @@ final class SettledTree
         $children = array_values(array_filter($all, static fn (Node $node): bool => $node instanceof BlockContent));
         $document = new Document($children, extensions: $this->tree->extensions);
         $written = ($this->write)($document, new MovedLayout());
-        $isLost = static fn (Diagnostic $entry): bool => str_starts_with((string)$entry->path, $place);
+        // A blank line in an image is reported at the document, since the source has a block more.
+        $isLost = static fn (Diagnostic $entry): bool => (string)$entry->path === '' || str_starts_with((string)$entry->path, $place);
         if (array_filter($written->result->diagnostics, $isLost) === []) {
             return null;
         }
