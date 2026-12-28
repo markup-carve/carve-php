@@ -171,6 +171,45 @@ final class VanishedBlockReportsTest extends TestCase
             ],
         ];
 
+        yield 'shortcut references behind an empty paragraph and one that splits' => [
+            [
+                self::quote(
+                    self::leaf(''),
+                    self::leaf('s', self::BREAK, "\r", self::BREAK, 't'),
+                    self::leaf(self::shortcut('a')),
+                    self::leaf(self::shortcut('b')),
+                ),
+                self::definition('a'),
+                self::definition('b'),
+            ],
+            ">\n>\n> s\n> \r\n> t\n>\n> [a]\n>\n> [b]\n\n[a]: /u\n\n[b]: /u\n",
+            ['structure-unspellable /children/0/children/0', 'field-unspellable /children/0/children/1/children/2/value'],
+        ];
+
+        yield 'an empty paragraph between two shortcut references, in front of a paragraph that splits' => [
+            [
+                self::leaf(self::shortcut('a')),
+                self::leaf(self::BREAK),
+                self::leaf('s', self::BREAK, "\r", self::BREAK, 't'),
+                self::leaf(self::shortcut('b')),
+                self::definition('a'),
+                self::definition('b'),
+            ],
+            "[a]\n\n\n\ns\n\r\nt\n\n[b]\n\n[a]: /u\n\n[b]: /u\n",
+            ['structure-unspellable /children/1/children/0', 'field-unspellable /children/2/children/2/value'],
+        ];
+
+        // The paragraph around the reference stands; only its key is lost.
+        yield 'a reference with another key behind an empty paragraph' => [
+            [
+                self::leaf(''),
+                self::leaf("z\r", ['key' => 'x*y', 'refForm' => 'collapsed'] + self::shortcut('t')),
+                self::definition('x*y'),
+            ],
+            "\n\n\nz\r[t][]\n\n[x*y]: /u\n",
+            ['structure-unspellable /children/0/children/0', 'field-unspellable /children/1/children/1/key'],
+        ];
+
         // The paragraph reads back with its first CR.
         yield 'paragraph of two CRs behind a paragraph of one break' => [
             [self::leaf(self::BREAK), self::leaf("\r", "\r")],

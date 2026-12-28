@@ -306,26 +306,40 @@ trait WriteLossAudit
             $written = $this->reconcileMultilineCode($written, $tree, $read);
             $structure = in_array('structure-unspellable', $written->codes(), true);
         }
-        // The loss paths, true for a lost node, and every loss path with its ancestors.
+        // The loss paths, true for a lost node.
         $lost = [];
-        $below = [];
         foreach ($written->diagnostics as $entry) {
             $at = (string)$entry->path;
             $lost[$at] = ($lost[$at] ?? false) || $entry->code->value === 'structure-unspellable';
-            for (; $at !== '' && !isset($below[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
-                $below[$at] = true;
-            }
-            $below[''] = true;
         }
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $expected = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options));
         $expected = $expected instanceof Document ? $this->asRead($expected, $read, $written->diagnostics) : $expected;
+        $changedKeys = (new ReadKeys($this->nodeRead))->changed($expected, $read, $lost);
+        $below = $this->withAncestors([...array_keys($lost), ...array_keys($changedKeys, true, true)]);
         $this->unreadBlocks($expected, $read, '', $lost, $below, $w, $multilineCode && !$structure);
-        $this->unreadReferenceKeys($expected, $read, '', $lost, $w);
+        $this->changedKeys($expected, $read, $changedKeys, $lost, $w);
 
         // A tree the reader rejects reads back with the fields a parse fills, so its read-back proves no misread.
         return $w->losses === [] || !$this->readerAccepts($tree, $options) ? $written
             : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$w->losses]));
+    }
+
+    /**
+     * @param array<int|string> $paths
+     *
+     * @return array<string, true> The paths and their ancestors.
+     */
+    private function withAncestors(array $paths): array
+    {
+        $all = $paths === [] ? [] : ['' => true];
+        foreach ($paths as $path) {
+            for ($at = (string)$path; $at !== '' && !isset($all[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
+                $all[$at] = true;
+            }
+        }
+
+        return $all;
     }
 
     /**
@@ -395,6 +409,23 @@ trait WriteLossAudit
         }
 
         return $changed;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $expected
+     * @param \MarkupCarve\Carve\Ast\Node $read
+     * @param array<string, bool> $changed What `ReadKeys` gives.
+     * @param array<string, bool> $lost
+     * @param \MarkupCarve\Carve\Writer\State $w
+     */
+    private function changedKeys(Node $expected, Node $read, array $changed, array $lost, State $w): void
+    {
+        foreach ($changed as $path => $isChanged) {
+            if ($isChanged && !isset($lost[$path])) {
+                $w->lose(substr($path, 0, -strlen('/key')), 'link', 'key');
+            }
+        }
+        $this->unreadReferenceKeys($expected, $read, '', $lost + $changed, $w);
     }
 
     /**
@@ -503,7 +534,8 @@ trait WriteLossAudit
         foreach ($written->diagnostics as $entry) {
             $lost[(string)$entry->path] = true;
         }
-        $this->unreadReferenceKeys($tree, $read, '', $lost, $w);
+        $changedKeys = (new ReadKeys($this->nodeRead))->changed($tree, $read, $lost);
+        $this->changedKeys($tree, $read, $changedKeys, $lost, $w);
 
         return $w->losses === [] ? $written
             : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$w->losses]));
