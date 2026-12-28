@@ -7,7 +7,9 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 /**
  * C2-W-117: a raw block whose format has no fence is written as text and takes in no block behind it.
@@ -159,6 +161,8 @@ final class RawFenceText8919Test extends TestCase
         return [
             'a run of three' => ["```\n", "<p>````=1\n```\n````</p>"],
             'a run of two' => ["x `` y\n", "<p>```=1\nx `` y\n```</p>"],
+            'two runs of three in a line' => ["a ``` b ``` c\n", "<p>```=1\na ``` b ``` c\n```</p>"],
+            'an indented line behind a blank one' => ["a\n\n    x\n", "<p>```=1\na</p>\n<p>x\n```</p>"],
             'a run of three in a line' => ["x ``` y\n", "<p>```=1\nx ``` y\n```</p>"],
             'an escaped run' => ["\\` z `\n", "<p>```=1\n` z `\n```</p>"],
             'line comments' => ["```js\n%% gone\nx %% gone\n", "<p>```=1\n```js\n%% gone\nx %% gone\n```</p>"],
@@ -173,5 +177,18 @@ final class RawFenceText8919Test extends TestCase
         $tree = Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
 
         self::assertSame($html, trim(Carve::render(Carve::writeWithDiagnostics($tree)->source)));
+    }
+
+    #[RunInSeparateProcess]
+    public function testAFailedSearchLosesNoValueSilently(): void
+    {
+        $children = [['format' => '1'] + self::RAW, self::TEXT];
+        $tree = Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
+        ini_set('pcre.jit', '0');
+        ini_set('pcre.backtrack_limit', '5');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Backtrack limit exhausted');
+        Carve::writeWithDiagnostics($tree);
     }
 }

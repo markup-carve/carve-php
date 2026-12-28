@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use RuntimeException;
 
 /**
  * C2-B-225: whether a raw block has a fence. One without is written as text.
@@ -46,6 +47,8 @@ final readonly class RawFence
     /**
      * The lines of `$source` with a backslash at each opener, so that nothing in it takes in the text or the blocks behind.
      *
+     * @throws \RuntimeException
+     *
      * @return array<string>
      */
     public function textLines(string $source): array
@@ -56,7 +59,10 @@ final readonly class RawFence
         if (array_filter(array_keys($lengths), static fn (int $length): bool => isset($lengths[$length - 1])) !== []) {
             $lengths[1] = 0;
         }
-        $escaped = (string)preg_replace_callback(self::OPENERS, fn ($match): string => $this->escaped($match, $lengths), $source);
+        $escaped = preg_replace_callback(self::OPENERS, fn ($match): string => $this->escaped($match, $lengths), $source);
+        if ($escaped === null) {
+            throw new RuntimeException('The openers of a raw block written as text have no match: ' . preg_last_error_msg());
+        }
 
         $lines = explode("\n", $escaped);
         $isFirst = false;
