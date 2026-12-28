@@ -85,7 +85,7 @@ final class Linearity
             }
         };
 
-        return self::excess(static fn () => $rerun(2), static fn () => $rerun(2 * $factor), $factor, 1, 1);
+        return self::excess(static fn () => $rerun(2), static fn () => $rerun(2 * $factor), $factor, 2, 1);
     }
 
     private static function cpuMicros(): int

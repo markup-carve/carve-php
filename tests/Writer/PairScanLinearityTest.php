@@ -55,16 +55,16 @@ final class PairScanLinearityTest extends TestCase
     }
 
     /**
-     * Braced openers turn quadratic only past about 2 KB, so 250 bytes stand against 8 KB: the writer before the fix
-     * reads about 5.6 here, and about 3.4 from 1 KB.
+     * Braced openers turn quadratic only past about 2 KB, so 250 bytes stand against 8 KB. A scan of the whole
+     * prefix at each opener reads about 3 here, linear work about 0.9.
      */
     public function testFormatOfBracedOpenersStaysFast(): void
     {
         $small = self::source('{_', '', 125);
         $large = self::source('{_', '', 4000);
-        $excess = Linearity::excess(static fn () => Carve::format($small), static fn () => Carve::format($large), 32, 1);
+        $excess = Linearity::excess(static fn () => Carve::format($small), static fn () => Carve::format($large), 32, 1, 3, 2.0);
 
-        $this->assertLessThanOrEqual(Linearity::LIMIT, $excess);
+        $this->assertLessThanOrEqual(2.0, $excess);
     }
 
     public function testAQuadraticFormatFails(): void

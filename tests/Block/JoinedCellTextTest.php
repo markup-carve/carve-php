@@ -34,7 +34,7 @@ final class JoinedCellTextTest extends TestCase
         $large = self::cell(32000);
         $excess = Linearity::excess(static fn () => Carve::parse($small), static fn () => Carve::parse($large), 8, 1);
 
-        // The quadratic join reads about 40 here.
+        // A join that copies the text on each line reads about 16 here.
         self::assertLessThanOrEqual(Linearity::LIMIT, $excess);
     }
 

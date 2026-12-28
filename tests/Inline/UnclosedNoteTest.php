@@ -82,7 +82,7 @@ final class UnclosedNoteTest extends TestCase
         // C2-I-118 and the carve#6900 ruling: pushed unclosed notes occupy depth slots.
         $this->assertSame(199, substr_count(self::encodeUnclosed(2000), '"footnote_ref"'));
 
-        $excess = Linearity::excess(static fn () => self::encodeUnclosed(250), static fn () => self::encodeUnclosed(2000), 8, 1);
+        $excess = Linearity::excess(static fn () => self::encodeUnclosed(1000), static fn () => self::encodeUnclosed(8000), 8, 1);
         $this->assertLessThanOrEqual(Linearity::LIMIT, $excess);
     }
 
