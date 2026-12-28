@@ -52,6 +52,48 @@ final class SettledLines8945Test extends TestCase
             [...$second, 'field-unspellable /children/0/children/4/value'],
         ];
 
+        yield 'empty text behind breaks at the end' => [
+            [self::paragraph(...$label), self::paragraph(self::text('q'), $soft, $soft, self::text(''))],
+            "`ab`\\[z]\\[a][OK](legit)\n\nq\n",
+            [...$second, 'structure-unspellable /children/1/children/2', 'structure-unspellable /children/1/children/3'],
+        ];
+
+        yield 'empty text behind a blank line at the end' => [
+            [self::paragraph(...$label), self::paragraph(self::text("q\n\n"), self::text(''))],
+            "`ab`\\[z]\\[a][OK](legit)\n\nq\n",
+            [...$second, 'field-unspellable /children/1/children/0/value'],
+        ];
+
+        yield 'blank behind breaks at the end' => [
+            [self::paragraph(...$label), self::paragraph(self::text('q'), $soft, $soft, self::text(' '))],
+            "`ab`\\[z]\\[a][OK](legit)\n\nq\n",
+            [...$second, 'structure-unspellable /children/1/children/1', 'structure-unspellable /children/1/children/2'],
+        ];
+
+        yield 'break with a field in front of a text with a line feed' => [
+            [self::paragraph(...$label), self::paragraph(self::text('q'), ['lang' => 'en'] + $hard, self::text("\nw"))],
+            "`ab`\\[z]\\[a][OK](legit)\n\nq\\\n\nw\n",
+            [
+                'structure-unspellable ',
+                ...$second,
+                'field-unspellable /children/1/children/1/lang',
+                'structure-unspellable /children/1/children/2',
+            ],
+        ];
+
+        yield 'break with a field behind a blank line' => [
+            [
+                self::paragraph(...$label),
+                self::paragraph(self::text('q'), $hard, $soft, ['lang' => 'en'] + $hard, $hard, self::text('e')),
+            ],
+            "`ab`\\[z]\\[a][OK](legit)\n\nq\\\n\n\\\n\\\ne\n",
+            [
+                ...$second,
+                'structure-unspellable /children/1/children/2',
+                'field-unspellable /children/1/children/3/lang',
+            ],
+        ];
+
         yield 'lost link in an extension that a blank line ends' => [
             [self::paragraph(self::wiki(self::text("a\n\nb"), self::text('[z][a]'), $legit))],
             ":wiki[a\n\nb\\[z][a][OK](legit)]\n",

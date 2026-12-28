@@ -413,7 +413,7 @@ final class SettledTree
             $isAlone = !$isLost || $path === '/children' || !$this->isWritable($run[0]);
             $settled = null;
             if ($isLost && $run[0] instanceof Text) {
-                $settled = $this->settledText($run[0], $list, $index + 1 === $count, isset($this->costly[$path]));
+                $settled = $this->settledText($run[0], $list, [$index <= $start, $index + 1 >= $end], isset($this->costly[$path]));
             } elseif (!$isAlone) {
                 $settled = $this->settled($run, $paths[0], $isEdge);
             }
@@ -471,12 +471,12 @@ final class SettledTree
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Text $text
      * @param \MarkupCarve\Carve\Writer\SettledList $list
-     * @param bool $isLast
+     * @param array{bool, bool} $edges Whether it is the first and the last content of its block.
      * @param bool $isCostly Whether its block loses a node without a report. Only there the first blanks are left out.
      *
      * @return array<\MarkupCarve\Carve\Ast\Node|null>|null
      */
-    private function settledText(Text $text, SettledList $list, bool $isLast, bool $isCostly): ?array
+    private function settledText(Text $text, SettledList $list, array $edges, bool $isCostly): ?array
     {
         if ($this->leaf instanceof CellParagraph) {
             $inCell = $this->text->inCell($text);
@@ -488,11 +488,11 @@ final class SettledTree
             return null;
         }
 
-        $isFirst = $list->canSplit() && $list->isAtStart();
+        $isFirst = $list->canSplit() && ($edges[0] || $list->isAtStart());
         $isIndented = $list->canSplit() && $list->isAtLineStart() && ($isCostly || !$list->isEmpty());
         $flush = $isIndented ? $this->text->withoutIndent($text) : $text;
 
-        return $this->text->lines($flush, $isFirst, $list->canSplit() && $isLast)
+        return $this->text->lines($flush, $isFirst, $list->canSplit() && $edges[1])
             ?? ($flush === $text ? null : ($flush->value === '' ? [] : [$flush]));
     }
 
@@ -560,7 +560,7 @@ final class SettledTree
     }
 
     /**
-     * The index behind the breaks that `$nodes` start with, and that of the first one of those that they end with.
+     * The index behind the breaks and blank texts that `$nodes` start with, and that of the first one of those that they end with.
      *
      * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      *
@@ -570,14 +570,20 @@ final class SettledTree
     {
         $end = count($nodes);
         $start = 0;
-        while ($start < $end && $this->isBreak($nodes[$start])) {
+        while ($start < $end && $this->isBreakOrBlank($nodes[$start])) {
             $start++;
         }
-        while ($end > $start && $this->isBreak($nodes[$end - 1])) {
+        while ($end > $start && $this->isBreakOrBlank($nodes[$end - 1])) {
             $end--;
         }
 
         return [$start, $end];
+    }
+
+    private function isBreakOrBlank(Node $node): bool
+    {
+        return $this->isBreak($node) || (!$this->hasCited && $node instanceof Text && trim($node->value, " \t") === ''
+            && !$this->read->hasAny($node, LineEndBlanks::KEEPING_FIELDS));
     }
 
     private function isBreak(Node $node): bool
@@ -602,7 +608,7 @@ final class SettledTree
                 return $first instanceof HardBreak ? [new HardBreak(), null] : [null];
             }
 
-            return $isEdge ? $this->settledBreak($first, $path) : null;
+            return $isEdge ? $this->settledBreak($first, $path) : $this->withoutFields($first, $path);
         }
         if (!$first instanceof InlineContent) {
             return $this->readAlone($nodes, $nodes, '/children/0');
@@ -645,6 +651,18 @@ final class SettledTree
         }
 
         return [$break instanceof HardBreak ? new HardBreak() : new SoftBreak()];
+    }
+
+    /**
+     * `$break` without its fields, null where it is lost or stands beside a copied citation.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>|null
+     */
+    private function withoutFields(SoftBreak|HardBreak $break, string $path): ?array
+    {
+        $own = array_filter($this->losses[$path] ?? [], static fn (Diagnostic $entry): bool => (string)$entry->path === $path);
+
+        return $this->hasCited || $own !== [] ? null : [$break instanceof HardBreak ? new HardBreak() : new SoftBreak()];
     }
 
     /**
