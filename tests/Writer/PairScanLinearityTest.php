@@ -55,15 +55,23 @@ final class PairScanLinearityTest extends TestCase
     }
 
     /**
-     * Braced openers turn quadratic only past about 2 KB, so one size is timed: 8 KB took 14 s before the fix.
+     * Braced openers turn quadratic only past about 2 KB, so 250 bytes stand against 8 KB: the writer before the fix
+     * reads about 5.6 here, and about 3.4 from 1 KB.
      */
     public function testFormatOfBracedOpenersStaysFast(): void
     {
-        $source = self::source('{_', '', 4000);
-        $start = hrtime(true);
-        Carve::format($source);
+        $small = self::source('{_', '', 125);
+        $large = self::source('{_', '', 4000);
+        $excess = Linearity::excess(static fn () => Carve::format($small), static fn () => Carve::format($large), 32, 1);
 
-        $this->assertLessThan(5000, (hrtime(true) - $start) / 1e6);
+        $this->assertLessThanOrEqual(Linearity::LIMIT, $excess);
+    }
+
+    public function testAQuadraticFormatFails(): void
+    {
+        $format = static fn (int $count): string => Carve::format(self::source('{_', '', $count));
+
+        $this->assertGreaterThan(Linearity::LIMIT, Linearity::quadraticExcess($format, 64, 16));
     }
 
     /**
@@ -73,9 +81,9 @@ final class PairScanLinearityTest extends TestCase
     {
         $small = str_repeat("^ \\---->\n", 1000);
         $large = str_repeat("^ \\---->\n", 4000);
-        $excess = Linearity::excess(static fn () => Carve::format($small), static fn () => Carve::format($large), 4, 1);
+        $excess = Linearity::excess(static fn () => Carve::format($small), static fn () => Carve::format($large), 4, 1, 3, 1.6);
 
-        $this->assertLessThan(1.6, $excess);
+        $this->assertLessThanOrEqual(1.6, $excess);
     }
 
     /**
@@ -85,9 +93,9 @@ final class PairScanLinearityTest extends TestCase
     {
         $small = str_repeat("^ \\---\n", 250);
         $large = str_repeat("^ \\---\n", 1000);
-        $excess = Linearity::excess(static fn () => Carve::format($small), static fn () => Carve::format($large), 4, 1);
+        $excess = Linearity::excess(static fn () => Carve::format($small), static fn () => Carve::format($large), 4, 1, 3, 1.6);
 
-        $this->assertLessThan(1.6, $excess);
+        $this->assertLessThanOrEqual(1.6, $excess);
     }
 
     public function testFormatKeepsTheTextOfTheShapes(): void

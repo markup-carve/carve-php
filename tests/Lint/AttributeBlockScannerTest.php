@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Lint\AttributeBlockScanner;
+use MarkupCarve\Carve\Test\Support\Linearity;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -74,12 +75,21 @@ final class AttributeBlockScannerTest extends TestCase
 
     public function testALineOfQuotedBracesScansInLinearWork(): void
     {
-        $line = str_repeat('{"}"', 8192);
-        $start = hrtime(true);
-        $count = count((new AttributeBlockScanner($line))->matchAll());
-        $elapsed = (hrtime(true) - $start) / 1e9;
+        self::assertSame(8192, self::scanQuotedBraces(8192));
 
-        self::assertSame(8192, $count);
-        self::assertLessThan(1.0, $elapsed);
+        $excess = Linearity::excess(static fn () => self::scanQuotedBraces(1024), static fn () => self::scanQuotedBraces(8192), 8);
+        self::assertLessThanOrEqual(Linearity::LIMIT, $excess);
+    }
+
+    public function testAQuadraticScanFails(): void
+    {
+        $scan = static fn (int $count): int => self::scanQuotedBraces($count);
+
+        self::assertGreaterThan(Linearity::LIMIT, Linearity::quadraticExcess($scan, 1024));
+    }
+
+    private static function scanQuotedBraces(int $count): int
+    {
+        return count((new AttributeBlockScanner(str_repeat('{"}"', $count)))->matchAll());
     }
 }

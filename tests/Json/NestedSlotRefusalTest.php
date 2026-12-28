@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Json;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeErrorReason;
+use MarkupCarve\Carve\Test\Support\Linearity;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -21,26 +22,13 @@ final class NestedSlotRefusalTest extends TestCase
 
     public function testASchemaErrorUnderNestedSlotsIsRefusedPromptly(): void
     {
-        $leaf = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'f']]];
-        $node = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 5]]];
-        for ($i = 0; $i < self::LEVELS; $i++) {
-            $node = [
-                'type' => 'block_extension',
-                'name' => 'ex.box',
-                'version' => '1',
-                'children' => [],
-                'fallback' => [$leaf],
-                'slots' => ['s' => [$node]],
-            ];
-        }
-        $json = (string)json_encode([
-            'type' => 'document',
-            'astVersion' => '3.0',
-            'extensions' => [['name' => 'ex.box', 'version' => '1', 'required' => false, 'slots' => ['s']]],
-            'children' => [$node],
-        ]);
+        // Doubling per level reads about 30 here, and would take hours at the depth below.
+        $small = self::tree(1, 50);
+        $large = self::tree(8, 50);
+        $excess = Linearity::excess(static fn () => self::refuse($small), static fn () => self::refuse($large), 8);
+        $this->assertLessThanOrEqual(Linearity::LIMIT, $excess);
 
-        $start = microtime(true);
+        $json = self::tree(self::LEVELS, 1);
         try {
             Carve::validateTree($json);
             $this->fail('the tree was accepted');
@@ -50,7 +38,49 @@ final class NestedSlotRefusalTest extends TestCase
             $expected = '/children/0' . str_repeat('/slots/s/0', self::LEVELS) . '/children/0/value';
             $this->assertSame($expected, $e->path);
         }
-        // Doubling per level made this take hours; linear work takes milliseconds.
-        $this->assertLessThan(10.0, microtime(true) - $start);
+    }
+
+    public function testAQuadraticRefusalFails(): void
+    {
+        $refuse = static fn (int $levels): bool => self::refuse(self::tree($levels, 50));
+
+        $this->assertGreaterThan(Linearity::LIMIT, Linearity::quadraticExcess($refuse, 1));
+    }
+
+    private static function refuse(string $json): bool
+    {
+        try {
+            Carve::validateTree($json);
+        } catch (CarveTreeError) {
+            return true;
+        }
+
+        self::fail('the tree was accepted');
+    }
+
+    /**
+     * A schema error under `$levels` nested slots, each beside a fallback of `$leaves` paragraphs.
+     */
+    private static function tree(int $levels, int $leaves): string
+    {
+        $leaf = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'f']]];
+        $node = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 5]]];
+        for ($i = 0; $i < $levels; $i++) {
+            $node = [
+                'type' => 'block_extension',
+                'name' => 'ex.box',
+                'version' => '1',
+                'children' => [],
+                'fallback' => array_fill(0, $leaves, $leaf),
+                'slots' => ['s' => [$node]],
+            ];
+        }
+
+        return (string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'extensions' => [['name' => 'ex.box', 'version' => '1', 'required' => false, 'slots' => ['s']]],
+            'children' => [$node],
+        ]);
     }
 }

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Cli;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Fixer;
+use MarkupCarve\Carve\Test\Support\Linearity;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -176,9 +177,28 @@ final class FixReferences8817Test extends TestCase
 
     public function testManyFixesBehindALabelTakeFewRuns(): void
     {
-        $source = "See [**N**].\n\n" . str_repeat("New :kbd[b] two.\n\n", 1000) . "[**N**]: /u\n";
-        $started = hrtime(true);
+        $source = self::keys(1000);
         self::assertSame(str_replace(':kbd[b]', '[b]{kbd}', $source), Fixer::fix($source, ['upgrade' => true]));
-        self::assertLessThan(30e9, hrtime(true) - $started);
+
+        $small = self::keys(125);
+        $excess = Linearity::excess(
+            static fn () => Fixer::fix($small, ['upgrade' => true]),
+            static fn () => Fixer::fix($source, ['upgrade' => true]),
+            8,
+            1,
+        );
+        self::assertLessThanOrEqual(Linearity::LIMIT, $excess);
+    }
+
+    public function testAQuadraticFixFails(): void
+    {
+        $fix = static fn (int $count): string => Fixer::fix(self::keys($count), ['upgrade' => true]);
+
+        self::assertGreaterThan(Linearity::LIMIT, Linearity::quadraticExcess($fix, 16, 12));
+    }
+
+    private static function keys(int $count): string
+    {
+        return "See [**N**].\n\n" . str_repeat("New :kbd[b] two.\n\n", $count) . "[**N**]: /u\n";
     }
 }

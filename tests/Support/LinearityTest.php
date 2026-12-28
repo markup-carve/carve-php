@@ -40,6 +40,40 @@ final class LinearityTest extends TestCase
         $this->assertGreaterThan(Linearity::LIMIT, $excess);
     }
 
+    public function testTheQuadraticControlFailsOnLinearWork(): void
+    {
+        $linear = static function (int $n): int {
+            $sum = 0;
+            for ($i = 0; $i < $n; $i++) {
+                $sum += $i;
+            }
+
+            return $sum;
+        };
+        $this->assertGreaterThan(Linearity::LIMIT, Linearity::quadraticExcess($linear, 60000));
+    }
+
+    public function testAReadingAboveTheGivenLimitIsMeasuredAgain(): void
+    {
+        $spin = static function (int $n): int {
+            $sum = 0;
+            for ($i = 0; $i < $n; $i++) {
+                $sum += $i;
+            }
+
+            return $sum;
+        };
+        $calls = 0;
+        $large = static function () use ($spin, &$calls): void {
+            // The warm-up is the first call; the first sample is a disturbed one.
+            $spin(++$calls === 2 ? 1200000 : 480000);
+        };
+        $excess = Linearity::excess(static fn () => $spin(60000), $large, 8, 1, 3, 1.6);
+
+        $this->assertGreaterThan(2, $calls);
+        $this->assertLessThanOrEqual(1.6, $excess);
+    }
+
     public function testLinearPlusQuadraticTermFails(): void
     {
         // A quadratic term that is only part of the small input's time still fails at factor 8.
