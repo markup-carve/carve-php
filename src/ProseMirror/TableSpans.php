@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
+use MarkupCarve\Carve\Writer\NodeRead;
+
 /**
  * @phpstan-import-type EditorAttributes from \MarkupCarve\Carve\ProseMirror\Kit
  * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
@@ -22,7 +24,20 @@ final class TableSpans
      */
     private array $cut = [];
 
+    /**
+     * The columns that loaded marks give each cell of the row.
+     *
+     * @var list<int>
+     */
+    private array $marked = [];
+
+    private int $cell = 0;
+
     private int $column = 0;
+
+    private int $width = 0;
+
+    private bool $limited = false;
 
     private int $row = 0;
 
@@ -30,8 +45,17 @@ final class TableSpans
 
     private bool $header = false;
 
-    public function start(int $row, bool $bare, bool $header, bool $newGroup): void
+    /**
+     * @param int $row
+     * @param bool $bare
+     * @param bool $header
+     * @param bool $newGroup
+     * @param mixed $pattern The marks that `restore()` puts back into the row.
+     */
+    public function start(int $row, bool $bare, bool $header, bool $newGroup, mixed $pattern): void
     {
+        $this->marked = is_array($pattern) ? $this->marked($pattern) : [];
+        $this->cell = 0;
         $this->row = $row;
         $this->bare = $bare;
         $this->header = $header;
@@ -44,7 +68,7 @@ final class TableSpans
     /**
      * @param array<int, EditorNode> $cells
      */
-    public function covered(array &$cells): int
+    public function covered(array &$cells): void
     {
         while (($this->below[$this->column] ?? 0) > $this->row || ($this->cut[$this->column] ?? 0) > $this->row) {
             if (($this->below[$this->column] ?? 0) <= $this->row) {
@@ -55,8 +79,24 @@ final class TableSpans
             }
             $this->column++;
         }
+        $this->width = max($this->width, $this->column);
+    }
 
-        return $this->column;
+    /**
+     * The `columns` of the table, filled up to the written width. A count above the limit keeps the listed ones, and
+     * the writer reports them.
+     *
+     * @return array<int, mixed>
+     */
+    public function columns(mixed $listed): array
+    {
+        $columns = is_array($listed) ? array_values($listed) : [];
+
+        return array_pad(
+            $this->limited ? $columns : array_slice($columns, 0, $this->width),
+            $this->width,
+            ['type' => 'table_column'],
+        );
     }
 
     /**
@@ -68,18 +108,22 @@ final class TableSpans
     public function append(array &$cells, array $cell, array $attrs, int $left): void
     {
         $this->covered($cells);
-        $colspan = Kit::spanCount($attrs['colspan'] ?? null);
+        $count = Kit::spanCount($attrs['colspan'] ?? null);
+        // C2-W-145: the writer limits and reports a count that no marks give, so such a cell gets none here.
+        $colspan = min($count, max(NodeRead::WRITTEN_COLSPAN, $this->marked[$this->cell++] ?? 1));
+        $marks = !$this->bare && $colspan === $count;
+        $this->limited = $this->limited || $colspan < $count;
         $full = Kit::spanCount($attrs['rowspan'] ?? null);
         $rowspan = $colspan > 1 && !$this->bare ? 1 : min($full, $left);
         if ($colspan > 1) {
-            $cell['colspan'] = $colspan;
+            $cell['colspan'] = $count;
         }
         if ($rowspan > 1) {
             $cell['rowspan'] = $rowspan;
         }
         $cells[] = $cell;
         for ($offset = 0; $offset < $colspan; $offset++) {
-            if (!$this->bare && $offset > 0) {
+            if ($marks && $offset > 0) {
                 $cells[] = ['type' => 'table_cell', 'header' => false, 'span' => 'colspan', 'children' => []];
             }
             if ($rowspan > 1) {
@@ -152,6 +196,36 @@ final class TableSpans
         }
 
         return true;
+    }
+
+    /**
+     * The columns that the marks of a loaded row give each of its cells.
+     *
+     * @param array<mixed> $pattern
+     *
+     * @return list<int>
+     */
+    private function marked(array $pattern): array
+    {
+        $columns = [];
+        $count = 0;
+        $run = false;
+        foreach ($pattern as $span) {
+            if ($span === null) {
+                if ($count > 0) {
+                    $columns[] = $count;
+                }
+                $count = 1;
+            } elseif ($span === 'colspan' && $run) {
+                $count++;
+            }
+            $run = $span === null || ($span === 'colspan' && $run);
+        }
+        if ($count > 0) {
+            $columns[] = $count;
+        }
+
+        return $columns;
     }
 
     /**

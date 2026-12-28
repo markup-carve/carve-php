@@ -66,12 +66,11 @@ trait ProseMirrorToCarveTables
         $dataTable = $this->dataTable;
         $format = $this->formats->of($carve['$data'] ?? null);
         $this->dataTable = $format !== null;
-        $width = $this->spanRows($placed, ($carve['$bareSpans'] ?? null) === true, $rowsOf, $carve);
+        $spans = $this->spanRows($placed, ($carve['$bareSpans'] ?? null) === true, $rowsOf, $carve);
         $node = $this->with(['type' => 'table'], Kit::treeFields($carve));
         $node = array_replace($node, $this->delimited->tidy($node, $this->sections($sections, $rowsOf), $format));
         $this->dataTable = $dataTable;
-        $columns = is_array($node['columns'] ?? null) ? array_slice(array_values($node['columns']), 0, $width) : [];
-        $node['columns'] = array_pad($columns, $width, ['type' => 'table_column']);
+        $node['columns'] = $spans->columns($node['columns'] ?? null);
 
         return $node;
     }
@@ -158,15 +157,15 @@ trait ProseMirrorToCarveTables
      * @param array<int, EditorNodes> $rowsOf
      * @param array<string, mixed> $carve
      */
-    private function spanRows(array $placed, bool $imported, array &$rowsOf, array $carve): int
+    private function spanRows(array $placed, bool $imported, array &$rowsOf, array $carve): TableSpans
     {
         $spans = new TableSpans();
         $same = $spans->sameRows($placed, $carve);
-        $width = 0;
         $end = 0;
         foreach ($placed as $index => $row) {
             $same = $same && $spans->sameCells($row['cells'], $row['carve']);
-            $spans->start($index, $imported || $same, $this->headerRow($row['cells']), $index === $end);
+            $pattern = $same ? ($row['carve']['$spanPattern'] ?? null) : null;
+            $spans->start($index, $imported || $same, $this->headerRow($row['cells']), $index === $end, $pattern);
             if ($index === $end) {
                 $end = $spans->groupEnd($placed, $index);
             }
@@ -175,16 +174,16 @@ trait ProseMirrorToCarveTables
                 $cell = $this->cell($pmCell, $row['cellPointers'][$at]);
                 $spans->append($cells, $cell, Kit::map($pmCell['attrs'] ?? null), $end - $index);
             }
-            $width = max($width, $spans->covered($cells));
+            $spans->covered($cells);
             foreach (Kit::nodes($row['carve']['$before'] ?? null) as $comment) {
                 $rowsOf[$row['section']][] = $comment;
             }
-            $cells = $spans->restore($cells, $same ? ($row['carve']['$spanPattern'] ?? null) : null);
+            $cells = $spans->restore($cells, $pattern);
             $tableRow = $this->with(['type' => 'table_row'], Kit::treeFields($row['carve']));
             $rowsOf[$row['section']][] = $tableRow + ['children' => $cells, '$pointer' => $row['pointer']];
         }
 
-        return $width;
+        return $spans;
     }
 
     /**

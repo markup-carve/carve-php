@@ -71,6 +71,19 @@ final class TakenColumns
         return $column;
     }
 
+    /**
+     * The column behind the last one that a span from above takes in the row.
+     */
+    public function end(int $row): int
+    {
+        $end = 0;
+        foreach ($this->ranges as [, $behind, $last]) {
+            $end = $last >= $row ? max($end, $behind) : $end;
+        }
+
+        return $end;
+    }
+
     public function take(int $column, int $width, int $lastRow): void
     {
         $this->added[] = [$column, $column + $width, $lastRow];

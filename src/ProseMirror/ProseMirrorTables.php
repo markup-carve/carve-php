@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\SourceFormat;
+use MarkupCarve\Carve\Writer\NodeRead;
 
 /**
  * Tables of readonly nodes as ProseMirror tables: rectangular, with the sections, comments and span marks they cannot
@@ -120,8 +121,12 @@ final class ProseMirrorTables
         $pad = ['type' => 'tableCell', 'attrs' => ['carve' => ['$pad' => true]], 'content' => [['type' => 'paragraph']]];
         foreach ($rows as $i => $row) {
             $content = Kit::nodes($row['content']);
-            for ($column = $widths[$i]; $column < $width; $column++) {
-                $content[] = $pad;
+            $missing = $width - $widths[$i];
+            array_push($content, ...array_fill(0, min($missing, NodeRead::WRITTEN_COLSPAN), $pad));
+            // The last one covers the rest, so no count of the tree sets the number of cells.
+            if ($missing > NodeRead::WRITTEN_COLSPAN) {
+                $rest = $missing - NodeRead::WRITTEN_COLSPAN + 1;
+                $content[array_key_last($content)] = array_replace($pad, ['attrs' => $pad['attrs'] + ['colspan' => $rest]]);
             }
             $rows[$i]['content'] = $content;
         }

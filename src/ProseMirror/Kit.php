@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\DeepJson;
+use MarkupCarve\Carve\Resolve\TableGrid;
+use MarkupCarve\Carve\Resolve\TakenColumns;
 use stdClass;
 
 /**
@@ -308,25 +310,20 @@ final class Kit
      */
     public static function gridWidths(array $rows): array
     {
-        $below = [];
+        $taken = new TakenColumns();
         $out = [];
-        foreach ($rows as $cells) {
-            $taken = array_map(static fn (int $count): bool => $count > 0, $below);
+        foreach (array_values($rows) as $row => $cells) {
+            $taken->startRow($row);
             $column = 0;
             foreach ($cells as [$colspan, $rowspan]) {
-                while ($taken[$column] ?? false) {
-                    $column++;
+                $column = $taken->free($column, $row);
+                $columns = min($colspan, TableGrid::UNBOUNDED);
+                if ($rowspan > 1) {
+                    $taken->take($column, $columns, $row + min($rowspan, TableGrid::UNBOUNDED) - 1);
                 }
-                for ($offset = 0; $offset < $colspan; $offset++) {
-                    if ($rowspan > 1) {
-                        $below[$column + $offset] = max($below[$column + $offset] ?? 0, $rowspan);
-                    }
-                    $taken[$column + $offset] = true;
-                }
-                $column += $colspan;
+                $column += $columns;
             }
-            $out[] = max($column, $taken === [] ? 0 : max(array_keys($taken)) + 1);
-            $below = array_map(static fn (int $count): int => max(0, $count - 1), $below);
+            $out[] = max($column, $taken->end($row));
         }
 
         return $out;
