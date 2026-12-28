@@ -104,6 +104,49 @@ final class LeadBreakAttributes7984Test extends TestCase
         ];
     }
 
+    /**
+     * The attribute line also spells the language, and the first field of a dropped break is reported with it.
+     */
+    #[DataProvider('languages')]
+    public function testTheLanguageReadsBackOrIsReported(string $block, string $source, string $losses): void
+    {
+        $tree = Carve::decodeTree('{"type":"document","astVersion":"3.0","children":[{"type":"paragraph",' . $block . '}]}');
+        $written = Carve::writeWithDiagnostics($tree);
+
+        $this->assertSame($source, $written->source);
+        $paths = array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $written->diagnostics);
+        $this->assertSame($losses, implode(' ', $paths));
+        $this->assertStringNotContainsString('{', Carve::render($written->source));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function languages(): iterable
+    {
+        $first = '/children/0/children/0';
+        $a = '{"type":"text","value":"a"}';
+
+        yield 'language' => ['"lang":"fr","children":[{"type":"soft_break"},' . $a . ']', "{:fr}\na\n", $first];
+        yield 'no content' => [
+            '"lang":"fr","attrs":{"id":"a"},"children":[{"type":"soft_break"}]',
+            "\n",
+            '/children/0/attrs /children/0/lang ' . $first,
+        ];
+
+        yield 'break with a language' => [
+            '"attrs":{"id":"a"},"children":[{"type":"soft_break","lang":"fr","dir":"rtl"},' . $a . ']',
+            "{#a}\na\n",
+            $first . ' ' . $first . '/lang',
+        ];
+
+        yield 'direction only' => [
+            '"dir":"rtl","children":[{"type":"soft_break"},' . $a . ']',
+            "\na\n",
+            '/children/0/dir ' . $first,
+        ];
+    }
+
     public function testWithoutAttributesTheBlankLineStays(): void
     {
         $tree = Carve::decodeTree((string)json_encode([

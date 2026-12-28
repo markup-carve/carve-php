@@ -26,6 +26,13 @@ final class LeadBreaks
     private const FIELDS = ['children', 'caption', 'fallback'];
 
     /**
+     * The fields that the attribute line of a paragraph spells.
+     *
+     * @var array<string>
+     */
+    private const LINE_FIELDS = ['attrs', 'lang'];
+
+    /**
      * @var array<array{string, string, string|null}> The path, type and field of each loss.
      */
     private array $dropped = [];
@@ -115,41 +122,35 @@ final class LeadBreaks
         }
         $caption = $this->nodeRead->node($node, 'caption');
         $changed = $caption !== null ? $this->caption($caption, $path . '/caption') : null;
-        $written = self::cutsAttributes($this->nodeRead, $node) ? $this->paragraph($node, $path) : null;
+        $written = $this->cutsAttributes($node) ? $this->paragraph($node, $path) : null;
 
         return $changed === null ? $written : $this->nodeRead->with($written ?? $node, ['caption' => $changed]);
     }
 
     /**
-     * Whether a soft break stands in front of the content of a paragraph with attributes.
+     * Whether a soft break stands in front of the content of a paragraph with an attribute line.
      */
-    public static function cutsAttributes(NodeRead $read, Node $paragraph): bool
+    public function cutsAttributes(Node $paragraph): bool
     {
-        return self::hasAttributes($read, $paragraph) && self::leading($read, $read->childList($paragraph))[0] !== [];
-    }
-
-    private static function hasAttributes(NodeRead $read, Node $node): bool
-    {
-        return $read->has($node, 'attrs')
-            && ($read->attrId($node) !== null || $read->attrClasses($node) !== [] || $read->attrKeyValues($node) !== []);
+        return BraceBlock::of($paragraph, [], $this->nodeRead) !== ''
+            && $this->leading($this->nodeRead->childList($paragraph))[0] !== [];
     }
 
     /**
      * The indexes of the soft breaks in front of the content, and whether there is content behind them. An empty text
      * has no source, so it is none.
      *
-     * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $inlines
      *
      * @return array{array<int>, bool}
      */
-    private static function leading(NodeRead $read, array $inlines): array
+    private function leading(array $inlines): array
     {
         $breaks = [];
         foreach ($inlines as $at => $inline) {
-            if ($read->is($inline, NodeType::SoftBreak)) {
+            if ($this->nodeRead->is($inline, NodeType::SoftBreak)) {
                 $breaks[] = $at;
-            } elseif (!$read->is($inline, NodeType::Text) || $read->string($inline, 'value') !== '') {
+            } elseif (!$this->nodeRead->is($inline, NodeType::Text) || $this->nodeRead->string($inline, 'value') !== '') {
                 return [$breaks, true];
             }
         }
@@ -164,11 +165,14 @@ final class LeadBreaks
     private function paragraph(Node $paragraph, string $path): Node
     {
         $inlines = $this->nodeRead->childList($paragraph);
-        [$breaks, $hasContent] = self::leading($this->nodeRead, $inlines);
+        [$breaks, $hasContent] = $this->leading($inlines);
         if (!$hasContent) {
-            $this->dropped[] = [$path, Kinds::name($paragraph), 'attrs'];
+            $fields = array_filter(self::LINE_FIELDS, fn (string $field): bool => $this->nodeRead->has($paragraph, $field));
+            foreach ($fields as $field) {
+                $this->dropped[] = [$path, Kinds::name($paragraph), $field];
+            }
 
-            return $this->nodeRead->with($paragraph, ['attrs' => null]);
+            return $this->nodeRead->with($paragraph, array_fill_keys($fields, null));
         }
         $list = $path . '/children';
         foreach ($breaks as $at) {
@@ -180,11 +184,18 @@ final class LeadBreaks
         return $this->nodeRead->withChildren($paragraph, array_values($inlines));
     }
 
+    /**
+     * Records the loss of a break and, as `InlineRules4::loseAtomAttributes()` does, of its first field.
+     */
     private function drop(Node $break, string $path): void
     {
         $this->dropped[] = [$path, Kinds::name($break), null];
-        if (self::hasAttributes($this->nodeRead, $break)) {
-            $this->dropped[] = [$path, Kinds::name($break), 'attrs'];
+        foreach (['attrs', 'lang', 'dir'] as $field) {
+            if ($this->nodeRead->has($break, $field)) {
+                $this->dropped[] = [$path, Kinds::name($break), $field];
+
+                return;
+            }
         }
     }
 
