@@ -236,7 +236,8 @@ final class LiveConstructs
         if ($source === null) {
             return false;
         }
-        if ($isLost && $last !== null && !$place->inCell) {
+        // Its fallback is written. A citation with a report stands, and so can an extension in a cell.
+        if ($isLost && !$place->inCell && $place->node instanceof InlineExtension) {
             $last = null;
 
             return true;
