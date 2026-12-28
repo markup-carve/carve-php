@@ -52,7 +52,7 @@ final class EscapesBesideLosses8916Test extends TestCase
 
         yield 'CR at the end of a block' => [
             [$quote(self::paragraph("a\r"), $arrow)],
-            "> a\r\n>\n> \\<\\=\\==>\n",
+            "> a\r\n>\n> \\<\\=\\=\\=\\>\n",
             ['field-unspellable /children/0/children/0/children/0/value'],
         ];
 
