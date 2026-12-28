@@ -8,7 +8,7 @@ use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Link;
-use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeEquality;
 
@@ -27,17 +27,19 @@ final readonly class LostShortcuts
 
     private ReadonlyInput $input;
 
+    private NodeRead $read;
+
     public function __construct(Document $tree)
     {
         $keys = [];
-        $read = new NodeRead();
+        $this->read = new NodeRead();
         $pending = [$tree];
         while ($pending !== []) {
             $node = array_pop($pending);
             if ($node instanceof Link && $node->refForm === RefForm::Shortcut) {
-                $keys[(string)$read->foldedKey($node)] = true;
+                $keys[(string)$this->read->foldedKey($node)] = true;
             }
-            foreach ($read->walkedValues($node) as $value) {
+            foreach ($this->read->walkedValues($node) as $value) {
                 foreach (is_array($value) ? $value : [$value] as $child) {
                     if ($child instanceof Node) {
                         $pending[] = $child;
@@ -51,80 +53,82 @@ final readonly class LostShortcuts
 
     public function isSame(Document $first, Document $second): bool
     {
-        return TreeEquality::equal($this->blocks($first), $this->blocks($second));
-    }
-
-    /**
-     * @return array<int|string, mixed>
-     */
-    private function blocks(Document $read): array
-    {
-        return $this->plain((array)($this->input->tree($read)['children'] ?? []));
-    }
-
-    /**
-     * `$value` with the text of each such reference in its place, and texts side by side joined.
-     *
-     * @param array<int|string, mixed> $value
-     *
-     * @return array<int|string, mixed>
-     */
-    private function plain(array $value): array
-    {
-        $plain = [];
-        foreach ($value as $name => $child) {
-            $plain[$name] = is_array($child) ? $this->plain($child) : $child;
+        $before = $this->nodes($this->read->childList($first));
+        $after = $this->nodes($this->read->childList($second));
+        if (count($before) !== count($after)) {
+            return false;
         }
-        if (!array_is_list($plain)) {
-            return $plain;
-        }
-        $nodes = [];
-        foreach ($plain as $node) {
-            foreach (is_array($node) ? $this->spelled($node) : [$node] as $part) {
-                $last = count($nodes) - 1;
-                if ($last >= 0 && $this->isText($part) && $this->isText($nodes[$last])) {
-                    $nodes[$last]['value'] .= $part['value'];
-                } else {
-                    $nodes[] = $part;
-                }
+        foreach ($before as $at => $node) {
+            if (!TreeEquality::equal($this->input->subtree($node), $this->input->subtree($after[$at]))) {
+                return false;
             }
         }
 
-        return $nodes;
+        return true;
     }
 
     /**
-     * @param array<int|string, mixed> $node
+     * `$nodes` with the text of each such reference in its place, and texts side by side joined.
      *
-     * @return array<mixed>
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>
      */
-    private function spelled(array $node): array
+    private function nodes(array $nodes): array
     {
-        $key = $node['key'] ?? null;
-        $isLost = ($node['type'] ?? null) === NodeType::Link->value && !isset($node['href']) && is_string($key)
-            && isset($this->keys[Chars::fold($key)]);
+        $plain = [];
+        $run = '';
+        foreach ($nodes as $node) {
+            foreach ($this->spelled($this->plain($node)) as $part) {
+                if ($part instanceof Text) {
+                    $run .= $part->value;
+
+                    continue;
+                }
+                if ($run !== '') {
+                    $plain[] = new Text($run);
+                    $run = '';
+                }
+                $plain[] = $part;
+            }
+        }
+        if ($run !== '') {
+            $plain[] = new Text($run);
+        }
+
+        return $plain;
+    }
+
+    private function plain(Node $node): Node
+    {
+        $changes = [];
+        foreach ($this->read->walkedValues($node) as $field => $value) {
+            if ($value instanceof Node) {
+                $changes[$field] = $this->plain($value);
+            } elseif (is_array($value) && ($value[0] ?? null) instanceof Node) {
+                $changes[$field] = $this->nodes(array_filter($value, static fn ($child): bool => $child instanceof Node));
+            }
+        }
+
+        return $changes === [] ? $node : $this->read->with($node, $changes);
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function spelled(Node $node): array
+    {
+        $isLost = $node instanceof Link && $node->key !== null && $node->href === null
+            && isset($this->keys[Chars::fold($node->key)]);
         if (!$isLost) {
             return [$node];
         }
-        $form = $node['refForm'] ?? '';
-        $end = $form === 'shortcut' ? ']' : ($form === 'collapsed' ? '][]' : '][' . $key . ']');
+        $end = match ($node->refForm) {
+            RefForm::Shortcut => ']',
+            RefForm::Collapsed => '][]',
+            default => '][' . $node->key . ']',
+        };
 
-        return [$this->text('['), ...(array)($node['children'] ?? []), $this->text($end)];
-    }
-
-    /**
-     * @return array{type: string, value: string}
-     */
-    private function text(string $value): array
-    {
-        return ['type' => NodeType::Text->value, 'value' => $value];
-    }
-
-    /**
-     * @phpstan-assert-if-true array{type: string, value: string} $node
-     */
-    private function isText(mixed $node): bool
-    {
-        return is_array($node) && ($node['type'] ?? null) === NodeType::Text->value && is_string($node['value'] ?? null);
+        return [new Text('['), ...$this->read->childList($node), new Text($end)];
     }
 }

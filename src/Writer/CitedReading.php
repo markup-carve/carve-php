@@ -155,7 +155,7 @@ final readonly class CitedReading
     {
         $isCited = array_filter($supplied, static fn (Node $child): bool => $child instanceof CitationGroup) !== [];
         if (!$isCited) {
-            return [array_values($supplied), array_map(static fn (int $at): array => [$at], array_keys($supplied))];
+            return [array_values($supplied), array_chunk(array_keys($supplied), 1)];
         }
         $nodes = [];
         $places = [];
