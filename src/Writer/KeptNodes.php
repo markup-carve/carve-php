@@ -37,14 +37,20 @@ final readonly class KeptNodes
         if ($lost === []) {
             return $written->result;
         }
-        $second = $this->settledWrite($tree, $written, $lost, $write);
-        if ($second !== null) {
-            $left = $this->lost($tree, $second);
-            $before = count($written->result->diagnostics) + count($lost);
-            $after = count($second->result->diagnostics) + count($left);
-            $isBetter = count($left) <= count($lost) && $after <= $before && [count($left), $after] !== [count($lost), $before];
-            if ($isBetter && !$this->isLessSafe($tree, $second->result, $written->result)) {
-                [$written, $lost] = [$second, $left];
+        $first = $written;
+        $silent = $lost;
+        // The report of a hard break can be wrong, so it is left out only where the write that keeps it loses a node.
+        foreach ([true, false] as $keepsHardBreaks) {
+            $settled = new SettledTree($tree, $write, $keepsHardBreaks);
+            $second = $this->settledWrite($settled, $first, $silent, $write);
+            if ($second !== null) {
+                $left = $this->lost($tree, $second);
+                if ($this->isBetter($tree, [$second, $left], [$written, $lost])) {
+                    [$written, $lost] = [$second, $left];
+                }
+            }
+            if ($lost === [] || !$settled->hasKeptHardBreak()) {
+                break;
             }
         }
 
@@ -55,16 +61,33 @@ final readonly class KeptNodes
     }
 
     /**
-     * The write of `$tree` without its losses, null where there is none.
+     * Whether `$second` loses fewer nodes than `$first` and has no more live text. Each stands with the nodes that it
+     * loses without a report.
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array{\MarkupCarve\Carve\Writer\ReadWrite, array<string>} $second
+     * @param array{\MarkupCarve\Carve\Writer\ReadWrite, array<string>} $first
+     */
+    private function isBetter(Document $tree, array $second, array $first): bool
+    {
+        $before = count($first[0]->result->diagnostics) + count($first[1]);
+        $after = count($second[0]->result->diagnostics) + count($second[1]);
+
+        return count($second[1]) <= count($first[1]) && $after <= $before
+            && [count($second[1]), $after] !== [count($first[1]), $before]
+            && !$this->isLessSafe($tree, $second[0]->result, $first[0]->result);
+    }
+
+    /**
+     * The write of the tree of `$settled` without its losses, null where there is none.
+     *
+     * @param \MarkupCarve\Carve\Writer\SettledTree $settled
      * @param \MarkupCarve\Carve\Writer\ReadWrite $written
      * @param array<string> $lost
      * @param SpelledWrite $write
      */
-    private function settledWrite(Document $tree, ReadWrite $written, array $lost, Closure $write): ?ReadWrite
+    private function settledWrite(SettledTree $settled, ReadWrite $written, array $lost, Closure $write): ?ReadWrite
     {
-        $settled = new SettledTree($tree, $write);
         try {
             $copy = $settled->without($written->result->diagnostics, $lost);
             $second = $copy === null ? null : $write($copy, new MovedLayout($settled->settledPath(...)));
@@ -101,11 +124,12 @@ final readonly class KeptNodes
         $isJoined = count($held) !== count($back) || $this->holdsBlankLine($held);
         $pairs = new LeafPairs($held, $back, $source, $isJoined);
         foreach ($pairs->all() as [$held, $back]) {
-            // The writer joins spans side by side, and the report names those behind the first one.
-            array_push($lost, ...array_filter(
-                $silent->in($held, $back),
-                static fn (string $path): bool => !isset($held->spanPaths[$path]),
-            ));
+            foreach ($silent->in($held, $back) as $path) {
+                // The writer joins spans side by side, and the report names those behind the first one.
+                if (!isset($held->spanPaths[$path])) {
+                    $lost[] = $path;
+                }
+            }
         }
 
         if ($lost === []) {

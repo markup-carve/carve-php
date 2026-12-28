@@ -387,6 +387,12 @@ final class SilentLinkLosses8945Test extends TestCase
             ],
         ];
 
+        yield 'hard break that splits the line of a line block' => [
+            [['type' => 'line_block', 'children' => [['type' => 'line', 'children' => [...$label, $hard, $hard]]]]],
+            "::: |\n`ab`\\[z]\\[a][OK](legit)\\\n:::\n",
+            ['structure-unspellable /children/0/children/0/children/1', 'structure-unspellable /children/0/children/0/children/4'],
+        ];
+
         yield 'keys that differ in their letter case' => [
             [
                 self::paragraph(...$codes, ...[self::text('[z][OK]'), $reference('ok', 'one', 'OK')]),
@@ -439,7 +445,14 @@ final class SilentLinkLosses8945Test extends TestCase
         $this->assertSame(['/children/0/children/0'], array_column($written->diagnostics, 'path'));
     }
 
-    public function testALinkInAnExtensionStaysBesideOneWithASourceOfTheSameName(): void
+    /**
+     * @param string $body
+     * @param array<array<string, mixed>> $nodes
+     * @param string $source
+     * @param array<string> $losses
+     */
+    #[DataProvider('sourced')]
+    public function testASourcedExtensionStandsForNoOtherNode(string $body, array $nodes, string $source, array $losses): void
     {
         $sourced = [
             'type' => 'inline_extension',
@@ -447,18 +460,62 @@ final class SilentLinkLosses8945Test extends TestCase
             'version' => '1',
             'children' => [self::text('k')],
             'fallback' => [self::text('f')],
-            'source' => ['form' => 'inline', 'name' => 'w', 'body' => 'q'],
+            'source' => ['form' => 'inline', 'name' => 'w', 'body' => $body],
         ];
-        $core = ['type' => 'inline_extension', 'name' => 'w', 'children' => [self::text('[z][a]'), self::link('legit', self::text('OK'))]];
         $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
             'type' => 'document',
             'astVersion' => '3.0',
             'extensions' => [['name' => 'acme.w', 'version' => '1', 'required' => false, 'slots' => []]],
-            'children' => [self::paragraph($sourced, self::code('a'), self::code('b'), $core)],
+            'children' => [self::paragraph($sourced, ...$nodes)],
         ])));
 
-        $this->assertSame(":w[q]`ab`:w[\\[z\\]\\[a\\][OK](legit)]\n", $written->source);
-        $this->assertSame(['/children/0/children/2'], array_column($written->diagnostics, 'path'));
+        $this->assertSame($source, $written->source);
+        $this->assertSame($losses, array_column($written->diagnostics, 'path'));
+    }
+
+    /**
+     * @return iterable<string, array{string, array<array<string, mixed>>, string, array<string>}>
+     */
+    public static function sourced(): iterable
+    {
+        $lost = [self::text('[z][a]'), self::link('legit', self::text('OK'))];
+        $core = static fn (array ...$children): array => ['type' => 'inline_extension', 'name' => 'w', 'children' => $children];
+
+        yield 'link in another extension of the name' => [
+            'q',
+            [self::code('a'), self::code('b'), $core(...$lost)],
+            ":w[q]`ab`:w[\\[z\\]\\[a\\][OK](legit)]\n",
+            ['/children/0/children/2'],
+        ];
+
+        yield 'lost extension of the name and a link that the source holds too' => [
+            '[OK](legit)',
+            [self::text(' x '), $core(self::text('m'), self::text("a\n\nb")), ...$lost, ...[self::text("a\n\nb")]],
+            ":w[[OK](legit)] x :w[ma\n\nb]\\[z][a][OK](legit)a\n\nb\n",
+            [
+                '/children/0/children/2',
+                '/children/0/children/2/children/1/value',
+                '/children/0/children/4',
+                '/children/0/children/5/value',
+            ],
+        ];
+
+        yield 'source that holds its own name' => [
+            '[OK](legit) :w[q]',
+            [self::text(' x '), self::code('a'), self::code('b'), ...$lost, ...[self::text("a\n\nb")]],
+            ":w[[OK](legit) :w[q]] x `ab`\\[z][a][OK](legit)a\n\nb\n",
+            ['/children/0/children/3', '/children/0/children/5', '/children/0/children/6/value'],
+        ];
+    }
+
+    public function testALinkWhoseTextIsPartlyNoUtf8HasNoReport(): void
+    {
+        $written = Carve::writeWithDiagnostics(new Document([
+            new Paragraph([new Link([new Text("a\xffOK")], 'legit'), new Text(' '), new Code('a'), new Code('b')]),
+        ]));
+
+        $this->assertSame("[a\xffOK](legit) `ab`\n", $written->source);
+        $this->assertSame(['/children/0/children/3'], array_column($written->diagnostics, 'path'));
     }
 
     public function testATextThatIsNoUtf8KeepsTheFirstWrite(): void

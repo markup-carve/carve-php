@@ -296,9 +296,12 @@ final readonly class WrittenLeaves
 
     private function lettersOf(string $value): string
     {
-        $letters = ctype_alnum($value) ? $value : (string)preg_replace('/[^\p{L}\p{N}]+/u', '', $value);
+        $letters = ctype_alnum($value) ? $value
+            : preg_replace('/[^\p{L}\p{N}]+/u', '', $value)
+            // The read-back holds a replacement character for each byte that is no UTF-8.
+            ?? preg_replace('/[^\p{L}\p{N}]+/u', '', mb_scrub($value, 'UTF-8'));
 
-        return substr($letters, 0, self::LETTERS);
+        return substr((string)$letters, 0, self::LETTERS);
     }
 
     /**

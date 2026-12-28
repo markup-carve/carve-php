@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\Abbreviation;
-use MarkupCarve\Carve\Ast\Node\Text;
-
 /**
  * Which of several equal nodes of a leaf stand in the leaf read back: those with the same text beside them.
  *
@@ -22,15 +18,12 @@ final class NodePlaces
      */
     private const SIZES = [[16, 16], [8, 8], [4, 4], [2, 2], [1, 1], [8, 0], [0, 8], [2, 0], [0, 2]];
 
-    private readonly NodeRead $read;
-
     private ?LeafText $heldText = null;
 
     private ?LeafText $backText = null;
 
     public function __construct(private readonly WrittenLeaf $held, private readonly WrittenLeaf $back)
     {
-        $this->read = new NodeRead();
     }
 
     /**
@@ -47,8 +40,8 @@ final class NodePlaces
         if ($back === []) {
             return [];
         }
-        $this->heldText ??= $this->textOf($this->held);
-        $this->backText ??= $this->textOf($this->back);
+        $this->heldText ??= new LeafText($this->held);
+        $this->backText ??= new LeafText($this->back);
         $pairs = [];
         foreach (self::SIZES as [$before, $behind]) {
             $places = [];
@@ -70,48 +63,5 @@ final class NodePlaces
         }
 
         return $pairs + array_combine(array_slice($held, 0, count($back)), $back);
-    }
-
-    private function textOf(WrittenLeaf $leaf): LeafText
-    {
-        $text = new LeafText();
-        foreach ($leaf->lists as $path => $nodes) {
-            $this->addNodes($nodes, $path, $text);
-        }
-
-        return $text;
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
-     * @param string $path
-     * @param \MarkupCarve\Carve\Writer\LeafText $text
-     */
-    private function addNodes(array $nodes, string $path, LeafText $text): void
-    {
-        foreach ($nodes as $index => $node) {
-            $this->addNode($node, $path . '/' . $index, $text);
-        }
-    }
-
-    private function addNode(Node $node, string $path, LeafText $text): void
-    {
-        if ($node instanceof Text) {
-            $text->add($node->value);
-
-            return;
-        }
-        $start = $text->length();
-        $text->add($node instanceof Abbreviation ? $node->key : $this->read->value($node));
-        foreach ($this->read->walkedValues($node) as $field => $value) {
-            if ($value instanceof Node) {
-                $this->addNode($value, $path . '/' . $field, $text);
-            } elseif (is_array($value)) {
-                /** @var array<\MarkupCarve\Carve\Ast\Node> $nodes */
-                $nodes = $value;
-                $this->addNodes($nodes, $path . '/' . $field, $text);
-            }
-        }
-        $text->place($path, $start);
     }
 }

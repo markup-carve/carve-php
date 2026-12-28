@@ -72,14 +72,20 @@ final class SettledTree
      */
     private array $definitions = [];
 
+    private bool $hasKeptHardBreak = false;
+
     private readonly NodeRead $read;
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param SpelledWrite $write
+     * @param bool $keepsHardBreaks Whether a reported hard break stays in the tree.
      */
-    public function __construct(private readonly Document $tree, private readonly Closure $write)
-    {
+    public function __construct(
+        private readonly Document $tree,
+        private readonly Closure $write,
+        private readonly bool $keepsHardBreaks,
+    ) {
         $this->read = new NodeRead();
     }
 
@@ -116,6 +122,11 @@ final class SettledTree
         }
 
         return $this->supplied === [] || !$settled instanceof Document ? null : $settled;
+    }
+
+    public function hasKeptHardBreak(): bool
+    {
+        return $this->hasKeptHardBreak;
     }
 
     /**
@@ -384,8 +395,7 @@ final class SettledTree
     }
 
     /**
-     * Nothing for a lost soft break, and a break without its fields where only those are lost. A hard break has a spelling,
-     * and its report can be wrong where a paragraph is split, so it stays.
+     * Nothing for a lost break, one without its fields where only those are lost, and null for a hard break that stays.
      *
      * @return array<\MarkupCarve\Carve\Ast\Node>|null
      */
@@ -393,7 +403,13 @@ final class SettledTree
     {
         foreach ($this->losses[$path] ?? [] as $entry) {
             if ((string)$entry->path === $path) {
-                return $break instanceof HardBreak ? null : [];
+                if ($this->keepsHardBreaks && $break instanceof HardBreak) {
+                    $this->hasKeptHardBreak = true;
+
+                    return null;
+                }
+
+                return [];
             }
         }
 

@@ -50,15 +50,12 @@ final class SilentLosses
     public function in(WrittenLeaf $held, WrittenLeaf $back): array
     {
         $nodes = array_diff_key($held->nodes, $this->reported);
-        $read = $back->nodes;
-        if ($held->extensions !== []) {
-            $read = $this->outside($read, $this->sourced($held, $back));
-        }
-        if (array_values($nodes) === array_values($read)) {
+        if ($held->extensions === [] && array_values($nodes) === array_values($back->nodes)) {
             return [];
         }
-        $same = static fn (string $node): string => $node;
         $places = new NodePlaces($held, $back);
+        $read = $this->outside($back->nodes, $this->sourced($held, $back, $places));
+        $same = static fn (string $node): string => $node;
         $missing = $this->matched($nodes, $read, $same, $places)[1];
         if ($missing === []) {
             return [];
@@ -129,17 +126,41 @@ final class SilentLosses
 
     /**
      * The extensions of `$back` whose content is not compared: one that a source stands for reads back as its name with
-     * other content. Where `$back` holds more or fewer of a name, none can be told apart and all are compared.
+     * other content.
      *
      * @return array<string, bool> By path.
      */
-    private function sourced(WrittenLeaf $held, WrittenLeaf $back): array
+    private function sourced(WrittenLeaf $held, WrittenLeaf $back, NodePlaces $places): array
     {
         $found = [];
         foreach ($held->extensions as $name => $isSourced) {
-            $read = array_keys($back->extensions[$name] ?? []);
-            if (count($read) === count($isSourced)) {
-                $found += array_filter(array_combine($read, array_values($isSourced)));
+            if (!in_array(true, $isSourced, true)) {
+                continue;
+            }
+            $pairs = $places->pairs($this->outermost($isSourced), $this->outermost($back->extensions[$name] ?? []));
+            foreach (array_intersect_key($pairs, array_filter($isSourced)) as $path) {
+                $found[$path] = true;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Those of `$paths` that stand in no other one of them. The body of a source can hold its own name.
+     *
+     * @param array<string, bool> $paths In document order.
+     *
+     * @return array<string>
+     */
+    private function outermost(array $paths): array
+    {
+        $found = [];
+        $last = null;
+        foreach (array_keys($paths) as $path) {
+            if ($last === null || !str_starts_with($path, $last . '/')) {
+                $found[] = $path;
+                $last = $path;
             }
         }
 
