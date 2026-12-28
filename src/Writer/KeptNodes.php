@@ -33,21 +33,33 @@ final readonly class KeptNodes
      */
     public function in(Document $tree, ReadWrite $written, Closure $write): WriteResult
     {
-        $lost = $written->result->diagnostics === [] ? [] : $this->lost($tree, $written);
-        if ($lost === []) {
+        if ($written->result->diagnostics === []) {
+            return $written->result;
+        }
+        $lost = $this->lost($tree, $written);
+        $hasCited = $this->hasCited($tree);
+        $isWhole = $hasCited && (new CitedReading($tree))->isWhole($tree, $written->source(), true);
+        if ($lost === [] && (!$hasCited || $isWhole)) {
             return $written->result;
         }
         $first = $written;
         $silent = $lost;
         // The report of a hard break can be wrong, so one is left out only beside a node that the write with it loses.
-        foreach ([1, 2] as $attempt) {
+        // Where all beside the citations stands, only reports are missing.
+        foreach ($isWhole ? [] : [1, 2] as $attempt) {
             $settled = new SettledTree($tree, $write, $attempt === 1 ? [] : $lost);
-            $second = $this->settledWrite($settled, $first, $silent, $write);
-            if ($second !== null) {
-                $left = $this->lost($tree, $second);
-                if ($this->isBetter($tree, [$second, $left], [$written, $lost])) {
+            foreach ([1, 2] as $choice) {
+                [$second, $hasNoLoss] = $this->settledWrite($settled, $first, $silent, $write);
+                $left = $second === null ? [] : $this->lost($tree, $second);
+                if ($second !== null && $this->isBetter($tree, [$second, $left], [$written, $lost], $hasCited && $hasNoLoss)) {
                     [$written, $lost] = [$second, $left];
                 }
+                $isLast = $lost === [] || $choice === 2 || !$hasCited;
+                $inner = $isLast ? $silent : $this->innermost([...$silent, ...$left]);
+                if ($inner === $silent) {
+                    break;
+                }
+                $silent = $inner;
             }
             if ($lost === [] || !$settled->hasKeptHardBreak()) {
                 break;
@@ -61,42 +73,82 @@ final readonly class KeptNodes
     }
 
     /**
+     * The nodes of `$lost` that hold no other one. A node around a copied citation can be lost only with a link in it, so
+     * there the inner nodes are settled alone.
+     *
+     * @param array<string> $lost
+     *
+     * @return array<string>
+     */
+    private function innermost(array $lost): array
+    {
+        $above = (new NodePaths())->above($lost);
+
+        return array_values(array_unique(array_filter($lost, static fn (string $path): bool => !isset($above[$path]))));
+    }
+
+    /**
+     * Whether `$tree` holds a citation with a copied source that reads as nodes. The brackets beside one can join it.
+     */
+    private function hasCited(Document $tree): bool
+    {
+        foreach ($this->leaves->in($tree) as $leaf) {
+            if ($leaf->citedPaths !== []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Whether `$second` loses fewer nodes than `$first` and has no more live text. Each stands with the nodes that it
-     * loses without a report.
+     * loses without a report. One that is whole beside its reports also stands for one that reads as something else: there
+     * a text is lost.
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array{\MarkupCarve\Carve\Writer\ReadWrite, array<string>} $second
      * @param array{\MarkupCarve\Carve\Writer\ReadWrite, array<string>} $first
+     * @param bool $isWhole
      */
-    private function isBetter(Document $tree, array $second, array $first): bool
+    private function isBetter(Document $tree, array $second, array $first, bool $isWhole): bool
     {
         $before = count($first[0]->result->diagnostics) + count($first[1]);
         $after = count($second[0]->result->diagnostics) + count($second[1]);
 
-        return count($second[1]) <= count($first[1]) && $after <= $before
-            && [count($second[1]), $after] !== [count($first[1]), $before]
+        if (count($second[1]) > count($first[1]) || $after > $before) {
+            return false;
+        }
+        if ($isWhole && !(new LostShortcuts($tree))->isSame($first[0]->source(), $second[0]->source())) {
+            return true;
+        }
+
+        return [count($second[1]), $after] !== [count($first[1]), $before]
             && !$this->isLessSafe($tree, $second[0]->result, $first[0]->result);
     }
 
     /**
-     * The write of the tree of `$settled` without its losses, null where there is none.
+     * The write of the tree of `$settled` without its losses, null where there is none, and whether that tree has no loss.
      *
      * @param \MarkupCarve\Carve\Writer\SettledTree $settled
      * @param \MarkupCarve\Carve\Writer\ReadWrite $written
      * @param array<string> $lost
      * @param SpelledWrite $write
+     *
+     * @return array{\MarkupCarve\Carve\Writer\ReadWrite|null, bool}
      */
-    private function settledWrite(SettledTree $settled, ReadWrite $written, array $lost, Closure $write): ?ReadWrite
+    private function settledWrite(SettledTree $settled, ReadWrite $written, array $lost, Closure $write): array
     {
         try {
             $copy = $settled->without($written->result->diagnostics, $lost);
             $second = $copy === null ? null : $write($copy, new MovedLayout($settled->settledPath(...)));
         } catch (JsonException) {
             // A text that is no UTF-8 can stop the read-back of another tree than the supplied one.
-            return null;
+            return [null, false];
         }
 
-        return $second?->reporting($settled->restored($second->result));
+        return $second === null ? [null, false]
+            : [$second->reporting($settled->restored($second->result)), $second->result->diagnostics === []];
     }
 
     /**

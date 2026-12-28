@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
@@ -63,7 +64,7 @@ final readonly class WrittenLeaves
     public function in(Document $tree): array
     {
         $leaves = [];
-        $this->addBlock($tree, '', $leaves);
+        $this->addBlock($tree, '', $leaves, new LentDefinitions($tree));
 
         return $leaves;
     }
@@ -95,6 +96,22 @@ final readonly class WrittenLeaves
     }
 
     /**
+     * Adds the nodes that the copied `$raw` of the citation group at `$path` reads as.
+     */
+    private function addCited(string $raw, string $path, WrittenLeaf $leaf): void
+    {
+        foreach ($leaf->definitions === null ? [] : $this->in($leaf->definitions->read($raw)) as $at => $read) {
+            foreach ($read->nodes as $inner => $node) {
+                $leaf->nodes[$path . '/raw' . $inner] = $node;
+                $leaf->citedPaths[$path . '/raw' . $inner] = true;
+            }
+            foreach ($read->lists as $nodes) {
+                $leaf->cited[$path][$path . '/raw' . $at] = $nodes;
+            }
+        }
+    }
+
+    /**
      * `$tree` with the texts of the leaves at `$paths` changed by `$change`, which takes a text and whether a backtick
      * follows it in the next text.
      *
@@ -111,8 +128,9 @@ final readonly class WrittenLeaves
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
+     * @param \MarkupCarve\Carve\Writer\LentDefinitions $definitions
      */
-    private function addBlock(Node $node, string $path, array &$leaves): void
+    private function addBlock(Node $node, string $path, array &$leaves, LentDefinitions $definitions): void
     {
         if ($node instanceof IncludeNode) {
             // It is written as its path.
@@ -121,7 +139,7 @@ final readonly class WrittenLeaves
         if ($node instanceof BlockExtension) {
             // Its source stands for what it holds.
             $inner = [];
-            $this->addBlockFields($node, $path, $inner);
+            $this->addBlockFields($node, $path, $inner, $definitions);
             foreach ($inner as $at => $leaf) {
                 $leaf->nodes = [];
                 $leaf->extensions = [];
@@ -130,22 +148,23 @@ final readonly class WrittenLeaves
 
             return;
         }
-        $this->addBlockFields($node, $path, $leaves);
+        $this->addBlockFields($node, $path, $leaves, $definitions);
     }
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
+     * @param \MarkupCarve\Carve\Writer\LentDefinitions $definitions
      */
-    private function addBlockFields(Node $node, string $path, array &$leaves): void
+    private function addBlockFields(Node $node, string $path, array &$leaves, LentDefinitions $definitions): void
     {
         foreach ($this->read->walkedValues($node) as $field => $value) {
             $at = $path . '/' . $field;
             if ($value instanceof Node) {
-                $this->addBlock($value, $at, $leaves);
+                $this->addBlock($value, $at, $leaves, $definitions);
             } elseif (is_array($value) && $this->isLeaf($node, $field)) {
-                $leaf = new WrittenLeaf();
+                $leaf = new WrittenLeaf($definitions);
                 $leaves[$at] = $leaf;
                 /** @var array<\MarkupCarve\Carve\Ast\Node> $nodes */
                 $nodes = $value;
@@ -162,7 +181,7 @@ final readonly class WrittenLeaves
             } elseif (is_array($value)) {
                 foreach ($value as $index => $child) {
                     if ($child instanceof Node) {
-                        $this->addBlock($child, $at . '/' . $index, $leaves);
+                        $this->addBlock($child, $at . '/' . $index, $leaves, $definitions);
                     }
                 }
             }
@@ -255,6 +274,9 @@ final readonly class WrittenLeaves
             array_push($leaf->spans, ...$inner->spans);
 
             return '';
+        }
+        if ($node instanceof CitationGroup) {
+            $this->addCited($node->raw, $path, $leaf);
         }
         $letters = $this->addFields($node, $path, $leaf, $keyed || $this->isKeyed($node));
         $name = $node->type()->value;

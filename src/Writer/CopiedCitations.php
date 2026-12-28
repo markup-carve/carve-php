@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -18,7 +19,7 @@ final class CopiedCitations
     /**
      * A bracket (a closing one with the attributes behind it), another escape, or a line end with what the lines around it
      * add. An escaped bracket is paired both as a bracket and as text: the writer can escape the first one of a citation,
-     * and a citation can hold one.
+     * and a citation can hold one, also behind an escaped first one.
      *
      * @var string
      */
@@ -35,6 +36,11 @@ final class CopiedCitations
     private array $lengths = [];
 
     /**
+     * Whether the brackets of a citation do not pair, so that they cannot tell where it stands.
+     */
+    public readonly bool $hasUnclosed;
+
+    /**
      * @var array{string, array<string, array<array{int, int}>>} The last source with a range, which is asked several times.
      */
     private array $last = ['', []];
@@ -44,13 +50,17 @@ final class CopiedCitations
      */
     public function __construct(array $constructs)
     {
+        $hasUnclosed = false;
         foreach ($constructs as $construct) {
             if ($construct->place->node instanceof CitationGroup) {
+                $brackets = count_chars((string)preg_replace('/\\\\./s', '', $construct->place->node->raw));
+                $hasUnclosed = $hasUnclosed || $brackets[ord('[')] !== $brackets[ord(']')];
                 $spelling = $this->spelling($construct->place->node->raw);
                 $this->copies[$spelling] = 0;
                 $this->lengths[strlen($spelling)] = true;
             }
         }
+        $this->hasUnclosed = $hasUnclosed;
     }
 
     /**
@@ -65,8 +75,7 @@ final class CopiedCitations
 
     /**
      * The citations that stand in `$source`. Where it holds more of a spelling than the copied sources, a text can have
-     * given one, and none of them counts. Nor does one that reads as a reference with the brackets behind it: only a
-     * backslash in it keeps a link that stands there.
+     * given one, and none of them counts. Nor does one that reads as the label of a link with a target.
      *
      * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs What `$source` reads as.
      * @param string $source
@@ -75,24 +84,91 @@ final class CopiedCitations
      */
     public function standing(array $constructs, string $source): array
     {
-        $standing = [];
-        $starts = [];
-        foreach ($this->ranges($source) as $spelling => $ranges) {
-            if (count($ranges) <= $this->copies[$spelling]) {
-                $standing[$spelling] = true;
-                foreach ($ranges as [$start, $end]) {
-                    $starts[$start] = [$end, $spelling];
-                }
-            }
-        }
+        $starts = $this->copiedStarts($source);
+        $standing = array_fill_keys(array_column($starts, 1), true);
         foreach ($starts === [] ? [] : $constructs as $construct) {
             [$end, $spelling] = $starts[$construct->range[0] ?? -1] ?? [null, ''];
-            if ($end !== null && $construct->type === NodeType::Link && ($construct->range[1] ?? 0) > $end) {
+            $isLabel = $end !== null && $construct->type === NodeType::Link && ($construct->range[1] ?? 0) > $end;
+            if ($isLabel && !$this->isReference($construct)) {
                 unset($standing[$spelling]);
             }
         }
 
         return $standing;
+    }
+
+    /**
+     * The references without a target of their own that a copied citation and the brackets behind it read as. No node of the
+     * tree stands for one. Two citations side by side, and one that holds both brackets, stay as they were copied.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs What `$source` reads as.
+     * @param string $source
+     * @param array<int, true> $copied The ids of the constructs that a copied source holds.
+     *
+     * @return array<int, int> Where the citation of each reference ends, by the id of its construct.
+     */
+    public function joined(array $constructs, string $source, array $copied): array
+    {
+        $starts = $this->copiedStarts($source);
+        $joined = [];
+        foreach ($starts === [] ? [] : $constructs as $construct) {
+            $end = $starts[$construct->range[0] ?? -1][0] ?? null;
+            if ($end === null || $construct->range === null || !$construct->hasOwnRange || !$this->isReference($construct)) {
+                continue;
+            }
+            $id = spl_object_id($construct);
+            [$start, $until] = $construct->range;
+            $isBehind = $until > $end && ($source[$end] ?? '') === '[' && !isset($starts[$end]);
+            if ($isBehind && !isset($copied[$id]) && !isset($this->copies[substr($source, $start, $until - $start)])) {
+                $joined[$id] = $end;
+            }
+        }
+
+        return $joined;
+    }
+
+    /**
+     * `$citations` without the spellings of those that end at one of `$ends`.
+     *
+     * @param array<string, true> $citations
+     * @param string $source
+     * @param array<int> $ends
+     *
+     * @return array<string, true>
+     */
+    public function withoutEnds(array $citations, string $source, array $ends): array
+    {
+        $isEnd = array_fill_keys($ends, true);
+        foreach ($this->copiedStarts($source) as [$end, $spelling]) {
+            if (isset($isEnd[$end])) {
+                unset($citations[$spelling]);
+            }
+        }
+
+        return $citations;
+    }
+
+    private function isReference(LiveConstruct $construct): bool
+    {
+        $node = $construct->place->node;
+
+        return $construct->part === LivePart::Node && $node instanceof Link && $node->key !== null;
+    }
+
+    /**
+     * @return array<int, array{int, string}> The end and the spelling of each citation of `$source` by its start, without
+     *     the spellings that a text can have given.
+     */
+    private function copiedStarts(string $source): array
+    {
+        $starts = [];
+        foreach ($this->ranges($source) as $spelling => $ranges) {
+            foreach (count($ranges) <= $this->copies[$spelling] ? $ranges : [] as [$start, $end]) {
+                $starts[$start] = [$end, (string)$spelling];
+            }
+        }
+
+        return $starts;
     }
 
     /**
@@ -134,21 +210,6 @@ final class CopiedCitations
     }
 
     /**
-     * @return array<int, true> Where a citation starts in `$source`.
-     */
-    public function starts(string $source): array
-    {
-        $starts = [];
-        foreach ($this->ranges($source) as $ranges) {
-            foreach ($ranges as [$start]) {
-                $starts[$start] = true;
-            }
-        }
-
-        return $starts;
-    }
-
-    /**
      * Where the citations stand in `$source`. Only brackets with the length of a citation are compared.
      *
      * @return array<string, array<array{int, int}>> By their spelling.
@@ -174,6 +235,8 @@ final class CopiedCitations
         $found = [];
         // The open brackets: all of them, and those without a backslash.
         $open = [[], []];
+        // The brackets with a backslash that no bracket without one has closed.
+        $escaped = [];
         $added = 0;
         foreach ($tokens[0] as [$token, $at]) {
             $isEscaped = $token[0] === '\\' && ($token[1] === '[' || $token[1] === ']');
@@ -181,19 +244,23 @@ final class CopiedCitations
             $at += $isEscaped ? 1 : 0;
             if ($mark === '[') {
                 $open[0][] = [$at, $added];
-                if (!$isEscaped) {
+                if ($isEscaped) {
+                    $escaped[] = [$at, $added];
+                } else {
                     $open[1][] = [$at, $added];
                 }
             } elseif ($mark === ']') {
                 $end = $at + strlen($token) - ($isEscaped ? 1 : 0);
                 $all = array_pop($open[0]);
                 $plain = $isEscaped ? null : array_pop($open[1]);
-                foreach ($all === $plain ? [$all] : [$all, $plain] as $start) {
-                    if ($start !== null) {
-                        $this->find($source, [$start[0], $at + 1], $added - $start[1], $found);
-                    }
-                    if ($start !== null && $end > $at + 1) {
-                        $this->find($source, [$start[0], $end], $added - $start[1], $found);
+                $starts = array_filter([$all, $plain]);
+                if (!$isEscaped) {
+                    array_push($starts, ...$this->popBehind($plain[0] ?? -1, $escaped));
+                }
+                foreach (array_column($starts, 1, 0) as $from => $before) {
+                    $this->find($source, [$from, $at + 1], $added - $before, $found);
+                    if ($end > $at + 1) {
+                        $this->find($source, [$from, $end], $added - $before, $found);
                     }
                 }
             } elseif ($mark !== '\\') {
@@ -204,6 +271,24 @@ final class CopiedCitations
         }
 
         return $found;
+    }
+
+    /**
+     * Takes the brackets behind `$at` from `$open`.
+     *
+     * @param int $at
+     * @param array<array{int, int}> $open
+     *
+     * @return array<array{int, int}>
+     */
+    private function popBehind(int $at, array &$open): array
+    {
+        $behind = [];
+        while ($open !== [] && end($open)[0] > $at) {
+            $behind[] = array_pop($open);
+        }
+
+        return $behind;
     }
 
     /**

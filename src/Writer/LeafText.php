@@ -24,6 +24,11 @@ final class LeafText
 
     private int $blanks = 0;
 
+    /**
+     * @var array<string, array<string, array<\MarkupCarve\Carve\Ast\Node>>>
+     */
+    private readonly array $cited;
+
     private readonly NodeRead $read;
 
     /**
@@ -33,6 +38,7 @@ final class LeafText
     public function __construct(WrittenLeaf $leaf, private readonly array $texts = [])
     {
         $this->read = new NodeRead();
+        $this->cited = $leaf->cited;
         foreach ($leaf->lists as $path => $nodes) {
             $this->addNodes($nodes, $path);
         }
@@ -88,6 +94,9 @@ final class LeafText
             $this->places[$path] = [$start, strlen($this->text), $count];
 
             return;
+        }
+        foreach ($this->cited[$path] ?? [] as $at => $nodes) {
+            $this->addNodes($nodes, $at);
         }
         $this->addText($node instanceof Abbreviation ? $node->key : $this->read->value($node));
         foreach ($this->read->walkedValues($node) as $field => $value) {

@@ -46,7 +46,7 @@ final class SilentLosses
     /**
      * The nodes of the leaf `$held` that have no report and do not stand in the leaf `$back`. One with a loss below it can
      * read back with other content, so it takes any node of its name that no other one takes, and one with a reported name
-     * any of its type.
+     * any of its type. What a copied citation reads as takes its own nodes, so that none of them stands for one of the tree.
      *
      * @return array<string> Their paths.
      */
@@ -61,6 +61,11 @@ final class SilentLosses
         // One with a source reads back as its name with other content.
         $read = $this->outside($back->nodes, array_fill_keys($sourced->pairs($places), true));
         $same = static fn (string $node): string => $node;
+        // What a copied citation holds stands as it is, so it chooses first. Text beside it can keep that from reading as nodes.
+        $cited = array_intersect_key($nodes, $held->citedPaths);
+        $cited = $cited === [] ? [] : array_diff_key($cited, $this->matched($nodes, $read, $same, $places)[1]);
+        $read = $this->matched($cited, $read, $same, $places)[0];
+        $nodes = array_diff_key($nodes, $held->citedPaths);
         $missing = $this->matched($nodes, $read, $same, $places)[1];
         if ($missing === []) {
             return [];

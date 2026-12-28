@@ -31,6 +31,8 @@ final class StandingNodes
 
     private readonly VanishedBlocks $vanished;
 
+    private CitedReading $cited;
+
     public function __construct(private readonly NodeRead $read)
     {
         $this->compare = new CompareSession(new TextWriteContext());
@@ -119,6 +121,7 @@ final class StandingNodes
     private function settled(Document $tree, WriteResult $written): WriteResult
     {
         $back = $this->compare->withForms($this->compare->unpositioned($written->source));
+        $this->cited = new CitedReading($tree);
         $crs = new ReportedCrs($this->read, $tree, $written->diagnostics);
         $this->collect((new ReadExtensions($this->read))->in($crs->cut(), $back, $written->diagnostics), $back, '');
         $kept = $this->paths === [] ? $written->diagnostics : array_values(array_filter(
@@ -137,8 +140,7 @@ final class StandingNodes
     private function collect(Node $node, Node $back, string $path): void
     {
         $supplied = array_filter($this->read->childList($node), fn (Node $child): bool => !$this->vanished->has($child));
-        $at = array_keys($supplied);
-        $nodes = array_values($supplied);
+        [$nodes, $at] = $this->cited->expanded($supplied);
         $read = array_values($this->read->childList($back));
         $count = count($nodes);
         $extra = count($read) - $count;
@@ -146,17 +148,28 @@ final class StandingNodes
             return;
         }
         for ($head = 0; $head < $count && $this->isEqual($nodes[$head], $read[$head]); $head++) {
-            $this->paths["$path/children/{$at[$head]}"] = true;
+            $this->addPaths($path, $at[$head]);
         }
         for ($tail = $count - 1; $tail >= $head && $this->isEqual($nodes[$tail], $read[$tail + $extra]); $tail--) {
-            $this->paths["$path/children/{$at[$tail]}"] = true;
+            $this->addPaths($path, $at[$tail]);
         }
         for ($i = $head; $extra === 0 && $i <= $tail; $i++) {
             if ($this->isEqual($nodes[$i], $read[$i])) {
-                $this->paths["$path/children/{$at[$i]}"] = true;
-            } elseif ($nodes[$i]->type() === $read[$i]->type()) {
-                $this->collect($nodes[$i], $read[$i], "$path/children/{$at[$i]}");
+                $this->addPaths($path, $at[$i]);
+            } elseif ($nodes[$i]->type() === $read[$i]->type() && count($at[$i]) === 1) {
+                $this->collect($nodes[$i], $read[$i], "$path/children/{$at[$i][0]}");
             }
+        }
+    }
+
+    /**
+     * @param string $path
+     * @param array<int> $children
+     */
+    private function addPaths(string $path, array $children): void
+    {
+        foreach ($children as $at) {
+            $this->paths["$path/children/$at"] = true;
         }
     }
 

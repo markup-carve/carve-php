@@ -39,12 +39,33 @@ final readonly class LiveText
         if ($written->diagnostics === []) {
             return new ReadWrite($written);
         }
-        $reading = $this->safest(new LiveTree($tree, $written->diagnostics), $written->source);
+        $live = new LiveTree($tree, $written->diagnostics);
+        $reading = $this->safest($live, $written->source);
+        if ($live->hasEscapedCitation()) {
+            $reading = $this->besideCitations($tree, $reading, $written);
+        }
         $escaped = new ReadWrite(new WriteResult($reading->source, $written->diagnostics), $reading->read);
 
         return $escaped->reporting(
             (new StandingNodes(new NodeRead()))->without($tree, $escaped->result, $reading->source !== $written->source),
         );
+    }
+
+    /**
+     * `$reading`, where a citation took a backslash before it, or the one without that. Where not all beside the citation reads
+     * back in `$reading`, its closing bracket or a text can take part, and `KeptNodes` writes what is lost. A loss that has
+     * a report leaves the backslash if nothing else takes one: no other escape keeps the link then.
+     */
+    private function besideCitations(Document $tree, LiveReading $reading, WriteResult $written): LiveReading
+    {
+        $cited = new CitedReading($tree);
+        if ($cited->isWhole($tree, $reading->read)) {
+            return $reading;
+        }
+        $bare = $this->safest(new LiveTree($tree, $written->diagnostics, false), $written->source);
+        $isKept = $bare->source === $written->source && $cited->holdsNodes($tree, $reading->read, $written->diagnostics);
+
+        return $isKept ? $reading : $bare;
     }
 
     /**
