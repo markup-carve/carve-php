@@ -23,12 +23,12 @@ final readonly class BlankLineNodes
     }
 
     /**
-     * Whether `$node` ends its paragraph. The writer folds the blank line of a code span.
+     * Whether `$node` ends its paragraph, its line ends in any form. The writer folds the blank line of a code span.
      */
     public function endsParagraph(Node $node): bool
     {
         $text = $node instanceof Image ? (string)$node->alt : $this->read->value($node);
 
-        return !$node instanceof Code && preg_match('/\n[ \t]*\n/', $text) === 1;
+        return !$node instanceof Code && preg_match('/(?:\r\n?+|\n)[ \t]*[\r\n]/', $text) === 1;
     }
 }

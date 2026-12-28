@@ -149,6 +149,7 @@ final readonly class WrittenLeaves
                     // Only a node needs the letters of its texts.
                     if ($child instanceof Text) {
                         $leaves[$at]->texts[] = $child;
+                        $leaves[$at]->holdsBlankLine = $leaves[$at]->holdsBlankLine || $this->blank->endsParagraph($child);
                     } elseif ($child instanceof Node) {
                         $this->addInline($child, $at . '/' . $index, $leaves[$at], false);
                     }
@@ -206,15 +207,15 @@ final readonly class WrittenLeaves
 
     private function addInline(Node $node, string $path, WrittenLeaf $leaf, bool $keyed): string
     {
+        if (($node instanceof Text || $node instanceof Image || $this->isSpan($node)) && $this->blank->endsParagraph($node)) {
+            $leaf->holdsBlankLine = true;
+        }
         if ($node instanceof Text) {
             if (!$keyed) {
                 $leaf->texts[] = $node;
             }
 
             return $this->lettersOf($node->value);
-        }
-        if (($node instanceof Image || $this->isSpan($node)) && $this->blank->endsParagraph($node)) {
-            $leaf->holdsBlankLine = true;
         }
         if ($this->isSpan($node)) {
             $leaf->spans[] = $node;

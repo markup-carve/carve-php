@@ -326,6 +326,25 @@ final class SilentLinkLosses8945Test extends TestCase
                 'structure-unspellable /children/3/children/1',
             ],
         ];
+
+        $gone = self::paragraph(['type' => 'strong', 'children' => []]);
+        $isGone = [
+            'structure-unspellable /children/0/children/0',
+            'structure-unspellable /children/1',
+            'field-unspellable /children/2/children/0/value',
+        ];
+
+        yield 'link in front of a text that is split' => [
+            [$gone, self::paragraph($legit), self::paragraph(self::text("a\n\nb"))],
+            "\n\n\n[OK](legit)\n\na\n\nb\n",
+            $isGone,
+        ];
+
+        yield 'link in front of a math span that is split at CRLF' => [
+            [$gone, self::paragraph($legit), self::paragraph(['type' => 'math', 'display' => false, 'value' => "a\r\n\r\nb"])],
+            "\n\n\n[OK](legit)\n\n$`a\r\n\r\nb`\n",
+            $isGone,
+        ];
     }
 
     public function testALayoutFollowsTheNodesThatMove(): void
