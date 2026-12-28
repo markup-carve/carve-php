@@ -57,6 +57,7 @@ use MarkupCarve\Carve\SourcePatch\SourcePatch;
 use MarkupCarve\Carve\SourcePatch\SourcePatcher;
 use MarkupCarve\Carve\SourcePatch\SourcePatchResult;
 use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
+use MarkupCarve\Carve\Writer\MovedLayout;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\StrayCode;
 use MarkupCarve\Carve\Writer\Writer;
@@ -359,7 +360,11 @@ final class Carve
 
         return (new StrayCode())->without(
             $tree,
-            static fn (Document $written): WriteResult => Writer::writeWithDiagnostics($written, $layout, $format),
+            static fn (Document $written, ?MovedLayout $moved): WriteResult => Writer::writeWithDiagnostics(
+                $written,
+                $moved === null ? $layout : $moved->of($layout),
+                $format,
+            ),
         );
     }
 

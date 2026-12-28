@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html;
 
 use Generator;
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Extension\Extensions;
@@ -17,6 +18,7 @@ use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\Writer\StrayCode;
 use MarkupCarve\Carve\Writer\Writer;
+use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
  * HTML rendering methods for the mutable tree.
@@ -246,7 +248,10 @@ trait DocumentHtml
         $doc = new Node('document', $children);
         $doc->f['astVersion'] = AstVersion::CURRENT;
         $document = TypedTree::fromInternal($doc, null);
-        $written = (new StrayCode())->without($document, Writer::writeWithDiagnostics(...));
+        $written = (new StrayCode())->without(
+            $document,
+            static fn (Document $tree): WriteResult => Writer::writeWithDiagnostics($tree),
+        );
         foreach ($written->diagnostics as $entry) {
             $this->log->loss($entry->code, 'warning', [], $run[0]->file, node: $run[0]);
             $this->log->lastMessage($entry->message);

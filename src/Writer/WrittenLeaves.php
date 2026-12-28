@@ -5,12 +5,22 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\LiteralInline;
 use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\RawInline;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
@@ -35,13 +45,16 @@ final readonly class WrittenLeaves
     /**
      * @var array<string>
      */
-    private const NAMING_FIELDS = ['form', 'src', 'href', 'name', 'target'];
+    public const NAMING_FIELDS = ['form', 'src', 'href', 'name', 'target'];
 
     private NodeRead $read;
+
+    private BlankLineNodes $blank;
 
     public function __construct()
     {
         $this->read = new NodeRead();
+        $this->blank = new BlankLineNodes();
     }
 
     /**
@@ -53,6 +66,32 @@ final readonly class WrittenLeaves
         $this->addBlock($tree, '', $leaves);
 
         return $leaves;
+    }
+
+    /**
+     * What tells each link and footnote definition of `$tree` apart, by path.
+     *
+     * @return array<string, string>
+     */
+    public function definitions(Document $tree): array
+    {
+        $found = [];
+        $pending = [['', $tree]];
+        while ($pending !== []) {
+            [$path, $node] = array_pop($pending);
+            if ($node instanceof LinkReferenceDefinition) {
+                $found[$path] = implode(' ', [$node->type()->value, $this->read->foldedKey($node), $node->href]);
+            } elseif ($node instanceof Footnote) {
+                $found[$path] = $node->type()->value . ' ' . $this->read->foldedKey($node);
+            }
+            foreach ($this->read->childList($node) as $at => $child) {
+                if ($child instanceof BlockContent && !$child instanceof BlockExtension && !$child instanceof IncludeNode) {
+                    $pending[] = [$path . '/children/' . $at, $child];
+                }
+            }
+        }
+
+        return $found;
     }
 
     /**
@@ -75,13 +114,50 @@ final readonly class WrittenLeaves
      */
     private function addBlock(Node $node, string $path, array &$leaves): void
     {
+        if ($node instanceof IncludeNode) {
+            // It is written as its path.
+            return;
+        }
+        if ($node instanceof BlockExtension) {
+            // Its source stands for what it holds.
+            $inner = [];
+            $this->addBlockFields($node, $path, $inner);
+            foreach ($inner as $at => $leaf) {
+                $leaf->nodes = [];
+                $leaves[$at] = $leaf;
+            }
+
+            return;
+        }
+        $this->addBlockFields($node, $path, $leaves);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     * @param array<string, \MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
+     */
+    private function addBlockFields(Node $node, string $path, array &$leaves): void
+    {
         foreach ($this->read->walkedValues($node) as $field => $value) {
             $at = $path . '/' . $field;
             if ($value instanceof Node) {
                 $this->addBlock($value, $at, $leaves);
             } elseif (is_array($value) && $this->isLeaf($node, $field)) {
-                $leaves[$at] = new WrittenLeaf();
-                $this->addInlines($value, $at, $leaves[$at], false);
+                $leaf = new WrittenLeaf();
+                $leaves[$at] = $leaf;
+                /** @var array<\MarkupCarve\Carve\Ast\Node> $nodes */
+                $nodes = $value;
+                $leaf->lists[$at] = $nodes;
+                foreach ($value as $index => $child) {
+                    // Only a node needs the letters of its texts.
+                    if ($child instanceof Text) {
+                        $leaf->texts[] = $child;
+                        $leaf->holdsBlankLine = $leaf->holdsBlankLine || $this->blank->endsParagraph($child);
+                    } elseif ($child instanceof Node) {
+                        $this->addInline($child, $at . '/' . $index, $leaf, false);
+                    }
+                }
             } elseif (is_array($value)) {
                 foreach ($value as $index => $child) {
                     if ($child instanceof Node) {
@@ -135,6 +211,9 @@ final readonly class WrittenLeaves
 
     private function addInline(Node $node, string $path, WrittenLeaf $leaf, bool $keyed): string
     {
+        if (($node instanceof Text || $node instanceof Image || $this->isSpan($node)) && $this->blank->endsParagraph($node)) {
+            $leaf->holdsBlankLine = true;
+        }
         if ($node instanceof Text) {
             if (!$keyed) {
                 $leaf->texts[] = $node;
@@ -144,29 +223,85 @@ final readonly class WrittenLeaves
         }
         if ($this->isSpan($node)) {
             $leaf->spans[] = $node;
-            $leaf->nodes[$path] = $node->type()->value . ' ' . $this->read->value($node);
+            $leaf->spanPaths[$path] = true;
+            $leaf->nodes[$path] = $node->type()->value . WrittenLeaf::CONTENT . $this->read->value($node);
 
             return $this->lettersOf($this->read->value($node));
         }
-        $isKeyed = $keyed || $this->isKeyed($node);
-        $letters = '';
-        foreach ($this->read->walkedValues($node) as $field => $value) {
-            $at = $path . '/' . $field;
-            if ($value instanceof Node) {
-                $letters .= $this->addInline($value, $at, $leaf, $isKeyed);
-            } elseif (is_array($value)) {
-                $letters .= $this->addInlines($value, $at, $leaf, $isKeyed);
+        if ($node instanceof Abbreviation) {
+            $leaf->nodes[$path] = $node->type()->value . ' ' . $node->key . WrittenLeaf::CONTENT;
+
+            return $this->lettersOf($node->key);
+        }
+        if ($node instanceof SoftBreak || $node instanceof HardBreak) {
+            $leaf->nodes[$path] = $node->type()->value . WrittenLeaf::CONTENT;
+
+            return '';
+        }
+        if ($node instanceof InlineExtension) {
+            if ($node->source === null && !str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR)) {
+                $leaf->extensions[$node->name][$path] = false;
+                $leaf->nodes[$path] = $node->type()->value . ' ' . $node->name . WrittenLeaf::CONTENT;
+                $this->addFields($node, $path, $leaf, $keyed);
+
+                return '';
+            }
+            // Its source stands for what it holds.
+            $leaf->extensions[$node->source->name ?? $node->name][$path] = true;
+            $inner = new WrittenLeaf();
+            $this->addFields($node, $path, $inner, $keyed);
+            array_push($leaf->texts, ...$inner->texts);
+            array_push($leaf->spans, ...$inner->spans);
+
+            return '';
+        }
+        $letters = $this->addFields($node, $path, $leaf, $keyed || $this->isKeyed($node));
+        $name = $node->type()->value;
+        // The definition gives the target of a reference, so its key names it.
+        $key = $this->read->foldedKey($node);
+        if ($key !== null) {
+            $name .= '  ' . $key;
+        } else {
+            foreach (self::NAMING_FIELDS as $field) {
+                $name .= ' ' . $this->read->string($node, $field);
             }
         }
-        $names = array_map(fn (string $field): string => (string)$this->read->string($node, $field), self::NAMING_FIELDS);
-        $leaf->nodes[$path] = implode(' ', [$node->type()->value, ...$names, substr($letters, 0, self::LETTERS)]);
+        $leaf->nodes[$path] = $name . WrittenLeaf::CONTENT . substr($letters, 0, self::LETTERS);
 
         return substr($letters, 0, self::LETTERS);
     }
 
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\WrittenLeaf $leaf
+     * @param bool $keyed Whether the node stands in the label of a reference or is one.
+     *
+     * @return string The first letters of what the node holds.
+     */
+    private function addFields(Node $node, string $path, WrittenLeaf $leaf, bool $keyed): string
+    {
+        $letters = '';
+        foreach ($this->read->walkedValues($node) as $field => $value) {
+            $at = $path . '/' . $field;
+            if ($value instanceof Node) {
+                $letters .= $this->addInline($value, $at, $leaf, $keyed);
+            } elseif (is_array($value)) {
+                $letters .= $this->addInlines($value, $at, $leaf, $keyed);
+            }
+        }
+
+        return $letters;
+    }
+
     private function lettersOf(string $value): string
     {
-        return substr((string)preg_replace('/[^\p{L}\p{N}]+/u', '', $value), 0, self::LETTERS);
+        $letters = ctype_alnum($value) ? $value
+            : preg_replace('/[^\p{L}\p{N}]+/u', '', $value)
+            // The read-back holds a replacement character for each byte that is no UTF-8.
+            ?? preg_replace('/[^\p{L}\p{N}]+/u', '', mb_scrub($value, 'UTF-8'));
+
+        return substr((string)$letters, 0, self::LETTERS);
     }
 
     /**

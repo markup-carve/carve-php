@@ -1,0 +1,198 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use Closure;
+use JsonException;
+use MarkupCarve\Carve\Ast\Node\Document;
+
+/**
+ * C2-W-117: a loss ends the escape rounds of its block, and the texts beside it can then take in a node that has a
+ * spelling. Such a tree is written once more with each lost node in the form that its source gives, which ends no round.
+ * What is lost all the same gets a report.
+ *
+ * @phpstan-import-type SpelledWrite from \MarkupCarve\Carve\Writer\MovedLayout
+ *
+ * @internal
+ */
+final readonly class KeptNodes
+{
+    private WrittenLeaves $leaves;
+
+    public function __construct()
+    {
+        $this->leaves = new WrittenLeaves();
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Writer\ReadWrite $written The write of `$tree`.
+     * @param SpelledWrite $write
+     */
+    public function in(Document $tree, ReadWrite $written, Closure $write): WriteResult
+    {
+        $lost = $written->result->diagnostics === [] ? [] : $this->lost($tree, $written);
+        if ($lost === []) {
+            return $written->result;
+        }
+        $first = $written;
+        $silent = $lost;
+        // The report of a hard break can be wrong, so one is left out only beside a node that the write with it loses.
+        foreach ([1, 2] as $attempt) {
+            $settled = new SettledTree($tree, $write, $attempt === 1 ? [] : $lost);
+            $second = $this->settledWrite($settled, $first, $silent, $write);
+            if ($second !== null) {
+                $left = $this->lost($tree, $second);
+                if ($this->isBetter($tree, [$second, $left], [$written, $lost])) {
+                    [$written, $lost] = [$second, $left];
+                }
+            }
+            if ($lost === [] || !$settled->hasKeptHardBreak()) {
+                break;
+            }
+        }
+
+        $reports = $this->reports($tree, $lost);
+
+        return $reports === [] ? $written->result
+            : new WriteResult($written->result->source, EntryOrder::sort($tree, [...$written->result->diagnostics, ...$reports]));
+    }
+
+    /**
+     * Whether `$second` loses fewer nodes than `$first` and has no more live text. Each stands with the nodes that it
+     * loses without a report.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array{\MarkupCarve\Carve\Writer\ReadWrite, array<string>} $second
+     * @param array{\MarkupCarve\Carve\Writer\ReadWrite, array<string>} $first
+     */
+    private function isBetter(Document $tree, array $second, array $first): bool
+    {
+        $before = count($first[0]->result->diagnostics) + count($first[1]);
+        $after = count($second[0]->result->diagnostics) + count($second[1]);
+
+        return count($second[1]) <= count($first[1]) && $after <= $before
+            && [count($second[1]), $after] !== [count($first[1]), $before]
+            && !$this->isLessSafe($tree, $second[0]->result, $first[0]->result);
+    }
+
+    /**
+     * The write of the tree of `$settled` without its losses, null where there is none.
+     *
+     * @param \MarkupCarve\Carve\Writer\SettledTree $settled
+     * @param \MarkupCarve\Carve\Writer\ReadWrite $written
+     * @param array<string> $lost
+     * @param SpelledWrite $write
+     */
+    private function settledWrite(SettledTree $settled, ReadWrite $written, array $lost, Closure $write): ?ReadWrite
+    {
+        try {
+            $copy = $settled->without($written->result->diagnostics, $lost);
+            $second = $copy === null ? null : $write($copy, new MovedLayout($settled->settledPath(...)));
+        } catch (JsonException) {
+            // A text that is no UTF-8 can stop the read-back of another tree than the supplied one.
+            return null;
+        }
+
+        return $second?->reporting($settled->restored($second->result));
+    }
+
+    /**
+     * Whether a text of `$second` reads as a construct that `$tree` does not hold where the one of `$first` does not.
+     */
+    private function isLessSafe(Document $tree, WriteResult $second, WriteResult $first): bool
+    {
+        $live = static fn (WriteResult $written): LiveReading => (new LiveTree($tree, $written->diagnostics))->read($written->source);
+
+        return $live($second)->hasMoreLiveThan($live($first));
+    }
+
+    /**
+     * @return array<string> The paths of the nodes and definitions of `$tree` that are lost without a report.
+     */
+    private function lost(Document $tree, ReadWrite $written): array
+    {
+        $source = $written->source();
+        $silent = new SilentLosses($written->result->diagnostics);
+        $definitions = $this->leaves->definitions($tree);
+        $lost = $definitions === [] ? [] : $silent->definitions($definitions, $this->leaves->definitions($source));
+        $held = $this->filled($tree);
+        $back = $this->filled($source);
+        // A paragraph that is gone and one that is split give the same count.
+        $isJoined = count($held) !== count($back) || $this->holdsBlankLine($held);
+        $pairs = new LeafPairs($held, $back, $source, $isJoined);
+        foreach ($pairs->all() as [$held, $back]) {
+            foreach ($silent->in($held, $back) as $path) {
+                // The writer joins spans side by side, and the report names those behind the first one.
+                if (!isset($held->spanPaths[$path])) {
+                    $lost[] = $path;
+                }
+            }
+        }
+
+        if ($lost === []) {
+            return [];
+        }
+        $cover = new LossCover($tree, $written->result->diagnostics, $pairs->isJoined());
+
+        return array_values(array_filter($lost, static fn (string $path): bool => !$cover->has($path)));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
+     */
+    private function holdsBlankLine(array $leaves): bool
+    {
+        foreach ($leaves as $leaf) {
+            if ($leaf->holdsBlankLine) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The leaves of `$tree` that hold something: an empty block has no spelling, and those behind it move up.
+     *
+     * @return array<string, \MarkupCarve\Carve\Writer\WrittenLeaf>
+     */
+    private function filled(Document $tree): array
+    {
+        return array_filter($this->leaves->in($tree), static function (WrittenLeaf $leaf): bool {
+            if ($leaf->nodes !== []) {
+                return true;
+            }
+            foreach ($leaf->texts as $text) {
+                if ($text->value !== '') {
+                    return true;
+                }
+            }
+
+            return false;
+        });
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array<string> $lost
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic> A report for each node at the paths of `$lost`.
+     */
+    private function reports(Document $tree, array $lost): array
+    {
+        $entries = new LossEntry();
+        $read = new NodeRead();
+        $reports = [];
+        foreach ($lost as $path) {
+            $node = $read->at($tree, $path);
+            if ($node !== null) {
+                $reports[] = $entries->node($node, $path);
+            }
+        }
+
+        return $reports;
+    }
+}

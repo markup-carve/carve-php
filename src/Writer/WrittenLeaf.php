@@ -12,10 +12,22 @@ namespace MarkupCarve\Carve\Writer;
 final class WrittenLeaf
 {
     /**
+     * Stands before the content of a node in what tells it apart.
+     *
+     * @var string
+     */
+    public const CONTENT = "\0";
+
+    /**
      * @var array<\MarkupCarve\Carve\Ast\Node\Text> The texts that can take an escape. The label of a collapsed or shortcut
      *   reference is its key.
      */
     public array $texts = [];
+
+    /**
+     * Whether a node of the leaf ends the paragraph with a blank line of its own.
+     */
+    public bool $holdsBlankLine = false;
 
     /**
      * @var array<\MarkupCarve\Carve\Ast\Node> The code, math, literal and raw spans.
@@ -23,9 +35,25 @@ final class WrittenLeaf
     public array $spans = [];
 
     /**
+     * @var array<string, true> The path of each span.
+     */
+    public array $spanPaths = [];
+
+    /**
      * @var array<string, string> What tells each node apart that is no text, by path. Those in other nodes stand here too.
      */
     public array $nodes = [];
+
+    /**
+     * @var array<string, array<string, bool>> Whether a source stands for what each extension holds, by its name in the source
+     *   and its path.
+     */
+    public array $extensions = [];
+
+    /**
+     * @var array<string, array<\MarkupCarve\Carve\Ast\Node>> The lists of nodes that the leaf stands for, by path.
+     */
+    public array $lists = [];
 
     /**
      * @var array<string> The spelling of each text that the write reports. It keeps the escapes of the reported openers.

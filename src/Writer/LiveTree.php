@@ -241,7 +241,8 @@ final class LiveTree
     public function read(string $source): LiveReading
     {
         $byKey = [];
-        $walk = $this->constructs->in((new ReadbackParse())->tree($source, true));
+        $read = (new ReadbackParse())->tree($source, true);
+        $walk = $this->constructs->in($read);
         $orders = new LiveOrderPair($this->order, $walk->order);
         foreach ($walk->constructs as $construct) {
             if (!$this->isReferenceTarget($construct)) {
@@ -262,7 +263,7 @@ final class LiveTree
             }
         }
 
-        return new LiveReading($source, $live, $missing);
+        return new LiveReading($source, $live, $missing, $read);
     }
 
     /**
