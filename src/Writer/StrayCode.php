@@ -58,7 +58,8 @@ final readonly class StrayCode
         );
         $first = $this->withoutSpans($tree, $written, static fn (Document $changed): WriteResult => $write($changed, null));
 
-        return (new KeptNodes())->in($tree, $first, $spelled);
+        // A report there would change what the passes above write.
+        return (new OrphanedFields($this->read))->with($tree, (new KeptNodes())->in($tree, $first, $spelled));
     }
 
     /**

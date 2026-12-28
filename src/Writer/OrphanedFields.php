@@ -91,7 +91,7 @@ final class OrphanedFields
         $this->blocks($this->read->childList($tree), '', false);
 
         return $this->losses->losses === [] ? $written
-            : new WriteResult($written->source, [...$written->diagnostics, ...$this->losses->losses]);
+            : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$this->losses->losses]));
     }
 
     /**
@@ -130,7 +130,7 @@ final class OrphanedFields
             return false;
         }
         foreach ($this->written($this->read->childList($block), '') as $inline) {
-            if (!$this->isEmptyText($inline)) {
+            if (!$inline instanceof SoftBreak && !$this->isEmptyText($inline)) {
                 return false;
             }
         }
@@ -182,8 +182,11 @@ final class OrphanedFields
 
                 continue;
             }
+            if (!$lead->inComment() && $this->isLeftOutBreak($inline, $at)) {
+                continue;
+            }
             $isComment = $this->isLineComment($inline);
-            if ($isComment && $isFirst && $behindText && $this->isOneLine($paragraph)) {
+            if ($isComment && $isFirst && $behindText && $this->isOneLine($paragraph, $path)) {
                 // The writer escapes such a comment, so the line is text.
                 return;
             }
@@ -221,15 +224,23 @@ final class OrphanedFields
         return $inline instanceof Comment && $inline->form !== CommentForm::Braced;
     }
 
+    /**
+     * Whether `LeadBreaks` or `KeptNodes` leaves out this break.
+     */
+    private function isLeftOutBreak(Node $inline, string $path): bool
+    {
+        return $inline instanceof SoftBreak && ($this->lost[$path] ?? false);
+    }
+
     private function isEmptyText(Node $inline): bool
     {
         return $inline instanceof Text && $inline->value === '';
     }
 
-    private function isOneLine(Paragraph $paragraph): bool
+    private function isOneLine(Paragraph $paragraph, string $path): bool
     {
-        foreach ($this->codeRuns($this->written($this->read->childList($paragraph), '')) as $inline) {
-            if (str_contains($this->spelled($inline), "\n")) {
+        foreach ($this->codeRuns($this->written($this->read->childList($paragraph), $path)) as $at => $inline) {
+            if (!$this->isLeftOutBreak($inline, $at) && str_contains($this->spelled($inline), "\n")) {
                 return false;
             }
         }

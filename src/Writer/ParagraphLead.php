@@ -95,7 +95,8 @@ final class ParagraphLead
             $this->isCutOff = $this->isCutOff || (!$this->leavesOutBlanks && $lines !== '');
             $at += strlen($lines);
             $at += strspn($written, " \t", $at);
-            $this->endsInReturn = $at === $length - 1 && $written[$at] === "\r";
+            // The writer drops the blanks at the end of a line.
+            $this->endsInReturn = rtrim(substr($written, $at, $at < $length && $written[$at] === "\r" ? null : 0), " \t") === "\r";
             $this->hasText = $at < $length && !$this->endsInReturn;
             if (!$this->hasText || $written[$at] !== self::COMMENT) {
                 return;
