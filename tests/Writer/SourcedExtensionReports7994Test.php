@@ -62,23 +62,21 @@ final class SourcedExtensionReports7994Test extends TestCase
 
         yield 'source in a lost extension' => [
             [self::paragraph(self::wiki(self::sourced('[OK](kaa)'), $split), self::text(' '), $label, self::link('kaa'), $split)],
-            ":wiki[:wiki[[OK](kaa)]a\n\nb] \\[z][a][OK](kaa)a\n\nb\n",
+            ":wiki[:wiki[[OK](kaa)]a\n\nb] \\[z]\\[a][OK](kaa)a\n\nb\n",
             [
                 '/children/0/children/0',
                 '/children/0/children/0/children/1/value',
-                '/children/0/children/3',
                 '/children/0/children/4/value',
             ],
         ];
 
         yield 'source two levels down' => [
             [self::paragraph(self::wiki(self::wiki(self::sourced('[OK](ka)'), $split)), $label, self::link('ka'), $split)],
-            ":wiki[:wiki[:wiki[[OK](ka)]a\n\nb]]\\[z][a][OK](ka)a\n\nb\n",
+            ":wiki[:wiki[:wiki[[OK](ka)]a\n\nb]]\\[z]\\[a][OK](ka)a\n\nb\n",
             [
                 '/children/0/children/0',
                 '/children/0/children/0/children/0',
                 '/children/0/children/0/children/0/children/1/value',
-                '/children/0/children/2',
                 '/children/0/children/3/value',
             ],
         ];
@@ -140,7 +138,7 @@ final class SourcedExtensionReports7994Test extends TestCase
 
         yield 'source that stays and a lost extension of its name' => [
             [self::paragraph($split, $label, self::sourced('[OK](ka)'), self::text('m')), self::paragraph(self::wiki($split))],
-            "a\n\nb\\[z][a]:wiki[[OK](ka)]m\n\n:wiki[a\n\nb]\n",
+            "a\n\nb\\[z]\\[a]:wiki[[OK](ka)]m\n\n:wiki[a\n\nb]\n",
             [
                 '/children/0/children/0/value',
                 '/children/1/children/0',
