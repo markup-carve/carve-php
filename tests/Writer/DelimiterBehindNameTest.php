@@ -67,6 +67,14 @@ final class DelimiterBehindNameTest extends TestCase
             "term\n: \\*\$`m`\\_e_@u*![i](u)\\_e_\n",
         ];
 
+        // C2-W-003: a star behind a note can open, so it keeps the backslash that `fmt` gives it.
+        yield 'star behind a note, beside a caption with no spelling' => [
+            '<figure><blockquote><p>*x u*<a id="fnref1" href="#fn1" role="doc-noteref"><sup>1</sup></a>*<a href="u">l</a>'
+            . '</p></blockquote><figcaption> </figcaption></figure><section role="doc-endnotes"><ol><li id="fn1">'
+            . '<p>n</p></li></ol></section>',
+            "> \\*x u*[^1]\\*[l](u)\n\n[^1]: n\n",
+        ];
+
         yield 'beside a caption with no spelling' => [
             "<p>*x {$mention}*<sub>u</sub></p><figure><blockquote><p>a</p></blockquote><figcaption> </figcaption></figure>",
             "\\*x @u*{,u,}\n\n> a\n",

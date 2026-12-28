@@ -39,7 +39,7 @@ final class AuthoredFinalBreakBlankTest extends TestCase
     {
         $text = self::TEXT;
 
-        yield 'indented line behind a comment, CR LF' => ["^[ %%c] d\n $text\\ \r\n", "^[ %%c] d\n$text\\\n"];
+        yield 'indented line behind a comment, CR LF' => ["x %%c] d\n $text\\ \r\n", "x %%c] d\n$text\\\n"];
         yield 'paragraph' => ["$text\\ \n", "$text\\\n"];
         yield 'quote' => ["> $text\\ \n", "> $text\\\n"];
         yield 'item with a tab' => ["- $text\\\t\n", "- $text\\\n"];

@@ -29,12 +29,130 @@ final class TextNoteScan
      */
     public bool $waiting = false;
 
+    /**
+     * How many text `^[` stand open.
+     */
+    private int $notes = 0;
+
+    /**
+     * How many text `[` stood open where a later `^[` started its own count.
+     */
+    private int $unclosed = 0;
+
+    /**
+     * Behind a caret pair that the note keeps ordinary: the open text `[` and the other open `^[`, which a later `]`
+     * closes before the note.
+     *
+     * @var array{brackets: int, notes: int}|null
+     */
+    private ?array $behind = null;
+
+    /**
+     * Whether the repair rounds decide the text behind the next caret pair: one stands before it, or its brackets are
+     * not known.
+     */
+    private bool $deferred;
+
+    /**
+     * @param bool $late Whether the scan gives the closers behind a caret pair too.
+     */
+    public function __construct(private readonly bool $late)
+    {
+        $this->deferred = !$late;
+    }
+
     public function reset(): void
     {
         $this->depth = 0;
         $this->closers = [];
         $this->caret = false;
         $this->waiting = false;
+    }
+
+    /**
+     * The note keeps the caret pair just read ordinary, so it is still open behind that pair (C2-I-089).
+     */
+    public function passCaretPair(): void
+    {
+        $this->behind = $this->deferred ? null
+            : ['brackets' => $this->unclosed + max(0, $this->depth - 1), 'notes' => $this->notes - 1];
+        $this->deferred = true;
+    }
+
+    /**
+     * Reads a node behind which the note goes on: one whose brackets are not known leaves the later text to the rounds.
+     */
+    public function enter(WriterState $w, Node $child, bool $taken): void
+    {
+        if (!$this->late || ($this->behind === null && $this->deferred)) {
+            return;
+        }
+        // A link or span holds pairs of brackets, except where a `[^` takes the closer.
+        $opener = $child->kind === NodeType::Link || $child->kind === NodeType::Span
+            ? Atom::OPEN . Atom::CARET : Atom::OPEN;
+        if ($child->kind !== NodeType::Strong && $child->kind !== NodeType::Emphasis && self::holdsText($child, $opener)) {
+            $this->behind = null;
+            $this->deferred = true;
+        } elseif (!$taken && $this->behind !== null && Compare::holdsCaretPair($w, $child)) {
+            $this->behind = null;
+        } elseif ($this->behind !== null && $child->kind === NodeType::FootnoteRef) {
+            // C2-I-089: a note that a later `]` closes would take this reference as text. A `[` in its label stays open.
+            $this->behind['notes'] = 0;
+            $this->behind['brackets'] += substr_count($child->string('key') ?? '', Atom::OPEN);
+        }
+    }
+
+    private static function holdsText(Node $node, string $part): bool
+    {
+        foreach ($node->children() as $child) {
+            $holds = match ($child->kind) {
+                NodeType::FootnoteRef => str_contains($child->string('key') ?? '', Atom::OPEN),
+                NodeType::Text => str_contains($child->value ?? '', $part),
+                default => self::holdsText($child, $part),
+            };
+            if ($holds) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * C2-W-125 case eight: each `]` of the text that would end the pending note behind its caret pair.
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    private function lateClosers(Node $text, string $value): array
+    {
+        $late = [];
+        $brackets = Atom::OPEN . Atom::CLOSE;
+        $n = $this->behind === null ? 0 : strlen($value);
+        for ($at = strcspn($value, $brackets); $at < $n && $this->behind !== null; $at += 1 + strcspn($value, $brackets, $at + 1)) {
+            if ($value[$at] === Atom::OPEN) {
+                if (($value[$at + 1] ?? '') === Atom::CARET) {
+                    // The rounds decide which bracket the closer behind a `[^` of text ends.
+                    $this->behind = null;
+                } else {
+                    $this->behind['brackets']++;
+                }
+            } elseif ($this->behind['brackets'] > 0) {
+                $this->behind['brackets']--;
+            } elseif ($this->behind['notes'] > 0) {
+                $this->behind['notes']--;
+            } else {
+                $late[] = new Escape($text, $at);
+            }
+        }
+
+        return $late;
+    }
+
+    private function openNote(): void
+    {
+        $this->unclosed += max(0, $this->depth - 1);
+        $this->depth = 1;
+        $this->notes++;
     }
 
     /**
@@ -60,8 +178,10 @@ final class TextNoteScan
      * @param bool $stageB
      * @param list<int> $escaped The offsets that take a backslash, which open nothing. Beside one, each `^[` starts a
      *   note of its own.
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape> The closers behind a caret pair of the note.
      */
-    public function scan(Node $text, bool $stageB, array $escaped = []): void
+    public function scan(Node $text, bool $stageB, array $escaped = []): array
     {
         $value = $text->value ?? '';
         $masked = false;
@@ -71,16 +191,21 @@ final class TextNoteScan
                 $masked = true;
             }
         }
+        $late = $this->lateClosers($text, $value);
+        if ($this->depth === 0) {
+            $this->notes = 0;
+            $this->unclosed = 0;
+        }
         $at = 0;
         if ($stageB && $this->caret && ($value[0] ?? '') === Atom::OPEN) {
-            $this->depth = 1;
+            $this->openNote();
             $this->closers = [];
             $at = 1;
         }
         $this->caret = $stageB && str_ends_with($value, Atom::CARET);
         for ($n = strlen($value); $at < $n; $at++) {
             if (($masked || $this->depth === 0 || ($stageB && $this->closers !== [])) && substr($value, $at, 2) === Atom::NOTE) {
-                $this->depth = 1;
+                $this->openNote();
                 if (!$stageB) {
                     $this->closers = [];
                 }
@@ -93,5 +218,7 @@ final class TextNoteScan
                 $this->depth--;
             }
         }
+
+        return $late;
     }
 }
