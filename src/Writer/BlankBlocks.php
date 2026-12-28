@@ -24,12 +24,17 @@ use MarkupCarve\Carve\Ast\Node\Section;
  */
 final readonly class BlankBlocks
 {
+    private LineStarts $bodyStarts;
+
     /**
-     * @param \MarkupCarve\Carve\Writer\LineStarts $bodyStarts The rules for a paragraph or term in a body.
-     * @param \MarkupCarve\Carve\Writer\LineStarts $openerStarts The rules for a heading there.
+     * The rules for a heading that opens a body.
      */
-    public function __construct(private LineStarts $bodyStarts, private LineStarts $openerStarts)
+    private LineStarts $openerStarts;
+
+    public function __construct(NodeRead $read)
     {
+        $this->bodyStarts = new LineStarts($read, false, true);
+        $this->openerStarts = new LineStarts($read, true, true);
     }
 
     public function isEmptyNote(Node $node): bool

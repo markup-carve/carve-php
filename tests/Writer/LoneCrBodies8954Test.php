@@ -204,6 +204,31 @@ final class LoneCrBodies8954Test extends TestCase
     }
 
     /**
+     * C2-W-117: the attributes read back once the blocks in front of the paragraph are left out, so no report names them.
+     */
+    public function testReportsNoAttributesBehindABlockThatIsLeftOut(): void
+    {
+        $x = '{"type":"paragraph","attrs":{"id":"x"},"children":[{"type":"text","value":"\r\na"}]}';
+        $cr = self::paragraph(self::CR);
+        $heading = '{"type":"heading","level":1,"children":[' . self::CR . ']}';
+        $leads = [
+            [$cr, ['/0/0/0', '/0/0/0/0', '/0/0/1/0/value']],
+            [self::block('section', $cr), ['/0/0/0', '/0/0/0/0', '/0/0/0/0/0', '/0/0/1/0/value']],
+            [$heading, ['/0/0/0', '/0/0/1/0/value']],
+        ];
+        foreach ($leads as [$lead, $lost]) {
+            $this->assertWritten("- {#x}\n  a\n", $lost, self::list($lead . ',' . $x));
+        }
+    }
+
+    public function testKeepsTheCrInFrontOfATextWithMetadata(): void
+    {
+        $heading = '{"type":"heading","level":2,"children":[{"type":"text","value":"\n\r"},'
+            . '{"type":"text","value":"","metadata":{"title":[{"type":"text","value":"q"}]}},{"type":"text","value":"a"}]}';
+        $this->assertWritten("- == \ra\n", ['/0/0/0', '/0/0/0/0/value'], self::list($heading), false);
+    }
+
+    /**
      * @return iterable<string, array{string, list<string>, string}>
      */
     public static function notes(): iterable
@@ -224,6 +249,17 @@ final class LoneCrBodies8954Test extends TestCase
         yield 'attributes in front of content' => ["[^n]: a\n", ['/0/0'], $x . ',' . self::A];
         yield 'language' => [
             "[^n]: {:de}\n  \r\n", ['/0/0/lang', '/0/0/0/value'], str_replace('"attrs":{"id":"x"}', '"lang":"de"', $x),
+        ];
+
+        $ruby = self::paragraph('{"type":"ruby","pairs":[]}');
+
+        yield 'attributes in front of an empty ruby' => [$kept, ['/0/0/attrs', '/0/0/0/value', '/0/1/0'], $x . ',' . $ruby];
+        yield 'attributes behind an empty ruby' => [$kept, ['/0/0', '/0/0/0', '/0/1/attrs', '/0/1/0/value'], $ruby . ',' . $x];
+        yield 'content behind an empty ruby' => ["[^n]: a\n", ['/0/0', '/0/1', '/0/1/0'], $x . ',' . $ruby . ',' . self::A];
+        yield 'attributes above two lines of a CR' => [
+            "[^n]: {#x}\n  \r\n  \r\n",
+            ['/0/0/attrs', '/0/0/0/value', '/0/0/2/value'],
+            str_replace(self::CR, self::CR . ',' . self::SOFT . ',' . self::CR, $x),
         ];
 
         $heading = '{"type":"heading","level":2,"children":[{"type":"text","value":"\r\n"}]}';

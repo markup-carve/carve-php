@@ -130,7 +130,7 @@ final class OrphanedFields7990Test extends TestCase
         yield 'line feed in a strong' => [[self::strong($feed)], 'root', true];
         yield 'line feed behind a marker' => [[$feed], 'item', true];
         yield 'line feed behind the marker of a footnote' => [[$feed], 'footnote', true];
-        yield 'line feed behind a marker and a ruby without pairs' => [[['type' => 'ruby', 'pairs' => []], $feed], 'item', false];
+        yield 'line feed behind a marker and a ruby without pairs' => [[['type' => 'ruby', 'pairs' => []], $feed], 'item', true];
         yield 'comment behind a ruby without pairs and an empty text in small caps' => [
             [['type' => 'ruby', 'pairs' => []], $caps(self::text('')), $comment],
             'root',

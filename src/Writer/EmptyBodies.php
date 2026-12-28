@@ -112,7 +112,7 @@ final class EmptyBodies
         $this->openerStarts = new LineStarts($read, true, true);
         $this->bodyStarts = new LineStarts($read, false, true);
         $this->starts = $this->bodyStarts;
-        $this->blocks = new BlankBlocks($this->bodyStarts, $this->openerStarts);
+        $this->blocks = new BlankBlocks($read);
     }
 
     /**
@@ -461,14 +461,14 @@ final class EmptyBodies
             while ($count > 0 && !$this->starts->breaksLine($nodes[$count - 1])) {
                 $count--;
             }
-            while ($count > 0 && $this->splitsText($nodes[$count])) {
-                $count++;
-            }
             $last = $nodes[$count - 1] ?? null;
             if ($last instanceof Node && $this->starts->blankEnd($last, false) === true) {
                 // The CR behind the last line break stands on the line of the content.
                 $count--;
                 $kept[$count] = $this->withoutOpening($last, $list . '/' . $count, false);
+            }
+            while ($count > 0 && $this->splitsText($nodes[$count])) {
+                $count++;
             }
         } elseif ($first instanceof Node) {
             $kept[$content] = $this->withoutOpening($first, $list . '/' . $content, $behindCr);

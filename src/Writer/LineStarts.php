@@ -85,7 +85,7 @@ final readonly class LineStarts
     }
 
     /**
-     * `firstContent()`, or the last node with a CR where none of them has content.
+     * `firstContent()`, or the first node with a CR where none of them has content.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param bool $behindCr
@@ -98,7 +98,7 @@ final readonly class LineStarts
         if ($content < count($nodes) || !$this->takesCr) {
             return [$content, $behindCr];
         }
-        for ($at = $content - 1; $at >= 0; $at--) {
+        for ($at = 0; $at < $content; $at++) {
             if ($this->holdsCr([$nodes[$at]])) {
                 return [$at, false];
             }
@@ -148,8 +148,8 @@ final readonly class LineStarts
      */
     private function isOmitted(InlineContent $node): bool
     {
-        return $node instanceof Node && ($this->read->isOmittedPair($node)
-            || ($this->inHeading && ($this->isOmittedLink($node) || ($node instanceof Ruby && $node->pairs === []))));
+        return ($node instanceof Ruby && $node->pairs === [])
+            || ($node instanceof Node && ($this->read->isOmittedPair($node) || $this->isOmittedLink($node)));
     }
 
     /**
@@ -280,8 +280,8 @@ final readonly class LineStarts
         $lead = $behindCr ? "\r" : '';
         $blank = $lead . substr($value, 0, strspn($value, " \t\r\n"));
         if ($this->takesCr && strlen($blank) === strlen($lead . $value)) {
-            // The last CR stays where nothing else stands behind the breaks.
-            $blank = substr($blank, 0, (int)strrpos($blank, "\r"));
+            // The CRs stay where nothing else stands behind the breaks.
+            $blank = substr($blank, 0, (int)strpos($blank, "\r"));
         }
         if (preg_match($this->takesCr ? self::KEPT_CR : '/\r(?!\n)/', $blank, $match, PREG_OFFSET_CAPTURE) === 1) {
             $blank = substr($blank, 0, $match[0][1]);
