@@ -51,8 +51,9 @@ final readonly class KeptNodes
             foreach ([1, 2] as $choice) {
                 [$second, $hasNoLoss] = $this->settledWrite($settled, $first, $silent, $write);
                 $left = $second === null ? [] : $this->lost($tree, $second);
-                // The first write names the losses of some lines at a node above them only.
-                $unnamed = $written === $first ? $settled->unnamed() : 0;
+                // The first write names the losses of some lines at a node above them only. A copied citation stands in the
+                // second one as what it reads as, so that one has to lose less by its reports.
+                $unnamed = $written === $first && !$hasCited ? $settled->unnamed() : 0;
                 if ($second !== null && $this->isBetter($tree, [$second, $left], [$written, $lost, $unnamed], $hasNoLoss, $hasCited)) {
                     [$written, $lost] = [$second, $left];
                 }
@@ -131,7 +132,7 @@ final readonly class KeptNodes
             return false;
         }
 
-        return ($isWhole || [count($second[1]), $after] !== [count($first[1]), $before])
+        return (($isWhole && !$hasCited) || [count($second[1]), $after] !== [count($first[1]), $before])
             && !$this->isLessSafe($tree, $second[0]->result, $first[0]->result);
     }
 

@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
@@ -324,7 +325,10 @@ final class SettledTree
     {
         $around = $this->leaf;
         if ($node instanceof Paragraph || $node instanceof Heading || $node instanceof CellParagraph) {
-            $this->leaf = $node;
+            // The brackets of a copied citation take a text beside them in, so that one stays as it is.
+            $isCited = static fn (Node $child): bool => $child instanceof CitationGroup;
+            $hasCited = array_filter($this->read->childList($node), $isCited) !== [];
+            $this->leaf = $hasCited ? null : $node;
         } elseif ($node instanceof BlockContent) {
             $this->leaf = null;
         }
