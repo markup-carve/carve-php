@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 final class VanishedBlockReportsTest extends TestCase
 {
     /**
-     * @var array
+     * @var array<string, string>
      */
     private const BREAK = ['type' => 'soft_break'];
 

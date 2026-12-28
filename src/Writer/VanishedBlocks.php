@@ -21,6 +21,8 @@ final readonly class VanishedBlocks
 
     /**
      * What keeps a line: a character, or a CR in front of the one that the line ending takes.
+     *
+     * @var string
      */
     private const KEPT = '/[^ \t\r\n]|\r[ \t]*\r/';
 
@@ -35,7 +37,7 @@ final readonly class VanishedBlocks
         }
         $lines = '';
         foreach ($block->children as $child) {
-            if (BraceBlock::of($child) !== '' || (!$child instanceof Text && !$child instanceof SoftBreak)) {
+            if ((!$child instanceof Text && !$child instanceof SoftBreak) || BraceBlock::of($child) !== '') {
                 return false;
             }
             $lines .= $child instanceof Text ? $child->value : "\n";

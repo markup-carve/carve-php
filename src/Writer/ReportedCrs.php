@@ -15,6 +15,9 @@ use MarkupCarve\Carve\Ast\Node\Text;
  */
 final class ReportedCrs
 {
+    /**
+     * @var string
+     */
     private const VALUE = '/value';
 
     /**
