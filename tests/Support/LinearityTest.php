@@ -55,23 +55,21 @@ final class LinearityTest extends TestCase
 
     public function testAReadingAboveTheGivenLimitIsMeasuredAgain(): void
     {
-        $spin = static function (int $n): int {
-            $sum = 0;
-            for ($i = 0; $i < $n; $i++) {
-                $sum += $i;
-            }
-
-            return $sum;
-        };
+        $now = 0;
         $calls = 0;
-        $large = static function () use ($spin, &$calls): void {
-            // The warm-up is the first call; the first sample is a disturbed one.
-            $spin(++$calls === 2 ? 4800000 : 480000);
+        $small = static function () use (&$now): void {
+            $now += 100;
         };
-        $excess = Linearity::excess(static fn () => $spin(60000), $large, 8, 1, 3, 1.6);
+        $large = static function () use (&$now, &$calls): void {
+            // The warm-up is the first call. The first sample reads 2.0: above the given limit, below the default one.
+            $now += ++$calls === 2 ? 1600 : 800;
+        };
+        $clock = static function () use (&$now): int {
+            return $now;
+        };
 
-        $this->assertGreaterThan(2, $calls);
-        $this->assertLessThanOrEqual(1.6, $excess);
+        $this->assertSame(1.0, Linearity::excess($small, $large, 8, 1, 3, 1.6, $clock));
+        $this->assertSame(3, $calls);
     }
 
     public function testLinearPlusQuadraticTermFails(): void
