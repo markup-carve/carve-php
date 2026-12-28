@@ -355,6 +355,36 @@ final class SilentLinkLosses8945Test extends TestCase
         $soft = ['type' => 'soft_break'];
         $hard = ['type' => 'hard_break'];
 
+        yield 'hard break beside the strong text around a lost link' => [
+            [
+                [
+
+                    'type' => 'line_block',
+                    'children' => [
+                        ['type' => 'line', 'children' => [$hard, ['type' => 'strong', 'children' => $label]]],
+                    ],
+                ],
+            ],
+            "::: |\n*`ab`\\[z]\\[a][OK](legit)*\n:::\n",
+            [
+                'structure-unspellable /children/0/children/0/children/0',
+                'structure-unspellable /children/0/children/0/children/1/children/0',
+                'structure-unspellable /children/0/children/0/children/1/children/1',
+            ],
+        ];
+
+        yield 'strong text that a second soft break ends' => [
+            [self::paragraph(['type' => 'strong', 'children' => [self::text("a\r"), $soft, $soft]])],
+            "{*a\r\n\n*}\n",
+            ['field-unspellable /children/0/children/0/children/0/value', 'structure-unspellable /children/0/children/0/children/2'],
+        ];
+
+        yield 'link that a second soft break ends' => [
+            [self::paragraph(self::link('u', self::text('a'), $soft, $soft, self::text('a')))],
+            "[a\n\na](u)\n",
+            ['structure-unspellable /children/0/children/0', 'structure-unspellable /children/0/children/0/children/2'],
+        ];
+
         yield 'hard break in front of a lost soft break' => [
             [self::paragraph(...$label, ...[self::text('x'), $hard, $soft])],
             "`ab`\\[z]\\[a][OK](legit)x\\\n",

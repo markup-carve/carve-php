@@ -52,6 +52,11 @@ final class LossCover
      */
     private array $split = [];
 
+    /**
+     * @var array<string, true> The same for a blank line of two breaks. It covers no target.
+     */
+    private array $broken = [];
+
     private readonly NodeRead $read;
 
     private readonly BlankLineNodes $blank;
@@ -77,10 +82,10 @@ final class LossCover
     {
         $node = $this->read->at($this->tree, $path);
         // A break reads back by the lines around it, and the writer reports those that do not.
-        if ($node === null || $node instanceof SoftBreak || $node instanceof HardBreak) {
+        if ($node === null || $this->isBreak($node)) {
             return true;
         }
-        if (isset($this->named[$path]) || isset($this->split[$path])) {
+        if (isset($this->named[$path]) || isset($this->split[$path]) || (isset($this->broken[$path]) && !$this->hasTarget($node))) {
             return true;
         }
         $isSplit = $this->isSplit && $this->blank->endsParagraph($node);
@@ -104,10 +109,37 @@ final class LossCover
         } elseif ($node instanceof InlineExtension || $node instanceof BlockExtension) {
             $this->whole[$path] = true;
         } elseif ($this->isSplit && $this->blank->endsParagraph($node)) {
-            for ($at = $path; $at !== '' && !isset($this->split[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
-                $this->split[$at] = true;
-            }
+            $this->addAbove($path, $this->split);
+        } elseif ($this->isSplit && $this->isBehindBreak($node, $path)) {
+            $this->addAbove($path, $this->broken);
         }
+    }
+
+    /**
+     * @param string $path
+     * @param array<string, true> $paths Gets `$path` and each one above it.
+     */
+    private function addAbove(string $path, array &$paths): void
+    {
+        for ($at = $path; $at !== '' && !isset($paths[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
+            $paths[$at] = true;
+        }
+    }
+
+    /**
+     * Whether `$node` is a break behind another one, which makes a blank line.
+     */
+    private function isBehindBreak(Node $node, string $path): bool
+    {
+        $at = (int)strrpos($path, '/') + 1;
+
+        return $this->isBreak($node)
+            && $this->isBreak($this->read->at($this->tree, substr($path, 0, $at) . ((int)substr($path, $at) - 1)));
+    }
+
+    private function isBreak(?Node $node): bool
+    {
+        return $node instanceof SoftBreak || $node instanceof HardBreak;
     }
 
     private function hasTarget(Node $node): bool
