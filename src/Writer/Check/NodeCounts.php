@@ -70,11 +70,33 @@ final class NodeCounts
     }
 
     /**
-     * How many nodes `$read` misses or adds.
+     * Whether `$read` misses or adds fewer nodes than `$other`. A sign that a text reads back as can stand in for a lost one
+     * of its kind, so of two reads that are as near without their signs, the one with fewer signs is nearer.
      */
-    public function changes(self $read): int
+    public function isNearer(self $read, self $other): bool
     {
-        return $this->differences($this->nodes, $read->nodes) + $this->differences($this->texts, $read->texts);
+        [$signs, $changes] = $this->changes($read);
+        [$otherSigns, $otherChanges] = $this->changes($other);
+
+        return $signs + $changes < $otherSigns + $otherChanges
+            || ($changes <= $otherChanges && array_sum($read->signs) < array_sum($other->signs));
+    }
+
+    /**
+     * How many signs, and how many other nodes, `$read` misses or adds.
+     *
+     * @return array{int, int}
+     */
+    private function changes(self $read): array
+    {
+        $isSign = static fn (string $key): bool => str_starts_with($key, NodeType::SmartPunctuation->value . "\0");
+        $signs = $this->differences(
+            array_filter($this->nodes, $isSign, ARRAY_FILTER_USE_KEY),
+            array_filter($read->nodes, $isSign, ARRAY_FILTER_USE_KEY),
+        );
+        $all = $this->differences($this->nodes, $read->nodes) + $this->differences($this->texts, $read->texts);
+
+        return [$signs, $all - $signs];
     }
 
     /**
