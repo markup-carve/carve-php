@@ -99,6 +99,11 @@ final class LiveTree
     private readonly CopiedCitations $citations;
 
     /**
+     * @var array<string, true> The keys of the references without a target.
+     */
+    private array $references = [];
+
+    /**
      * @var array<\MarkupCarve\Carve\Writer\CopiedSource> The sources with a report, until the first read tells which stand.
      */
     private array $doubtful = [];
@@ -252,6 +257,9 @@ final class LiveTree
             }
             $this->counts[$construct->key] = $this->count($construct->key) + 1;
             $this->typed[$construct->typedKey()] = true;
+            if ($construct->place->node instanceof Link && $construct->place->node->href === null) {
+                $this->references[(string)$construct->place->node->key] = true;
+            }
             $this->hasFootnote = $this->hasFootnote || $construct->type === NodeType::Footnote;
             if ($construct->part === LivePart::Code) {
                 $this->codeEnds[$construct->trail] = true;
@@ -344,30 +352,33 @@ final class LiveTree
         foreach ($byKey as $key => $same) {
             foreach ($this->surplus((string)$key, $same, $standing, $orders) as $construct) {
                 if ($this->comesFromText($construct) && ($construct->isActive || !$this->isReported($construct, $source))) {
-                    $live[spl_object_id($construct)] = $construct;
+                    $live[] = $construct;
                 }
             }
         }
-        $starts = $citations === [] ? [] : $this->citations->starts($source);
-        foreach ($citations === [] ? [] : $walk->constructs as $construct) {
+        // Only where nothing else is new: the escapes of the others mostly give the label back.
+        $isSettled = $live === [] && $citations !== [];
+        $starts = $isSettled ? $this->citations->starts($source) : [];
+        foreach ($isSettled ? $walk->constructs : [] as $construct) {
             if (!isset($starts[$construct->range[0] ?? -1]) && $this->takesLabel($construct, $source)) {
-                $live[spl_object_id($construct)] = $construct;
+                $live[] = $construct;
             }
         }
 
-        return new LiveReading($source, array_values($live), $missing, $read);
+        return new LiveReading($source, $live, $missing, $read);
     }
 
     /**
-     * Whether `$construct` is a reference without a target that took the label of the link behind it. The count of links
-     * does not show that.
+     * Whether `$construct` is a reference without a target, not one of the tree, that took the label of the link behind it.
+     * The count of links does not show that.
      */
     private function takesLabel(LiveConstruct $construct, string $source): bool
     {
         $node = $construct->place->node;
 
         return $construct->part === LivePart::Node && $node instanceof Link && $node->href === null
-            && $construct->range !== null && $construct->hasOwnRange && ($source[$construct->range[1]] ?? '') === '(';
+            && !isset($this->references[(string)$node->key]) && $construct->range !== null && $construct->hasOwnRange
+            && ($source[$construct->range[1]] ?? '') === '(';
     }
 
     /**

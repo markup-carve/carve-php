@@ -17,12 +17,12 @@ final class CopiedCitations
 {
     /**
      * A bracket (a closing one with the attributes behind it), another escape, or a line end with what the lines around it
-     * add. An escaped bracket counts too: the writer can escape the first one of a citation, and text escapes mostly one of
-     * a pair.
+     * add. An escaped bracket is paired both as a bracket and as text: the writer can escape the first one of a citation,
+     * and a citation can hold one.
      *
      * @var string
      */
-    private const TOKENS = '/\\\\[^\r\n[\]]|\[|\](?:\{[^{}\[\]\r\n]*+\})*+|(?:[ \t]++(*SKIP))?(?:\r\n?|\n)[ \t>]*+/';
+    private const TOKENS = '/\\\\[^\r\n[\]]|\\\\?\[|\\\\?\](?:\{[^{}\[\]\r\n]*+\})*+|(?:[ \t]++(*SKIP))?(?:\r\n?|\n)[ \t>]*+/';
 
     /**
      * @var array<string, int> How often the copied sources hold each citation, by its spelling.
@@ -155,28 +155,48 @@ final class CopiedCitations
         }
         preg_match_all(self::TOKENS, $source, $tokens, PREG_OFFSET_CAPTURE);
         $found = [];
-        $open = [];
+        // The open brackets: all of them, and those without a backslash.
+        $open = [[], []];
         $added = 0;
         foreach ($tokens[0] as [$token, $at]) {
-            if ($token === '[') {
-                $open[] = [$at, $added];
-            } elseif ($token[0] !== ']') {
-                $added += strlen($token) - strlen($this->spelling($token));
-            } elseif ($open !== []) {
-                [$start, $before] = array_pop($open);
-                foreach (array_unique([$at + 1, $at + strlen($token)]) as $end) {
-                    if (!isset($this->lengths[$end - $start - $added + $before])) {
-                        continue;
-                    }
-                    $spelling = $this->spelling(substr($source, $start, $end - $start));
-                    if (isset($this->copies[$spelling])) {
-                        $found[$spelling][] = [$start, $end];
+            $isEscaped = str_starts_with($token, '\\[') || str_starts_with($token, '\\]');
+            $bracket = $isEscaped ? substr($token, 1) : $token;
+            $at += strlen($token) - strlen($bracket);
+            if ($bracket === '[') {
+                $open[0][] = [$at, $added];
+                if (!$isEscaped) {
+                    $open[1][] = [$at, $added];
+                }
+            } elseif ($bracket[0] === ']') {
+                $starts = [array_pop($open[0]), $isEscaped ? null : array_pop($open[1])];
+                foreach (array_unique(array_filter($starts), SORT_REGULAR) as [$start, $before]) {
+                    foreach (array_unique([$at + 1, $at + strlen($bracket)]) as $end) {
+                        $this->find($source, [$start, $end], $added - $before, $found);
                     }
                 }
+            } else {
+                $added += strlen($token) - strlen($this->spelling($token));
             }
         }
 
         return $found;
+    }
+
+    /**
+     * Adds `$range` to `$found` where a citation stands there.
+     *
+     * @param string $source
+     * @param array{int, int} $range
+     * @param int $added How many bytes the lines and cells around it add in `$range`.
+     * @param array<string, array<array{int, int}>> $found
+     */
+    private function find(string $source, array $range, int $added, array &$found): void
+    {
+        $length = $range[1] - $range[0];
+        $spelling = isset($this->lengths[$length - $added]) ? $this->spelling(substr($source, $range[0], $length)) : null;
+        if ($spelling !== null && isset($this->copies[$spelling])) {
+            $found[$spelling][] = $range;
+        }
     }
 
     /**

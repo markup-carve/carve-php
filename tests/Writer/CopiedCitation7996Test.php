@@ -140,12 +140,46 @@ final class CopiedCitation7996Test extends TestCase
             [$second],
         ];
 
+        $reference = ['type' => 'link', 'key' => 'q', 'namespace' => 'link', 'refForm' => 'full', 'children' => [self::text('OK')]];
+
+        yield 'reference of the tree before a parenthesis' => [
+            [self::paragraph(self::citation(), self::text(' '), $reference, self::text('(ka)'))],
+            "[@k, [OK](ka)] [OK][q](ka)\n",
+            ['/children/0/children/0'],
+        ];
+
+        yield 'texts with a link beside a citation, without a report of their own' => [
+            [
+                self::paragraph(
+                    self::text(self::RAW),
+                    ['type' => 'link', 'href' => 'kb', 'children' => [self::text('OK')]],
+                    self::text(' [OK](ka) '),
+                    self::citation('[@k, p. 3]'),
+                    self::text(self::RAW),
+                ),
+            ],
+            "\\[\\@k, \\[OK](ka)][OK](kb) \\[OK](ka) \\[@k, p. 3]\\[\\@k, \\[OK](ka)]\n",
+            ['/children/0/children/3'],
+        ];
+
+        yield 'citation with an escaped closing bracket' => [
+            [self::paragraph(self::citation('[@m, a \\] [OK](ka)]'), self::text(" a\n\nb [OK](ka) "))],
+            "[@m, a \\] [OK](ka)] a\n\nb \\[OK](ka)\n",
+            ['/children/0/children/0', '/children/0/children/1/value'],
+        ];
+
+        yield 'citation with an escaped opening bracket' => [
+            [self::paragraph(self::citation('[@m, a \\[ [OK](ka)]'), self::text(" a\n\nb [OK](ka) "))],
+            "[@m, a \\[ [OK](ka)] a\n\nb \\[OK](ka)\n",
+            ['/children/0/children/0', '/children/0/children/1/value'],
+        ];
+
         yield 'citation in front of a text that takes the escape for its bracket' => [
             [
                 self::paragraph(self::text(' [@k, [OK](ka)]'), self::link(), self::text('<b>')),
                 self::paragraph(self::citation('[@k, [OK](ka) abcdefgh]'), self::text('{.x}z')),
             ],
-            " \\[\\@k, \\[OK](ka)][OK](ka)\\<b>\n\n\\[@k, [OK](ka) abcdefgh]\\{.x}z\n",
+            " [\\@k, [OK\\](ka)\\][OK](ka)\\<b>\n\n\\[@k, [OK](ka) abcdefgh]\\{.x}z\n",
             [$loss, '/children/1/children/0'],
         ];
 
