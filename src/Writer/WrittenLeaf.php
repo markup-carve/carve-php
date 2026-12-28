@@ -56,6 +56,17 @@ final class WrittenLeaf
     public array $lists = [];
 
     /**
+     * @var array<string, array<string, array<\MarkupCarve\Carve\Ast\Node>>> The lists of nodes that the raw of each citation
+     *   group reads as, by the path of the group and by their own.
+     */
+    public array $cited = [];
+
+    /**
+     * @var array<string, true> The path of each of `$nodes` that stands in such a list. No node of the tree is there.
+     */
+    public array $citedPaths = [];
+
+    /**
      * @var array<string> The spelling of each text that the write reports. It keeps the escapes of the reported openers.
      */
     public array $lost = [];

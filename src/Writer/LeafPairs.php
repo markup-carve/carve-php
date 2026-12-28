@@ -91,6 +91,8 @@ final readonly class LeafPairs
         // Adding to a list of `$all` for each leaf would copy it each time.
         $all->nodes = array_merge(...array_column($leaves, 'nodes'));
         $all->spanPaths = array_merge(...array_column($leaves, 'spanPaths'));
+        $all->cited = array_merge(...array_column($leaves, 'cited'));
+        $all->citedPaths = array_merge(...array_column($leaves, 'citedPaths'));
         $all->lists = array_merge(...array_column($leaves, 'lists'));
         $all->spans = array_merge(...array_column($leaves, 'spans'));
         $all->lost = array_merge(...array_column($leaves, 'lost'));

@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Inline\Chars;
 
 /**
  * The constructs that a written tree holds, which a read-back of its source is compared with.
@@ -27,6 +28,14 @@ final class LiveTree
      * @var string
      */
     private const CODE_FENCE = '```';
+
+    /**
+     * A label in brackets, and what tells its kind: a plain target, a parenthesis, a brace or a key.
+     *
+     * @var string
+     */
+    private const BRACKETS = '/\G\[([^\\\\\]]*+(?:\\\\.[^\\\\\]]*+)*+)\]'
+        . '(\((?:[^()<>\\\\\s]*+\))?+|\{|\[([^\\\\\]]*+(?:\\\\.[^\\\\\]]*+)*+)\])?+/s';
 
     /**
      * @var array<string, int> How often the tree holds each construct.
@@ -92,6 +101,8 @@ final class LiveTree
      */
     private array $reported = [];
 
+    private bool $hasEscapedCitation = false;
+
     private readonly LiveConstructs $constructs;
 
     private readonly CopiedExtensions $copied;
@@ -104,6 +115,12 @@ final class LiveTree
     private array $references = [];
 
     /**
+     * @var array{array<string, int>, array<string, int>} The counts of constructs and of references without those of the
+     *     copied sources.
+     */
+    private readonly array $own;
+
+    /**
      * @var array<\MarkupCarve\Carve\Writer\CopiedSource> The sources with a report, until the first read tells which stand.
      */
     private array $doubtful = [];
@@ -112,6 +129,11 @@ final class LiveTree
      * @var array<string, string> The targets of the definitions that a copied source can name, by key.
      */
     private readonly array $targets;
+
+    /**
+     * @var array<string, true> The keys of those definitions as a reference is compared with them.
+     */
+    private readonly array $defined;
 
     private readonly LiveOrder $order;
 
@@ -125,8 +147,9 @@ final class LiveTree
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     * @param bool $escapesCitations Whether a copied citation can take a backslash before it, which keeps a link behind it.
      */
-    public function __construct(Document $tree, array $diagnostics)
+    public function __construct(Document $tree, array $diagnostics, private readonly bool $escapesCitations = true)
     {
         $lost = array_map(fn (Diagnostic $entry): string => $this->lostText($tree, (string)$entry->path), $diagnostics);
         $this->lost = implode("\n", $lost);
@@ -136,11 +159,14 @@ final class LiveTree
         $this->copied = new CopiedExtensions();
         $walk = $this->add($tree, $copied, new LiveLosses($tree, $diagnostics));
         $this->order = $walk->order;
+        $this->own = [$this->counts, $this->references];
         $this->citations = new CopiedCitations($walk->constructs);
         if ($copied !== []) {
             $this->copied->addCore($walk->constructs);
         }
         $this->targets = $copied === [] ? [] : $this->targets($tree);
+        $defined = array_map(static fn ($key): string => Chars::fold((string)$key), array_keys($this->targets));
+        $this->defined = array_fill_keys($defined, true);
         foreach ($copied as $source) {
             if ($source->isLost) {
                 $this->doubtful[] = $source;
@@ -315,6 +341,14 @@ final class LiveTree
     }
 
     /**
+     * Whether a citation before brackets of the tree took a backslash in one of the reads.
+     */
+    public function hasEscapedCitation(): bool
+    {
+        return $this->hasEscapedCitation;
+    }
+
+    /**
      * Whether a copied source ends with the brackets `$tail`.
      */
     public function isCopiedTail(string $tail): bool
@@ -339,7 +373,19 @@ final class LiveTree
         $this->addDoubtful($walk->constructs, $source);
         $citations = $this->citations->standing($walk->constructs, $source);
         $standing = $this->copied->in($walk->constructs, $source) + $this->citations->in($walk->constructs, $source, $citations);
+        $joined = $this->citations->joined($walk->constructs, $source, $standing);
+        $live = [];
         foreach ($walk->constructs as $construct) {
+            $copiedEnd = $joined[spl_object_id($construct)] ?? null;
+            if ($copiedEnd !== null && !$this->isLostShortcut($source, $copiedEnd)) {
+                $isText = !$this->holdsBrackets($source, $copiedEnd);
+                $this->hasEscapedCitation = $this->hasEscapedCitation || !$isText;
+                if ($isText || $this->escapesCitations) {
+                    $live[] = $construct->behindCopied($copiedEnd);
+
+                    continue;
+                }
+            }
             if (!$this->isReferenceTarget($construct)) {
                 $byKey[$construct->key][] = $construct;
             }
@@ -349,7 +395,6 @@ final class LiveTree
         foreach ($this->counts as $key => $wanted) {
             $missing += max(0, $wanted - count($byKey[$key] ?? []));
         }
-        $live = [];
         foreach ($byKey as $key => $same) {
             foreach ($this->surplus((string)$key, $same, $standing, $orders) as $construct) {
                 if ($this->comesFromText($construct) && ($construct->isActive || !$this->isReported($construct, $source))) {
@@ -359,7 +404,7 @@ final class LiveTree
         }
         // Only where nothing else is new: the escapes of the others mostly give the label back.
         if ($live === [] && $citations !== []) {
-            $live = $this->takenLabels($walk->constructs, $source);
+            $live = $this->takenLabels($walk->constructs, $source, $joined);
         }
 
         return new LiveReading($source, $live, $missing, $read);
@@ -371,10 +416,11 @@ final class LiveTree
      *
      * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs What `$source` reads as.
      * @param string $source
+     * @param array<int, int> $joined Those that start with a citation, by the id of the construct.
      *
      * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
      */
-    private function takenLabels(array $constructs, string $source): array
+    private function takenLabels(array $constructs, string $source, array $joined): array
     {
         $counts = [];
         $taken = [];
@@ -385,18 +431,62 @@ final class LiveTree
             }
             $counts[$key] = ($counts[$key] ?? 0) + 1;
             if ($construct->range !== null && $construct->hasOwnRange && ($source[$construct->range[1]] ?? '') === '(') {
-                $taken[] = [$key, $construct->range[0], $construct];
+                $taken[] = [$key, $construct];
             }
         }
-        $starts = $taken === [] ? [] : $this->citations->starts($source);
         $new = [];
-        foreach ($taken as [$key, $start, $construct]) {
-            if ($counts[$key] > ($this->references[$key] ?? 0) && !isset($starts[$start])) {
+        foreach ($taken as [$key, $construct]) {
+            if ($counts[$key] > ($this->references[$key] ?? 0) && !isset($joined[spl_object_id($construct)])) {
                 $new[] = $construct;
             }
         }
 
         return $new;
+    }
+
+    /**
+     * Whether a node of the tree can have given the brackets at `$at` of `$source`. A target, a key or a span that no node
+     * of the tree holds stands in a text.
+     */
+    public function holdsBrackets(string $source, int $at): bool
+    {
+        if (preg_match(self::BRACKETS, $source, $match, 0, $at) !== 1) {
+            return false;
+        }
+        if (preg_match('/^(?:[^\\\\[]|\\\\.)*+\[/s', $match[1]) === 1) {
+            // Brackets in brackets: the pattern found an inner end. A backslash before the citation keeps either kind.
+            return true;
+        }
+        [$counts, $references] = $this->own;
+        $behind = $match[2] ?? '';
+        if ($behind === '(') {
+            // Not a plain target.
+            return true;
+        }
+        if (str_starts_with($behind, '(')) {
+            return isset($counts[$this->keys->verbatim('target', substr($behind, 1, -1))]);
+        }
+        if ($behind === '{') {
+            return isset($counts[NodeType::Span->value]);
+        }
+        $key = Chars::fold(($match[3] ?? '') === '' ? $match[1] : $match[3]);
+
+        return isset($references[$key]) || (str_starts_with($key, '^') && isset($counts[NodeType::FootnoteRef->value]));
+    }
+
+    /**
+     * Whether the brackets at `$at` of `$source` can be a shortcut reference of the tree that has no definition. It is lost
+     * with a report, so nothing keeps it.
+     */
+    private function isLostShortcut(string $source, int $at): bool
+    {
+        if (preg_match(self::BRACKETS, $source, $match, 0, $at) !== 1) {
+            return false;
+        }
+        $key = Chars::fold($match[1]);
+        $isShortcut = ($match[2] ?? '') === '' || (isset($match[3]) && !isset($this->own[1][Chars::fold($match[3] ?: $match[1])]));
+
+        return $isShortcut && isset($this->own[1][$key]) && !isset($this->defined[$key]);
     }
 
     /**
@@ -493,8 +583,13 @@ final class LiveTree
             return $spelled;
         }
         // The same construct stands in the tree too: the one at another type of node is the new one, else the one before
-        // other letters, else the last one.
-        $elsewhere = array_filter($same, fn (LiveConstruct $construct): bool => !isset($this->typed[$construct->typedKey()]));
+        // other letters, else the last one. An unclosed citation is not set aside, so there a key that the tree does not
+        // hold tells a new one too.
+        $elsewhere = array_filter($same, function (LiveConstruct $construct): bool {
+            $reference = $this->citations->hasUnclosed ? $this->reference($construct) : null;
+
+            return !isset($this->typed[$construct->typedKey()]) || ($reference !== null && !isset($this->references[$reference]));
+        });
 
         if ($elsewhere !== []) {
             return $elsewhere;

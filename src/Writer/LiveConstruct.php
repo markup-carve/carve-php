@@ -23,6 +23,7 @@ final readonly class LiveConstruct
      * @param \MarkupCarve\Carve\Writer\LivePlace $place
      * @param string $context The first letters at and behind the node, which tell equal constructs apart.
      * @param string $trail The last letters up to where the attributes of the node stand. They lead to the same place in the tree.
+     * @param int|null $copiedEnd Where the copied citation ends that a reference took as its label.
      */
     public function __construct(
         public string $key,
@@ -34,6 +35,7 @@ final readonly class LiveConstruct
         public LivePlace $place,
         public string $context = '',
         public string $trail = '',
+        public ?int $copiedEnd = null,
     ) {
     }
 
@@ -42,6 +44,13 @@ final readonly class LiveConstruct
         $at = [$this->type, $this->range, $this->hasOwnRange, $this->place];
 
         return new self($this->key, $this->part, $this->isActive, ...[...$at, $context, $trail]);
+    }
+
+    public function behindCopied(int $end): self
+    {
+        $at = [$this->type, $this->range, $this->hasOwnRange, $this->place];
+
+        return new self($this->key, $this->part, $this->isActive, ...[...$at, $this->context, $this->trail, $end]);
     }
 
     public function contextKey(): string

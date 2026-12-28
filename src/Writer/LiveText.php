@@ -39,7 +39,12 @@ final readonly class LiveText
         if ($written->diagnostics === []) {
             return new ReadWrite($written);
         }
-        $reading = $this->safest(new LiveTree($tree, $written->diagnostics), $written->source);
+        $live = new LiveTree($tree, $written->diagnostics);
+        $reading = $this->safest($live, $written->source);
+        if ($live->hasEscapedCitation() && !(new CitedReading())->isWhole($tree, $reading->read)) {
+            // The closing bracket of the citation or a text beside it takes part. `KeptNodes` writes what is lost then.
+            $reading = $this->safest(new LiveTree($tree, $written->diagnostics, false), $written->source);
+        }
         $escaped = new ReadWrite(new WriteResult($reading->source, $written->diagnostics), $reading->read);
 
         return $escaped->reporting(

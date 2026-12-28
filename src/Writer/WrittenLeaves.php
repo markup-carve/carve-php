@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
@@ -92,6 +93,22 @@ final readonly class WrittenLeaves
         }
 
         return $found;
+    }
+
+    /**
+     * Adds the nodes that the copied `$raw` of the citation group at `$path` reads as.
+     */
+    private function addCited(string $raw, string $path, WrittenLeaf $leaf): void
+    {
+        foreach ($this->in((new ReadbackParse())->tree($raw)) as $at => $read) {
+            foreach ($read->nodes as $inner => $node) {
+                $leaf->nodes[$path . '/raw' . $inner] = $node;
+                $leaf->citedPaths[$path . '/raw' . $inner] = true;
+            }
+            foreach ($read->lists as $nodes) {
+                $leaf->cited[$path][$path . '/raw' . $at] = $nodes;
+            }
+        }
     }
 
     /**
@@ -255,6 +272,9 @@ final readonly class WrittenLeaves
             array_push($leaf->spans, ...$inner->spans);
 
             return '';
+        }
+        if ($node instanceof CitationGroup) {
+            $this->addCited($node->raw, $path, $leaf);
         }
         $letters = $this->addFields($node, $path, $leaf, $keyed || $this->isKeyed($node));
         $name = $node->type()->value;

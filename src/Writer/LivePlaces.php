@@ -150,6 +150,9 @@ final class LivePlaces
             return $tree->count($construct->key) > 0 && count($places) > 1 ? array_slice($places, 0, -1) : $places;
         }
         [$start, $end] = $range;
+        if ($construct->copiedEnd !== null) {
+            return [$tree->holdsBrackets($this->source, $construct->copiedEnd) ? $start : $construct->copiedEnd];
+        }
         $text = substr($this->source, $start, $end - $start);
         if ($construct->part === LivePart::Raw) {
             $at = strrpos($text, '{=');
