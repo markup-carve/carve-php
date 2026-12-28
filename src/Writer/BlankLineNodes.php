@@ -29,6 +29,6 @@ final readonly class BlankLineNodes
     {
         $text = $node instanceof Image ? (string)$node->alt : $this->read->value($node);
 
-        return !$node instanceof Code && preg_match('/(?:\r\n?+|\n)[ \t]*[\r\n]/', $text) === 1;
+        return strpbrk($text, "\r\n") !== false && !$node instanceof Code && preg_match('/(?:\r\n?+|\n)[ \t]*[\r\n]/', $text) === 1;
     }
 }

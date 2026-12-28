@@ -49,9 +49,13 @@ final class SilentLosses
      */
     public function in(WrittenLeaf $held, WrittenLeaf $back): array
     {
-        [$inHeld, $inBack] = $this->sourced($held, $back);
-        $nodes = array_diff_key($this->outside($held->nodes, $inHeld), $this->reported);
-        $read = $this->outside($back->nodes, $inBack);
+        $nodes = array_diff_key($held->nodes, $this->reported);
+        $read = $back->nodes;
+        if ($held->extensions !== []) {
+            [$inHeld, $inBack] = $this->sourced($held, $back);
+            $nodes = $this->outside($nodes, $inHeld);
+            $read = $this->outside($read, $inBack);
+        }
         if (array_values($nodes) === array_values($read)) {
             return [];
         }

@@ -144,17 +144,18 @@ final readonly class WrittenLeaves
             if ($value instanceof Node) {
                 $this->addBlock($value, $at, $leaves);
             } elseif (is_array($value) && $this->isLeaf($node, $field)) {
-                $leaves[$at] = new WrittenLeaf();
+                $leaf = new WrittenLeaf();
+                $leaves[$at] = $leaf;
                 /** @var array<\MarkupCarve\Carve\Ast\Node> $nodes */
                 $nodes = $value;
-                $leaves[$at]->lists[$at] = $nodes;
+                $leaf->lists[$at] = $nodes;
                 foreach ($value as $index => $child) {
                     // Only a node needs the letters of its texts.
                     if ($child instanceof Text) {
-                        $leaves[$at]->texts[] = $child;
-                        $leaves[$at]->holdsBlankLine = $leaves[$at]->holdsBlankLine || $this->blank->endsParagraph($child);
+                        $leaf->texts[] = $child;
+                        $leaf->holdsBlankLine = $leaf->holdsBlankLine || $this->blank->endsParagraph($child);
                     } elseif ($child instanceof Node) {
-                        $this->addInline($child, $at . '/' . $index, $leaves[$at], false);
+                        $this->addInline($child, $at . '/' . $index, $leaf, false);
                     }
                 }
             } elseif (is_array($value)) {
@@ -295,7 +296,9 @@ final readonly class WrittenLeaves
 
     private function lettersOf(string $value): string
     {
-        return substr((string)preg_replace('/[^\p{L}\p{N}]+/u', '', $value), 0, self::LETTERS);
+        $letters = ctype_alnum($value) ? $value : (string)preg_replace('/[^\p{L}\p{N}]+/u', '', $value);
+
+        return substr($letters, 0, self::LETTERS);
     }
 
     /**
