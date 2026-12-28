@@ -56,12 +56,13 @@ final class SilentLosses
         if ($held->extensions === [] && array_values($nodes) === array_values($back->nodes)) {
             return [];
         }
-        $sourced = new SourcedExtensions($held, $back, $this->source);
+        $sourced = new SourcedExtensions($held, $back, $this->source, $this->reported);
         $places = new NodePlaces($held, $back, $sourced->readings());
         $pairs = $sourced->pairs($places);
         $unread = array_diff_key(array_flip($sourced->paths()), $pairs, $this->changed);
         // One with a source reads back as its name with other content.
-        $read = $this->outside($back->nodes, array_fill_keys($pairs, true));
+        $altered = $unread === [] ? [] : $sourced->altered($pairs, $places);
+        $read = $this->outside($back->nodes, array_fill_keys([...array_values($pairs), ...$altered], true));
 
         return [...$this->unmatched($nodes, $read, $places), ...array_keys($unread)];
     }

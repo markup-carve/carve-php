@@ -124,6 +124,7 @@ final readonly class WrittenLeaves
             $this->addBlockFields($node, $path, $inner);
             foreach ($inner as $at => $leaf) {
                 $leaf->nodes = [];
+                $leaf->extensions = [];
                 $leaves[$at] = $leaf;
             }
 

@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
+use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -125,11 +132,72 @@ final class SourcedExtensionReports7994Test extends TestCase
             ['/children/0/children/1', '/children/0/children/2/value'],
         ];
 
+        yield 'lost source in front of an equal one that stands' => [
+            [self::paragraph(self::text('m'), self::sourced(''), self::text(' '), self::sourced(''))],
+            "mq :wiki[]\n",
+            ['/children/0/children/1'],
+        ];
+
+        yield 'changed source and a lost extension of its name' => [
+            [self::paragraph($split, $label, self::sourced('[OK](ka)'), self::text('m')), self::paragraph(self::wiki($split))],
+            "a\n\nb[z][a]:wiki[\\[OK](ka)]m\n\n:wiki[a\n\nb]\n",
+            [
+                '/children/0/children/0/value',
+                '/children/0/children/2',
+                '/children/1/children/0',
+                '/children/1/children/0/children/0/value',
+            ],
+        ];
+
+        yield 'extensions that differ in a blank and a sign' => [
+            [
+                self::paragraph(
+                    self::wiki(self::link('ka'), self::text('>')),
+                    self::wiki(self::link('ka')),
+                    self::sourced('[OK] (ka)'),
+                    $split,
+                ),
+            ],
+            ":wiki[[OK](ka)>]:wiki[[OK](ka)]:wiki[[OK] (ka)]a\n\nb\n",
+            ['/children/0/children/3/value'],
+        ];
+
+        yield 'source in a block that has one' => [
+            [
+                [
+                    'type' => 'block_extension',
+                    'name' => 'a.b',
+                    'version' => '1',
+                    'children' => [self::paragraph(self::sourced('abc'))],
+                    'fallback' => [self::paragraph(self::text('f'))],
+                    'source' => ['form' => 'div', 'name' => 'foo', 'body' => "a\n"],
+                ],
+                self::paragraph($split),
+            ],
+            "::: foo\na\n:::\n\na\n\nb\n",
+            ['/children/1/children/0/value'],
+        ];
+
         yield 'source that reads as another one' => [
             [self::paragraph($split, $label, self::sourced('[OK](ka)'), self::text('m'))],
             "a\n\nb[z][a]:wiki[\\[OK](ka)]m\n",
             ['/children/0/children/0/value', '/children/0/children/2'],
         ];
+    }
+
+    public function testASourceNameOfDigitsIsReported(): void
+    {
+        $extension = new InlineExtension(
+            [],
+            'a.b',
+            '1',
+            fallback: [new Text('q')],
+            source: new InlineExtensionSource(InlineExtensionForm::Inline, '1', 'm'),
+        );
+        $written = Carve::writeWithDiagnostics(new Document([new Paragraph([$extension, new Text(' '), new Code('a'), new Code('b')])]));
+
+        $this->assertSame("q `ab`\n", $written->source);
+        $this->assertContains('/children/0/children/3', array_column($written->diagnostics, 'path'));
     }
 
     /**

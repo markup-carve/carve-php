@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 
 /**
@@ -41,15 +42,25 @@ final class SourcedExtensions
 
     private readonly NodePaths $paths;
 
+    private readonly NodeRead $nodes;
+
     /**
      * @param \MarkupCarve\Carve\Writer\WrittenLeaf $tree
      * @param \MarkupCarve\Carve\Writer\WrittenLeaf $read
      * @param string $source The source that `$read` was read from.
+     * @param array<string, true> $reported The paths of the nodes with a report. They are found last.
      */
-    public function __construct(private readonly WrittenLeaf $tree, private readonly WrittenLeaf $read, string $source)
-    {
+    public function __construct(
+        private readonly WrittenLeaf $tree,
+        private readonly WrittenLeaf $read,
+        string $source,
+        private readonly array $reported,
+    ) {
         $this->paths = new NodePaths();
-        foreach ($tree->extensions as $name => $extensions) {
+        $this->nodes = new NodeRead();
+        foreach ($tree->extensions as $key => $extensions) {
+            // An array makes a number of a name of digits.
+            $name = (string)$key;
             if ($this->addHeld($name, $extensions)) {
                 $back = $read->extensions[$name] ?? [];
                 $this->isWhole = $this->isWhole && count($back) === count($extensions);
@@ -100,13 +111,70 @@ final class SourcedExtensions
             }
             $core = $rivals[$back[0]] ?? [];
             $all = [...$held, ...$core];
-            usort($all, fn (string $one, string $other): int => $this->order[$one] <=> $this->order[$other]);
-            $found = array_diff_key($places->pairs($all, $back), array_flip($core));
+            $found = array_diff_key($this->paired($all, $back, $places), array_flip($core));
             $pairs += $found;
             $taken += array_fill_keys($found, true);
         }
 
         return $pairs;
+    }
+
+    /**
+     * The paths of the extensions read back that have the place of one with a source, but another spelling.
+     *
+     * @param array<string, string> $pairs What `pairs()` gives.
+     * @param \MarkupCarve\Carve\Writer\NodePlaces $places
+     *
+     * @return array<string>
+     */
+    public function altered(array $pairs, NodePlaces $places): array
+    {
+        $lost = [];
+        foreach ($this->held as $spelling => $paths) {
+            foreach (array_diff_key(array_flip($paths), $pairs, $this->reported) as $path => $at) {
+                $lost[$this->nameOf($spelling)][] = $path;
+            }
+        }
+        $taken = array_fill_keys($pairs, true);
+        $altered = [];
+        foreach ($lost as $name => $paths) {
+            $back = array_filter(
+                array_keys($this->read->extensions[$name] ?? []),
+                fn (string $path): bool => !$this->paths->isIn($path, $taken),
+            );
+            $core = $this->core[$name] ?? [];
+            array_push($altered, ...array_values(array_diff_key(
+                $this->paired([...$paths, ...$core], array_values($back), $places),
+                array_flip($core),
+            )));
+        }
+
+        return $altered;
+    }
+
+    /**
+     * One of `$back` for each of `$held`, those with a report last.
+     *
+     * @param array<string> $held
+     * @param array<string> $back
+     * @param \MarkupCarve\Carve\Writer\NodePlaces $places
+     *
+     * @return array<string, string>
+     */
+    private function paired(array $held, array $back, NodePlaces $places): array
+    {
+        usort($held, fn (string $one, string $other): int => $this->order[$one] <=> $this->order[$other]);
+        $isReported = fn (string $path): bool => isset($this->reported[$path]);
+        $reported = array_filter($held, $isReported);
+        $pairs = $places->pairs(array_values(array_diff($held, $reported)), $back);
+        $left = array_values(array_diff($back, $pairs));
+
+        return $left === [] || $reported === [] ? $pairs : $pairs + $places->pairs(array_values($reported), $left);
+    }
+
+    private function nameOf(string $spelling): string
+    {
+        return substr($spelling, 0, (int)strpos($spelling, '['));
     }
 
     /**
@@ -133,7 +201,7 @@ final class SourcedExtensions
         }
         $rivals = [];
         foreach ($this->back as $spelling => $paths) {
-            $name = substr($spelling, 0, (int)strpos($spelling, '['));
+            $name = $this->nameOf($spelling);
             foreach ($paths as $path) {
                 $rivals[$path] = $core[$name . '[' . $read[$path] . ' ' . $places->backText($path)] ?? [];
             }
@@ -208,21 +276,24 @@ final class SourcedExtensions
      */
     private function bodyIn(string $source, string $name, InlineExtension $extension): string
     {
-        if ($extension->pos === null) {
+        $pos = $this->nodes->pos($extension);
+        if ($pos === null) {
             return '';
         }
-        $start = $extension->pos->startOffset + strlen($name) + 2;
+        $start = $pos->startOffset + strlen($name) + 2;
         $last = $extension->children[count($extension->children) - 1] ?? null;
-        $end = strpos($source, ']', $last->pos->endOffset ?? $start);
+        $from = $last instanceof Node ? $this->nodes->pos($last)?->endOffset : null;
+        $end = strpos($source, ']', $from ?? $start);
 
         return $end === false ? '' : substr($source, $start, $end - $start);
     }
 
     /**
-     * `$body` without what the lines and the cells around it add: blanks, quote marks and the backslash of a pipe.
+     * `$body` without what the lines and the cells around it add: blanks and quote marks at a line end, and the backslash of
+     * a pipe.
      */
     private function folded(string $body): string
     {
-        return str_replace([' ', "\t", "\r", "\n", '>', '\\|'], ['', '', '', '', '', '|'], $body);
+        return (string)preg_replace('/[ \t]*(?:\r\n?|\n)[ \t>]*/', "\n", str_replace('\\|', '|', $body));
     }
 }
