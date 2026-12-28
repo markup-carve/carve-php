@@ -491,9 +491,13 @@ final class Scanner
 
                 break;
             }
-            $i += strcspn($this->t, self::SPECIALS, $i);
+            $text = strcspn($this->t, self::SPECIALS, $i);
+            $i += $text;
             if ($i >= $n) {
                 break;
+            }
+            if ($text > 0 && $this->noteImages !== null && $i >= $this->goal) {
+                continue;
             }
             $i = $this->step($i);
         }

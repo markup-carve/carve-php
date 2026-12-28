@@ -120,6 +120,17 @@ final class ImagesBehindOpenNotes8723Test extends TestCase
     }
 
     /**
+     * The scan of the part in front already reads into the note `^[![`.
+     */
+    public function testANoteDirectlyBehindAPartHoldsItsImage(): void
+    {
+        $html = Carve::render(str_repeat(self::TEXT_NOTE, 36) . "^[[^](^[![[^x][[ %%]]()][ %%]\n");
+
+        self::assertSame(37, substr_count($html, '<img '));
+        self::assertStringContainsString('<img src="" alt="[^x][[ %%]">', $html);
+    }
+
+    /**
      * Brackets in a code span take no memory of their own.
      */
     public function testManyBracketsInACodeSpanTakeLittleMemory(): void

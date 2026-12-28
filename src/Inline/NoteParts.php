@@ -243,7 +243,6 @@ final class NoteParts
     private function readNotes(PartMark $mark, int $goal, bool $isAgain = false): ?NoteScan
     {
         $this->record->holdBehind(max($this->images->settledNow, $this->images->unsureTo));
-        $this->images->settledNow = -1;
         $this->images->startRead($isAgain);
         $start = $mark->scan->at;
         $goal = max($goal, $start + 1);
@@ -273,7 +272,7 @@ final class NoteParts
     private function settleNotes(PartMark $mark, NoteScan $scan): ?NoteScan
     {
         $first = $this->firstMark($scan->scanner);
-        $notes = $scan->scanner->noteStates;
+        $notes = $scan->scanner->noteStates + ($mark->first->notes ?? []);
         $end = $scan->end();
         for ($left = self::LONGER_READS; $left > 0; $left--) {
             $last = $this->narrowNotes($mark->scan, $end, $notes);
@@ -289,7 +288,7 @@ final class NoteParts
                 continue;
             }
             if ($to <= $at && $this->staysAsRead($first, $last)) {
-                $this->first = $first;
+                $this->first = $first->behind($notes, $to);
 
                 return $this->finish($last);
             }

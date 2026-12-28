@@ -16,9 +16,30 @@ final readonly class FirstMark
      * @param \MarkupCarve\Carve\Inline\ScanMark $scan
      * @param int $room How many more entries may be open.
      * @param int $met The last `%%` that the scan met and that is not settled, or -1.
+     * @param array<int, int> $notes The notes that the scan opened behind the end of the part, by caret, with their close or -1.
      */
-    public function __construct(public ScanMark $scan, public int $room, public int $met)
+    public function __construct(public ScanMark $scan, public int $room, public int $met, public array $notes = [])
     {
+    }
+
+    /**
+     * The mark for the part that starts at an offset, with those of the notes that stand there.
+     *
+     * @param array<int, int> $notes
+     * @param int $at
+     */
+    public function behind(array $notes, int $at): self
+    {
+        if ($at >= $this->scan->at) {
+            return $this;
+        }
+
+        return new self(
+            $this->scan,
+            $this->room,
+            $this->met,
+            array_filter($notes, static fn (int $start): bool => $start >= $at, ARRAY_FILTER_USE_KEY),
+        );
     }
 
     /**

@@ -70,7 +70,7 @@ final class NoteImages extends AltImages
     public int $unsureTo = -1;
 
     /**
-     * The last `%%` settled since the brackets of the notes were last read, or -1.
+     * The last `%%` settled so far, or -1.
      */
     public int $settledNow = -1;
 
