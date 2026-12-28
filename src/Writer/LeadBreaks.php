@@ -253,12 +253,16 @@ final class LeadBreaks
             return null;
         }
         $list = $path . '/children/0/children';
-        foreach ($breaks as $at) {
-            $this->dropped[] = [$list . '/' . $at, Kinds::name($inlines[$at]), null];
-            unset($inlines[$at]);
-        }
         if (!$hasContent) {
+            foreach ($breaks as $at) {
+                $this->dropped[] = [$list . '/' . $at, Kinds::name($inlines[$at]), null];
+            }
+
             return $this->nodeRead->withChildren($caption, []);
+        }
+        foreach ($breaks as $at) {
+            $this->drop($inlines[$at], $list . '/' . $at);
+            unset($inlines[$at]);
         }
         $this->removed[$list] = $breaks;
 

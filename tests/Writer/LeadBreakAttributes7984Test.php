@@ -155,9 +155,25 @@ final class LeadBreakAttributes7984Test extends TestCase
         ];
     }
 
+    public function testTheLanguageIsReportedBesideTheAttributesThatTheWriterReports(): void
+    {
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                ['type' => 'paragraph', 'attrs' => ['classes' => ['k']], 'lang' => 'de', 'children' => [self::text(''), self::SOFT]],
+                ['type' => 'paragraph', 'children' => [self::SOFT, self::text('[^n]: z')]],
+            ],
+        ])));
+
+        $paths = array_column($written->diagnostics, 'path');
+        $this->assertContains('/children/0/attrs', $paths);
+        $this->assertContains('/children/0/lang', $paths);
+    }
+
     public function testABreakBehindAnEmptyTextLeavesTheCaptionLine(): void
     {
-        $caption = ['type' => 'paragraph', 'children' => [self::text(''), self::SOFT, self::text('z')]];
+        $caption = ['type' => 'paragraph', 'children' => [self::text(''), ['type' => 'soft_break', 'lang' => 'fr'], self::text('z')]];
         $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
             'type' => 'document',
             'astVersion' => '3.0',
@@ -171,8 +187,8 @@ final class LeadBreakAttributes7984Test extends TestCase
         ])));
 
         $this->assertSame("> x\n^ z\n", $written->source);
-        $this->assertSame('/children/0/caption/children/0/children/1', $written->diagnostics[0]->path);
-        $this->assertCount(1, $written->diagnostics);
+        $break = '/children/0/caption/children/0/children/1';
+        $this->assertSame([$break, $break . '/lang'], array_column($written->diagnostics, 'path'));
     }
 
     public function testWithoutAttributesTheBlankLineStays(): void

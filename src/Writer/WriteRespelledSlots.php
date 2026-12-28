@@ -64,8 +64,9 @@ trait WriteRespelledSlots
         $losses = new State([], false, false);
         $seen = [];
         foreach ($written->diagnostics as $entry) {
-            $path = preg_replace('~/children/\\d+$~', '', (string)$entry->path) ?? '';
-            if ($entry->code->value !== 'structure-unspellable' || $path === $entry->path || isset($seen[$path])) {
+            $lost = $entry->code->value === 'structure-unspellable' ? '~/children/\d+$~' : '~/(?:attrs|lang)$~';
+            $path = preg_replace($lost, '', (string)$entry->path) ?? '';
+            if ($path === $entry->path || isset($seen[$path])) {
                 continue;
             }
             $seen[$path] = true;
