@@ -92,6 +92,22 @@ final class NodesInLineComment8001Test extends TestCase
         ];
 
         $math = ['type' => 'math', 'display' => false, 'value' => 'm'];
+        $annotated = [
+            'type' => 'ruby',
+            'pairs' => [['type' => 'ruby_pair', 'base' => [self::text('w')], 'annotation' => [$math]]],
+        ];
+
+        yield 'behind a text that also stands in a braced comment in front of it' => [
+            [self::leaf(self::text('a'), self::comment('x'), self::comment('y', 'braced'), self::text(' y'), $annotated)],
+            "a %% x{% y %} yw($`m`)\n",
+            [
+                ...$taken,
+                'field-unspellable /children/0/children/3/value',
+                'structure-unspellable /children/0/children/4',
+                'field-unspellable /children/0/children/4/pairs/0/base/0/value',
+                'structure-unspellable /children/0/children/4/pairs/0/annotation/0',
+            ],
+        ];
 
         yield 'behind a code span with attributes and a note' => [
             [
@@ -127,6 +143,61 @@ final class NodesInLineComment8001Test extends TestCase
                 'structure-unspellable /children/0/children/0/children/1',
                 'structure-unspellable /children/0/children/1',
                 'structure-unspellable /children/0/children/2',
+            ],
+        ];
+
+        $keys = ['type' => 'inline_extension', 'name' => 'kbd', 'children' => [self::comment('y')]];
+
+        yield 'behind an empty comment that the comment in an extension takes' => [
+            [self::leaf(self::text('a'), $keys, self::comment(''), self::text('w'), $code)],
+            "a:kbd[ %% y] %%w`c`\n",
+            [
+                'structure-unspellable /children/0/children/1',
+                'structure-unspellable /children/0/children/1/children/0',
+                'structure-unspellable /children/0/children/2',
+                'field-unspellable /children/0/children/3/value',
+                'structure-unspellable /children/0/children/4',
+            ],
+        ];
+
+        $break = ['type' => 'soft_break'];
+        $parted = ['type' => 'emphasis', 'children' => [self::text('a '), $break, $break]];
+
+        yield 'behind a paragraph that reads back as other text' => [
+            [self::leaf($parted), self::leaf(self::text('`q'), self::comment('x'), $code)],
+            "{/a\n\n/}\n\n\\`q %% x`c`\n",
+            [
+                'structure-unspellable /children/0/children/0/children/2',
+                'structure-unspellable /children/1',
+                'field-unspellable /children/1/children/1/value',
+                'structure-unspellable /children/1/children/2',
+            ],
+        ];
+
+        yield 'behind a cell whose comment takes another one' => [
+            [self::cell(self::comment(''), self::comment('y ')), self::leaf(self::comment('y'), $code, $break, self::text('a'))],
+            "| %% %% y |\n\n%% y`c`\na\n",
+            [
+                'field-unspellable /children/0/children/0/children/0/children/0/children/0/children/0/value',
+                'structure-unspellable /children/0/children/0/children/0/children/0/children/0/children/1',
+                'field-unspellable /children/0/children/0/children/0/children/0/children/0/children/1/value',
+                'structure-unspellable /children/1/children/0',
+                'structure-unspellable /children/1/children/1',
+            ],
+        ];
+
+        $cell = '/children/1/children/0/children/0/children/0/children/0/children/';
+
+        yield 'in a cell beside a lost block' => [
+            [self::comment('y', 'braced'), self::cell(self::comment('y '), $break, self::ruby($math))],
+            "{% y %}\n\n| %% y b($`m`) |\n",
+            [
+                'structure-unspellable /children/0',
+                "field-unspellable {$cell}0/value",
+                "structure-unspellable {$cell}1",
+                "structure-unspellable {$cell}2",
+                "field-unspellable {$cell}2/pairs/0/base/0/value",
+                "structure-unspellable {$cell}2/pairs/0/annotation/0",
             ],
         ];
 
@@ -171,6 +242,20 @@ final class NodesInLineComment8001Test extends TestCase
     private static function leaf(array ...$children): array
     {
         return ['type' => 'paragraph', 'children' => $children];
+    }
+
+    /**
+     * @param array<string, mixed> ...$children
+     *
+     * @return array<string, mixed>
+     */
+    private static function cell(array ...$children): array
+    {
+        $paragraph = ['type' => 'cell_paragraph', 'children' => $children];
+        $cell = ['type' => 'table_cell', 'header' => false, 'children' => [$paragraph]];
+        $body = ['type' => 'table_body', 'children' => [['type' => 'table_row', 'children' => [$cell]]]];
+
+        return ['type' => 'table', 'columns' => [['type' => 'table_column']], 'children' => [$body]];
     }
 
     /**

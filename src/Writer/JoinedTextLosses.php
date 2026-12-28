@@ -244,7 +244,9 @@ final class JoinedTextLosses
         foreach ($nodes as $at => $node) {
             $children = $this->read->childList($node);
             $below = $path . '/children/' . $at;
-            if ($node instanceof Comment) {
+            // C2-I-024: the line comment in front of a lost one holds it.
+            $isHeld = $this->isSettled && ($this->lost[$below] ?? false);
+            if ($node instanceof Comment && !($isHeld && $node->form === CommentForm::Line)) {
                 $leaves->comment();
             }
             if ($children === []) {
@@ -253,7 +255,10 @@ final class JoinedTextLosses
                 continue;
             }
             if (!$this->holdsInlines($children)) {
+                $inCell = $this->inCell;
+                $this->inCell = $inCell || ($this->isSettled && $node instanceof TableCell);
                 $this->blocks($children, $below, $leaves);
+                $this->inCell = $inCell;
 
                 continue;
             }
@@ -432,14 +437,17 @@ final class JoinedTextLosses
         } elseif ($node instanceof InlineExtension && $lost) {
             $fallback = $this->read->nodes($node, 'fallback');
             // The name and the brackets of a lost extension without a fallback stand in the text.
-            $this->delimiter($leaves, !$this->isSettled || $fallback !== null, $fallback !== null);
-
-            return $this->inlines(
+            $isBare = !$this->isSettled || $fallback !== null;
+            $this->delimiter($leaves, $isBare, $fallback !== null);
+            $aligned = $this->inlines(
                 $fallback ?? $this->read->childList($node),
                 $path . ($fallback === null ? '/children' : '/fallback'),
                 $leaves,
                 $endsLine,
             );
+            $this->delimiter($leaves, $isBare, $isBare);
+
+            return $aligned;
         } elseif (!$leaves->isAtom($node)) {
             return $this->container($node, $path, $leaves, $lost);
         } elseif ($this->takes($node, $path)) {
@@ -682,7 +690,12 @@ final class JoinedTextLosses
             } elseif ($line !== '') {
                 $ranges = $this->lostRanges($line, $kept, $leaves);
                 if ($ranges === null) {
-                    return false;
+                    if (!$this->isSettled) {
+                        return false;
+                    }
+                    // The next comment gives the place back.
+                    $leaves->exact = false;
+                    $ranges = [];
                 }
                 foreach ($this->isSettled ? [] : $ranges as [$from, $to]) {
                     $this->change($run, $path, $offset + $from, $offset + min($to, $kept));
@@ -706,7 +719,7 @@ final class JoinedTextLosses
      */
     private function consume(OpenComment $open, array $run, string $path, ReadLeaves $leaves, string $line, int $kept): void
     {
-        if (!$open->take($line)) {
+        if (!$open->take($line) && !($this->isSettled && $this->takesBehind($open, $line))) {
             $this->open = null;
             $leaves->exact = false;
 
@@ -716,6 +729,16 @@ final class JoinedTextLosses
             $this->losesValue($open);
             $this->change($run, $path, 0, $kept);
         }
+    }
+
+    /**
+     * A text can also stand in a node that the comment took in front of it, so the cursor may be too far in front.
+     */
+    private function takesBehind(OpenComment $open, string $line): bool
+    {
+        $open->exact = false;
+
+        return $open->take($line);
     }
 
     /**

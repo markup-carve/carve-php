@@ -85,6 +85,11 @@ final class ReadLeaves
     private bool $commentsAhead = true;
 
     /**
+     * False once a search has not found its text, so that many absent texts are not each searched for to the end.
+     */
+    private bool $textsAhead = true;
+
+    /**
      * Whether the cursor stands where the last supplied leaf ended. Otherwise the next leaf is searched for.
      */
     public bool $exact = true;
@@ -118,6 +123,9 @@ final class ReadLeaves
      */
     public function text(string $core, string $line): ?string
     {
+        if (!$this->exact && !$this->textsAhead) {
+            return null;
+        }
         if ($this->exact) {
             $this->skipBlanks();
         } else {
@@ -142,6 +150,8 @@ final class ReadLeaves
                 break;
             }
         }
+
+        $this->textsAhead = $this->textsAhead && $this->exact;
 
         return null;
     }
