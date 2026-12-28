@@ -11,7 +11,6 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Line;
-use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
@@ -124,7 +123,7 @@ final class JoinedTextLosses
                 $this->lost[$at] = false;
             }
         }
-        $this->ends = new InlineLineEnds($read, $this->lost);
+        $this->ends = new InlineLineEnds($read, $this->lost, $isSettled);
     }
 
     /**
@@ -451,7 +450,7 @@ final class JoinedTextLosses
         } elseif (!$leaves->isAtom($node)) {
             return $this->container($node, $path, $leaves, $lost);
         } elseif ($this->takes($node, $path)) {
-            $this->open = $this->onOneLine($node) ? $this->open : null;
+            $this->open = $this->ends->onOneLine($node) ? $this->open : null;
             $this->delimiter($leaves, false, false);
         } elseif (!$node instanceof SmallCaps) {
             $this->open = null;
@@ -504,6 +503,12 @@ final class JoinedTextLosses
     private function takes(Node $node, string $path): bool
     {
         if ($this->open === null || $this->open->atEnd() || $node instanceof SmallCaps) {
+            return false;
+        }
+        if ($this->isSettled && !$this->ends->holds($this->open, $node)) {
+            // A row that the layout wraps ends the comment without a break in the tree.
+            $this->open = null;
+
             return false;
         }
         $this->gone[$path] = Kinds::name($node);
@@ -575,27 +580,6 @@ final class JoinedTextLosses
         if ($this->open !== null && !$silent) {
             $this->open->exact = false;
         }
-    }
-
-    /**
-     * Whether the spelling of an atom surely has no line end, so that an open line comment goes on behind it.
-     */
-    private function onOneLine(Node $node): bool
-    {
-        if ($node instanceof NonBreakingSpace) {
-            return true;
-        }
-        $value = $this->read->string($node, 'value') ?? $this->read->string($node, 'alt')
-            ?? $this->read->string($node, 'target') ?? $this->read->string($node, 'raw') ?? $this->read->string($node, 'source');
-
-        if ($this->isSettled) {
-            // An attribute block is one line (C2-I-028).
-            $value ??= $this->read->string($node, 'key');
-
-            return $value !== null && !str_contains($value, "\n");
-        }
-
-        return $value !== null && !str_contains($value, "\n") && !$this->read->has($node, 'attrs');
     }
 
     private function ruby(Ruby $node, string $path, ReadLeaves $leaves, bool $lost): bool
@@ -719,7 +703,10 @@ final class JoinedTextLosses
      */
     private function consume(OpenComment $open, array $run, string $path, ReadLeaves $leaves, string $line, int $kept): void
     {
-        if (!$open->take($line) && !($this->isSettled && $this->takesBehind($open, $line))) {
+        // Blanks at the end of a wrapped row are not in the comment.
+        $isHeld = $this->isSettled && trim($line, self::BLANK) === '' ? $open->takeNode([$line])
+            : $open->take($line) || ($this->isSettled && $this->takesBehind($open, $line));
+        if (!$isHeld) {
             $this->open = null;
             $leaves->exact = false;
 

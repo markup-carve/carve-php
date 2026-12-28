@@ -32,6 +32,47 @@ final class NodesInLineComment8001Test extends TestCase
         ));
     }
 
+    public function testNamesNoNodeOnTheNextLineOfAWrappedCell(): void
+    {
+        $math = ['type' => 'math', 'display' => false, 'value' => 'm'];
+        $table = self::cell(self::comment('x'), self::comment('y', 'braced'), self::text(' '), $math);
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$table]];
+        $layout = Carve::parseWithLayout("| a b %% x |\n+ `c` |\n")->layout;
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode($tree)), layout: $layout);
+
+        $this->assertSame("| %% x{% y %} |\n+ $`m` |\n", $written->source);
+        $losses = array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $written->diagnostics);
+        $this->assertNotContains('/children/0/children/0/children/0/children/0/children/0/children/2/value', $losses);
+        $this->assertNotContains('/children/0/children/0/children/0/children/0/children/0/children/3', $losses);
+    }
+
+    /**
+     * The children of an extension with a recorded source are not written, so a comment in them takes no closer.
+     */
+    public function testNamesNoWrapperOfAnExtensionWithARecordedSource(): void
+    {
+        $wiki = [
+            'type' => 'inline_extension',
+            'name' => 'carve.wiki',
+            'version' => '1',
+            'props' => ['target' => 'a'],
+            'source' => ['form' => 'inline', 'name' => 'wiki', 'body' => 'a'],
+            'fallback' => [self::text('a')],
+            'children' => [self::text('a'), self::comment('x')],
+        ];
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'extensions' => [['name' => 'carve.wiki', 'version' => '1', 'required' => false, 'slots' => []]],
+            'children' => [self::leaf(['type' => 'strong', 'children' => [$wiki]], self::comment('y '))],
+        ];
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode($tree)));
+
+        $this->assertSame("*:wiki[a]* %% y\n", $written->source);
+        $losses = array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $written->diagnostics);
+        $this->assertNotContains('/children/0/children/0', $losses);
+    }
+
     /**
      * @return iterable<string, array{array<array<string, mixed>>, string, array<string>}>
      */
@@ -199,6 +240,14 @@ final class NodesInLineComment8001Test extends TestCase
                 "field-unspellable {$cell}2/pairs/0/base/0/value",
                 "structure-unspellable {$cell}2/pairs/0/annotation/0",
             ],
+        ];
+
+        $image = ['type' => 'image', 'src' => '', 'alt' => 'q', 'namespace' => 'link', 'key' => "i\nj", 'refForm' => 'full'];
+
+        yield 'none behind a key with a line feed' => [
+            [self::leaf(self::text('a'), self::comment('x'), $image + ['attrs' => ['classes' => ['k']]], $code)],
+            "a %% x![q][i\nj]{.k}`c`\n",
+            $taken,
         ];
 
         $line = ['type' => 'line', 'children' => [self::text('a'), self::comment('x'), self::comment('x 2', 'braced'), $code]];

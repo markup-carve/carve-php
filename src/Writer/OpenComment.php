@@ -64,6 +64,27 @@ final class OpenComment
     }
 
     /**
+     * Moves behind parts of the spelling of a node, in order. False where the comment does not hold them.
+     *
+     * @param list<string> $parts
+     */
+    public function takeNode(array $parts): bool
+    {
+        $at = $this->at;
+        foreach ($parts as $part) {
+            $part = str_replace('\\', '', $part);
+            $from = strpos($this->text, $part, $at);
+            if ($from === false) {
+                return false;
+            }
+            $at = $from + strlen($part);
+        }
+        $this->at = $at;
+
+        return true;
+    }
+
+    /**
      * Moves behind another line comment.
      */
     public function takeComment(string $value): bool
