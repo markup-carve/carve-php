@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableFoot;
 use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Resolve\TableGrid as PlacedCells;
+use MarkupCarve\Carve\Resolve\TakenColumns;
 use MarkupCarve\Carve\Resolve\TypedTableGrid as PlacedGrid;
 
 /**
@@ -22,13 +24,6 @@ use MarkupCarve\Carve\Resolve\TypedTableGrid as PlacedGrid;
  */
 final class TypedTableGrid
 {
-    /**
-     * Cells span at most this many rows or columns (TableGrid::count()).
-     *
-     * @var int
-     */
-    private const MAX_SPAN = 1000;
-
     /**
      * @var array<\MarkupCarve\Carve\Html\Typed\TypedGridRow>
      */
@@ -155,7 +150,7 @@ final class TypedTableGrid
 
     private function count(?int $value): int
     {
-        return $value !== null && $value > 1 ? min($value, self::MAX_SPAN) : 1;
+        return max(1, $value ?? 1);
     }
 
     /**
@@ -163,24 +158,20 @@ final class TypedTableGrid
      */
     private function place(): void
     {
-        $taken = [];
+        $taken = new TakenColumns();
         foreach ($this->rows as $r => $entry) {
-            $row = $entry->row;
+            $taken->startRow($r);
             $c = 0;
-            foreach ($row->children as $cell) {
+            foreach ($entry->row->children as $cell) {
                 if (!$cell instanceof TableCell) {
                     continue;
                 }
-                while (isset($taken[$r][$c])) {
-                    $c++;
-                }
+                $c = $taken->free($c, $r);
                 $this->column[spl_object_id($cell)] = $c;
-                $cols = $this->marks ? 1 : $this->count($cell->colspan);
-                $rows = $this->marks ? 1 : $this->count($cell->rowspan);
-                for ($i = 0; $i < $rows; $i++) {
-                    for ($j = 0; $j < $cols; $j++) {
-                        $taken[$r + $i][$c + $j] = true;
-                    }
+                $cols = $this->marks ? 1 : min($this->count($cell->colspan), PlacedCells::UNBOUNDED);
+                $rows = $this->marks ? 1 : min($this->count($cell->rowspan), PlacedCells::UNBOUNDED);
+                if ($rows > 1) {
+                    $taken->take($c, $cols, $r + $rows - 1);
                 }
                 $c += $cols;
             }

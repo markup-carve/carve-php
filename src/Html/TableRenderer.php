@@ -139,7 +139,7 @@ final class TableRenderer
         }
         foreach ($grid->rows as $r => [$row]) {
             foreach ($row->children ?? [] as $cell) {
-                $span = TableGrid::count($cell, 'rowspan');
+                $span = TableGrid::written($cell, 'rowspan');
                 if ($span > 1 && !isset($cell->f['span']) && $groupOf[min($r + $span - 1, count($grid->rows) - 1)] !== $groupOf[$r]) {
                     return [['tbody', $grid->rows, $grid->rows[0][1]]];
                 }
@@ -227,7 +227,7 @@ final class TableRenderer
     {
         $structural = [];
         foreach (['rowspan', 'colspan'] as $field) {
-            $n = TableGrid::count($cell, $field);
+            $n = TableGrid::written($cell, $field);
             if ($n > 1) {
                 $structural[] = [$field, (string)$n];
             }

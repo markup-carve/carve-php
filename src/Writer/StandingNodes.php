@@ -44,6 +44,14 @@ final class StandingNodes
         if (array_filter($written->diagnostics, $this->isContent(...)) === [] || !$this->holdsSpanOrExtension($tree)) {
             return $written;
         }
+        $limit = new SpanLimit($this->read, $tree);
+
+        // An added mark can stand where the count is still above the limit.
+        return $limit->reported($this->withoutStanding($limit->tree() ?? $tree, $written));
+    }
+
+    private function withoutStanding(Document $tree, WriteResult $written): WriteResult
+    {
         $spans = new SpelledSpans($this->read, $tree);
         $marked = $spans->tree();
 
