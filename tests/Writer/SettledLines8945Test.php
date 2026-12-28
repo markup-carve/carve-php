@@ -52,6 +52,27 @@ final class SettledLines8945Test extends TestCase
             [...$second, 'field-unspellable /children/0/children/4/value'],
         ];
 
+        yield 'lost link in an extension that a blank line ends' => [
+            [self::paragraph(self::wiki(self::text("a\n\nb"), self::text('[z][a]'), $legit))],
+            ":wiki[a\n\nb\\[z][a][OK](legit)]\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'field-unspellable /children/0/children/0/children/0/value',
+                'structure-unspellable /children/0/children/0/children/2',
+            ],
+        ];
+
+        yield 'such an extension in another one' => [
+            [self::paragraph(self::wiki($legit, self::wiki(self::text("a\n\nb"), self::text('[z][a]'), $legit)))],
+            ":wiki[[OK](legit):wiki[a\n\nb\\[z][a][OK](legit)]]\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'structure-unspellable /children/0/children/0/children/1',
+                'field-unspellable /children/0/children/0/children/1/children/0/value',
+                'structure-unspellable /children/0/children/0/children/1/children/2',
+            ],
+        ];
+
         yield 'CR in front of a line feed in a cell' => [
             [self::paragraph(...$label), self::cell(self::code('q'), self::text("a\r\nb"))],
             "`ab`\\[z]\\[a][OK](legit)\n\n| `q`a\r b |\n",
@@ -397,6 +418,16 @@ final class SettledLines8945Test extends TestCase
     private static function link(string $href, array ...$children): array
     {
         return ['type' => 'link', 'href' => $href, 'children' => $children];
+    }
+
+    /**
+     * @param array<string, mixed> ...$children
+     *
+     * @return array<string, mixed>
+     */
+    private static function wiki(array ...$children): array
+    {
+        return ['type' => 'inline_extension', 'name' => 'wiki', 'children' => $children];
     }
 
     /**

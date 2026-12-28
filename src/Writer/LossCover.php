@@ -57,6 +57,11 @@ final class LossCover
      */
     private array $broken = [];
 
+    /**
+     * @var array<string, true> The nodes around a text whose blank line ends the paragraph for all of them.
+     */
+    private array $ended = [];
+
     private readonly NodeRead $read;
 
     private readonly BlankLineNodes $blank;
@@ -73,6 +78,8 @@ final class LossCover
         foreach ($diagnostics as $entry) {
             $this->add((string)$entry->path);
         }
+        // The content of an extension that a blank line ends stands in the source.
+        $this->whole = array_diff_key($this->whole, $this->ended, $this->split, $this->broken);
     }
 
     /**
@@ -104,7 +111,12 @@ final class LossCover
             $this->whole[$path] = true;
             $field = (int)strrpos($path, '/') + 1;
             if (in_array(substr($path, $field), self::OWN_FIELDS, true)) {
-                $this->named[substr($path, 0, $field - 1)] = true;
+                $owner = substr($path, 0, $field - 1);
+                $this->named[$owner] = true;
+                $held = $this->isSplit ? $this->read->at($this->tree, $owner) : null;
+                if ($held !== null && $this->blank->endsParagraph($held)) {
+                    $this->addAbove($owner, $this->ended);
+                }
             }
         } elseif ($node instanceof InlineExtension || $node instanceof BlockExtension) {
             $this->whole[$path] = true;
