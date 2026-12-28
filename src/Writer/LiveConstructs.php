@@ -100,7 +100,8 @@ final class LiveConstructs
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param (\Closure(array<\MarkupCarve\Carve\Ast\Node>): void)|null $list Sees the children of each node.
-     * @param array<string> $copied Takes the source that the writer copies for a node, where no node above it has one.
+     * @param array<\MarkupCarve\Carve\Writer\CopiedSource> $copied Takes the source that the writer copies for a
+     *     node, where no node above it has one.
      * @param \MarkupCarve\Carve\Writer\LiveLosses|null $losses What the write of `$tree` reports.
      */
     public function in(Document $tree, ?Closure $list = null, array &$copied = [], ?LiveLosses $losses = null): LiveWalk
@@ -126,7 +127,7 @@ final class LiveConstructs
                 $starts[] = $letters->count();
             }
             $letters->enter($place, $own);
-            $isCopied = $place->isCopied || $this->addCopied($place, $last, $copied);
+            $isCopied = $place->isCopied || $this->addCopied($place, $last, $copied, $losses?->hasNode($node) === true);
             $inCell = $place->inCell || $node instanceof TableCell;
             $isReported = $place->isReported || $losses?->hasNode($node) === true;
             $isInline = $place->isInline || $node instanceof TableCell || $node instanceof Caption;
@@ -211,9 +212,10 @@ final class LiveConstructs
      * @param \MarkupCarve\Carve\Writer\LivePlace $place
      * @param \MarkupCarve\Carve\Writer\LivePlace|null $last The place of the inline node that gave the last source, if no
      *     other node follows it.
-     * @param array<string> $copied
+     * @param array<\MarkupCarve\Carve\Writer\CopiedSource> $copied
+     * @param bool $isLost
      */
-    private function addCopied(LivePlace $place, ?LivePlace &$last, array &$copied): bool
+    private function addCopied(LivePlace $place, ?LivePlace &$last, array &$copied, bool $isLost): bool
     {
         $source = $this->copiedSource($place->node);
         $before = $last;
@@ -221,7 +223,14 @@ final class LiveConstructs
         if ($source === null) {
             return false;
         }
-        $copied[] = $last !== null && $before !== null && $before->above === $place->above ? array_pop($copied) . $source : $source;
+        $new = new CopiedSource($source, $isLost);
+        $joins = $last !== null && $before !== null && $before->above === $place->above;
+        $beside = $joins ? $copied[array_key_last($copied) ?? 0] ?? null : null;
+        if ($beside?->isLost === $isLost) {
+            $new = $beside->joined($new);
+            array_pop($copied);
+        }
+        $copied[] = $new;
 
         return true;
     }

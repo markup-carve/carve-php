@@ -145,11 +145,12 @@ final class LiveTree
     /**
      * Adds what a copied source holds. It is read with the definitions it names, which are no part of it.
      *
-     * @param string $source
+     * @param \MarkupCarve\Carve\Writer\CopiedSource $copied
      * @param array<string, string> $targets
      */
-    private function addSource(string $source, array $targets): void
+    private function addSource(CopiedSource $copied, array $targets): void
     {
+        $source = $copied->source;
         preg_match_all('/\[([^\[\]^][^\[\]]*)\]/', $source, $names);
         $definitions = '';
         $lent = [];
@@ -160,7 +161,10 @@ final class LiveTree
             }
         }
         $read = (new ReadbackParse())->tree($source . $definitions, true);
-        $this->copied->addCopied($this->add($read)->constructs, $source);
+        $walk = $this->add($read);
+        if (!$copied->isLost) {
+            $this->copied->addCopied($walk->constructs, $source);
+        }
         if (str_ends_with($source, ']')) {
             $this->copiedTails[substr($source, (int)strrpos($source, '['))] = true;
         }
@@ -175,7 +179,7 @@ final class LiveTree
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
-     * @param array<string> $copied Takes the sources that the writer copies for nodes of `$tree`.
+     * @param array<\MarkupCarve\Carve\Writer\CopiedSource> $copied Takes the sources that the writer copies for nodes of `$tree`.
      * @param \MarkupCarve\Carve\Writer\LiveLosses|null $losses
      */
     private function add(Document $tree, array &$copied = [], ?LiveLosses $losses = null): LiveWalk
@@ -251,6 +255,7 @@ final class LiveTree
         $read = (new ReadbackParse())->tree($source, true);
         $walk = $this->constructs->in($read);
         $orders = new LiveOrderPair($this->order, $walk->order);
+        $standing = $this->copied->in($walk->constructs, $source);
         foreach ($walk->constructs as $construct) {
             if (!$this->isReferenceTarget($construct)) {
                 $byKey[$construct->key][] = $construct;
@@ -263,14 +268,14 @@ final class LiveTree
         }
         $live = [];
         foreach ($byKey as $key => $same) {
-            foreach ($this->surplus((string)$key, $same, $orders) as $construct) {
+            foreach ($this->surplus((string)$key, $same, $standing, $orders) as $construct) {
                 if ($this->comesFromText($construct) && ($construct->isActive || !$this->isReported($construct, $source))) {
                     $live[] = $construct;
                 }
             }
         }
 
-        return new LiveReading($source, $this->copied->without($live, $walk->constructs, $source), $missing, $read);
+        return new LiveReading($source, $live, $missing, $read);
     }
 
     /**
@@ -334,13 +339,19 @@ final class LiveTree
     /**
      * @param string $key
      * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $same
+     * @param array<int, true> $standing The ids of the constructs in the copied extensions. None of them is new.
      * @param \MarkupCarve\Carve\Writer\LiveOrderPair $orders
      *
      * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
      */
-    private function surplus(string $key, array $same, LiveOrderPair $orders): array
+    private function surplus(string $key, array $same, array $standing, LiveOrderPair $orders): array
     {
         $wanted = $this->allowed($key);
+        if ($standing !== []) {
+            $all = count($same);
+            $same = array_filter($same, static fn (LiveConstruct $construct): bool => !isset($standing[spl_object_id($construct)]));
+            $wanted = max(0, $wanted - $all + count($same));
+        }
         if ($wanted === 0) {
             return $same;
         }

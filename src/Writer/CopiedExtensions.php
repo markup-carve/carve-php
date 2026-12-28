@@ -55,20 +55,39 @@ final class CopiedExtensions
     }
 
     /**
-     * Those of `$live` that stand in no copied extension. Where `$source` holds more extensions of a spelling than the
-     * tree gives, a text can have given one, and all of them stay.
+     * The ids of the constructs that stand in a copied extension. Where `$source` holds more extensions of a spelling than
+     * the tree gives, a text can have given one, and none of them counts.
      *
-     * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $live
      * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs All that `$source` reads as.
      * @param string $source
      *
-     * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
+     * @return array<int, true>
      */
-    public function without(array $live, array $constructs, string $source): array
+    public function in(array $constructs, string $source): array
     {
-        if ($this->copies === [] || $live === []) {
-            return $live;
+        $copied = $this->copies === [] ? [] : $this->standing($constructs, $source);
+        $ids = [];
+        foreach ($copied === [] ? [] : $constructs as $construct) {
+            for ($place = $construct->place; $place !== null; $place = $place->above) {
+                if (isset($copied[spl_object_id($place->node)])) {
+                    $ids[spl_object_id($construct)] = true;
+
+                    break;
+                }
+            }
         }
+
+        return $ids;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs
+     * @param string $source
+     *
+     * @return array<int, true> The ids of the copied extensions, and of the core ones with their spelling.
+     */
+    private function standing(array $constructs, string $source): array
+    {
         $found = [];
         $names = [];
         foreach ($this->contents($constructs) as $id => [$extension, $content]) {
@@ -85,15 +104,7 @@ final class CopiedExtensions
             }
         }
 
-        return array_values(array_filter($live, function (LiveConstruct $construct) use ($copied): bool {
-            for ($place = $construct->place; $place !== null; $place = $place->above) {
-                if (isset($copied[spl_object_id($place->node)])) {
-                    return false;
-                }
-            }
-
-            return true;
-        }));
+        return $copied;
     }
 
     /**
