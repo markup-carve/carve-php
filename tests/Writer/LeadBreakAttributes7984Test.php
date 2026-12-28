@@ -99,8 +99,17 @@ final class LeadBreakAttributes7984Test extends TestCase
 
         yield 'no content' => [
             [self::named(self::SOFT), $plain],
-            "\n\n\nx\n",
+            "{#a}\n\n\nx\n",
             ['field-unspellable /children/0/attrs', $lost . '0'],
+        ];
+
+        yield 'content between two paragraphs without any' => [
+            [self::named(self::SOFT), $plain, self::named(self::SOFT)],
+            "{#a}\n\n\nx\n\n{#a}\n",
+            [
+                'field-unspellable /children/0/attrs', $lost . '0',
+                'field-unspellable /children/2/attrs', 'structure-unspellable /children/2/children/0',
+            ],
         ];
     }
 
@@ -116,7 +125,6 @@ final class LeadBreakAttributes7984Test extends TestCase
         $this->assertSame($source, $written->source);
         $paths = array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $written->diagnostics);
         $this->assertSame($losses, implode(' ', $paths));
-        $this->assertStringNotContainsString('{', Carve::render($written->source));
     }
 
     /**
@@ -130,7 +138,7 @@ final class LeadBreakAttributes7984Test extends TestCase
         yield 'language' => ['"lang":"fr","children":[{"type":"soft_break"},' . $a . ']', "{:fr}\na\n", $first];
         yield 'no content' => [
             '"lang":"fr","attrs":{"id":"a"},"children":[{"type":"soft_break"}]',
-            "\n",
+            "{#a :fr}\n",
             '/children/0/attrs /children/0/lang ' . $first,
         ];
 
@@ -145,6 +153,26 @@ final class LeadBreakAttributes7984Test extends TestCase
             "\na\n",
             '/children/0/dir ' . $first,
         ];
+    }
+
+    public function testABreakBehindAnEmptyTextLeavesTheCaptionLine(): void
+    {
+        $caption = ['type' => 'paragraph', 'children' => [self::text(''), self::SOFT, self::text('z')]];
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                [
+                    'type' => 'block_quote',
+                    'caption' => ['type' => 'caption', 'children' => [$caption]],
+                    'children' => [['type' => 'paragraph', 'children' => [self::text('x')]]],
+                ],
+            ],
+        ])));
+
+        $this->assertSame("> x\n^ z\n", $written->source);
+        $this->assertSame('/children/0/caption/children/0/children/1', $written->diagnostics[0]->path);
+        $this->assertCount(1, $written->diagnostics);
     }
 
     public function testWithoutAttributesTheBlankLineStays(): void

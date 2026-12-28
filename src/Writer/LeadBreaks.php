@@ -11,8 +11,8 @@ use MarkupCarve\Carve\Layout\Layout;
 /**
  * C2-B-146, C2-W-117: the caption line needs content, so the soft breaks that lead a caption of one paragraph are left
  * out and reported. A caption left with nothing is written without content, which loses it. The same goes for a paragraph
- * with attributes, which the blank line of such a break would cut off; one left with nothing loses them. Each change is a
- * copy of the nodes on its path, so the tree passed in stays as it is.
+ * with attributes, which the blank line of such a break would cut off; one with nothing else keeps its breaks and loses
+ * them. Each change is a copy of the nodes on its path, so the tree passed in stays as it is.
  *
  * @internal
  */
@@ -132,8 +132,32 @@ final class LeadBreaks
      */
     public function cutsAttributes(Node $paragraph): bool
     {
-        return BraceBlock::of($paragraph, [], $this->nodeRead) !== ''
-            && $this->leading($this->nodeRead->childList($paragraph))[0] !== [];
+        if (BraceBlock::of($paragraph, [], $this->nodeRead) === '') {
+            return false;
+        }
+        [$breaks, $hasContent] = $this->leading($this->nodeRead->childList($paragraph));
+
+        return $hasContent && $breaks !== [];
+    }
+
+    /**
+     * Whether a soft break stands in front of the content of a caption of one block.
+     */
+    public function leadsCaption(Node $caption): bool
+    {
+        return $this->leading($this->nodeRead->childList($this->nodeRead->childList($caption)[0] ?? null))[0] !== [];
+    }
+
+    /**
+     * The fields in the attribute line of a paragraph with nothing but soft breaks, which no content holds.
+     *
+     * @return array<string>
+     */
+    public function orphanedFields(Node $paragraph): array
+    {
+        return BraceBlock::of($paragraph, [], $this->nodeRead) === ''
+            || $this->leading($this->nodeRead->childList($paragraph))[1] ? []
+            : array_filter(self::LINE_FIELDS, fn (string $field): bool => $this->nodeRead->has($paragraph, $field));
     }
 
     /**
@@ -159,21 +183,12 @@ final class LeadBreaks
     }
 
     /**
-     * A paragraph with attributes without the soft breaks that lead it, or without the attributes where nothing else
-     * is left to hold them.
+     * A paragraph with attributes without the soft breaks that lead it.
      */
     private function paragraph(Node $paragraph, string $path): Node
     {
         $inlines = $this->nodeRead->childList($paragraph);
-        [$breaks, $hasContent] = $this->leading($inlines);
-        if (!$hasContent) {
-            $fields = array_filter(self::LINE_FIELDS, fn (string $field): bool => $this->nodeRead->has($paragraph, $field));
-            foreach ($fields as $field) {
-                $this->dropped[] = [$path, Kinds::name($paragraph), $field];
-            }
-
-            return $this->nodeRead->with($paragraph, array_fill_keys($fields, null));
-        }
+        $breaks = $this->leading($inlines)[0];
         $list = $path . '/children';
         foreach ($breaks as $at) {
             $this->drop($inlines[$at], $list . '/' . $at);
@@ -233,25 +248,23 @@ final class LeadBreaks
         $blocks = $this->nodeRead->childList($caption);
         $paragraph = count($blocks) === 1 && $this->nodeRead->is($blocks[0], NodeType::Paragraph) ? $blocks[0] : null;
         $inlines = $this->nodeRead->childList($paragraph);
-        $first = 0;
-        while (isset($inlines[$first]) && $this->nodeRead->is($inlines[$first], NodeType::SoftBreak)) {
-            $first++;
-        }
-        if ($paragraph === null || $first === 0) {
+        [$breaks, $hasContent] = $this->leading($inlines);
+        if ($paragraph === null || $breaks === []) {
             return null;
         }
         $list = $path . '/children/0/children';
-        for ($at = 0; $at < $first; $at++) {
+        foreach ($breaks as $at) {
             $this->dropped[] = [$list . '/' . $at, Kinds::name($inlines[$at]), null];
+            unset($inlines[$at]);
         }
-        if ($first === count($inlines)) {
+        if (!$hasContent) {
             return $this->nodeRead->withChildren($caption, []);
         }
-        $this->removed[$list] = range(0, $first - 1);
+        $this->removed[$list] = $breaks;
 
         return $this->nodeRead->withChildren(
             $caption,
-            [$this->nodeRead->withChildren($paragraph, array_slice($inlines, $first))],
+            [$this->nodeRead->withChildren($paragraph, array_values($inlines))],
         );
     }
 }

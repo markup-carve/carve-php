@@ -303,10 +303,7 @@ final class FlatSlots
             if (!$this->isSpelled($node)) {
                 return $this->replaced($node, $path);
             }
-            $this->leadBreaks = $this->leadBreaks || $this->nodeRead->is(
-                $this->nodeRead->childList($this->nodeRead->childList($node)[0] ?? null)[0] ?? null,
-                NodeType::SoftBreak,
-            );
+            $this->leadBreaks = $this->leadBreaks || (new LeadBreaks($this->nodeRead))->leadsCaption($node);
 
             return null;
         }

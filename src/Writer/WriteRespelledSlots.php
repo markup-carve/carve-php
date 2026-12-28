@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -51,5 +53,29 @@ trait WriteRespelledSlots
         $written = $this->writeWithDiagnostics($leadTree, $lead->layout($layout), $options, $readsSupplied);
 
         return new WriteResult($written->source, EntryOrder::sort($tree, $lead->losses($written->diagnostics)));
+    }
+
+    /**
+     * C2-W-117: the attribute line of a paragraph with nothing but lost soft breaks stands above no content.
+     */
+    private function withOrphanedAttributeLines(WriteResult $written, Node $tree): WriteResult
+    {
+        $lead = new LeadBreaks($this->nodeRead);
+        $losses = new State([], false, false);
+        $seen = [];
+        foreach ($written->diagnostics as $entry) {
+            $path = preg_replace('~/children/\\d+$~', '', (string)$entry->path) ?? '';
+            if ($entry->code->value !== 'structure-unspellable' || $path === $entry->path || isset($seen[$path])) {
+                continue;
+            }
+            $seen[$path] = true;
+            $paragraph = $this->nodeAt($tree, $path);
+            foreach ($paragraph instanceof Paragraph ? $lead->orphanedFields($paragraph) : [] as $field) {
+                $losses->lose($path, Kinds::name($paragraph), $field);
+            }
+        }
+
+        return $losses->losses === [] ? $written
+            : new WriteResult($written->source, [...$written->diagnostics, ...$losses->losses]);
     }
 }
