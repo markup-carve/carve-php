@@ -25,6 +25,11 @@ final class WrittenLeaf
     public array $texts = [];
 
     /**
+     * Whether a node of the leaf ends the paragraph with a blank line of its own.
+     */
+    public bool $holdsBlankLine = false;
+
+    /**
      * @var array<\MarkupCarve\Carve\Ast\Node> The code, math, literal and raw spans.
      */
     public array $spans = [];

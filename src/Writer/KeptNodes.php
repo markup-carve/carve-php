@@ -77,7 +77,9 @@ final readonly class KeptNodes
         $lost = $definitions === [] ? [] : $silent->definitions($definitions, $this->leaves->definitions($source));
         $held = $this->filled($tree);
         $back = $this->filled($source);
-        $pairs = new LeafPairs($held, $back, $source, count($held) !== count($back));
+        // A paragraph that is gone and one that is split give the same count.
+        $isJoined = count($held) !== count($back) || $this->holdsBlankLine($held);
+        $pairs = new LeafPairs($held, $back, $source, $isJoined);
         foreach ($pairs->all() as [$held, $back]) {
             // The writer joins spans side by side, and the report names those behind the first one.
             array_push($lost, ...array_filter(
@@ -92,6 +94,20 @@ final readonly class KeptNodes
         $cover = new LossCover($tree, $written->result->diagnostics, $pairs->isJoined());
 
         return array_values(array_filter($lost, static fn (string $path): bool => !$cover->has($path)));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Writer\WrittenLeaf> $leaves
+     */
+    private function holdsBlankLine(array $leaves): bool
+    {
+        foreach ($leaves as $leaf) {
+            if ($leaf->holdsBlankLine) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

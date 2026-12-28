@@ -311,6 +311,21 @@ final class SilentLinkLosses8945Test extends TestCase
                 'structure-unspellable /children/0/children/4',
             ],
         ];
+
+        yield 'links between a paragraph that is gone and one that is split' => [
+            [
+                self::paragraph(self::text('t')),
+                self::paragraph(['type' => 'strong', 'children' => []]),
+                self::paragraph($legit),
+                self::paragraph(self::link('k', self::text('two')), ['type' => 'math', 'display' => false, 'value' => "a\n\nb"]),
+            ],
+            "t\n\n\n\n[OK](legit)\n\n[two](k)$`a\n\nb`\n",
+            [
+                'structure-unspellable /children/1/children/0',
+                'structure-unspellable /children/2',
+                'structure-unspellable /children/3/children/1',
+            ],
+        ];
     }
 
     public function testALayoutFollowsTheNodesThatMove(): void

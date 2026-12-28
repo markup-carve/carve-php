@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Autolink;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
-use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
@@ -55,6 +54,8 @@ final class LossCover
 
     private readonly NodeRead $read;
 
+    private readonly BlankLineNodes $blank;
+
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
@@ -63,6 +64,7 @@ final class LossCover
     public function __construct(private readonly Document $tree, array $diagnostics, private readonly bool $isSplit)
     {
         $this->read = new NodeRead();
+        $this->blank = new BlankLineNodes();
         foreach ($diagnostics as $entry) {
             $this->add((string)$entry->path);
         }
@@ -81,8 +83,9 @@ final class LossCover
         if (isset($this->named[$path]) || isset($this->split[$path])) {
             return true;
         }
+        $isSplit = $this->isSplit && $this->blank->endsParagraph($node);
 
-        return $this->isBelow($path, $this->hasTarget($node) && !$this->splits($node) ? $this->whole : $this->reported);
+        return $this->isBelow($path, $this->hasTarget($node) && !$isSplit ? $this->whole : $this->reported);
     }
 
     private function add(string $path): void
@@ -100,7 +103,7 @@ final class LossCover
             }
         } elseif ($node instanceof InlineExtension || $node instanceof BlockExtension) {
             $this->whole[$path] = true;
-        } elseif ($this->splits($node)) {
+        } elseif ($this->isSplit && $this->blank->endsParagraph($node)) {
             for ($at = $path; $at !== '' && !isset($this->split[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
                 $this->split[$at] = true;
             }
@@ -111,19 +114,6 @@ final class LossCover
     {
         return $node instanceof Link || $node instanceof Image || $node instanceof Autolink || $node instanceof Xref
             || $node instanceof FootnoteRef || $node instanceof LinkReferenceDefinition || $node instanceof Footnote;
-    }
-
-    /**
-     * Whether a blank line in `$node` ends the paragraph. The writer folds that of a code span.
-     */
-    private function splits(Node $node): bool
-    {
-        if (!$this->isSplit || $node instanceof Code) {
-            return false;
-        }
-        $text = $node instanceof Image ? (string)$node->alt : $this->read->value($node);
-
-        return preg_match('/\n[ \t]*\n/', $text) === 1;
     }
 
     /**

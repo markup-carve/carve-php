@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
@@ -48,9 +49,12 @@ final readonly class WrittenLeaves
 
     private NodeRead $read;
 
+    private BlankLineNodes $blank;
+
     public function __construct()
     {
         $this->read = new NodeRead();
+        $this->blank = new BlankLineNodes();
     }
 
     /**
@@ -208,6 +212,9 @@ final readonly class WrittenLeaves
             }
 
             return $this->lettersOf($node->value);
+        }
+        if (($node instanceof Image || $this->isSpan($node)) && $this->blank->endsParagraph($node)) {
+            $leaf->holdsBlankLine = true;
         }
         if ($this->isSpan($node)) {
             $leaf->spans[] = $node;
