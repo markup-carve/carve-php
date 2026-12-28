@@ -54,7 +54,8 @@ final class EmptyBlockHostTest extends TestCase
     #[DataProvider('longLines')]
     public function testLongLinesStayLinearAndReport(string $unit, int $count, string $end): void
     {
-        $small = self::line($unit, intdiv($count, 8), $end);
+        // An odd count leaves a quote unmatched, which the scanner reads on another path: keep the parity.
+        $small = self::line($unit, intdiv($count, 8) | ($count & 1), $end);
         $source = self::line($unit, $count, $end);
         $codes = array_map(static fn ($entry): string => $entry->code->value, Carve::lint($source));
         self::assertSame(['inline-attribute-as-text'], $codes);

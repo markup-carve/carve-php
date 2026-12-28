@@ -29,6 +29,7 @@ final class Linearity
      * @param int $rounds Samples per attempt; the fastest of each side counts.
      * @param int $attempts Fresh measurements before giving up: noise passes on a retry, a quadratic path never does.
      * @param float $limit The limit the caller asserts: a reading above it is measured again.
+     * @param (\Closure(): int)|null $clock Microseconds spent so far; process CPU time when null.
      *
      * @return float The lowest excess growth seen.
      */
@@ -39,7 +40,9 @@ final class Linearity
         int $rounds = 3,
         int $attempts = 3,
         float $limit = self::LIMIT,
+        ?Closure $clock = null,
     ): float {
+        $clock ??= self::cpuMicros(...);
         $small();
         $large();
         $best = INF;
@@ -48,15 +51,15 @@ final class Linearity
             $single = INF;
             for ($round = 0; $round < $rounds; $round++) {
                 gc_collect_cycles();
-                $start = self::cpuMicros();
+                $start = $clock();
                 for ($i = 0; $i < $factor; $i++) {
                     $small();
                 }
-                $batch = min($batch, self::cpuMicros() - $start);
+                $batch = min($batch, $clock() - $start);
                 gc_collect_cycles();
-                $start = self::cpuMicros();
+                $start = $clock();
                 $large();
-                $single = min($single, self::cpuMicros() - $start);
+                $single = min($single, $clock() - $start);
             }
             $best = min($best, $single / max(1, $batch));
             if ($best <= $limit) {
