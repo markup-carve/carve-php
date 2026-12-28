@@ -13,9 +13,11 @@ use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\LiteralInline;
 use MarkupCarve\Carve\Ast\Node\Math;
@@ -71,7 +73,11 @@ final class OrphanedFields
 
     private readonly State $losses;
 
-    public function __construct(private readonly NodeRead $read)
+    /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param bool $isSettled Whether `KeptNodes` wrote the source, with what small caps read back as in their place.
+     */
+    public function __construct(private readonly NodeRead $read, private readonly bool $isSettled)
     {
         $this->losses = new State([], false, false);
     }
@@ -150,7 +156,7 @@ final class OrphanedFields
             $this->blocks(
                 $this->read->childList($block),
                 $path,
-                $block instanceof ListItem || $block instanceof DefinitionDescription,
+                $block instanceof ListItem || $block instanceof DefinitionDescription || $block instanceof Footnote,
             );
         }
         $caption = $this->read->node($block, 'caption');
@@ -182,7 +188,12 @@ final class OrphanedFields
 
                 continue;
             }
-            if (!$lead->inComment() && $this->isLeftOutBreak($inline, $at)) {
+            if ($last === '' && $this->isLeftOutBreak($inline, $at)) {
+                continue;
+            }
+            if ($this->isUnwritten($inline)) {
+                $lead->keepBlanks();
+
                 continue;
             }
             $isComment = $this->isLineComment($inline);
@@ -230,6 +241,14 @@ final class OrphanedFields
     private function isLeftOutBreak(Node $inline, string $path): bool
     {
         return $inline instanceof SoftBreak && ($this->lost[$path] ?? false);
+    }
+
+    /**
+     * Whether the writer writes nothing for `$inline`, but keeps the blank lines behind it.
+     */
+    private function isUnwritten(Node $inline): bool
+    {
+        return $inline instanceof Link ? $this->read->writesNothing($inline) : $this->start($inline) === '';
     }
 
     private function isEmptyText(Node $inline): bool
@@ -382,12 +401,35 @@ final class OrphanedFields
         foreach ($inlines as $at => $inline) {
             $here = $path . '/' . $field . '/' . $at;
             if ($inline instanceof SmallCaps) {
-                yield from $this->written($this->read->childList($inline), $here);
+                $held = $this->written($this->read->childList($inline), $here);
+
+                yield from $this->isSettled ? $this->withoutLeadingBlanks($held) : $held;
             } elseif ($inline instanceof InlineExtension && !$this->read->spellsExtension($inline)) {
                 yield from $this->written($this->read->writtenFallback($inline), $here, 'fallback');
-            } elseif ($this->isEmptyText($inline) || !$this->read->writesNothing($inline)) {
+            } elseif ($inline instanceof Link || $this->isEmptyText($inline) || !$this->read->writesNothing($inline)) {
                 yield $here => $inline;
             }
+        }
+    }
+
+    /**
+     * @param iterable<string, \MarkupCarve\Carve\Ast\Node> $inlines
+     *
+     * @return iterable<string, \MarkupCarve\Carve\Ast\Node>
+     */
+    private function withoutLeadingBlanks(iterable $inlines): iterable
+    {
+        $isLead = true;
+        foreach ($inlines as $at => $inline) {
+            if ($isLead && $inline instanceof SoftBreak) {
+                continue;
+            }
+            if ($isLead && $inline instanceof Text) {
+                $inline = $this->read->withValue($inline, ltrim($inline->value, " \t\r\n"));
+            }
+            $isLead = $isLead && $this->isEmptyText($inline);
+
+            yield $at => $inline;
         }
     }
 

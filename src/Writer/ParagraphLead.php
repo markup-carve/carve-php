@@ -74,6 +74,14 @@ final class ParagraphLead
     }
 
     /**
+     * The writer keeps the blank lines behind a node that it writes as nothing.
+     */
+    public function keepBlanks(): void
+    {
+        $this->leavesOutBlanks = false;
+    }
+
+    /**
      * @param string $written With `COMMENT` for each line comment.
      */
     public function add(string $written): void

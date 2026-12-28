@@ -93,12 +93,14 @@ final class OrphanedFields7990Test extends TestCase
         $block = match ($container) {
             'quote' => ['type' => 'block_quote', 'children' => [$paragraph]],
             'item' => $item($paragraph),
+            'footnote' => ['type' => 'footnote', 'key' => 'f', 'namespace' => 'footnote', 'children' => [$paragraph]],
             'item behind an empty paragraph' => $item(['type' => 'paragraph', 'children' => [self::strong()]], $paragraph),
             'item behind a paragraph' => $item(['type' => 'paragraph', 'children' => [self::text('y')]], $paragraph),
             default => $paragraph,
         };
         // The text with a blank in front is a loss of its own.
-        $beside = ['type' => 'paragraph', 'children' => [self::text(' x')]];
+        $reference = ['type' => 'footnote_ref', 'key' => 'f', 'namespace' => 'footnote'];
+        $beside = ['type' => 'paragraph', 'children' => [self::text(' x'), ...($container === 'footnote' ? [$reference] : [])]];
         [$source, $losses] = self::write((string)json_encode([$beside, $block]));
 
         $html = Carve::render($source);
@@ -127,6 +129,10 @@ final class OrphanedFields7990Test extends TestCase
         yield 'line feed in small caps' => [[$caps($feed)], 'root', false];
         yield 'line feed in a strong' => [[self::strong($feed)], 'root', true];
         yield 'line feed behind a marker' => [[$feed], 'item', true];
+        yield 'line feed behind the marker of a footnote' => [[$feed], 'footnote', true];
+        yield 'line feed behind a marker and a ruby without pairs' => [[['type' => 'ruby', 'pairs' => []], $feed], 'item', false];
+        yield 'break in small caps behind a comment' => [[$comment, $break, $caps($break), $b], 'root', false];
+        yield 'comment that takes small caps with a line feed' => [[$comment, $caps($feed)], 'root', false];
         yield 'line feed behind an empty paragraph at a marker' => [[$feed], 'item behind an empty paragraph', true];
         yield 'line feed in a later block of an item' => [[$feed], 'item behind a paragraph', false];
         yield 'carriage return behind a marker' => [[self::text("\r\nb")], 'item', false];
