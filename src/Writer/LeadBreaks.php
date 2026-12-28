@@ -6,28 +6,27 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * C2-B-146, C2-W-117: the caption line needs content, so the soft breaks that lead a caption of one paragraph are left
- * out and reported. A caption left with nothing is written without content, which loses it. Each change is a copy of the
- * nodes on its path, so the tree passed in stays as it is.
+ * out and reported. A caption left with nothing is written without content, which loses it. The same goes for a paragraph
+ * with attributes, which the blank line of such a break would cut off; one left with nothing loses them. Each change is a
+ * copy of the nodes on its path, so the tree passed in stays as it is.
  *
  * @internal
  */
-final class CaptionLeadBreaks
+final class LeadBreaks
 {
     /**
-     * The fields that can hold a caption at some depth, as `FlatSlots` walks them.
+     * The fields that can hold a caption or a paragraph at some depth, as `FlatSlots` walks them.
      *
      * @var array<string>
      */
     private const FIELDS = ['children', 'caption', 'fallback'];
 
     /**
-     * @var array<array{string, string}> The path and type of each dropped break.
+     * @var array<array{string, string, string|null}> The path, type and field of each loss.
      */
     private array $dropped = [];
 
@@ -42,7 +41,7 @@ final class CaptionLeadBreaks
 
     /**
      * The children of the root without the dropped breaks, which the caller copies the root with; null where no
-     * caption starts with a soft break.
+     * caption or paragraph with attributes starts with a soft break.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      *
@@ -75,16 +74,11 @@ final class CaptionLeadBreaks
     public function losses(array $entries): array
     {
         $w = new State([], false, false);
-        foreach ($this->dropped as [$path, $type]) {
-            $w->lose($path, $type, null);
-        }
-        foreach ($entries as $entry) {
-            $path = $entry->path === null ? null : LineEndBlanks::suppliedPath($entry->path, $this->removed);
-            $w->losses[] = $path === $entry->path ? $entry
-                : new Diagnostic(new RecordCode($entry->code->value), $entry->severity, $entry->channel, $entry->message, $path);
+        foreach ($this->dropped as [$path, $type, $field]) {
+            $w->lose($path, $type, $field);
         }
 
-        return $w->losses;
+        return [...$w->losses, ...(new SuppliedLossPaths($this->removed))->losses($entries)];
     }
 
     /**
@@ -116,10 +110,82 @@ final class CaptionLeadBreaks
         if ($type === null || !$this->nodeRead->holdsInlines($type)) {
             return $this->fields($node, $path);
         }
-        $caption = $type === NodeType::Paragraph ? $this->nodeRead->node($node, 'caption') : null;
+        if ($type !== NodeType::Paragraph) {
+            return null;
+        }
+        $caption = $this->nodeRead->node($node, 'caption');
         $changed = $caption !== null ? $this->caption($caption, $path . '/caption') : null;
+        $written = self::cutsAttributes($this->nodeRead, $node) ? $this->paragraph($node, $path) : null;
 
-        return $changed === null ? null : $this->nodeRead->with($node, ['caption' => $changed]);
+        return $changed === null ? $written : $this->nodeRead->with($written ?? $node, ['caption' => $changed]);
+    }
+
+    /**
+     * Whether a soft break stands in front of the content of a paragraph with attributes.
+     */
+    public static function cutsAttributes(NodeRead $read, Node $paragraph): bool
+    {
+        return self::hasAttributes($read, $paragraph) && self::leading($read, $read->childList($paragraph))[0] !== [];
+    }
+
+    private static function hasAttributes(NodeRead $read, Node $node): bool
+    {
+        return $read->has($node, 'attrs')
+            && ($read->attrId($node) !== null || $read->attrClasses($node) !== [] || $read->attrKeyValues($node) !== []);
+    }
+
+    /**
+     * The indexes of the soft breaks in front of the content, and whether there is content behind them. An empty text
+     * has no source, so it is none.
+     *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $inlines
+     *
+     * @return array{array<int>, bool}
+     */
+    private static function leading(NodeRead $read, array $inlines): array
+    {
+        $breaks = [];
+        foreach ($inlines as $at => $inline) {
+            if ($read->is($inline, NodeType::SoftBreak)) {
+                $breaks[] = $at;
+            } elseif (!$read->is($inline, NodeType::Text) || $read->string($inline, 'value') !== '') {
+                return [$breaks, true];
+            }
+        }
+
+        return [$breaks, false];
+    }
+
+    /**
+     * A paragraph with attributes without the soft breaks that lead it, or without the attributes where nothing else
+     * is left to hold them.
+     */
+    private function paragraph(Node $paragraph, string $path): Node
+    {
+        $inlines = $this->nodeRead->childList($paragraph);
+        [$breaks, $hasContent] = self::leading($this->nodeRead, $inlines);
+        if (!$hasContent) {
+            $this->dropped[] = [$path, Kinds::name($paragraph), 'attrs'];
+
+            return $this->nodeRead->with($paragraph, ['attrs' => null]);
+        }
+        $list = $path . '/children';
+        foreach ($breaks as $at) {
+            $this->drop($inlines[$at], $list . '/' . $at);
+            unset($inlines[$at]);
+        }
+        $this->removed[$list] = $breaks;
+
+        return $this->nodeRead->withChildren($paragraph, array_values($inlines));
+    }
+
+    private function drop(Node $break, string $path): void
+    {
+        $this->dropped[] = [$path, Kinds::name($break), null];
+        if (self::hasAttributes($this->nodeRead, $break)) {
+            $this->dropped[] = [$path, Kinds::name($break), 'attrs'];
+        }
     }
 
     private function fields(Node $node, string $path): ?Node
@@ -165,7 +231,7 @@ final class CaptionLeadBreaks
         }
         $list = $path . '/children/0/children';
         for ($at = 0; $at < $first; $at++) {
-            $this->dropped[] = [$list . '/' . $at, Kinds::name($inlines[$at])];
+            $this->dropped[] = [$list . '/' . $at, Kinds::name($inlines[$at]), null];
         }
         if ($first === count($inlines)) {
             return $this->nodeRead->withChildren($caption, []);

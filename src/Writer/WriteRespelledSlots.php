@@ -8,7 +8,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
- * The writes of a tree whose captions or cells hold what no source can hold there, from a tree without it.
+ * The writes of a tree whose captions, cells or paragraphs hold what no source can hold there, from a tree without it.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -42,7 +42,7 @@ trait WriteRespelledSlots
 
             return new WriteResult($written->source, EntryOrder::sort($tree, $feeds->losses($written->diagnostics)));
         }
-        $lead = $leadBreaks ? new CaptionLeadBreaks($this->nodeRead) : null;
+        $lead = $leadBreaks ? new LeadBreaks($this->nodeRead) : null;
         $leadChildren = $lead?->children($tree);
         if ($lead === null || $leadChildren === null) {
             return null;

@@ -364,7 +364,7 @@ trait TextContextRules3
         $value = $tail !== null ? $line : $value;
         // C2-I-002: a reader drops the blanks that start a line, so the opener behind them opens the block.
         $lead = strspn($value, " \t");
-        if ($lead === 0 || $lead === strlen($value) || $this->opensAtColumnZero(substr($value, $lead))) {
+        if ($lead === 0 || $lead === strlen($value) || $this->opensAtColumnZero(substr($value, $lead), $c)) {
             return $this->openerMark($value, $line, $eol, $tail !== null, $c, $next);
         }
         $mark = $this->openerMark(substr($value, $lead), substr($line, $lead), $eol, $tail !== null, $c, $next);
@@ -390,11 +390,13 @@ trait TextContextRules3
     }
 
     /**
-     * Whether the line can only be a definition or a caption, which no blank stands before.
+     * Whether the line can only be a definition or a caption, which no blank stands before. Below the attribute line of
+     * its paragraph a caption line reads behind blanks too.
      */
-    private function opensAtColumnZero(string $line): bool
+    private function opensAtColumnZero(string $line, Context $c): bool
     {
-        return $line[0] === Atom::OPEN || $line[0] === Shape::CAPTION || str_starts_with($line, Shape::ABBREVIATION);
+        return $line[0] === Atom::OPEN || str_starts_with($line, Shape::ABBREVIATION)
+            || ($line[0] === Shape::CAPTION && !($c->attributed && $c->last === -1));
     }
 
     /**

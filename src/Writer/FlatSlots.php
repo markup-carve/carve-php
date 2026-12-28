@@ -56,7 +56,7 @@ final class FlatSlots
     private array $wrapped = [];
 
     /**
-     * Whether a caption it leaves in place starts with a soft break, which `CaptionLeadBreaks` takes out.
+     * Whether a caption or a paragraph that it leaves in place holds a soft break that `LeadBreaks` takes out.
      */
     private bool $leadBreaks = false;
 
@@ -98,7 +98,7 @@ final class FlatSlots
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param bool $leadBreaks Set to whether a caption left in place starts with a soft break.
+     * @param bool $leadBreaks Set to whether `LeadBreaks` has a break to take out.
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param \MarkupCarve\Carve\Writer\TextWriteContext|null $text The context of the write, which gets the blanks to write.
      */
@@ -313,6 +313,8 @@ final class FlatSlots
         if ($type === null || !$this->nodeRead->holdsInlines($type)) {
             return $type === NodeType::Table ? $this->table($node, $path) : $this->fields($node, $path);
         }
+
+        $this->leadBreaks = $this->leadBreaks || ($type === NodeType::Paragraph && LeadBreaks::cutsAttributes($this->nodeRead, $node));
 
         return $type === NodeType::Paragraph ? $this->withCaption($node, $path, $this->lines->paragraph($node, $path)) : null;
     }
