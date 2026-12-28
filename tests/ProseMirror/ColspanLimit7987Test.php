@@ -160,18 +160,24 @@ final class ColspanLimit7987Test extends TestCase
     }
 
     /**
-     * The last padding cell covers many columns, but a text in it is no merge.
+     * The columns of cells and marks each have a padding cell; only those of a limited count share one.
      */
     public function testATextInThePaddingIsOneCell(): void
     {
         $wide = '|' . str_repeat(' x |', 2001) . "\n";
         $doc = self::load(Carve::parse($wide . "| b |\n"));
         $row = &$doc['content'][0]['content'][1]['content'];
-        self::assertCount(1001, $row);
-        self::assertSame(1001, $row[1000]['attrs']['colspan']);
-        $row[1000]['content'] = self::pm('new')['content'];
-
+        self::assertCount(2001, $row);
+        $row[2000]['content'] = self::pm('new')['content'];
         self::assertSaved($doc, $wide . "| b | new |\n", []);
+
+        $doc = self::load(self::tree(1500));
+        $row = &$doc['content'][0]['content'][2]['content'];
+        self::assertSame(501, $row[1000]['attrs']['colspan']);
+        // A column command changes the count.
+        $row[1000]['attrs']['colspan'] = 502;
+        $row[1000]['content'] = self::pm('new')['content'];
+        self::assertStringEndsWith("| d | new |\n", (new ProseMirrorToCarve())->convertWithDiagnostics($doc)->source);
     }
 
     public function testRowsStayAlignedForAnyCount(): void

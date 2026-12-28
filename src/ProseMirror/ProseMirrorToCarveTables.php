@@ -34,13 +34,10 @@ trait ProseMirrorToCarveTables
         }
         $pmRows = [];
         foreach ($this->content($pm) as $at => $row) {
-            $kept = array_filter(
-                $this->content($row),
-                fn (array $cell): bool => (Kit::carveOf($cell)['$pad'] ?? null) !== true || $this->filled($cell),
-            );
+            $kept = $this->withoutPadding($this->content($row));
             $pmRows[] = [
                 'carve' => Kit::carveOf($row),
-                'cells' => array_map(Kit::unpadded(...), array_values($kept)),
+                'cells' => array_values($kept),
                 'pointer' => $pointer . '/content/' . $at,
                 'cellPointers' => array_map(
                     static fn (int $index): string => $pointer . '/content/' . $at . '/content/' . $index,
@@ -73,6 +70,25 @@ trait ProseMirrorToCarveTables
         $node['columns'] = $spans->columns($node['columns'] ?? null);
 
         return $node;
+    }
+
+    /**
+     * @param array<int, EditorNode> $cells
+     *
+     * @return array<int, EditorNode>
+     */
+    private function withoutPadding(array $cells): array
+    {
+        $kept = [];
+        foreach ($cells as $index => $cell) {
+            if ((Kit::carveOf($cell)['$pad'] ?? null) !== true) {
+                $kept[$index] = $cell;
+            } elseif ($this->filled($cell)) {
+                $kept[$index] = Kit::unpadded($cell);
+            }
+        }
+
+        return $kept;
     }
 
     /**

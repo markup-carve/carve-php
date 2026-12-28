@@ -61,14 +61,16 @@ final class TableSpans
      */
     public function limit(array $rows, bool $sameRows): bool
     {
+        if (!$this->isWide($rows)) {
+            return $sameRows;
+        }
         $loaded = $spans = $sameRows;
         foreach ($rows as $row) {
-            $spans = $spans && $this->sameSpans($row['cells'], $row['carve']);
+            $spans = $spans && $this->sameCells($row['cells'], $row['carve'], false);
             $loaded = $loaded && $this->sameCells($row['cells'], $row['carve']);
         }
         foreach ($rows as $index => $row) {
-            $pattern = $spans ? ($row['carve']['$spanPattern'] ?? null) : null;
-            $this->marked[$index] = is_array($pattern) ? $this->marked($pattern) : [];
+            $this->marked[$index] = $spans ? $this->marked($row['carve']['$spanPattern'] ?? null) : [];
             foreach ($row['cells'] as $at => $cell) {
                 $count = Kit::spanCount(Kit::map($cell['attrs'] ?? null)['colspan'] ?? null);
                 $this->limited = $this->limited || $count > $this->written($count, $index, $at);
@@ -77,6 +79,25 @@ final class TableSpans
         $this->countsOnly = $this->limited && !$loaded;
 
         return $sameRows && !$this->countsOnly;
+    }
+
+    /**
+     * Whether a cell has a count above the limit, whatever gives it.
+     *
+     * @param array<int, array{cells: array<int, EditorNode>}> $rows
+     */
+    private function isWide(array $rows): bool
+    {
+        foreach ($rows as $row) {
+            foreach ($row['cells'] as $cell) {
+                $attrs = $cell['attrs'] ?? null;
+                if (is_array($attrs) && ($attrs['colspan'] ?? 1) > NodeRead::WRITTEN_COLSPAN) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -143,7 +164,8 @@ final class TableSpans
     {
         $this->covered($cells);
         $count = Kit::spanCount($attrs['colspan'] ?? null);
-        $colspan = $this->written($count, $this->row, $this->cell++);
+        $colspan = $count > NodeRead::WRITTEN_COLSPAN ? $this->written($count, $this->row, $this->cell) : $count;
+        $this->cell++;
         $marks = !$this->bare && !$this->countsOnly;
         $full = Kit::spanCount($attrs['rowspan'] ?? null);
         $rowspan = $colspan > 1 && !$this->bare ? 1 : min($full, $left);
@@ -205,34 +227,26 @@ final class TableSpans
     /**
      * @param array<int, EditorNode> $cells
      * @param array<string, mixed> $row
+     * @param bool $withHeaders Whether a cell that became a header cell, or stopped being one, counts as a change.
      */
-    public function sameCells(array $cells, array $row): bool
-    {
-        if (!is_array($row['$spanCounts'] ?? null)) {
-            return true;
-        }
-        $header = static fn (array $cell): bool => ($cell['type'] ?? null) === 'tableHeader';
-
-        return $this->sameSpans($cells, $row) && ($row['$spanHeaders'] ?? null) === array_map($header, $cells);
-    }
-
-    /**
-     * @param array<int, EditorNode> $cells
-     * @param array<string, mixed> $row
-     */
-    private function sameSpans(array $cells, array $row): bool
+    public function sameCells(array $cells, array $row, bool $withHeaders = true): bool
     {
         $counts = $row['$spanCounts'] ?? null;
+        $headers = $row['$spanHeaders'] ?? null;
         if (!is_array($counts)) {
             return true;
         }
-        if (count($counts) !== count($cells)) {
+        if (count($counts) !== count($cells) || !is_array($headers)) {
             return false;
         }
         foreach ($cells as $at => $cell) {
             $attrs = Kit::map($cell['attrs'] ?? null);
             $size = [Kit::spanCount($attrs['colspan'] ?? null), Kit::spanCount($attrs['rowspan'] ?? null)];
-            if (($counts[$at] ?? null) !== $size || (Kit::carveOf($cell)['$cellIndex'] ?? null) !== $at) {
+            if (
+                ($counts[$at] ?? null) !== $size
+                || ($withHeaders && ($headers[$at] ?? null) !== (($cell['type'] ?? null) === 'tableHeader'))
+                || (Kit::carveOf($cell)['$cellIndex'] ?? null) !== $at
+            ) {
                 return false;
             }
         }
@@ -243,12 +257,13 @@ final class TableSpans
     /**
      * The columns that the marks of a loaded row give each of its cells.
      *
-     * @param array<mixed> $pattern
-     *
      * @return list<int>
      */
-    private function marked(array $pattern): array
+    public function marked(mixed $pattern): array
     {
+        if (!is_array($pattern)) {
+            return [];
+        }
         $columns = [];
         $count = 0;
         $run = false;

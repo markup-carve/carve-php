@@ -345,7 +345,7 @@ final class Kit
     }
 
     /**
-     * The cell without the `colspan` that only filled up its row; one that an edit changed is a span.
+     * The cell without the `colspan` that only filled up its row. Column commands change that count, so its size tells nothing.
      *
      * @param array<string, mixed> $cell
      *
@@ -353,9 +353,8 @@ final class Kit
      */
     public static function unpadded(array $cell): array
     {
-        $attrs = self::map($cell['attrs'] ?? null);
-        $padding = self::carveOf($cell)['$padColumns'] ?? null;
-        if ($padding !== null && $padding === ($attrs['colspan'] ?? null)) {
+        if (isset(self::carveOf($cell)['$padColumns'])) {
+            $attrs = self::map($cell['attrs'] ?? null);
             unset($attrs['colspan']);
             $cell['attrs'] = $attrs;
         }
