@@ -39,9 +39,9 @@ final readonly class KeptNodes
         }
         $first = $written;
         $silent = $lost;
-        // The report of a hard break can be wrong, so it is left out only where the write that keeps it loses a node.
-        foreach ([true, false] as $keepsHardBreaks) {
-            $settled = new SettledTree($tree, $write, $keepsHardBreaks);
+        // The report of a hard break can be wrong, so one is left out only beside a node that the write with it loses.
+        foreach ([1, 2] as $attempt) {
+            $settled = new SettledTree($tree, $write, $attempt === 1 ? [] : $lost);
             $second = $this->settledWrite($settled, $first, $silent, $write);
             if ($second !== null) {
                 $left = $this->lost($tree, $second);

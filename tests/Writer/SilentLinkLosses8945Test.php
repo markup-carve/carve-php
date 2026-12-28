@@ -393,6 +393,28 @@ final class SilentLinkLosses8945Test extends TestCase
             ['structure-unspellable /children/0/children/0/children/1', 'structure-unspellable /children/0/children/0/children/4'],
         ];
 
+        yield 'hard break that stands in front of a line that one splits' => [
+            [
+                self::paragraph(
+                    self::text("a\n\nb"),
+                    self::text('q'),
+                    self::link('in', self::code('a'), self::link('x', self::text('OK'))),
+                    $hard,
+                ),
+                self::paragraph(self::link('y', self::text('D'))),
+                ['type' => 'line_block', 'children' => [['type' => 'line', 'children' => [$hard, ...$label]]]],
+            ],
+            "a\n\nbq[`a`[OK](x)](in)\\\n\n[D](y)\n\n::: |\n`ab`\\[z]\\[a][OK](legit)\n:::\n",
+            [
+                'structure-unspellable ',
+                'structure-unspellable /children/0/children/2',
+                'structure-unspellable /children/0/children/3',
+                'structure-unspellable /children/2/children/0/children/0',
+                'structure-unspellable /children/2/children/0/children/1',
+                'structure-unspellable /children/2/children/0/children/2',
+            ],
+        ];
+
         yield 'keys that differ in their letter case' => [
             [
                 self::paragraph(...$codes, ...[self::text('[z][OK]'), $reference('ok', 'one', 'OK')]),

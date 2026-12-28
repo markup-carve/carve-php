@@ -134,12 +134,18 @@ final class SilentLosses
     {
         $found = [];
         foreach ($held->extensions as $name => $isSourced) {
-            if (!in_array(true, $isSourced, true)) {
-                continue;
-            }
-            $pairs = $places->pairs($this->outermost($isSourced), $this->outermost($back->extensions[$name] ?? []));
-            foreach (array_intersect_key($pairs, array_filter($isSourced)) as $path) {
-                $found[$path] = true;
+            $pending = in_array(true, $isSourced, true) ? [[$isSourced, $back->extensions[$name] ?? []]] : [];
+            while ($pending !== []) {
+                [$paths, $read] = array_pop($pending);
+                $paths = $this->nested($paths);
+                $read = $this->nested($read);
+                foreach ($places->pairs(array_keys($paths), array_keys($read)) as $path => $other) {
+                    if ($isSourced[$path]) {
+                        $found[$other] = true;
+                    } elseif (in_array(true, $paths[$path], true)) {
+                        $pending[] = [$paths[$path], $read[$other]];
+                    }
+                }
             }
         }
 
@@ -147,20 +153,22 @@ final class SilentLosses
     }
 
     /**
-     * Those of `$paths` that stand in no other one of them. The body of a source can hold its own name.
+     * The outermost ones of `$paths`, each with those that stand in it. The body of a source can hold its own name.
      *
      * @param array<string, bool> $paths In document order.
      *
-     * @return array<string>
+     * @return array<string, array<string, bool>>
      */
-    private function outermost(array $paths): array
+    private function nested(array $paths): array
     {
         $found = [];
         $last = null;
-        foreach (array_keys($paths) as $path) {
+        foreach ($paths as $path => $isSourced) {
             if ($last === null || !str_starts_with($path, $last . '/')) {
-                $found[] = $path;
+                $found[$path] = [];
                 $last = $path;
+            } else {
+                $found[$last][$path] = $isSourced;
             }
         }
 

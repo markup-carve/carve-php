@@ -74,18 +74,26 @@ final class SettledTree
 
     private bool $hasKeptHardBreak = false;
 
+    /**
+     * @var array<string, true> The path of each list whose reported hard breaks are left out.
+     */
+    private array $unsaved = [];
+
     private readonly NodeRead $read;
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param SpelledWrite $write
-     * @param bool $keepsHardBreaks Whether a reported hard break stays in the tree.
+     * @param array<string> $unsaved The paths of nodes that a write with all hard breaks loses. A reported one beside them is left out.
      */
     public function __construct(
         private readonly Document $tree,
         private readonly Closure $write,
-        private readonly bool $keepsHardBreaks,
+        array $unsaved,
     ) {
+        foreach ($unsaved as $path) {
+            $this->unsaved[substr($path, 0, (int)strrpos($path, '/'))] = true;
+        }
         $this->read = new NodeRead();
     }
 
@@ -403,7 +411,7 @@ final class SettledTree
     {
         foreach ($this->losses[$path] ?? [] as $entry) {
             if ((string)$entry->path === $path) {
-                if ($this->keepsHardBreaks && $break instanceof HardBreak) {
+                if ($break instanceof HardBreak && !isset($this->unsaved[substr($path, 0, (int)strrpos($path, '/'))])) {
                     $this->hasKeptHardBreak = true;
 
                     return null;
