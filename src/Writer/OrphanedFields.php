@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\Ruby;
+use MarkupCarve\Carve\Ast\Node\Section;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -165,7 +166,8 @@ final class OrphanedFields
             $this->blocks(
                 $this->read->childList($block),
                 $path,
-                $block instanceof ListItem || $block instanceof DefinitionDescription || $block instanceof Footnote,
+                $block instanceof ListItem || $block instanceof DefinitionDescription || $block instanceof Footnote
+                    || ($onMarkerLine && $block instanceof Section),
             );
         }
         $caption = $this->read->node($block, 'caption');

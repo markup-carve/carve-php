@@ -34,8 +34,7 @@ final class ParagraphLead
     private bool $isCutOff = false;
 
     /**
-     * @param bool $leavesOutBlanks Whether the writer leaves out the blank lines at the start, as it does behind a marker. It
-     *   keeps one with a carriage return.
+     * @param bool $leavesOutBlanks Whether the writer leaves out the blank lines at the start, as it does behind a marker.
      */
     public function __construct(private bool $leavesOutBlanks)
     {
@@ -99,7 +98,6 @@ final class ParagraphLead
                 $at = $end + 1;
             }
             $lines = $this->blankLines($written, $at);
-            $this->leavesOutBlanks = $this->leavesOutBlanks && !str_contains($lines, "\r");
             $this->isCutOff = $this->isCutOff || (!$this->leavesOutBlanks && $lines !== '');
             $at += strlen($lines);
             $at += strspn($written, " \t", $at);

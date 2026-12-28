@@ -13,17 +13,12 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Comment;
-use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
-use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
-use MarkupCarve\Carve\Ast\Node\ListItem;
-use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\Section;
@@ -42,7 +37,8 @@ use MarkupCarve\Carve\Diagnostics\Severity;
  * comment stands in for the content before the write, so the read-back compares the list around it as it is written. The
  * blank blocks and line breaks that open any other body are taken out before the write, so its first content takes the
  * place behind the marker (C2-W-117). The line breaks that open a heading are taken out as well, since its marker alone
- * on a line reads back as text.
+ * on a line reads back as text. In a body a line whose only character is a CR is blank too, as its line ending takes the CR
+ * (C2-W-016).
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
@@ -89,7 +85,16 @@ final class EmptyBodies
     private readonly LineStarts $headingStarts;
 
     /**
-     * The rules for the block that the walk takes nodes out of, `$headingStarts` in a heading.
+     * The rules for a heading that opens a body.
+     */
+    private readonly LineStarts $openerStarts;
+
+    private readonly LineStarts $bodyStarts;
+
+    private readonly BlankBlocks $blocks;
+
+    /**
+     * The rules for the block that the walk takes nodes out of.
      */
     private LineStarts $starts;
 
@@ -103,8 +108,11 @@ final class EmptyBodies
     public function __construct(private readonly NodeRead $read)
     {
         $this->cuts = new LeadCuts();
-        $this->headingStarts = new LineStarts($read, true);
-        $this->starts = new LineStarts($read, false);
+        $this->headingStarts = new LineStarts($read, true, false);
+        $this->openerStarts = new LineStarts($read, true, true);
+        $this->bodyStarts = new LineStarts($read, false, true);
+        $this->starts = $this->bodyStarts;
+        $this->blocks = new BlankBlocks($this->bodyStarts, $this->openerStarts);
     }
 
     /**
@@ -117,7 +125,7 @@ final class EmptyBodies
                 && ($this->isBrokenHeading($node) || $this->isBlankHeading($node));
         }
 
-        return $this->isEmpty($node) || $this->isEmptyNote($node) || $this->leadCounts($node) !== [];
+        return $this->blocks->isEmpty($node) || $this->blocks->isEmptyNote($node) || $this->blocks->opening($node)?->isBlank() === true;
     }
 
     /**
@@ -150,102 +158,12 @@ final class EmptyBodies
             && $this->headingStarts->holdsUnseenBlank($this->headingNodes($node));
     }
 
-    private function isEmptyNote(Node $node): bool
-    {
-        return $node instanceof Footnote && $this->areBare($node->children);
-    }
-
     /**
      * Whether the tree of the last `filled()` has a footnote without content. The write leaves it as it is.
      */
     public function hasEmptyNotes(): bool
     {
         return $this->notes !== [];
-    }
-
-    /**
-     * Whether `$node` is an item, a description or a term that is left with no content.
-     */
-    private function isEmpty(Node $node): bool
-    {
-        return match (true) {
-            $node instanceof DefinitionTerm => $this->starts->areBlank($node->children),
-            $node instanceof ListItem, $node instanceof DefinitionDescription => $this->areBare($node->children),
-            default => false,
-        };
-    }
-
-    /**
-     * Whether each of the blocks writes nothing.
-     *
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $blocks
-     */
-    private function areBare(array $blocks): bool
-    {
-        foreach ($blocks as $block) {
-            if (!$this->isBare($block)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private function isBare(BlockContent $block): bool
-    {
-        return match (true) {
-            $block instanceof Paragraph => $block->caption === null && $this->starts->areBlank($block->children),
-            $block instanceof Heading => $this->isEmptyHeading($block),
-            $block instanceof ListNode, $block instanceof DefinitionList => $block->children === [],
-            default => ($inner = $this->unwrapped($block)) !== null && $this->areBare($inner),
-        };
-    }
-
-    /**
-     * The blocks that the writer writes in the place of `$block`, null where it has a form of its own.
-     *
-     * @return array<\MarkupCarve\Carve\Ast\BlockContent>|null
-     */
-    private function unwrapped(?BlockContent $block): ?array
-    {
-        return match (true) {
-            $block instanceof Section => $block->children,
-            $block instanceof BlockExtension && $block->source === null => $block->fallback,
-            default => null,
-        };
-    }
-
-    /**
-     * How many bare blocks stand before the first content of the item, description or footnote `$node`, and before the first content of
-     * each section or extension that gives that content. Empty where there are none and no line break opens the content, or
-     * where the body is empty.
-     *
-     * @return list<int>
-     */
-    private function leadCounts(Node $node): array
-    {
-        if (!$node instanceof ListItem && !$node instanceof DefinitionDescription && !$node instanceof Footnote) {
-            return [];
-        }
-        $counts = [];
-        $blocks = $node->children;
-        do {
-            $count = 0;
-            while (isset($blocks[$count]) && $this->isBare($blocks[$count])) {
-                $count++;
-            }
-            $first = $blocks[$count] ?? null;
-            $counts[] = $count;
-            $blocks = $this->unwrapped($first);
-        } while ($blocks !== null);
-
-        return $first !== null && (array_sum($counts) > 0 || $this->startsWithBreak($first)) ? $counts : [];
-    }
-
-    private function startsWithBreak(BlockContent $block): bool
-    {
-        return $block instanceof Heading ? $this->isBrokenHeading($block)
-            : $block instanceof Paragraph && $this->starts->opensWithBreak($block->children);
     }
 
     /**
@@ -368,16 +286,21 @@ final class EmptyBodies
         $after->filled($copy);
 
         // A comment and a block that is taken out can have the same path.
+        $removed = $after->cuts->removed();
+        $removedBefore = $before->cuts->removed();
+
         return array_diff_key($after->comments, $before->comments) !== []
             || array_diff_key($after->notes, $before->notes) !== []
             || array_diff_key($after->blankHeadings, $before->blankHeadings) !== []
-            || array_diff_key($after->cuts->removed(), $before->cuts->removed()) !== []
+            || array_diff_key($removed, $removedBefore) !== []
+            // A place is gone where a paragraph that was left out is all that keeps its note now.
+            || count($removed) !== count($removedBefore)
             || array_diff_key($after->lostValues, $before->lostValues) !== [];
     }
 
     private function fill(Node $node, string $path): ?Node
     {
-        if ($this->isEmptyNote($node)) {
+        if ($this->blocks->isEmptyNote($node)) {
             $this->lost[$path] = $this->loss($node, $path);
             $this->notes[$path] = true;
 
@@ -386,16 +309,17 @@ final class EmptyBodies
         if ($node instanceof Heading) {
             return $this->heading($node, $path);
         }
-        if (!$this->isEmpty($node)) {
-            $counts = $this->leadCounts($node);
-
-            if ($counts === []) {
+        if (!$this->blocks->isEmpty($node)) {
+            $opening = $this->blocks->opening($node);
+            if ($opening?->first instanceof Heading) {
+                $this->markOpener($node, $path, $opening->counts);
+            }
+            if ($opening?->isBlank() !== true) {
                 return null;
             }
-            $this->markOpener($node, $path, $counts);
             $filled = $this->changedBelow($node, $path, $this->fill(...)) ?? $node;
 
-            return $this->withoutLeads($filled, $path, $counts);
+            return $this->withoutLeads($filled, $path, $opening->counts);
         }
         $this->lost[$path] = $this->loss($node, $path);
         $this->comments[$path . '/children/0'] = true;
@@ -430,8 +354,8 @@ final class EmptyBodies
         $this->cuts->add($list, $count);
         if ($counts !== []) {
             $kept[0] = $this->withoutLeads($kept[0], $list . '/' . $count, $counts);
-        } elseif ($kept[0] instanceof Paragraph && $this->startsWithBreak($kept[0])) {
-            $inline = $this->withoutBreaks($kept[0]->children, $list . '/' . $count . '/children', false);
+        } elseif ($kept[0] instanceof Paragraph && $this->bodyStarts->opensWithBreak($kept[0]->children)) {
+            $inline = $this->withoutBreaks($kept[0]->children, $list . '/' . $count . '/children', false, false);
             $kept[0] = $this->read->withChildren($kept[0], $inline);
         }
 
@@ -460,6 +384,9 @@ final class EmptyBodies
         if (!$this->headingStarts->mayOpenBlank($heading->children)) {
             return null;
         }
+        if (isset($this->openers[$path])) {
+            return $this->openerStarts->opensWithBreak($heading->children) ? $this->withoutLeadBreaks($heading, $path) : null;
+        }
         if ($this->isBlankHeading($heading)) {
             $this->blankHeadings[$path] = true;
             $this->lost[$path] = $this->loss($heading, $path);
@@ -477,17 +404,17 @@ final class EmptyBodies
      */
     private function withoutLeadBreaks(Heading $heading, string $path): Node
     {
-        $outer = $this->starts;
-        $this->starts = $this->headingStarts;
-        $this->capsCover = isset($this->openers[$path]);
-        $nodes = $this->headingNodes($heading);
+        $isOpener = isset($this->openers[$path]);
+        $this->starts = $isOpener ? $this->openerStarts : $this->headingStarts;
+        $this->capsCover = $isOpener;
+        $nodes = $isOpener ? $heading->children : $this->headingNodes($heading);
         foreach ($nodes as $at => $node) {
             if ($node !== $heading->children[$at]) {
                 $this->loseValue($path . '/children/' . $at);
             }
         }
-        $inline = $this->withoutBreaks($nodes, $path . '/children', false);
-        $this->starts = $outer;
+        $inline = $this->withoutBreaks($nodes, $path . '/children', false, false);
+        $this->starts = $this->bodyStarts;
         $this->capsCover = true;
 
         return $this->read->withChildren($heading, $inline);
@@ -520,33 +447,31 @@ final class EmptyBodies
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param string $list
      * @param bool $inCaps
+     * @param bool $behindCr Whether a CR stands before them on their line.
      *
      * @return array<\MarkupCarve\Carve\Ast\Node>
      */
-    private function withoutBreaks(array $nodes, string $list, bool $inCaps): array
+    private function withoutBreaks(array $nodes, string $list, bool $inCaps, bool $behindCr): array
     {
-        $content = 0;
-        while ($this->starts->areBlank([$nodes[$content]])) {
-            $content++;
-        }
+        [$content, $behindCr] = $this->starts->firstKept($nodes, $behindCr);
         $first = $nodes[$content];
         $count = $content;
         $kept = $this->nodesOf($nodes);
-        if (!$this->starts->opensWithBreak([$first])) {
+        if (!$this->starts->opensWithBreak([$first], $behindCr)) {
             while ($count > 0 && !$this->starts->breaksLine($nodes[$count - 1])) {
                 $count--;
             }
             while ($count > 0 && $this->splitsText($nodes[$count])) {
                 $count++;
             }
-        } elseif ($first instanceof Text) {
-            $this->loseValue($list . '/' . $content);
-            $kept[$content] = $this->read->with($first, ['value' => substr($first->value, $this->starts->openingBreaks($first->value))]);
-        } elseif ($first instanceof SmallCaps || $first instanceof InlineExtension) {
-            $field = $first instanceof InlineExtension && $first->fallback !== null ? 'fallback' : 'children';
-            $below = $list . '/' . $content . '/' . $field;
-            $inner = $this->withoutBreaks($this->starts->inner($first) ?? [], $below, $first instanceof SmallCaps);
-            $kept[$content] = $this->read->with($first, [$field => $inner]);
+            $last = $nodes[$count - 1] ?? null;
+            if ($last instanceof Node && $this->starts->blankEnd($last, false) === true) {
+                // The CR behind the last line break stands on the line of the content.
+                $count--;
+                $kept[$count] = $this->withoutOpening($last, $list . '/' . $count, false);
+            }
+        } elseif ($first instanceof Node) {
+            $kept[$content] = $this->withoutOpening($first, $list . '/' . $content, $behindCr);
         }
         $taken = array_slice($kept, 0, $count);
         $this->loseInline($taken, $list, true, $inCaps);
@@ -560,6 +485,22 @@ final class EmptyBodies
     }
 
     /**
+     * `$node` without the line breaks that open it.
+     */
+    private function withoutOpening(InlineContent&Node $node, string $path, bool $behindCr): Node
+    {
+        if ($node instanceof Text) {
+            $this->loseValue($path);
+
+            return $this->read->with($node, ['value' => substr($node->value, $this->starts->openingBreaks($node->value, $behindCr))]);
+        }
+        $field = $node instanceof InlineExtension && $node->fallback !== null ? 'fallback' : 'children';
+        $inner = $this->withoutBreaks($this->starts->inner($node) ?? [], $path . '/' . $field, $node instanceof SmallCaps, $behindCr);
+
+        return $this->read->with($node, [$field => $inner]);
+    }
+
+    /**
      * Whether `$node` is an empty text whose `metadata` parts the text of a heading, so that the heading would not compare
      * with its read-back.
      */
@@ -569,8 +510,8 @@ final class EmptyBodies
     }
 
     /**
-     * Loses the values of the texts with a line feed in the blank `$nodes`, and the `metadata` of each text, which only the
-     * write of the text reports.
+     * Loses the values of the texts with a line feed or a CR in the blank `$nodes`, and the `metadata` of each text, which only
+     * the write of the text reports.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param string $path
@@ -579,7 +520,7 @@ final class EmptyBodies
     {
         foreach ($nodes as $at => $node) {
             $below = $path . '/' . $at;
-            if ($node instanceof Text && $this->starts->breaksLine($node)) {
+            if ($node instanceof Text && strpbrk($node->value, "\r\n") !== false) {
                 $this->loseValue($below);
             }
             if ($node instanceof Text && $node->metadata !== null) {
@@ -616,11 +557,32 @@ final class EmptyBodies
             }
             if ($block instanceof Paragraph || $block instanceof Heading) {
                 $this->loseInline($this->read->childList($block), $below . '/children', $losesInline);
+                if ($losesInline) {
+                    $this->loseCrs($this->nodesOf($block->children), $below . '/children');
+                }
             } elseif ($block instanceof BlockExtension) {
                 $this->loseBlocks($this->nodesOf($block->fallback), $below . '/fallback', $inEmptyBody);
             } elseif ($block instanceof Section) {
                 $this->loseBlocks($this->read->childList($block), $below . '/children', $inEmptyBody);
             }
+        }
+    }
+
+    /**
+     * Loses the texts with a CR in the blank `$nodes`.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
+     */
+    private function loseCrs(array $nodes, string $path): void
+    {
+        foreach ($nodes as $at => $node) {
+            $below = $path . '/' . $at;
+            if ($node instanceof Text && str_contains($node->value, "\r")) {
+                $this->lost[$below] = $this->loss($node, $below);
+            }
+            $field = $node instanceof InlineExtension && $node->fallback !== null ? 'fallback' : 'children';
+            $this->loseCrs($this->nodesOf($node instanceof InlineContent ? $this->starts->inner($node) ?? [] : []), $below . '/' . $field);
         }
     }
 
@@ -699,7 +661,7 @@ final class EmptyBodies
     }
 
     /**
-     * C2-W-124: whether the loss of `$node` is that of its breaks and pairs, and not its own.
+     * C2-W-124: whether the loss of `$node` is that of its breaks, pairs and CRs, and not its own.
      */
     private function losesContent(Paragraph $node): bool
     {
@@ -707,13 +669,15 @@ final class EmptyBodies
             return false;
         }
         $texts = array_filter($node->children, static fn (InlineContent $child): bool => $child instanceof Text);
+        $hasCr = false;
         foreach ($texts as $text) {
-            if (trim($text->value, " \t") !== '') {
+            if (trim($text->value, " \t\r") !== '') {
                 return false;
             }
+            $hasCr = $hasCr || str_contains($text->value, "\r");
         }
 
-        return count($texts) < count($node->children);
+        return $hasCr || count($texts) < count($node->children);
     }
 
     /**

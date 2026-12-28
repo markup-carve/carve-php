@@ -12,13 +12,16 @@ use PHPUnit\Framework\TestCase;
 
 final class SuppliedCarriageReturnTest extends TestCase
 {
-    public function testOmittedSiblingDoesNotDuplicateTaskLoss(): void
+    public function testTheTaskStaysBesideAnOmittedSibling(): void
     {
         $blocks = WriterTree::of(Carve::parse("- [x] \r"))['children'];
         array_unshift($blocks, ['type' => NodeType::Paragraph, 'children' => []]);
         $written = Writer::writeBlocksWithDiagnostics($blocks);
-        $counts = array_count_values(array_column($written->diagnostics, 'path'));
-        self::assertSame(1, $counts['/children/1/children/0/task']);
+        self::assertSame("- [x] %%\n", $written->source);
+        self::assertSame(
+            ['/children/0', '/children/1/children/0', '/children/1/children/0/children/0/children/0'],
+            array_column($written->diagnostics, 'path'),
+        );
     }
 
     public function testALanguageIsLostBesideTheMarkerContent(): void
