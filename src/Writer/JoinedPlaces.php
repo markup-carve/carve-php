@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
  * Where the cells of a table row stand in a source that joins some of them. A cell that joins others holds the pipes
@@ -16,6 +18,11 @@ use MarkupCarve\Carve\Ast\Node\TableCell;
  */
 final readonly class JoinedPlaces
 {
+    /**
+     * @var array<string, true>
+     */
+    private const UNWRITTEN = ['metadata' => true, 'data' => true];
+
     private ReadonlyInput $input;
 
     public function __construct()
@@ -67,12 +74,21 @@ final readonly class JoinedPlaces
     }
 
     /**
+     * The pipes of the fields that a source spells: none of what it leaves out or a resolved reference adds.
+     *
      * @param array<DecodedValue> $fields
      */
     private function pipes(array $fields): int
     {
+        $type = $fields['type'] ?? null;
         $count = 0;
-        foreach ($fields as $value) {
+        foreach ($fields as $name => $value) {
+            if (
+                $type instanceof NodeType
+                && (isset(self::UNWRITTEN[$name]) || TreeEquality::skipped($type->value, (string)$name, isset($fields['key'])))
+            ) {
+                continue;
+            }
             $count += is_string($value) ? substr_count($value, '|') : (is_array($value) ? $this->pipes($value) : 0);
         }
 

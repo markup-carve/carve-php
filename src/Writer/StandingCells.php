@@ -115,7 +115,8 @@ final class StandingCells
         foreach (array_keys($reports->whole + $reports->inside + $reports->fields) as $at) {
             $cell = $row->cells[$at] ?? null;
             $back = $this->rows->after[$index]->cells[$places[$at] ?? -1] ?? null;
-            if ($cell === null || $back === null) {
+            // A `^` that stands can join another cell than its own.
+            if ($cell === null || $back === null || $cell->span === TableCellSpan::Rowspan) {
                 continue;
             }
             if ($this->isSameCell($cell, $back)) {
@@ -129,7 +130,7 @@ final class StandingCells
         $standing = [...$moved, ...array_merge(...array_intersect_key($reports->inside, $content))];
         foreach (array_intersect_key($reports->fields, $same) as $at => $entries) {
             foreach ($entries as $entry) {
-                if ($row->cells[$at]->span === TableCellSpan::Colspan || preg_match(self::SPAN_FIELD, (string)$entry->path) !== 1) {
+                if ($row->cells[$at]->span === TableCellSpan::Colspan || !$this->isOfSpan($entry)) {
                     $standing[] = $entry;
                 }
             }
@@ -142,7 +143,7 @@ final class StandingCells
 
     /**
      * Reports the cells that another one took in and that have no report in their place: the first `$moved` of them, and
-     * those without a report of their content. The report of a cell counts for its fields and the marks of its column span.
+     * those without a report of their content. The report of a cell counts for its fields and for the span of the marks behind it.
      *
      * @param \MarkupCarve\Carve\Writer\HeldRow $row
      * @param \MarkupCarve\Carve\Writer\RowLayout $layout
@@ -161,8 +162,9 @@ final class StandingCells
                 continue;
             }
             $this->added[] = $this->entries->node($row->cells[$at], "$row->path/children/$at");
-            foreach ([$at, ...array_filter($layout->columnSpans[$at] ?? [], is_int(...))] as $covered) {
-                $this->drop($reports->fields[$covered] ?? []);
+            $this->drop($reports->fields[$at] ?? []);
+            foreach (array_filter($layout->columnSpans[$at] ?? [], is_int(...)) as $mark) {
+                $this->drop(array_filter($reports->fields[$mark] ?? [], $this->isOfSpan(...)));
             }
         }
     }
@@ -175,6 +177,11 @@ final class StandingCells
         foreach ($entries as $entry) {
             $this->dropped[(string)$entry->path] = true;
         }
+    }
+
+    private function isOfSpan(Diagnostic $entry): bool
+    {
+        return preg_match(self::SPAN_FIELD, (string)$entry->path) === 1;
     }
 
     /**

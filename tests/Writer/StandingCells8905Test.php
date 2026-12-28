@@ -33,11 +33,14 @@ final class StandingCells8905Test extends TestCase
         $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
             'type' => 'document',
             'astVersion' => '3.0',
-            'children' => [$table],
+            'children' => [
+                $table,
+                ['type' => 'link_reference_definition', 'href' => 'a|b', 'key' => 'ref', 'namespace' => 'link'],
+            ],
         ])));
         $found = [];
         foreach ($written->diagnostics as $entry) {
-            $place = str_replace(['/children/0/children/0/children/', 'children/'], '', (string)$entry->path);
+            $place = str_replace('children/', '', substr((string)$entry->path, strlen('/children/0/children/0/children/')));
             $found[] = explode('-', $entry->code->value)[0] . ' ' . $place;
         }
 
@@ -100,6 +103,34 @@ final class StandingCells8905Test extends TestCase
             5,
             [[$link, $link, $w, $link, $link], self::below(5)],
             ['structure 0/0/0', 'structure 0/1/0/0', 'structure 0/3', 'structure 0/4/0/0'],
+        ];
+
+        $abc = [self::words('a'), self::words('b'), self::words('c', ['rowspan' => 2])];
+        $caret = ['type' => 'table_cell', 'header' => false, 'span' => 'rowspan', 'children' => []];
+
+        yield 'a `^` that joins another cell than its own' => [
+            3, [$abc, [$link, $link, $caret]], ['structure 1/0/0', 'field 1/1', 'structure 1/1/0', 'structure 1/2'],
+        ];
+
+        $title = ['metadata' => ['title' => [['type' => 'text', 'value' => 'a|b']]]];
+
+        yield 'a pipe in metadata, which no source holds' => [
+            4, [[self::link($title), $link, $w, $x], self::below(4)], ['field 0/0/metadata', ...$joined, 'structure 0/1/0/0'],
+        ];
+
+        $use = ['type' => 'link', 'href' => 'a|b', 'key' => 'ref', 'namespace' => 'link', 'refForm' => 'full'];
+        $use = self::cell($use + ['children' => [['type' => 'text', 'value' => 'r']]], []);
+
+        yield 'a pipe in the target of a reference' => [
+            4,
+            [[self::link($title), $link, $use, $x], self::below(4)],
+            ['field 0/0/metadata', ...$joined, 'field 0/1/0/0/href', 'field 0/1/0/0/0/value'],
+        ];
+
+        yield 'the metadata of a mark behind a joined cell' => [
+            7,
+            [[$link, self::words('w', ['colspan' => 2]), $title + $less, $link, $x, $w, $w], self::below(7)],
+            [...$joined, 'field 0/1/0/0/value', 'field 0/2/metadata', 'structure 0/3/0/0'],
         ];
     }
 
