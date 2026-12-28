@@ -29,6 +29,16 @@ final class HeadingLeadBreaks7997Test extends TestCase
     private const A = '{"type":"text","value":"a"}';
 
     /**
+     * @var string
+     */
+    private const LINK = '{"type":"link","href":"/u","key":"","namespace":"link","refForm":"collapsed","children":[]}';
+
+    /**
+     * @var string
+     */
+    private const METADATA = '"metadata":{"title":[{"type":"text","value":"q"}]}';
+
+    /**
      * @param string $blocks
      * @param string $source
      * @param array<string> $losses
@@ -37,7 +47,7 @@ final class HeadingLeadBreaks7997Test extends TestCase
     public function testTheHeadingReadsBack(string $blocks, string $source, array $losses): void
     {
         $tree = Carve::decodeTree(
-            '{"type":"document","astVersion":"3.0","extensions":[{"name":"x.y","version":"1","required":false,"slots":[]}],'
+            '{"type":"document","astVersion":"3.0","extensions":[{"name":"x.y","version":"1","required":false,"slots":["s"]}],'
             . '"children":[' . $blocks . ']}',
         );
         $written = Carve::writeWithDiagnostics($tree);
@@ -146,6 +156,40 @@ final class HeadingLeadBreaks7997Test extends TestCase
             [$lost . '0', 'field-unspellable /children/0/children/1/value'],
         ];
 
+        yield 'reference without content' => [
+            self::heading(self::LINK, self::SOFT, self::A),
+            "== a\n",
+            [$lost . '0', $lost . '1'],
+        ];
+
+        yield 'CRLF over two texts' => [
+            self::heading('{"type":"text","value":"\n\r"}', '{"type":"text","value":""}', '{"type":"text","value":"\na"}'),
+            "== a\n",
+            ['field-unspellable /children/0/children/0/value', 'field-unspellable /children/0/children/2/value'],
+        ];
+
+        yield 'CR without a line feed' => [
+            self::heading(self::SOFT, '{"type":"text","value":"\r"}', self::A),
+            "== \ra\n",
+            [$lost . '0'],
+        ];
+
+        yield 'metadata of a blank text' => [
+            self::heading('{"type":"text","value":" ",' . self::METADATA . '}', self::SOFT, self::A),
+            "== a\n",
+            ['field-unspellable /children/0/children/0/metadata', $lost . '1'],
+        ];
+
+        yield 'field in the slot of an extension' => [
+            self::heading(
+                '{"type":"inline_extension","name":"x.y","version":"1","children":[],"slots":{"s":[{"type":"strong","dir":"rtl",'
+                . '"children":[' . self::A . ']}]},"fallback":[' . self::SOFT . ']}',
+                self::A,
+            ),
+            "== a\n",
+            [$lost . '0', 'field-unspellable /children/0/children/0/slots/s/0/dir', $lost . '0/fallback/0'],
+        ];
+
         yield 'heading with attributes' => [
             '{"type":"heading","level":2,"attrs":{"id":"i"},"children":[' . self::SOFT . ',' . self::A . ']}',
             "{#i}\n== a\n",
@@ -211,6 +255,21 @@ final class HeadingLeadBreaks7997Test extends TestCase
         $this->assertSame("- %%\n", $written->source);
     }
 
+    public function testABlankHeadingNamesItsReference(): void
+    {
+        foreach ([[self::LINK], [self::SOFT, self::LINK], ['{"type":"text","value":"\n"}', self::LINK]] as $inlines) {
+            $written = Carve::writeWithDiagnostics(
+                Carve::decodeTree('{"type":"document","astVersion":"3.0","children":[' . self::heading(...$inlines) . ']}'),
+            );
+
+            $this->assertSame("\n", $written->source);
+            $this->assertSame(
+                ['/children/0', '/children/0/children/' . (count($inlines) - 1)],
+                array_map(static fn (Diagnostic $entry): ?string => $entry->path, $written->diagnostics),
+            );
+        }
+    }
+
     /**
      * @return iterable<string, list<string>>
      */
@@ -220,6 +279,8 @@ final class HeadingLeadBreaks7997Test extends TestCase
         yield 'CRLF' => ['{"type":"text","value":"\r\n"}'];
         yield 'break and line feed' => [self::SOFT, '{"type":"text","value":" \n"}'];
         yield 'line feed in small caps' => ['{"type":"small_caps","children":[{"type":"text","value":"\n"}]}'];
+        yield 'CRLF over two texts' => ['{"type":"text","value":"\r"}', '{"type":"text","value":"\n"}'];
+        yield 'text with metadata' => ['{"type":"text","value":" ",' . self::METADATA . '}', self::SOFT];
         yield 'ruby' => ['{"type":"ruby","pairs":[]}'];
     }
 

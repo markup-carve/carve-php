@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
@@ -38,7 +39,8 @@ final class LineStarts
                 $node instanceof SmallCaps => $this->areBlank($node->children),
                 $node instanceof InlineExtension => !$this->read->spellsExtension($node)
                     && $this->areBlank($node->fallback ?? $node->children),
-                default => $node instanceof Node && $this->read->isOmittedPair($node),
+                default => $node instanceof Node
+                    && ($this->read->isOmittedPair($node) || ($this->inHeading && $this->isOmittedLink($node))),
             };
             if (!$isBlank) {
                 return false;
@@ -49,13 +51,62 @@ final class LineStarts
     }
 
     /**
+     * Whether `$node` is a reference without content that the writer leaves out (C2-W-117).
+     */
+    private function isOmittedLink(Node $node): bool
+    {
+        return $node instanceof Link && $this->read->writesNothing($node)
+            && !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS);
+    }
+
+    /**
+     * `$nodes` with the CR that ends a blank text moved to the line feed that opens the next text, so that one text holds
+     * the whole line ending.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     *
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function withWholeLineEnds(array $nodes): array
+    {
+        $before = null;
+        foreach ($nodes as $at => $node) {
+            if ($node instanceof Node && $this->read->writesNothing($node)) {
+                continue;
+            }
+            if ($before !== null) {
+                [$last, $text] = $before;
+                if (!$node instanceof Text || !str_starts_with($node->value, "\n")) {
+                    break;
+                }
+                $nodes[$last] = $text;
+                $node = $this->read->withValue($node, "\r" . $node->value);
+                $nodes[$at] = $node;
+                $before = null;
+            }
+            if ($node instanceof Text && str_ends_with($node->value, "\r")) {
+                $node = $this->read->withValue($node, substr($node->value, 0, -1));
+                $before = [$at, $node];
+            }
+            if (!$this->areBlank([$node])) {
+                break;
+            }
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * Whether `OmittedNodes` does not take a heading that holds only `$nodes` for an empty one.
+     *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes Blank inline nodes.
      */
     public function holdsUnseenBlank(array $nodes): bool
     {
         foreach ($nodes as $node) {
             if (
-                $node instanceof Ruby || ($node instanceof Text && str_contains($node->value, "\n"))
+                $node instanceof Ruby || $node instanceof Link
+                || ($node instanceof Text && ($node->metadata !== null || str_contains($node->value, "\n")))
                 || $this->holdsUnseenBlank($this->inner($node) ?? [])
             ) {
                 return true;

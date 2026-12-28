@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
@@ -120,20 +121,29 @@ final class EmptyBodies
      */
     private function isBrokenHeading(Node $node): bool
     {
-        return $node instanceof Heading && $this->headingStarts->opensWithBreak($node->children);
+        return $node instanceof Heading && $this->headingStarts->opensWithBreak($this->headingNodes($node));
     }
 
     private function isEmptyHeading(Heading $node): bool
     {
-        return $this->headingStarts->areBlank($node->children);
+        return $this->headingStarts->areBlank($this->headingNodes($node));
     }
 
     /**
-     * Whether `$node` is a heading without content that holds a line feed or a ruby. The write leaves out any other one.
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function headingNodes(Heading $heading): array
+    {
+        return $this->headingStarts->withWholeLineEnds($heading->children);
+    }
+
+    /**
+     * Whether `$node` is a heading without content that the write does not leave out by itself.
      */
     private function isBlankHeading(Node $node): bool
     {
-        return $node instanceof Heading && $this->isEmptyHeading($node) && $this->headingStarts->holdsUnseenBlank($node->children);
+        return $node instanceof Heading && $this->isEmptyHeading($node)
+            && $this->headingStarts->holdsUnseenBlank($this->headingNodes($node));
     }
 
     private function isEmptyNote(Node $node): bool
@@ -463,7 +473,13 @@ final class EmptyBodies
         $outer = $this->starts;
         $this->starts = $this->headingStarts;
         $this->capsCover = isset($this->openers[$path]);
-        $inline = $this->withoutBreaks($heading->children, $path . '/children', false);
+        $nodes = $this->headingNodes($heading);
+        foreach ($nodes as $at => $node) {
+            if ($node !== $heading->children[$at]) {
+                $this->loseValue($path . '/children/' . $at);
+            }
+        }
+        $inline = $this->withoutBreaks($nodes, $path . '/children', false);
         $this->starts = $outer;
         $this->capsCover = true;
 
@@ -477,13 +493,18 @@ final class EmptyBodies
     {
         foreach (UnhostedFields::TEXT_FIELDS as $field) {
             if ($this->read->has($node, $field)) {
-                $losses = new State([], false, false);
-                $losses->lose($path, Kinds::name($node), $field);
-                array_push($this->lostFields, ...$losses->losses);
+                $this->loseField($node, $path, $field);
 
                 return;
             }
         }
+    }
+
+    private function loseField(Node $node, string $path, string $field): void
+    {
+        $losses = new State([], false, false);
+        $losses->lose($path, Kinds::name($node), $field);
+        array_push($this->lostFields, ...$losses->losses);
     }
 
     /**
@@ -529,7 +550,8 @@ final class EmptyBodies
     }
 
     /**
-     * Loses the values of the texts with a line feed in the blank `$nodes`.
+     * Loses the values of the texts with a line feed in the blank `$nodes`, and the `metadata` of each text, which only the
+     * write of the text reports.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param string $path
@@ -540,6 +562,9 @@ final class EmptyBodies
             $below = $path . '/' . $at;
             if ($node instanceof Text && $this->starts->breaksLine($node)) {
                 $this->loseValue($below);
+            }
+            if ($node instanceof Text && $node->metadata !== null) {
+                $this->loseField($node, $below, 'metadata');
             }
             $field = $node instanceof InlineExtension && $node->fallback !== null ? 'fallback' : 'children';
             $this->loseValues($this->starts->inner($node) ?? [], $below . '/' . $field);
@@ -592,13 +617,14 @@ final class EmptyBodies
             $below = $path . '/' . $at;
             $isExtension = $node instanceof InlineExtension;
             $isNamed = $node instanceof Text || ($isCaps && $this->capsCover && $node instanceof SoftBreak);
-            if ($isExtension || ($isAll && !$isNamed)) {
+            if ($isExtension || $node instanceof Link || ($isAll && !$isNamed)) {
                 $this->lost[$below] = $this->loss($node, $below);
                 if ($this->starts->inHeading && $node instanceof SoftBreak) {
                     $this->loseBreakField($node, $below);
                 }
             }
             if ($isExtension) {
+                $this->loseSlots($node, $below);
                 $step = $node->fallback === null ? 'children' : 'fallback';
                 $this->loseInline($this->nodesOf($node->fallback ?? $node->children), $below . '/' . $step, true);
             } elseif ($node instanceof SmallCaps) {
@@ -608,6 +634,19 @@ final class EmptyBodies
                 $this->loseInline($this->read->childList($node), $below . '/children', false);
             }
         }
+    }
+
+    /**
+     * Loses the fields in the slots of an extension that is left out, as `OmittedNodes` does.
+     */
+    private function loseSlots(InlineExtension $node, string $path): void
+    {
+        if ($node->slots === null) {
+            return;
+        }
+        $losses = new State([], false, false);
+        (new FieldLossScan($losses))->scanSlots($node, $path);
+        array_push($this->lostFields, ...$losses->losses);
     }
 
     /**
