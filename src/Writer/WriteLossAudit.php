@@ -458,7 +458,7 @@ trait WriteLossAudit
 
     /**
      * A lost child shifts later read-back siblings. An empty text node with a lost value and a lost structure have no
-     * matching read-back node, so neither consumes an index in the key comparison.
+     * matching read-back node, so neither consumes an index in the key comparison. Nor does a vanished block.
      *
      * @param \MarkupCarve\Carve\Ast\Node $child
      * @param string $path
@@ -468,7 +468,8 @@ trait WriteLossAudit
     {
         return ($lost[$path] ?? false)
             || ($this->nodeRead->is($child, NodeType::Text) && $this->nodeRead->string($child, 'value') === ''
-                && isset($lost[$path . '/value']));
+                && isset($lost[$path . '/value']))
+            || (new VanishedBlocks($this->nodeRead))->has($child);
     }
 
     /**
@@ -560,9 +561,6 @@ trait WriteLossAudit
         ) {
             return;
         }
-        if ($read !== null && count($kept) > count($this->nodeRead->childList($read))) {
-            $kept = $this->withoutVanished($kept, $w);
-        }
         $pruned = $this->pruned($expected, $kept);
         if ($read !== null && $pruned !== null && $this->readEqual($pruned, $read)) {
             return;
@@ -575,6 +573,7 @@ trait WriteLossAudit
 
             return;
         }
+        $kept = $this->withoutVanished($kept, $w);
         $readChildren = array_values($this->nodeRead->childList($read));
         $prunedFields = (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->fields($pruned ?? $expected);
         $readFields = $this->readForm($read);

@@ -140,6 +140,37 @@ final class VanishedBlockReportsTest extends TestCase
             ],
         ];
 
+        // The last paragraph reads back as two, so the quote holds as many blocks as before.
+        yield 'empty paragraph beside a paragraph that splits' => [
+            [self::quote(self::leaf(''), self::leaf('unchanged'), self::leaf('a', self::BREAK, "\r", self::BREAK, 'b'))],
+            ">\n>\n> unchanged\n>\n> a\n> \r\n> b\n",
+            ['structure-unspellable /children/0/children/0', 'field-unspellable /children/0/children/2/children/2/value'],
+        ];
+
+        yield 'shortcut references behind an empty paragraph' => [
+            [
+                self::quote(self::leaf(''), self::leaf(self::shortcut('a')), self::leaf(self::shortcut('b'))),
+                self::leaf("z\r"),
+                self::definition('a'),
+                self::definition('b'),
+            ],
+            ">\n>\n> [a]\n>\n> [b]\n\nz\r\n\n[a]: /u\n\n[b]: /u\n",
+            ['structure-unspellable /children/0/children/0', 'field-unspellable /children/1/children/0/value'],
+        ];
+
+        yield 'shortcut references behind a paragraph of a CR and a break' => [
+            [
+                self::quote(self::leaf("\r", self::BREAK), self::leaf(self::shortcut('a')), self::leaf(self::shortcut('b'))),
+                self::definition('a'),
+                self::definition('b'),
+            ],
+            "> \r\n>\n> [a]\n>\n> [b]\n\n[a]: /u\n\n[b]: /u\n",
+            [
+                'field-unspellable /children/0/children/0/children/0/value',
+                'structure-unspellable /children/0/children/0/children/1',
+            ],
+        ];
+
         // The paragraph reads back with its first CR.
         yield 'paragraph of two CRs behind a paragraph of one break' => [
             [self::leaf(self::BREAK), self::leaf("\r", "\r")],
@@ -167,6 +198,29 @@ final class VanishedBlockReportsTest extends TestCase
                 'field-unspellable /children/2/children/3/value',
             ],
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function shortcut(string $key): array
+    {
+        return [
+            'type' => 'link',
+            'href' => '/u',
+            'key' => $key,
+            'namespace' => 'link',
+            'refForm' => 'shortcut',
+            'children' => [['type' => 'text', 'value' => $key]],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function definition(string $key): array
+    {
+        return ['type' => 'link_reference_definition', 'key' => $key, 'href' => '/u', 'namespace' => 'link'];
     }
 
     /**
