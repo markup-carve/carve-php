@@ -82,7 +82,8 @@ final class SpanLimit
     {
         // The cell itself may have its own report on the count.
         for ($at = $path . '/colspan'; $at !== ''; $at = substr($at, 0, (int)strrpos($at, '/'))) {
-            if (isset($fields[$at])) {
+            // The report on a joined cell ends in the place of the cell, and its count is lost besides.
+            if (isset($fields[$at]) && !ctype_digit($at[-1])) {
                 return true;
             }
         }

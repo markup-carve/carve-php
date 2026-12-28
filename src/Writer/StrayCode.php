@@ -44,8 +44,15 @@ final readonly class StrayCode
      */
     public function without(Document $tree, Closure $write): WriteResult
     {
+        $written = $write($tree);
+        $limit = $this->holdsColspan($written) ? new SpanLimit($this->read, $tree) : null;
+        $limited = $limit?->tree();
+        if ($limited !== null) {
+            // The passes compare the source with the counts that it was written from (C2-W-145).
+            return $limit->reported($this->without($limited, $write));
+        }
         $live = new LiveText();
-        $first = $live->escaped($tree, $write($tree));
+        $first = $live->escaped($tree, $written);
         if (!str_contains($first->source, Atom::TICK)) {
             return $this->withoutStandingSpans($tree, $first);
         }
@@ -77,6 +84,20 @@ final readonly class StrayCode
         return $after->isBetterThan($before)
             ? $this->withSpans($tree, $second->withJoinedCells($tree, $after->source), $after)
             : $this->withSpans($tree, $first, $before);
+    }
+
+    /**
+     * Whether a report names a column span.
+     */
+    private function holdsColspan(WriteResult $written): bool
+    {
+        foreach ($written->diagnostics as $entry) {
+            if (str_ends_with((string)$entry->path, '/colspan')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

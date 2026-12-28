@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Writer\CarveWriteError;
+use MarkupCarve\Carve\Writer\WriteResult;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -174,6 +175,30 @@ final class ColspanLimit8944Test extends TestCase
             ['/children/0/children/0/children/0/children/1', '/children/0/children/0/children/1/children/1/colspan'],
             array_map(static fn (Diagnostic $entry): ?string => $entry->path, $written->diagnostics),
         );
+    }
+
+    /**
+     * The passes that escape backticks compare the source with the count that it was written from.
+     */
+    public function testBackticksAreEscapedAsAtTheLimit(): void
+    {
+        [$limit, $above] = array_map(static function (int $count): WriteResult {
+            $link = new TableCell([new CellParagraph([new Link([new Text('x')], 'a`b')])], false);
+
+            return Carve::writeWithDiagnostics(self::document(self::table(
+                1002,
+                [self::cell('`c` ^[n]', $count), self::cell('a`b'), $link],
+                [self::cell('a`b'), self::cell('a`b')],
+            )));
+        }, [1000, self::HUGE]);
+        $paths = static fn (WriteResult $written): array => array_map(
+            static fn (Diagnostic $entry): ?string => $entry->path,
+            $written->diagnostics,
+        );
+
+        self::assertSame($limit->source, $above->source);
+        self::assertSame([self::ROW . '/colspan'], array_values(array_diff($paths($above), $paths($limit))));
+        self::assertSame([], array_diff($paths($limit), $paths($above)));
     }
 
     /**
