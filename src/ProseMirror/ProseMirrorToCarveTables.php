@@ -67,7 +67,7 @@ trait ProseMirrorToCarveTables
         $node = $this->with(['type' => 'table'], Kit::treeFields($carve));
         $node = array_replace($node, $this->delimited->tidy($node, $this->sections($sections, $rowsOf), $format));
         $this->dataTable = $dataTable;
-        $node['columns'] = $spans->columns($node['columns'] ?? null);
+        $node['columns'] = $spans->columns(Kit::nodes($node['columns'] ?? null));
 
         return $node;
     }
@@ -84,11 +84,33 @@ trait ProseMirrorToCarveTables
             if ((Kit::carveOf($cell)['$pad'] ?? null) !== true) {
                 $kept[$index] = $cell;
             } elseif ($this->filled($cell)) {
-                $kept[$index] = Kit::unpadded($cell);
+                $kept[$index] = $this->unpadded($cell);
             }
         }
 
         return $kept;
+    }
+
+    /**
+     * The cell without the `colspan` that only filled up its row. Column commands change that count, so its size tells nothing.
+     *
+     * @phpstan-param EditorNode $cell
+     *
+     * @phpstan-return EditorNode
+     *
+     * @param array<string, scalar|EditorNode|null> $cell
+     *
+     * @return array<string, scalar|EditorNode|null>
+     */
+    private function unpadded(array $cell): array
+    {
+        if (isset(Kit::carveOf($cell)['$padColumns'])) {
+            $attrs = Kit::map($cell['attrs'] ?? null);
+            unset($attrs['colspan']);
+            $cell['attrs'] = $attrs;
+        }
+
+        return $cell;
     }
 
     /**

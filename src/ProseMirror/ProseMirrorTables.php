@@ -172,7 +172,7 @@ final class ProseMirrorTables
         $spans = new TableSpans();
         $written = [];
         foreach ($sizes as $index => $cells) {
-            $marked = isset($wide[$index]) ? $spans->marked(Kit::carveOf($rows[$index])['$spanPattern'] ?? null) : [];
+            $marked = isset($wide[$index]) ? $spans->marked(Kit::carveOf($rows[$index])) : [];
             $row = [];
             foreach ($cells as $at => [$colspan, $rowspan]) {
                 $row[] = [min($colspan, max(NodeRead::WRITTEN_COLSPAN, $marked[$at] ?? 1)), $rowspan];

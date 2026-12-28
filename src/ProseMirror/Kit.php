@@ -345,24 +345,6 @@ final class Kit
     }
 
     /**
-     * The cell without the `colspan` that only filled up its row. Column commands change that count, so its size tells nothing.
-     *
-     * @param array<string, mixed> $cell
-     *
-     * @return array<string, mixed>
-     */
-    public static function unpadded(array $cell): array
-    {
-        if (isset(self::carveOf($cell)['$padColumns'])) {
-            $attrs = self::map($cell['attrs'] ?? null);
-            unset($attrs['colspan']);
-            $cell['attrs'] = $attrs;
-        }
-
-        return $cell;
-    }
-
-    /**
      * A copy of `$value` without positions, at any depth.
      */
     public static function clean(mixed $value): mixed

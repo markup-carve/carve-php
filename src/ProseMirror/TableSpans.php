@@ -70,7 +70,7 @@ final class TableSpans
             $loaded = $loaded && $this->sameCells($row['cells'], $row['carve']);
         }
         foreach ($rows as $index => $row) {
-            $this->marked[$index] = $spans ? $this->marked($row['carve']['$spanPattern'] ?? null) : [];
+            $this->marked[$index] = $spans ? $this->marked($row['carve']) : [];
             foreach ($row['cells'] as $at => $cell) {
                 $count = Kit::spanCount(Kit::map($cell['attrs'] ?? null)['colspan'] ?? null);
                 $this->limited = $this->limited || $count > $this->written($count, $index, $at);
@@ -141,12 +141,12 @@ final class TableSpans
      * The `columns` of the table, filled up to the written width. A count above the limit keeps the listed ones, and
      * the writer reports them.
      *
-     * @return array<int, mixed>
+     * @param array<int, EditorNode> $columns
+     *
+     * @return array<int, EditorNode>
      */
-    public function columns(mixed $listed): array
+    public function columns(array $columns): array
     {
-        $columns = is_array($listed) ? array_values($listed) : [];
-
         return array_pad(
             $this->limited ? $columns : array_slice($columns, 0, $this->width),
             $this->width,
@@ -257,10 +257,15 @@ final class TableSpans
     /**
      * The columns that the marks of a loaded row give each of its cells.
      *
+     * @phpstan-param EditorAttributes $row
+     *
+     * @param array<string, scalar|EditorNode|null> $row
+     *
      * @return list<int>
      */
-    public function marked(mixed $pattern): array
+    public function marked(array $row): array
     {
+        $pattern = $row['$spanPattern'] ?? null;
         if (!is_array($pattern)) {
             return [];
         }
