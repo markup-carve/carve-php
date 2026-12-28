@@ -25,11 +25,16 @@ final class TableSpans
     private array $cut = [];
 
     /**
-     * The columns that loaded marks give each cell of the row.
+     * The columns that loaded marks give each cell, by row.
      *
-     * @var list<int>
+     * @var array<int, list<int>>
      */
     private array $marked = [];
+
+    /**
+     * Whether the counts stand without marks, which could not line up beside a cell that has none for its count.
+     */
+    private bool $countsOnly = false;
 
     private int $cell = 0;
 
@@ -46,15 +51,44 @@ final class TableSpans
     private bool $header = false;
 
     /**
-     * @param int $row
-     * @param bool $bare
-     * @param bool $header
-     * @param bool $newGroup
-     * @param mixed $pattern The marks that `restore()` puts back into the row.
+     * C2-W-145: finds the counts above the limit, which the writer limits and reports. Loaded marks give a count of any
+     * size while the spans of the table are the loaded ones.
+     *
+     * @param array<int, array{carve: EditorAttributes, cells: array<int, EditorNode>}> $rows
+     * @param bool $sameRows
+     *
+     * @return bool Whether loaded marks can be put back.
      */
-    public function start(int $row, bool $bare, bool $header, bool $newGroup, mixed $pattern): void
+    public function limit(array $rows, bool $sameRows): bool
     {
-        $this->marked = is_array($pattern) ? $this->marked($pattern) : [];
+        $loaded = $spans = $sameRows;
+        foreach ($rows as $row) {
+            $spans = $spans && $this->sameSpans($row['cells'], $row['carve']);
+            $loaded = $loaded && $this->sameCells($row['cells'], $row['carve']);
+        }
+        foreach ($rows as $index => $row) {
+            $pattern = $spans ? ($row['carve']['$spanPattern'] ?? null) : null;
+            $this->marked[$index] = is_array($pattern) ? $this->marked($pattern) : [];
+            foreach ($row['cells'] as $at => $cell) {
+                $count = Kit::spanCount(Kit::map($cell['attrs'] ?? null)['colspan'] ?? null);
+                $this->limited = $this->limited || $count > $this->written($count, $index, $at);
+            }
+        }
+        $this->countsOnly = $this->limited && !$loaded;
+
+        return $sameRows && !$this->countsOnly;
+    }
+
+    /**
+     * The columns the cell at `$at` is written with.
+     */
+    private function written(int $colspan, int $row, int $at): int
+    {
+        return min($colspan, max(NodeRead::WRITTEN_COLSPAN, $this->marked[$row][$at] ?? 1));
+    }
+
+    public function start(int $row, bool $bare, bool $header, bool $newGroup): void
+    {
         $this->cell = 0;
         $this->row = $row;
         $this->bare = $bare;
@@ -74,7 +108,7 @@ final class TableSpans
             if (($this->below[$this->column] ?? 0) <= $this->row) {
                 $empty = ['type' => 'cell_paragraph', 'children' => []];
                 $cells[] = ['type' => 'table_cell', 'header' => $this->header, 'children' => [$empty]];
-            } elseif (!$this->bare) {
+            } elseif (!$this->bare && !$this->countsOnly) {
                 $cells[] = ['type' => 'table_cell', 'header' => false, 'span' => 'rowspan', 'children' => []];
             }
             $this->column++;
@@ -109,10 +143,8 @@ final class TableSpans
     {
         $this->covered($cells);
         $count = Kit::spanCount($attrs['colspan'] ?? null);
-        // C2-W-145: the writer limits and reports a count that no marks give, so such a cell gets none here.
-        $colspan = min($count, max(NodeRead::WRITTEN_COLSPAN, $this->marked[$this->cell++] ?? 1));
-        $marks = !$this->bare && $colspan === $count;
-        $this->limited = $this->limited || $colspan < $count;
+        $colspan = $this->written($count, $this->row, $this->cell++);
+        $marks = !$this->bare && !$this->countsOnly;
         $full = Kit::spanCount($attrs['rowspan'] ?? null);
         $rowspan = $colspan > 1 && !$this->bare ? 1 : min($full, $left);
         if ($colspan > 1) {
@@ -176,21 +208,31 @@ final class TableSpans
      */
     public function sameCells(array $cells, array $row): bool
     {
+        if (!is_array($row['$spanCounts'] ?? null)) {
+            return true;
+        }
+        $header = static fn (array $cell): bool => ($cell['type'] ?? null) === 'tableHeader';
+
+        return $this->sameSpans($cells, $row) && ($row['$spanHeaders'] ?? null) === array_map($header, $cells);
+    }
+
+    /**
+     * @param array<int, EditorNode> $cells
+     * @param array<string, mixed> $row
+     */
+    private function sameSpans(array $cells, array $row): bool
+    {
         $counts = $row['$spanCounts'] ?? null;
-        $headers = $row['$spanHeaders'] ?? null;
         if (!is_array($counts)) {
             return true;
         }
-        if (count($counts) !== count($cells) || !is_array($headers)) {
+        if (count($counts) !== count($cells)) {
             return false;
         }
         foreach ($cells as $at => $cell) {
             $attrs = Kit::map($cell['attrs'] ?? null);
             $size = [Kit::spanCount($attrs['colspan'] ?? null), Kit::spanCount($attrs['rowspan'] ?? null)];
-            if (
-                ($counts[$at] ?? null) !== $size || ($headers[$at] ?? null) !== (($cell['type'] ?? null) === 'tableHeader')
-                || (Kit::carveOf($cell)['$cellIndex'] ?? null) !== $at
-            ) {
+            if (($counts[$at] ?? null) !== $size || (Kit::carveOf($cell)['$cellIndex'] ?? null) !== $at) {
                 return false;
             }
         }

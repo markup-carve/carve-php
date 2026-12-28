@@ -40,7 +40,7 @@ trait ProseMirrorToCarveTables
             );
             $pmRows[] = [
                 'carve' => Kit::carveOf($row),
-                'cells' => array_values($kept),
+                'cells' => array_map(Kit::unpadded(...), array_values($kept)),
                 'pointer' => $pointer . '/content/' . $at,
                 'cellPointers' => array_map(
                     static fn (int $index): string => $pointer . '/content/' . $at . '/content/' . $index,
@@ -160,12 +160,12 @@ trait ProseMirrorToCarveTables
     private function spanRows(array $placed, bool $imported, array &$rowsOf, array $carve): TableSpans
     {
         $spans = new TableSpans();
-        $same = $spans->sameRows($placed, $carve);
+        $same = $spans->limit($placed, $spans->sameRows($placed, $carve));
         $end = 0;
         foreach ($placed as $index => $row) {
             $same = $same && $spans->sameCells($row['cells'], $row['carve']);
             $pattern = $same ? ($row['carve']['$spanPattern'] ?? null) : null;
-            $spans->start($index, $imported || $same, $this->headerRow($row['cells']), $index === $end, $pattern);
+            $spans->start($index, $imported || $same, $this->headerRow($row['cells']), $index === $end);
             if ($index === $end) {
                 $end = $spans->groupEnd($placed, $index);
             }

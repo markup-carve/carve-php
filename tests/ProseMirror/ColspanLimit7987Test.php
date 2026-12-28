@@ -64,7 +64,7 @@ final class ColspanLimit7987Test extends TestCase
                 '| x | < | < ' . $wide
                     . '| c |' . str_repeat(' < |', 999) . " d |\n",
                 [
-                    '/children/0/children/0/children/0/children/3/colspan',
+                    '/children/0/children/0/children/0/children/1/colspan',
                     '/children/0/children/0/children/1/children/0/colspan',
                 ],
             ],
@@ -93,6 +93,23 @@ final class ColspanLimit7987Test extends TestCase
         self::assertSame($source, $bridge->convert($doc));
     }
 
+    /**
+     * The `^` cells of one column stand at one index (TableSpanCheck), which a row without `<` cells would shift.
+     */
+    public function testRowSpansBesideALimitedCountGiveAValidTree(): void
+    {
+        self::assertSaved(
+            self::editor([
+                [self::pm('a', 1001), self::pm('b', 1, 3)],
+                [self::pm('c', 1001)],
+                [self::pm('d', 1000), self::pm('e')],
+            ]),
+            '| a |' . str_repeat(' < |', 999) . " b |\n| c |" . str_repeat(' < |', 999) . " ^ |\n"
+                . '| d |' . str_repeat(' < |', 999) . " ^ | e |\n",
+            [self::COUNT, '/children/0/children/0/children/1/children/0/colspan'],
+        );
+    }
+
     public function testTheTreeKeepsTheCountWithoutMarks(): void
     {
         $table = (new ProseMirrorToCarve())->toTree(self::editor([[self::pm('a', self::HUGE), self::pm('b')]]))->children[0];
@@ -116,12 +133,65 @@ final class ColspanLimit7987Test extends TestCase
         $edited['content'][0]['content'][0]['content'][0]['content'][0]['content'][0]['text'] = 'A';
         self::assertSaved($edited, str_replace('a', 'A', $source), []);
 
+        // A header toggle changes no span.
+        $toggled = $doc;
+        $toggled['content'][0]['content'][0]['content'][1]['type'] = 'tableHeader';
+        self::assertSaved($toggled, str_replace('| b', '|= b', $source), []);
+
         $doc['content'][0]['content'][] = ['type' => 'tableRow', 'content' => [self::pm('c')]];
         self::assertSaved(
             $doc,
             '| a |' . str_repeat(' < |', 999) . " b |\n| c |\n",
             ['/children/0/columns', self::COUNT],
         );
+    }
+
+    public function testAnEditBelowLimitsTheLoadedMarksAbove(): void
+    {
+        $marks = str_repeat(' < |', 1000);
+        $doc = self::load(Carve::parse("| a |{$marks}\n| b | < | c |\n"));
+        $doc['content'][0]['content'][1]['content'][0]['attrs']['colspan'] = 1;
+
+        self::assertSaved(
+            $doc,
+            '| a |' . str_repeat(' < |', 999) . "\n| b | c |\n",
+            ['/children/0/columns', self::COUNT],
+        );
+    }
+
+    /**
+     * The last padding cell covers many columns, but a text in it is no merge.
+     */
+    public function testATextInThePaddingIsOneCell(): void
+    {
+        $wide = '|' . str_repeat(' x |', 2001) . "\n";
+        $doc = self::load(Carve::parse($wide . "| b |\n"));
+        $row = &$doc['content'][0]['content'][1]['content'];
+        self::assertCount(1001, $row);
+        self::assertSame(1001, $row[1000]['attrs']['colspan']);
+        $row[1000]['content'] = self::pm('new')['content'];
+
+        self::assertSaved($doc, $wide . "| b | new |\n", []);
+    }
+
+    public function testRowsStayAlignedForAnyCount(): void
+    {
+        $rows = self::load(self::tree(3_000_000_000))['content'][0]['content'];
+
+        self::assertSame(3_000_000_001 - 1 - 999, end($rows[2]['content'])['attrs']['colspan']);
+    }
+
+    /**
+     * A row span that ended above does not count for the width of a short row, as in the kit.
+     */
+    public function testARowBehindAnEndedSpanIsPadded(): void
+    {
+        $source = "| A | B |\n| X | ^ |\n| D |\n";
+        $doc = self::load(Carve::parse($source));
+
+        self::assertSame([2, 1, 2], array_map(count(...), array_column($doc['content'][0]['content'], 'content')));
+        self::assertTrue($doc['content'][0]['content'][2]['content'][1]['attrs']['carve']['$pad']);
+        self::assertSame($source, (new ProseMirrorToCarve())->convert($doc));
     }
 
     /**

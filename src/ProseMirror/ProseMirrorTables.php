@@ -126,7 +126,8 @@ final class ProseMirrorTables
             // The last one covers the rest, so no count of the tree sets the number of cells.
             if ($missing > NodeRead::WRITTEN_COLSPAN) {
                 $rest = $missing - NodeRead::WRITTEN_COLSPAN + 1;
-                $content[array_key_last($content)] = array_replace($pad, ['attrs' => $pad['attrs'] + ['colspan' => $rest]]);
+                $attrs = ['carve' => ['$pad' => true, '$padColumns' => $rest], 'colspan' => $rest];
+                $content[array_key_last($content)] = array_replace($pad, ['attrs' => $attrs]);
             }
             $rows[$i]['content'] = $content;
         }

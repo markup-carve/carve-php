@@ -26,6 +26,13 @@ use stdClass;
 final class Kit
 {
     /**
+     * The widest cell in a width, so that no sum of counts overflows.
+     *
+     * @var int
+     */
+    private const WIDEST = 2 ** 40;
+
+    /**
      * @var array<string, array<string>>
      */
     private const OWNERS = [
@@ -317,7 +324,7 @@ final class Kit
             $column = 0;
             foreach ($cells as [$colspan, $rowspan]) {
                 $column = $taken->free($column, $row);
-                $columns = min($colspan, TableGrid::UNBOUNDED);
+                $columns = min($colspan, self::WIDEST);
                 if ($rowspan > 1) {
                     $taken->take($column, $columns, $row + min($rowspan, TableGrid::UNBOUNDED) - 1);
                 }
@@ -335,6 +342,25 @@ final class Kit
     public static function spanCount(mixed $value): int
     {
         return is_int($value) && $value > 1 ? $value : 1;
+    }
+
+    /**
+     * The cell without the `colspan` that only filled up its row; one that an edit changed is a span.
+     *
+     * @param array<string, mixed> $cell
+     *
+     * @return array<string, mixed>
+     */
+    public static function unpadded(array $cell): array
+    {
+        $attrs = self::map($cell['attrs'] ?? null);
+        $padding = self::carveOf($cell)['$padColumns'] ?? null;
+        if ($padding !== null && $padding === ($attrs['colspan'] ?? null)) {
+            unset($attrs['colspan']);
+            $cell['attrs'] = $attrs;
+        }
+
+        return $cell;
     }
 
     /**

@@ -243,7 +243,10 @@ The way back also reads what a Tiptap setup without the kit's own content makes:
   cell of more than one column joins nothing.
 - A `colspan` above 1,000 is written as 1,000 columns: `convertWithDiagnostics()` reports `field-unspellable` at the
   `colspan` in the tree, and `convert()` throws `CarveWriteError` (C2-W-145). A cell loaded with more `<` cells keeps them
-  until a cell or row is added to its table or a span is changed.
+  until a cell or row is added to its table or a span is changed. With such a count, the tree of the table has counts
+  and no `<` or `^` cells; the writer adds them.
+- A short row of a loaded table gets at most 1,000 padding cells, and the last one covers the rest. A text typed into it
+  is one cell.
 - In a table without a head, the leading rows whose cells are all `tableHeader` are the head, as they are when the
   written source is parsed.
 - A block-level `image` (Tiptap's Image default) is an image paragraph, the tree of `![alt](src)`.
