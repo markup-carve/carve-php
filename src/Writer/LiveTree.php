@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -136,7 +137,7 @@ final class LiveTree
             if ($source->isLost) {
                 $this->doubtful[] = $source;
             } else {
-                $this->copied->addCopied($this->addSource($source->source), $source->source);
+                $this->copied->addCopied($this->addSource($source->source, true), $source->source);
             }
         }
     }
@@ -160,10 +161,11 @@ final class LiveTree
      * Adds what a copied source holds. It is read with the definitions it names, which are no part of it.
      *
      * @param string $source
+     * @param bool $isSetAside Whether `$this->copied` takes the extensions in it.
      *
      * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
      */
-    private function addSource(string $source): array
+    private function addSource(string $source, bool $isSetAside): array
     {
         preg_match_all('/\[([^\[\]^][^\[\]]*)\]/', $source, $names);
         $definitions = '';
@@ -175,7 +177,8 @@ final class LiveTree
             }
         }
         $read = (new ReadbackParse())->tree($source . $definitions, true);
-        $constructs = $this->add($read)->constructs;
+        $copied = [];
+        $constructs = $this->add($read, $copied, isSetAside: $isSetAside)->constructs;
         if (str_ends_with($source, ']')) {
             $this->copiedTails[substr($source, (int)strrpos($source, '['))] = true;
         }
@@ -203,7 +206,7 @@ final class LiveTree
             $read = $this->constructs->in((new ReadbackParse())->tree($copied->source, true));
             $held = $this->copied->spellings($read->constructs, $copied->source);
             if ($held === [] || array_intersect_key($held, $others) !== []) {
-                $this->addSource($copied->source);
+                $this->addSource($copied->source, false);
             }
         }
         $this->doubtful = [];
@@ -213,13 +216,14 @@ final class LiveTree
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<\MarkupCarve\Carve\Writer\CopiedSource> $copied Takes the sources that the writer copies for nodes of `$tree`.
      * @param \MarkupCarve\Carve\Writer\LiveLosses|null $losses
+     * @param bool $isSetAside
      */
-    private function add(Document $tree, array &$copied = [], ?LiveLosses $losses = null): LiveWalk
+    private function add(Document $tree, array &$copied, ?LiveLosses $losses = null, bool $isSetAside = false): LiveWalk
     {
         $walk = $this->constructs->in($tree, $this->quote(...), $copied, $losses);
         foreach ($walk->constructs as $construct) {
-            // A copied source is read alone, which tells nothing about what stands behind it.
-            if ($losses !== null) {
+            // An extension that is set aside was read alone. What stands behind it there tells no other link apart.
+            if (!$isSetAside || !$this->isInExtension($construct->place)) {
                 $this->contexts[$construct->contextKey()] = true;
             }
             $this->counts[$construct->key] = $this->count($construct->key) + 1;
@@ -234,6 +238,17 @@ final class LiveTree
         }
 
         return $walk;
+    }
+
+    private function isInExtension(LivePlace $place): bool
+    {
+        for ($at = $place; $at !== null; $at = $at->above) {
+            if ($at->node instanceof InlineExtension) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

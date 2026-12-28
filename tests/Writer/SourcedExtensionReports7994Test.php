@@ -254,6 +254,23 @@ final class SourcedExtensionReports7994Test extends TestCase
             ['', '/children/0/children/2', '/children/0/children/4'],
         ];
 
+        yield 'citation behind an equal link' => [
+            [
+                self::paragraph(
+                    $split,
+                    self::text(' [OK](ka) '),
+                    self::link('ka'),
+                    [
+                        'type' => 'citation_group',
+                        'raw' => '[@k, [OK](ka)]',
+                        'children' => [['type' => 'citation', 'key' => 'j', 'namespace' => 'citation']],
+                    ],
+                ),
+            ],
+            "a\n\nb \\[OK](ka) [OK](ka)[@k, [OK](ka)]\n",
+            ['/children/0/children/0/value', '/children/0/children/3'],
+        ];
+
         yield 'text that spells the source' => [
             [self::paragraph($split, self::text(' :wiki[[OK](ka)] '), self::sourced('[OK](ka)'), self::text('m'))],
             "a\n\nb \\:wiki[[OK\\](ka)] :wiki[[OK](ka)]m\n",
