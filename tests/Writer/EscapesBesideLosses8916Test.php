@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -287,6 +288,38 @@ final class EscapesBesideLosses8916Test extends TestCase
 
             $this->assertStringContainsString('≥”abc', Carve::render($written->source));
         }
+    }
+
+    /**
+     * The text also holds the source of the written sign: in part of its own arrow, or as a copy that reads back as text.
+     */
+    #[TestWith(['<===>', 'less_than_or_equal', '≤', '<='])]
+    #[TestWith(['>= <===>', 'greater_than_or_equal', '≥', '>='])]
+    #[TestWith(['==> <===>', 'rightwards_double_arrow', '⇒', '==>'])]
+    public function testAWrittenSignIsKeptBesideATextWithItsSource(string $text, string $kind, string $glyph, string $source): void
+    {
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                [
+
+                    'type' => 'paragraph',
+                    'children' => [
+                        [
+                            'type' => 'superscript',
+                            'children' => [
+                                self::text($text),
+                                ['type' => 'smart_punctuation', 'kind' => $kind, 'glyph' => $glyph, 'source' => $source],
+                                ['type' => 'comment', 'form' => 'line', 'value' => 'x'],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ])));
+
+        $this->assertStringEndsWith($glyph . '</p>', Carve::render($written->source));
     }
 
     /**

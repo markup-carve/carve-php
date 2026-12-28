@@ -84,40 +84,38 @@ final class NodeCounts
     }
 
     /**
-     * Whether `$read` holds fewer signs than `$other`, and a written text that `$other` misses has room for each of those.
-     * Any other sign was a written one.
+     * Whether `$read` lacks signs of `$other` that came from texts. All are of one kind, as a written sign lost beside a false
+     * one is mostly of another, and the texts that `$other` breaks lack the source of each.
      */
     private function dropsFalseSigns(self $read, self $other): bool
     {
-        $broken = [];
-        foreach ($this->texts as $text => $count) {
-            $broken[$text] = max(0, $count - ($other->texts[$text] ?? 0));
-        }
-        $dropped = 0;
+        $dropped = null;
         foreach ($read->signs + $other->signs as $sign => $_) {
             $fewer = ($other->signs[$sign] ?? 0) - ($read->signs[$sign] ?? 0);
-            if ($fewer < 0 || ($fewer > 0 && $fewer > $this->signsIn($broken, $sign))) {
+            if ($fewer < 0 || ($fewer > 0 && $dropped !== null)) {
                 return false;
             }
-            $dropped += $fewer;
+            if ($fewer > 0) {
+                $dropped = $sign;
+            }
         }
+        $source = Tables::SMART_SOURCES[$dropped ?? ''] ?? null;
+        if ($source === null) {
+            return false;
+        }
+        $fewer = ($other->signs[$dropped] ?? 0) - ($read->signs[$dropped] ?? 0);
 
-        return $dropped > 0;
+        return $fewer <= $this->inTextsBeyond($other, $source) - $other->inTextsBeyond($this, $source);
     }
 
     /**
-     * @param array<array-key, int> $texts The number of each text, by value.
-     * @param string $sign
+     * How often `$source` stands in the texts that `$other` holds fewer of.
      */
-    private function signsIn(array $texts, string $sign): int
+    private function inTextsBeyond(self $other, string $source): int
     {
-        $source = Tables::SMART_SOURCES[$sign] ?? null;
-        if ($source === null) {
-            return 0;
-        }
         $count = 0;
-        foreach ($texts as $text => $times) {
-            $count += $times * substr_count((string)$text, $source);
+        foreach ($this->texts as $text => $times) {
+            $count += max(0, $times - ($other->texts[$text] ?? 0)) * substr_count((string)$text, $source);
         }
 
         return $count;
