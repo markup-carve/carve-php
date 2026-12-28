@@ -19,13 +19,13 @@ final class ScanMark
      * The open brackets as a scan starts with them, each with the number of its token, and these tokens. Many scans go on
      * from one mark.
      *
-     * @var array{array<Frame>, array<array{int, string, int, int, bool}>}|null
+     * @var array{array<int, Frame>, array<int, array{int, string, int, int, bool}>}|null
      */
     private ?array $opened = null;
 
     /**
      * @param int $at
-     * @param array<int, array{0: int, 1: int, 2: int, 3: int, 4: string, 5: array<array{string, int, int, int}>, 6: array<string, int>}> $frames
+     * @param array<array{0: int, 1: int, 2: int, 3: int, 4: string, 5: array<array{string, int, int, int}>, 6: array<string, int>}> $frames
      * @param array<array{0: string, 1: int, 2: int, 3: int}> $capDelims
      * @param array<string, int> $capPoison
      * @param array<string, true> $bareSeen
@@ -57,12 +57,12 @@ final class ScanMark
      * The open brackets for a scan that starts at the mark, and a token of text for each. It stands for the opener and all
      * behind it up to the mark.
      *
-     * @return array{array<Frame>, array<array{int, string, int, int, bool}>}
+     * @return array{array<int, Frame>, array<int, array{int, string, int, int, bool}>}
      */
     public function opened(): array
     {
         if ($this->opened === null) {
-            $frames = $this->frames;
+            $frames = array_values($this->frames);
             $tokens = [];
             foreach ($frames as $number => $frame) {
                 if ($frame[1] !== $number) {
