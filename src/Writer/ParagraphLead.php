@@ -12,6 +12,9 @@ namespace MarkupCarve\Carve\Writer;
  */
 final class ParagraphLead
 {
+    /**
+     * @var string
+     */
     private const BLANKS = " \t\r\n";
 
     /**

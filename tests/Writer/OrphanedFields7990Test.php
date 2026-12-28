@@ -150,11 +150,12 @@ final class OrphanedFields7990Test extends TestCase
             ['type' => 'paragraph', 'children' => [$comment, $break, $comment, $break, self::text('b')]],
         ];
 
-        $this->assertSame([" x\n\n%% k\n%% k\nb\n", [
+        $losses = [
             'field-unspellable /children/0/children/0/value',
             'structure-unspellable /children/1/children/0',
             'structure-unspellable /children/1/children/2',
-        ]], self::write((string)json_encode($blocks)));
+        ];
+        $this->assertSame([" x\n\n%% k\n%% k\nb\n", $losses], self::write((string)json_encode($blocks)));
     }
 
     /**
@@ -166,10 +167,12 @@ final class OrphanedFields7990Test extends TestCase
             Carve::decodeTree('{"type":"document","astVersion":"3.0","children":' . $blocks . '}'),
         );
 
-        return [$written->source, array_map(
+        $losses = array_map(
             static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
             $written->diagnostics,
-        )];
+        );
+
+        return [$written->source, $losses];
     }
 
     /**

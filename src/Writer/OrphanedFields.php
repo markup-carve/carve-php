@@ -76,13 +76,22 @@ final class OrphanedFields
     {
         foreach ($blocks as $at => $block) {
             $here = $path . '/children/' . $at;
-            if (!($this->lost[$here] ?? false)) {
+            if (!($this->lost[$here] ?? false) || $this->holdsWrittenBlocks($block)) {
                 $this->block($block, $here, $onMarkerLine);
                 $onMarkerLine = false;
             } elseif ($onMarkerLine) {
                 $onMarkerLine = $this->isLeftOut($block);
             }
         }
+    }
+
+    /**
+     * Whether the blocks in `$block` are written where it is lost. Those of an item can be lost with its marker.
+     */
+    private function holdsWrittenBlocks(Node $block): bool
+    {
+        return !$block instanceof ListItem && !$block instanceof DefinitionDescription
+            && !$this->read->holdsInlines($this->read->kind($block));
     }
 
     /**
@@ -208,7 +217,8 @@ final class OrphanedFields
     }
 
     /**
-     * The inline nodes that write something and the empty texts, by path. Small caps and an extension without a source write what they hold.
+     * The inline nodes that write something and the empty texts, by path. Small caps and an extension without a source
+     * write what they hold.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $inlines
      * @param string $path The path of their parent.
