@@ -389,9 +389,14 @@ final class LiveTree
             }
         }
         $starts = $taken === [] ? [] : $this->citations->starts($source);
-        $isNew = fn (array $at): bool => $counts[$at[0]] > ($this->references[$at[0]] ?? 0) && !isset($starts[$at[1]]);
+        $new = [];
+        foreach ($taken as [$key, $start, $construct]) {
+            if ($counts[$key] > ($this->references[$key] ?? 0) && !isset($starts[$start])) {
+                $new[] = $construct;
+            }
+        }
 
-        return array_column(array_filter($taken, $isNew), 2);
+        return $new;
     }
 
     /**
