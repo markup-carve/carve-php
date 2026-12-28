@@ -47,7 +47,7 @@ final readonly class KeptNodes
         // The report of a hard break can be wrong, so one is left out only beside a node that the write with it loses.
         // Where all beside the citations stands, only reports are missing.
         foreach ($isWhole ? [] : [1, 2] as $attempt) {
-            $settled = new SettledTree($tree, $write, $attempt === 1 ? [] : $lost);
+            $settled = new SettledTree($tree, $write, $attempt === 1 ? [] : $lost, $hasCited);
             foreach ([1, 2] as $choice) {
                 [$second, $hasNoLoss] = $this->settledWrite($settled, $first, $silent, $write);
                 $left = $second === null ? [] : $this->lost($tree, $second);
@@ -128,7 +128,7 @@ final readonly class KeptNodes
         }
 
         // As many silent losses are no gain where another node is one of them.
-        if (count($second[1]) === count($first[1]) && array_diff($second[1], $first[1]) !== []) {
+        if (!$hasCited && count($second[1]) === count($first[1]) && array_diff($second[1], $first[1]) !== []) {
             return false;
         }
 

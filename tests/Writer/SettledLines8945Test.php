@@ -224,6 +224,55 @@ final class SettledLines8945Test extends TestCase
         ];
     }
 
+    /**
+     * The brackets of a copied citation can take a text or a link in, so no line beside one is split.
+     *
+     * @param string $raw
+     * @param array<array<string, mixed>> $before
+     * @param array<array<string, mixed>> $behind
+     * @param string $source
+     */
+    #[DataProvider('citations')]
+    public function testATreeWithACopiedCitationKeepsItsLinks(string $raw, array $before, array $behind, string $source): void
+    {
+        $cited = [
+
+            'type' => 'citation_group',
+            'raw' => $raw,
+            'children' => [
+                ['type' => 'citation', 'key' => 'j', 'namespace' => 'citation'],
+            ],
+        ];
+        $tree = self::json([
+            self::paragraph(['type' => 'strong', 'children' => [...$before, $cited, ...$behind]]),
+            ['type' => 'link_reference_definition', 'key' => 'q', 'href' => 'u', 'namespace' => 'link'],
+        ]);
+
+        $this->assertSame($source . "\n\n[q]: u\n", Carve::writeWithDiagnostics(Carve::decodeTree($tree))->source);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<array<string, mixed>>, array<array<string, mixed>>, string}>
+     */
+    public static function citations(): iterable
+    {
+        $link = [self::link('kb', self::text('OK'))];
+
+        yield 'link behind the citation' => [
+            '[@k, \] [OK](kc)]',
+            [self::text("e\n\nf")],
+            $link,
+            "\\*e\n\nf[@k, ] [OK](kc)][OK](kb)*",
+        ];
+
+        yield 'reference in the split text' => [
+            '[@k, [OK](kc)]',
+            [self::text("e\n\nf[z][q]")],
+            $link,
+            "\\*e\n\nf\\[z]\\[q][@k, [OK](kc)][OK](kb)*",
+        ];
+    }
+
     public function testALongRunOfBlanksIsReadOnce(): void
     {
         $text = new Text('a' . str_repeat(' ', 200000) . "b\nc");

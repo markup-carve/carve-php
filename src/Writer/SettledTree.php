@@ -14,7 +14,6 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
-use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
@@ -108,11 +107,14 @@ final class SettledTree
      * @param SpelledWrite $write
      * @param array<string> $unsaved The paths of nodes that a write with all hard breaks loses. A reported break beside
      *     one, or beside what holds one, is left out.
+     * @param bool $hasCited Whether the tree holds a copied citation. Its brackets can take a text beside them in, so no
+     *     line is split there.
      */
     public function __construct(
         private readonly Document $tree,
         private readonly Closure $write,
         array $unsaved,
+        private readonly bool $hasCited,
     ) {
         foreach ($unsaved as $path) {
             $at = substr($path, 0, (int)strrpos($path, '/'));
@@ -133,9 +135,6 @@ final class SettledTree
      */
     public function without(array $diagnostics, array $silent): ?Document
     {
-        // One tree can be settled for another list of silent losses again.
-        $this->supplied = $this->moved = $this->standIns = $this->carried = $this->losses = $this->above = $this->costly = [];
-        $this->unnamed = 0;
         $silent = array_fill_keys($silent, true);
         $this->lost = $silent;
         foreach (array_keys($silent) as $path) {
@@ -146,7 +145,7 @@ final class SettledTree
             $this->losses[$path][] = $entry;
             $this->lost[$path] = true;
         }
-        foreach ((new LineLosses())->in($this->tree) as $path => $entry) {
+        foreach ($this->hasCited ? [] : (new LineLosses())->in($this->tree) as $path => $entry) {
             $this->lost[$path] = true;
             if (!isset($this->losses[$path])) {
                 $this->losses[$path] = [$entry];
@@ -323,12 +322,12 @@ final class SettledTree
      */
     private function blocks(Node $node, string $path, SettledList $list, string $at): array
     {
+        if ($this->hasCited) {
+            return [$this->node($node, $path, $list->next())];
+        }
         $around = $this->leaf;
         if ($node instanceof Paragraph || $node instanceof Heading || $node instanceof CellParagraph) {
-            // The brackets of a copied citation take a text beside them in, so that one stays as it is.
-            $isCited = static fn (Node $child): bool => $child instanceof CitationGroup;
-            $hasCited = array_filter($this->read->childList($node), $isCited) !== [];
-            $this->leaf = $hasCited ? null : $node;
+            $this->leaf = $node;
         } elseif ($node instanceof BlockContent) {
             $this->leaf = null;
         }
@@ -647,7 +646,8 @@ final class SettledTree
         $document = new Document($children, extensions: $this->tree->extensions);
         $written = ($this->write)($document, new MovedLayout());
         // A blank line in an image is reported at the document, since the source has a block more.
-        $isLost = static fn (Diagnostic $entry): bool => (string)$entry->path === '' || str_starts_with((string)$entry->path, $place);
+        $isLost = fn (Diagnostic $entry): bool => str_starts_with((string)$entry->path, $place)
+            || ((string)$entry->path === '' && !$this->hasCited);
         if (array_filter($written->result->diagnostics, $isLost) === []) {
             return null;
         }
