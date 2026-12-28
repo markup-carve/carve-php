@@ -140,6 +140,13 @@ final class VanishedBlockReportsTest extends TestCase
             ],
         ];
 
+        // The paragraph reads back with its first CR.
+        yield 'paragraph of two CRs behind a paragraph of one break' => [
+            [self::leaf(self::BREAK), self::leaf("\r", "\r")],
+            "\n\n\n\r\r\n",
+            ['structure-unspellable /children/0/children/0', 'field-unspellable /children/1/children/1/value'],
+        ];
+
         // Only the last CR of the heading ends a line.
         yield 'two texts with a CR behind a paragraph of a CR and a break' => [
             [self::quote(self::leaf("\r", self::BREAK), self::heading("\r", "a\r"))],

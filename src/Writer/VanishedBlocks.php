@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Text;
 
 /**
  * C2-W-016, C2-W-124: the blocks whose source holds only blanks and line endings, so they read back as no block.
@@ -17,11 +19,13 @@ final readonly class VanishedBlocks
 {
     use LeavesOutEmptyMarkers;
 
-    private BlankNodes $blanks;
+    /**
+     * What keeps a line: a character, or a CR in front of the one that the line ending takes.
+     */
+    private const KEPT = '/[^ \t\r\n]|\r[ \t]*\r/';
 
     public function __construct(private NodeRead $read)
     {
-        $this->blanks = new BlankNodes($read);
     }
 
     public function has(Node $block): bool
@@ -29,8 +33,15 @@ final readonly class VanishedBlocks
         if (!$block instanceof Paragraph) {
             return $this->isUnwritten($block, $this->read->childList($block));
         }
+        $lines = '';
+        foreach ($block->children as $child) {
+            if (BraceBlock::of($child) !== '' || (!$child instanceof Text && !$child instanceof SoftBreak)) {
+                return false;
+            }
+            $lines .= $child instanceof Text ? $child->value : "\n";
+        }
 
-        return BraceBlock::of($block) === '' && $this->blanks->areBlank($block->children);
+        return BraceBlock::of($block) === '' && preg_match(self::KEPT, $lines) === 0;
     }
 
     /**
