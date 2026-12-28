@@ -435,7 +435,7 @@ trait WriteAuthoredReferences
                 if ($pos[1] !== $to) {
                     return null;
                 }
-                $text .= $this->withoutPrefixes($decode($at, $pos[0]), $prefix, $quotes) . $spelled;
+                $text .= $this->withoutPrefixes($decode($at, $pos[0]), $prefix, $quotes) . rtrim($spelled, " \t");
                 $at = $to;
 
                 continue;

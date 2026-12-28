@@ -320,7 +320,7 @@ trait RepairPlannerRules5
 
     /**
      * The character beside each text of a leaf block, before and after it, as carve-js `edge()` reads the flattened
-     * leaves: null at a line edge, `!` beside other markup, `\` before a written hard break (C2-I-047).
+     * leaves: null at a line edge, `!` beside other markup but a name before the text, `\` before a written hard break (C2-I-047).
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param \MarkupCarve\Carve\Ast\Node $tree
@@ -355,11 +355,11 @@ trait RepairPlannerRules5
     private static function edgeOf(?array $item, bool $after): ?string
     {
         [$kind, , $value, $backslash] = $item ?? ['', '', '', false];
-        if ($kind === 'markup' || ($kind === 'text' && $value === '')) {
-            return '!';
+        if ($kind === '' || $kind === 'break') {
+            return $after && $backslash ? Atom::ESCAPE : null;
         }
-        if ($kind !== 'text') {
-            return $kind === 'break' && $after && $backslash ? Atom::ESCAPE : null;
+        if ($value === '' || ($after && $kind === 'markup')) {
+            return '!';
         }
 
         // One code point, as carve-js `codePointAt` reads it, not the grapheme around it.
@@ -392,7 +392,7 @@ trait RepairPlannerRules5
             } else {
                 $items[] = ['markup', $at, '', false];
                 self::flattenLeaf($nodeRead, self::childrenOf($nodeRead, $node), $at, $bare, $items);
-                $items[] = ['markup', $at, '', false];
+                $items[] = ['markup', $at, $nodeRead->writtenName($node), false];
             }
         }
     }

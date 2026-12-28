@@ -76,7 +76,10 @@ trait PassesStageBFallback
 
             return;
         }
-        if ($this->restoreAttributeQuotes($group, $lead, $fallback) || $this->keepBareCarets($group, $lead)) {
+        if (
+            $this->keepMovedOpeners($group, $lead, $verified, $choices)
+            || $this->restoreAttributeQuotes($group, $lead, $fallback) || $this->keepBareCarets($group, $lead)
+        ) {
             return;
         }
         $plain = new PlainFallback($group[0], $this->save(), $fallback->forms, $verified->forms);
@@ -116,6 +119,33 @@ trait PassesStageBFallback
         if ($this->w->noteRounds) {
             $this->closeFreedNotes($group, $reported);
         }
+    }
+
+    /**
+     * C2-W-125 case eight: the verify parse can report a moved opener again. Its escape takes the note from the caret
+     * pair, so the candidate that fails with it is written once more with those openers bare.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $lead
+     * @param \MarkupCarve\Carve\Writer\Check\Check $verified
+     * @param \MarkupCarve\Carve\Writer\Check\StageBChoices $choices
+     */
+    private function keepMovedOpeners(array $group, bool $lead, Check $verified, StageBChoices $choices): bool
+    {
+        $moved = [];
+        foreach ($choices->moved as $escape) {
+            $moved[spl_object_id($escape->node)][$escape->at] = true;
+        }
+        $again = array_filter(
+            $verified->constructs,
+            static fn (Escape $escape): bool => isset($moved[spl_object_id($escape->node)][$escape->at]),
+        );
+
+        return $again !== [] && $this->keepsForm($group, $lead, function () use ($again): void {
+            foreach ($again as $escape) {
+                $this->w->roundState()->removeEscape($escape);
+            }
+        });
     }
 
     /**
