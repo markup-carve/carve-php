@@ -27,6 +27,7 @@ use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
@@ -73,6 +74,13 @@ final class OrphanedFields
 
     private readonly State $losses;
 
+    private string $source = '';
+
+    /**
+     * @var array<string, true>|null
+     */
+    private ?array $escapedLeads = null;
+
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param bool $isSettled Whether `KeptNodes` wrote the source, with what small caps read back as in their place.
@@ -90,6 +98,7 @@ final class OrphanedFields
         if ($written->diagnostics === []) {
             return $written;
         }
+        $this->source = $written->source;
         foreach ($written->diagnostics as $entry) {
             $path = (string)$entry->path;
             $this->lost[$path] = ($this->lost[$path] ?? false) || $entry->code->value === 'structure-unspellable';
@@ -197,9 +206,10 @@ final class OrphanedFields
                 continue;
             }
             $isComment = $this->isLineComment($inline);
-            if ($isComment && $isFirst && $behindText && $this->isOneLine($paragraph, $path)) {
-                // The writer escapes such a comment, so the line is text.
-                return;
+            if ($isComment && $behindText && !$lead->inComment() && $this->isEscaped($paragraph, $path, $isFirst)) {
+                $lead->add('x');
+
+                break;
             }
             $isFirst = false;
             if ($isComment && $lead->startsComment()) {
@@ -254,6 +264,47 @@ final class OrphanedFields
     private function isEmptyText(Node $inline): bool
     {
         return $inline instanceof Text && $inline->value === '';
+    }
+
+    /**
+     * Whether the writer escapes a comment behind an empty text of `$paragraph`, so that its line is text.
+     */
+    private function isEscaped(Paragraph $paragraph, string $path, bool $isFirst): bool
+    {
+        $attributes = BraceBlock::of($paragraph, [], $this->read);
+
+        return $attributes === '' ? $isFirst && $this->isOneLine($paragraph, $path)
+            : isset($this->escapedLeads()[str_replace("\n", ' ', $attributes)]);
+    }
+
+    /**
+     * The attribute lines of the source above an escaped comment, or above comments in front of one.
+     *
+     * @return array<string, true>
+     */
+    private function escapedLeads(): array
+    {
+        if ($this->escapedLeads !== null) {
+            return $this->escapedLeads;
+        }
+        $this->escapedLeads = [];
+        $above = '';
+        foreach (explode("\n", $this->source) as $line) {
+            $content = ltrim($line, " \t>");
+            if ($above !== '' && str_starts_with($content, '\\' . Shape::LINE_COMMENT)) {
+                // The attributes of an item and a note label can stand in front of those of the paragraph.
+                $attributes = strstr($above, '{');
+                for ($count = 0; $attributes !== false && $count < 16; $count++) {
+                    $this->escapedLeads[$attributes] = true;
+                    $attributes = strstr(substr($attributes, 1), '{');
+                }
+            }
+            if (!str_starts_with($content, Shape::LINE_COMMENT)) {
+                $above = str_ends_with($line, '}') ? $line : '';
+            }
+        }
+
+        return $this->escapedLeads;
     }
 
     private function isOneLine(Paragraph $paragraph, string $path): bool

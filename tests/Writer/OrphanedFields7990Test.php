@@ -131,6 +131,12 @@ final class OrphanedFields7990Test extends TestCase
         yield 'line feed behind a marker' => [[$feed], 'item', true];
         yield 'line feed behind the marker of a footnote' => [[$feed], 'footnote', true];
         yield 'line feed behind a marker and a ruby without pairs' => [[['type' => 'ruby', 'pairs' => []], $feed], 'item', false];
+        yield 'comment behind a ruby without pairs and an empty text in small caps' => [
+            [['type' => 'ruby', 'pairs' => []], $caps(self::text('')), $comment],
+            'root',
+            false,
+        ];
+
         yield 'break in small caps behind a comment' => [[$comment, $break, $caps($break), $b], 'root', false];
         yield 'comment that takes small caps with a line feed' => [[$comment, $caps($feed)], 'root', false];
         yield 'line feed behind an empty paragraph at a marker' => [[$feed], 'item behind an empty paragraph', true];
@@ -262,6 +268,41 @@ final class OrphanedFields7990Test extends TestCase
             'field-unspellable /children/1/children/1/value',
         ];
         $this->assertSame([" x\n\n{#a}\n%% kb\n", $losses], self::write((string)json_encode($blocks)));
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     * @param array<string, mixed>|null $item The attributes of the item around the paragraph, null for none.
+     */
+    #[DataProvider('escapedLeads')]
+    public function testTheFieldsAboveAnEscapedCommentAreNotReported(array $attributes, ?array $item): void
+    {
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'k'];
+        $block = ['type' => 'paragraph', 'attrs' => $attributes, 'children' => [self::text(''), $comment]];
+        if ($item !== null) {
+            $block = [
+                'type' => 'list',
+                'marker' => ['kind' => 'bullet', 'char' => '-'],
+                'spacing' => 'tight',
+                'children' => [['type' => 'list_item', 'attrs' => $item, 'children' => [$block]]],
+            ];
+        }
+        $beside = ['type' => 'paragraph', 'children' => [self::text(' x')]];
+        [$source, $losses] = self::write((string)json_encode([$beside, $block]));
+
+        $this->assertStringContainsString('\%% k', $source);
+        $this->assertStringContainsString(' id="a"', Carve::render($source));
+        $this->assertSame([], preg_grep('~/attrs$~', $losses));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, array<string, mixed>|null}>
+     */
+    public static function escapedLeads(): iterable
+    {
+        yield 'a line feed in a value' => [['id' => 'a', 'keyValues' => [['title', "l\nm"]]], null];
+        yield 'a brace in a value' => [['id' => 'a', 'keyValues' => [['title', 'l {m']]], null];
+        yield 'an item with attributes' => [['id' => 'a'], ['id' => 'i']];
     }
 
     public function testACommentInFrontOfANodeThatWritesNothingIsReported(): void
