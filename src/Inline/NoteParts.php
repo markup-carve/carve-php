@@ -84,6 +84,11 @@ final class NoteParts
     private int $walked = 0;
 
     /**
+     * The last `%%` that was settled when the reads of the part began.
+     */
+    private int $settledBefore = -1;
+
+    /**
      * How the scan with every caret pair open stands behind the part, or null where the later ones read what it did.
      */
     private ?FirstMark $first = null;
@@ -242,7 +247,10 @@ final class NoteParts
      */
     private function readNotes(PartMark $mark, int $goal, bool $isAgain = false): ?NoteScan
     {
-        $this->record->holdBehind(max($this->images->settledNow, $this->images->unsureTo));
+        // What was recorded since the `%%` was settled holds, but not for a reread of the same part.
+        $this->settledBefore = $isAgain ? max($this->settledBefore, $this->images->settledNow) : $this->images->settledNow;
+        $this->images->settledNow = -1;
+        $this->record->holdBehind(max($this->settledBefore, $this->images->unsureTo));
         $this->images->startRead($isAgain);
         $start = $mark->scan->at;
         $goal = max($goal, $start + 1);

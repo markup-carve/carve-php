@@ -131,6 +131,17 @@ final class ImagesBehindOpenNotes8723Test extends TestCase
     }
 
     /**
+     * A `%%` that is settled far ahead does not void what later reads record in front of it.
+     */
+    public function testAPercentSettledFarAheadKeepsLaterRecords(): void
+    {
+        $group = "![^[ *}/[[]\n![[^x][[ %% ]](u)]*x\n![^[ %% ]\n![[^x][[ %% ]](u)]\n/ ](u)\n";
+        $html = Carve::render(str_repeat(self::TEXT_NOTE, 36) . str_repeat($group, 14));
+
+        self::assertSame(50, substr_count($html, '<img '));
+    }
+
+    /**
      * Brackets in a code span take no memory of their own.
      */
     public function testManyBracketsInACodeSpanTakeLittleMemory(): void
