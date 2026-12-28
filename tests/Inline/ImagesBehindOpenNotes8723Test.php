@@ -111,4 +111,25 @@ final class ImagesBehindOpenNotes8723Test extends TestCase
 
         self::assertStringContainsString("<img src=\"v\" alt=\" %% ]\n![b %% ]\nx z`\nx\n\"></p>", $html);
     }
+
+    public function testClosersThatEndEveryNoteLeaveNoImage(): void
+    {
+        $html = Carve::render(str_repeat(self::OPEN_NOTE, 40) . 'x ' . str_repeat('a] ', 120) . "\n");
+
+        self::assertStringNotContainsString('<img', $html);
+    }
+
+    /**
+     * Brackets in a code span take no memory of their own.
+     */
+    public function testManyBracketsInACodeSpanTakeLittleMemory(): void
+    {
+        $source = str_repeat(self::OPEN_NOTE, 40) . 'x `' . str_repeat(']', 200_000) . "`\n";
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
+        $html = Carve::render($source);
+
+        self::assertSame(40, substr_count($html, '<img '));
+        self::assertLessThan(32 << 20, memory_get_peak_usage() - $before);
+    }
 }

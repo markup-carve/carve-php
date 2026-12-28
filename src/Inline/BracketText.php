@@ -21,7 +21,12 @@ final class BracketText
     private const ANY = 1 << 29;
 
     /**
-     * @var array<int>
+     * @var string
+     */
+    private const PLACES = "[]`%\n";
+
+    /**
+     * @var array<int> The offset of each place, in source order: a line start, a backtick or the first of some brackets.
      */
     public array $offsets = [];
 
@@ -38,19 +43,42 @@ final class BracketText
     public function __construct(string $text)
     {
         $length = strlen($text);
-        for ($at = strcspn($text, "[]`\n"); $at < $length; $at += strcspn($text, "[]`\n", $at)) {
+        $joins = false;
+        for ($at = strcspn($text, self::PLACES); $at < $length; $at += strcspn($text, self::PLACES, $at)) {
             $char = $text[$at];
-            if ($char !== "\n") {
-                $this->add($at, $this->stepOf($text, $at), false);
+            if ($char === "\n") {
                 $at++;
-
-                continue;
+                $this->add($at, $at < $length ? $this->stepOf($text, $at) : 0, true);
+                // The character behind the line end is read with it.
+                $at += strspn($text, '[]`', $at, 1);
+                $joins = false;
+            } elseif ($char === '%') {
+                $joins = false;
+                $at++;
+            } else {
+                $joins = $this->addStep($at, $this->stepOf($text, $at), $joins);
+                $at++;
             }
-            $at++;
-            $this->add($at, $at < $length ? $this->stepOf($text, $at) : 0, true);
-            // The character behind the line end is read with it.
-            $at += strspn($text, '[]`', $at, 1);
         }
+    }
+
+    /**
+     * Brackets of one kind count as one where nothing between them may hide the rest of the line. Returns whether the next
+     * one may join them.
+     */
+    private function addStep(int $at, int $step, bool $joins): bool
+    {
+        $last = count($this->steps) - 1;
+        if ($step === 0) {
+            return $joins;
+        }
+        if ($joins && ($this->steps[$last] < 0) === ($step < 0)) {
+            $this->steps[$last] += $step;
+        } else {
+            $this->add($at, $step, false);
+        }
+
+        return $step !== -self::ANY;
     }
 
     private function add(int $at, int $step, bool $startsLine): void

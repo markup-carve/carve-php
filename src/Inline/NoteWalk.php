@@ -80,7 +80,8 @@ final class NoteWalk
     private ?int $behind = null;
 
     /**
-     * @var array<int, true> The notes that the pass with every caret pair open opened behind the start of the note.
+     * @var array<int, true> The notes that the pass with every caret pair open opened behind the start of the note, in
+     *   source order.
      */
     private array $opened = [];
 
@@ -289,7 +290,9 @@ final class NoteWalk
             fn (int $at): bool => $this->mayStop($at, $close),
         );
         $this->scanners->finishOpened($scanner, $at);
-        $this->opened = array_filter($this->opened, static fn (int $start): bool => $start < $from, ARRAY_FILTER_USE_KEY);
+        while ((array_key_last($this->opened) ?? -1) >= $from) {
+            array_pop($this->opened);
+        }
         foreach ($scanner->noteStates as $start => $_) {
             if ($start >= $from) {
                 $this->opened[$start] = true;

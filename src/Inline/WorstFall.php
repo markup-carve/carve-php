@@ -24,7 +24,7 @@ final class WorstFall
     private const WIDTH = 6;
 
     /**
-     * @var array<int> The places, from the last one to the first.
+     * @var array<int> The places of the reading, from the last one to the first.
      */
     private array $places = [PHP_INT_MAX];
 
@@ -52,7 +52,8 @@ final class WorstFall
      */
     public function __construct(private readonly BracketText $text, private readonly int $end, ?self $rest = null)
     {
-        $this->states = $rest === null ? array_fill(0, self::WIDTH, 0) : $rest->stateAt($end);
+        $this->states = $rest === null ? array_fill(0, self::WIDTH, 0)
+            : array_slice($rest->states, $rest->numberAt($end) * self::WIDTH, self::WIDTH);
         [$this->below, $this->fall, $this->textBelow, $this->textFall, $this->lineBelow, $this->lineFall] = $this->states;
     }
 
@@ -76,6 +77,7 @@ final class WorstFall
             }
             $isText = $next >= 0 && $this->text->offsets[$next] === $at;
             $this->back($at, $steps[$at] ?? 0, $isText ? $next-- : null, isset($percents[$at]), $lines);
+            $this->keepState($at);
         }
         for (; $next >= 0 && $this->text->offsets[$next] >= $from; $next--) {
             $this->back($this->text->offsets[$next], 0, $next, false, $lines);
@@ -87,9 +89,12 @@ final class WorstFall
      */
     public function isWithin(int $at, int $below, int $fall): bool
     {
-        $state = $this->stateAt($at);
+        $number = $this->numberAt($at);
+        $deepest = $this->states[$number * self::WIDTH];
+        // In front of a bracket, the depth there counts too.
+        $most = $this->places[$number] === $at ? $below : min($below, $fall);
 
-        return $state[0] <= $below && $state[1] <= $fall;
+        return $deepest <= $most && $this->states[$number * self::WIDTH + 1] <= $fall;
     }
 
     /**
@@ -116,6 +121,10 @@ final class WorstFall
             $this->lineBelow = $this->textBelow;
             $this->lineFall = $this->textFall;
         }
+    }
+
+    private function keepState(int $at): void
+    {
         $this->places[] = $at;
         array_push(
             $this->states,
@@ -140,11 +149,9 @@ final class WorstFall
     }
 
     /**
-     * What holds at an offset: the numbers of the first place from there on.
-     *
-     * @return array<int>
+     * The number of the first place from an offset on.
      */
-    private function stateAt(int $at): array
+    private function numberAt(int $at): int
     {
         $low = 0;
         $high = count($this->places);
@@ -157,7 +164,7 @@ final class WorstFall
             }
         }
 
-        return array_slice($this->states, ($low - 1) * self::WIDTH, self::WIDTH);
+        return $low - 1;
     }
 
     /**

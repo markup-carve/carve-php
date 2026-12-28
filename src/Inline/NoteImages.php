@@ -172,33 +172,25 @@ final class NoteImages extends AltImages
      */
     private function passBefore(int $to): void
     {
-        for ($count = count($this->before); $this->nextBefore < $count; $this->nextBefore++) {
-            $at = $this->before[$this->nextBefore];
-            if ($at >= $to) {
-                return;
+        $from = $this->nextBefore;
+        for ($count = count($this->before); $this->nextBefore < $count && $this->before[$this->nextBefore] < $to;) {
+            $this->nextBefore++;
+        }
+        // The images are in the order of their ends, so one way back over both tells which of them an image holds.
+        $loose = [];
+        $outermost = PHP_INT_MAX;
+        for ($number = $this->nextBefore - 1, $last = count($this->openers) - 1; $number >= $from; $number--) {
+            $at = $this->before[$number];
+            for (; $last >= 0 && $this->formed[$this->openers[$last]] > $at; $last--) {
+                $outermost = min($outermost, $this->openers[$last]);
             }
-            if (!isset($this->numbers[$at]) && !$this->isCovered($at)) {
-                $this->hiddenLoose[] = $at;
+            if ($at < $outermost && !isset($this->numbers[$at])) {
+                $loose[] = $at;
             }
         }
-    }
-
-    /**
-     * Whether an image that formed holds an offset. The images are in the order of their ends.
-     */
-    private function isCovered(int $at): bool
-    {
-        for ($last = count($this->openers) - 1; $last >= 0; $last--) {
-            $start = $this->openers[$last];
-            if ($this->formed[$start] < $at) {
-                return false;
-            }
-            if ($start < $at) {
-                return true;
-            }
+        if ($loose !== []) {
+            array_push($this->hiddenLoose, ...array_reverse($loose));
         }
-
-        return false;
     }
 
     /**
