@@ -64,6 +64,35 @@ final class OpenComment
     }
 
     /**
+     * Moves behind parts of the spelling of a node, in order. False where the comment does not hold them.
+     *
+     * @param list<string> $parts
+     */
+    public function takeNode(array $parts): bool
+    {
+        $at = $this->at;
+        foreach ($parts as $part) {
+            $part = str_replace('\\', '', $part);
+            $from = strpos($this->text, $part, $at);
+            if ($from === false) {
+                return false;
+            }
+            $at = $from + strlen($part);
+        }
+        $this->at = $at;
+
+        return true;
+    }
+
+    /**
+     * Moves behind a text of only blanks. The value of a comment has none at its start.
+     */
+    public function takeBlanks(string $blanks): bool
+    {
+        return $this->starts || $this->takeNode([$blanks]);
+    }
+
+    /**
      * Moves behind another line comment.
      */
     public function takeComment(string $value): bool
@@ -76,6 +105,7 @@ final class OpenComment
             if ($this->holds($value, $start)) {
                 $this->at = $start + strlen($value);
                 $this->exact = true;
+                $this->starts = $value === '';
 
                 return true;
             }
