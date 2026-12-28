@@ -110,16 +110,12 @@ final class BracketReading
     private ?WorstFall $worst = null;
 
     /**
-     * The number of the first bracket that counts for the depth: not that of the note itself.
+     * The depth in front of each bracket that `depthAt()` counted so far and behind the last of them, those of the rest
+     * included.
+     *
+     * @var array<int>
      */
-    private int $first = 0;
-
-    /**
-     * How many brackets `depthAt()` counted, and the depth behind them.
-     */
-    private int $counted = 0;
-
-    private int $depth;
+    private array $depths;
 
     /**
      * @param int $start Where the reading starts.
@@ -133,11 +129,10 @@ final class BracketReading
         private readonly int $firstDepth = 0,
         public readonly int $room = 0,
     ) {
-        $this->depth = $firstDepth;
+        $this->depths = [$firstDepth];
         if ($noteBracket !== null) {
             $this->write($noteBracket, self::OPENS, 0);
-            $this->first = 1;
-            $this->counted = 1;
+            $this->depths[] = $firstDepth;
         }
     }
 
@@ -204,28 +199,20 @@ final class BracketReading
      */
     public function depthAt(int $at): int
     {
-        $number = $this->numberAt($at);
-        if ($number < $this->counted) {
-            $this->counted = $this->first;
-            $this->depth = $this->firstDepth;
+        $own = $this->numberAt($at);
+        $restFrom = 0;
+        $number = $own;
+        if ($this->rest !== null && $at > $this->to) {
+            $restFrom = $this->rest->numberAt($this->to);
+            $number += $this->rest->numberAt($at) - $restFrom;
         }
-        for (; $this->counted < $number; $this->counted++) {
-            $this->depth = $this->depthBehind($this->depth, $this->steps[$this->counted]);
-        }
-        if ($this->rest === null || $at <= $this->to) {
-            return $this->depth;
-        }
-        $depth = $this->depth;
-        for ($next = $this->rest->numberAt($this->to), $last = $this->rest->numberAt($at); $next < $last; $next++) {
-            $depth = $this->depthBehind($depth, $this->rest->steps[$next]);
+        $most = $this->firstDepth + $this->room;
+        for ($last = count($this->depths) - 1; $last < $number; $last++) {
+            $step = $last < $own ? $this->steps[$last] : ($this->rest->steps[$restFrom + $last - $own] ?? 0);
+            $this->depths[] = max(0, min($most, $this->depths[$last] + $step));
         }
 
-        return $depth;
-    }
-
-    private function depthBehind(int $depth, int $step): int
-    {
-        return max(0, min($this->firstDepth + $this->room, $depth + $step));
+        return $this->depths[$number];
     }
 
     /**
