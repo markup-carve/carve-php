@@ -134,12 +134,18 @@ final class CopiedCitation7996Test extends TestCase
             [$loss, $second],
         ];
 
+        yield 'texts around the citation that would take in the link' => [
+            [self::paragraph(self::text('[ [y](kb) '), self::citation(), self::text(' ^[n]'), self::link(), $tail)],
+            "[ [y\\](kb) [@k, [OK](ka)] \\^[n\\][OK](ka) z\n",
+            [$second],
+        ];
+
         yield 'citation in front of a text that takes the escape for its bracket' => [
             [
                 self::paragraph(self::text(' [@k, [OK](ka)]'), self::link(), self::text('<b>')),
                 self::paragraph(self::citation('[@k, [OK](ka) abcdefgh]'), self::text('{.x}z')),
             ],
-            " \\[\\@k, \\[OK](ka)][OK](ka)\\<b>\n\n\\[@k, [OK](ka) abcdefgh]{.x}z\n",
+            " \\[\\@k, \\[OK](ka)][OK](ka)\\<b>\n\n\\[@k, [OK](ka) abcdefgh]\\{.x}z\n",
             [$loss, '/children/1/children/0'],
         ];
 

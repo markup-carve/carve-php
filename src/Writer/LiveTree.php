@@ -328,8 +328,8 @@ final class LiveTree
         $walk = $this->constructs->in($read);
         $orders = new LiveOrderPair($this->order, $walk->order);
         $this->addDoubtful($walk->constructs, $source);
-        $standing = $this->copied->in($walk->constructs, $source)
-            + $this->citations->in($walk->constructs, $source, $this->citations->standing($walk->constructs, $source));
+        $citations = $this->citations->standing($walk->constructs, $source);
+        $standing = $this->copied->in($walk->constructs, $source) + $this->citations->in($walk->constructs, $source, $citations);
         foreach ($walk->constructs as $construct) {
             if (!$this->isReferenceTarget($construct)) {
                 $byKey[$construct->key][] = $construct;
@@ -344,12 +344,30 @@ final class LiveTree
         foreach ($byKey as $key => $same) {
             foreach ($this->surplus((string)$key, $same, $standing, $orders) as $construct) {
                 if ($this->comesFromText($construct) && ($construct->isActive || !$this->isReported($construct, $source))) {
-                    $live[] = $construct;
+                    $live[spl_object_id($construct)] = $construct;
                 }
             }
         }
+        $starts = $citations === [] ? [] : $this->citations->starts($source);
+        foreach ($citations === [] ? [] : $walk->constructs as $construct) {
+            if (!isset($starts[$construct->range[0] ?? -1]) && $this->takesLabel($construct, $source)) {
+                $live[spl_object_id($construct)] = $construct;
+            }
+        }
 
-        return new LiveReading($source, $live, $missing, $read);
+        return new LiveReading($source, array_values($live), $missing, $read);
+    }
+
+    /**
+     * Whether `$construct` is a reference without a target that took the label of the link behind it. The count of links
+     * does not show that.
+     */
+    private function takesLabel(LiveConstruct $construct, string $source): bool
+    {
+        $node = $construct->place->node;
+
+        return $construct->part === LivePart::Node && $node instanceof Link && $node->href === null
+            && $construct->range !== null && $construct->hasOwnRange && ($source[$construct->range[1]] ?? '') === '(';
     }
 
     /**

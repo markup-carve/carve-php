@@ -129,6 +129,21 @@ final class CopiedCitations
     }
 
     /**
+     * @return array<int, true> Where a citation starts in `$source`.
+     */
+    public function starts(string $source): array
+    {
+        $starts = [];
+        foreach ($this->ranges($source) as $ranges) {
+            foreach ($ranges as [$start]) {
+                $starts[$start] = true;
+            }
+        }
+
+        return $starts;
+    }
+
+    /**
      * Where the citations stand in `$source`. Only brackets with the length of a citation are compared.
      *
      * @return array<string, array<array{int, int}>> By their spelling.
