@@ -205,7 +205,7 @@ final class SourcedExtensionReports7994Test extends TestCase
 
         yield 'text that spells a lost source' => [
             [self::paragraph(self::text('x'), self::sourced('[OK](ka)')), self::paragraph(self::text("a\n\n:wiki[[OK](ka)]"))],
-            "xq\n\na\n\n\\:wiki[[OK\\](ka)]\n",
+            "xq\n\na\n\n:wiki[\\[OK](ka)]\n",
             ['', '/children/0/children/1', '/children/1'],
         ];
 
@@ -231,6 +231,27 @@ final class SourcedExtensionReports7994Test extends TestCase
             ],
             "xq\n\na\n\nb :wiki[[OK](ka)] \\[OK](ka)\n",
             ['/children/0/children/1', '/children/1/children/0/value'],
+        ];
+
+        yield 'source that stands although it is reported with the document' => [
+            [
+                self::paragraph(
+                    $split,
+                    self::text(' '),
+                    self::link('ka'),
+                    self::text(' '),
+                    self::sourced('m[^n]'),
+                    self::text(' [OK](ka) [^n]'),
+                ),
+                [
+                    'type' => 'footnote',
+                    'namespace' => 'footnote',
+                    'key' => 'n',
+                    'children' => [self::paragraph(self::link('ka'))],
+                ],
+            ],
+            "a\n\nb [OK](ka) :wiki[m[^n]] \\[OK](ka) \\[^n]\n\n[^n]: [OK](ka)\n",
+            ['', '/children/0/children/2', '/children/0/children/4'],
         ];
 
         yield 'text that spells the source' => [

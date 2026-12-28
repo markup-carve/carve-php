@@ -13,7 +13,7 @@ final readonly class CopiedSource
 {
     /**
      * @param string $source
-     * @param bool $isLost Whether the write reports its node. Its fallback stands there then.
+     * @param bool $isLost Whether the write reports its node. Mostly its fallback is written then.
      */
     public function __construct(public string $source, public bool $isLost = false)
     {

@@ -48,10 +48,41 @@ final class CopiedExtensions
      */
     public function addCopied(array $constructs, string $source): void
     {
+        foreach ($this->spellings($constructs, $source) as $spelling => $count) {
+            $this->copies[$spelling] = ($this->copies[$spelling] ?? 0) + $count;
+        }
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs What `$source` reads as.
+     * @param string $source
+     *
+     * @return array<string, int> How often `$source` holds each extension.
+     */
+    public function spellings(array $constructs, string $source): array
+    {
+        $spellings = [];
         foreach ($this->contents($constructs) as [$extension]) {
             $spelling = $this->spelling->in($source, $extension);
-            $this->copies[$spelling] = ($this->copies[$spelling] ?? 0) + 1;
+            $spellings[$spelling] = ($spellings[$spelling] ?? 0) + 1;
         }
+
+        return $spellings;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs What `$source` reads as.
+     * @param string $source
+     *
+     * @return array<string, int> The extensions that `$source` holds more often than the copied sources.
+     */
+    public function others(array $constructs, string $source): array
+    {
+        return array_filter(
+            $this->spellings($constructs, $source),
+            fn (int $count, string $spelling): bool => $count > ($this->copies[$spelling] ?? 0),
+            ARRAY_FILTER_USE_BOTH,
+        );
     }
 
     /**

@@ -127,7 +127,7 @@ final class LiveConstructs
                 $starts[] = $letters->count();
             }
             $letters->enter($place, $own);
-            $isCopied = $place->isCopied || $this->addCopied($place, $last, $copied, $losses);
+            $isCopied = $place->isCopied || $this->addCopied($place, $last, $copied, $losses?->hasNode($node) === true);
             $inCell = $place->inCell || $node instanceof TableCell;
             $isReported = $place->isReported || $losses?->hasNode($node) === true;
             $isInline = $place->isInline || $node instanceof TableCell || $node instanceof Caption;
@@ -226,23 +226,15 @@ final class LiveConstructs
      * @param \MarkupCarve\Carve\Writer\LivePlace|null $last The place of the inline node that gave the last source, if no
      *     other node follows it.
      * @param array<\MarkupCarve\Carve\Writer\CopiedSource> $copied
-     * @param \MarkupCarve\Carve\Writer\LiveLosses|null $losses
+     * @param bool $isLost
      */
-    private function addCopied(LivePlace $place, ?LivePlace &$last, array &$copied, ?LiveLosses $losses): bool
+    private function addCopied(LivePlace $place, ?LivePlace &$last, array &$copied, bool $isLost): bool
     {
-        $node = $place->node;
-        $source = $this->copiedSource($node);
+        $source = $this->copiedSource($place->node);
         $before = $last;
-        $last = $source === null || $node instanceof BlockExtension ? null : $place;
+        $last = $source === null || $place->node instanceof BlockExtension ? null : $place;
         if ($source === null) {
             return false;
-        }
-        // Its fallback is written. A citation with a report stands, and so can an extension in a cell.
-        $isLost = $losses?->hasNode($node) === true;
-        if ($isLost && !$place->inCell && $node instanceof InlineExtension && $losses->hasEach($node)) {
-            $last = null;
-
-            return true;
         }
         $new = new CopiedSource($source, $isLost);
         $joins = $last !== null && $before !== null && $before->above === $place->above;

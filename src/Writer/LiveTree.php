@@ -95,6 +95,16 @@ final class LiveTree
 
     private readonly CopiedExtensions $copied;
 
+    /**
+     * @var array<\MarkupCarve\Carve\Writer\CopiedSource> The sources with a report, until the first read tells which stand.
+     */
+    private array $doubtful = [];
+
+    /**
+     * @var array<string, string> The targets of the definitions that a copied source can name, by key.
+     */
+    private readonly array $targets;
+
     private readonly LiveOrder $order;
 
     private readonly LiveKeys $keys;
@@ -121,9 +131,13 @@ final class LiveTree
         if ($copied !== []) {
             $this->copied->addCore($walk->constructs);
         }
-        $targets = $copied === [] ? [] : $this->targets($tree);
+        $this->targets = $copied === [] ? [] : $this->targets($tree);
         foreach ($copied as $source) {
-            $this->addSource($source, $targets);
+            if ($source->isLost) {
+                $this->doubtful[] = $source;
+            } else {
+                $this->copied->addCopied($this->addSource($source->source), $source->source);
+            }
         }
     }
 
@@ -145,26 +159,23 @@ final class LiveTree
     /**
      * Adds what a copied source holds. It is read with the definitions it names, which are no part of it.
      *
-     * @param \MarkupCarve\Carve\Writer\CopiedSource $copied
-     * @param array<string, string> $targets
+     * @param string $source
+     *
+     * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
      */
-    private function addSource(CopiedSource $copied, array $targets): void
+    private function addSource(string $source): array
     {
-        $source = $copied->source;
         preg_match_all('/\[([^\[\]^][^\[\]]*)\]/', $source, $names);
         $definitions = '';
         $lent = [];
         foreach (array_unique($names[1]) as $name) {
-            if (isset($targets[$name])) {
-                $definitions .= "\n\n[" . $name . ']: ' . $targets[$name];
-                $lent[$name] = $targets[$name];
+            if (isset($this->targets[$name])) {
+                $definitions .= "\n\n[" . $name . ']: ' . $this->targets[$name];
+                $lent[$name] = $this->targets[$name];
             }
         }
         $read = (new ReadbackParse())->tree($source . $definitions, true);
-        $walk = $this->add($read);
-        if (!$copied->isLost) {
-            $this->copied->addCopied($walk->constructs, $source);
-        }
+        $constructs = $this->add($read)->constructs;
         if (str_ends_with($source, ']')) {
             $this->copiedTails[substr($source, (int)strrpos($source, '['))] = true;
         }
@@ -175,6 +186,27 @@ final class LiveTree
                 $this->counts[$key] = max(0, $this->count($key) - 1);
             }
         }
+
+        return $constructs;
+    }
+
+    /**
+     * Adds the sources with a report that can stand in `$source`: it holds an extension of theirs that no other one gives.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs What `$source` reads as.
+     * @param string $source
+     */
+    private function addDoubtful(array $constructs, string $source): void
+    {
+        $others = $this->doubtful === [] ? [] : $this->copied->others($constructs, $source);
+        foreach ($this->doubtful as $copied) {
+            $read = $this->constructs->in((new ReadbackParse())->tree($copied->source, true));
+            $held = $this->copied->spellings($read->constructs, $copied->source);
+            if ($held === [] || array_intersect_key($held, $others) !== []) {
+                $this->addSource($copied->source);
+            }
+        }
+        $this->doubtful = [];
     }
 
     /**
@@ -258,6 +290,7 @@ final class LiveTree
         $read = (new ReadbackParse())->tree($source, true);
         $walk = $this->constructs->in($read);
         $orders = new LiveOrderPair($this->order, $walk->order);
+        $this->addDoubtful($walk->constructs, $source);
         $standing = $this->copied->in($walk->constructs, $source);
         foreach ($walk->constructs as $construct) {
             if (!$this->isReferenceTarget($construct)) {
