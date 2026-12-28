@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use JsonException;
 use MarkupCarve\Carve\Ast\Node\Document;
 
 /**
@@ -36,11 +37,8 @@ final readonly class KeptNodes
         if ($lost === []) {
             return $written->result;
         }
-        $settled = new SettledTree($tree, $write);
-        $copy = $settled->without($written->result->diagnostics, $lost);
-        if ($copy !== null) {
-            $second = $write($copy, new MovedLayout($settled->settledPath(...)));
-            $second = $second->reporting($settled->restored($second->result));
+        $second = $this->settledWrite($tree, $written, $lost, $write);
+        if ($second !== null) {
             $left = $this->lost($tree, $second);
             $before = count($written->result->diagnostics) + count($lost);
             $after = count($second->result->diagnostics) + count($left);
@@ -54,6 +52,28 @@ final readonly class KeptNodes
 
         return $reports === [] ? $written->result
             : new WriteResult($written->result->source, EntryOrder::sort($tree, [...$written->result->diagnostics, ...$reports]));
+    }
+
+    /**
+     * The write of `$tree` without its losses, null where there is none.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Writer\ReadWrite $written
+     * @param array<string> $lost
+     * @param SpelledWrite $write
+     */
+    private function settledWrite(Document $tree, ReadWrite $written, array $lost, Closure $write): ?ReadWrite
+    {
+        $settled = new SettledTree($tree, $write);
+        try {
+            $copy = $settled->without($written->result->diagnostics, $lost);
+            $second = $copy === null ? null : $write($copy, new MovedLayout($settled->settledPath(...)));
+        } catch (JsonException) {
+            // A text that is no UTF-8 can stop the read-back of another tree than the supplied one.
+            return null;
+        }
+
+        return $second?->reporting($settled->restored($second->result));
     }
 
     /**

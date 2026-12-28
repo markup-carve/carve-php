@@ -52,9 +52,7 @@ final class SilentLosses
         $nodes = array_diff_key($held->nodes, $this->reported);
         $read = $back->nodes;
         if ($held->extensions !== []) {
-            [$inHeld, $inBack] = $this->sourced($held, $back);
-            $nodes = $this->outside($nodes, $inHeld);
-            $read = $this->outside($read, $inBack);
+            $read = $this->outside($read, $this->sourced($held, $back));
         }
         if (array_values($nodes) === array_values($read)) {
             return [];
@@ -130,29 +128,22 @@ final class SilentLosses
     }
 
     /**
-     * The extensions whose content is not compared: one that a source stands for reads back as its name with other content.
-     * Where the leaves hold a different number of a name, none of them can be told apart.
+     * The extensions of `$back` whose content is not compared: one that a source stands for reads back as its name with
+     * other content. Where `$back` holds more or fewer of a name, none can be told apart and all are compared.
      *
-     * @return array{array<string, bool>, array<string, bool>} Those of `$held` and of `$back` by path.
+     * @return array<string, bool> By path.
      */
     private function sourced(WrittenLeaf $held, WrittenLeaf $back): array
     {
-        $inHeld = [];
-        $inBack = [];
+        $found = [];
         foreach ($held->extensions as $name => $isSourced) {
-            if (!in_array(true, $isSourced, true)) {
-                continue;
-            }
-            $read = $back->extensions[$name] ?? [];
+            $read = array_keys($back->extensions[$name] ?? []);
             if (count($read) === count($isSourced)) {
-                $inBack += array_filter(array_combine(array_keys($read), array_values($isSourced)));
-            } else {
-                $inHeld += $isSourced;
-                $inBack += $read;
+                $found += array_filter(array_combine($read, array_values($isSourced)));
             }
         }
 
-        return [$inHeld, $inBack];
+        return $found;
     }
 
     /**

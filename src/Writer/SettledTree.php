@@ -384,15 +384,16 @@ final class SettledTree
     }
 
     /**
-     * Nothing for a lost break, one without its fields where only those are lost.
+     * Nothing for a lost soft break, and a break without its fields where only those are lost. A hard break has a spelling,
+     * and its report can be wrong where a paragraph is split, so it stays.
      *
-     * @return array<\MarkupCarve\Carve\Ast\Node>
+     * @return array<\MarkupCarve\Carve\Ast\Node>|null
      */
-    private function settledBreak(SoftBreak|HardBreak $break, string $path): array
+    private function settledBreak(SoftBreak|HardBreak $break, string $path): ?array
     {
         foreach ($this->losses[$path] ?? [] as $entry) {
             if ((string)$entry->path === $path) {
-                return [];
+                return $break instanceof HardBreak ? null : [];
             }
         }
 

@@ -88,17 +88,22 @@ final readonly class LeafPairs
     private function joined(array $leaves): WrittenLeaf
     {
         $all = new WrittenLeaf();
-        foreach ($leaves as $leaf) {
-            $all->nodes += $leaf->nodes;
-            $all->spanPaths += $leaf->spanPaths;
-            $all->lists += $leaf->lists;
-            foreach ($leaf->extensions as $name => $paths) {
-                $all->extensions[$name] = ($all->extensions[$name] ?? []) + $paths;
+        // Adding to a list of `$all` for each leaf would copy it each time.
+        $all->nodes = array_merge(...array_column($leaves, 'nodes'));
+        $all->spanPaths = array_merge(...array_column($leaves, 'spanPaths'));
+        $all->lists = array_merge(...array_column($leaves, 'lists'));
+        $all->spans = array_merge(...array_column($leaves, 'spans'));
+        $all->lost = array_merge(...array_column($leaves, 'lost'));
+        $all->kept = implode("\n", array_column($leaves, 'kept')) . "\n";
+        $extensions = [];
+        foreach (array_column($leaves, 'extensions') as $names) {
+            foreach ($names as $name => $paths) {
+                foreach ($paths as $path => $isSourced) {
+                    $extensions[$name][$path] = $isSourced;
+                }
             }
-            array_push($all->spans, ...$leaf->spans);
-            array_push($all->lost, ...$leaf->lost);
-            $all->kept .= $leaf->kept . "\n";
         }
+        $all->extensions = $extensions;
 
         return $all;
     }

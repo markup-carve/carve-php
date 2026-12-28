@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Layout\Layout;
@@ -368,6 +373,20 @@ final class SilentLinkLosses8945Test extends TestCase
             [...$second, 'field-unspellable /children/0/children/5/attrs'],
         ];
 
+        yield 'hard break that stands behind a text that is split' => [
+            [
+                self::paragraph(self::text("a\n\nb"), self::link('in', self::code('a'), self::link('x', $legit['children'][0])), $hard),
+                self::paragraph(self::text('[z][a]'), $legit, ...$codes),
+            ],
+            "a\n\nb[`a`[OK](x)](in)\\\n\n\\[z]\\[a][OK](legit)`ab`\n",
+            [
+                'structure-unspellable ',
+                'structure-unspellable /children/0/children/1',
+                'structure-unspellable /children/0/children/2',
+                'structure-unspellable /children/1/children/3',
+            ],
+        ];
+
         yield 'keys that differ in their letter case' => [
             [
                 self::paragraph(...$codes, ...[self::text('[z][OK]'), $reference('ok', 'one', 'OK')]),
@@ -440,6 +459,16 @@ final class SilentLinkLosses8945Test extends TestCase
 
         $this->assertSame(":w[q]`ab`:w[\\[z\\]\\[a\\][OK](legit)]\n", $written->source);
         $this->assertSame(['/children/0/children/2'], array_column($written->diagnostics, 'path'));
+    }
+
+    public function testATextThatIsNoUtf8KeepsTheFirstWrite(): void
+    {
+        $written = Carve::writeWithDiagnostics(new Document([
+            new Paragraph([new Code('a'), new Code('b'), new Text('[z][a]'), new Link([new Text("\xff")], 'legit')]),
+        ]));
+
+        $this->assertSame("`ab`\\[z][a][\xff](legit)\n", $written->source);
+        $this->assertSame(['/children/0/children/1', '/children/0/children/3'], array_column($written->diagnostics, 'path'));
     }
 
     /**
