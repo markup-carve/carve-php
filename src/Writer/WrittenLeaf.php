@@ -45,8 +45,8 @@ final class WrittenLeaf
     public array $nodes = [];
 
     /**
-     * @var array<string, array<string, bool>> Whether a source stands for what each extension holds, by its name in the source
-     *   and its path.
+     * @var array<string, array<string, \MarkupCarve\Carve\Ast\Node\InlineExtension>> The extensions, by their name in the
+     *   source and their path.
      */
     public array $extensions = [];
 

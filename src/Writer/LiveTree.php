@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -93,6 +94,18 @@ final class LiveTree
 
     private readonly LiveConstructs $constructs;
 
+    private readonly CopiedExtensions $copied;
+
+    /**
+     * @var array<\MarkupCarve\Carve\Writer\CopiedSource> The sources with a report, until the first read tells which stand.
+     */
+    private array $doubtful = [];
+
+    /**
+     * @var array<string, string> The targets of the definitions that a copied source can name, by key.
+     */
+    private readonly array $targets;
+
     private readonly LiveOrder $order;
 
     private readonly LiveKeys $keys;
@@ -113,10 +126,19 @@ final class LiveTree
         $this->keys = new LiveKeys();
         $this->constructs = new LiveConstructs($this->keys);
         $copied = [];
-        $this->order = $this->add($tree, $copied, new LiveLosses($tree, $diagnostics));
-        $targets = $copied === [] ? [] : $this->targets($tree);
+        $this->copied = new CopiedExtensions();
+        $walk = $this->add($tree, $copied, new LiveLosses($tree, $diagnostics));
+        $this->order = $walk->order;
+        if ($copied !== []) {
+            $this->copied->addCore($walk->constructs);
+        }
+        $this->targets = $copied === [] ? [] : $this->targets($tree);
         foreach ($copied as $source) {
-            $this->addSource($source, $targets);
+            if ($source->isLost) {
+                $this->doubtful[] = $source;
+            } else {
+                $this->copied->addCopied($this->addSource($source->source, true), $source->source);
+            }
         }
     }
 
@@ -139,21 +161,24 @@ final class LiveTree
      * Adds what a copied source holds. It is read with the definitions it names, which are no part of it.
      *
      * @param string $source
-     * @param array<string, string> $targets
+     * @param bool $isSetAside Whether `$this->copied` takes the extensions in it.
+     *
+     * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
      */
-    private function addSource(string $source, array $targets): void
+    private function addSource(string $source, bool $isSetAside): array
     {
         preg_match_all('/\[([^\[\]^][^\[\]]*)\]/', $source, $names);
         $definitions = '';
         $lent = [];
         foreach (array_unique($names[1]) as $name) {
-            if (isset($targets[$name])) {
-                $definitions .= "\n\n[" . $name . ']: ' . $targets[$name];
-                $lent[$name] = $targets[$name];
+            if (isset($this->targets[$name])) {
+                $definitions .= "\n\n[" . $name . ']: ' . $this->targets[$name];
+                $lent[$name] = $this->targets[$name];
             }
         }
-        $read = (new ReadbackParse())->tree($source . $definitions);
-        $this->add($read);
+        $read = (new ReadbackParse())->tree($source . $definitions, true);
+        $copied = [];
+        $constructs = $this->add($read, $copied, isSetAside: $isSetAside)->constructs;
         if (str_ends_with($source, ']')) {
             $this->copiedTails[substr($source, (int)strrpos($source, '['))] = true;
         }
@@ -164,21 +189,46 @@ final class LiveTree
                 $this->counts[$key] = max(0, $this->count($key) - 1);
             }
         }
+
+        return $constructs;
+    }
+
+    /**
+     * Adds the sources with a report that can stand in `$source`: it holds an extension of theirs that no other one gives.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $constructs What `$source` reads as.
+     * @param string $source
+     */
+    private function addDoubtful(array $constructs, string $source): void
+    {
+        $others = $this->doubtful === [] ? [] : $this->copied->others($constructs, $source);
+        foreach ($this->doubtful as $copied) {
+            $read = $this->constructs->in((new ReadbackParse())->tree($copied->source, true));
+            $held = $this->copied->spellings($read->constructs, $copied->source);
+            if ($held === [] || array_intersect_key($held, $others) !== []) {
+                $this->addSource($copied->source, false);
+            }
+        }
+        $this->doubtful = [];
     }
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
-     * @param array<string> $copied Takes the sources that the writer copies for nodes of `$tree`.
+     * @param array<\MarkupCarve\Carve\Writer\CopiedSource> $copied Takes the sources that the writer copies for nodes of `$tree`.
      * @param \MarkupCarve\Carve\Writer\LiveLosses|null $losses
+     * @param bool $isSetAside
      */
-    private function add(Document $tree, array &$copied = [], ?LiveLosses $losses = null): LiveOrder
+    private function add(Document $tree, array &$copied, ?LiveLosses $losses = null, bool $isSetAside = false): LiveWalk
     {
         $walk = $this->constructs->in($tree, $this->quote(...), $copied, $losses);
         foreach ($walk->constructs as $construct) {
+            // An extension that is set aside was read alone. What stands behind it there tells no other link apart.
+            if (!$isSetAside || !$this->isInExtension($construct->place)) {
+                $this->contexts[$construct->contextKey()] = true;
+            }
             $this->counts[$construct->key] = $this->count($construct->key) + 1;
             $this->typed[$construct->typedKey()] = true;
             $this->hasFootnote = $this->hasFootnote || $construct->type === NodeType::Footnote;
-            $this->contexts[$construct->contextKey()] = true;
             if ($construct->part === LivePart::Code) {
                 $this->codeEnds[$construct->trail] = true;
             }
@@ -187,7 +237,18 @@ final class LiveTree
             }
         }
 
-        return $walk->order;
+        return $walk;
+    }
+
+    private function isInExtension(LivePlace $place): bool
+    {
+        for ($at = $place; $at !== null; $at = $at->above) {
+            if ($at->node instanceof InlineExtension) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -244,6 +305,8 @@ final class LiveTree
         $read = (new ReadbackParse())->tree($source, true);
         $walk = $this->constructs->in($read);
         $orders = new LiveOrderPair($this->order, $walk->order);
+        $this->addDoubtful($walk->constructs, $source);
+        $standing = $this->copied->in($walk->constructs, $source);
         foreach ($walk->constructs as $construct) {
             if (!$this->isReferenceTarget($construct)) {
                 $byKey[$construct->key][] = $construct;
@@ -256,7 +319,7 @@ final class LiveTree
         }
         $live = [];
         foreach ($byKey as $key => $same) {
-            foreach ($this->surplus((string)$key, $same, $orders) as $construct) {
+            foreach ($this->surplus((string)$key, $same, $standing, $orders) as $construct) {
                 if ($this->comesFromText($construct) && ($construct->isActive || !$this->isReported($construct, $source))) {
                     $live[] = $construct;
                 }
@@ -327,13 +390,19 @@ final class LiveTree
     /**
      * @param string $key
      * @param array<\MarkupCarve\Carve\Writer\LiveConstruct> $same
+     * @param array<int, true> $standing The ids of the constructs in the copied extensions. None of them is new.
      * @param \MarkupCarve\Carve\Writer\LiveOrderPair $orders
      *
      * @return array<\MarkupCarve\Carve\Writer\LiveConstruct>
      */
-    private function surplus(string $key, array $same, LiveOrderPair $orders): array
+    private function surplus(string $key, array $same, array $standing, LiveOrderPair $orders): array
     {
         $wanted = $this->allowed($key);
+        if ($standing !== []) {
+            $all = count($same);
+            $same = array_filter($same, static fn (LiveConstruct $construct): bool => !isset($standing[spl_object_id($construct)]));
+            $wanted = max(0, $wanted - $all + count($same));
+        }
         if ($wanted === 0) {
             return $same;
         }

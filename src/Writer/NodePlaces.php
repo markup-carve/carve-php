@@ -22,8 +22,36 @@ final class NodePlaces
 
     private ?LeafText $backText = null;
 
-    public function __construct(private readonly WrittenLeaf $held, private readonly WrittenLeaf $back)
+    /**
+     * @param \MarkupCarve\Carve\Writer\WrittenLeaf $held
+     * @param \MarkupCarve\Carve\Writer\WrittenLeaf $back
+     * @param array<string, string> $readings The path in `$back` of what each extension of `$held` with a source reads as.
+     */
+    public function __construct(
+        private readonly WrittenLeaf $held,
+        private readonly WrittenLeaf $back,
+        private readonly array $readings,
+    ) {
+    }
+
+    /**
+     * The text of what stands in the node at `$path` of the tree, behind the number of its blanks.
+     */
+    public function heldText(string $path): string
     {
+        [$text, $blanks] = $this->held()->in($path);
+
+        return $blanks . ' ' . $text;
+    }
+
+    /**
+     * The same for a node read back.
+     */
+    public function backText(string $path): string
+    {
+        [$text, $blanks] = $this->back()->in($path);
+
+        return $blanks . ' ' . $text;
     }
 
     /**
@@ -34,34 +62,45 @@ final class NodePlaces
      */
     public function pairs(array $held, array $back): array
     {
-        if (count($held) <= count($back)) {
-            return array_combine($held, array_slice($back, 0, count($held)));
+        if (count($held) === count($back)) {
+            return array_combine($held, $back);
         }
-        if ($back === []) {
+        if ($held === [] || $back === []) {
             return [];
         }
-        $this->heldText ??= new LeafText($this->held);
-        $this->backText ??= new LeafText($this->back);
+        $heldText = $this->held();
+        $backText = $this->back();
         $pairs = [];
         foreach (self::SIZES as [$before, $behind]) {
             $places = [];
             foreach ($held as $path) {
-                $places[$this->heldText->around($path, $before, $behind)][] = $path;
+                $places[$heldText->around($path, $before, $behind)][] = $path;
             }
             $places = array_map(array_reverse(...), $places);
             foreach ($back as $at => $path) {
-                $beside = $this->backText->around($path, $before, $behind);
+                $beside = $backText->around($path, $before, $behind);
                 if (($places[$beside] ?? []) !== []) {
                     $pairs[array_pop($places[$beside])] = $path;
                     unset($back[$at]);
                 }
             }
-            if ($back === []) {
+            $held = array_filter($held, static fn (string $path): bool => !isset($pairs[$path]));
+            if ($held === [] || $back === []) {
                 return $pairs;
             }
-            $held = array_filter($held, static fn (string $path): bool => !isset($pairs[$path]));
         }
+        $count = min(count($held), count($back));
 
-        return $pairs + array_combine(array_slice($held, 0, count($back)), $back);
+        return $pairs + array_combine(array_slice($held, 0, $count), array_slice($back, 0, $count));
+    }
+
+    private function held(): LeafText
+    {
+        return $this->heldText ??= new LeafText($this->held, array_map($this->back()->in(...), $this->readings));
+    }
+
+    private function back(): LeafText
+    {
+        return $this->backText ??= new LeafText($this->back);
     }
 }

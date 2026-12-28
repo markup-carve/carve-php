@@ -124,6 +124,7 @@ final readonly class WrittenLeaves
             $this->addBlockFields($node, $path, $inner);
             foreach ($inner as $at => $leaf) {
                 $leaf->nodes = [];
+                $leaf->extensions = [];
                 $leaves[$at] = $leaf;
             }
 
@@ -240,14 +241,14 @@ final readonly class WrittenLeaves
         }
         if ($node instanceof InlineExtension) {
             if ($node->source === null && !str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR)) {
-                $leaf->extensions[$node->name][$path] = false;
+                $leaf->extensions[$node->name][$path] = $node;
                 $leaf->nodes[$path] = $node->type()->value . ' ' . $node->name . WrittenLeaf::CONTENT;
                 $this->addFields($node, $path, $leaf, $keyed);
 
                 return '';
             }
             // Its source stands for what it holds.
-            $leaf->extensions[$node->source->name ?? $node->name][$path] = true;
+            $leaf->extensions[$node->source->name ?? $node->name][$path] = $node;
             $inner = new WrittenLeaf();
             $this->addFields($node, $path, $inner, $keyed);
             array_push($leaf->texts, ...$inner->texts);

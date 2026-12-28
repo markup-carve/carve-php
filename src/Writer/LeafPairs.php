@@ -98,8 +98,8 @@ final readonly class LeafPairs
         $extensions = [];
         foreach (array_column($leaves, 'extensions') as $names) {
             foreach ($names as $name => $paths) {
-                foreach ($paths as $path => $isSourced) {
-                    $extensions[$name][$path] = $isSourced;
+                foreach ($paths as $path => $extension) {
+                    $extensions[$name][$path] = $extension;
                 }
             }
         }
