@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Test\Support\Linearity;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -95,10 +96,22 @@ final class MarkdownDialectFlags7193Test extends TestCase
         $source = "a ^[{$body}] b\n";
         self::assertSame($source, Carve::importDocument($source, ...Opts::import(['from' => 'gfm', 'inlineFootnotes' => true]))->source);
 
-        $unclosed = str_repeat('^[a ', 4000) . "\n";
-        $start = microtime(true);
-        Carve::importDocument($unclosed, ...Opts::import(['from' => 'gfm', 'inlineFootnotes' => true, 'attributes' => true]));
-        self::assertLessThan(20, microtime(true) - $start);
+        $excess = Linearity::excess(static fn () => self::importUnclosed(500), static fn () => self::importUnclosed(4000), 8);
+        self::assertLessThanOrEqual(Linearity::LIMIT, $excess);
+    }
+
+    public function testAQuadraticImportFails(): void
+    {
+        $import = static fn (int $count): string => self::importUnclosed($count);
+
+        self::assertGreaterThan(Linearity::LIMIT, Linearity::quadraticExcess($import, 250, 16));
+    }
+
+    private static function importUnclosed(int $count): string
+    {
+        $options = Opts::import(['from' => 'gfm', 'inlineFootnotes' => true, 'attributes' => true]);
+
+        return Carve::importDocument(str_repeat('^[a ', $count) . "\n", ...$options)->source;
     }
 
     public function testNestedContentKeepsOtherEnabledDialects(): void

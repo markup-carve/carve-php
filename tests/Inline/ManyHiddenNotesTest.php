@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Linearity;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -23,20 +25,24 @@ final class ManyHiddenNotesTest extends TestCase
 
     public function testManyNotesBehindOneCodeSpanStayLinear(): void
     {
-        $render = static function (int $count): float {
-            $source = '^[[^`]]` ' . str_repeat('^[x] ', $count) . "`\n";
-            $best = INF;
-            for ($round = 0; $round < 3; $round++) {
-                $start = hrtime(true);
-                Carve::parse($source);
-                $best = min($best, hrtime(true) - $start);
-            }
+        $small = self::notes(2000);
+        $large = self::notes(32000);
+        $excess = Linearity::excess(static fn () => Carve::parse($small), static fn () => Carve::parse($large), 16, 1, 3, 2.0);
 
-            return $best;
-        };
+        // About 3.4 when each note copies the list of the ones in front, and 0.9 without.
+        $this->assertLessThanOrEqual(2.0, $excess);
+    }
 
-        // Four times the notes: 4 when linear, 16 when each note copies the list of the ones in front.
-        $this->assertLessThan(8, $render(32000) / $render(8000));
+    public function testAQuadraticParseFails(): void
+    {
+        $parse = static fn (int $count): Document => Carve::parse(self::notes($count));
+
+        $this->assertGreaterThan(Linearity::LIMIT, Linearity::quadraticExcess($parse, 500));
+    }
+
+    private static function notes(int $count): string
+    {
+        return '^[[^`]]` ' . str_repeat('^[x] ', $count) . "`\n";
     }
 
     #[DataProvider('noteCounts')]

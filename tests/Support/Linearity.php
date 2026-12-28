@@ -28,11 +28,18 @@ final class Linearity
      * @param int $factor
      * @param int $rounds Samples per attempt; the fastest of each side counts.
      * @param int $attempts Fresh measurements before giving up: noise passes on a retry, a quadratic path never does.
+     * @param float $limit The limit the caller asserts: a reading above it is measured again.
      *
      * @return float The lowest excess growth seen.
      */
-    public static function excess(Closure $small, Closure $large, int $factor, int $rounds = 3, int $attempts = 3): float
-    {
+    public static function excess(
+        Closure $small,
+        Closure $large,
+        int $factor,
+        int $rounds = 3,
+        int $attempts = 3,
+        float $limit = self::LIMIT,
+    ): float {
         $small();
         $large();
         $best = INF;
@@ -52,12 +59,33 @@ final class Linearity
                 $single = min($single, self::cpuMicros() - $start);
             }
             $best = min($best, $single / max(1, $batch));
-            if ($best <= self::LIMIT) {
+            if ($best <= $limit) {
                 break;
             }
         }
 
         return $best;
+    }
+
+    /**
+     * The control of a linearity test: the excess of the same work made quadratic on purpose, by running it again on
+     * every half step up to the full size. It shows that the measurement tells quadratic work from linear work on this
+     * input, not that a regression with a small quadratic term reaches the limit. Linear work reads about 5.7 here at
+     * factor 8 and 11 at factor 16.
+     *
+     * @param \Closure(int): mixed $work Work on an input of the given size.
+     * @param int $size Size of the small input.
+     * @param int $factor
+     */
+    public static function quadraticExcess(Closure $work, int $size, int $factor = 8): float
+    {
+        $rerun = static function (int $steps) use ($work, $size): void {
+            for ($step = 1; $step <= $steps; $step++) {
+                $work(intdiv($size * $step, 2));
+            }
+        };
+
+        return self::excess(static fn () => $rerun(2), static fn () => $rerun(2 * $factor), $factor, 2, 1);
     }
 
     private static function cpuMicros(): int

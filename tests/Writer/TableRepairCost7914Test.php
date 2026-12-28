@@ -63,7 +63,7 @@ final class TableRepairCost7914Test extends TestCase
         );
         [$rows, $definitions, $both] = [$write(16, 0), $write(1, 160), $write(16, 160)];
 
-        $excess = Linearity::excess(static fn () => [$rows(), $definitions()], $both, 1, 1);
+        $excess = Linearity::excess(static fn () => [$rows(), $definitions()], $both, 1, 1, 3, 2.0);
 
         // A write of all definitions with each row reads about 4 here.
         $this->assertLessThanOrEqual(2.0, $excess);
