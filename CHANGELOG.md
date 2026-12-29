@@ -16,7 +16,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - The writer escapes a `{%` in a mark or link text in front of a line comment when the `%}` stands behind the mark. The text between them used to become a comment (#7806, #8016).
 - Writing a tree with deeply nested small caps no longer takes cubic time (#8006).
 - `fmt` indents the lazy lines of a list in a `::: >` quote also when a comment stands between the closing fence and the caption (markup-carve/carve#8977).
-- A second `carve fmt` no longer drops a backslash before a bracket in a paragraph whose bare brackets reach the inline nesting limit, except beside some escaped backticks (#8017).
+- A second `carve fmt` no longer drops a backslash before a bracket in a paragraph whose brackets reach the inline nesting limit (#8017).
 
 ## [0.2.3] - 2026-12-17
 
