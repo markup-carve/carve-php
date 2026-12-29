@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Cli;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Options as TypedOptions;
 
 /**
@@ -37,7 +36,15 @@ final class Fixer
     private const MAX_LABEL_ROUNDS = 10;
 
     /**
-     * Rules that may leave a finding beside a fixed one: their edits do not depend on each other.
+     * Runs that each may hold back more `+` marks. After them every `+` mark stays.
+     *
+     * @var int
+     */
+    private const MAX_BULLET_ROUNDS = 10;
+
+    /**
+     * Rules that may leave a finding beside a fixed one: their edits do not depend on each other, or
+     * are judged together, as those of `+` marks.
      *
      * @var array<string, true>
      */
@@ -45,6 +52,7 @@ final class Fixer
         'snippet-in-heading-id' => true,
         'deprecated-semantic-name-form' => true,
         'fence-title-syntax' => true,
+        'djot-plus-bullet' => true,
     ];
 
     /**
@@ -67,6 +75,20 @@ final class Fixer
     private array $excluded = [];
 
     /**
+     * Keys of the `+` marks this attempt leaves alone, as they open no item in the fixed source.
+     *
+     * @var array<string, true>
+     */
+    private array $heldBullets = [];
+
+    /**
+     * The `+` marks that earlier steps fixed, by their offset in the source of this step. The values are empty.
+     *
+     * @var array<int, string>
+     */
+    private array $fixedBullets = [];
+
+    /**
      * The labels this attempt leaves alone.
      */
     private FixKeptText $kept;
@@ -75,6 +97,8 @@ final class Fixer
      * The one rule this attempt applies.
      */
     private ?string $only = null;
+
+    private bool $fixesBullets = true;
 
     private readonly TypedOptions $typed;
 
@@ -106,15 +130,31 @@ final class Fixer
         if ($findings->has('plus-attach')) {
             $findings = $fixer->step($findings, $counts, 'plus-attach')->findings;
         }
+        $findings = $fixer->steps($findings, $counts);
+        if ($findings->has('djot-plus-bullet')) {
+            // The search for the mark that adds a finding can hold back other fixes, so these run once more without marks.
+            $fixer->fixesBullets = false;
+            $findings = $fixer->steps($findings, $counts);
+        }
+
+        return $findings->source;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Cli\FixFindings $findings
+     * @param array<string, int> $counts
+     */
+    private function steps(FixFindings $findings, array &$counts): FixFindings
+    {
         for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
-            $run = $fixer->step($findings, $counts);
+            $run = $this->step($findings, $counts);
             $findings = $run->findings;
             if (!$run->withheld) {
                 break;
             }
         }
 
-        return $findings->source;
+        return $findings;
     }
 
     /**
@@ -129,6 +169,7 @@ final class Fixer
         if ($run->findings->source === $findings->source) {
             return $run->withWithheld(false);
         }
+        $this->fixedBullets = array_fill_keys(array_keys($run->bullets), '');
         foreach ($run->counts() as $code => $count) {
             $counts[$code] = ($counts[$code] ?? 0) + $count;
         }
@@ -142,14 +183,23 @@ final class Fixer
      */
     private function quietRun(FixFindings $original): FixRun
     {
-        $this->excluded = [];
+        $this->excluded = $this->heldBullets = [];
         $this->kept = new FixKeptText();
         $labels = null;
-        $attempt = $rounds = 0;
+        $attempt = $rounds = $bulletRounds = 0;
         while (true) {
             $run = $this->run($original);
             if ($run->applied === []) {
                 return $run;
+            }
+            $closed = (new FixBullets())->closed($run->findings->source, $run->bullets);
+            if ($closed !== []) {
+                if (in_array('', $closed, true)) {
+                    return new FixRun($original, [], [], $this->kept);
+                }
+                $this->heldBullets += array_fill_keys($bulletRounds++ < self::MAX_BULLET_ROUNDS ? $closed : $run->bullets, true);
+
+                continue;
             }
             $lost = $this->lostUses($original, $run);
             if ($lost !== []) {
@@ -164,7 +214,9 @@ final class Fixer
             // A run that ends at the limit may repeat one edit that leaves its own finding, as in `~{~`.
             $ended = count($run->maps) < self::MAX_PASSES;
             if ($added === null && $lost === [] && $this->excluded === [] && $ended) {
-                return $run->withWithheld($run->kept === null || !$run->kept->isEmpty() && $run->applies('plus-attach'));
+                $rewritten = $run->kept === null || !$run->kept->isEmpty() && $run->applies('plus-attach');
+
+                return $run->withWithheld($rewritten || $this->heldBullets !== []);
             }
             if ($this->excludeIncomplete($run)) {
                 continue;
@@ -194,6 +246,7 @@ final class Fixer
     private function run(FixFindings $findings): FixRun
     {
         $applied = $maps = [];
+        $bullets = $this->fixedBullets;
         $kept = $this->kept;
         while (true) {
             $selected = $kept === null ? [] : self::nonconflicting($this->edits($findings, $kept));
@@ -202,14 +255,37 @@ final class Fixer
                 $next = substr_replace($next, $edit->text, $edit->start, $edit->end - $edit->start);
             }
             if (count($maps) === self::MAX_PASSES || $kept === null || $next === $findings->source) {
-                return new FixRun($findings, $applied, $maps, $kept);
+                return new FixRun($findings, $applied, $maps, $kept, bullets: $bullets);
             }
             array_push($applied, ...$selected);
             $map = new FixMap($findings->source, $selected);
             $maps[] = $map;
             $kept = $kept->moved($map);
+            $bullets = $this->movedBullets($bullets, $selected, $map);
             $findings = new FixFindings($next, $this->typed, $this->includes);
         }
+    }
+
+    /**
+     * @param array<int, string> $bullets
+     * @param list<\MarkupCarve\Carve\Cli\FixEdit> $edits
+     * @param \MarkupCarve\Carve\Cli\FixMap $map
+     *
+     * @return array<int, string>
+     */
+    private function movedBullets(array $bullets, array $edits, FixMap $map): array
+    {
+        foreach ($edits as $edit) {
+            if ($edit->code === 'djot-plus-bullet') {
+                $bullets[$edit->start] = $edit->site->key;
+            }
+        }
+        $moved = [];
+        foreach ($bullets as $offset => $key) {
+            $moved[$map->before($offset)] = $key;
+        }
+
+        return $moved;
     }
 
     /**
@@ -257,7 +333,7 @@ final class Fixer
     }
 
     /**
-     * Holds back the last edits at or before each site.
+     * Holds back the last edits at or before each site. Sites behind the same edit hold it back once.
      *
      * @param list<\MarkupCarve\Carve\Cli\FixSite> $added
      * @param \MarkupCarve\Carve\Cli\FixRun $run
@@ -279,6 +355,9 @@ final class Fixer
                 continue;
             }
             $previous = $site;
+            if ($at > 0 && !$edits[$at - 1]->site->isAfter($site)) {
+                continue;
+            }
             while (isset($edits[$at]) && $edits[$at]->site->isAfter($site)) {
                 $at++;
             }
@@ -296,6 +375,7 @@ final class Fixer
     private function edits(FixFindings $findings, FixKeptText $kept): array
     {
         $edits = [];
+        $bullets = [];
         $headings = [];
         $ordinals = [];
         $specials = new FixSpecials($findings->source, $this->fixable);
@@ -304,6 +384,11 @@ final class Fixer
                 continue;
             }
             $code = $entry->code->value;
+            if ($code === 'djot-plus-bullet') {
+                $bullets[] = $entry->range->startOffset;
+
+                continue;
+            }
             $heading = $code === 'snippet-in-heading-id';
             $edit = $heading ? null : ($specials->edit($entry) ?? $this->regularEdit($findings->source, $entry));
             if ($edit === null && !$heading) {
@@ -323,6 +408,12 @@ final class Fixer
             $edits[] = new FixEdit($edit[0], $edit[1], $edit[2], $edit[3], $site);
         }
 
+        // A new item can turn the lines below it into code, so the other edits wait for a pass without one.
+        $opened = $this->bulletEdits($findings, $bullets, $kept);
+        if ($opened !== []) {
+            return $opened;
+        }
+
         // The edits of a heading hold only together, so they wait for a pass without other edits to conflict with.
         return $edits === [] && $headings !== [] ? $this->headingEdits($findings->source, $headings) : $edits;
     }
@@ -330,12 +421,57 @@ final class Fixer
     private function mayFix(Diagnostic $entry, FixKeptText $kept): bool
     {
         $rule = $entry->code->value;
-        if ($this->only !== null && $rule !== $this->only) {
+        if (!$this->applies($rule)) {
             return false;
         }
 
         // An id line above the heading changes no label.
         return $rule === 'snippet-in-heading-id' || $entry->range === null || !$kept->meets($rule, $entry->range);
+    }
+
+    private function applies(string $rule): bool
+    {
+        return $this->only === null || $rule === $this->only;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Cli\FixFindings $findings
+     * @param list<int> $starts The start of each finding.
+     * @param \MarkupCarve\Carve\Cli\FixKeptText $kept
+     *
+     * @return list<\MarkupCarve\Carve\Cli\FixEdit> One for each `+` mark.
+     */
+    private function bulletEdits(FixFindings $findings, array $starts, FixKeptText $kept): array
+    {
+        $rule = 'djot-plus-bullet';
+        if ($starts === [] || !$this->fixesBullets || !isset($this->fixable[$rule]) || !$this->applies($rule)) {
+            return [];
+        }
+        $bullets = new FixBullets();
+        $reported = [];
+        foreach ($starts as $start) {
+            $reported += [$start => true] + array_fill_keys($bullets->chain($findings->source, $start), true);
+        }
+        $marks = $reported + array_fill_keys($bullets->hidden($findings->source), false);
+        ksort($marks);
+        $sites = [];
+        $withheld = $bullets->beforeComments($findings->source);
+        foreach (array_keys($marks) as $mark) {
+            $site = $findings->site($mark);
+            $key = $rule . ':' . $site->line . ':' . $site->column;
+            $held = isset($this->excluded[$key]) || isset($this->heldBullets[$key]);
+            if (!$held && !$kept->meets($rule, new ByteRange($mark, $mark + 1))) {
+                $sites[$mark] = new FixSite($site->line, $site->column, $key);
+            } elseif (!isset($this->heldBullets[$key])) {
+                $withheld[] = $mark;
+            }
+        }
+        $edits = [];
+        foreach ($bullets->opening($findings->source, array_intersect_key($marks, $sites), $withheld) as $mark) {
+            $edits[] = new FixEdit($mark, $mark + 1, '-', $rule, $sites[$mark]);
+        }
+
+        return $edits;
     }
 
     /**
@@ -369,7 +505,7 @@ final class Fixer
             return null;
         }
         $replacement = self::replacement($source, $entry->code->value, $range);
-        if ($replacement === null || $entry->code->value === 'djot-plus-bullet' && !self::opensList($source, $range, $replacement)) {
+        if ($replacement === null) {
             return null;
         }
         $start = $range->startOffset;
@@ -385,34 +521,6 @@ final class Fixer
         }
 
         return [$start, $end, $replacement, $entry->code->value];
-    }
-
-    private static function opensList(string $source, ByteRange $range, string $replacement): bool
-    {
-        $changed = substr_replace($source, $replacement, $range->startOffset, $range->endOffset - $range->startOffset);
-        $tree = DeepJson::decode(Carve::encodeTree(Carve::parse($changed)), true);
-
-        return is_array($tree) && self::hasItemAt($tree, $range->startOffset);
-    }
-
-    /**
-     * @param array<mixed> $node
-     * @param int $offset
-     */
-    private static function hasItemAt(array $node, int $offset): bool
-    {
-        $pos = $node['pos'] ?? null;
-        if (($node['type'] ?? null) === 'list_item' && is_array($pos) && ($pos['startOffset'] ?? null) === $offset) {
-            return true;
-        }
-        $children = $node['children'] ?? null;
-        foreach (is_array($children) ? $children : [] as $child) {
-            if (is_array($child) && self::hasItemAt($child, $offset)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private function readCatalog(): void
@@ -471,7 +579,6 @@ final class Fixer
             'djot-subscript-tilde' => preg_replace('/^~(.*)~$/s', '{,$1,}', $text),
             'djot-superscript-caret' => preg_replace('/^\^(.*)\^$/s', '{^$1^}', $text),
             'heading-closing-hashes' => '',
-            'djot-plus-bullet' => preg_replace('/^\+/', '-', $text),
             'thematic-break-spelling' => '***',
             default => null,
         };

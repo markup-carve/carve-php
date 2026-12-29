@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\NodeType;
  * stands before the nodes in its slots; entries the order does not decide keep the order in which they were found.
  *
  * @internal
+ * @phpstan-type TreeNode \MarkupCarve\Carve\Ast\Node|array<mixed>
  */
 final class EntryOrder
 {
@@ -52,6 +53,22 @@ final class EntryOrder
     ];
 
     /**
+     * The nodes on the way to the last path, each with the length of its key in `$key`.
+     *
+     * @var \MarkupCarve\Carve\Writer\PathTrail<array{TreeNode, int}>
+     */
+    private readonly PathTrail $trail;
+
+    private string $key = '';
+
+    private function __construct(private readonly Node $tree)
+    {
+        /** @var \MarkupCarve\Carve\Writer\PathTrail<array{TreeNode, int}> $trail */
+        $trail = new PathTrail([$tree, 0]);
+        $this->trail = $trail;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      *
@@ -64,9 +81,10 @@ final class EntryOrder
         }
         $entries = array_values($entries);
         $keys = [];
+        $order = new self($tree);
         $ordered = true;
         foreach ($entries as $at => $entry) {
-            $keys[$at] = self::key($tree, $entry->path ?? '');
+            $keys[$at] = $order->key($entry->path ?? '');
             $ordered = $ordered && ($at === 0 || strcmp($keys[$at - 1], $keys[$at]) <= 0);
         }
         if ($ordered) {
@@ -81,29 +99,33 @@ final class EntryOrder
     /**
      * Per node on the way down a 1, its slot and its index; a 0 when the rest names a field of the last node, which so
      * comes before the nodes in its slots. Packed big-endian, so a byte compare is the document order.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param string $path
      */
-    private static function key(Node $tree, string $path): string
+    private function key(string $path): string
     {
-        $segments = $path === '' ? [] : explode('/', substr($path, 1));
+        [[$node, $length], $end] = $this->trail->at($path);
+        if ($end === strlen($path)) {
+            return substr($this->key, 0, $length);
+        }
+        $key = substr($this->key, 0, $length);
+        $segments = explode('/', substr($path, $end + 1));
         $count = count($segments);
-        $key = [];
-        $node = $tree;
         for ($at = 0; $at < $count;) {
-            $step = self::step($tree, $node, $segments, $at);
+            $step = self::step($this->tree, $node, $segments, $at);
             if ($step === null) {
-                $key[] = 0;
-
                 break;
             }
             [$node, $used, $parts] = $step;
-            array_push($key, 1, ...$parts);
-            $at += $used;
+            $key .= pack('N*', 1, ...$parts);
+            for ($last = $at + $used; $at < $last; $at++) {
+                $end += 1 + strlen($segments[$at]);
+            }
+            $this->trail->add($path, $end, [$node, strlen($key)]);
+        }
+        if (strlen($key) > $length) {
+            $this->key = $key;
         }
 
-        return pack('N*', ...$key);
+        return $at < $count ? $key . pack('N', 0) : $key;
     }
 
     /**
@@ -114,7 +136,7 @@ final class EntryOrder
      * @param array<string> $segments
      * @param int $at
      *
-     * @return array{\MarkupCarve\Carve\Ast\Node|array<mixed>, int, array<int>}|null
+     * @return array{TreeNode, int, array<int>}|null
      */
     private static function step(Node $tree, Node|array $node, array $segments, int $at): ?array
     {
@@ -154,7 +176,7 @@ final class EntryOrder
      * @param int $used
      * @param array<int> $parts
      *
-     * @return array{\MarkupCarve\Carve\Ast\Node|array<mixed>, int, array<int>}|null
+     * @return array{TreeNode, int, array<int>}|null
      */
     private static function nodeAt(mixed $value, array $segments, int $at, int $used, array $parts): ?array
     {
@@ -187,7 +209,7 @@ final class EntryOrder
      * @param int $at The segment after `metadata`.
      * @param array<int> $parts
      *
-     * @return array{\MarkupCarve\Carve\Ast\Node|array<mixed>, int, array<int>}|null
+     * @return array{TreeNode, int, array<int>}|null
      */
     private static function metadataStep(array $metadata, array $segments, int $at, array $parts): ?array
     {
@@ -217,7 +239,7 @@ final class EntryOrder
      * @param int $at The segment after the metadata slot.
      * @param array<int> $parts
      *
-     * @return array{\MarkupCarve\Carve\Ast\Node|array<mixed>, int, array<int>}|null
+     * @return array{TreeNode, int, array<int>}|null
      */
     private static function partStep(string $slot, array $value, array $segments, int $at, array $parts): ?array
     {
@@ -248,7 +270,7 @@ final class EntryOrder
      * @param int $used
      * @param array<int> $parts
      *
-     * @return array{\MarkupCarve\Carve\Ast\Node|array<mixed>, int, array<int>}|null
+     * @return array{TreeNode, int, array<int>}|null
      */
     private static function fieldStep(array $fields, array $segments, int $at, int $used, array $parts): ?array
     {
@@ -271,7 +293,7 @@ final class EntryOrder
      * @param int $used
      * @param array<int> $parts
      *
-     * @return array{\MarkupCarve\Carve\Ast\Node|array<mixed>, int, array<int>}|null
+     * @return array{TreeNode, int, array<int>}|null
      */
     private static function valueStep(array $field, array $segments, int $at, int $used, array $parts): ?array
     {

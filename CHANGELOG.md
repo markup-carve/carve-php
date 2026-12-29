@@ -12,7 +12,9 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 ### Fixes
 
 - The writer keeps a heading when a carriage return and a line feed in front of its content stand in two nodes of a supplied tree, such as one in small caps, or have blanks between them (markup-carve/carve#8958).
+- `carve fix` with `djot-plus-bullet` turned on leaves a `+` line alone that is code, a comment or a table row once the `+` marks around it are list items. It used to write `-` there. Other fixes leave such new code alone too. A bullet whose fix would add a finding stays and holds back fewer of the other bullets, and the time now grows linearly with the number of bullets (markup-carve/carve#8907).
 - The writer escapes a `{%` in a mark or link text in front of a line comment when the `%}` stands behind the mark. The text between them used to become a comment (#7806, #8016).
+- Writing a tree with deeply nested small caps no longer takes cubic time (#8006).
 
 ## [0.2.3] - 2026-12-17
 
