@@ -104,6 +104,17 @@ final class CaptionBelowSection8971Test extends TestCase
         yield 'hard break behind a comment' => [[self::paragraph(self::comment(), $hard, self::text('b'))]];
         yield 'soft and hard break' => [[self::paragraph(self::text('a'), self::soft(), self::comment(), $hard, self::text('b'))]];
         yield 'line feed before a non-breaking space' => [[self::paragraph(self::text("a\nb"), $space)]];
+        yield 'only a ruby without pairs' => [[self::named(self::ruby())]];
+        yield 'a break and a ruby without pairs' => [[self::paragraph(self::soft(), self::ruby())]];
+        yield 'a ruby without pairs in front of a paragraph' => [
+            [self::paragraph(self::ruby()), self::named(self::soft(), self::text('b'))],
+        ];
+
+        yield 'breaks behind a lost paragraph' => [
+            [self::named(self::text("\n")), self::paragraph(self::soft(), self::text('b'), self::soft())],
+        ];
+
+        yield 'two breaks at the end' => [[self::paragraph(self::text('b'), self::soft(), self::soft())]];
         yield 'blank line before a non-breaking space' => [[self::paragraph(self::text("b\n\nc"), $space)]];
     }
 
@@ -143,6 +154,22 @@ final class CaptionBelowSection8971Test extends TestCase
             ["| a |\n^\n  b\n", ['structure /0', 'structure /0/0/caption', 'field /0/0/caption/0/0/value']],
             self::written(self::section($table)),
         );
+    }
+
+    public function testEachBreakAtTheEndIsReported(): void
+    {
+        $table = self::table(self::paragraph(self::text('b'), self::soft(), self::soft()));
+
+        self::assertSame(["| a |\n^ b\n", ['structure /0/caption/0/1', 'structure /0/caption/0/2']], self::written($table));
+    }
+
+    public function testATextThatReadsAsACommentOnlyInTheSectionKeepsItsReport(): void
+    {
+        $table = self::table(self::paragraph(self::text("b\r"), self::soft(), self::text('%% x')));
+        [$source, $losses] = self::written(self::section($table));
+
+        self::assertSame("| a |\n^ b\r\n%% x\n", $source);
+        self::assertContains('field /0/0/caption/0/2/value', $losses);
     }
 
     public function testEachCaptionIsReportedAtItsOwnPlace(): void

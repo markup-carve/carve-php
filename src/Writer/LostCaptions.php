@@ -43,7 +43,20 @@ final class LostCaptions
      */
     private const FIELD = '~(?<=/caption|/\d)/(?!children/|children$|caption$)[a-zA-Z]+(?:/[a-zA-Z]+(?:/\d+)*)?$~D';
 
+    /**
+     * @var int The characters that captions are written with alone, for each one of the source and for a short source. The
+     *   definitions that many captions share would else make the work grow with both.
+     */
+    private const ROOM = 64;
+
+    /**
+     * @var int
+     */
+    private const LEAST_ROOM = 65536;
+
     private readonly ReadonlyInput $arrays;
+
+    private int $room = 0;
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
@@ -75,19 +88,22 @@ final class LostCaptions
         $wrappers = new RubyWrappers($this->read, $this->arrays);
         $lines = null;
         $sections = [];
+        $this->room = self::LEAST_ROOM + self::ROOM * strlen($written->source);
         foreach ($this->unread((new CaptionPlaces($this->read, $lost))->in($tree), $spelled) as [$place, $caption, $read]) {
             $path = $place->path . '/caption';
-            if (isset($found[$path])) {
-                $found[$path] = $wrappers->settled($found[$path], $caption, $path, $read?->caption);
-            }
-            if ($read !== null && $read->caption === null && isset($found[$path])) {
-                $isJoined = $this->isJoinedToMark($read->host, $written->source);
-                $found[$path] = $this->withLostCaption($found[$path], $caption, $path, $isJoined);
-            }
-            if ($place->isBelowLost) {
+            $reports = $this->reportsIn($found[$path] ?? [], $caption, $path, $read, $wrappers, $written->source);
+            if ($place->isBelowLost && !$this->isReported($reports, $caption, $path, $read?->caption)) {
                 $lines ??= array_fill_keys(array_map($this->content(...), explode("\n", $written->source)), true);
-                $found[$path] = $this->reportsAlone($copy, $place, $caption, $found[$path] ?? [], $lines);
-                $sections += $found[$path] === [] ? [] : $this->sectionsAround($tree, $place->path, $lost, $sections);
+                $reports = $this->reportsAlone($copy, $place, $caption, $reports, $lines, $read?->caption);
+            }
+            if ($reports === []) {
+                unset($found[$path]);
+
+                continue;
+            }
+            $found[$path] = (new CaptionEndBreaks($this->read))->with($reports, $caption, $path);
+            if ($place->isBelowLost) {
+                $sections += $this->sectionsAround($tree, $place->path, $lost, $sections);
             }
         }
 
@@ -97,6 +113,35 @@ final class LostCaptions
         $entries = array_merge($entries, array_values($sections), ...array_values($found));
 
         return new WriteResult($written->source, EntryOrder::sort($tree, $entries));
+    }
+
+    /**
+     * `$entries`, the reports of a caption in the tree, as its read-back settles them.
+     *
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     * @param \MarkupCarve\Carve\Ast\Node\Caption $caption
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\CaptionPlace|null $read
+     * @param \MarkupCarve\Carve\Writer\RubyWrappers $wrappers
+     * @param string $source
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function reportsIn(
+        array $entries,
+        Caption $caption,
+        string $path,
+        ?CaptionPlace $read,
+        RubyWrappers $wrappers,
+        string $source,
+    ): array {
+        if ($entries === []) {
+            return [];
+        }
+        $entries = $wrappers->settled($entries, $caption, $path, $read?->caption);
+
+        return $read !== null && $read->caption === null
+            ? $this->withLostCaption($entries, $caption, $path, $this->isJoinedToMark($read->host, $source)) : $entries;
     }
 
     /**
@@ -178,6 +223,17 @@ final class LostCaptions
         }
     }
 
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     * @param \MarkupCarve\Carve\Ast\Node\Caption $caption
+     * @param string $path
+     * @param \MarkupCarve\Carve\Ast\Node\Caption|null $read
+     */
+    private function isReported(array $entries, Caption $caption, string $path, ?Caption $read): bool
+    {
+        return $read !== null && (new ReportedLosses($this->arrays))->areAll($entries, $caption, $path, $read);
+    }
+
     private function isEqual(Caption $caption, Caption $read): bool
     {
         return TreeEquality::equal($this->arrays->subtree($caption), $this->arrays->subtree($read));
@@ -220,25 +276,37 @@ final class LostCaptions
     }
 
     /**
-     * The reports of a caption that is written alone. `$entries`, its reports in the tree, stay where they name another node
-     * and a report on what is around the caption can stand for that loss. They all stay where the caption has other lines.
+     * The reports of a caption that is written alone. `$entries`, its reports in the tree, stay for a node without one
+     * there where a report on what is around the caption can stand for it. They all stay where the caption has other lines
+     * and where no room is left.
      *
      * @param \MarkupCarve\Carve\Writer\CaptionCopy $copy
      * @param \MarkupCarve\Carve\Writer\CaptionPlace $place
      * @param \MarkupCarve\Carve\Ast\Node\Caption $caption
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param array<string, true> $lines The lines of the source.
+     * @param \MarkupCarve\Carve\Ast\Node\Caption|null $read What the caption reads back as in the source, if that is known.
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private function reportsAlone(CaptionCopy $copy, CaptionPlace $place, Caption $caption, array $entries, array $lines): array
-    {
+    private function reportsAlone(
+        CaptionCopy $copy,
+        CaptionPlace $place,
+        Caption $caption,
+        array $entries,
+        array $lines,
+        ?Caption $read,
+    ): array {
+        if ($this->room <= 0) {
+            return $entries;
+        }
         $small = $copy->of($place, $caption);
         [$path, $alone] = [$place->path . '/caption', $copy->path() . '/caption'];
         $moved = new MovedLayout(static fn (string $at): ?string => str_starts_with($at . '/', $path . '/')
             ? $alone . substr($at, strlen($path)) : null);
         $written = ($this->write)($small, $moved);
-        if (in_array('writer-refused', $written->codes(), true) || !$this->holdsLines($written->source, $lines)) {
+        $this->room -= strlen($written->source);
+        if (in_array('writer-refused', $written->codes(), true) || !$this->isSameWrite($written->source, $place, $lines, $read)) {
             return $entries;
         }
         $found = [];
@@ -249,7 +317,10 @@ final class LostCaptions
             }
         }
 
-        return [...$found, ...$this->unnamed($entries, $found)];
+        // A report on what is around the caption can stand for losses in it. That of the caption itself covers them.
+        $isWhole = count($found) === count($written->diagnostics) || in_array($path, $this->paths($found), true);
+
+        return $isWhole ? $found : [...$found, ...$this->unnamed($entries, $found)];
     }
 
     /**
@@ -286,6 +357,30 @@ final class LostCaptions
     private function paths(array $entries): array
     {
         return array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $entries);
+    }
+
+    /**
+     * Whether the only caption of `$source` is written as the one of `$place` is in the source with `$lines`, where it reads
+     * as `$read`.
+     *
+     * @param string $source
+     * @param \MarkupCarve\Carve\Writer\CaptionPlace $place
+     * @param array<string, true> $lines
+     * @param \MarkupCarve\Carve\Ast\Node\Caption|null $read
+     */
+    private function isSameWrite(string $source, CaptionPlace $place, array $lines, ?Caption $read): bool
+    {
+        if (!$this->holdsLines($source, $lines)) {
+            return false;
+        }
+        if ($read === null) {
+            return true;
+        }
+        $hosts = (new CaptionPlaces($this->read))->in((new ReadbackParse())->tree($source, true))[$place->host::class] ?? [];
+        // A quote that holds the block stands in front of it.
+        $alone = $hosts === [] ? null : end($hosts)->caption;
+
+        return $alone !== null && $this->isEqual($alone, $read);
     }
 
     /**
