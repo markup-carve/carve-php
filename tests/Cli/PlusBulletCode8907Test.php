@@ -88,6 +88,14 @@ final class PlusBulletCode8907Test extends TestCase
         self::assertSame('- ' . $code . $spans . "\n- " . $code, Fixer::fix($source, ['rules' => ['djot-plus-bullet' => 'on']]));
     }
 
+    public function testAHiddenLineStaysInACodeSpanThatAKeptMarkOpens(): void
+    {
+        $rest = "T\n\n+ + ```git add\n+ git commit``` now\n";
+        $code = "```\n  a\n  ```\n\n";
+        $fixed = Fixer::fix('+ ' . $code . $rest, ['rules' => ['djot-plus-bullet' => 'on']]);
+        self::assertStringContainsString("```git add\n+ git commit``` now\n", $fixed);
+    }
+
     public function testAMarkThatStaysHoldsBackNoOtherRule(): void
     {
         self::assertSame(
@@ -107,6 +115,11 @@ final class PlusBulletCode8907Test extends TestCase
             'text between' => ["+ ```\n  + x\n  ```\n\npara\n\n"],
             'paragraph in the item' => ["+ ```\n  + x\n  ```\n  text\n"],
             'comment' => ["+ - %%%\n    + x\n    %%%\n"],
+            'line comment between' => ["+ ```\n  a\n  ```\n%% c\n"],
+            'heading item between' => ["+ ```\n  a\n  ```\n+ # h\n"],
+            'table item between' => ["+ | a |\n+ ```\n  a\n  ```\n"],
+            'quote' => ["> + ```\n>   a\n>   ```\n>\n"],
+            'div line between' => ["+ ```\n  a\n  ```\n:::\n"],
             'nested' => ["+ a\n  + ```\n    + x\n    ```\n"],
         ];
     }
@@ -114,7 +127,7 @@ final class PlusBulletCode8907Test extends TestCase
     #[DataProvider('fences')]
     public function testAFenceDoesNotHideTheBulletsBelowIt(string $item): void
     {
-        $fixed = (string)preg_replace('/^( *)\+(?! x)/m', '$1-', $item);
+        $fixed = (string)preg_replace('/^([> ]*)\+(?! x)/m', '$1-', $item);
         $start = hrtime(true);
         self::assertSame(str_repeat($fixed, 300), Fixer::fix(str_repeat($item, 300), ['rules' => ['djot-plus-bullet' => 'on']]));
         self::assertLessThan(20.0, (hrtime(true) - $start) / 1e9);

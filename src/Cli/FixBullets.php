@@ -6,13 +6,14 @@ namespace MarkupCarve\Carve\Cli;
 
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
@@ -104,30 +105,56 @@ final class FixBullets
      */
     public function opening(string $source, array $marks, array $withheld): array
     {
-        foreach ($withheld as $mark) {
-            $source[$mark] = '-';
-        }
+        $written = $this->write($source, $withheld);
         for ($round = 0; $marks !== [] && $round < self::MAX_ROUNDS; $round++) {
-            $changed = $source;
-            foreach ($marks as $mark => $reported) {
-                $changed[$mark] = '-';
-            }
-            $document = Carve::parse($changed);
-            $items = $this->items($document);
-            $ends = $this->textEnds($document, $changed);
-            $open = [];
-            foreach ($marks as $mark => $reported) {
-                if (isset($items[$mark]) && ($reported || $this->isBelowText($source, $mark, $ends))) {
-                    $open[$mark] = $reported;
-                }
-            }
+            $open = $this->judge($written, $marks);
             if (count($open) === count($marks)) {
                 break;
             }
             $marks = $open;
         }
+        if ($withheld !== [] && in_array(false, $marks, true)) {
+            // A withheld mark can leave a code span open that its item would end.
+            $marks = array_filter($marks) + $this->judge($source, $marks);
+            ksort($marks);
+        }
 
         return array_keys($marks);
+    }
+
+    /**
+     * The marks that open an item, and that a finding reports or would report once the marks above are written.
+     *
+     * @param string $source
+     * @param array<int, bool> $marks
+     *
+     * @return array<int, bool>
+     */
+    private function judge(string $source, array $marks): array
+    {
+        $changed = $this->write($source, array_keys($marks));
+        $document = Carve::parse($changed);
+        $items = $this->items($document);
+        $ends = $this->textEnds($document, strlen($changed));
+
+        return array_filter(
+            $marks,
+            fn (bool $reported, int $mark): bool => isset($items[$mark]) && ($reported || $this->isFree($changed, $mark, $ends)),
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+
+    /**
+     * @param string $source
+     * @param list<int> $marks
+     */
+    private function write(string $source, array $marks): string
+    {
+        foreach ($marks as $mark) {
+            $source[$mark] = '-';
+        }
+
+        return $source;
     }
 
     /**
@@ -159,26 +186,31 @@ final class FixBullets
     }
 
     /**
-     * Where a paragraph, code or a block comment ends. Below another block, as a table, a `+` line can belong to that
-     * block, and below a paragraph with a backtick or a brace to a code span or a comment in it.
+     * The ends of the blocks of text: false where a code span or a comment can be open there, true for other paragraphs and
+     * for code and block comments.
      *
-     * @return array<int, bool> By offset; false for the end of a caption.
+     * @return array<int, bool> By offset.
      */
-    private function textEnds(Document $document, string $source): array
+    private function textEnds(Document $document, int $length): array
     {
-        $ends = [];
-        foreach ((new NodeWalker($document))->all() as $node) {
-            if ($node instanceof Caption && $node->pos !== null) {
-                $ends[$node->pos->endOffset] = false;
-
-                continue;
+        $nodes = (new NodeWalker($document))->all();
+        $openers = str_repeat(' ', $length);
+        foreach ($nodes as $node) {
+            if ($node instanceof Text && $node->pos !== null && preg_match('/`|\{%/', $node->value) === 1) {
+                $openers[$node->pos->startOffset] = '`';
             }
-            $range = $node instanceof Paragraph ? $node->pos : $this->verbatim($node);
+        }
+        $ends = [];
+        foreach ($nodes as $node) {
+            $inline = $node instanceof Paragraph || $node instanceof Heading;
+            $range = $inline ? $node->pos : $this->verbatim($node);
             if ($range === null) {
                 continue;
             }
-            $length = $range->endOffset - $range->startOffset;
-            if (!$node instanceof Paragraph || strcspn($source, '`{', $range->startOffset, $length) === $length) {
+            $size = $range->endOffset - $range->startOffset;
+            if ($inline && strcspn($openers, '`', $range->startOffset, $size) < $size) {
+                $ends[$range->endOffset] = false;
+            } elseif (!$node instanceof Heading) {
                 $ends[$range->endOffset] ??= true;
             }
         }
@@ -196,21 +228,39 @@ final class FixBullets
     }
 
     /**
-     * Whether the line above the mark is blank or the end of a text.
+     * Whether no text above takes the line of the mark in: a code span or comment that is open there, or a table.
      *
      * @param string $source
      * @param int $mark
      * @param array<int, bool> $ends
      */
-    private function isBelowText(string $source, int $mark, array $ends): bool
+    private function isFree(string $source, int $mark, array $ends): bool
     {
-        $break = strrpos($source, "\n", $mark - strlen($source));
-        if ($break === false) {
-            return true;
-        }
-        $before = $break > 0 ? strrpos($source, "\n", $break - 1 - strlen($source)) : false;
-        $above = substr($source, $before === false ? 0 : $before + 1, $break - ($before === false ? 0 : $before + 1));
+        $end = $this->endAbove($source, $mark);
+        $strict = strcspn($source, '|', $mark) < strcspn($source, "\n", $mark);
+        while ($end !== null) {
+            $before = $this->endAbove($source, $end);
+            $above = substr($source, $before === null ? 0 : $before + 1, $end - ($before === null ? 0 : $before + 1));
+            if (preg_match('/^[ \t>]*%%(?!%)/', $above) !== 1) {
+                $text = $ends[$end] ?? $ends[$end + 1] ?? $ends[$end - 1] ?? null;
 
-        return trim($above) === '' || ($ends[$break] ?? $ends[$break + 1] ?? $ends[$break - 1] ?? false);
+                return trim($above) === '' || ($strict ? $text === true : $text !== false);
+            }
+            // A table or a caption goes on behind a line comment.
+            $strict = true;
+            $end = $before;
+        }
+
+        return true;
+    }
+
+    /**
+     * Where the line above an offset ends.
+     */
+    private function endAbove(string $source, int $offset): ?int
+    {
+        $end = $offset === 0 ? false : strrpos($source, "\n", $offset - 1 - strlen($source));
+
+        return $end === false ? null : $end;
     }
 }
