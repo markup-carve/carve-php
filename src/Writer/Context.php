@@ -357,6 +357,8 @@ final class Context
      */
     public array $spanTexts = [];
 
+    public ?CommentClosers $commentClosers = null;
+
     public ?State $writerState = null;
 
     /**
