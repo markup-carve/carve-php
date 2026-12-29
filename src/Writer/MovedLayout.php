@@ -28,6 +28,27 @@ final readonly class MovedLayout
     {
     }
 
+    /**
+     * The way of the nodes to their places in a copy of the copy.
+     */
+    public function then(?self $next): self
+    {
+        $first = $this->path;
+        if ($next === null || $first === null) {
+            return $this;
+        }
+        $second = $next->path;
+        if ($second === null) {
+            return $next;
+        }
+
+        return new self(static function (string $path) use ($first, $second): ?string {
+            $moved = $first($path);
+
+            return $moved === null ? null : $second($moved);
+        });
+    }
+
     public function of(?Layout $layout): ?Layout
     {
         if ($this->path === null) {
