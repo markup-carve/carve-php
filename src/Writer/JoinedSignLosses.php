@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Generated\Tables;
 
 /**
  * C2-W-117: the signs of smart punctuation that read back as part of a text or of another sign, each reported at its own
@@ -40,13 +41,27 @@ final class JoinedSignLosses
     public function with(Document $tree, Document $readback): WriteResult
     {
         // The loss of the document stands for all of it.
-        if ($this->written->diagnostics === [] || isset($this->lost[''])) {
+        if ($this->written->diagnostics === [] || isset($this->lost['']) || !$this->holdsSpelling()) {
             return $this->written;
         }
         $reports = $this->inBlocks($this->read->childList($tree), $this->read->childList($readback), '/children');
 
         return $reports === [] ? $this->written
             : new WriteResult($this->written->source, [...$this->written->diagnostics, ...$reports]);
+    }
+
+    /**
+     * Whether the source holds the characters of a sign, which are written also where the sign is lost.
+     */
+    private function holdsSpelling(): bool
+    {
+        foreach (Tables::SMART_SOURCES as $spelling) {
+            if (stripos($this->written->source, $spelling) !== false) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
