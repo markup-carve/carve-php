@@ -27,6 +27,7 @@ final class HubWithoutLibrariesTest extends TestCase
         $this->assertSame('gfm ' . $commonmark, $report['gfm']);
         $this->assertSame($djot, $report['djot']);
         $this->assertSame("Hi\n", $report['html']);
+        $this->assertSame("== a\u{A0}[b]{}\n", $report['htmlNoBreakSpace']);
         $this->assertSame([2, '', "carve[import-input-invalid]: <stdin>: $djot\n"], $report['cli']);
         $this->assertSame([2, '', "carve[input-invalid]: gfm $commonmark\n"], $report['directory']);
         $this->assertFalse($report['directoryOutput']);

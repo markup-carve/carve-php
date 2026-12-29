@@ -29,6 +29,7 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Import\Elements;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\ReferenceKeys;
+use MarkupCarve\Carve\Import\Whitespace;
 
 /**
  * The library renderer without its URL blanking: the HTML importer's URL policy (C2-M-051) decides and reports every destination.
@@ -243,7 +244,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
      *
      * @var string
      */
-    public const JS_SPACE = '\t\n\x{0B}\f\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}';
+    public const JS_SPACE = Whitespace::JS_SPACE;
 
     /**
      * The characters the 0.1 importer percent-encoded in a destination; Carve cannot spell whitespace there (C2-I-067).
