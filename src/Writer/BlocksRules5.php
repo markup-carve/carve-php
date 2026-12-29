@@ -284,7 +284,18 @@ trait BlocksRules5
         $fenced = $this->w->entry($path)?->fenced === true;
         $this->fencedQuotes[spl_object_id($node)] = $fenced;
         if ($fenced) {
-            $this->fenced($node, $path, $prefix, ' >', false, fn () => $this->blocks($children, $path . '/children', $prefix));
+            $inside = count($children) - $this->commentsBelowCloser($node, $children);
+            $this->fenced(
+                $node,
+                $path,
+                $prefix,
+                ' >',
+                false,
+                fn () => $this->blocks(array_slice($children, 0, $inside), $path . '/children', $prefix),
+            );
+            foreach (array_slice($children, $inside, null, true) as $at => $late) {
+                $this->comment($late, $path . '/children/' . $at, $prefix);
+            }
         } elseif ($children === []) {
             $this->w->emit($prefix, Shape::QUOTE);
         } else {
@@ -296,6 +307,34 @@ trait BlocksRules5
             }
         }
         $this->caption($this->w->read->node($node, 'caption'), $path . '/caption', $prefix);
+    }
+
+    /**
+     * C2-A-082: the number of comments at the end of a fenced quote that stand between its closer and its caption: those
+     * that a list above them would read in (C2-B-138). Every other comment stands inside the fence.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     *
+     * @return int
+     */
+    private function commentsBelowCloser(Node $node, array $children): int
+    {
+        if (!$this->hasCaption($node)) {
+            return 0;
+        }
+        $first = count($children);
+        while ($first > 0 && $children[$first - 1] instanceof Comment) {
+            $first--;
+            if ($this->w->read->form($children[$first]) !== 'line' || $this->isRegionMarker($children[$first])) {
+                return 0;
+            }
+        }
+        if ($first === 0 || $first === count($children) || !$this->isReadIntoContainer($children[$first - 1], $children[$first])) {
+            return 0;
+        }
+
+        return count($children) - $first;
     }
 
     /**
