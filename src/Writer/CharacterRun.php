@@ -190,6 +190,26 @@ final class CharacterRun
         return $this;
     }
 
+    /**
+     * The kinds of the signs of smart punctuation, in their order.
+     *
+     * @return list<string>
+     */
+    public function signKinds(): array
+    {
+        return array_map(static fn (array $sign): string => $sign[1]->kind->value, array_values($this->signs));
+    }
+
+    /**
+     * The codes outside the comments, by their places.
+     *
+     * @return array<int, int>
+     */
+    public function outsideComments(): array
+    {
+        return array_filter($this->codes, fn (int $at): bool => $this->kinds[$at] !== self::COMMENT, ARRAY_FILTER_USE_KEY);
+    }
+
     private function text(string $value, int $kind, int $owner = -1): void
     {
         for ($at = 0, $length = strlen($value); $at < $length && !$this->full; $at++) {

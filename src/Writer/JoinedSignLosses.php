@@ -17,15 +17,19 @@ use MarkupCarve\Carve\Ast\Node\Text;
 final class JoinedSignLosses
 {
     /**
-     * @var array<string, true> The paths of the nodes with a structural loss. A sign that lost only its attributes is none.
+     * @var array<string, true> The paths of the nodes with a structural loss, and of the signs with a changed kind. A sign that
+     *   lost only its attributes is none.
      */
     private array $lost = [];
 
     public function __construct(private readonly NodeRead $read, private readonly WriteResult $written)
     {
         foreach ($written->diagnostics as $entry) {
+            $path = (string)$entry->path;
             if ($entry->code->value === 'structure-unspellable') {
-                $this->lost[(string)$entry->path] = true;
+                $this->lost[$path] = true;
+            } elseif (str_ends_with($path, '/kind')) {
+                $this->lost[substr($path, 0, -strlen('/kind'))] = true;
             }
         }
     }
@@ -46,7 +50,8 @@ final class JoinedSignLosses
     }
 
     /**
-     * The blocks of a list are compared one by one where as many read back, so that the alignment stays short.
+     * The blocks that read back as they are stay out. The others are compared as one group, as a block can vanish or read
+     * back as two, and one by one where that group is past the bounds of the alignment.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $read
@@ -56,15 +61,11 @@ final class JoinedSignLosses
      */
     private function inBlocks(array $nodes, array $read, string $path): array
     {
-        if (count($nodes) !== count($read)) {
-            return $this->reports($nodes, $read, $path);
-        }
         $reports = [];
-        foreach ($nodes as $at => $node) {
-            $found = $node instanceof BlockQuote && $read[$at] instanceof BlockQuote && $node->caption === null
-                ? $this->inBlocks($this->read->childList($node), $this->read->childList($read[$at]), "$path/$at/children")
-                : $this->reports([$at => $node], [$read[$at]], $path);
-            array_push($reports, ...$found);
+        foreach ((new BlockGaps($this->read))->between($nodes, $read) as [$group, $other]) {
+            $isPaired = count($group) === count($other) && (count($group) > 1 || reset($group) instanceof BlockQuote);
+            $found = $this->reports($group, $other, $path, !$isPaired);
+            array_push($reports, ...($found ?? $this->inPairs($group, $other, $path)));
         }
 
         return $reports;
@@ -77,39 +78,133 @@ final class JoinedSignLosses
      *
      * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private function reports(array $nodes, array $read, string $path): array
+    private function inPairs(array $nodes, array $read, string $path): array
+    {
+        $reports = [];
+        $read = array_values($read);
+        foreach (array_keys($nodes) as $nth => $at) {
+            [$node, $other] = [$nodes[$at], $read[$nth]];
+            $found = $node instanceof BlockQuote && $other instanceof BlockQuote && $node->caption === null
+                ? $this->inBlocks($this->read->childList($node), $this->read->childList($other), "$path/$at/children")
+                : $this->reports([$at => $node], [$other], $path, true) ?? [];
+            array_push($reports, ...$found);
+        }
+
+        return $reports;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $read
+     * @param string $path
+     * @param bool $isLast Whether no smaller group is left to compare.
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>|null Null past the bounds of the alignment.
+     */
+    private function reports(array $nodes, array $read, string $path, bool $isLast): ?array
     {
         $supplied = (new CharacterRun($this->read, $this->lost))->add($nodes, $path);
-        if ($supplied->signs === [] || $supplied->full) {
+        $open = $this->unreported($supplied);
+        if ($open === [] && !$supplied->full) {
             return [];
         }
         $other = (new CharacterRun($this->read))->add($read, $path);
-        $missing = $this->missing($supplied, $other);
+        if ($supplied->full || $other->full) {
+            return $isLast ? [] : null;
+        }
         // The alignment is the costly step, so it waits for a sign that can be lost.
-        if ($other->full || (max($missing) <= 0 && $this->holdsTexts($supplied, $other))) {
+        if ($supplied->signKinds() === $other->signKinds() && $this->holdsTexts($supplied, $other)) {
             return [];
         }
-        $targets = (new AlignedRuns())->targets($supplied->codes, $other->codes) ?? [];
+        $missing = $this->missing($supplied, $other);
+        $targets = $this->targets($supplied, $other);
+        if ($targets === null) {
+            return $isLast ? $this->entries($this->gone($open, $missing), $missing) : null;
+        }
         [$joined, $spent] = $this->joined($supplied, $other, $targets);
-        if ($joined === []) {
-            return [];
-        }
         // A sign that a text or another sign reads back as is none of the tree, and one that is reported but reads back
         // stands for itself. Neither makes up for a lost one.
         foreach (array_keys($spent) as $sign) {
             $kind = $other->signs[$sign][1]->kind->value;
             $missing[$kind] = ($missing[$kind] ?? 0) + 1;
         }
+
+        return $this->entries(array_intersect_key($open, $joined), $missing);
+    }
+
+    /**
+     * The signs without a report. What a source form gives has no path to report.
+     *
+     * @return array<int, array{string, \MarkupCarve\Carve\Ast\Node\SmartPunctuation}>
+     */
+    private function unreported(CharacterRun $supplied): array
+    {
+        $open = [];
+        foreach ($supplied->signs as $sign => [$path, $node]) {
+            if ($path !== null && !isset($this->lost[$path])) {
+                $open[$sign] = [$path, $node];
+            }
+        }
+
+        return $open;
+    }
+
+    /**
+     * Those of `$open` of which no sign of their kind reads back, so that no alignment has to tell which one is lost.
+     *
+     * @param array<int, array{string, \MarkupCarve\Carve\Ast\Node\SmartPunctuation}> $open
+     * @param array<string, int> $missing
+     *
+     * @return array<int, array{string, \MarkupCarve\Carve\Ast\Node\SmartPunctuation}>
+     */
+    private function gone(array $open, array $missing): array
+    {
+        $counts = array_count_values(array_map(static fn (array $sign): string => $sign[1]->kind->value, $open));
+
+        return array_filter($open, static fn (array $sign): bool => $missing[$sign[1]->kind->value] >= $counts[$sign[1]->kind->value]);
+    }
+
+    /**
+     * @param array<int, array{string, \MarkupCarve\Carve\Ast\Node\SmartPunctuation}> $signs
+     * @param array<string, int> $missing How many signs of each kind are reported at most.
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function entries(array $signs, array $missing): array
+    {
         $entries = new LossEntry();
         $reports = [];
-        foreach (array_keys($joined) as $sign) {
-            [$place, $node] = $supplied->signs[$sign];
-            if ($place !== null && !isset($this->lost[$place]) && $missing[$node->kind->value]-- > 0) {
-                $reports[] = $entries->node($node, $place);
+        foreach ($signs as [$path, $node]) {
+            if ($missing[$node->kind->value]-- > 0) {
+                $reports[] = $entries->node($node, $path);
             }
         }
 
         return $reports;
+    }
+
+    /**
+     * For each place of `$supplied` that reads back, its place in `$read`. The comments stay out: what one took is reported,
+     * and its length would use up the bounds.
+     *
+     * @return array<int, int>|null
+     */
+    private function targets(CharacterRun $supplied, CharacterRun $read): ?array
+    {
+        [$from, $to] = [$supplied->outsideComments(), $read->outsideComments()];
+        $targets = (new AlignedRuns())->targets(array_values($from), array_values($to));
+        if ($targets === null) {
+            return null;
+        }
+        [$places, $others] = [array_keys($from), array_keys($to)];
+        $aligned = [];
+        foreach ($targets as $at => $target) {
+            if ($target >= 0) {
+                $aligned[$places[$at]] = $others[$target];
+            }
+        }
+
+        return $aligned;
     }
 
     /**
@@ -155,11 +250,11 @@ final class JoinedSignLosses
      * @param \MarkupCarve\Carve\Writer\CharacterRun $supplied
      * @param \MarkupCarve\Carve\Writer\CharacterRun $read
      *
-     * @return non-empty-array<string, int>
+     * @return array<string, int>
      */
     private function missing(CharacterRun $supplied, CharacterRun $read): array
     {
-        $missing = ['' => 0];
+        $missing = [];
         foreach ($supplied->signs as [$path, $node]) {
             $kind = $node->kind->value;
             $missing[$kind] = ($missing[$kind] ?? 0) + ($path !== null && isset($this->lost[$path]) ? 0 : 1);

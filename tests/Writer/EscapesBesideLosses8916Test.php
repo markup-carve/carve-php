@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Writer\WriteResult;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -411,6 +412,28 @@ final class EscapesBesideLosses8916Test extends TestCase
             ],
         ];
 
+        $enDash = ['type' => 'smart_punctuation', 'kind' => 'en_dash', 'glyph' => '–', 'source' => '--'];
+        $emDash = ['type' => 'smart_punctuation', 'kind' => 'em_dash', 'glyph' => '—', 'source' => '---'];
+
+        yield 'two signs that read back as each other' => [
+            [$strong($enDash, $emDash, $comment)],
+            "{*----- %% x*}\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'structure-unspellable /children/0/children/0/children/0',
+                'structure-unspellable /children/0/children/0/children/1',
+                'field-unspellable /children/0/children/0/children/2/value',
+            ],
+        ];
+
+        $quote = ['type' => 'smart_punctuation', 'kind' => 'left_double_quote', 'glyph' => '“', 'source' => '"'];
+
+        yield 'sign with a report of its kind' => [
+            [self::text('a'), $quote, self::text('a')],
+            "a\"a\n",
+            ['field-unspellable /children/0/children/1/kind'],
+        ];
+
         // The first sign reads back without its attributes, and stands for no lost one.
         yield 'lost sign beside a reported one that reads back' => [
             [$unequal + ['attrs' => ['classes' => ['k']]], self::text('a'), $strong(self::text('=='), $unequal, $comment)],
@@ -423,6 +446,68 @@ final class EscapesBesideLosses8916Test extends TestCase
                 'field-unspellable /children/0/children/2/children/2/value',
             ],
         ];
+    }
+
+    /**
+     * A block that vanishes and one that reads back as two leave as many blocks, so the places of the blocks do not tell
+     * which one is which.
+     */
+    public function testASignInABlockThatReadsBackHasNoReport(): void
+    {
+        $unequal = ['type' => 'smart_punctuation', 'kind' => 'not_equal', 'glyph' => '≠', 'source' => '!='];
+        $written = $this->writeParagraphs([], [$unequal], [self::text('!'), self::SOFT_BREAK, self::SOFT_BREAK, self::text('x')]);
+
+        $this->assertNotContains('/children/1/children/0', $this->paths($written));
+    }
+
+    /**
+     * A comment that takes a long source does not use up the bounds of the alignment.
+     */
+    public function testALostSignBesideALongTakenSourceIsReported(): void
+    {
+        $unequal = ['type' => 'smart_punctuation', 'kind' => 'not_equal', 'glyph' => '≠', 'source' => '!='];
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'x'];
+        $written = $this->writeParagraphs([
+            ['type' => 'strong', 'children' => [self::text('=='), $unequal, $comment]],
+            ['type' => 'link', 'href' => str_repeat('a', 700), 'children' => [self::text('y')]],
+        ]);
+
+        $this->assertContains('/children/0/children/0/children/1', $this->paths($written));
+    }
+
+    /**
+     * Past those bounds a sign is still reported where none of its kind reads back.
+     */
+    public function testALostSignBesideALongTakenTextIsReported(): void
+    {
+        $unequal = ['type' => 'smart_punctuation', 'kind' => 'not_equal', 'glyph' => '≠', 'source' => '!='];
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'x'];
+        $written = $this->writeParagraphs([
+            ['type' => 'strong', 'children' => [self::text('=='), $unequal, $comment]],
+            self::text(str_repeat('ab ', 400) . 'c'),
+        ]);
+
+        $this->assertContains('/children/0/children/0/children/1', $this->paths($written));
+    }
+
+    /**
+     * @param array<array<string, mixed>> ...$paragraphs
+     */
+    private function writeParagraphs(array ...$paragraphs): WriteResult
+    {
+        return Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => array_map(static fn (array $inlines): array => ['type' => 'paragraph', 'children' => $inlines], $paragraphs),
+        ])));
+    }
+
+    /**
+     * @return array<string>
+     */
+    private function paths(WriteResult $written): array
+    {
+        return array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $written->diagnostics);
     }
 
     /**
