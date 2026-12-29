@@ -34,6 +34,11 @@ final class PlusBulletCode8907Test extends TestCase
                 12,
             ],
             'comment' => ["+ - %%%\n    + x\n    %%%\n+ b\n", "- - %%%\n    + x\n    %%%\n- b\n", 2],
+            'table rows' => [
+                "+ + | a |\n    + b |\n    + c |\n  + | d |\n    + e |\n+ f |\n",
+                "- - | a |\n    + b |\n    + c |\n  - | d |\n    + e |\n- f |\n",
+                4,
+            ],
             'comment behind a mark that is not reported' => ["+ a\n\n+ %%%\n  + x\n", "- a\n\n+ %%%\n  + x\n", 1],
             'comment behind the second mark' => ["+ + %%%\n    + x\n    %%%\n", "- + %%%\n    + x\n    %%%\n", 1],
             'code that opens in a later pass' => [

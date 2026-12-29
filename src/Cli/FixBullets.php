@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
+use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Position;
@@ -137,11 +138,110 @@ final class FixBullets
         $items = $this->items($document);
         $ends = $this->textEnds($document, strlen($changed));
 
+        $rows = $this->rows($changed, array_keys($marks), $document);
+
         return array_filter(
-            $marks,
+            array_diff_key($marks, $rows),
             fn (bool $reported, int $mark): bool => isset($items[$mark]) && ($reported || $this->isFree($changed, $mark, $ends)),
             ARRAY_FILTER_USE_BOTH,
         );
+    }
+
+    /**
+     * The marks that continue a table above them where they stay `+`.
+     *
+     * @param string $source
+     * @param list<int> $marks
+     * @param \MarkupCarve\Carve\Ast\Node\Document $document The parsed source.
+     *
+     * @return array<int, true>
+     */
+    private function rows(string $source, array $marks, Document $document): array
+    {
+        $columns = [];
+        foreach ($this->tables($document) as $table) {
+            $columns[$table->endOffset] = $this->column($source, $table->startOffset);
+        }
+        $candidates = [];
+        foreach ($columns === [] ? [] : $marks as $mark) {
+            $end = $this->textEndAbove($source, $mark);
+            if ($end === null || strcspn($source, '|', $mark) > strcspn($source, "\n", $mark)) {
+                continue;
+            }
+            $column = $this->column($source, $mark);
+            if ($column >= ($columns[$end] ?? PHP_INT_MAX)) {
+                $candidates[] = $mark;
+                $columns[$mark + strcspn($source, "\n", $mark)] = $column;
+                $source[$mark] = '+';
+            }
+        }
+        $rows = [];
+        foreach ($candidates === [] ? [] : $this->tables(Carve::parse($source)) as $table) {
+            for ($at = $this->firstFrom($candidates, $table->startOffset); ($candidates[$at] ?? PHP_INT_MAX) < $table->endOffset; $at++) {
+                $rows[$candidates[$at]] = true;
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The index of the first mark at or behind an offset.
+     *
+     * @param list<int> $marks
+     * @param int $offset
+     */
+    private function firstFrom(array $marks, int $offset): int
+    {
+        $low = 0;
+        $high = count($marks);
+        while ($low < $high) {
+            $middle = intdiv($low + $high, 2);
+            if ($marks[$middle] < $offset) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        return $low;
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Ast\Value\Position>
+     */
+    private function tables(Document $document): array
+    {
+        $tables = [];
+        foreach ((new NodeWalker($document))->all() as $node) {
+            if ($node instanceof Table && $node->pos !== null) {
+                $tables[] = $node->pos;
+            }
+        }
+
+        return $tables;
+    }
+
+    private function column(string $source, int $offset): int
+    {
+        return $offset - 1 - ($this->endAbove($source, $offset) ?? -1);
+    }
+
+    /**
+     * Where the line above an offset ends that is no line comment.
+     */
+    private function textEndAbove(string $source, int $offset): ?int
+    {
+        $end = $this->endAbove($source, $offset);
+        while ($end !== null) {
+            $before = $this->endAbove($source, $end);
+            if (preg_match('/\G[ \t>]*%%(?!%)/', $source, $parts, 0, $before === null ? 0 : $before + 1) !== 1) {
+                break;
+            }
+            $end = $before;
+        }
+
+        return $end;
     }
 
     /**
@@ -236,22 +336,17 @@ final class FixBullets
      */
     private function isFree(string $source, int $mark, array $ends): bool
     {
-        $end = $this->endAbove($source, $mark);
-        $strict = strcspn($source, '|', $mark) < strcspn($source, "\n", $mark);
-        while ($end !== null) {
-            $before = $this->endAbove($source, $end);
-            $above = substr($source, $before === null ? 0 : $before + 1, $end - ($before === null ? 0 : $before + 1));
-            if (preg_match('/^[ \t>]*%%(?!%)/', $above) !== 1) {
-                $text = $ends[$end] ?? $ends[$end + 1] ?? $ends[$end - 1] ?? null;
-
-                return trim($above) === '' || ($strict ? $text === true : $text !== false);
-            }
-            // A table or a caption goes on behind a line comment.
-            $strict = true;
-            $end = $before;
+        $end = $this->textEndAbove($source, $mark);
+        if ($end === null) {
+            return true;
         }
+        $before = $this->endAbove($source, $end);
+        $above = substr($source, $before === null ? 0 : $before + 1, $end - ($before === null ? 0 : $before + 1));
+        $text = $ends[$end] ?? $ends[$end + 1] ?? $ends[$end - 1] ?? null;
+        // A table or a caption can go on behind a line comment.
+        $strict = $end !== $this->endAbove($source, $mark) || strcspn($source, '|', $mark) < strcspn($source, "\n", $mark);
 
-        return true;
+        return trim($above) === '' || ($strict ? $text === true : $text !== false);
     }
 
     /**
