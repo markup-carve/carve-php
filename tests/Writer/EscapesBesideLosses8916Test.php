@@ -458,6 +458,19 @@ final class EscapesBesideLosses8916Test extends TestCase
         $written = $this->writeParagraphs([], [$unequal], [self::text('!'), self::SOFT_BREAK, self::SOFT_BREAK, self::text('x')]);
 
         $this->assertNotContains('/children/1/children/0', $this->paths($written));
+
+        // The long source takes the group past the bounds of the alignment.
+        $written = $this->writeParagraphs(
+            [],
+            [
+                $unequal,
+                ['type' => 'strong', 'children' => [self::text('a'), ['type' => 'comment', 'form' => 'line', 'value' => 'x']]],
+                ['type' => 'link', 'href' => str_repeat('a', 700), 'children' => [self::text('y')]],
+            ],
+            [self::text('!'), self::SOFT_BREAK, self::SOFT_BREAK, self::text('x')],
+        );
+
+        $this->assertNotContains('/children/1/children/0', $this->paths($written));
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -76,10 +77,14 @@ final class JoinedSignLosses
      */
     private function inBlocks(array $nodes, array $read, string $path): array
     {
+        // A chain of quotes is not compared again for each of them.
+        if (count($nodes) === 1 && count($read) === 1 && $this->isQuotePair(reset($nodes), reset($read))) {
+            return $this->inPairs($nodes, $read, $path);
+        }
         $reports = [];
         foreach ((new BlockGaps($this->read))->between($nodes, $read) as [$group, $other]) {
-            $isPaired = count($group) === count($other) && (count($group) > 1 || reset($group) instanceof BlockQuote);
-            $found = $this->reports($group, $other, $path, !$isPaired);
+            $isPaired = $this->isPaired(array_values($group), array_values($other));
+            $found = $isPaired && count($group) === 1 ? null : $this->reports($group, $other, $path, !$isPaired);
             array_push($reports, ...($found ?? $this->inPairs($group, $other, $path)));
         }
 
@@ -99,13 +104,39 @@ final class JoinedSignLosses
         $read = array_values($read);
         foreach (array_keys($nodes) as $nth => $at) {
             [$node, $other] = [$nodes[$at], $read[$nth]];
-            $found = $node instanceof BlockQuote && $other instanceof BlockQuote && $node->caption === null
+            $found = $this->isQuotePair($node, $other)
                 ? $this->inBlocks($this->read->childList($node), $this->read->childList($other), "$path/$at/children")
                 : $this->reports([$at => $node], [$other], $path, true) ?? [];
             array_push($reports, ...$found);
         }
 
         return $reports;
+    }
+
+    /**
+     * Whether the blocks can be compared one by one: a block that vanishes hides one that reads back as two.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param list<\MarkupCarve\Carve\Ast\Node> $read
+     */
+    private function isPaired(array $nodes, array $read): bool
+    {
+        if (count($nodes) !== count($read)) {
+            return false;
+        }
+        $vanished = new VanishedBlocks($this->read);
+        foreach ($nodes as $at => $node) {
+            if ($node->type() !== $read[$at]->type() || $vanished->has($node)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function isQuotePair(Node $node, Node $read): bool
+    {
+        return $node instanceof BlockQuote && $read instanceof BlockQuote && $node->caption === null;
     }
 
     /**
