@@ -220,7 +220,11 @@ final class CaptionBelowSection8971Test extends TestCase
     public function testAParagraphLikeAnImageWithABareMarkIsNotTakenForAnother(): void
     {
         $picture = ['type' => 'image', 'src' => 'a', 'alt' => 'a'];
-        $image = static fn (array ...$content): array => ['role' => 'image', 'caption' => self::node('caption', self::paragraph(...$content))] + self::paragraph($picture);
+        $image = static function (array ...$content) use ($picture): array {
+            $caption = self::node('caption', self::paragraph(...$content));
+
+            return ['role' => 'image', 'caption' => $caption] + self::paragraph($picture);
+        };
         $split = self::paragraph($picture, self::soft(), self::text('^'), self::text('z'));
         $bare = self::paragraph($picture, self::soft(), self::ruby(), self::text('^'));
 
