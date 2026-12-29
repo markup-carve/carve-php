@@ -23,6 +23,11 @@ final readonly class MarkerContent
     private const MARKER_RUN = '/^(?:(?:[-*+]|::?|\(?[0-9A-Za-z]+[.)])(?:[ \t]+\[.\])?(?:[ \t]+|$))+$/uD';
 
     /**
+     * @var string A marker that lost its text, behind which a task can still read back.
+     */
+    private const BARE_MARKER = '/^(?:[-*+]|::?|\(?[0-9A-Za-z]+[.)])[ \t]*$/uD';
+
+    /**
      * @var array<string, true> The kinds that the text of a lost marker can add or take away.
      */
     private const MARKER_KINDS = [
@@ -104,6 +109,10 @@ final readonly class MarkerContent
         $task = 0;
         $at = 0;
         foreach ([...$this->tokens($read), ['', '']] as $token) {
+            $isPending = ($wanted[$at][0] ?? '') === 'task';
+            if ($isPending && $token[0] === 'text' && preg_match(self::BARE_MARKER, $token[1]) === 1) {
+                continue;
+            }
             while (($wanted[$at][0] ?? '') === 'task' && $wanted[$at] !== $token) {
                 $lost[] = $task++;
                 $at++;
