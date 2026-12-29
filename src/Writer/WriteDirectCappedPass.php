@@ -18,6 +18,13 @@ use MarkupCarve\Carve\Layout\Layout;
 trait WriteDirectCappedPass
 {
     /**
+     * C2-W-003: the source with its brackets bare, so that the backslashes of an earlier pass do not hide the cap.
+     *
+     * @var array<string, string>
+     */
+    private const BARE_BRACKETS = ['\\\\' => '', '\\[' => '[', '\\]' => ']'];
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
@@ -25,7 +32,7 @@ trait WriteDirectCappedPass
      */
     private function directCappedPass(Node $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
     {
-        if ($parsed === null || isset($options['extensions']) || !$this->hasBracketCapRisk($parsed)) {
+        if ($parsed === null || isset($options['extensions']) || !$this->hasBracketCapRisk(strtr($parsed, self::BARE_BRACKETS))) {
             return null;
         }
         $children = $this->nodeRead->children($tree);
