@@ -57,6 +57,11 @@ final class SplicedFallbacks
     private bool $omits = false;
 
     /**
+     * @var array<string, true> The replaced nodes that hold other nodes of `OmittedNodes`, by path.
+     */
+    private array $nests = [];
+
+    /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Writer\CoreSources|null $cores Gives the fallbacks of the core nodes, which hold none.
@@ -104,6 +109,14 @@ final class SplicedFallbacks
     public function omitting(array $omitted): ?Document
     {
         $this->omits = true;
+        $outer = null;
+        // The losses are in document order, so one inside a node comes right behind it.
+        foreach ($omitted as $path => $_) {
+            if ($outer !== null && str_starts_with($path, $outer . '/')) {
+                $this->nests[$outer] = true;
+            }
+            $outer = $path;
+        }
 
         return $omitted === [] ? null : $this->spliced($omitted);
     }
@@ -136,13 +149,16 @@ final class SplicedFallbacks
     public function restored(WriteResult $spliced): WriteResult
     {
         $entries = array_values(array_filter($this->replaced));
+        $paths = new SuppliedPaths(
+            fn (string $supplied, string $at, string $step): ?string => $this->supplied[$at][(int)$step] ?? null,
+        );
         foreach ($spliced->diagnostics as $entry) {
             $entries[] = $entry->path === null ? $entry : new Diagnostic(
                 $entry->code,
                 $entry->severity,
                 $entry->channel,
                 $entry->message,
-                $this->suppliedPath($entry->path),
+                $paths->of($entry->path),
                 $entry->range,
                 $entry->file,
                 $entry->foreignType,
@@ -160,18 +176,6 @@ final class SplicedFallbacks
         }
 
         return new WriteResult($spliced->source, EntryOrder::sort($this->tree, [...$entries, ...$state->losses]));
-    }
-
-    private function suppliedPath(string $path): string
-    {
-        $supplied = '';
-        $at = '';
-        foreach (array_slice(explode('/', $path), 1) as $segment) {
-            $supplied = $this->supplied[$at][(int)$segment] ?? $supplied . '/' . $segment;
-            $at .= '/' . $segment;
-        }
-
-        return $supplied;
     }
 
     /**
@@ -254,9 +258,11 @@ final class SplicedFallbacks
             if (!$this->omits && $node instanceof InlineExtension && $this->read->holdNothing($fallback)) {
                 $this->held += (new HeldExtensions($this->read))->in($node, $from);
             }
-            foreach ($fallback as $index => $child) {
-                $out[] = $child;
-                $supplied[] = $from . ($node instanceof SmallCaps ? '/children/' : '/fallback/') . $index;
+            $below = $from . ($node instanceof SmallCaps ? '/children' : '/fallback');
+            $isNest = isset($this->nests[$from]);
+            foreach ($this->unnested($fallback, $below, $lost) as $origin => $child) {
+                $out[] = $isNest ? $this->node($child, $origin, $at . '/' . count($out), $lost) : $child;
+                $supplied[] = $origin;
             }
         }
         if (count($out) !== count($nodes) || $out !== $nodes) {
@@ -267,6 +273,36 @@ final class SplicedFallbacks
         }
 
         return $out;
+    }
+
+    /**
+     * The nodes of a fallback by their supplied paths, with the content of the lost small caps in their place.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|null> $lost
+     *
+     * @return iterable<string, \MarkupCarve\Carve\Ast\Node>
+     */
+    private function unnested(array $nodes, string $path, array $lost): iterable
+    {
+        // A stack and not a generator in a generator, which would pass each node up through every level.
+        $open = [[$nodes, $path, 0]];
+        while ($open !== []) {
+            [$list, $at, $next] = array_pop($open);
+            for ($count = count($list); $next < $count; $next++) {
+                $from = $at . '/' . $next;
+                $node = $list[$next];
+                if ($this->omits && $node instanceof SmallCaps && array_key_exists($from, $lost)) {
+                    $this->replaced[$from] = $lost[$from];
+                    array_push($open, [$list, $at, $next + 1], [$this->read->childList($node), $from . '/children', 0]);
+
+                    continue 2;
+                }
+
+                yield $from => $node;
+            }
+        }
     }
 
     /**

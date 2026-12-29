@@ -42,17 +42,13 @@ final class LeadCuts
     }
 
     /**
-     * The path in the supplied tree of a path in the copy.
+     * The path in the supplied tree of a node behind a cut in the copy, null for one without a cut in front of it.
      */
-    public function suppliedPath(string $path): string
+    private function suppliedStep(string $supplied, string $step): ?string
     {
-        $supplied = '';
-        foreach (array_slice(explode('/', $path), 1) as $step) {
-            $count = $this->counts[$supplied] ?? 0;
-            $supplied .= '/' . ($count > 0 ? (int)$step + $count : $step);
-        }
+        $count = $this->counts[$supplied] ?? 0;
 
-        return $supplied;
+        return $count > 0 ? $supplied . '/' . ((int)$step + $count) : null;
     }
 
     /**
@@ -82,8 +78,9 @@ final class LeadCuts
         if ($this->counts === []) {
             return $written;
         }
-        $locate = function (Diagnostic $entry): Diagnostic {
-            $path = $entry->path === null ? null : $this->suppliedPath($entry->path);
+        $paths = new SuppliedPaths(fn (string $supplied, string $at, string $step): ?string => $this->suppliedStep($supplied, $step));
+        $locate = function (Diagnostic $entry) use ($paths): Diagnostic {
+            $path = $entry->path === null ? null : $paths->of($entry->path);
             if ($path === $entry->path) {
                 return $entry;
             }
