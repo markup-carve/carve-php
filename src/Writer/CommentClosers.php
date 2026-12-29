@@ -114,7 +114,7 @@ final class CommentClosers
         $leaf = ($value[$i + 1] ?? '') === Marks::COMMENT ? $this->leaf($c) : null;
 
         return $leaf !== null && $leaf->closes($value, $i, $c->textPath, $c->fragmentFrom)
-            && !$leaf->isBareNearer($c->fragmentFrom + $i, $c->textPath);
+            && !$this->staysBare($i, $c);
     }
 
     /**

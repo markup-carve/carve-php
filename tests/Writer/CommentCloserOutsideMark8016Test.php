@@ -125,6 +125,56 @@ final class CommentCloserOutsideMark8016Test extends TestCase
             ],
         ];
 
+        yield 'node in front of the line comment' => [
+            "a\n\nb{*\\{%`z` %% n %}*} long tail",
+            'ab{*{%',
+            [$split, self::mark('strong', self::text('{%'), $code, self::line('n %}')), self::text(' long tail')],
+        ];
+
+        yield 'node in front of the line comment, closer behind the mark' => [
+            "a\n\nb{*\\{%`z` %% n*}%} long tail",
+            'ab{*{%',
+            [$split, self::mark('strong', self::text('{%'), $code, self::line('n')), self::text('%} long tail')],
+        ];
+
+        yield 'more of the line comment behind its closer' => [
+            "a\n\nb{*\\{% %% n %} private*} long tail",
+            'ab{*{%',
+            [$split, self::mark('strong', self::text('{%'), self::line('n %} private')), self::text(' long tail')],
+        ];
+
+        yield 'closer that shares its percent sign with an opener' => [
+            "a\n\nb{-{% %% n-}\\{%} long tail %}",
+            'ab{- long tail %}',
+            [$split, self::mark('delete', self::text('{%'), self::line('n')), self::text('{%} long tail %}')],
+        ];
+
+        yield 'closer that shares its percent sign with an opener, in one text' => [
+            "a\n\nbq \\{%\\{%} r",
+            'abq {%{%} r',
+            [$split, self::text('q {%{%} r')],
+        ];
+
+        yield 'opener that shares its percent sign with a closer, alone' => ["a\n\nb{%} r", 'ab{%} r', [$split, self::text('{%} r')]];
+
+        yield 'carriage return behind the closer' => [
+            "a\n\nb{-{% %% n-}%}\r long tail",
+            "ab{-\r long tail",
+            [$split, self::mark('delete', self::text('{%'), self::line('n')), self::text("%}\r long tail")],
+        ];
+
+        yield 'line feed in the line comment' => [
+            "a\n\nb{-{% %% n x-}%} long tail",
+            'ab{- long tail',
+            [$split, self::mark('delete', self::text('{%'), self::line("n\nx")), self::text('%} long tail')],
+        ];
+
+        yield 'more bytes but fewer characters behind the closer' => [
+            "a\n\nb{-\\{% xyz %% n %}-}😀😀",
+            'ab{-{% xyz',
+            [$split, self::mark('delete', self::text('{% xyz'), self::line('n %}')), self::text('😀😀')],
+        ];
+
         yield 'at the end of a mark' => [
             "a\n\nb{-q \\{%-}`z`%}",
             'abq {%%}',

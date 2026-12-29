@@ -55,26 +55,38 @@ final class LeafComments
     private const START = 5;
 
     /**
-     * The places in a value. A line end in front of another one, with blanks between them, is a blank line.
+     * @var int A closer in a line comment with more of the comment behind it.
+     */
+    private const EXPOSER = 6;
+
+    /**
+     * The places in a value. The `{%}` holds an opener and a closer. A line end in front of another one, with blanks between
+     * them, is a blank line; a carriage return alone is content (C2-B-010).
      *
      * @var string
      */
-    private const PLACES = '/\{%|%\}|(?>\r\n|[\r\n])(?<blank>(?=[ \t]*+[\r\n]))?/';
+    private const PLACES = '/\{(?=%)|%\}|\r?\n(?<blank>(?=[ \t\r]*+\n))?/';
 
     /**
      * @var array<int, array<int>> The places by kind, ascending.
      */
-    private array $places = [[], [], [], [], [], []];
+    private array $places = [[], [], [], [], [], [], []];
 
     /**
      * @var array<int, array<int>> The characters of the content in front of each place, and one for each node.
      */
-    private array $counts = [[], [], [], [], [], []];
+    private array $counts = [[], [], [], [], [], [], []];
 
     /**
-     * @var array<string, array{int, int}> The place and the count at the start of each text, by path.
+     * @var array<string, int> The place at the start of each text, by path.
      */
     private array $texts = [];
+
+    /**
+     * @var array<int, true> The starts of the nodes whose closer a line comment in them takes, by index. They are lost and
+     *   reported with either spelling.
+     */
+    private array $broken = [];
 
     private int $place = 0;
 
@@ -90,6 +102,7 @@ final class LeafComments
     {
         $this->fields = new SourceFields();
         $this->addNodes($nodes, $path);
+        $this->places[self::START] = array_values(array_diff_key($this->places[self::START], $this->broken));
     }
 
     /**
@@ -102,7 +115,7 @@ final class LeafComments
         if ($text === null || ($i + 2 < strlen($value) && Chars::isGlue(Chars::at($value, $i + 2)))) {
             return false;
         }
-        $opener = $text[0] + $cut + $i;
+        $opener = $text + $cut + $i;
         $closer = $this->next(self::CLOSER, $opener + 2);
 
         return $closer !== null
@@ -120,16 +133,21 @@ final class LeafComments
         if ($text === null) {
             return false;
         }
-        $from = $text[0] + $i + 2;
+        $from = $text + $i + 2;
         $comment = $this->next(self::LINE_COMMENT, $from);
         $closer = $this->next(self::CLOSER, $from);
-        if ($comment === null || $closer === null) {
+        $opener = $this->next(self::OPENER, $text + $i);
+        if ($opener === null || $comment === null || $closer === null) {
             return false;
         }
         $start = $this->places[self::LINE_COMMENT][$comment];
         $end = $this->places[self::CLOSER][$closer];
         // Of more openers, the last one takes the fewest characters.
         if ($end < $start || $this->placeOf(self::OPENER, $this->next(self::OPENER, $from)) < $start) {
+            return false;
+        }
+        // The rest of a line comment behind its closer would become text.
+        if ($this->placeOf(self::EXPOSER, $this->next(self::EXPOSER, $end)) === $end) {
             return false;
         }
         $lineEnd = $this->next(self::LINE_END, $start);
@@ -141,21 +159,19 @@ final class LeafComments
             $this->countOf(self::LINE_COMMENT, $this->next(self::LINE_COMMENT, $end)),
         ) - $this->counts[self::CLOSER][$closer];
 
-        return $behind >= $this->counts[self::LINE_COMMENT][$comment] - $text[1] - $i;
+        return $behind >= $this->counts[self::LINE_COMMENT][$comment] - $this->counts[self::OPENER][$opener];
     }
 
     /**
-     * Whether the comment that the `{%` at `$i` of the text opens takes a node behind a line comment. The node would be lost
-     * with it unreported, and a code span would lose its first backtick and end in another line.
+     * Whether the comment that the `{%` at `$i` of the text opens takes a node that a backslash keeps. The node would be
+     * lost with it unreported, and a code span would lose its first backtick and end in another line.
      */
     public function takesNode(int $i, string $path): bool
     {
-        $from = ($this->texts[$path][0] ?? 0) + $i + 2;
-        $comment = $this->placeOf(self::LINE_COMMENT, $this->next(self::LINE_COMMENT, $from));
+        $from = ($this->texts[$path] ?? 0) + $i + 2;
 
-        $closer = $this->placeOf(self::CLOSER, $this->next(self::CLOSER, $from));
-
-        return $this->placeOf(self::START, $this->next(self::START, $comment)) < $closer;
+        return $this->placeOf(self::START, $this->next(self::START, $from))
+        < $this->placeOf(self::CLOSER, $this->next(self::CLOSER, $from));
     }
 
     /**
@@ -208,20 +224,33 @@ final class LeafComments
     private function addNode(Node $node, string $path): void
     {
         if ($node instanceof Text) {
-            $this->texts[$path] = [$this->place, $this->count];
+            $this->texts[$path] = $this->place;
             $this->addValue($node->value, true);
         } elseif ($node instanceof SoftBreak || $node instanceof HardBreak) {
             $this->add(self::LINE_END);
         } elseif ($node instanceof Comment) {
             $this->addComment($node);
         } else {
+            $start = count($this->places[self::START]);
             $this->add(self::START);
-            $this->place++;
+            $from = $this->place++;
             $this->count++;
             $this->addFields($this->fields->of($node), $path);
+            if ($this->endsInLineComment($from)) {
+                $this->broken[$start] = true;
+            }
         }
         $this->addValue(BraceBlock::of($node), false);
         $this->place++;
+    }
+
+    private function endsInLineComment(int $from): bool
+    {
+        $comments = $this->places[self::LINE_COMMENT];
+        $comment = $comments[count($comments) - 1] ?? -1;
+        $ends = $this->places[self::LINE_END];
+
+        return $comment > $from && ($ends[count($ends) - 1] ?? -1) < $comment;
     }
 
     private function addComment(Comment $node): void
@@ -229,10 +258,20 @@ final class LeafComments
         $braced = $node->form === CommentForm::Braced;
         $this->add($braced ? self::START : self::LINE_COMMENT);
         $this->place++;
-        $this->addValue($node->value, false);
         if ($braced) {
+            $this->addValue($node->value, false);
             $this->add(self::CLOSER);
+
+            return;
         }
+        // Outside of a cell a line comment writes its line feeds as spaces, and in a cell it has none.
+        $value = str_replace("\n", ' ', rtrim($node->value, " \t"));
+        $closer = Marks::COMMENT . Marks::RBRACE;
+        $end = strlen($value) - 2;
+        for ($at = strpos($value, $closer); $at !== false && $at < $end; $at = strpos($value, $closer, $at + 2)) {
+            $this->add(self::EXPOSER, $at);
+        }
+        $this->addValue($value, false);
     }
 
     /**
@@ -255,20 +294,26 @@ final class LeafComments
     private function addValue(string $value, bool $counted): void
     {
         preg_match_all(self::PLACES, $value, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        $characters = 0;
+        $from = 0;
         foreach ($found as $match) {
             [$spelled, $at] = $match[0];
+            if ($counted) {
+                $characters += mb_strlen(substr($value, $from, $at - $from), 'UTF-8');
+                $from = $at;
+            }
             $kind = match ($spelled) {
-                Marks::LBRACE . Marks::COMMENT => self::OPENER,
+                Marks::LBRACE => self::OPENER,
                 Marks::COMMENT . Marks::RBRACE => self::CLOSER,
                 default => self::LINE_END,
             };
             // A closer counts as read, a line end does not.
-            $this->add($kind, $at, $counted ? $at + ($kind === self::CLOSER ? 2 : 0) : 0);
+            $this->add($kind, $at, $counted ? $characters + ($kind === self::CLOSER ? 2 : 0) : 0);
             if (isset($match['blank'])) {
-                $this->add(self::BLANK_LINE, $at, $counted ? $at : 0);
+                $this->add(self::BLANK_LINE, $at, $characters);
             }
         }
         $this->place += strlen($value);
-        $this->count += $counted ? strlen($value) : 0;
+        $this->count += $counted ? $characters + mb_strlen(substr($value, $from), 'UTF-8') : 0;
     }
 }
