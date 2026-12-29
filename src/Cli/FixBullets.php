@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 
@@ -29,16 +35,16 @@ final class FixBullets
     private const MARK = '/^(?:[-+*>:.]|\[.\]|\(?[^\s()]+[.)])$/';
 
     /**
-     * The `+` marks at an offset and directly behind it on its line, in source order.
+     * The `+` marks in the run of marks at an offset, in source order.
      *
-     * @return non-empty-list<int>
+     * @return list<int>
      */
     public function chain(string $source, int $offset): array
     {
-        $marks = [$offset];
+        $marks = [];
         $at = $offset;
         while (preg_match('/\G(\[ \]|\S+)[ \t]+(?=\S)/', $source, $parts, 0, $at) === 1 && preg_match(self::MARK, $parts[1]) === 1) {
-            if ($parts[1] === '+' && $at > $offset) {
+            if ($parts[1] === '+') {
                 $marks[] = $at;
             }
             $at += strlen($parts[0]);
@@ -48,29 +54,58 @@ final class FixBullets
     }
 
     /**
-     * The marks that open an item where all of them are written.
-     *
-     * @param string $source
-     * @param list<int> $marks In source order.
+     * The `+` marks at the start of any line, reported or not. A fence that closes only once a mark above it is fixed
+     * hides the marks below it, and with many such fences each pass would find only the next one.
      *
      * @return list<int>
      */
-    public function opening(string $source, array $marks): array
+    public function candidates(string $source): array
     {
+        $marks = [];
+        for ($line = 0; $line !== null; $line = $break === false ? null : $break + 1) {
+            array_push($marks, ...$this->chain($source, $line + strspn($source, " \t", $line)));
+            $break = strpos($source, "\n", $line);
+        }
+
+        return $marks;
+    }
+
+    /**
+     * The marks that open an item where all of them are written. The withheld ones are written too, so that a line stays
+     * which one of them would turn into code.
+     *
+     * @param string $source
+     * @param array<int, bool> $marks Whether a finding reports the mark, by offset in source order.
+     * @param list<int> $withheld Marks that stay, though they can open an item.
+     *
+     * @return list<int>
+     */
+    public function opening(string $source, array $marks, array $withheld): array
+    {
+        foreach ($withheld as $mark) {
+            $source[$mark] = '-';
+        }
         for ($round = 0; $marks !== [] && $round < self::MAX_ROUNDS; $round++) {
             $changed = $source;
-            foreach ($marks as $mark) {
+            foreach ($marks as $mark => $reported) {
                 $changed[$mark] = '-';
             }
-            $items = $this->items($changed);
-            $open = array_values(array_filter($marks, static fn (int $mark): bool => isset($items[$mark])));
+            $document = Carve::parse($changed);
+            $items = $this->items($document);
+            $ends = $this->textEnds($document);
+            $open = [];
+            foreach ($marks as $mark => $reported) {
+                if (isset($items[$mark]) && ($reported || $this->isBelowText($source, $mark, $ends))) {
+                    $open[$mark] = $reported;
+                }
+            }
             if (count($open) === count($marks)) {
                 break;
             }
             $marks = $open;
         }
 
-        return $marks;
+        return array_keys($marks);
     }
 
     /**
@@ -83,21 +118,61 @@ final class FixBullets
      */
     public function closed(string $source, array $marks): array
     {
-        return $marks === [] ? [] : array_diff_key($marks, $this->items($source));
+        return $marks === [] ? [] : array_diff_key($marks, $this->items(Carve::parse($source)));
     }
 
     /**
      * @return array<int, true> By the offset of the marker.
      */
-    private function items(string $source): array
+    private function items(Document $document): array
     {
         $items = [];
-        foreach ((new NodeWalker(Carve::parse($source)))->all() as $node) {
+        foreach ((new NodeWalker($document))->all() as $node) {
             if ($node instanceof ListItem && $node->pos !== null && $node->pos->file === null) {
                 $items[$node->pos->startOffset] = true;
             }
         }
 
         return $items;
+    }
+
+    /**
+     * Where a paragraph, code or a comment ends. Below another block, as a table, a `+` line can belong to that block.
+     *
+     * @return array<int, bool> By offset; false for the end of a caption.
+     */
+    private function textEnds(Document $document): array
+    {
+        $ends = [];
+        foreach ((new NodeWalker($document))->all() as $node) {
+            if ($node instanceof Caption && $node->pos !== null) {
+                $ends[$node->pos->endOffset] = false;
+            } elseif ($node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof RawBlock || $node instanceof Comment) {
+                if ($node->pos !== null) {
+                    $ends[$node->pos->endOffset] ??= true;
+                }
+            }
+        }
+
+        return $ends;
+    }
+
+    /**
+     * Whether the line above the mark is blank or the end of a text.
+     *
+     * @param string $source
+     * @param int $mark
+     * @param array<int, bool> $ends
+     */
+    private function isBelowText(string $source, int $mark, array $ends): bool
+    {
+        $break = strrpos($source, "\n", $mark - strlen($source));
+        if ($break === false) {
+            return true;
+        }
+        $before = $break > 0 ? strrpos($source, "\n", $break - 1 - strlen($source)) : false;
+        $above = substr($source, $before === false ? 0 : $before + 1, $break - ($before === false ? 0 : $before + 1));
+
+        return trim($above) === '' || ($ends[$break] ?? $ends[$break + 1] ?? $ends[$break - 1] ?? false);
     }
 }

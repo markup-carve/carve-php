@@ -41,6 +41,10 @@ final class PlusBulletCode8907Test extends TestCase
             ],
             'nested items without code' => ["+ + a\n    + b\n  + c\n+ d\n", "- - a\n    - b\n  - c\n- d\n", 5],
             'text behind the mark' => ["+ a + b\n", "- a + b\n", 1],
+            'unclosed code beside other items' => ["+ a\n\nT\n\n+ ```\n  + x\n", "- a\n\nT\n\n+ ```\n  + x\n", 1],
+            'unclosed comment beside another item' => ["+ a\n+ %%%\n", "- a\n+ %%%\n", 1],
+            'mark with two new findings' => ["  + a\n+ %%%\n", "  - a\n+ %%%\n", 1],
+            'mark that adds a finding' => ["+ # h\n   + z\n  + b\n+ c\n", "- # h\n   - z\n  + b\n- c\n", 3],
             'line of a paragraph' => ["+ a\n\nT\n+ b\n", "- a\n\nT\n+ b\n", 1],
         ];
     }
@@ -61,6 +65,35 @@ final class PlusBulletCode8907Test extends TestCase
             Fixer::fix("+ **a**\n+ ```\n  **x** ~~y~~\n  ```\n", ['rules' => ['djot-plus-bullet' => 'on']], $counts),
         );
         self::assertSame(['djot-plus-bullet' => 2, 'markdown-strong-double-star' => 1], $counts);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function fences(): array
+    {
+        return [
+            'item' => ["+ ```\n  + x\n  ```\n"],
+            'blank line between' => ["+ ```\n  + x\n  ```\n\n"],
+            'text between' => ["+ ```\n  + x\n  ```\n\npara\n\n"],
+            'comment' => ["+ %%%\n  + x\n  %%%\n"],
+            'nested' => ["+ a\n  + ```\n    + x\n    ```\n"],
+        ];
+    }
+
+    #[DataProvider('fences')]
+    public function testAFenceDoesNotHideTheBulletsBelowIt(string $item): void
+    {
+        $fixed = (string)preg_replace('/^( *)\+(?! x)/m', '$1-', $item);
+        $start = hrtime(true);
+        self::assertSame(str_repeat($fixed, 300), Fixer::fix(str_repeat($item, 300), ['rules' => ['djot-plus-bullet' => 'on']]));
+        self::assertLessThan(20.0, (hrtime(true) - $start) / 1e9);
+    }
+
+    public function testABulletBehindATableRowOrInCodeIsNoCandidate(): void
+    {
+        $rest = "\n| a |\n+ b |\n\n```\n+ c\n```\n";
+        self::assertSame("- x\n" . $rest, Fixer::fix("+ x\n" . $rest, ['rules' => ['djot-plus-bullet' => 'on']]));
     }
 
     public function testManyBulletsTakeFewParses(): void

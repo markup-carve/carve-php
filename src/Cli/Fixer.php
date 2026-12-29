@@ -43,7 +43,8 @@ final class Fixer
     private const MAX_BULLET_ROUNDS = 10;
 
     /**
-     * Rules that may leave a finding beside a fixed one: their edits do not depend on each other.
+     * Rules that may leave a finding beside a fixed one: their edits do not depend on each other, or
+     * are judged together, as those of `+` marks.
      *
      * @var array<string, true>
      */
@@ -51,6 +52,7 @@ final class Fixer
         'snippet-in-heading-id' => true,
         'deprecated-semantic-name-form' => true,
         'fence-title-syntax' => true,
+        'djot-plus-bullet' => true,
     ];
 
     /**
@@ -313,7 +315,7 @@ final class Fixer
     }
 
     /**
-     * Holds back the last edits at or before each site.
+     * Holds back the last edits at or before each site. Sites behind the same edit hold it back once.
      *
      * @param list<\MarkupCarve\Carve\Cli\FixSite> $added
      * @param \MarkupCarve\Carve\Cli\FixRun $run
@@ -335,6 +337,9 @@ final class Fixer
                 continue;
             }
             $previous = $site;
+            if ($at > 0 && !$edits[$at - 1]->site->isAfter($site)) {
+                continue;
+            }
             while (isset($edits[$at]) && $edits[$at]->site->isAfter($site)) {
                 $at++;
             }
@@ -424,20 +429,26 @@ final class Fixer
         if ($starts === [] || !isset($this->fixable[$rule]) || !$this->applies($rule)) {
             return [];
         }
-        sort($starts);
-        $sites = [];
+        $bullets = new FixBullets();
+        $reported = [];
         foreach ($starts as $start) {
-            foreach ((new FixBullets())->chain($findings->source, $start) as $mark) {
-                $site = $findings->site($mark);
-                $key = $rule . ':' . $site->line . ':' . $site->column;
-                $held = isset($this->excluded[$key]) || isset($this->heldBullets[$key]);
-                if (!$held && !$kept->meets($rule, new ByteRange($mark, $mark + 1))) {
-                    $sites[$mark] = new FixSite($site->line, $site->column, $key);
-                }
+            $reported += array_fill_keys($bullets->chain($findings->source, $start), true);
+        }
+        $marks = $reported + array_fill_keys($bullets->candidates($findings->source), false);
+        ksort($marks);
+        $sites = $withheld = [];
+        foreach (array_keys($marks) as $mark) {
+            $site = $findings->site($mark);
+            $key = $rule . ':' . $site->line . ':' . $site->column;
+            $held = isset($this->excluded[$key]) || isset($this->heldBullets[$key]);
+            if (!$held && !$kept->meets($rule, new ByteRange($mark, $mark + 1))) {
+                $sites[$mark] = new FixSite($site->line, $site->column, $key);
+            } elseif (!isset($this->heldBullets[$key])) {
+                $withheld[] = $mark;
             }
         }
         $edits = [];
-        foreach ((new FixBullets())->opening($findings->source, array_keys($sites)) as $mark) {
+        foreach ($bullets->opening($findings->source, array_intersect_key($marks, $sites), $withheld) as $mark) {
             $edits[] = new FixEdit($mark, $mark + 1, '-', $rule, $sites[$mark]);
         }
 
