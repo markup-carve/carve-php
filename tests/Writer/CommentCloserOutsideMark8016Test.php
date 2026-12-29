@@ -114,6 +114,17 @@ final class CommentCloserOutsideMark8016Test extends TestCase
             ],
         ];
 
+        yield 'more nodes behind the closer than text in front of it' => [
+            "a\n\nb{-{% kk %% n-}%}![a long alt](s)",
+            'ab{-',
+            [
+                $split,
+                self::mark('delete', self::text('{% kk'), self::line('n')),
+                self::text('%}'),
+                ['type' => 'image', 'src' => 's', 'alt' => 'a long alt'],
+            ],
+        ];
+
         yield 'at the end of a mark' => [
             "a\n\nb{-q \\{%-}`z`%}",
             'abq {%%}',

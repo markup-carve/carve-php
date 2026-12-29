@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
@@ -68,7 +67,7 @@ final class LeafComments
     private array $places = [[], [], [], [], [], []];
 
     /**
-     * @var array<int, array<int>> The characters of texts and code in front of each place.
+     * @var array<int, array<int>> The characters of the content in front of each place, and one for each node.
      */
     private array $counts = [[], [], [], [], [], []];
 
@@ -218,7 +217,8 @@ final class LeafComments
         } else {
             $this->add(self::START);
             $this->place++;
-            $this->addFields(CommentClosers::writtenFields($this->read, $node), $path, $node instanceof Code);
+            $this->count++;
+            $this->addFields(CommentClosers::writtenFields($this->read, $node), $path);
         }
         $this->addValue(BraceBlock::of($node), false);
         $this->place++;
@@ -238,17 +238,16 @@ final class LeafComments
     /**
      * @param array<DecodedValue> $fields
      * @param string $path
-     * @param bool $counted Whether the values are content.
      */
-    private function addFields(array $fields, string $path, bool $counted): void
+    private function addFields(array $fields, string $path): void
     {
         foreach ($fields as $name => $value) {
             if ($value instanceof Node) {
                 $this->addNode($value, $path . '/' . $name);
             } elseif (is_array($value)) {
-                $this->addFields($value, $path . '/' . $name, $counted);
+                $this->addFields($value, $path . '/' . $name);
             } elseif (is_string($value)) {
-                $this->addValue($value, $counted);
+                $this->addValue($value, $name === 'value' || $name === 'alt');
             }
         }
     }
