@@ -24,8 +24,11 @@ final class JoinedSignLosses
      */
     private array $lost = [];
 
+    private readonly BlockGaps $gaps;
+
     public function __construct(private readonly NodeRead $read, private readonly WriteResult $written)
     {
+        $this->gaps = new BlockGaps(new BlockKeys($read));
         foreach ($written->diagnostics as $entry) {
             $path = (string)$entry->path;
             if ($entry->code->value === 'structure-unspellable') {
@@ -82,7 +85,7 @@ final class JoinedSignLosses
             return $this->inPairs($nodes, $read, $path);
         }
         $reports = [];
-        foreach ((new BlockGaps($this->read))->between($nodes, $read) as [$group, $other]) {
+        foreach ($this->gaps->between($nodes, $read) as [$group, $other]) {
             $isPaired = $this->isPaired(array_values($group), array_values($other));
             $found = $isPaired && count($group) === 1 ? null : $this->reports($group, $other, $path, !$isPaired);
             array_push($reports, ...($found ?? $this->inPairs($group, $other, $path)));
