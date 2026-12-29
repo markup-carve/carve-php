@@ -58,27 +58,34 @@ final readonly class StrayCode
         );
         $first = $this->withoutSpans($tree, $written, static fn (Document $changed): WriteResult => $write($changed, null));
 
-        $kept = $this->withTakenNodes($tree, $first, (new KeptNodes())->in($tree, $first, $spelled));
+        $last = $first->reporting((new KeptNodes())->in($tree, $first, $spelled));
+        $kept = $this->withTakenNodes($tree, $last);
 
         // A report there would change what the passes above write.
-        return (new OrphanedFields($this->read, $kept->source !== $first->result->source))->with($tree, $kept);
+        $named = (new OrphanedFields($this->read, $kept->source !== $first->result->source))->with($tree, $kept);
+        $alone = fn (Document $small, ?MovedLayout $path): WriteResult => $this->without(
+            $small,
+            static fn (Document $changed, ?MovedLayout $moved): WriteResult => $write($changed, $path?->then($moved)),
+        );
+
+        return (new LostCaptions($this->read, $alone))->with($tree, $last->reporting($named));
     }
 
     /**
-     * `$kept` with a report for each node that a line comment takes in its source (C2-I-024, C2-W-117), and for each sign
+     * `$spelled` with a report for each node that a line comment takes in its source (C2-I-024, C2-W-117), and for each sign
      * that a text takes. The comparison inside a write stops at a text that reads as a construct until `LiveText` escapes
      * it, and it leaves out a block without a report. In the passes above such a report would change what they write.
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
-     * @param \MarkupCarve\Carve\Writer\ReadWrite $first A write whose read-back is at hand.
-     * @param \MarkupCarve\Carve\Writer\WriteResult $kept
+     * @param \MarkupCarve\Carve\Writer\ReadWrite $spelled
      */
-    private function withTakenNodes(Document $tree, ReadWrite $first, WriteResult $kept): WriteResult
+    private function withTakenNodes(Document $tree, ReadWrite $spelled): WriteResult
     {
+        $kept = $spelled->result;
         if ($kept->diagnostics === []) {
             return $kept;
         }
-        $read = $first->reporting($kept)->source();
+        $read = $spelled->source();
         $found = (new JoinedTextLosses($this->read, $kept, true))->with($tree, $read);
         $found = (new JoinedSignLosses($this->read, $found))->with($tree, $read);
 
