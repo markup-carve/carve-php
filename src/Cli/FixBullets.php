@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\Table;
@@ -158,22 +159,9 @@ final class FixBullets
      */
     private function rows(string $source, array $marks, Document $document): array
     {
-        $columns = [];
-        foreach ($this->tables($document) as $table) {
-            $columns[$table->endOffset] = $this->column($source, $table->startOffset);
-        }
-        $candidates = [];
-        foreach ($columns === [] ? [] : $marks as $mark) {
-            $end = $this->textEndAbove($source, $mark);
-            if ($end === null || strcspn($source, '|', $mark) > strcspn($source, "\n", $mark)) {
-                continue;
-            }
-            $column = $this->column($source, $mark);
-            if ($column >= ($columns[$end] ?? PHP_INT_MAX)) {
-                $candidates[] = $mark;
-                $columns[$mark + strcspn($source, "\n", $mark)] = $column;
-                $source[$mark] = '+';
-            }
+        $candidates = $this->rowCandidates($source, $marks, $document);
+        foreach ($candidates as $mark) {
+            $source[$mark] = '+';
         }
         $rows = [];
         foreach ($candidates === [] ? [] : $this->tables(Carve::parse($source)) as $table) {
@@ -183,6 +171,93 @@ final class FixBullets
         }
 
         return $rows;
+    }
+
+    /**
+     * The marks on the lines of a list right below a table, up to its first other line.
+     *
+     * @param string $source
+     * @param list<int> $marks
+     * @param \MarkupCarve\Carve\Ast\Node\Document $document
+     *
+     * @return list<int>
+     */
+    private function rowCandidates(string $source, array $marks, Document $document): array
+    {
+        $lines = [];
+        foreach ($this->tables($document) as $table) {
+            $lines[$this->lineEnd($source, $table->endOffset - 1)] = true;
+        }
+        $lists = $lines === [] ? [] : $this->lists($document);
+        $starts = $lists === [] ? [] : $this->listsBelowTables($document);
+        $candidates = $rows = [];
+        foreach ($lists === [] ? [] : $marks as $mark) {
+            $end = $this->lineEnd($source, $mark);
+            if (isset($rows[$end])) {
+                $candidates[] = $mark;
+
+                continue;
+            }
+            $above = $this->endAbove($source, $mark) ?? -1;
+            $text = $this->textEndAbove($source, $mark) ?? -1;
+            $list = $lists[$mark] ?? -1;
+            $below = isset($starts[$mark]) ? isset($lines[$above]) || isset($lines[$text]) : ($rows[$text] ?? null) === $list;
+            if ($below && $mark + strcspn($source, '|', $mark) < $end) {
+                $candidates[] = $mark;
+                $rows[$end] = $list;
+            }
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * The start of the list of each item, by the offset of its marker.
+     *
+     * @return array<int, int>
+     */
+    private function lists(Document $document): array
+    {
+        $lists = [];
+        foreach ((new NodeWalker($document))->all() as $node) {
+            if (!$node instanceof ListNode || $node->pos === null) {
+                continue;
+            }
+            foreach ($node->children as $item) {
+                if ($item instanceof ListItem && $item->pos !== null) {
+                    $lists[$item->pos->startOffset] = $node->pos->startOffset;
+                }
+            }
+        }
+
+        return $lists;
+    }
+
+    /**
+     * The starts of the lists that follow a table in the same container, also behind comments.
+     *
+     * @return array<int, true>
+     */
+    private function listsBelowTables(Document $document): array
+    {
+        $starts = [];
+        $walker = new NodeWalker($document);
+        foreach ($walker->all() as $node) {
+            $below = false;
+            foreach ($walker->children($node) as $child) {
+                if ($child instanceof ListNode && $below && $child->pos !== null) {
+                    $starts[$child->pos->startOffset] = true;
+                }
+                $below = $child instanceof Table || $below && $child instanceof Comment;
+            }
+        }
+
+        return $starts;
+    }
+
+    private function lineEnd(string $source, int $offset): int
+    {
+        return $offset + strcspn($source, "\n", $offset);
     }
 
     /**
@@ -220,11 +295,6 @@ final class FixBullets
         }
 
         return $tables;
-    }
-
-    private function column(string $source, int $offset): int
-    {
-        return $offset - 1 - ($this->endAbove($source, $offset) ?? -1);
     }
 
     /**

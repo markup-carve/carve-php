@@ -39,6 +39,10 @@ final class PlusBulletCode8907Test extends TestCase
                 "- - | a |\n    + b |\n    + c |\n  - | d |\n    + e |\n- f |\n",
                 4,
             ],
+            'table row with CRLF' => ["+ + | a |\r\n    + b |\r\n+ z\r\n", "- - | a |\r\n    + b |\r\n- z\r\n", 3],
+            'table row in a task' => ["+ [ ] | h |\n  + b |\n", "- [ ] | h |\n  + b |\n", 1],
+            'table row behind a tab' => ["+ | a |\n\t+ x |\n", "- | a |\n\t+ x |\n", 1],
+            'table row behind a line comment' => ["+ | a |\n  %% c\n  + x |\n", "- | a |\n  %% c\n  + x |\n", 1],
             'comment behind a mark that is not reported' => ["+ a\n\n+ %%%\n  + x\n", "- a\n\n+ %%%\n  + x\n", 1],
             'comment behind the second mark' => ["+ + %%%\n    + x\n    %%%\n", "- + %%%\n    + x\n    %%%\n", 1],
             'code that opens in a later pass' => [
