@@ -41,6 +41,7 @@ final class CaptionBelowSection8971Test extends TestCase
                 'structure /0/caption',
                 'structure /0/caption/0/0',
                 'structure /0/caption/0/1',
+                'structure /0/caption/0/4',
             ],
         ], self::written(self::table($caption)));
         self::assertSame([
@@ -50,6 +51,7 @@ final class CaptionBelowSection8971Test extends TestCase
                 'structure /0/0/caption',
                 'structure /0/0/caption/0/0',
                 'structure /0/0/caption/0/1',
+                'structure /0/0/caption/0/4',
             ],
         ], self::written(self::section(self::table($caption))));
     }
@@ -161,6 +163,175 @@ final class CaptionBelowSection8971Test extends TestCase
         $table = self::table(self::paragraph(self::text('b'), self::soft(), self::soft()));
 
         self::assertSame(["| a |\n^ b\n", ['structure /0/caption/0/1', 'structure /0/caption/0/2']], self::written($table));
+    }
+
+    public function testEachBreakAtTheEndOfALostCaptionIsReported(): void
+    {
+        $caption = self::paragraph(self::soft(), self::ruby(), self::soft(), self::text('b'), self::soft(), self::soft());
+
+        self::assertSame(
+            [
+                "| a |\n^\n  b\n",
+                [
+                    'structure /0/caption',
+                    'structure /0/caption/0/0',
+                    'structure /0/caption/0/1',
+                    'structure /0/caption/0/4',
+                    'structure /0/caption/0/5',
+                ],
+            ],
+            self::written(self::table($caption)),
+        );
+    }
+
+    /**
+     * @param array<array<string, DecodedValue>> $caption
+     * @param string $source
+     * @param array<string> $losses The losses in the caption.
+     */
+    #[DataProvider('captionsWithABreakAtTheEnd')]
+    public function testTheBreakBehindTheLastContentIsReported(array $caption, string $source, array $losses): void
+    {
+        [$outside, $reports] = self::written(self::table(...$caption));
+        [$below, $belowReports] = self::written(self::section(self::table(...$caption)));
+
+        self::assertSame([$source, $source], [$outside, $below]);
+        self::assertSame($losses, self::inCaption($reports, '/0'));
+        self::assertSame($losses, self::inCaption($belowReports, '/0/0'));
+    }
+
+    /**
+     * @return iterable<string, array{array<array<string, DecodedValue>>, string, array<string>}>
+     */
+    public static function captionsWithABreakAtTheEnd(): iterable
+    {
+        yield 'in front of a ruby without pairs' => [
+            [self::paragraph(self::text('b'), self::soft(), self::ruby())],
+            "| a |\n^ b\n",
+            ['structure /caption/0/1', 'structure /caption/0/2'],
+        ];
+
+        yield 'in front of a blank text' => [
+            [self::paragraph(self::text('b'), self::soft(), self::text(' '), self::soft())],
+            "| a |\n^ b\n",
+            ['structure /caption/0/1', 'structure /caption/0/3'],
+        ];
+
+        yield 'in the last of two paragraphs' => [
+            [self::paragraph(self::text('b')), self::paragraph(self::text('c'), self::soft())],
+            "| a |\n^ b c\n",
+            ['structure /caption', 'structure /caption/1/1'],
+        ];
+
+        yield 'where nothing else in the caption has a report' => [
+            [self::paragraph(self::text("\n"), self::text("b\r"), self::soft())],
+            "| a |\n^\n  b\r\n",
+            ['structure /caption', 'structure /caption/0/2'],
+        ];
+
+        yield 'not in the first of two paragraphs, where a line ends' => [
+            [self::paragraph(self::text('b'), self::soft()), self::paragraph(self::text('c'))],
+            "| a |\n^ b\n  c\n",
+            ['structure /caption'],
+        ];
+
+        yield 'in front of a paragraph that writes nothing' => [
+            [self::paragraph(self::text('b'), self::soft()), self::paragraph(self::soft())],
+            "| a |\n^ b\n",
+            ['structure /caption', 'structure /caption/0/1', 'structure /caption/1/0'],
+        ];
+
+        yield 'not in front of a code block, where a line ends' => [
+            [self::paragraph(self::text('b'), self::soft()), ['type' => 'code_block', 'value' => "x\n"]],
+            "| a |\n^ b\n  x\n",
+            ['structure /caption', 'structure /caption/1'],
+        ];
+
+        $image = self::paragraph(['type' => 'image', 'src' => 'a', 'alt' => 'a'], self::soft());
+
+        yield 'not between an image and its caption, where a line ends' => [
+            [['role' => 'image', 'caption' => self::node('caption', self::paragraph(self::text('z')))] + $image],
+            "| a |\n^ ![a](a)\n  z\n",
+            ['field /caption/0/role', 'structure /caption/0/caption', 'structure /caption/0/caption/0'],
+        ];
+
+        yield 'in front of a line feed' => [
+            [self::paragraph(self::text('b'), self::soft(), self::text("\n"))],
+            "| a |\n^ b\n",
+            ['structure /caption/0/1', 'field /caption/0/2/value'],
+        ];
+
+        yield 'in front of a paragraph with only a line feed' => [
+            [self::paragraph(self::text('b'), self::soft()), self::paragraph(self::text("\n"))],
+            "| a |\n^ b\n",
+            ['structure /caption', 'structure /caption/0/1'],
+        ];
+
+        yield 'in front of an emphasis without content' => [
+            [self::paragraph(self::text('b'), self::soft(), self::node('emphasis'), self::soft())],
+            "| a |\n^ b\n",
+            ['structure /caption/0/1', 'structure /caption/0/2', 'structure /caption/0/3'],
+        ];
+
+        yield 'in front of an emphasis with an empty text' => [
+            [self::paragraph(self::text('b'), self::soft(), self::node('emphasis', self::text('')), self::soft())],
+            "| a |\n^ b\n",
+            ['structure /caption/0/1', 'structure /caption/0/2', 'structure /caption/0/3'],
+        ];
+
+        yield 'in front of an emphasis around an empty one' => [
+            [self::paragraph(self::text('b'), self::soft(), self::node('emphasis', self::node('strong')), self::soft())],
+            "| a |\n^ b\n",
+            ['structure /caption/0/1', 'structure /caption/0/2', 'structure /caption/0/3'],
+        ];
+
+        $heading = self::node('heading', self::text('b'), self::soft(), self::soft(), self::ruby());
+
+        yield 'in a heading' => [
+            [['level' => 2] + $heading],
+            "| a |\n^ b\n",
+            ['structure /caption/0', 'structure /caption/0/1', 'structure /caption/0/2', 'structure /caption/0/3'],
+        ];
+
+        yield 'in the last paragraph of a quote' => [
+            [self::node('block_quote', self::paragraph(self::text('b')), self::paragraph(self::text('c'), self::soft(), self::soft()))],
+            "| a |\n^ b c\n",
+            [
+                'structure /caption/0',
+                'structure /caption/0/0',
+                'structure /caption/0/1',
+                'structure /caption/0/1/1',
+                'structure /caption/0/1/2',
+            ],
+        ];
+
+        $quote = self::node('block_quote', self::paragraph(self::text('z'), self::soft()));
+
+        yield 'not in a quote with a caption of its own, where a line ends' => [
+            [['caption' => self::node('caption', self::paragraph(self::text('q')))] + $quote],
+            "| a |\n^ z\n  q\n",
+            ['structure /caption/0', 'structure /caption/0/0', 'structure /caption/0/caption', 'structure /caption/0/caption/0'],
+        ];
+
+        yield 'in front of small caps around a break' => [
+            [self::paragraph(self::text('b'), self::soft(), self::node('small_caps', self::soft()))],
+            "| a |\n^ b\n",
+            ['structure /caption/0/1', 'structure /caption/0/2', 'structure /caption/0/2/0'],
+        ];
+
+        yield 'not one by one in a caption that writes nothing' => [
+            [self::paragraph(self::soft(), self::soft())],
+            "| a |\n",
+            ['structure /caption'],
+        ];
+
+        $link = ['type' => 'link', 'href' => 'u v', 'children' => []];
+
+        yield 'not in front of a link without content that reads as text' => [
+            [self::paragraph(self::text('b'), self::soft(), $link)],
+            "| a |\n^ b\n  [](u v)\n",
+            ['structure /caption/0/2'],
+        ];
     }
 
     public function testATextThatReadsAsACommentOnlyInTheSectionKeepsItsReport(): void

@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Section;
-use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
 
@@ -29,11 +27,6 @@ use MarkupCarve\Carve\Json\TreeEquality;
  */
 final class LostCaptions
 {
-    /**
-     * @var string The line of a caption mark without content, and content below it.
-     */
-    private const BARE_MARK = '/\G\n[ \t>]*\^[ \t]*\n[ \t>]*[^ \t>\n]/';
-
     /**
      * @var string
      */
@@ -100,7 +93,7 @@ final class LostCaptions
         $this->room = self::LEAST_ROOM + self::ROOM * strlen($written->source);
         foreach ($this->unread((new CaptionPlaces($this->read, $lost))->in($tree), $spelled) as [$place, $caption, $read]) {
             $path = $place->path . '/caption';
-            $reports = $this->reportsIn($found[$path] ?? [], $caption, $path, $read, $wrappers, $written->source);
+            $reports = $this->reportsIn($found[$path] ?? [], $caption, $path, $read, $wrappers);
             if ($place->isBelowLost && !$this->isReported($reports, $caption, $path, $read?->caption)) {
                 $lines ??= array_fill_keys(array_map($this->content(...), explode("\n", $written->source)), true);
                 $reports = $this->reportsAlone($copy, $place, $caption, $reports, $lines, $read?->caption);
@@ -131,7 +124,6 @@ final class LostCaptions
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\CaptionPlace|null $read
      * @param \MarkupCarve\Carve\Writer\RubyWrappers $wrappers
-     * @param string $source
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
@@ -141,7 +133,6 @@ final class LostCaptions
         string $path,
         ?CaptionPlace $read,
         RubyWrappers $wrappers,
-        string $source,
     ): array {
         if ($entries === []) {
             return [];
@@ -152,7 +143,7 @@ final class LostCaptions
             return $entries;
         }
 
-        return $this->withLostCaption($entries, $caption, $path, $this->isJoinedToMark($read->host, $source));
+        return $this->withLostCaption($entries, $caption, $path);
     }
 
     /**
@@ -215,7 +206,7 @@ final class LostCaptions
             if ($entry->code->value === 'writer-refused') {
                 return null;
             }
-            $hasCaption = $hasCaption || str_contains($path, '/caption/');
+            $hasCaption = $hasCaption || str_contains($path . '/', '/caption/');
             if ($entry->code->value !== 'structure-unspellable') {
                 continue;
             }
@@ -271,42 +262,17 @@ final class LostCaptions
     }
 
     /**
-     * Whether what stands below the bare caption mark behind the block `$read` reads as one paragraph with it.
-     */
-    private function isJoinedToMark(Node $read, string $source): bool
-    {
-        if ($read instanceof Paragraph) {
-            return count($read->children) > 3;
-        }
-        $end = $this->read->offsets($read)[1] ?? null;
-
-        return $end !== null && preg_match(self::BARE_MARK, $source, $match, 0, $end) === 1;
-    }
-
-    /**
-     * `$entries` with the report of `$caption` itself. Where its mark and its content read as one paragraph, the line end
-     * between them reads as a break, so the caption has no report for the break that ends it.
+     * `$entries` with the report of `$caption` itself.
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param \MarkupCarve\Carve\Ast\Node\Caption $caption
      * @param string $path
-     * @param bool $isJoined
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private function withLostCaption(array $entries, Caption $caption, string $path, bool $isJoined): array
+    private function withLostCaption(array $entries, Caption $caption, string $path): array
     {
-        if (in_array($path, $this->paths($entries), true)) {
-            return $entries;
-        }
-        $blocks = $this->read->childList($caption);
-        $content = $this->read->childList(end($blocks) ?: null);
-        $last = $path . '/children/' . array_key_last($blocks) . '/children/' . array_key_last($content);
-        if ($isJoined && end($content) instanceof SoftBreak) {
-            $entries = array_filter($entries, static fn (Diagnostic $entry): bool => $entry->path !== $last);
-        }
-
-        return [(new LossEntry())->node($caption, $path), ...$entries];
+        return in_array($path, $this->paths($entries), true) ? $entries : [(new LossEntry())->node($caption, $path), ...$entries];
     }
 
     /**
