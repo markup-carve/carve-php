@@ -155,6 +155,7 @@ enum DiagnosticCode: string
     case MarkdownItalicUnderline = 'markdown-italic-underline';
     case MarkdownStrikethroughDoubleTilde = 'markdown-strikethrough-double-tilde';
     case MarkdownStrongDoubleStar = 'markdown-strong-double-star';
+    case MarkdownTableSeparatorRow = 'markdown-table-separator-row';
     case MigrationLoss = 'migration-loss';
     case NonDescriptiveLinkText = 'non-descriptive-link-text';
     case OrderedListKindSplit = 'ordered-list-kind-split';

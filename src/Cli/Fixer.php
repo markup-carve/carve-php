@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Cli;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Lint\SpecLintData;
 use MarkupCarve\Carve\Options as TypedOptions;
 
 /**
@@ -53,6 +54,16 @@ final class Fixer
         'deprecated-semantic-name-form' => true,
         'fence-title-syntax' => true,
         'djot-plus-bullet' => true,
+    ];
+
+    /**
+     * Findings on the rows of a table, which a fixed `+` mark brings where the original line was text.
+     *
+     * @var array<string, true>
+     */
+    private const TABLE_ROW_RULES = [
+        'comment-splits-table-row' => true,
+        'markdown-table-separator-row' => true,
     ];
 
     /**
@@ -293,12 +304,13 @@ final class Fixer
      */
     private function allowedCodes(FixFindings $original, FixRun $run): array
     {
+        $allowed = $run->applies('djot-plus-bullet') ? $this->notices + self::TABLE_ROW_RULES : $this->notices;
         if (!$run->findings->has('plus-refused')) {
-            return $this->notices;
+            return $allowed;
         }
         foreach ($run->applied as $edit) {
             if ($edit->code !== 'plus-attach') {
-                return $this->notices;
+                return $allowed;
             }
         }
         // A plus-free rewrite may turn a literal plus into a new hint while the tree stays the same.
@@ -525,12 +537,7 @@ final class Fixer
 
     private function readCatalog(): void
     {
-        $catalog = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/lint-rules.json'), true);
-        $rows = is_array($catalog) ? ($catalog['rules'] ?? []) : [];
-        foreach (is_array($rows) ? $rows : [] as $rule) {
-            if (!is_array($rule) || !is_string($rule['id'] ?? null)) {
-                continue;
-            }
+        foreach ((new SpecLintData())->catalog() as $rule) {
             if (isset($rule['fix'])) {
                 $this->fixable[$rule['id']] = true;
             }

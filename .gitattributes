@@ -27,6 +27,8 @@ phpcs.xml export-ignore
 phpstan.neon export-ignore
 renovate.json export-ignore
 .changelog-exempt export-ignore
+# spec/ahead ships except the cases, which only the tests read.
+spec/ahead/lint-cases.json export-ignore
 # spec/data feeds scripts/generate-tables.php and the tests; only the files src/ reads at runtime ship
 # (tests/Build/DistArchiveTest.php keeps this list in step with src/).
 spec/data/* export-ignore

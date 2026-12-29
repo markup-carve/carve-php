@@ -98,6 +98,7 @@ enum LintRule: string
     case MarkdownDefinitionParagraph = 'markdown-definition-paragraph';
     case MarkdownStrikethroughDoubleTilde = 'markdown-strikethrough-double-tilde';
     case MarkdownStrongDoubleStar = 'markdown-strong-double-star';
+    case MarkdownTableSeparatorRow = 'markdown-table-separator-row';
     case NonDescriptiveLinkText = 'non-descriptive-link-text';
     case OrderedListKindSplit = 'ordered-list-kind-split';
     case OrderedMarkerRightAligned = 'ordered-marker-right-aligned';
