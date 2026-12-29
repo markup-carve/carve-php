@@ -389,6 +389,7 @@ trait WriteLocalAndUnspelledRepair
         $written = false;
         $lost = false;
         $refused = false;
+        $spans = [];
         [$verifiedSource, $checked] = [null, $noneAsks || $settled === []];
         [$layoutIndex, $verbatimIndex] = [$this->layoutIndex($layout), $this->layoutIndex($this->verbatimLayout)];
         $authored = $this->authoredSource($layout);
@@ -452,6 +453,7 @@ trait WriteLocalAndUnspelledRepair
             $between = $this->firstGroupGap($between, $w->blankFirst, $written, $guarded, $form);
             // A standalone group can need a line-one guard that the document's existing gap already supplies.
             $joined .= $between . $this->groupFormAfterGap($form, $between);
+            $spans[$first] = [strlen($joined) - strlen($form), strlen($joined)];
             $authoredGroup = $authoredLines === null ? $form : implode("\n", $authoredLines);
             $joinedAuthored .= $between . $this->groupFormAfterGap($authoredGroup, $between);
             $authoredUsed = $authoredUsed || $authoredLines !== null;
@@ -464,6 +466,7 @@ trait WriteLocalAndUnspelledRepair
         $this->authoredGroupForm = $authoredForm ?? $this->authoredGroupForm;
 
         $source = $joined . substr($bare, $at);
+        $this->repairedSpans = $spans;
         $this->rememberLintCheck($source, $checked, $lost, $refused, $authoredUsed);
 
         return [$source, $lost, $refused, $authoredForm, $verifiedSource !== null && $source === $verifiedSource && !$authoredUsed];

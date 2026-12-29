@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Writer\Check\RoundGroups;
  */
 trait WriteLossAndStandaloneChecks
 {
+    use WriteEmptyMarkerGroups;
     use WriteLineEndLosses;
 
     /**
@@ -40,14 +41,13 @@ trait WriteLossAndStandaloneChecks
         if ($this->needsLineEndReadback($tree, $local, $parsed === null)) {
             $removed = [];
             $trimmed = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed);
-            $layout = LineEndBlanks::remapLayout($layout, $removed);
-            $losses = [];
+            $layouts = [$layout, LineEndBlanks::remapLayout($layout, $removed)];
             $previous = $this->authoredGroupForm;
-            [$candidate, , $refused] = $this->passesRepair($trimmed, $layout, $options, $losses, recoverGroups: true);
+            $repaired = $this->lineEndRepair($tree, $trimmed, $layouts, $options, $local, $removed);
             // The candidate holds the authored groups already, and a form without losses would hide those of the CRs.
             $this->authoredGroupForm = $previous;
-            if (!$refused) {
-                return $this->lineEndLosses($tree, $local, new WriteResult($candidate, $this->lossDiagnostics($losses, $removed)));
+            if ($repaired !== null) {
+                return $this->lineEndLosses($tree, $local, $repaired);
             }
         }
         if ($parsed !== null || $local->diagnostics === [] || !$this->comparableShape($tree) || !$this->hasCellLineComment($tree)) {
