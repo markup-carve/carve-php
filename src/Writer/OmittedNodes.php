@@ -46,9 +46,11 @@ final class OmittedNodes
 
     /**
      * Whether a nest of small caps can leave the tree at once. `LineBlockLosses` looks at the tree of each write, so a tree
-     * with a line block takes one write for each level.
+     * with a line block takes one write for each level. Null until a nest asks.
      */
-    private bool $takesNests = true;
+    private ?bool $treeTakesNests = null;
+
+    private ?Document $tree = null;
 
     /**
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, bool> What `isLasting()` gave. The walk asks again at each level around it.
@@ -75,7 +77,8 @@ final class OmittedNodes
     public function in(Document $tree): array
     {
         $this->found = [];
-        $this->takesNests = !(new LineBlockLosses($this->read, new WriteResult('', [])))->holdsBlocks($tree);
+        $this->treeTakesNests = null;
+        $this->tree = $tree;
         $this->node($tree, '');
 
         return $this->found;
@@ -261,7 +264,7 @@ final class OmittedNodes
                         : $this->isWrittenAsFallback($node, $holdsLines && $at === $last));
                 if ($omits) {
                     $this->found[$below] = $node instanceof Text ? null : $this->loss($node, $below);
-                    if ($node instanceof SmallCaps && ($takesNests ??= $this->takesNests($nodes))) {
+                    if ($node instanceof SmallCaps && $this->holdsNodes($node) && ($takesNests ??= $this->takesNests($nodes))) {
                         $this->nested($node, $below);
                     }
                     if (!$node instanceof Text && $this->isNothing($node)) {
@@ -286,9 +289,22 @@ final class OmittedNodes
      */
     private function takesNests(array $nodes): bool
     {
+        $this->treeTakesNests ??= $this->tree === null
+            || !(new LineBlockLosses($this->read, new WriteResult('', [])))->holdsBlocks($this->tree);
         $behindCaps = false;
 
-        return $this->takesNests && !$this->dependsOnLevels($nodes, $behindCaps) && $this->holdsLastingContent($nodes);
+        return $this->treeTakesNests && !$this->dependsOnLevels($nodes, $behindCaps) && $this->holdsLastingContent($nodes);
+    }
+
+    private function holdsNodes(SmallCaps $caps): bool
+    {
+        foreach ($caps->children as $child) {
+            if (!$child instanceof Text) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
