@@ -157,6 +157,7 @@ final class PlusBulletCode8907Test extends TestCase
         return [
             'line with a control comment above' => ["%% carve-lint-disable-next-line djot-plus-bullet\n+ keep\n"],
             'lines with the rule off' => ["%% carve-lint-disable djot-plus-bullet\n\n+ keep\n+ keep\n"],
+            'lines with every rule off' => ["%% carve-lint-disable\n\n+ keep\n"],
             'line of a heading' => ["- # title\n    + more\n"],
             'lines of a heading' => ["- # title\n   + more\n   + again\n"],
             'line of a heading behind a comment' => ["- # title\n  %% c\n    + more\n"],
@@ -189,6 +190,26 @@ final class PlusBulletCode8907Test extends TestCase
             $rows .= str_repeat('  ', $depth) . "+ b |\n";
         }
         self::assertSame("- | a |\n" . $rows, Fixer::fix("+ | a |\n" . $rows, ['rules' => ['djot-plus-bullet' => 'on']]));
+    }
+
+    public function testDeepTableRowsHoldBackNoLaterBullet(): void
+    {
+        $rows = '';
+        for ($depth = 1; $depth <= 14; $depth++) {
+            $rows .= str_repeat('  ', $depth) . "+ b |\n";
+        }
+        $source = str_repeat("+ | a |\n" . $rows . "\nT\n\n", 12);
+        $fixed = str_repeat("- | a |\n" . $rows . "\nT\n\n", 12);
+        self::assertSame($fixed . "- x\n", Fixer::fix($source . "+ x\n", ['rules' => ['djot-plus-bullet' => 'on']]));
+    }
+
+    public function testAControlOfAnotherRuleHoldsBackNoBullet(): void
+    {
+        $item = "+ ```\n  a\n  ```\n\n";
+        foreach (["Use the carve-lint-disable comment.\n\n", "%% carve-lint-disable heading-skip\n\n"] as $text) {
+            $fixed = Fixer::fix($text . str_repeat($item, 120), ['rules' => ['djot-plus-bullet' => 'on']]);
+            self::assertSame($text . str_repeat(strtr($item, '+', '-'), 120), $fixed);
+        }
     }
 
     public function testManyBulletsTakeFewParses(): void

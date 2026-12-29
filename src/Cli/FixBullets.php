@@ -43,6 +43,13 @@ final class FixBullets
     private const MARK = '/^(?:[-+*>:.]|\[.\]|\(?[^\s()]+[.)])$/';
 
     /**
+     * A control comment that turns the rule off: one that names it or names no rule.
+     *
+     * @var string
+     */
+    private const CONTROL = '/%% carve-lint-disable(?:-next-line|-line)?(?:[ ,\r]*$|[ ,].*djot-plus-bullet)/m';
+
+    /**
      * The `+` marks in the run of marks at an offset, in source order. One before a comment is none: no finding reports it.
      *
      * @return list<int>
@@ -70,7 +77,7 @@ final class FixBullets
      */
     public function hidden(string $source): array
     {
-        if (str_contains($source, 'carve-lint-')) {
+        if (preg_match(self::CONTROL, $source) === 1) {
             return [];
         }
         $marks = [];
@@ -120,6 +127,8 @@ final class FixBullets
                 break;
             }
             if ($round === self::MAX_ROUNDS) {
+                $open = $this->withoutFollowing($source, $open, array_keys(array_diff_key($marks, $open)));
+            } elseif ($round > self::MAX_ROUNDS) {
                 // Only the marks above the first one that just fell out are judged with the marks that are written.
                 $first = array_key_first(array_diff_key($marks, $open));
                 $marks = array_filter($open, static fn (int $mark): bool => $mark < $first, ARRAY_FILTER_USE_KEY);
@@ -135,6 +144,33 @@ final class FixBullets
         }
 
         return array_keys($marks);
+    }
+
+    /**
+     * The marks without those between a dropped mark and the next blank line.
+     *
+     * @param string $source
+     * @param array<int, bool> $marks
+     * @param list<int> $dropped
+     *
+     * @return array<int, bool>
+     */
+    private function withoutFollowing(string $source, array $marks, array $dropped): array
+    {
+        $offsets = array_keys($marks);
+        $end = -1;
+        foreach ($dropped as $mark) {
+            if ($mark < $end) {
+                continue;
+            }
+            $blank = preg_match('/\n[ \t\r>]*\n/', $source, $parts, PREG_OFFSET_CAPTURE, $mark) === 1;
+            $end = $blank ? $parts[0][1] : strlen($source);
+            for ($at = $this->firstFrom($offsets, $mark); ($offsets[$at] ?? $end) < $end; $at++) {
+                unset($marks[$offsets[$at]]);
+            }
+        }
+
+        return $marks;
     }
 
     /**
