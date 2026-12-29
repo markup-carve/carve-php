@@ -192,6 +192,52 @@ final class CaptionBelowSection8971Test extends TestCase
         );
     }
 
+    public function testASectionBehindAnotherBlockAroundTheCaptionIsReported(): void
+    {
+        $div = self::node('div', self::table(self::paragraph(self::text("a\r"))));
+
+        self::assertSame(
+            ['structure /0', 'structure /0/0', 'field /0/0/0/0/caption/0/0/value'],
+            self::written(self::section(self::section($div)))[1],
+        );
+    }
+
+    public function testTheCaptionOfAnImageThatReadsBackAsTextIsReported(): void
+    {
+        $image = ['role' => 'image', 'caption' => self::node('caption', self::paragraph(self::text("\n"), self::text('x')))]
+            + self::paragraph(['type' => 'image', 'src' => 'a', 'alt' => 'a']);
+
+        self::assertSame(
+            ["![a](a)\n^\n  x\n", ['field /0/role', 'structure /0/caption', 'field /0/caption/0/0/value']],
+            self::written($image),
+        );
+        self::assertSame(
+            ["![a](a)\n^\n  x\n", ['structure /0', 'structure /0/0/caption', 'field /0/0/caption/0/0/value']],
+            self::written(self::section($image)),
+        );
+    }
+
+    public function testARubyInACaptionThatIsWrittenOtherwiseAloneKeepsItsReport(): void
+    {
+        $table = self::table(self::paragraph(self::ruby(), self::soft(), self::text('%% x')));
+
+        self::assertSame(
+            ["| a |\n^\n  \\%% x\n", ['structure /0', 'structure /0/0/caption', 'structure /0/0/caption/0/0']],
+            self::written(self::section($table)),
+        );
+    }
+
+    public function testCaptionsWithTheSameLongDefinitionAreAllReported(): void
+    {
+        $url = str_repeat('u', 10000);
+        $link = ['type' => 'link', 'href' => $url, 'key' => 'r', 'namespace' => 'link', 'refForm' => 'full'];
+        $link['children'] = [self::text('k')];
+        $table = self::table(self::paragraph($link, self::text("b\r")));
+        $definition = ['type' => 'link_reference_definition', 'key' => 'r', 'namespace' => 'link', 'href' => $url];
+
+        self::assertCount(91, self::write([self::section(...array_fill(0, 90, $table)), $definition])[1]);
+    }
+
     public function testACaptionInTheFallbackOfAnExtensionIsReported(): void
     {
         $table = self::table(self::named(self::text("b\r"), self::soft()));

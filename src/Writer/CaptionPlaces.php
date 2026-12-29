@@ -12,12 +12,16 @@ use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\FigureGroup;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\LineBlock;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Section;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\Text;
 
 /**
  * The blocks of a tree that can have a caption, in the order of the source.
@@ -118,6 +122,18 @@ final class CaptionPlaces
     private function isHost(Node $node): bool
     {
         return $node instanceof Table || $node instanceof BlockQuote || $node instanceof CodeBlock || $node instanceof FigureGroup
-            || ($node instanceof Paragraph && ($node->role === ParagraphRole::Image || $node->caption !== null));
+            || ($node instanceof Paragraph
+                && ($node->role === ParagraphRole::Image || $node->caption !== null || $this->isAboveBareMark($node)));
+    }
+
+    /**
+     * Whether `$node` is an image above a caption mark without content, which reads as text.
+     */
+    private function isAboveBareMark(Paragraph $node): bool
+    {
+        [$image, $break, $mark] = array_slice($node->children, 0, 3) + [null, null, null];
+
+        return $image instanceof Image && ($break instanceof SoftBreak || $break instanceof HardBreak)
+            && $mark instanceof Text && $mark->value === '^';
     }
 }
