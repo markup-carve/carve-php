@@ -37,6 +37,20 @@ final readonly class BlankBlocks
         $this->openerStarts = new LineStarts($read, true, true);
     }
 
+    /**
+     * Whether `$node` is an item, a description or a footnote whose first paragraph opens with content. Most do, and none of
+     * them is empty or opens with a blank, so this spares them the full look.
+     */
+    public function opensWithContent(Node $node): bool
+    {
+        if (!$node instanceof ListItem && !$node instanceof DefinitionDescription && !$node instanceof Footnote) {
+            return false;
+        }
+        $first = $node->children[0] ?? null;
+
+        return $first instanceof Paragraph && $first->children !== [] && !$this->bodyStarts->mayOpenBlank($first->children);
+    }
+
     public function isEmptyNote(Node $node): bool
     {
         return $node instanceof Footnote && $this->areBare($node->children, $this->crLinesIn($node));

@@ -373,7 +373,10 @@ trait InlineRules4
         }
 
         $name = Kinds::name($node);
+        $leaf = $c->leafContent;
+        $c->leafContent ??= [$nodes, $path];
         $out = $this->own($node, $type, $path, $c, $next, $before);
+        $c->leafContent = $leaf;
         // A traced write reports no losses, and a kind or pair round reported these in the first write of the leaf.
         if (!$this->rewrite && $this->w->repairTrace === null) {
             $this->loseEmptyContent($node, $path, $name);
@@ -468,13 +471,27 @@ trait InlineRules4
     private function loseEmptyContent(Node $node, string $path, string $type): void
     {
         $children = array_values($this->read->childList($node));
-        $holdsText = array_filter($children, static fn (Node $child): bool => $child instanceof Text) !== [];
+        // The direct children first, so a deep nest of pairs is not walked again at every level.
         if (
-            $holdsText
+            $this->holdsText($children)
             && (self::emptyTextRun($children, count($children) - 1) !== null || self::onlyEmptyText($children))
         ) {
             $this->w->lose($path, $type, null);
         }
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function holdsText(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof Text) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

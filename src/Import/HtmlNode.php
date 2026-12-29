@@ -149,7 +149,14 @@ final class HtmlNode
      */
     public function elements(): array
     {
-        return array_values(array_filter($this->children, static fn (self $child): bool => $child->kind === self::ELEMENT));
+        $elements = [];
+        foreach ($this->children as $child) {
+            if ($child->kind === self::ELEMENT) {
+                $elements[] = $child;
+            }
+        }
+
+        return $elements;
     }
 
     public function firstElement(string $name): ?self

@@ -125,6 +125,10 @@ final class EmptyBodies
                 && ($this->isBrokenHeading($node) || $this->isBlankHeading($node));
         }
 
+        if ($this->blocks->opensWithContent($node)) {
+            return false;
+        }
+
         return $this->blocks->isEmpty($node) || $this->blocks->isEmptyNote($node) || $this->blocks->opening($node)?->isBlank() === true;
     }
 

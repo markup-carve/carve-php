@@ -31,6 +31,11 @@ foreach (['markdown', 'gfm', 'djot'] as $from) {
     }
 }
 $report['html'] = Carve::importDocument('<p>Hi</p>')->source;
+try {
+    $report['htmlNoBreakSpace'] = Carve::importDocument("<h2>a\u{A0}<div>b</div></h2>")->source;
+} catch (Error $e) {
+    $report['htmlNoBreakSpace'] = $e->getMessage();
+}
 
 $cli = static function (array $args, string $stdin): array {
     $in = fopen('php://memory', 'r+');

@@ -33,10 +33,15 @@ final readonly class UnescapedMarks
      * C2-W-069, C2-I-048: raw citations, abbreviation keys, ruby and fallbacks take no escape, so a mark in them can
      * close the bare pair around them. The parts join in the source, so the written content decides (carve#8524). Where the braced form
      * closes early too, the pair stays bare.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
+     * @param string $inner Written content that holds `$mark`.
+     * @param string $mark
      */
     public function closeEarly(Node $node, NodeType $type, string $inner, string $mark): bool
     {
-        return str_contains($inner, $mark) && $this->holdsUnescaped($node)
+        return $this->holdsUnescaped($node)
             && !$this->readsAsOnePair($type, $mark . $inner . $mark)
             && $this->readsAsOnePair($type, '{' . $mark . $inner . $mark . '}');
     }

@@ -21,7 +21,7 @@ final readonly class CodeValue
      */
     public function joined(): string
     {
-        if (preg_match('/\n[ \t]*\r?\n/', $this->value) !== 1) {
+        if (!str_contains($this->value, "\n") || preg_match('/\n[ \t]*\r?\n/', $this->value) !== 1) {
             return $this->value;
         }
         $lines = explode("\n", $this->value);

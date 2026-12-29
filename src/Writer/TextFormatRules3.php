@@ -393,16 +393,15 @@ trait TextFormatRules3
     /**
      * The offset of the last closer of `$mark` in the written leaf, or -1. C2-I-043: in `{/}` the mark belongs to the
      * opener, and in `{//}` the closer holds no character, so that `/}` closes nothing. A comment needs none, so `{%%}` is
-     * one.
+     * one, and its body is raw, so the `%}` of a `{%}` closes a comment opened before it.
      */
     protected static function lastCloser(string $written, string $mark): int
     {
-        $needsContent = $mark !== Marks::COMMENT;
         $at = strrpos($written, $mark . Marks::RBRACE);
         while (
-            $at !== false && $at > 0
+            $mark !== Marks::COMMENT && $at !== false && $at > 0
             && ($written[$at - 1] === Marks::LBRACE
-                || ($needsContent && $at > 1 && $written[$at - 1] === $mark && $written[$at - 2] === Marks::LBRACE))
+                || ($at > 1 && $written[$at - 1] === $mark && $written[$at - 2] === Marks::LBRACE))
         ) {
             $at = $at > 1 ? strrpos($written, $mark . Marks::RBRACE, $at - 2 - strlen($written)) : false;
         }

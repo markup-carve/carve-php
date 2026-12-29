@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use MarkupCarve\Carve\Import\Hub\DjotHtmlRenderer;
 use MarkupCarve\Carve\Inline\Chars;
 use SplObjectStorage;
 use WeakMap;
@@ -208,7 +207,7 @@ final class InlineReader
         }
         $char = $end ? mb_substr($value, -1, 1, 'UTF-8') : mb_substr($value, 0, 1, 'UTF-8');
 
-        return preg_match('/^[' . DjotHtmlRenderer::JS_SPACE . ']$/Du', $char) === 1;
+        return preg_match('/^[' . Whitespace::JS_SPACE . ']$/Du', $char) === 1;
     }
 
     /**
