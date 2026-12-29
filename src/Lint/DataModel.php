@@ -169,6 +169,11 @@ final class DataModel
     public const INLINE_PARENTS = Node::INLINE_PARENTS;
 
     /**
+     * @var list<string>
+     */
+    private const ROW_GROUPS = ['table_head', 'table_body', 'table_foot'];
+
+    /**
      * @var list<\stdClass>
      */
     public array $lines = [];
@@ -204,6 +209,16 @@ final class DataModel
     private array $quoteDepths = ['' => 0];
 
     private int $maskCursor = 0;
+
+    /**
+     * @var array<string, int> The comments the walk passed in each row group.
+     */
+    private array $rowGroupComments = [];
+
+    /**
+     * @var array<string, int> C2-W-149: the position among the rows of its group of each row behind a comment of the group.
+     */
+    private array $rowIndexes = [];
 
     /**
      * @param \MarkupCarve\Carve\Lint\Context $context
@@ -584,7 +599,7 @@ final class DataModel
                 $this->walkTitle($item, $title, $parentHolder, $titled);
             }
             $type = $item->type;
-            if ($type === 'table' || $type === 'table_row') {
+            if ($type === 'table' || $type === 'table_row' || $type === 'comment') {
                 $this->walkRows($item, $rows, $pipeTables);
             }
             if (
@@ -638,7 +653,14 @@ final class DataModel
     {
         $c = $this->context;
         $type = $item->type;
-        if ($type === 'table_row') {
+        if ($type === 'comment') {
+            if (in_array($c->nodeTypes[$item->parent] ?? '', self::ROW_GROUPS, true)) {
+                $this->rowGroupComments[$item->parent] = ($this->rowGroupComments[$item->parent] ?? 0) + 1;
+            }
+        } elseif ($type === 'table_row') {
+            if (isset($this->rowGroupComments[$item->parent])) {
+                $this->rowIndexes[$item->path] = $item->index - $this->rowGroupComments[$item->parent];
+            }
             if ($item->startLine > 0) {
                 $rows[] = [$item->startLine - 1, $item->endLine - 1, $item->path];
             } else {
@@ -1471,8 +1493,8 @@ final class DataModel
         if ($type === 'table_row' || $type === 'table_cell') {
             $rowPath = $type === 'table_row' ? $item->path : $c->layout->parent($item->path);
             $groupType = $c->nodeTypes[$c->layout->parent($rowPath)] ?? null;
-            $record->group = in_array($groupType, ['table_head', 'table_body', 'table_foot'], true) ? $groupType : null;
-            $record->row_index = (int)substr($rowPath, strrpos($rowPath, '/') + 1);
+            $record->group = in_array($groupType, self::ROW_GROUPS, true) ? $groupType : null;
+            $record->row_index = $this->rowIndexes[$rowPath] ?? (int)substr($rowPath, strrpos($rowPath, '/') + 1);
         }
         if (isset($c->dataNodeTypes[$type]) || isset($c->dataNodeTypes['*'])) {
             $record->node = null;

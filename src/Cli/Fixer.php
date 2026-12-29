@@ -57,6 +57,16 @@ final class Fixer
     ];
 
     /**
+     * Findings on the rows of a table, which a fixed `+` mark brings where the original line was text.
+     *
+     * @var array<string, true>
+     */
+    private const TABLE_ROW_RULES = [
+        'comment-splits-table-row' => true,
+        'markdown-table-separator-row' => true,
+    ];
+
+    /**
      * @var array<string, true>
      */
     private array $fixable = [];
@@ -294,12 +304,13 @@ final class Fixer
      */
     private function allowedCodes(FixFindings $original, FixRun $run): array
     {
+        $allowed = $run->applies('djot-plus-bullet') ? $this->notices + self::TABLE_ROW_RULES : $this->notices;
         if (!$run->findings->has('plus-refused')) {
-            return $this->notices;
+            return $allowed;
         }
         foreach ($run->applied as $edit) {
             if ($edit->code !== 'plus-attach') {
-                return $this->notices;
+                return $allowed;
             }
         }
         // A plus-free rewrite may turn a literal plus into a new hint while the tree stays the same.

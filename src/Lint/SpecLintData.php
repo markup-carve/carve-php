@@ -89,8 +89,8 @@ final class SpecLintData
     /**
      * Puts a row in front of the first row of a later id.
      *
-     * @param list<array{id: string}&array<string, mixed>> $rows
-     * @param array{id: string}&array<string, mixed> $row
+     * @phpstan-param list<array{id: string}&array<string, mixed>> $rows
+     * @phpstan-param array{id: string}&array<string, mixed> $row
      *
      * @return list<array{id: string}&array<string, mixed>>
      */
