@@ -17,6 +17,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - Writing a tree with deeply nested small caps no longer takes cubic time (#8006).
 - `fmt` indents the lazy lines of a list in a `::: >` quote also when a comment stands between the closing fence and the caption (markup-carve/carve#8977).
 - A second `carve fmt` no longer drops a backslash before a bracket in a paragraph whose brackets reach the inline nesting limit (#8017).
+- `writeWithDiagnostics` no longer reports a table, a code block or a figure that reads back, beside another block that is lost. A loss in its caption keeps its own report.
 
 ## [0.2.3] - 2026-12-17
 
