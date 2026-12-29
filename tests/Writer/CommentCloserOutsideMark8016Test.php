@@ -85,6 +85,35 @@ final class CommentCloserOutsideMark8016Test extends TestCase
             ],
         ];
 
+        yield 'code that holds the closer, a line comment in front of it' => [
+            "a\n\nb{*\\{% %% n`%}abc`*}\nsecond `x` more",
+            'ab{*{%second  more',
+            [
+                $split,
+                self::mark('strong', self::text('{%'), self::line('n'), ['type' => 'code', 'value' => '%}abc']),
+                ['type' => 'soft_break'],
+                self::text('second '),
+                ['type' => 'code', 'value' => 'x'],
+                self::text(' more'),
+            ],
+        ];
+
+        yield 'node between a line comment and the closer' => [
+            "a\n\nb{*\\{% %% n`z`%} and long tail*}",
+            'ab{*{%',
+            [$split, self::mark('strong', self::text('{%'), self::line('n'), $code, self::text('%} and long tail'))],
+        ];
+
+        yield 'line comment in a link' => [
+            "a\n\nb{*{%[ %% n](u%})*} tail",
+            'ab) tail',
+            [
+                $split,
+                self::mark('strong', self::text('{%'), ['type' => 'link', 'href' => 'u%}', 'children' => [self::line('n')]]),
+                self::text(' tail'),
+            ],
+        ];
+
         yield 'at the end of a mark' => [
             "a\n\nb{-q \\{%-}`z`%}",
             'abq {%%}',

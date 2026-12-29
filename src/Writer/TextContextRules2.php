@@ -470,14 +470,16 @@ trait TextContextRules2
         }
         $c->commentClosers ??= new CommentClosers();
         $leaf = $c->leafContent === null ? null : $c->commentClosers->leaf(...$c->leafContent);
-        if ($leaf !== null && $leaf->isBareNearer($c->fragmentFrom + $i, $c->textPath)) {
+        $at = $c->fragmentFrom + $i;
+        $bare = $leaf !== null && $leaf->isBareNearer($at, $c->textPath);
+        if ($bare && !$leaf->takesNode($at, $c->textPath)) {
             $this->undecided = true;
 
             return false;
         }
 
         return $c->commentClosers->follow($value, $i, $c->textPath, $span[5], $span[6])
-            || ($leaf !== null && $leaf->closes($value, $i, $c->textPath, $c->fragmentFrom))
+            || (!$bare && $leaf !== null && $leaf->closes($value, $i, $c->textPath, $c->fragmentFrom))
             || $this->undecided();
     }
 

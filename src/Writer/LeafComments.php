@@ -51,6 +51,11 @@ final class LeafComments
     private const BLANK_LINE = 4;
 
     /**
+     * @var int The start of any node but a text, a break and a line comment.
+     */
+    private const START = 5;
+
+    /**
      * The places in a value. A line end in front of another one, with blanks between them, is a blank line.
      *
      * @var string
@@ -60,12 +65,12 @@ final class LeafComments
     /**
      * @var array<int, array<int>> The places by kind, ascending.
      */
-    private array $places = [[], [], [], [], []];
+    private array $places = [[], [], [], [], [], []];
 
     /**
      * @var array<int, array<int>> The characters of texts and code in front of each place.
      */
-    private array $counts = [[], [], [], [], []];
+    private array $counts = [[], [], [], [], [], []];
 
     /**
      * @var array<string, array{int, int}> The place and the count at the start of each text, by path.
@@ -141,6 +146,19 @@ final class LeafComments
     }
 
     /**
+     * Whether the comment that the `{%` at `$i` of the text opens takes a node behind a line comment. The node would be lost
+     * with it unreported, and a code span would lose its first backtick and end in another line.
+     */
+    public function takesNode(int $i, string $path): bool
+    {
+        $from = ($this->texts[$path][0] ?? 0) + $i + 2;
+        $comment = $this->placeOf(self::LINE_COMMENT, $this->next(self::LINE_COMMENT, $from));
+
+        return $this->placeOf(self::START, $this->next(self::START, $comment))
+            < $this->placeOf(self::CLOSER, $this->next(self::CLOSER, $from));
+    }
+
+    /**
      * The index of the first place of a kind at or behind `$from`.
      */
     private function next(int $kind, int $from): ?int
@@ -197,6 +215,8 @@ final class LeafComments
         } elseif ($node instanceof Comment) {
             $this->addComment($node);
         } else {
+            $this->add(self::START);
+            $this->place++;
             $this->addFields(CommentClosers::writtenFields($this->read, $node), $path, $node instanceof Code);
         }
         $this->addValue(BraceBlock::of($node), false);
@@ -206,10 +226,8 @@ final class LeafComments
     private function addComment(Comment $node): void
     {
         $braced = $node->form === CommentForm::Braced;
-        if (!$braced) {
-            $this->add(self::LINE_COMMENT);
-            $this->place++;
-        }
+        $this->add($braced ? self::START : self::LINE_COMMENT);
+        $this->place++;
         $this->addValue($node->value, false);
         if ($braced) {
             $this->add(self::CLOSER);
