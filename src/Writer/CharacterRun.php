@@ -234,7 +234,9 @@ final class CharacterRun
             return;
         }
         foreach (str_split($added, self::CHUNK) as $chunk) {
-            array_push($this->codes, ...array_values((array)unpack('C*', $chunk)));
+            /** @var array<int, int> $bytes */
+            $bytes = unpack('C*', $chunk);
+            array_push($this->codes, ...array_values($bytes));
             array_push($this->kinds, ...array_fill(0, strlen($chunk), $kind));
             array_push($this->owners, ...array_fill(0, strlen($chunk), $owner));
         }
