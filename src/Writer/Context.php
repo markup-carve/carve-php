@@ -488,4 +488,9 @@ final class Context
      * @var array<int, true>
      */
     public array $gluedBraces = [];
+
+    public function commentClosers(): CommentClosers
+    {
+        return $this->commentClosers ??= new CommentClosers();
+    }
 }

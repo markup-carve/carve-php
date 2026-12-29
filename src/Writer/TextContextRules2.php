@@ -328,7 +328,7 @@ trait TextContextRules2
         }
 
         return $this->closerFollows($flat, $at + 1, $mark, $c)
-            || $this->commentCloses($value, $i, $c);
+            || $c->commentClosers()->closeBehindMark($value, $i, $c);
     }
 
     /**
@@ -432,7 +432,7 @@ trait TextContextRules2
         }
         $from = $next === Marks::COMMENT ? 2 : 3;
         if ($next !== '' && str_contains($marks, $next) && !str_contains(substr($probe, $from), $next . Marks::RBRACE)) {
-            return $this->commentCloses($value, $i, $c);
+            return $c->commentClosers()->closeBehindMark($value, $i, $c);
         }
         // C2-I-036: a whole attribute block of the text behind no node is literal, an empty one too.
         if (Text::literalBlockEnd($value, $i, true) > $i) {
@@ -468,36 +468,16 @@ trait TextContextRules2
         if (($value[$i + 1] ?? '') !== Marks::COMMENT) {
             return $this->undecided();
         }
-        $c->commentClosers ??= new CommentClosers();
-        $leaf = $c->leafContent === null ? null : $c->commentClosers->leaf(...$c->leafContent);
-        $at = $c->fragmentFrom + $i;
-        $bare = $leaf !== null && $leaf->isBareNearer($at, $c->textPath);
-        $closes = $c->commentClosers->follow($value, $i, $c->textPath, $span[5], $span[6]);
-        if ($bare && !$leaf->takesNode($at, $c->textPath)) {
+        $closers = $c->commentClosers();
+        $closes = $closers->follow($value, $i, $c->textPath, $span[5], $span[6]);
+        if ($closers->staysBare($i, $c)) {
             // Only an undecided brace may send the whole document through the repairs.
             $this->undecided = $this->undecided || !$closes;
 
             return false;
         }
 
-        return $closes
-            || (!$bare && $leaf !== null && $leaf->closes($value, $i, $c->textPath, $c->fragmentFrom))
-            || $this->undecided();
-    }
-
-    /**
-     * C2-I-043: whether a `{%` stands at `$i` that a closer behind its mark or brackets would end. The body of a comment is
-     * raw, so it runs over their closers.
-     */
-    private function commentCloses(string $value, int $i, Context $c): bool
-    {
-        if ($c->leafContent === null || ($value[$i + 1] ?? '') !== Marks::COMMENT) {
-            return false;
-        }
-        $c->commentClosers ??= new CommentClosers();
-        $leaf = $c->commentClosers->leaf(...$c->leafContent);
-
-        return $leaf->closes($value, $i, $c->textPath, $c->fragmentFrom) && !$leaf->isBareNearer($c->fragmentFrom + $i, $c->textPath);
+        return $closes || $closers->closeBehindMark($value, $i, $c) || $this->undecided();
     }
 
     /**

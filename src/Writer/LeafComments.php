@@ -80,7 +80,7 @@ final class LeafComments
 
     private int $count = 0;
 
-    private readonly NodeRead $read;
+    private readonly SourceFields $fields;
 
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
@@ -88,7 +88,7 @@ final class LeafComments
      */
     public function __construct(array $nodes, string $path)
     {
-        $this->read = new NodeRead();
+        $this->fields = new SourceFields();
         $this->addNodes($nodes, $path);
     }
 
@@ -218,7 +218,7 @@ final class LeafComments
             $this->add(self::START);
             $this->place++;
             $this->count++;
-            $this->addFields(CommentClosers::writtenFields($this->read, $node), $path);
+            $this->addFields($this->fields->of($node), $path);
         }
         $this->addValue(BraceBlock::of($node), false);
         $this->place++;
