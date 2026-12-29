@@ -12,6 +12,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 ### Fixes
 
 - The writer keeps a heading when a carriage return and a line feed in front of its content stand in two nodes of a supplied tree, such as one in small caps, or have blanks between them (markup-carve/carve#8958).
+- The writer escapes a `{%` in a mark or link text in front of a line comment when the `%}` stands behind the mark. The text between them used to become a comment (#7806, #8016).
 
 ## [0.2.3] - 2026-12-17
 
