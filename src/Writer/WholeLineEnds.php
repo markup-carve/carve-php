@@ -42,16 +42,6 @@ final class WholeLineEnds
     private ?Text $withoutCr = null;
 
     /**
-     * The list that holds the text at `$crAt`, 0 for that of the block.
-     */
-    private int $crList = 0;
-
-    /**
-     * How many lists the walk has entered.
-     */
-    private int $lists = 0;
-
-    /**
      * Whether content stands behind the blank lines.
      */
     private bool $hasContent = false;
@@ -100,9 +90,11 @@ final class WholeLineEnds
      */
     private function joined(array $nodes): array
     {
+        if ($this->opensInSoftBreak($nodes)) {
+            return $nodes;
+        }
         $this->changed = [];
         $this->count = 0;
-        $this->lists = 0;
         $this->crAt = null;
         $this->withoutCr = null;
         $this->hasContent = !$this->blankStarts->areBlank($nodes);
@@ -116,16 +108,27 @@ final class WholeLineEnds
     }
 
     /**
+     * Whether a text of one CR opens the heading directly in front of a soft break. That CR stays, and the heading is reported.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    private function opensInSoftBreak(array $nodes): bool
+    {
+        $first = $nodes[0] ?? null;
+
+        return $first instanceof Text && ($nodes[1] ?? null) instanceof SoftBreak && trim($first->value, " \t") === "\r";
+    }
+
+    /**
      * Whether `$nodes` leave the line open for the nodes behind them.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      */
     private function find(array $nodes): bool
     {
-        $list = $this->lists++;
         foreach ($nodes as $node) {
             $inner = $this->starts->inner($node);
-            if ($inner === null ? !$this->takes($node, $list) : !$this->find($inner)) {
+            if ($inner === null ? !$this->takes($node) : !$this->find($inner)) {
                 return false;
             }
         }
@@ -136,14 +139,14 @@ final class WholeLineEnds
     /**
      * Looks at `$node`, which has a form of its own. Whether the nodes behind it can still open the block.
      */
-    private function takes(InlineContent $node, int $list): bool
+    private function takes(InlineContent $node): bool
     {
         $at = $this->count++;
         if (($node instanceof Ruby && $node->pairs === []) || ($node instanceof Node && $this->read->writesNothing($node))) {
             return true;
         }
         if ($node instanceof SoftBreak) {
-            return $this->takesSoftBreak($at, $list);
+            return $this->takesSoftBreak();
         }
         if (!$node instanceof Text) {
             return false;
@@ -170,7 +173,6 @@ final class WholeLineEnds
         if (str_ends_with($text, "\r")) {
             $node = $this->read->withValue($node, substr($text, 0, -1) . substr($value, strlen($text)));
             $this->crAt = $at;
-            $this->crList = $list;
             $this->withoutCr = $node;
         }
 
@@ -178,15 +180,14 @@ final class WholeLineEnds
     }
 
     /**
-     * Whether the CR in front of the soft break at `$at`, if any, leaves the heading with it. A CR that opens the heading
-     * directly in front of its sibling stays, and the heading is reported.
+     * Whether the CR in front of a soft break, if any, leaves the heading with it.
      */
-    private function takesSoftBreak(int $at, int $list): bool
+    private function takesSoftBreak(): bool
     {
         if ($this->crAt === null || $this->withoutCr === null) {
             return true;
         }
-        if (!$this->hasContent || ($list === 0 && $this->crList === 0 && $at === 1)) {
+        if (!$this->hasContent) {
             return false;
         }
         $this->changed[$this->crAt] = $this->withoutCr;

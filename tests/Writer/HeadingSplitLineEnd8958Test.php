@@ -119,6 +119,16 @@ final class HeadingSplitLineEnd8958Test extends TestCase
             ['structure /0', 'field /1/value', 'structure /2'],
         ];
 
+        yield 'soft break behind a CR of the second line' => [
+            ['{"type":"text","value":"\r \n\r"}', self::SOFT, self::A],
+            ['field /0/value', 'structure /1'],
+        ];
+
+        yield 'soft break behind small caps without content' => [
+            [self::CR, self::caps(), self::SOFT, self::A],
+            ['field /0/value', 'structure /1', 'structure /2'],
+        ];
+
         yield 'the first of two CRs is text' => [
             [self::caps('{"type":"text","value":"\r\r"}'), self::LF_A],
             ['structure /0', 'field /0/0/value', 'field /1/value'],
