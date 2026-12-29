@@ -57,6 +57,11 @@ final class SplicedFallbacks
     private bool $omits = false;
 
     /**
+     * @var array<string, true> The replaced nodes that hold other nodes of `OmittedNodes`, by path.
+     */
+    private array $nests = [];
+
+    /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Writer\CoreSources|null $cores Gives the fallbacks of the core nodes, which hold none.
@@ -104,6 +109,14 @@ final class SplicedFallbacks
     public function omitting(array $omitted): ?Document
     {
         $this->omits = true;
+        $outer = null;
+        // The losses are in document order, so one inside a node comes right behind it.
+        foreach ($omitted as $path => $_) {
+            if ($outer !== null && str_starts_with($path, $outer . '/')) {
+                $this->nests[$outer] = true;
+            }
+            $outer = $path;
+        }
 
         return $omitted === [] ? null : $this->spliced($omitted);
     }
@@ -136,14 +149,16 @@ final class SplicedFallbacks
     public function restored(WriteResult $spliced): WriteResult
     {
         $entries = array_values(array_filter($this->replaced));
-        $trail = new PathTrail('');
+        $paths = new SuppliedPaths(
+            fn (string $supplied, string $at, string $step): ?string => $this->supplied[$at][(int)$step] ?? null,
+        );
         foreach ($spliced->diagnostics as $entry) {
             $entries[] = $entry->path === null ? $entry : new Diagnostic(
                 $entry->code,
                 $entry->severity,
                 $entry->channel,
                 $entry->message,
-                $this->suppliedPath($entry->path, $trail),
+                $paths->of($entry->path),
                 $entry->range,
                 $entry->file,
                 $entry->foreignType,
@@ -161,22 +176,6 @@ final class SplicedFallbacks
         }
 
         return new WriteResult($spliced->source, EntryOrder::sort($this->tree, [...$entries, ...$state->losses]));
-    }
-
-    /**
-     * @param string $path
-     * @param \MarkupCarve\Carve\Writer\PathTrail<string> $trail The supplied paths on the way to the last path.
-     */
-    private function suppliedPath(string $path, PathTrail $trail): string
-    {
-        [$supplied, $end] = $trail->at($path);
-        foreach ($end === strlen($path) ? [] : explode('/', substr($path, $end + 1)) as $segment) {
-            $supplied = $this->supplied[substr($path, 0, $end)][(int)$segment] ?? $supplied . '/' . $segment;
-            $end += 1 + strlen($segment);
-            $trail->add($path, $end, $supplied);
-        }
-
-        return $supplied;
     }
 
     /**
@@ -260,9 +259,9 @@ final class SplicedFallbacks
                 $this->held += (new HeldExtensions($this->read))->in($node, $from);
             }
             $below = $from . ($node instanceof SmallCaps ? '/children' : '/fallback');
+            $isNest = isset($this->nests[$from]);
             foreach ($this->unnested($fallback, $below, $lost) as $origin => $child) {
-                // Only the content of small caps has nodes of `$lost` in it.
-                $out[] = $this->omits && $node instanceof SmallCaps ? $this->node($child, $origin, $at . '/' . count($out), $lost) : $child;
+                $out[] = $isNest ? $this->node($child, $origin, $at . '/' . count($out), $lost) : $child;
                 $supplied[] = $origin;
             }
         }

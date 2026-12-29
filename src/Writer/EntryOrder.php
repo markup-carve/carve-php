@@ -53,6 +53,22 @@ final class EntryOrder
     ];
 
     /**
+     * The nodes on the way to the last path, each with the length of its key in `$key`.
+     *
+     * @var \MarkupCarve\Carve\Writer\PathTrail<array{TreeNode, int}>
+     */
+    private readonly PathTrail $trail;
+
+    private string $key = '';
+
+    private function __construct(private readonly Node $tree)
+    {
+        /** @var \MarkupCarve\Carve\Writer\PathTrail<array{TreeNode, int}> $trail */
+        $trail = new PathTrail([$tree, 0]);
+        $this->trail = $trail;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      *
@@ -65,11 +81,10 @@ final class EntryOrder
         }
         $entries = array_values($entries);
         $keys = [];
-        /** @var \MarkupCarve\Carve\Writer\PathTrail<array{TreeNode, string}> $trail */
-        $trail = new PathTrail([$tree, '']);
+        $order = new self($tree);
         $ordered = true;
         foreach ($entries as $at => $entry) {
-            $keys[$at] = self::key($tree, $entry->path ?? '', $trail);
+            $keys[$at] = $order->key($entry->path ?? '');
             $ordered = $ordered && ($at === 0 || strcmp($keys[$at - 1], $keys[$at]) <= 0);
         }
         if ($ordered) {
@@ -84,31 +99,33 @@ final class EntryOrder
     /**
      * Per node on the way down a 1, its slot and its index; a 0 when the rest names a field of the last node, which so
      * comes before the nodes in its slots. Packed big-endian, so a byte compare is the document order.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param string $path
-     * @param \MarkupCarve\Carve\Writer\PathTrail<array{TreeNode, string}> $trail The nodes on
-     *   the way to the last path, each with its key.
      */
-    private static function key(Node $tree, string $path, PathTrail $trail): string
+    private function key(string $path): string
     {
-        [[$node, $key], $end] = $trail->at($path);
-        $segments = $end === strlen($path) ? [] : explode('/', substr($path, $end + 1));
+        [[$node, $length], $end] = $this->trail->at($path);
+        if ($end === strlen($path)) {
+            return substr($this->key, 0, $length);
+        }
+        $key = substr($this->key, 0, $length);
+        $segments = explode('/', substr($path, $end + 1));
         $count = count($segments);
         for ($at = 0; $at < $count;) {
-            $step = self::step($tree, $node, $segments, $at);
+            $step = self::step($this->tree, $node, $segments, $at);
             if ($step === null) {
-                return $key . pack('N', 0);
+                break;
             }
             [$node, $used, $parts] = $step;
             $key .= pack('N*', 1, ...$parts);
             for ($last = $at + $used; $at < $last; $at++) {
                 $end += 1 + strlen($segments[$at]);
             }
-            $trail->add($path, $end, [$node, $key]);
+            $this->trail->add($path, $end, [$node, strlen($key)]);
+        }
+        if (strlen($key) > $length) {
+            $this->key = $key;
         }
 
-        return $key;
+        return $at < $count ? $key . pack('N', 0) : $key;
     }
 
     /**

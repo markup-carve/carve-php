@@ -177,4 +177,71 @@ final class NestedSmallCaps8006Test extends TestCase
             $written->diagnostics,
         ));
     }
+
+    /**
+     * @return iterable<string, array{string, string, array<string>}> A block, its source, and the paths of its reports.
+     */
+    public static function nestsThatDependOnEachLevel(): iterable
+    {
+        yield 'a link that no source holds once its pair is lost' => [
+            '{"type":"heading","level":2,"children":[{"type":"link","key":"k","namespace":"link","refForm":"shortcut",'
+                . '"href":"/x","children":[{"type":"strong","children":[]}]},'
+                . '{"type":"small_caps","children":[{"type":"small_caps","children":[]}]}]}',
+            "\n",
+            ['/0', '/0/0', '/0/0/0', '/0/1'],
+        ];
+
+        yield 'a fallback that comes to end its line' => [
+            '{"type":"paragraph","children":[{"type":"text","value":"a "},{"type":"small_caps","children":['
+                . '{"type":"inline_extension","name":"x.y","version":"1","attrs":{"classes":["c"]},"children":[],'
+                . '"fallback":[{"type":"soft_break"}]},{"type":"small_caps","children":[]}]}]}',
+            "a\n",
+            ['/0/1', '/0/1/0', '/0/1/0/fallback/0', '/0/1/1'],
+        ];
+    }
+
+    /**
+     * @param string $block
+     * @param string $source
+     * @param array<string> $paths
+     */
+    #[DataProvider('nestsThatDependOnEachLevel')]
+    public function testTakesOffEachLevelWhereTheNextOneDependsOnIt(string $block, string $source, array $paths): void
+    {
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree(
+            '{"type":"document","astVersion":"3.0","extensions":[{"name":"x.y","version":"1","required":false,"slots":[]}],'
+            . '"children":[' . $block . ']}',
+        ));
+
+        self::assertSame($source, $written->source);
+        self::assertSame($paths, array_map(
+            static fn (Diagnostic $entry): string => str_replace('/children', '', (string)$entry->path),
+            $written->diagnostics,
+        ));
+    }
+
+    public function testDoesNotKeepAKeyForEachLevel(): void
+    {
+        $depth = 2000;
+        $nodes = [new Text('a'), new Text('b')];
+        for ($level = 0; $level < $depth; $level++) {
+            $nodes = [new Strong($nodes)];
+        }
+        $path = '/children/0' . str_repeat('/children/0', $depth) . '/children/';
+        $entries = array_map(static fn (int $at): Diagnostic => new Diagnostic(
+            new RecordCode('structure-unspellable'),
+            Severity::Warning,
+            Channel::RenderLoss,
+            'lost',
+            $path . $at,
+        ), [1, 0]);
+        $tree = new Document([new Heading($nodes, 2)]);
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $sorted = EntryOrder::sort($tree, $entries);
+
+        self::assertSame([$entries[1], $entries[0]], $sorted);
+        // A key for each level takes 24 MB here.
+        self::assertLessThan(4_000_000, memory_get_peak_usage() - $before);
+    }
 }

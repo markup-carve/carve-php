@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use WeakMap;
 
 /**
  * C2-W-117, C2-X-023: the nodes that no source holds wherever they stand: an extension without a source form, whose
@@ -49,6 +50,11 @@ final class OmittedNodes
      */
     private bool $takesNests = true;
 
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, bool> What `isLasting()` gave. The walk asks again at each level around it.
+     */
+    private readonly WeakMap $lasting;
+
     private readonly State $slotLosses;
 
     private readonly FieldLossScan $slotFields;
@@ -57,6 +63,7 @@ final class OmittedNodes
 
     public function __construct(private readonly NodeRead $read)
     {
+        $this->lasting = new WeakMap();
         $this->slotLosses = new State([], false, false);
         $this->slotFields = new FieldLossScan($this->slotLosses);
         $this->held = new HeldExtensions($read);
@@ -272,8 +279,8 @@ final class OmittedNodes
     }
 
     /**
-     * Whether the small caps in the small caps of `$nodes` can leave the tree at once. An extension does not count as
-     * content, since its fallback can be blank.
+     * Whether the small caps in the small caps of `$nodes` can leave the tree at once: no level that is taken off can change
+     * what the others lose.
      *
      * @param array<DecodedValue> $nodes
      */
@@ -281,30 +288,63 @@ final class OmittedNodes
     {
         $behindCaps = false;
 
-        return $this->takesNests && $this->holdsContent($nodes, true) && !$this->holdsTextBehindCaps($nodes, $behindCaps);
+        return $this->takesNests && !$this->dependsOnLevels($nodes, $behindCaps) && $this->holdsLastingContent($nodes);
     }
 
     /**
-     * Whether an empty text can come to stand behind small caps. `joinedTexts()` looks at the small caps in front of it, so
-     * each level that is taken off can change whether the text is a loss.
+     * Whether the small caps hold an extension that is written as its fallback, which depends on the end of its list, or an
+     * empty text can come to stand behind small caps, where `joinedTexts()` looks at the small caps in front of it.
      *
      * @param array<DecodedValue> $nodes
      * @param bool $behindCaps
      */
-    private function holdsTextBehindCaps(array $nodes, bool &$behindCaps): bool
+    private function dependsOnLevels(array $nodes, bool &$behindCaps): bool
     {
         foreach ($nodes as $node) {
-            $isFallback = $node instanceof InlineExtension && !$this->read->spellsExtension($node);
-            if ($behindCaps && ($isFallback || ($node instanceof Text && $node->value === ''))) {
+            if (
+                ($node instanceof InlineExtension && !$this->read->spellsExtension($node))
+                || ($behindCaps && $node instanceof Text && $node->value === '')
+                || ($node instanceof SmallCaps && $this->dependsOnLevels($node->children, $behindCaps))
+            ) {
                 return true;
             }
-            if ($node instanceof SmallCaps && $this->holdsTextBehindCaps($node->children, $behindCaps)) {
-                return true;
-            }
-            $behindCaps = $behindCaps || $isFallback || $node instanceof SmallCaps;
+            $behindCaps = $behindCaps || $node instanceof SmallCaps;
         }
 
         return false;
+    }
+
+    /**
+     * Whether the list holds a node that no later write can take out: a text with more than blanks, also within pairs and
+     * small caps, or another node without content of its own.
+     *
+     * @param array<DecodedValue> $nodes
+     */
+    private function holdsLastingContent(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof Node && ($this->lasting[$node] ??= $this->isLasting($node))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isLasting(Node $node): bool
+    {
+        if ($node instanceof Text) {
+            return trim($node->value) !== '';
+        }
+        if (
+            $node instanceof SoftBreak || $node instanceof HardBreak || $node instanceof InlineExtension
+            || $node instanceof Link || $node instanceof Comment || $this->isNothing($node)
+        ) {
+            return false;
+        }
+        $children = $this->read->fieldValues($node)['children'] ?? null;
+
+        return $children === null || (is_array($children) && $this->holdsLastingContent($children));
     }
 
     /**
@@ -413,17 +453,14 @@ final class OmittedNodes
      * Whether the list holds a node that is written as something, breaks and blanks aside, also within small caps.
      *
      * @param array<DecodedValue> $nodes
-     * @param bool $afterOmission Whether an extension that is written as its fallback does not count, since the fallback can
-     *   be blank.
      */
-    private function holdsContent(array $nodes, bool $afterOmission = false): bool
+    private function holdsContent(array $nodes): bool
     {
         foreach ($nodes as $node) {
             $holds = match (true) {
                 $node instanceof Text => trim($node->value) !== '',
-                $node instanceof SmallCaps => $this->holdsContent($this->read->childList($node), $afterOmission),
-                default => $node instanceof Node && !$node instanceof SoftBreak && !$node instanceof HardBreak && !$this->isNothing($node)
-                    && !($afterOmission && $this->isWrittenAsFallback($node)),
+                $node instanceof SmallCaps => $this->holdsContent($this->read->childList($node)),
+                default => $node instanceof Node && !$node instanceof SoftBreak && !$node instanceof HardBreak && !$this->isNothing($node),
             };
             if ($holds) {
                 return true;

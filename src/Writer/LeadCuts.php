@@ -42,22 +42,13 @@ final class LeadCuts
     }
 
     /**
-     * The path in the supplied tree of a path in the copy.
-     *
-     * @param string $path
-     * @param \MarkupCarve\Carve\Writer\PathTrail<string> $trail The supplied paths on the way to the last path.
+     * The path in the supplied tree of a node behind a cut in the copy, null for one without a cut in front of it.
      */
-    private function suppliedPath(string $path, PathTrail $trail): string
+    private function suppliedStep(string $supplied, string $step): ?string
     {
-        [$supplied, $end] = $trail->at($path);
-        foreach ($end === strlen($path) ? [] : explode('/', substr($path, $end + 1)) as $step) {
-            $count = $this->counts[$supplied] ?? 0;
-            $supplied .= '/' . ($count > 0 ? (int)$step + $count : $step);
-            $end += 1 + strlen($step);
-            $trail->add($path, $end, $supplied);
-        }
+        $count = $this->counts[$supplied] ?? 0;
 
-        return $supplied;
+        return $count > 0 ? $supplied . '/' . ((int)$step + $count) : null;
     }
 
     /**
@@ -87,9 +78,9 @@ final class LeadCuts
         if ($this->counts === []) {
             return $written;
         }
-        $trail = new PathTrail('');
-        $locate = function (Diagnostic $entry) use ($trail): Diagnostic {
-            $path = $entry->path === null ? null : $this->suppliedPath($entry->path, $trail);
+        $paths = new SuppliedPaths(fn (string $supplied, string $at, string $step): ?string => $this->suppliedStep($supplied, $step));
+        $locate = function (Diagnostic $entry) use ($paths): Diagnostic {
+            $path = $entry->path === null ? null : $paths->of($entry->path);
             if ($path === $entry->path) {
                 return $entry;
             }
