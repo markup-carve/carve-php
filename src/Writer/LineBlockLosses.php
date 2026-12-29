@@ -144,6 +144,11 @@ final class LineBlockLosses
         return $found;
     }
 
+    public function holdsBlocks(Node $tree): bool
+    {
+        return $this->blocks($tree, '') !== [];
+    }
+
     /**
      * The write without the losses of the hard breaks that read back inside a node of `$tree` that is lost itself. The
      * write saw the content of that node in its place, where such a break splits the line.
