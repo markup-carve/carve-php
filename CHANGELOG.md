@@ -12,6 +12,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 ### Fixes
 
 - The writer escapes a `{%` in a mark or link text in front of a line comment when the `%}` stands behind the mark. The text between them used to become a comment (#7806, #8016).
+- `fmt` no longer reports a whole list and its later items as lost, or escapes those items, when a list marker holds only a carriage return and another line ends in one too (#8027).
 
 ## [0.2.3] - 2026-12-17
 
