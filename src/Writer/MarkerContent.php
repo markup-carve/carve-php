@@ -51,23 +51,6 @@ final readonly class MarkerContent
     }
 
     /**
-     * A private-use character that `$source` does not hold, null where it holds each of them.
-     */
-    public static function markerText(string $source): ?string
-    {
-        preg_match_all('/[\x{E000}-\x{F8FF}]/u', $source, $found);
-        $used = array_fill_keys($found[0], true);
-        for ($code = 0xE000; $code <= 0xF8FF; $code++) {
-            $text = mb_chr($code, 'UTF-8');
-            if (!isset($used[$text])) {
-                return $text;
-            }
-        }
-
-        return null;
-    }
-
-    /**
      * The blocks of `$read` that start in the byte range of each group. Both are in source order.
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $read

@@ -43,7 +43,7 @@ trait WriteEmptyMarkerGroups
     {
         [$source, $ranges] = $this->localRanges ?? ['', null];
         $groups = $source === $local->source ? $this->emptyMarkerGroups($tree, $local, $ranges ?? []) : [];
-        $text = $groups === [] ? null : MarkerContent::markerText($source);
+        $text = $groups === [] ? null : $this->unusedText($source);
         if ($text === null) {
             return null;
         }
@@ -65,6 +65,23 @@ trait WriteEmptyMarkerGroups
         }
 
         return $found === [] ? null : new EmptyMarkers($found, $content);
+    }
+
+    /**
+     * A private-use character that `$source` does not hold, null where it holds each of them.
+     */
+    private function unusedText(string $source): ?string
+    {
+        preg_match_all('/[\x{E000}-\x{F8FF}]/u', $source, $found);
+        $used = array_fill_keys($found[0], true);
+        for ($code = 0xE000; $code <= 0xF8FF; $code++) {
+            $text = mb_chr($code, 'UTF-8');
+            if (!isset($used[$text])) {
+                return $text;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -156,7 +173,7 @@ trait WriteEmptyMarkerGroups
     /**
      * The paths of the items with a task, in the order of `NodeRead::withEachNode()`.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $value A node, or a list or map that holds nodes at any depth.
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $value A node, or a list or map that holds nodes at any depth.
      * @param string $path
      *
      * @return list<string>
