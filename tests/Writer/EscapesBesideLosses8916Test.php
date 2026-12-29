@@ -390,6 +390,27 @@ final class EscapesBesideLosses8916Test extends TestCase
             ],
         ];
 
+        yield 'sign that reads back as another one with the mark in front of it' => [
+            [['type' => 'highlight', 'children' => [$arrow, $comment]]],
+            "{===> %% x=}\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'structure-unspellable /children/0/children/0/children/0',
+                'field-unspellable /children/0/children/0/children/1/value',
+            ],
+        ];
+
+        yield 'lost sign with attributes' => [
+            [$strong(self::text('<'), $unequal + ['attrs' => ['classes' => ['k']]], $comment)],
+            "*<!= %% x*\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'structure-unspellable /children/0/children/0/children/1',
+                'field-unspellable /children/0/children/0/children/1/attrs',
+                'field-unspellable /children/0/children/0/children/2/value',
+            ],
+        ];
+
         // The first sign reads back without its attributes, and stands for no lost one.
         yield 'lost sign beside a reported one that reads back' => [
             [$unequal + ['attrs' => ['classes' => ['k']]], self::text('a'), $strong(self::text('=='), $unequal, $comment)],

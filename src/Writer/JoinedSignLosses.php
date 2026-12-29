@@ -9,43 +9,34 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Text;
 
 /**
- * C2-W-117: the signs of smart punctuation that read back as part of a text, each reported at its own path. The text beside
- * such a sign reads back itself, or as a part of a longer one, so its report does not name the sign.
+ * C2-W-117: the signs of smart punctuation that read back as part of a text or of another sign, each reported at its own
+ * path. The text beside such a sign reads back itself, or as a part of a longer one, so its report does not name the sign.
  *
  * @internal
  */
 final class JoinedSignLosses
 {
     /**
-     * @var array<string, true> The paths of the nodes with a loss of their own or of a field.
+     * @var array<string, true> The paths of the nodes with a structural loss. A sign that lost only its attributes is none.
      */
     private array $lost = [];
-
-    /**
-     * @var array<string, true> The paths of the nodes with a structural loss.
-     */
-    private array $structural = [];
 
     public function __construct(private readonly NodeRead $read, private readonly WriteResult $written)
     {
         foreach ($written->diagnostics as $entry) {
-            $path = (string)$entry->path;
-            $this->lost[$path] = true;
             if ($entry->code->value === 'structure-unspellable') {
-                $this->structural[$path] = true;
-            } else {
-                $this->lost[substr($path, 0, (int)strrpos($path, '/'))] = true;
+                $this->lost[(string)$entry->path] = true;
             }
         }
     }
 
     /**
-     * The write with a report for each sign of `$tree` that `$readback` holds as text.
+     * The write with a report for each sign of `$tree` that `$readback` does not hold as itself.
      */
     public function with(Document $tree, Document $readback): WriteResult
     {
         // The loss of the document stands for all of it.
-        if ($this->lost === [] || isset($this->structural[''])) {
+        if ($this->written->diagnostics === [] || isset($this->lost[''])) {
             return $this->written;
         }
         $reports = $this->inBlocks($this->read->childList($tree), $this->read->childList($readback), '/children');
@@ -88,7 +79,7 @@ final class JoinedSignLosses
      */
     private function reports(array $nodes, array $read, string $path): array
     {
-        $supplied = (new CharacterRun($this->read, $this->structural))->add($nodes, $path);
+        $supplied = (new CharacterRun($this->read, $this->lost))->add($nodes, $path);
         if ($supplied->signs === [] || $supplied->full) {
             return [];
         }
@@ -103,8 +94,8 @@ final class JoinedSignLosses
         if ($joined === []) {
             return [];
         }
-        // A sign that a text reads back as is none of the tree, and one that is reported but reads back stands for itself.
-        // Neither makes up for a lost one.
+        // A sign that a text or another sign reads back as is none of the tree, and one that is reported but reads back
+        // stands for itself. Neither makes up for a lost one.
         foreach (array_keys($spent) as $sign) {
             $kind = $other->signs[$sign][1]->kind->value;
             $missing[$kind] = ($missing[$kind] ?? 0) + 1;
@@ -122,8 +113,8 @@ final class JoinedSignLosses
     }
 
     /**
-     * The signs of `$supplied` with a character that reads back in a text, and those of `$read` that hold a character of a
-     * text or of a reported sign.
+     * The signs of `$supplied` with a character that reads back in a text or a sign of another kind, and those of `$read`
+     * that hold a character of a text, of a reported sign or of one of another kind.
      *
      * @param \MarkupCarve\Carve\Writer\CharacterRun $supplied
      * @param \MarkupCarve\Carve\Writer\CharacterRun $read
@@ -136,19 +127,26 @@ final class JoinedSignLosses
         $joined = [];
         $spent = [];
         foreach ($targets as $at => $target) {
-            $sign = $supplied->signAt[$at] ?? null;
-            $other = $read->signAt[$target] ?? null;
-            if ($sign !== null && ($read->kinds[$target] ?? null) === CharacterRun::TEXT) {
-                $joined[$sign] = true;
-            } elseif (
-                $other !== null
-                && ($sign === null ? $supplied->kinds[$at] === CharacterRun::TEXT : isset($this->lost[$supplied->signs[$sign][0] ?? '']))
-            ) {
-                $spent[$other] = true;
+            $sign = $supplied->signs[$supplied->signAt[$at] ?? -1] ?? null;
+            $other = $read->signs[$read->signAt[$target] ?? -1] ?? null;
+            $isOtherKind = $sign !== null && $other !== null && $sign[1]->kind !== $other[1]->kind;
+            if ($sign !== null && ($isOtherKind || ($read->kinds[$target] ?? null) === CharacterRun::TEXT)) {
+                $joined[$supplied->signAt[$at]] = true;
+            }
+            if ($other !== null && ($isOtherKind || $this->standsForNone($supplied, $at, $sign[0] ?? null))) {
+                $spent[$read->signAt[$target]] = true;
             }
         }
 
         return [$joined, $spent];
+    }
+
+    /**
+     * Whether the character at `$at` is one of a text, or of a reported sign at `$path`.
+     */
+    private function standsForNone(CharacterRun $supplied, int $at, ?string $path): bool
+    {
+        return $supplied->kinds[$at] === CharacterRun::TEXT || ($path !== null && isset($this->lost[$path]));
     }
 
     /**
