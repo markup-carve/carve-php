@@ -152,15 +152,15 @@ final class WholeLineEnds
     }
 
     /**
-     * Whether the CR in front of the soft break at `$at`, if any, leaves the heading with it. A CR directly in front of its
-     * sibling stays, and the heading is reported.
+     * Whether the CR in front of the soft break at `$at`, if any, leaves the heading with it. A CR that opens the heading
+     * directly in front of its sibling stays, and the heading is reported.
      */
     private function takesSoftBreak(int $at, int $list): bool
     {
         if ($this->crAt === null || $this->withoutCr === null) {
             return true;
         }
-        if (!$this->hasContent || ($list === 0 && $this->crList === 0 && $at === $this->crAt + 1)) {
+        if (!$this->hasContent || ($list === 0 && $this->crList === 0 && $at === 1)) {
             return false;
         }
         $this->changed[$this->crAt] = $this->withoutCr;

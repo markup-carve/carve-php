@@ -114,6 +114,11 @@ final class HeadingSplitLineEnd8958Test extends TestCase
             ['field /0/value', 'structure /1', 'structure /2'],
         ];
 
+        yield 'soft break directly behind a CR that a ruby stands in front of' => [
+            ['{"type":"ruby","pairs":[]}', self::CR, self::SOFT, self::A],
+            ['structure /0', 'field /1/value', 'structure /2'],
+        ];
+
         yield 'the first of two CRs is text' => [
             [self::caps('{"type":"text","value":"\r\r"}'), self::LF_A],
             ['structure /0', 'field /0/0/value', 'field /1/value'],
