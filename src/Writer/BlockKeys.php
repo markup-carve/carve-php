@@ -10,7 +10,7 @@ use WeakMap;
 
 /**
  * A key for the characters of each block, null past the bounds of a `CharacterRun`. The blocks of a quote are spelled
- * together with it, so a chain of quotes is read once and not again for each of them.
+ * together with it, so a chain of quotes within the bounds is read once and not again for each of them.
  *
  * @internal
  */
@@ -24,7 +24,7 @@ final class BlockKeys
     private WeakMap $keys;
 
     /**
-     * The blocks within the bounds that stand in a quote.
+     * The blocks of the quotes that are within the bounds.
      *
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Writer\RunSpan>
      */
@@ -45,22 +45,34 @@ final class BlockKeys
 
     private function key(Node $block): string
     {
-        $span = $this->spans[$block] ?? null;
-        if ($span !== null) {
-            return $span->digest();
+        if (isset($this->spans[$block])) {
+            return $this->spans[$block]->digest();
         }
         $to = new RunSpelling();
+        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Writer\RunSpan> $spans */
+        $spans = new WeakMap();
+        if (!$this->spell($block, $to, $spans)) {
+            // The blocks in it wait until their own keys are asked for, so that no buffer stays for each of many quotes.
+            return '';
+        }
+        foreach ($spans as $inner => $span) {
+            $this->spans[$inner] = $span;
+        }
 
-        return $this->spell($block, $to, CharacterRun::MAX_LENGTH) ? (new RunSpan($to, [0, 0, 0], $to->end()))->digest() : '';
+        return (new RunSpan($to, [0, 0, 0], $to->end()))->digest();
     }
 
     /**
-     * Whether `$to` stays within `$limit` with `$block` at its end. If not, a quote around it has no key.
+     * Whether `$to` stays within the bounds with `$block` at its end.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $block
+     * @param \MarkupCarve\Carve\Writer\RunSpelling $to
+     * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Writer\RunSpan> $spans Takes the blocks of a quote.
      */
-    private function spell(Node $block, RunSpelling $to, int $limit): bool
+    private function spell(Node $block, RunSpelling $to, WeakMap $spans): bool
     {
-        return ($block instanceof BlockQuote ? $this->quote($block, $to, $limit) : $this->run($block, $to))
-            && $to->length() <= $limit;
+        return ($block instanceof BlockQuote ? $this->quote($block, $to, $spans) : $this->run($block, $to))
+            && $to->length() <= CharacterRun::MAX_LENGTH;
     }
 
     private function run(Node $node, RunSpelling $to): bool
@@ -74,16 +86,21 @@ final class BlockKeys
     }
 
     /**
-     * What `CharacterRun` gives for a quote, from the runs of its blocks. Past the limit, the blocks that are left wait
-     * until their own keys are asked for.
+     * What `CharacterRun` gives for a quote, from the runs of its blocks.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\BlockQuote $quote
+     * @param \MarkupCarve\Carve\Writer\RunSpelling $to
+     * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Writer\RunSpan> $spans
      */
-    private function quote(BlockQuote $quote, RunSpelling $to, int $limit): bool
+    private function quote(BlockQuote $quote, RunSpelling $to, WeakMap $spans): bool
     {
         $to->appendMark(CharacterRun::WRAPPER_START);
         foreach ($this->read->childList($quote) as $child) {
-            if (!$this->child($child, $to, $limit)) {
+            $from = $to->end();
+            if (!$this->spell($child, $to, $spans)) {
                 return false;
             }
+            $spans[$child] = new RunSpan($to, $from, $to->end());
         }
         if ($quote->caption !== null && !$this->run($quote->caption, $to)) {
             return false;
@@ -91,23 +108,5 @@ final class BlockKeys
         $to->appendMark(CharacterRun::WRAPPER_END);
 
         return true;
-    }
-
-    private function child(Node $child, RunSpelling $to, int $limit): bool
-    {
-        $span = $this->spans[$child] ?? null;
-        if ($span !== null) {
-            $span->copyTo($to);
-
-            return $to->length() <= $limit;
-        }
-        $from = $to->end();
-        $fits = $this->spell($child, $to, $limit);
-        // A block that is no quote is spelled to its end also past the limit.
-        if ($fits || (!$child instanceof BlockQuote && $to->end() !== $from)) {
-            $this->spans[$child] = new RunSpan($to, $from, $to->end());
-        }
-
-        return $fits;
     }
 }

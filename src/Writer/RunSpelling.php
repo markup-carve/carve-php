@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 /**
- * The codes, kinds and signs of `CharacterRun`s one behind the other, as strings, so that a part of them can be taken.
+ * The codes, kinds and signs of `CharacterRun`s one behind the other, as strings, so that any part of them has a digest.
  *
  * @internal
  */
@@ -53,29 +53,15 @@ final class RunSpelling
     }
 
     /**
-     * The codes, kinds and signs between two places.
-     *
      * @param array{int, int, int} $from
      * @param array{int, int, int} $to
-     *
-     * @return array{string, string, string}
      */
-    public function part(array $from, array $to): array
+    public function digest(array $from, array $to): string
     {
-        return [
+        return hash('xxh128', implode('|', [
             substr($this->codes, $from[0], $to[0] - $from[0]),
             substr($this->kinds, $from[1], $to[1] - $from[1]),
             substr($this->signs, $from[2], $to[2] - $from[2]),
-        ];
-    }
-
-    /**
-     * @param array{string, string, string} $part
-     */
-    public function appendPart(array $part): void
-    {
-        $this->codes .= $part[0];
-        $this->kinds .= $part[1];
-        $this->signs .= $part[2];
+        ]));
     }
 }

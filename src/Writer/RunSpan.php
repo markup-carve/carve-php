@@ -22,11 +22,6 @@ final readonly class RunSpan
 
     public function digest(): string
     {
-        return hash('xxh128', implode('|', $this->spelling->part($this->from, $this->to)));
-    }
-
-    public function copyTo(RunSpelling $other): void
-    {
-        $other->appendPart($this->spelling->part($this->from, $this->to));
+        return $this->spelling->digest($this->from, $this->to);
     }
 }
