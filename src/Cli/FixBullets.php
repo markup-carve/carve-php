@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
@@ -19,6 +20,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Lint\Support;
 
 /**
  * The `+` marks that open a list item once they are written as `-`. All marks of a pass are judged together: a mark can
@@ -60,13 +62,17 @@ final class FixBullets
     }
 
     /**
-     * The `+` marks at the start of the lines that are code or a comment block. A fence that closes only once a mark above
+     * The `+` marks at the start of the lines that are code or a comment block, none where a control comment can turn the
+     * finding off. A fence that closes only once a mark above
      * it is fixed hides the marks below it, and with many such fences each pass would find only the next one.
      *
      * @return list<int>
      */
     public function hidden(string $source): array
     {
+        if (str_contains($source, 'carve-lint-')) {
+            return [];
+        }
         $marks = [];
         $from = 0;
         foreach ((new NodeWalker(Carve::parse($source)))->all() as $node) {
@@ -108,9 +114,16 @@ final class FixBullets
     public function opening(string $source, array $marks, array $withheld): array
     {
         $written = $this->write($source, $withheld);
-        for ($round = 0; $marks !== [] && $round < self::MAX_ROUNDS; $round++) {
+        for ($round = 1; $marks !== []; $round++) {
             $open = $this->judge($written, $marks);
             if (count($open) === count($marks)) {
+                break;
+            }
+            if ($round === self::MAX_ROUNDS) {
+                // Only the marks above the first one that just fell out are judged with the marks that are written.
+                $first = array_key_first(array_diff_key($marks, $open));
+                $marks = array_filter($open, static fn (int $mark): bool => $mark < $first, ARRAY_FILTER_USE_KEY);
+
                 break;
             }
             $marks = $open;
@@ -138,12 +151,13 @@ final class FixBullets
         $document = Carve::parse($changed);
         $items = $this->items($document);
         $ends = $this->textEnds($document, strlen($changed));
-
+        $texts = $this->listsBelow($document, $this->takesLinesIn(...));
         $rows = $this->rows($changed, array_keys($marks), $document);
 
         return array_filter(
             array_diff_key($marks, $rows),
-            fn (bool $reported, int $mark): bool => isset($items[$mark]) && ($reported || $this->isFree($changed, $mark, $ends)),
+            fn (bool $reported, int $mark): bool => isset($items[$mark])
+                && ($reported || $this->isFree($changed, $mark, $ends, $texts[$mark] ?? null)),
             ARRAY_FILTER_USE_BOTH,
         );
     }
@@ -189,7 +203,7 @@ final class FixBullets
             $lines[$this->lineEnd($source, $table->endOffset - 1)] = true;
         }
         $lists = $lines === [] ? [] : $this->lists($document);
-        $starts = $lists === [] ? [] : $this->listsBelowTables($document);
+        $starts = $lists === [] ? [] : $this->listsBelow($document, static fn (Node $node): bool => $node instanceof Table);
         $candidates = $rows = [];
         foreach ($lists === [] ? [] : $marks as $mark) {
             $end = $this->lineEnd($source, $mark);
@@ -202,7 +216,7 @@ final class FixBullets
             $text = $this->textEndAbove($source, $mark) ?? -1;
             $list = $lists[$mark] ?? -1;
             $below = isset($starts[$mark]) ? isset($lines[$above]) || isset($lines[$text]) : ($rows[$text] ?? null) === $list;
-            if ($below && $mark + strcspn($source, '|', $mark) < $end) {
+            if ($below && strcspn($source, '|', $mark, $end - $mark) < $end - $mark) {
                 $candidates[] = $mark;
                 $rows[$end] = $list;
             }
@@ -234,25 +248,38 @@ final class FixBullets
     }
 
     /**
-     * The starts of the lists that follow a table in the same container, also behind comments.
+     * The offsets of the matching blocks by the start of the list that follows each in the same container, also behind comments.
      *
-     * @return array<int, true>
+     * @param \MarkupCarve\Carve\Ast\Node\Document $document
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node): bool $matches
+     *
+     * @return array<int, int>
      */
-    private function listsBelowTables(Document $document): array
+    private function listsBelow(Document $document, Closure $matches): array
     {
         $starts = [];
         $walker = new NodeWalker($document);
         foreach ($walker->all() as $node) {
-            $below = false;
+            $above = null;
             foreach ($walker->children($node) as $child) {
-                if ($child instanceof ListNode && $below && $child->pos !== null) {
-                    $starts[$child->pos->startOffset] = true;
+                if ($child instanceof ListNode && $above !== null && $child->pos !== null) {
+                    $starts[$child->pos->startOffset] = $above;
                 }
-                $below = $child instanceof Table || $below && $child instanceof Comment;
+                if (!$child instanceof Comment) {
+                    $above = $matches($child) ? Support::pos($child)?->startOffset : null;
+                }
             }
         }
 
         return $starts;
+    }
+
+    /**
+     * Whether an indented `+` line right below the block goes on with its text. A `-` line there opens a list in an item.
+     */
+    private function takesLinesIn(Node $node): bool
+    {
+        return $node instanceof Heading || ($node->caption ?? null) !== null;
     }
 
     private function lineEnd(string $source, int $offset): int
@@ -403,8 +430,9 @@ final class FixBullets
      * @param string $source
      * @param int $mark
      * @param array<int, bool> $ends
+     * @param int|null $block Where the heading or the block with a caption starts that the list of the mark follows.
      */
-    private function isFree(string $source, int $mark, array $ends): bool
+    private function isFree(string $source, int $mark, array $ends, ?int $block): bool
     {
         $end = $this->textEndAbove($source, $mark);
         if ($end === null) {
@@ -412,11 +440,20 @@ final class FixBullets
         }
         $before = $this->endAbove($source, $end);
         $above = substr($source, $before === null ? 0 : $before + 1, $end - ($before === null ? 0 : $before + 1));
+        if ($block !== null && trim($above, " \t\r>") !== '' && $this->column($source, $block) !== $this->column($source, $mark)) {
+            return false;
+        }
         $text = $ends[$end] ?? $ends[$end + 1] ?? $ends[$end - 1] ?? null;
         // A table or a caption can go on behind a line comment.
-        $strict = $end !== $this->endAbove($source, $mark) || strcspn($source, '|', $mark) < strcspn($source, "\n", $mark);
+        $size = $this->lineEnd($source, $mark) - $mark;
+        $strict = $end !== $this->endAbove($source, $mark) || strcspn($source, '|', $mark, $size) < $size;
 
         return trim($above) === '' || ($strict ? $text === true : $text !== false);
+    }
+
+    private function column(string $source, int $offset): int
+    {
+        return $offset - ($this->endAbove($source, $offset) ?? -1);
     }
 
     /**

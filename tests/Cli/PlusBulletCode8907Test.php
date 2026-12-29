@@ -129,6 +129,7 @@ final class PlusBulletCode8907Test extends TestCase
             'table item between' => ["+ | a |\n+ ```\n  a\n  ```\n"],
             'quote' => ["> + ```\n>   a\n>   ```\n>\n"],
             'div line between' => ["+ ```\n  a\n  ```\n:::\n"],
+            'heading between' => ["+ ```\n  a\n  ```\n\n# h\n"],
             'nested' => ["+ a\n  + ```\n    + x\n    ```\n"],
         ];
     }
@@ -146,6 +147,48 @@ final class PlusBulletCode8907Test extends TestCase
     {
         $rest = "\n| a |\n+ b |\n\n```\n+ c\n```\n";
         self::assertSame("- x\n" . $rest, Fixer::fix("+ x\n" . $rest, ['rules' => ['djot-plus-bullet' => 'on']]));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function linesBelowAFence(): array
+    {
+        return [
+            'line with a control comment above' => ["%% carve-lint-disable-next-line djot-plus-bullet\n+ keep\n"],
+            'lines with the rule off' => ["%% carve-lint-disable djot-plus-bullet\n\n+ keep\n+ keep\n"],
+            'line of a heading' => ["- # title\n    + more\n"],
+            'lines of a heading' => ["- # title\n   + more\n   + again\n"],
+            'line of a heading behind a comment' => ["- # title\n  %% c\n    + more\n"],
+            'line of a heading in a quote' => ["> - # title\n>     + more\n"],
+            'marks on a line of a heading' => ["- # h\n    + + z\n"],
+            'line of a caption' => ["- ![a](b.png)\n  ^ cap\n    + more\n"],
+            'line of a table caption' => ["- | a |\n  ^ cap\n    + more\n"],
+        ];
+    }
+
+    #[DataProvider('linesBelowAFence')]
+    public function testAHiddenLineThatNoFindingReportsStays(string $rest): void
+    {
+        foreach (["+ x\n\n", "+ ```\n  a\n  ```\n\n"] as $item) {
+            $fixed = Fixer::fix($item . $rest, ['rules' => ['djot-plus-bullet' => 'on']]);
+            self::assertSame('-' . substr($item, 1) . $rest, $fixed);
+        }
+    }
+
+    public function testAHiddenBulletBehindABlankLineBelowAHeadingIsFixed(): void
+    {
+        $source = "+ ```\n  a\n  ```\n\n> # t\n>\n> + b\n";
+        self::assertSame(strtr($source, '+', '-'), Fixer::fix($source, ['rules' => ['djot-plus-bullet' => 'on']]));
+    }
+
+    public function testManyNestedTableRowsStay(): void
+    {
+        $rows = '';
+        for ($depth = 1; $depth <= 30; $depth++) {
+            $rows .= str_repeat('  ', $depth) . "+ b |\n";
+        }
+        self::assertSame("- | a |\n" . $rows, Fixer::fix("+ | a |\n" . $rows, ['rules' => ['djot-plus-bullet' => 'on']]));
     }
 
     public function testManyBulletsTakeFewParses(): void
