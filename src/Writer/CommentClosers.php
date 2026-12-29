@@ -6,10 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\Abbreviation;
-use MarkupCarve\Carve\Ast\Node\Citation;
 use MarkupCarve\Carve\Ast\Node\Comment;
-use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 use WeakMap;
@@ -26,24 +23,6 @@ use function strlen;
 final class CommentClosers
 {
     private const CLOSER = Marks::COMMENT . Marks::RBRACE;
-
-    /**
-     * The fields of a node that its source does not spell.
-     *
-     * @var array<string, true>
-     */
-    private const UNWRITTEN = ['id' => true, 'data' => true, 'metadata' => true, 'pos' => true, 'segments' => true];
-
-    /**
-     * The fields that a definition gives, or that the raw text of a citation group spells.
-     *
-     * @var array<class-string, array<string, true>>
-     */
-    private const RESOLVED = [
-        Abbreviation::class => ['expansion' => true],
-        Citation::class => ['prefix' => true, 'locator' => true, 'suffix' => true],
-        Xref::class => ['href' => true],
-    ];
 
     private string $text = '';
 
@@ -64,12 +43,17 @@ final class CommentClosers
      */
     private WeakMap $holders;
 
-    private readonly NodeRead $read;
+    /**
+     * @var array<string, \MarkupCarve\Carve\Writer\LeafComments> By the path of the list.
+     */
+    private array $leaves = [];
+
+    private readonly SourceFields $fields;
 
     public function __construct()
     {
         $this->holders = new WeakMap();
-        $this->read = new NodeRead();
+        $this->fields = new SourceFields();
     }
 
     /**
@@ -97,6 +81,43 @@ final class CommentClosers
     }
 
     /**
+     * The comments of the leaf that holds the text being written, or null outside of a node.
+     */
+    private function leaf(Context $c): ?LeafComments
+    {
+        if ($c->leafContent === null) {
+            return null;
+        }
+        [$nodes, $path] = $c->leafContent;
+        $list = substr($path, 0, (int)strrpos($path, '/'));
+
+        return $this->leaves[$list] ??= new LeafComments($nodes, $list);
+    }
+
+    /**
+     * C2-W-117: whether the `{%` at `$i` keeps more characters bare, with no node lost in its comment.
+     */
+    public function staysBare(int $i, Context $c): bool
+    {
+        $leaf = $this->leaf($c);
+        $at = $c->fragmentFrom + $i;
+
+        return $leaf !== null && $leaf->isBareNearer($at, $c->textPath) && !$leaf->takesNode($at, $c->textPath);
+    }
+
+    /**
+     * C2-I-043: whether a `{%` stands at `$i` that a closer behind its mark or brackets would end. The body of a comment is
+     * raw, so it runs over their closers.
+     */
+    public function closeBehindMark(string $value, int $i, Context $c): bool
+    {
+        $leaf = ($value[$i + 1] ?? '') === Marks::COMMENT ? $this->leaf($c) : null;
+
+        return $leaf !== null && $leaf->closes($value, $i, $c->textPath, $c->fragmentFrom)
+            && !$this->staysBare($i, $c);
+    }
+
+    /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      */
     private function lastHolder(array $children): int
@@ -117,18 +138,7 @@ final class CommentClosers
     {
         return $this->holders[$node] ??= ($node instanceof Comment && $node->form === CommentForm::Braced)
             || str_contains(BraceBlock::of($node), self::CLOSER)
-            || $this->holdsIn($this->writtenFields($node));
-    }
-
-    /**
-     * @return array<DecodedValue>
-     */
-    private function writtenFields(Node $node): array
-    {
-        $fields = $this->read->fields($node);
-        $target = isset($fields['refForm']) ? ['href' => true, 'src' => true] : [];
-
-        return array_diff_key($fields, self::UNWRITTEN, self::RESOLVED[$node::class] ?? [], $target);
+            || $this->holdsIn($this->fields->of($node));
     }
 
     /**

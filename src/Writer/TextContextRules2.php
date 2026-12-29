@@ -327,7 +327,8 @@ trait TextContextRules2
             return false;
         }
 
-        return $this->closerFollows($flat, $at + 1, $mark, $c);
+        return $this->closerFollows($flat, $at + 1, $mark, $c)
+            || $c->commentClosers()->closeBehindMark($value, $i, $c);
     }
 
     /**
@@ -414,8 +415,7 @@ trait TextContextRules2
         // A later node of the brace's mark takes the closer it spells; the span's own closer of that mark stays free.
         if ($later === null) {
             return ($next === $span[0] && $i < strlen($value) - 1)
-                || ($next === Marks::COMMENT && $this->commentCloses($value, $i, $span, $c))
-                || $this->undecided();
+                || $this->braceBeforeNode($value, $i, $span, $c);
         }
         $probe = $rest . $span[0] . Marks::RBRACE;
         // C2-I-043: a braced opener needs its closer behind at least one character, a comment none. A brace before `/`
@@ -432,7 +432,7 @@ trait TextContextRules2
         }
         $from = $next === Marks::COMMENT ? 2 : 3;
         if ($next !== '' && str_contains($marks, $next) && !str_contains(substr($probe, $from), $next . Marks::RBRACE)) {
-            return false;
+            return $c->commentClosers()->closeBehindMark($value, $i, $c);
         }
         // C2-I-036: a whole attribute block of the text behind no node is literal, an empty one too.
         if (Text::literalBlockEnd($value, $i, true) > $i) {
@@ -456,16 +456,28 @@ trait TextContextRules2
     }
 
     /**
+     * Whether a brace in front of a node of its span takes a backslash. The read-back decides any but a comment that closes.
+     *
      * @param string $value
      * @param int $i
      * @param array{string, bool, bool, bool, int, array<int, \MarkupCarve\Carve\Ast\Node>, int} $span
      * @param \MarkupCarve\Carve\Writer\Context $c
      */
-    private function commentCloses(string $value, int $i, array $span, Context $c): bool
+    private function braceBeforeNode(string $value, int $i, array $span, Context $c): bool
     {
-        $c->commentClosers ??= new CommentClosers();
+        if (($value[$i + 1] ?? '') !== Marks::COMMENT) {
+            return $this->undecided();
+        }
+        $closers = $c->commentClosers();
+        $closes = $closers->follow($value, $i, $c->textPath, $span[5], $span[6]);
+        if ($closers->staysBare($i, $c)) {
+            // Only an undecided brace may send the whole document through the repairs.
+            $this->undecided = $this->undecided || !$closes;
 
-        return $c->commentClosers->follow($value, $i, $c->textPath, $span[5], $span[6]);
+            return false;
+        }
+
+        return $closes || $closers->closeBehindMark($value, $i, $c) || $this->undecided();
     }
 
     /**
