@@ -98,7 +98,8 @@ if ($status['signaled'] || $exit > 2 || ($clover !== null && !is_file($clover)))
 if (is_string($events)) {
     unlink($events);
 }
-exit($exit);
+// PHPUnit ends with 0 where it only could not write the report.
+exit($clover !== null && !is_file($clover) ? max($exit, 1) : $exit);
 
 /**
  * Names the last test in a TeamCity log of PHPUnit and says whether it finished.
