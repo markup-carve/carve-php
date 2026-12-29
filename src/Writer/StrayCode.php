@@ -65,9 +65,9 @@ final readonly class StrayCode
     }
 
     /**
-     * `$kept` with a report for each node that a line comment takes in its source (C2-I-024, C2-W-117). The comparison
-     * inside a write stops at a text that reads as a construct until `LiveText` escapes it, and it leaves out a block
-     * without a report. In the passes above such a report would change what they write.
+     * `$kept` with a report for each node that a line comment takes in its source (C2-I-024, C2-W-117), and for each sign
+     * that a text takes. The comparison inside a write stops at a text that reads as a construct until `LiveText` escapes
+     * it, and it leaves out a block without a report. In the passes above such a report would change what they write.
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Writer\ReadWrite $first A write whose read-back is at hand.
@@ -80,6 +80,7 @@ final readonly class StrayCode
         }
         $read = $first->reporting($kept)->source();
         $found = (new JoinedTextLosses($this->read, $kept, true))->with($tree, $read);
+        $found = (new JoinedSignLosses($this->read, $found))->with($tree, $read);
 
         return $found === $kept ? $kept : new WriteResult($found->source, EntryOrder::sort($tree, $found->diagnostics));
     }

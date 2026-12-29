@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Writer\WriteResult;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -320,6 +321,206 @@ final class EscapesBesideLosses8916Test extends TestCase
         ])));
 
         $this->assertStringEndsWith($glyph . '</p>', Carve::render($written->source));
+    }
+
+    /**
+     * C2-W-002, C2-W-117: a text in front of a sign takes its escapes too, as it reads back as one text with that sign
+     * otherwise (carve#8967, CC-9538). A sign that no spelling keeps there is reported, and only that one.
+     *
+     * @param array<array<string, mixed>> $inlines
+     * @param string $source
+     * @param array<string> $losses
+     */
+    #[DataProvider('joinedSigns')]
+    public function testASignBehindATextReadsBackOrIsReported(array $inlines, string $source, array $losses): void
+    {
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [['type' => 'paragraph', 'children' => $inlines]],
+        ])));
+
+        $this->assertSame($source, $written->source);
+        $this->assertSame($losses, array_map(
+            static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+            $written->diagnostics,
+        ));
+    }
+
+    /**
+     * @return iterable<string, array{array<array<string, mixed>>, string, array<string>}>
+     */
+    public static function joinedSigns(): iterable
+    {
+        $arrow = ['type' => 'smart_punctuation', 'kind' => 'rightwards_double_arrow', 'glyph' => '⇒', 'source' => '==>'];
+        $unequal = ['type' => 'smart_punctuation', 'kind' => 'not_equal', 'glyph' => '≠', 'source' => '!='];
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'x'];
+        $strong = static fn (array ...$children): array => ['type' => 'strong', 'children' => $children];
+        $superscript = static fn (array ...$children): array => ['type' => 'superscript', 'children' => $children];
+        $lost = ['structure-unspellable /children/0/children/0', 'structure-unspellable /children/0/children/1'];
+
+        yield 'arrow that the text takes' => [
+            [$comment, $superscript(self::SOFT_BREAK, self::text('!=='), $arrow)],
+            "%% x{^\n\\!\\=\\===>^}\n",
+            $lost,
+        ];
+
+        yield 'arrow behind a word' => [
+            [$comment, $superscript(self::SOFT_BREAK, self::text('a'), $arrow)],
+            "%% x{^\na==>^}\n",
+            $lost,
+        ];
+
+        yield 'sign that no spelling keeps' => [
+            [$strong(self::text('=='), $unequal, $comment)],
+            "{*==!= %% x*}\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'structure-unspellable /children/0/children/0/children/1',
+                'field-unspellable /children/0/children/0/children/2/value',
+            ],
+        ];
+
+        yield 'one lost sign of two' => [
+            [$unequal, $strong($unequal, self::text('=='), $unequal, $comment)],
+            "!={*!=\\==!= %% x*}\n",
+            [
+                'structure-unspellable /children/0/children/1',
+                'structure-unspellable /children/0/children/1/children/2',
+                'field-unspellable /children/0/children/1/children/3/value',
+            ],
+        ];
+
+        yield 'sign that reads back as another one with the mark in front of it' => [
+            [['type' => 'highlight', 'children' => [$arrow, $comment]]],
+            "{===> %% x=}\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'structure-unspellable /children/0/children/0/children/0',
+                'field-unspellable /children/0/children/0/children/1/value',
+            ],
+        ];
+
+        yield 'lost sign with attributes' => [
+            [$strong(self::text('<'), $unequal + ['attrs' => ['classes' => ['k']]], $comment)],
+            "*<!= %% x*\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'structure-unspellable /children/0/children/0/children/1',
+                'field-unspellable /children/0/children/0/children/1/attrs',
+                'field-unspellable /children/0/children/0/children/2/value',
+            ],
+        ];
+
+        $enDash = ['type' => 'smart_punctuation', 'kind' => 'en_dash', 'glyph' => '–', 'source' => '--'];
+        $emDash = ['type' => 'smart_punctuation', 'kind' => 'em_dash', 'glyph' => '—', 'source' => '---'];
+
+        yield 'two signs that read back as each other' => [
+            [$strong($enDash, $emDash, $comment)],
+            "{*----- %% x*}\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'structure-unspellable /children/0/children/0/children/0',
+                'structure-unspellable /children/0/children/0/children/1',
+                'field-unspellable /children/0/children/0/children/2/value',
+            ],
+        ];
+
+        $quote = ['type' => 'smart_punctuation', 'kind' => 'left_double_quote', 'glyph' => '“', 'source' => '"'];
+
+        yield 'sign with a report of its kind' => [
+            [self::text('a'), $quote, self::text('a')],
+            "a\"a\n",
+            ['field-unspellable /children/0/children/1/kind'],
+        ];
+
+        // The first sign reads back without its attributes, and stands for no lost one.
+        yield 'lost sign beside a reported one that reads back' => [
+            [$unequal + ['attrs' => ['classes' => ['k']]], self::text('a'), $strong(self::text('=='), $unequal, $comment)],
+            "!=a{*==!= %% x*}\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'field-unspellable /children/0/children/0/attrs',
+                'structure-unspellable /children/0/children/2',
+                'structure-unspellable /children/0/children/2/children/1',
+                'field-unspellable /children/0/children/2/children/2/value',
+            ],
+        ];
+    }
+
+    /**
+     * A block that vanishes and one that reads back as two leave as many blocks, so the places of the blocks do not tell
+     * which one is which.
+     */
+    public function testASignInABlockThatReadsBackHasNoReport(): void
+    {
+        $unequal = ['type' => 'smart_punctuation', 'kind' => 'not_equal', 'glyph' => '≠', 'source' => '!='];
+        $written = $this->writeParagraphs([], [$unequal], [self::text('!'), self::SOFT_BREAK, self::SOFT_BREAK, self::text('x')]);
+
+        $this->assertNotContains('/children/1/children/0', $this->paths($written));
+
+        // The long source takes the group past the bounds of the alignment.
+        $written = $this->writeParagraphs(
+            [],
+            [
+                $unequal,
+                ['type' => 'strong', 'children' => [self::text('a'), ['type' => 'comment', 'form' => 'line', 'value' => 'x']]],
+                ['type' => 'link', 'href' => str_repeat('a', 700), 'children' => [self::text('y')]],
+            ],
+            [self::text('!'), self::SOFT_BREAK, self::SOFT_BREAK, self::text('x')],
+        );
+
+        $this->assertNotContains('/children/1/children/0', $this->paths($written));
+    }
+
+    /**
+     * A comment that takes a long source does not use up the bounds of the alignment.
+     */
+    public function testALostSignBesideALongTakenSourceIsReported(): void
+    {
+        $unequal = ['type' => 'smart_punctuation', 'kind' => 'not_equal', 'glyph' => '≠', 'source' => '!='];
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'x'];
+        $written = $this->writeParagraphs([
+            ['type' => 'strong', 'children' => [self::text('=='), $unequal, $comment]],
+            ['type' => 'link', 'href' => str_repeat('a', 700), 'children' => [self::text('y')]],
+        ]);
+
+        $this->assertContains('/children/0/children/0/children/1', $this->paths($written));
+    }
+
+    /**
+     * Past those bounds a sign is still reported where none of its kind reads back.
+     */
+    public function testALostSignBesideALongTakenTextIsReported(): void
+    {
+        $unequal = ['type' => 'smart_punctuation', 'kind' => 'not_equal', 'glyph' => '≠', 'source' => '!='];
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'x'];
+        $written = $this->writeParagraphs([
+            ['type' => 'strong', 'children' => [self::text('=='), $unequal, $comment]],
+            self::text(str_repeat('ab ', 400) . 'c'),
+        ]);
+
+        $this->assertContains('/children/0/children/0/children/1', $this->paths($written));
+    }
+
+    /**
+     * @param array<array<string, mixed>> ...$paragraphs
+     */
+    private function writeParagraphs(array ...$paragraphs): WriteResult
+    {
+        return Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => array_map(static fn (array $inlines): array => ['type' => 'paragraph', 'children' => $inlines], $paragraphs),
+        ])));
+    }
+
+    /**
+     * @return array<string>
+     */
+    private function paths(WriteResult $written): array
+    {
+        return array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $written->diagnostics);
     }
 
     /**

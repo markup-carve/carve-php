@@ -98,6 +98,10 @@ final class AlignedRuns
     private function rows(array $from, array $to, int $start, int $width, int $height): ?array
     {
         $limit = min(self::MAX_EDITS, $width + $height, intdiv(self::MAX_WORK, $width + $height + 1));
+        // Each code that one run has more of takes an edit.
+        if (abs($width - $height) > $limit) {
+            return null;
+        }
         $rows = [];
         $last = [];
         for ($edits = 0; $edits <= $limit; $edits++) {
