@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
@@ -326,7 +327,7 @@ trait BlocksRules5
         $first = count($children);
         while ($first > 0 && $children[$first - 1] instanceof Comment) {
             $first--;
-            if ($this->w->read->form($children[$first]) !== 'line' || $this->isRegionMarker($children[$first])) {
+            if (!$this->spellsBelowCloser($children[$first])) {
                 return 0;
             }
         }
@@ -335,6 +336,23 @@ trait BlocksRules5
         }
 
         return count($children) - $first;
+    }
+
+    /**
+     * C2-B-137: whether the caption still reaches across the comment. A region marker line and an attribute line end the
+     * quote, so the caption below them would be lost. A supplied value is tested as `comment()` writes it.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     *
+     * @return bool
+     */
+    private function spellsBelowCloser(Node $node): bool
+    {
+        $read = $this->w->read;
+        $value = rtrim(str_replace("\n", ' ', $read->value($node)), " \t");
+
+        return $read->form($node) === 'line' && BraceBlock::of($node) === ''
+            && !$this->isRegionMarker(new Comment(CommentForm::Line, $value));
     }
 
     /**

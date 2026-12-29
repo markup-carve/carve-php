@@ -26,6 +26,34 @@ final class CommentBelowQuoteCloser8977Test extends TestCase
     }
 
     /**
+     * C2-B-137: no caption reaches across a region marker line or an attribute line, so an edited comment that is written
+     * as one stays inside the fence.
+     */
+    #[DataProvider('editedComments')]
+    public function testAnEditedCommentKeepsTheCaption(string $value, string $attrs): void
+    {
+        $read = Carve::parseWithLayout("::: >\n- x\n:::\n%% k\n^ c\n");
+        $json = str_replace('"value":"k"', '"value":' . json_encode($value) . $attrs, Carve::encodeTree($read->tree));
+        $result = Carve::writeWithDiagnostics(Carve::decodeTree($json), null, $read->layout);
+
+        self::assertStringEndsWith("\n:::\n^ c\n", $result->source);
+        self::assertStringContainsString('<figcaption>c</figcaption>', Carve::render($result->source));
+        self::assertNotSame([], $result->diagnostics);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function editedComments(): iterable
+    {
+        yield 'a region marker behind a trimmed space' => ['#endregion ', ''];
+
+        yield 'a region marker behind a line feed' => ["#region\nr", ''];
+
+        yield 'attributes' => ['k', ',"attrs":{"id":"i"}'];
+    }
+
+    /**
      * @return iterable<string, array{string, string}>
      */
     public static function quotes(): iterable
