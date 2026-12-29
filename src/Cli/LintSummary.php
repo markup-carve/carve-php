@@ -64,10 +64,8 @@ final class LintSummary
 
     public function __construct()
     {
-        $data = SpecLintData::shipped();
-        /** @var array{rules: list<array{id: string, clauses: list<string>, messages?: list<string|array{text: string}>}>} $catalog */
-        $catalog = $data->catalog();
-        foreach ($catalog['rules'] as $row) {
+        $data = new SpecLintData();
+        foreach ($data->catalog() as $row) {
             $first = $row['messages'][0] ?? '';
             $this->rules[$row['id']] = ['clauses' => $row['clauses'], 'message' => is_string($first) ? $first : $first['text']];
         }

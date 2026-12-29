@@ -21,7 +21,7 @@ final class TableGenerator
     {
         $load = static function (string $name) use ($dir): array {
             if ($name === 'lint-rules') {
-                return (new SpecLintData(dirname($dir, 2)))->catalog();
+                return ['rules' => (new SpecLintData(dirname($dir, 2)))->catalog()];
             }
             $data = json_decode((string)file_get_contents($dir . '/' . $name . '.json'), true, 512, JSON_THROW_ON_ERROR);
             assert(is_array($data));

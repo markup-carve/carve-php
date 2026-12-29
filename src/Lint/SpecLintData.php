@@ -8,69 +8,84 @@ use LogicException;
 
 /**
  * The pinned lint data of `spec/data` with the rulings newer than the pin from `spec/ahead`. An entry of `spec/ahead` that
- * the pin already states is stale: generating the tables refuses it, and it has to leave the file.
+ * the pin already states is stale: reading the data refuses it, and it has to leave the file.
+ *
+ * @phpstan-type ModelRule array{id: string, over: string, types?: list<string>}
+ * @phpstan-type CatalogRow array{
+ *     id: string, clauses: list<string>, default?: string, messages?: list<string|array{text: string}>,
+ *     fix?: array{before: string, after: string},
+ * }
  *
  * @internal
  */
 final class SpecLintData
 {
-    public function __construct(private readonly string $root)
-    {
-    }
+    private readonly string $root;
 
-    public static function shipped(): self
+    public function __construct(?string $root = null)
     {
-        return new self(dirname(__DIR__, 2));
+        $this->root = $root ?? dirname(__DIR__, 2);
     }
 
     /**
-     * The lint model: a newer rule replaces the pinned rule of its id in place, or stands at its place by id.
+     * The rules of the lint model, where a newer rule replaces the pinned rule of its id in place or stands at its place by
+     * id, and the named sets of the model (`text_leaves`, `verbatim_leaves`, ...).
      *
      * @throws \LogicException
      *
-     * @return array<string, mixed>
+     * @return array{rules: list<ModelRule>, sets: array<string, array<string>>}
      */
     public function model(): array
     {
-        $model = $this->read('/spec/data/lint-model.json');
-        $rules = $this->rows($model);
-        foreach ($this->rows($this->read('/spec/ahead/lint-model.json')) as $newer) {
-            $at = array_keys(array_column($rules, 'id'), $newer['id'], true);
+        /** @var array{rules: list<ModelRule>, ...<string, string|list<string>|list<array<string, string>>>} $model */
+        $model = json_decode($this->text('data/lint-model.json'), true, 512, JSON_THROW_ON_ERROR);
+        /** @var array{rules: list<ModelRule>} $ahead */
+        $ahead = json_decode($this->text('ahead/lint-model.json'), true, 512, JSON_THROW_ON_ERROR);
+        $rules = $model['rules'];
+        foreach ($ahead['rules'] as $newer) {
+            $ids = array_column($rules, 'id');
+            $at = array_keys($ids, $newer['id'], true);
             if (count($at) > 1) {
                 throw new LogicException('spec/ahead: the pin has several rules for ' . $newer['id']);
             }
             if ($at !== [] && $rules[$at[0]] === $newer) {
                 throw new LogicException('spec/ahead: the pin already states ' . $newer['id']);
             }
-            if ($at === []) {
-                $rules = self::insert($rules, $newer);
-            } else {
-                array_splice($rules, $at[0], 1, [$newer]);
+            array_splice($rules, $at[0] ?? $this->placeOf($newer['id'], $ids), count($at), [$newer]);
+        }
+        $sets = [];
+        foreach ($model as $name => $value) {
+            if (is_array($value) && $value !== [] && array_filter($value, is_string(...)) === $value) {
+                $sets[$name] = $value;
             }
         }
 
-        return ['rules' => $rules] + $model;
+        return ['rules' => $rules, 'sets' => $sets];
     }
 
     /**
-     * The rule catalog with the rows of the rules the pin does not have.
+     * The rows of the rule catalog, with those of the rules the pin does not have.
      *
      * @throws \LogicException
      *
-     * @return array<string, mixed>
+     * @return list<CatalogRow>
      */
     public function catalog(): array
     {
-        $catalog = $this->read('/spec/data/lint-rules.json');
-        $rules = $this->rows($catalog);
-        foreach ($this->rows($this->read('/spec/ahead/lint-rules.json')) as $newer) {
-            if (in_array($newer['id'], array_column($rules, 'id'), true)) {
+        /** @var array{rules: list<CatalogRow>} $catalog */
+        $catalog = json_decode($this->text('data/lint-rules.json'), true, 512, JSON_THROW_ON_ERROR);
+        /** @var array{rules: list<CatalogRow>} $ahead */
+        $ahead = json_decode($this->text('ahead/lint-rules.json'), true, 512, JSON_THROW_ON_ERROR);
+        $rows = $catalog['rules'];
+        foreach ($ahead['rules'] as $newer) {
+            $ids = array_column($rows, 'id');
+            if (in_array($newer['id'], $ids, true)) {
                 throw new LogicException('spec/ahead: the pin already has ' . $newer['id']);
             }
-            $rules = self::insert($rules, $newer);
+            array_splice($rows, $this->placeOf($newer['id'], $ids), 0, [$newer]);
         }
 
-        return ['rules' => $rules] + $catalog;
+        return $rows;
     }
 
     /**
@@ -80,58 +95,33 @@ final class SpecLintData
      */
     public function guidance(): array
     {
-        return array_filter(
-            $this->read('/spec/ahead/lint-guidance.json') + $this->read('/spec/data/lint-guidance.json'),
-            is_string(...),
-        );
+        /** @var array<string, string> $pinned */
+        $pinned = json_decode($this->text('data/lint-guidance.json'), true, 8, JSON_THROW_ON_ERROR);
+        /** @var array<string, string> $ahead */
+        $ahead = json_decode($this->text('ahead/lint-guidance.json'), true, 8, JSON_THROW_ON_ERROR);
+
+        return $ahead + $pinned;
     }
 
     /**
-     * Puts a row in front of the first row of a later id.
+     * The index of the first row of a later id.
      *
-     * @phpstan-param list<array{id: string}&array<string, mixed>> $rows
-     * @phpstan-param array{id: string}&array<string, mixed> $row
-     *
-     * @return list<array{id: string}&array<string, mixed>>
+     * @param string $id
+     * @param list<string> $ids
      */
-    private static function insert(array $rows, array $row): array
+    private function placeOf(string $id, array $ids): int
     {
-        $at = 0;
-        while (isset($rows[$at]) && strcmp($rows[$at]['id'], $row['id']) < 0) {
-            $at++;
-        }
-        array_splice($rows, $at, 0, [$row]);
-
-        return $rows;
-    }
-
-    /**
-     * @param array<string, mixed> $data
-     *
-     * @throws \LogicException
-     *
-     * @return list<array{id: string}&array<string, mixed>>
-     */
-    private function rows(array $data): array
-    {
-        $rows = [];
-        foreach (is_array($data['rules'] ?? null) ? $data['rules'] : [] as $row) {
-            if (!is_array($row) || !is_string($row['id'] ?? null)) {
-                throw new LogicException('Lint data with a rule that has no id');
+        foreach ($ids as $at => $own) {
+            if (strcmp($own, $id) > 0) {
+                return $at;
             }
-            $rows[] = $row;
         }
 
-        return $rows;
+        return count($ids);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function read(string $file): array
+    private function text(string $file): string
     {
-        $data = json_decode((string)file_get_contents($this->root . $file), true, 512, JSON_THROW_ON_ERROR);
-
-        return is_array($data) ? $data : [];
+        return (string)file_get_contents($this->root . '/spec/' . $file);
     }
 }

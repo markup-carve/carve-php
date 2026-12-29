@@ -537,11 +537,7 @@ final class Fixer
 
     private function readCatalog(): void
     {
-        $rows = SpecLintData::shipped()->catalog()['rules'] ?? [];
-        foreach (is_array($rows) ? $rows : [] as $rule) {
-            if (!is_array($rule) || !is_string($rule['id'] ?? null)) {
-                continue;
-            }
+        foreach ((new SpecLintData())->catalog() as $rule) {
             if (isset($rule['fix'])) {
                 $this->fixable[$rule['id']] = true;
             }

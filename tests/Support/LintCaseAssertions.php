@@ -153,7 +153,7 @@ trait LintCaseAssertions
     {
         static $rules = null;
         if ($rules === null) {
-            $rules = array_column(SpecLintData::shipped()->catalog()['rules'], null, 'id');
+            $rules = array_column((new SpecLintData())->catalog(), null, 'id');
         }
         foreach ($rules[$code]['messages'] ?? [] as $variant) {
             $condition = is_array($variant) ? ($variant['when'] ?? null) : null;

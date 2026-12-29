@@ -72,15 +72,8 @@ final class DataRuleSet
 
     private function __construct()
     {
-        $model = SpecLintData::shipped()->model();
-        $sets = [];
-        foreach ($model as $name => $value) {
-            if (is_array($value) && $value !== [] && array_filter($value, is_string(...)) === $value) {
-                $sets[$name] = $value;
-            }
-        }
+        ['rules' => $raw, 'sets' => $sets] = (new SpecLintData())->model();
         $this->sets = $sets;
-        $raw = is_array($model['rules'] ?? null) ? $model['rules'] : [];
         $this->enabled = $raw !== [];
         $compiler = new DataRuleCompiler($sets);
         $this->rules = $compiler->rules($raw);

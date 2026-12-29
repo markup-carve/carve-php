@@ -53,9 +53,8 @@ final class TypedOptionsStageBTest extends TestCase
 
     public function testDiagnosticEnumCoversPinnedCatalog(): void
     {
-        $catalog = SpecLintData::shipped()->catalog();
         $codes = array_keys(Tables::DIAGNOSTICS);
-        foreach ($catalog['rules'] as $row) {
+        foreach ((new SpecLintData())->catalog() as $row) {
             $codes[] = $row['id'];
         }
         $codes = array_values(array_unique($codes));

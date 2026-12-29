@@ -66,7 +66,7 @@ final class LintRuleGenerator
 
     private static function ruleEnum(string $dataDirectory): string
     {
-        $catalog = (new SpecLintData(dirname($dataDirectory, 2)))->catalog();
+        $catalog = ['rules' => (new SpecLintData(dirname($dataDirectory, 2)))->catalog()];
         $ids = [];
         foreach ($catalog['rules'] as $entry) {
             if (($entry['channel'] ?? null) === 'lint' && is_string($entry['id'] ?? null)) {
