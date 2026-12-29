@@ -77,8 +77,9 @@ if ($clover !== null) {
     $command = ['sh', '-c', $raise, 'sh', ...$command];
     // PHPUnit runs in the root. A report of an earlier run must not pass for one of this run.
     chdir($root);
-    if (is_file($clover)) {
-        unlink($clover);
+    if (is_file($clover) && !unlink($clover)) {
+        fprintf(STDERR, "Shard %d/%d: cannot remove the earlier report %s\n", $shard, $count, $clover);
+        exit(2);
     }
 }
 $process = proc_open($command, [STDIN, STDOUT, STDERR], $pipes, $root);
@@ -90,8 +91,11 @@ while (($status = proc_get_status($process))['running']) {
     usleep(100000);
 }
 $exit = $status['signaled'] ? 128 + $status['termsig'] : $status['exitcode'];
+// A failed write can leave an empty or cut file.
+$unreported = $clover !== null
+    && (!is_file($clover) || !str_ends_with(rtrim((string)file_get_contents($clover, offset: max(0, filesize($clover) - 64))), '</coverage>'));
 // PHPUnit itself ends with 0, 1 or 2.
-if ($status['signaled'] || $exit > 2 || ($clover !== null && !is_file($clover))) {
+if ($status['signaled'] || $exit > 2 || $unreported) {
     $how = $status['signaled'] ? sprintf('was killed by signal %d (exit status %d)', $status['termsig'], $exit) : "ended with exit status $exit";
     fprintf(STDERR, "\nShard %d/%d %s; %s\n", $shard, $count, $how, lastTest($events ?: null));
 }
@@ -99,7 +103,7 @@ if (is_string($events)) {
     unlink($events);
 }
 // PHPUnit ends with 0 where it only could not write the report.
-exit($clover !== null && !is_file($clover) ? max($exit, 1) : $exit);
+exit($unreported ? max($exit, 1) : $exit);
 
 /**
  * Names the last test in a TeamCity log of PHPUnit and says whether it finished.
@@ -113,7 +117,7 @@ function lastTest(?string $events): string
     $test = null;
     $finished = false;
     $started = <<<'REGEX'
-        /^##teamcity\[testStarted name='((?:[^|']|\|.)*)'(?: locationHint='php_qn:.*?::\\((?:[^|']|\|.)*)')?/
+        /^##teamcity\[testStarted name='((?:[^|']|\|.)*+)'(?: locationHint='php_qn:.*?::\\((?:[^|']|\|.)*+)')?/
         REGEX;
     while (($line = fgets($log)) !== false) {
         if (preg_match($started, $line, $match) === 1) {
