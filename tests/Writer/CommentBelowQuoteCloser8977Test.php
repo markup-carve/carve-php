@@ -50,6 +50,8 @@ final class CommentBelowQuoteCloser8977Test extends TestCase
 
         yield 'a region marker behind a line feed' => ["#region\nr", ''];
 
+        yield 'a region marker in front of a CR' => ["#endregion\r", ''];
+
         yield 'attributes' => ['k', ',"attrs":{"id":"i"}'];
     }
 

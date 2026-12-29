@@ -340,7 +340,8 @@ trait BlocksRules5
 
     /**
      * C2-B-137: whether the caption still reaches across the comment. A region marker line and an attribute line end the
-     * quote, so the caption below them would be lost. A supplied value is tested as `comment()` writes it.
+     * quote, so the caption below them would be lost. A supplied value is tested as `comment()` writes it; a CR in it can
+     * become part of the line ending and leave a marker line.
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      *
@@ -351,7 +352,7 @@ trait BlocksRules5
         $read = $this->w->read;
         $value = rtrim(str_replace("\n", ' ', $read->value($node)), " \t");
 
-        return $read->form($node) === 'line' && BraceBlock::of($node) === ''
+        return $read->form($node) === 'line' && !str_contains($value, "\r") && BraceBlock::of($node) === ''
             && !$this->isRegionMarker(new Comment(CommentForm::Line, $value));
     }
 
