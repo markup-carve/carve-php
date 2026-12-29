@@ -117,7 +117,8 @@ final class JoinedSignLosses
             return [];
         }
         $missing = $this->missing($supplied, $other);
-        $targets = $this->targets($supplied, $other);
+        $targets = (new AlignedRuns())->targets($supplied->codes, $other->codes)
+            ?? ($isLast ? $this->targetsOutsideComments($supplied, $other) : null);
         if ($targets === null) {
             return $isLast ? $this->entries($this->gone($open, $missing), $missing) : null;
         }
@@ -184,12 +185,12 @@ final class JoinedSignLosses
     }
 
     /**
-     * For each place of `$supplied` that reads back, its place in `$read`. The comments stay out: what one took is reported,
-     * and its length would use up the bounds.
+     * The alignment without the comments, for a comment that took more than the bounds allow. It is the second choice, as a
+     * sign that a comment took can then align with another one.
      *
      * @return array<int, int>|null
      */
-    private function targets(CharacterRun $supplied, CharacterRun $read): ?array
+    private function targetsOutsideComments(CharacterRun $supplied, CharacterRun $read): ?array
     {
         [$from, $to] = [$supplied->outsideComments(), $read->outsideComments()];
         $targets = (new AlignedRuns())->targets(array_values($from), array_values($to));
