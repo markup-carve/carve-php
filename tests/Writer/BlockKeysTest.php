@@ -83,11 +83,37 @@ final class BlockKeysTest extends TestCase
         $this->assertLessThanOrEqual(Linearity::LIMIT, $growth);
     }
 
+    public function testAnUnchangedChainIsNotSpelledForEachQuote(): void
+    {
+        $flat = new BlockQuote([$this->paragraph(150_000)]);
+        $deep = $flat;
+        for ($depth = 1; $depth < 195; $depth++) {
+            $deep = new BlockQuote([$deep]);
+        }
+        $keyed = static fn (BlockQuote $quote): ?string => (new BlockKeys(new NodeRead()))->of($quote);
+
+        $growth = Linearity::excess(static fn () => $keyed($flat), static fn () => $keyed($deep), 1);
+        $this->assertLessThanOrEqual(Linearity::LIMIT, $growth);
+    }
+
+    public function testAQuotePastTheBoundsKeepsFewOfItsBlocks(): void
+    {
+        $quote = new BlockQuote(array_map(fn (): Paragraph => $this->paragraph(100_000), range(1, 120)));
+        $keys = new BlockKeys(new NodeRead());
+        $before = memory_get_usage();
+
+        $this->assertNull($keys->of($quote));
+        $this->assertLessThan(5_000_000, memory_get_usage() - $before);
+    }
+
     private function keyOfRun(Node $block): ?string
     {
         $run = (new CharacterRun(new NodeRead()))->add([$block], '');
 
-        return $run->full ? null : RunSpelling::of($run)->digest();
+        $spelling = new RunSpelling();
+        $spelling->append($run);
+
+        return $run->full ? null : $spelling->digest([0, 0, 0], $spelling->end());
     }
 
     private function paragraph(int $length): Paragraph
