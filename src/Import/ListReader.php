@@ -274,8 +274,7 @@ final class ListReader
             $this->context->report($box, 'import-attribute-dropped', 'Checkbox attributes outside task state dropped');
         }
         $label = $labeled[0] ?? null;
-        $nodes = $boxes === [] ? array_values($node->children)
-            : array_values(array_filter($node->children, static fn (HtmlNode $c): bool => !in_array($c, $boxes, true) && $c !== $label));
+        $nodes = $this->besideBoxes($node, $boxes, $label);
         $body = $labeled === null ? null : self::bodyDiv($nodes);
         if ($body !== null) {
             $nodes = self::withoutBodyDiv($nodes, $body);
@@ -296,6 +295,27 @@ final class ListReader
         $out['task'] = ['mark' => $this->taskMark($node, $box)];
 
         return $out + self::withoutStyle(Attrs::withoutClasses($mapped, ['task']));
+    }
+
+    /**
+     * The children of the item without its boxes and their label.
+     *
+     * @param \MarkupCarve\Carve\Import\HtmlNode $item
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $boxes
+     * @param \MarkupCarve\Carve\Import\HtmlNode|null $label Null where there are no boxes.
+     *
+     * @return array<\MarkupCarve\Carve\Import\HtmlNode>
+     */
+    private function besideBoxes(HtmlNode $item, array $boxes, ?HtmlNode $label): array
+    {
+        if ($boxes === []) {
+            return array_values($item->children);
+        }
+
+        return array_values(array_filter(
+            $item->children,
+            static fn (HtmlNode $child): bool => !in_array($child, $boxes, true) && $child !== $label,
+        ));
     }
 
     private static function nextTo(HtmlNode $box, HtmlNode $item): ?HtmlNode

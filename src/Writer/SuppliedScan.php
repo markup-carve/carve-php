@@ -46,6 +46,9 @@ final class SuppliedScan
 
     private bool $hasSpans = false;
 
+    /**
+     * Whether a cell has a `colspan` above the limit of C2-W-145.
+     */
     private bool $hasWideSpans = false;
 
     private readonly EmptyBodies $bodies;
@@ -131,11 +134,11 @@ final class SuppliedScan
     }
 
     /**
-     * Whether a cell has a `colspan` that `SpanLimit` may limit.
+     * The limit on the counts of the tree, null where no cell has a `colspan` that it may change.
      */
-    public function hasWideSpans(): bool
+    public function spanLimit(): ?SpanLimit
     {
-        return $this->hasWideSpans;
+        return $this->hasWideSpans ? new SpanLimit($this->read, $this->tree) : null;
     }
 
     private function text(Text $text): void

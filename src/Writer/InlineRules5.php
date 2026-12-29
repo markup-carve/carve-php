@@ -614,7 +614,8 @@ trait InlineRules5
         $visibleInner = $this->w->repairTrace?->source($inner) ?? $inner;
         $form = $this->w->checkForms[$path] ?? null;
         $bare = $this->bareForm($form, $children, $type, isset($open[$type->value]), $visibleInner, [$prev, $next], $path, $c)
-            && !(str_contains($visibleInner, $mark) && (new UnescapedMarks($this->w->compare))->closeEarly($node, $type, $visibleInner, $mark));
+            && !(str_contains($visibleInner, $mark)
+                && (new UnescapedMarks($this->w->compare))->closeEarly($node, $type, $visibleInner, $mark));
         if ($bare) {
             if ($this->w->plan !== null) {
                 $this->w->planForms[$path] = false;

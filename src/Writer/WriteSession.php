@@ -172,6 +172,11 @@ final class WriteSession
     private const TRIMMED_PRINTS = 4;
 
     /**
+     * The scan of the supplied tree, until the write of that tree takes it.
+     */
+    private ?SuppliedScan $scan = null;
+
+    /**
      * The layout with its verbatim reference texts while the rounds write every reference from the tree (C2-W-075).
      */
     private ?Layout $verbatimLayout = null;

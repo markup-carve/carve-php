@@ -59,11 +59,6 @@ trait WriteStructuralRecovery
     private bool $feedsCellLine = false;
 
     /**
-     * The scan of the supplied tree, until the write of that tree takes it.
-     */
-    private ?SuppliedScan $scan = null;
-
-    /**
      * The core readings of the write in progress, where its tree declares an extension.
      */
     private ?CoreSources $coreSources = null;
@@ -121,7 +116,7 @@ trait WriteStructuralRecovery
         }
         $this->scan = $tree instanceof Document && ($this->parsedSource === null || isset($options['extensions']))
             ? new SuppliedScan($this->nodeRead, $tree) : null;
-        $limit = $tree instanceof Document && $this->scan?->hasWideSpans() === true ? new SpanLimit($this->nodeRead, $tree) : null;
+        $limit = $this->scan?->spanLimit();
         $limited = $limit?->tree();
         if ($limited !== null) {
             return $limit->reported($this->writeWithDiagnostics($limited, $layout, $options, $readsSupplied));
@@ -205,7 +200,6 @@ trait WriteStructuralRecovery
             );
         } finally {
             $this->hosted = false;
-            $this->scan = null;
             $this->unhosted = false;
             $this->mayOmit = false;
             $this->splitTexts = false;
@@ -300,10 +294,9 @@ trait WriteStructuralRecovery
         bool $readsSupplied,
     ): WriteResult {
         $moved = $this->placedLayout($layout, $bodies->filledPath(...));
+        $scan = new SuppliedScan($this->nodeRead, $filled);
 
-        return $bodies->located(
-            $this->writeAsScanned(new SuppliedScan($this->nodeRead, $filled), $filled, $moved, $options, $readsSupplied),
-        );
+        return $bodies->located($this->writeAsScanned($scan, $filled, $moved, $options, $readsSupplied));
     }
 
     /**
