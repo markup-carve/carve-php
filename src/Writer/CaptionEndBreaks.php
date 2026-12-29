@@ -4,22 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use Generator;
+use MarkupCarve\Carve\Ast\BlockNode;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Caption;
-use MarkupCarve\Carve\Ast\Node\Delete;
-use MarkupCarve\Carve\Ast\Node\Emphasis;
-use MarkupCarve\Carve\Ast\Node\Highlight;
-use MarkupCarve\Carve\Ast\Node\Insert;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Ruby;
-use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
-use MarkupCarve\Carve\Ast\Node\Strike;
-use MarkupCarve\Carve\Ast\Node\Strong;
-use MarkupCarve\Carve\Ast\Node\Subscript;
-use MarkupCarve\Carve\Ast\Node\Superscript;
 use MarkupCarve\Carve\Ast\Node\Text;
-use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
@@ -36,23 +30,6 @@ final readonly class CaptionEndBreaks
      */
     private const BLANKS = " \t";
 
-    /**
-     * @var array<class-string, true> The nodes that write nothing where they are lost without content. Another lost node, such
-     *   as a link, can be written as text.
-     */
-    private const MARKS = [
-        Delete::class => true,
-        Emphasis::class => true,
-        Highlight::class => true,
-        Insert::class => true,
-        SmallCaps::class => true,
-        Strike::class => true,
-        Strong::class => true,
-        Subscript::class => true,
-        Superscript::class => true,
-        Underline::class => true,
-    ];
-
     public function __construct(private NodeRead $read)
     {
     }
@@ -67,18 +44,21 @@ final readonly class CaptionEndBreaks
     public function with(array $entries, Caption $caption, string $path): array
     {
         $known = array_fill_keys(array_map(static fn (Diagnostic $entry): string => (string)$entry->path, $entries), true);
-        $blocks = $this->read->childList($caption);
+        $blocks = iterator_to_array($this->blocks($caption, $path));
         // A text of line feeds writes nothing behind other content. Alone, it is the content that the caption loses.
-        [$last, $end] = $this->contentEnd($blocks, $path, $known, self::BLANKS . "\n")
-            ?? $this->contentEnd($blocks, $path, $known, self::BLANKS) ?? [count($blocks), 0];
+        [$last, $end] = $this->contentEnd($blocks, self::BLANKS . "\n") ?? $this->contentEnd($blocks, self::BLANKS) ?? ['', 0];
+        $isBehind = false;
         foreach ($blocks as $at => $block) {
             $content = $this->read->childList($block);
-            $below = $path . '/children/' . $at . '/children/';
+            $below = $at . '/children/';
             $start = match (true) {
                 $at === $last => min($end, $this->lastBreaks($content, $below, $known)),
-                $at > $last && !isset($known[$path . '/children/' . $at]) => 0,
+                $isBehind && !isset($known[$at]) => 0,
+                // In a block that holds this one, the last break alone can be the lost one.
+                !$isBehind && strrpos($at, '/children/') !== strlen($path) => count($content),
                 default => $this->lastBreaks($content, $below, $known),
             };
+            $isBehind = $isBehind || $at === $last;
             foreach (array_slice($content, $start, null, true) as $index => $node) {
                 if ($node instanceof SoftBreak && !isset($known[$below . $index])) {
                     $entries[] = (new LossEntry())->node($node, $below . $index);
@@ -90,53 +70,57 @@ final readonly class CaptionEndBreaks
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Node> $blocks
-     * @param string $path The path of the caption.
-     * @param array<string, true> $known The reported paths.
+     * The blocks below `$parent`, by path, with those in a block that holds only blocks or list items in its place.
+     *
+     * @return \Generator<string, \MarkupCarve\Carve\Ast\Node>
+     */
+    private function blocks(Node $parent, string $path): Generator
+    {
+        foreach ($this->read->childList($parent) as $at => $block) {
+            $first = $this->read->childList($block)[0] ?? null;
+            if ($first instanceof BlockNode || $first instanceof ListItem) {
+                yield from $this->blocks($block, $path . '/children/' . $at);
+            } else {
+                yield $path . '/children/' . $at => $block;
+            }
+        }
+    }
+
+    /**
+     * @param array<string, \MarkupCarve\Carve\Ast\Node> $blocks By path.
      * @param string $blanks The characters of a text that writes nothing.
      *
-     * @return array{int, int}|null The last block that writes something, and the number of its nodes up to the last one that
-     *   does. Of a block that is no plain paragraph, all nodes count. Null where no block writes anything.
+     * @return array{string, int}|null The path of the last block that writes something, and the number of its nodes up to the
+     *   last one that does. Of a block that is no heading or plain paragraph, all nodes count. Null where no block writes
+     *   anything.
      */
-    private function contentEnd(array $blocks, string $path, array $known, string $blanks): ?array
+    private function contentEnd(array $blocks, string $blanks): ?array
     {
-        for ($at = count($blocks) - 1; $at >= 0; $at--) {
-            $nodes = $this->read->childList($blocks[$at]);
+        foreach (array_reverse($blocks) as $path => $block) {
+            $nodes = $this->read->childList($block);
             $end = count($nodes);
-            if (!$blocks[$at] instanceof Paragraph || $blocks[$at]->caption !== null) {
-                return [$at, $end];
+            if (!$block instanceof Heading && (!$block instanceof Paragraph || $block->caption !== null)) {
+                return [$path, $end];
             }
-            $below = $path . '/children/' . $at . '/children/';
-            while ($end > 0 && $this->isBlank($nodes[$end - 1], isset($known[$below . ($end - 1)]), $blanks)) {
+            while ($end > 0 && $this->isBlank($nodes[$end - 1], $blanks)) {
                 $end--;
             }
             if ($end > 0) {
-                return [$at, $end];
+                return [$path, $end];
             }
         }
 
         return null;
     }
 
-    private function isBlank(Node $node, bool $isLost, string $blanks): bool
+    private function isBlank(Node $node, string $blanks): bool
     {
         return match (true) {
             $node instanceof SoftBreak => true,
             $node instanceof Ruby => $node->pairs === [],
             $node instanceof Text => trim($node->value, $blanks) === '',
-            default => $isLost && isset(self::MARKS[$node::class]) && $this->isEmpty($node),
+            default => $this->read->holdNothing([$node]) || $this->read->writesNothing($node),
         };
-    }
-
-    private function isEmpty(Node $mark): bool
-    {
-        foreach ($this->read->childList($mark) as $child) {
-            if (!$child instanceof Text || $child->value !== '') {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /**

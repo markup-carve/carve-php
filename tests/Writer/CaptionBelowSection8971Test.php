@@ -279,6 +279,38 @@ final class CaptionBelowSection8971Test extends TestCase
             ['structure /caption/0/1', 'structure /caption/0/2', 'structure /caption/0/3'],
         ];
 
+        yield 'in front of an emphasis around an empty one' => [
+            [self::paragraph(self::text('b'), self::soft(), self::node('emphasis', self::node('strong')), self::soft())],
+            "| a |\n^ b\n",
+            ['structure /caption/0/1', 'structure /caption/0/2', 'structure /caption/0/3'],
+        ];
+
+        $heading = self::node('heading', self::text('b'), self::soft(), self::soft(), self::ruby());
+
+        yield 'in a heading' => [
+            [['level' => 2] + $heading],
+            "| a |\n^ b\n",
+            ['structure /caption/0', 'structure /caption/0/1', 'structure /caption/0/2', 'structure /caption/0/3'],
+        ];
+
+        yield 'in the last paragraph of a quote' => [
+            [self::node('block_quote', self::paragraph(self::text('b')), self::paragraph(self::text('c'), self::soft(), self::soft()))],
+            "| a |\n^ b c\n",
+            [
+                'structure /caption/0',
+                'structure /caption/0/0',
+                'structure /caption/0/1',
+                'structure /caption/0/1/1',
+                'structure /caption/0/1/2',
+            ],
+        ];
+
+        yield 'not one by one in a caption that writes nothing' => [
+            [self::paragraph(self::soft(), self::soft())],
+            "| a |\n",
+            ['structure /caption'],
+        ];
+
         $link = ['type' => 'link', 'href' => 'u v', 'children' => []];
 
         yield 'not in front of a link without content that reads as text' => [
