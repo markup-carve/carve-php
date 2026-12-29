@@ -91,6 +91,9 @@ final class WhitespaceReplay
             return $outer;
         }
         $replay = new self($rawHtml);
+        if ($outer !== false && $outer->isBlank() && $outer->name !== '' && $replay->keepsEdge($nodes, $last)) {
+            return $outer->sourceStart >= 0 ? $outer : null;
+        }
         $items = $replay->normalized($nodes);
         $edge = $items[$last ? count($items) - 1 : 0] ?? null;
         // A break that the parser adds has no place in the input, so its report gets none.
@@ -102,6 +105,34 @@ final class WhitespaceReplay
         $text = $texts[$last ? count($texts) - 1 : 0] ?? null;
 
         return $text === null || $text->sourceStart < 0 ? null : $text;
+    }
+
+    /**
+     * Whether the blank text at the edge of `$nodes` gives the outermost inline node, as it does beside a node that is
+     * neither whitespace nor a break.
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
+     * @param bool $last
+     */
+    private function keepsEdge(array $nodes, bool $last): bool
+    {
+        if ($last) {
+            end($nodes);
+            $beside = prev($nodes);
+        } else {
+            reset($nodes);
+            $beside = next($nodes);
+        }
+        if ($beside === false) {
+            return true;
+        }
+        if (!$beside->isText()) {
+            return $this->items($beside) === [['type' => 'opaque']];
+        }
+        // The text before the edge keeps its last line where that line has content.
+        $kept = rtrim($beside->name, Whitespace::HORIZONTAL);
+
+        return $last && $kept !== '' && !str_contains("\r\n", $kept[-1]);
     }
 
     /**

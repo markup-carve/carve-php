@@ -59,6 +59,11 @@ trait WriteStructuralRecovery
     private bool $feedsCellLine = false;
 
     /**
+     * The scan of the supplied tree, until the write of that tree takes it.
+     */
+    private ?SuppliedScan $scan = null;
+
+    /**
      * The core readings of the write in progress, where its tree declares an extension.
      */
     private ?CoreSources $coreSources = null;
@@ -114,8 +119,9 @@ trait WriteStructuralRecovery
         if ($this->parsedSource === null) {
             $tree = (new WriterInput())->node($tree);
         }
-        $limit = $tree instanceof Document && ($this->parsedSource === null || isset($options['extensions']))
-            ? new SpanLimit($this->nodeRead, $tree) : null;
+        $this->scan = $tree instanceof Document && ($this->parsedSource === null || isset($options['extensions']))
+            ? new SuppliedScan($this->nodeRead, $tree) : null;
+        $limit = $tree instanceof Document && $this->scan?->hasWideSpans() === true ? new SpanLimit($this->nodeRead, $tree) : null;
         $limited = $limit?->tree();
         if ($limited !== null) {
             return $limit->reported($this->writeWithDiagnostics($limited, $layout, $options, $readsSupplied));
@@ -199,6 +205,7 @@ trait WriteStructuralRecovery
             );
         } finally {
             $this->hosted = false;
+            $this->scan = null;
             $this->unhosted = false;
             $this->mayOmit = false;
             $this->splitTexts = false;
@@ -248,7 +255,8 @@ trait WriteStructuralRecovery
     private function writeScanned(Document $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
         $core = $this->withCoreSources($tree, $options);
-        $scan = new SuppliedScan($this->nodeRead, $core);
+        $scan = $this->scan?->isOf($core) === true ? $this->scan : new SuppliedScan($this->nodeRead, $core);
+        $this->scan = null;
         if (!$scan->mayHoldBlankBody()) {
             return $this->writeAsScanned($scan, $core, $layout, $options, $readsSupplied);
         }

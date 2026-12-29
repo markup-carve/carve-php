@@ -46,6 +46,8 @@ final class SuppliedScan
 
     private bool $hasSpans = false;
 
+    private bool $hasWideSpans = false;
+
     private readonly EmptyBodies $bodies;
 
     /**
@@ -58,10 +60,18 @@ final class SuppliedScan
      */
     private bool $inCell = false;
 
-    public function __construct(private readonly NodeRead $read, Document $tree)
+    public function __construct(private readonly NodeRead $read, private readonly Document $tree)
     {
         $this->bodies = new EmptyBodies($read);
         $this->below($tree);
+    }
+
+    /**
+     * Whether this is the scan of `$tree`.
+     */
+    public function isOf(Document $tree): bool
+    {
+        return $this->tree === $tree;
     }
 
     /**
@@ -120,6 +130,14 @@ final class SuppliedScan
         return $this->hasSpans;
     }
 
+    /**
+     * Whether a cell has a `colspan` that `SpanLimit` may limit.
+     */
+    public function hasWideSpans(): bool
+    {
+        return $this->hasWideSpans;
+    }
+
     private function text(Text $text): void
     {
         $this->feedsCellLine = $this->feedsCellLine || ($this->inCell && str_contains($text->value, "\n"));
@@ -155,7 +173,10 @@ final class SuppliedScan
             || (($node instanceof InlineExtension || $node instanceof BlockExtension) && $node->source !== null);
         $this->hasUnhosted = $this->hasUnhosted || isset($node->data) || isset($node->metadata)
             || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null));
-        $this->hasSpans = $this->hasSpans || ($node instanceof TableCell && ($node->colspan > 1 || $node->rowspan > 1));
+        if ($node instanceof TableCell) {
+            $this->hasSpans = $this->hasSpans || $node->colspan > 1 || $node->rowspan > 1;
+            $this->hasWideSpans = $this->hasWideSpans || $node->colspan > NodeRead::WRITTEN_COLSPAN;
+        }
         $outer = $this->inLine;
         $this->inLine = $outer || $node instanceof Line;
         $inCell = $this->inCell;

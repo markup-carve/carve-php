@@ -274,7 +274,8 @@ final class ListReader
             $this->context->report($box, 'import-attribute-dropped', 'Checkbox attributes outside task state dropped');
         }
         $label = $labeled[0] ?? null;
-        $nodes = array_values(array_filter($node->children, static fn (HtmlNode $c): bool => !in_array($c, $boxes, true) && $c !== $label));
+        $nodes = $boxes === [] ? array_values($node->children)
+            : array_values(array_filter($node->children, static fn (HtmlNode $c): bool => !in_array($c, $boxes, true) && $c !== $label));
         $body = $labeled === null ? null : self::bodyDiv($nodes);
         if ($body !== null) {
             $nodes = self::withoutBodyDiv($nodes, $body);

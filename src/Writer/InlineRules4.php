@@ -468,12 +468,15 @@ trait InlineRules4
     private function loseEmptyContent(Node $node, string $path, string $type): void
     {
         $children = array_values($this->read->childList($node));
-        $holdsText = array_filter($children, static fn (Node $child): bool => $child instanceof Text) !== [];
-        if (
-            $holdsText
-            && (self::emptyTextRun($children, count($children) - 1) !== null || self::onlyEmptyText($children))
-        ) {
-            $this->w->lose($path, $type, null);
+        if (self::emptyTextRun($children, count($children) - 1) === null && !self::onlyEmptyText($children)) {
+            return;
+        }
+        foreach ($children as $child) {
+            if ($child instanceof Text) {
+                $this->w->lose($path, $type, null);
+
+                return;
+            }
         }
     }
 

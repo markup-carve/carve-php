@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
@@ -24,12 +26,11 @@ final readonly class ReferenceKeyLosses
      */
     public function compares(Node $node): bool
     {
-        $refForm = $this->read->string($node, 'refForm');
-        if ($this->read->is($node, NodeType::Link) && in_array($refForm, Position::CONTENT_KEYS, true)) {
+        if ($node instanceof Link && in_array($this->read->string($node, 'refForm'), Position::CONTENT_KEYS, true)) {
             return true;
         }
         foreach ($this->read->childList($node) as $child) {
-            if ($this->compares($child)) {
+            if (!$child instanceof Text && $this->compares($child)) {
                 return true;
             }
         }
