@@ -472,13 +472,15 @@ trait TextContextRules2
         $leaf = $c->leafContent === null ? null : $c->commentClosers->leaf(...$c->leafContent);
         $at = $c->fragmentFrom + $i;
         $bare = $leaf !== null && $leaf->isBareNearer($at, $c->textPath);
+        $closes = $c->commentClosers->follow($value, $i, $c->textPath, $span[5], $span[6]);
         if ($bare && !$leaf->takesNode($at, $c->textPath)) {
-            $this->undecided = true;
+            // Only an undecided brace may send the whole document through the repairs.
+            $this->undecided = $this->undecided || !$closes;
 
             return false;
         }
 
-        return $c->commentClosers->follow($value, $i, $c->textPath, $span[5], $span[6])
+        return $closes
             || (!$bare && $leaf !== null && $leaf->closes($value, $i, $c->textPath, $c->fragmentFrom))
             || $this->undecided();
     }

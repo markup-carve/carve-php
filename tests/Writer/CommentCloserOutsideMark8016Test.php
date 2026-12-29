@@ -172,14 +172,27 @@ final class CommentCloserOutsideMark8016Test extends TestCase
         );
     }
 
+    public function testAnotherParagraphKeepsItsBackslash(): void
+    {
+        $written = $this->write(
+            [self::text("a\n\n"), self::mark('strong', ['type' => 'hard_break'], self::text('%% more'))],
+            [self::mark('strike', self::text('{%'), self::line('%}')), self::text("\u{e9}"), self::mark('emphasis', self::text(']%'))],
+        );
+
+        $this->assertSame("a\n\n*\\\n\\%% more*\n\n{~{% %% %}~}\u{e9}{/]%/}\n", $written[0]);
+        $this->assertSame('/children/0/children/0/value', $written[1][0]);
+        $this->assertStringStartsWith('/children/1/', (string)$written[1][1]);
+    }
+
     /**
-     * @param array<array<string, mixed>> $inlines
+     * @param array<array<string, mixed>> ...$paragraphs
      *
      * @return array{string, array<string|null>}
      */
-    private function write(array $inlines): array
+    private function write(array ...$paragraphs): array
     {
-        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $inlines]]];
+        $blocks = array_map(static fn (array $inlines): array => ['type' => 'paragraph', 'children' => $inlines], $paragraphs);
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => $blocks];
         $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode($tree)));
 
         return [$written->source, array_map(static fn (Diagnostic $entry): ?string => $entry->path, $written->diagnostics)];
