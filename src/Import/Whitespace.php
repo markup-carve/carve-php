@@ -17,6 +17,13 @@ final class Whitespace
     public const HORIZONTAL = " \t";
 
     /**
+     * The characters of JavaScript `\s`, for a PCRE class. It stands here since HTML import runs without the Djot package.
+     *
+     * @var string
+     */
+    public const JS_SPACE = '\t\n\x{0B}\f\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}';
+
+    /**
      * @var string
      */
     public const EDGE = " \t\n\f\r";
