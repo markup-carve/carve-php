@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Layout\Layout;
  * content still reads back. The local write names exactly the lost text.
  *
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WriteEmptyMarkerGroups
@@ -50,7 +51,7 @@ trait WriteEmptyMarkerGroups
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, mixed> $options
+     * @param array<string, DecodedValue> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $local
      *
      * @return array{array<int, true>, \MarkupCarve\Carve\Ast\Node}|null
@@ -79,7 +80,7 @@ trait WriteEmptyMarkerGroups
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Ast\Node $trimmed The tree without the blanks at its line ends.
      * @param array{\MarkupCarve\Carve\Layout\Layout|null, \MarkupCarve\Carve\Layout\Layout|null} $layouts The layouts of both.
-     * @param array<string, mixed> $options
+     * @param array<string, DecodedValue> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $local
      * @param array<string, array<int>> $removed
      */
@@ -197,7 +198,7 @@ trait WriteEmptyMarkerGroups
      *
      * @param \MarkupCarve\Carve\Ast\Node $marked
      * @param string $source
-     * @param array<string, mixed> $options
+     * @param array<string, DecodedValue> $options
      */
     private function holdsContentOf(Node $marked, string $source, array $options): bool
     {
