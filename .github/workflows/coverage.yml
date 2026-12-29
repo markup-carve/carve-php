@@ -35,10 +35,10 @@ jobs:
         # PHPUnit keeps every test of every covered line in memory, so the shards are small and four run at a time.
         run: |
           failed=0
-          seq 0 15 | xargs -P 4 -I{} sh -c 'php scripts/ci-test-shard.php {} 16 coverage-{}.xml > coverage-{}.log 2>&1 || exit 1' || failed=1
+          seq 0 15 | xargs -P 4 -I{} sh -c 'php scripts/ci-test-shard.php {} 16 coverage-{}.xml > coverage-{}.log 2>&1 || { echo "Shard {} failed with exit status $?" >> coverage-{}.log; exit 1; }' || failed=1
           for shard in $(seq 0 15); do
             tail -n 25 "coverage-$shard.log"
-            test -s "coverage-$shard.xml" || { echo "No coverage report of shard $shard"; failed=1; }
+            test -s "coverage-$shard.xml" || { echo "::error::No coverage report of shard $shard: $(tail -n 2 "coverage-$shard.log" | tr '\n' ' ')"; failed=1; }
           done
           exit "$failed"
       - name: Drop guessed misses
