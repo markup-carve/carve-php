@@ -87,6 +87,7 @@ final class EmptyMarkerCrLossTest extends TestCase
         yield 'a task that reads back behind the marker' => [
             "- a\n- \r\r\n- [x] b\n", "- a\n- \r\n- [x] b\n", ['structure-unspellable /0/1/0/0'],
         ];
+
         yield 'a task behind a blank and a CR' => [
             "- \r\r\n- a \r\r\n- [x] b\n", "- \r\n- a\r\n- [x] b\n", [$marker, $second, 'field-unspellable /0/2/task'],
         ];
