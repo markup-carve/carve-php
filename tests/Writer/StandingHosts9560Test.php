@@ -24,7 +24,38 @@ final class StandingHosts9560Test extends TestCase
     #[DataProvider('trees')]
     public function testOnlyWhatDoesNotReadBackIsReported(array $blocks, string $source, array $losses): void
     {
-        $tree = json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $blocks], JSON_THROW_ON_ERROR);
+        self::assertWritten(['children' => $blocks], $source, $losses);
+    }
+
+    public function testATableBeforeALostExtensionWithATableIsNotReported(): void
+    {
+        $lost = ['level' => 1] + self::node('heading', ['type' => 'ruby', 'pairs' => []]);
+        $extension = [
+            'type' => 'block_extension',
+            'name' => 'x.y',
+            'version' => '1',
+            'children' => [],
+            'fallback' => [self::table('z')],
+        ];
+
+        self::assertWritten(
+            [
+                'children' => [$lost, self::captioned('b') + self::table('a'), $extension],
+                'extensions' => [['name' => 'x.y', 'version' => '1', 'required' => false, 'slots' => []]],
+            ],
+            "| a |\n^ b\n\n| z |\n",
+            ['structure /0', 'field /1/caption/0/attrs', 'structure /2'],
+        );
+    }
+
+    /**
+     * @param array<string, DecodedValue> $fields The fields of the document.
+     * @param string $source
+     * @param array<string> $losses
+     */
+    private static function assertWritten(array $fields, string $source, array $losses): void
+    {
+        $tree = json_encode(['type' => 'document', 'astVersion' => '3.0'] + $fields, JSON_THROW_ON_ERROR);
         $written = Carve::writeWithDiagnostics(Carve::decodeTree($tree));
 
         self::assertSame($source, $written->source);
@@ -86,6 +117,51 @@ final class StandingHosts9560Test extends TestCase
             ['structure /0', 'field /1/caption/0/attrs'],
         ];
 
+        yield 'a caption with a blank text at the end' => [
+            [$lost, self::captioned('b', ' ') + self::table('a')],
+            "| a |\n^ b\n",
+            ['structure /0', 'field /1/caption/0/attrs'],
+        ];
+
+        yield 'a caption with a lost node behind a dropped blank text' => [
+            [
+                $lost, [
+
+                    'caption' => self::node('caption', self::node(
+                        'paragraph',
+                        ['type' => 'text', 'value' => 'b'],
+                        ['type' => 'text', 'value' => ' '],
+                        ['type' => 'soft_break'],
+                        ['type' => 'ruby', 'pairs' => []],
+                        ['type' => 'text', 'value' => 'c'],
+                    )),
+                ] + self::table('a'),
+            ],
+            "| a |\n^ b\n  c\n",
+            ['structure /0', 'structure /1/caption/0/3'],
+        ];
+
+        yield 'a caption with a lost blank in the first of two texts' => [
+            [$lost, self::captioned(' b', 'c') + self::table('a')],
+            "| a |\n^  bc\n",
+            ['structure /0', 'field /1/caption/0/attrs', 'field /1/caption/0/0/value'],
+        ];
+
+        $texts = self::node('paragraph', ['type' => 'text', 'value' => 'a'], ['type' => 'text', 'value' => 'b', 'dir' => 'rtl']);
+        $directed = ['caption' => self::node('caption', ['attrs' => ['id' => 'x']] + $texts)];
+
+        yield 'a caption with a named loss in the second of two texts' => [
+            [$lost, $directed + self::table('a')],
+            "| a |\n^ ab\n",
+            ['structure /0', 'field /1/caption/0/attrs', 'field /1/caption/0/1/dir'],
+        ];
+
+        yield 'not the caption of a quote with a loss in the second of two texts that nothing else names' => [
+            [$lost, $directed + self::node('block_quote', self::paragraph('q'))],
+            "> q\n^ ab\n",
+            ['structure /0', 'field /1/caption', 'field /1/caption/0/attrs'],
+        ];
+
         yield 'not a table with a loss that nothing else names' => [
             [$lost, ['metadata' => ['title' => [['type' => 'text', 'value' => 'q']]]] + $table],
             "| a |\n^ b\n",
@@ -99,6 +175,18 @@ final class StandingHosts9560Test extends TestCase
             "| a |\n^ *s*\n",
             ['structure /0', 'structure /1'],
         ];
+    }
+
+    /**
+     * A caption field with an id that is lost.
+     *
+     * @return array<string, DecodedValue>
+     */
+    private static function captioned(string ...$texts): array
+    {
+        $children = array_map(static fn (string $text): array => ['type' => 'text', 'value' => $text], array_values($texts));
+
+        return ['caption' => self::node('caption', ['attrs' => ['id' => 'x']] + self::node('paragraph', ...$children))];
     }
 
     /**

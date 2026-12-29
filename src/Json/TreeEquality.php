@@ -451,7 +451,7 @@ final class TreeEquality
      *
      * @return array<mixed>
      */
-    private static function coalesced(array $list): array
+    public static function coalesced(array $list): array
     {
         $out = [];
         $last = -1;

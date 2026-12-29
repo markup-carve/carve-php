@@ -27,12 +27,22 @@ final class StandingHosts
      */
     private const FIELD = '/caption';
 
+    /**
+     * @var string
+     */
+    private const TEXT = 'text';
+
     private readonly ReadonlyInput $arrays;
 
     /**
      * @var array<string, bool> The reported paths, true for a lost node.
      */
     private array $lost = [];
+
+    /**
+     * @var array<string, array<int>> The indexes of the texts that trimming dropped, by the path of their list.
+     */
+    private array $removed = [];
 
     public function __construct(private readonly NodeRead $read)
     {
@@ -50,7 +60,9 @@ final class StandingHosts
             return $written;
         }
         $source = $spelled->source();
-        $places = (new CaptionPlaces($this->read))->in($tree);
+        // The fallback of a lost extension stands in the source.
+        $gone = array_fill_keys(array_keys($this->lost, true, true), true);
+        $places = (new CaptionPlaces($this->read, $gone))->in($tree);
         $standing = [];
         foreach ((new CaptionPlaces($this->read))->in($source) as $type => $hosts) {
             // The blocks of a type are matched by their number.
@@ -122,10 +134,8 @@ final class StandingHosts
         if ($node === null || $other === null) {
             return false;
         }
-        $removed = [];
-        $trimmed = LineEndBlanks::below($node, $path, $removed);
-        // The reports have the paths of the supplied nodes.
-        $node = $removed === [] ? $trimmed : $node;
+        $this->removed = [];
+        $node = LineEndBlanks::below($node, $path, $this->removed);
         [$left, $right] = $this->unnamed($this->arrays->subtree($node), $this->arrays->subtree($other), $path);
 
         return TreeEquality::equal($left, $right);
@@ -171,26 +181,185 @@ final class StandingHosts
      */
     private function unnamed(array $node, array $read, string $path): array
     {
-        $isList = array_is_list($node);
+        if (array_is_list($node)) {
+            return $this->unnamedItems($node, $read, $path);
+        }
         $kept = [];
         foreach ($node as $field => $value) {
             $here = $path . '/' . $field;
-            $at = $isList ? count($kept) : $field;
             if ($this->lost[$here] ?? false) {
-                if (!$isList) {
-                    unset($read[$at]);
-                }
+                unset($read[$field]);
 
                 continue;
             }
-            if (isset($this->lost[$here])) {
-                $read[$at] = $value;
-            } elseif (is_array($value) && is_array($read[$at] ?? null)) {
-                [$value, $read[$at]] = $this->unnamed($value, $read[$at], $here);
-            }
-            $kept[$at] = $value;
+            $kept[$field] = $value;
+            $this->settle($kept, $read, $field, $here);
         }
 
         return [$kept, $read];
+    }
+
+    /**
+     * `unnamed()` for a list, in which adjacent texts read back as one (C2-A-040).
+     *
+     * @param array<DecodedValue> $items
+     * @param array<DecodedValue> $read
+     * @param string $path
+     *
+     * @return array{array<DecodedValue>, array<DecodedValue>}
+     */
+    private function unnamedItems(array $items, array $read, string $path): array
+    {
+        $runs = [];
+        $isBehindText = false;
+        foreach ($this->suppliedPaths(count($items), $path) as $at => $here) {
+            if ($this->lost[$here] ?? false) {
+                continue;
+            }
+            $isText = Kinds::name($items[$at]) === self::TEXT;
+            if ($isText && $isBehindText) {
+                $runs[count($runs) - 1][$here] = $items[$at];
+            } else {
+                $runs[] = [$here => $items[$at]];
+            }
+            $isBehindText = $isText;
+        }
+        $read = array_is_list($read) ? TreeEquality::coalesced($read) : $read;
+        $kept = [];
+        foreach ($runs as $at => $run) {
+            $here = (string)array_key_first($run);
+            $value = $run[$here];
+            if (count($run) > 1 && is_array($value)) {
+                $value = ['value' => $this->joined($run)] + $value + $this->unnamedFields($run);
+                $back = $read[$at] ?? null;
+                if (is_array($back) && Kinds::name($back) === self::TEXT && $this->holdsUnnamed($run, $this->characters($back))) {
+                    $read[$at] = ['value' => $value['value']] + $back;
+                }
+            }
+            $kept[$at] = $value;
+            $this->settle($kept, $read, $at, $here);
+        }
+
+        return [$kept, $read];
+    }
+
+    /**
+     * Makes the value at `$at` of both the same where a report names it, and else takes out what a report below it names.
+     *
+     * @param array<DecodedValue> $kept
+     * @param array<DecodedValue> $read
+     * @param string|int $at
+     * @param string $path The path of the value in the supplied tree.
+     */
+    private function settle(array &$kept, array &$read, string|int $at, string $path): void
+    {
+        $value = $kept[$at];
+        $back = $read[$at] ?? null;
+        if (isset($this->lost[$path])) {
+            $read[$at] = $value;
+        } elseif (is_array($value) && is_array($back)) {
+            [$kept[$at], $read[$at]] = $this->unnamed($value, $back, $path);
+        }
+    }
+
+    /**
+     * The paths in the supplied tree of the `$count` items that trimming left in the list at `$path`.
+     *
+     * @return array<int, string>
+     */
+    private function suppliedPaths(int $count, string $path): array
+    {
+        $dropped = array_fill_keys($this->removed[$path] ?? [], true);
+        $paths = [];
+        for ($index = 0; $count > 0; $index++) {
+            if (!isset($dropped[$index])) {
+                $paths[] = $path . '/' . $index;
+                $count--;
+            }
+        }
+
+        return $paths;
+    }
+
+    /**
+     * @param array<string, DecodedValue> $run
+     */
+    private function joined(array $run): string
+    {
+        $joined = '';
+        foreach ($run as $text) {
+            $joined .= is_array($text) ? $this->characters($text) : '';
+        }
+
+        return $joined;
+    }
+
+    /**
+     * The fields of the texts of `$run` that no report names. Equality keeps only those of the first text, so a loss in
+     * another one would go unseen.
+     *
+     * @param array<string, DecodedValue> $run
+     *
+     * @return array<string, DecodedValue>
+     */
+    private function unnamedFields(array $run): array
+    {
+        $fields = [];
+        foreach ($run as $path => $text) {
+            foreach (is_array($text) && !isset($this->lost[$path]) ? $text : [] as $field => $value) {
+                if (!isset($this->lost[$path . '/' . $field])) {
+                    $fields[(string)$field] = $value;
+                }
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * @param array<DecodedValue> $text
+     */
+    private function characters(array $text): string
+    {
+        $value = $text['value'] ?? '';
+
+        return is_string($value) ? $value : '';
+    }
+
+    /**
+     * Whether `$read` holds the texts of `$run` in their order, with anything in the place of one that a report names.
+     *
+     * @param array<string, DecodedValue> $run The texts by path.
+     * @param string $read
+     */
+    private function holdsUnnamed(array $run, string $read): bool
+    {
+        $parts = [''];
+        foreach ($run as $path => $text) {
+            if (isset($this->lost[$path]) || isset($this->lost[$path . '/value'])) {
+                $parts[] = '';
+            } elseif (is_array($text)) {
+                $parts[count($parts) - 1] .= $this->characters($text);
+            }
+        }
+        $first = array_shift($parts);
+        $last = array_pop($parts);
+        if ($last === null) {
+            return $first === $read;
+        }
+        $end = strlen($read) - strlen($last);
+        if (!str_starts_with($read, $first) || !str_ends_with($read, $last)) {
+            return false;
+        }
+        $at = strlen($first);
+        foreach ($parts as $part) {
+            $found = strpos($read, $part, $at);
+            if ($found === false) {
+                return false;
+            }
+            $at = $found + strlen($part);
+        }
+
+        return $at <= $end;
     }
 }
