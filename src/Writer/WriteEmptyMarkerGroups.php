@@ -5,9 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\Check\TextLintEscapes;
 
 /**
  * C2-W-016, C2-W-124: a marker that loses its only text to the line ending reads back as text, and its list as a shorter
@@ -21,56 +26,45 @@ use MarkupCarve\Carve\Layout\Layout;
 trait WriteEmptyMarkerGroups
 {
     /**
-     * @var string Stands in for the lost text of a marker in a trial write.
+     * @var array<int, array{int, int}> The byte range of each group the last `passesRepair()` wrote, by its first block.
      */
-    private const MARKER_TEXT = "\u{E000}";
+    private array $repairedSpans = [];
 
     /**
-     * @var string The markers of lost lists on one line, a task box included.
-     */
-    private const MARKER_RUN = '/^(?:(?:[-*+]|::?|\(?[0-9A-Za-z]+[.)])(?:[ \t]+\[.\])?(?:[ \t]+|$))+$/uD';
-
-    /**
-     * @var array<string, true> The kinds that the text of a lost marker can add or take away.
-     */
-    private const MARKER_KINDS = [
-        'document' => true,
-        'list' => true,
-        'list_item' => true,
-        'definition_list' => true,
-        'definition_term' => true,
-        'definition_description' => true,
-        'paragraph' => true,
-        'text' => true,
-        'soft_break' => true,
-    ];
-
-    /**
-     * The blocks of the groups with such a marker, and the tree with a text at each marker. Null where there is none, or
-     * where a group loses more than its markers and the CRs at its line ends.
+     * The groups with such a marker and a text at each marker. Null where there is none. A group that loses more than its
+     * markers and the CRs at its line ends is left out.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $local
-     *
-     * @return array{array<int, true>, \MarkupCarve\Carve\Ast\Node}|null
      */
-    private function emptyMarkers(Node $tree, ?Layout $layout, array $options, WriteResult $local): ?array
+    private function emptyMarkers(Node $tree, ?Layout $layout, array $options, WriteResult $local): ?EmptyMarkers
     {
         [$source, $ranges] = $this->localRanges ?? ['', null];
-        $blocks = $source === $local->source ? $this->emptyMarkerBlocks($tree, $local, $ranges ?? []) : [];
-        $marked = $blocks === [] ? null : $this->withMarkerTexts($tree, $local, $blocks);
-        if ($marked === null) {
+        $groups = $source === $local->source ? $this->emptyMarkerGroups($tree, $local, $ranges ?? []) : [];
+        $text = $groups === [] ? null : MarkerContent::markerText($source);
+        if ($text === null) {
             return null;
         }
+        $content = new MarkerContent($this->nodeRead, $text);
+        $marked = $this->withMarkerTexts($tree, $local, $groups, $text);
         $kept = $this->localRanges;
-        $written = $this->localWrite($marked, $layout, $options, false)[0]->source;
+        [$written, $records] = $this->recording(fn (): WriteResult => $this->localWrite($marked, $layout, $options, false)[0], false);
         $this->localRanges = $kept;
-        $read = $this->compare->unpositioned($written, $options);
-        $same = $this->blocksPrint($this->trimmedTree($marked, $layout, $options), $blocks) === $this->blocksPrint($read, $blocks);
+        $spans = $this->spansOf($records[0][1] ?? []);
+        $read = $content->blocksIn($this->compare->read($written->source, $options), array_intersect_key($spans, $groups));
+        $trimmed = array_values($this->nodeRead->childList($this->trimmedTree($marked, $layout, $options)));
+        $blocks = array_values($this->nodeRead->childList($marked));
+        $found = [];
+        foreach ($groups as $first => $last) {
+            $wanted = array_slice($trimmed, $first, $last - $first + 1);
+            if ($this->blocksPrint($tree, $wanted) === $this->blocksPrint($tree, $read[$first] ?? [])) {
+                $found[$first] = array_slice($blocks, $first, $last - $first + 1);
+            }
+        }
 
-        return $same ? [$blocks, $marked] : null;
+        return $found === [] ? null : new EmptyMarkers($found, $content);
     }
 
     /**
@@ -95,8 +89,10 @@ trait WriteEmptyMarkerGroups
         $markers = $this->emptyMarkers($tree, $layouts[0], $options, $local);
         $ranges = $this->localRanges[1] ?? null;
         $form = null;
-        if ($markers !== null && $ranges !== null && $this->holdsContentOf($markers[1], $local->source, $options)) {
-            $form = [$local->source, $ranges, $markers[0]];
+        $held = [];
+        if ($markers !== null && $ranges !== null) {
+            $held = $markers->held($this->compare->read($local->source, $options), $this->spansOf($ranges));
+            $form = $held === [] ? null : [$local->source, $ranges, array_fill_keys(array_keys($held), true)];
         }
         $losses = [];
         [$candidate, , $refused] = $this->passesRepair($trimmed, $layouts[1], $options, $losses, form: $form, recoverGroups: true);
@@ -104,24 +100,142 @@ trait WriteEmptyMarkerGroups
             return null;
         }
         $diagnostics = $this->lossDiagnostics($losses, $removed);
-        if ($markers !== null && $form === null && $this->holdsContentOf($markers[1], $candidate, $options)) {
-            $diagnostics = array_values(array_filter(
-                $diagnostics,
-                fn (Diagnostic $entry): bool => !isset($markers[0][$this->blockOf((string)$entry->path)]),
-            ));
+        if ($markers !== null) {
+            $rest = array_diff_key($markers->groups, $held);
+            if ($rest !== []) {
+                $spans = array_intersect_key($this->repairedSpans, $rest);
+                $held += $markers->held($this->compare->read($candidate, $options), $spans);
+            }
+            $diagnostics = $this->heldLosses($tree, $diagnostics, $markers, $held);
         }
 
         return new WriteResult($candidate, $diagnostics);
     }
 
     /**
+     * The losses outside the held groups, and the tasks that became text in them.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     * @param \MarkupCarve\Carve\Writer\EmptyMarkers $markers
+     * @param array<int, list<int>> $held
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function heldLosses(Node $tree, array $diagnostics, EmptyMarkers $markers, array $held): array
+    {
+        $blocks = [];
+        $children = array_values($this->nodeRead->childList($tree));
+        $tasks = [];
+        foreach ($held as $first => $lost) {
+            $paths = [];
+            foreach (array_keys($markers->groups[$first]) as $at) {
+                $blocks[$first + $at] = true;
+                if ($lost !== []) {
+                    array_push($paths, ...$this->taskPaths($children[$first + $at], '/children/' . ($first + $at)));
+                }
+            }
+            array_push($tasks, ...array_intersect_key($paths, array_flip($lost)));
+        }
+        $kept = array_filter($diagnostics, fn (Diagnostic $entry): bool => !isset($blocks[$this->blockOf((string)$entry->path)]));
+
+        return [...array_values($kept), ...array_map($this->lostTask(...), $tasks)];
+    }
+
+    private function lostTask(string $path): Diagnostic
+    {
+        return new Diagnostic(
+            new RecordCode('field-unspellable'),
+            Severity::Warning,
+            Channel::RenderLoss,
+            'Carve source cannot spell the task field of a list_item node here',
+            $path . '/task',
+        );
+    }
+
+    /**
+     * The paths of the items with a task, in the order of `NodeRead::withEachNode()`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $value A node, or a list or map that holds nodes at any depth.
+     * @param string $path
+     *
+     * @return list<string>
+     */
+    private function taskPaths(Node|array $value, string $path): array
+    {
+        $paths = $value instanceof ListItem && $value->task !== null ? [$path] : [];
+        $held = $value instanceof Node
+            ? [...$this->nodeRead->fieldValues($value), 'slots' => $this->nodeRead->slots($value)] : $value;
+        foreach ($held as $name => $child) {
+            if ($child instanceof Node || is_array($child)) {
+                array_push($paths, ...$this->taskPaths($child, $path . '/' . $name));
+            }
+        }
+
+        return $paths;
+    }
+
+    /**
+     * Whether a block with such a marker holds a task beside it, which the loss of its list turns into text.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param array<int, true> $blocks
+     */
+    private function holdsTask(Node $tree, array $blocks): bool
+    {
+        foreach (array_intersect_key(array_values($this->nodeRead->childList($tree)), $blocks) as $at => $block) {
+            foreach ($this->taskPaths($block, '/children/' . $at) as $path) {
+                if ($this->emptyMarkerOwner($tree, $path . '/children/0/children/0') === null) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * C2-W-146: the escapes that lint asks for in the read-back of a list with such a marker. The lint round writes the
+     * tree of that read-back, whose marker lines differ from these, so it cannot place them.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param array<string, DecodedValue> $options
+     * @param \MarkupCarve\Carve\Writer\Check\TextLintEscapes $lint
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     */
+    private function markerLintEscapes(Node $tree, array $options, TextLintEscapes $lint, WriteResult $written): WriteResult
+    {
+        if ($this->markedLosses($tree, $written) === []) {
+            return $written;
+        }
+        $read = $this->compare->read($written->source, $options);
+        $places = [];
+        foreach ($lint->findings($written->source, $read, null) as $finding) {
+            $at = $finding->range->startOffset ?? null;
+            if ($at !== null && ctype_punct($written->source[$at] ?? '')) {
+                $places[$at] = true;
+            }
+        }
+        ksort($places);
+        $source = '';
+        $from = 0;
+        foreach (array_keys($places) as $at) {
+            $source .= substr($written->source, $from, $at - $from) . '\\';
+            $from = $at;
+        }
+        $source .= substr($written->source, $from);
+
+        return $places !== [] && $this->readsBack($source, $this->compare->print($read), $options)
+            ? new WriteResult($source, $written->diagnostics) : $written;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $local
-     * @param array<int, GroupRange> $ranges
      *
-     * @return array<int, true> The blocks of each group with such a marker.
+     * @return array<int, true> The top-level blocks with such a marker.
      */
-    private function emptyMarkerBlocks(Node $tree, WriteResult $local, array $ranges): array
+    private function markedLosses(Node $tree, WriteResult $local): array
     {
         $marked = [];
         foreach ($local->diagnostics as $entry) {
@@ -130,47 +244,69 @@ trait WriteEmptyMarkerGroups
                 $marked[$this->blockOf($path)] = true;
             }
         }
-        $blocks = [];
-        foreach ($marked === [] ? [] : $ranges as [$first, $last]) {
-            $group = array_fill_keys(range($first, $last), true);
-            if (array_intersect_key($group, $marked) !== []) {
-                $blocks += $group;
-            }
-        }
 
-        return $blocks;
+        return $marked;
     }
 
     /**
-     * The tree whose lost texts in `$blocks` have a spelling: a marker holds `MARKER_TEXT`, and any other text ends
-     * before its CR. Null where a loss of the blocks is another one.
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $local
+     * @param array<int, GroupRange> $ranges
+     *
+     * @return array<int, int> The last block of each group with such a marker, by its first.
+     */
+    private function emptyMarkerGroups(Node $tree, WriteResult $local, array $ranges): array
+    {
+        $marked = $this->markedLosses($tree, $local);
+        $groups = [];
+        foreach ($marked === [] ? [] : $ranges as [$first, $last]) {
+            if (array_intersect_key(array_fill($first, $last - $first + 1, true), $marked) !== []) {
+                $groups[$first] = $last;
+            }
+        }
+
+        return $groups;
+    }
+
+    /**
+     * The tree whose lost texts in `$groups` have a spelling: a marker holds `$text`, and any other text ends before its CR.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $local
-     * @param array<int, true> $blocks
+     * @param array<int, int> $groups
+     * @param string $text
      */
-    private function withMarkerTexts(Node $tree, WriteResult $local, array $blocks): ?Node
+    private function withMarkerTexts(Node $tree, WriteResult $local, array $groups, string $text): Node
     {
+        $blocks = [];
+        foreach ($groups as $first => $last) {
+            $blocks += array_fill($first, $last - $first + 1, true);
+        }
         $changed = [];
         foreach ($local->diagnostics as $entry) {
             $path = (string)$entry->path;
-            if (!isset($blocks[$this->blockOf($path)])) {
-                continue;
+            $node = isset($blocks[$this->blockOf($path)]) && $this->losesCr($tree, $path)
+                ? $this->nodeAt($tree, substr($path, 0, -6)) : null;
+            if ($node instanceof Text) {
+                $isMarker = $this->emptyMarkerOwner($tree, substr($path, 0, -6)) !== null;
+                $changed[spl_object_id($node)] = $isMarker ? $text : rtrim(substr($node->value, 0, -1), " \t");
             }
-            $node = $this->losesCr($tree, $path) ? $this->nodeAt($tree, substr($path, 0, -6)) : null;
-            if (!$node instanceof Text) {
-                return null;
-            }
-            $isMarker = $this->emptyMarkerOwner($tree, substr($path, 0, -6)) !== null;
-            $changed[spl_object_id($node)] = $isMarker ? self::MARKER_TEXT : rtrim(substr($node->value, 0, -1), " \t");
         }
         $each = function (Node $node) use (&$each, $changed): ?Node {
             $value = $changed[spl_object_id($node)] ?? null;
+            if ($value !== null) {
+                return $this->nodeRead->withValue($node, $value);
+            }
+            // A CR behind an inline is a text of its own, which no source spells without the CR.
+            $children = $this->nodeRead->childList($node);
+            $spelled = array_filter($children, static fn (Node $child): bool => ($changed[spl_object_id($child)] ?? null) !== '');
+            $isShorter = count($spelled) < count($children);
+            $copy = $isShorter ? $this->nodeRead->withChildren($node, array_values($spelled)) : $node;
 
-            return $value === null ? $this->nodeRead->withEachNode($node, $each) : $this->nodeRead->withValue($node, $value);
+            return $this->nodeRead->withEachNode($copy, $each) ?? ($isShorter ? $copy : null);
         };
 
-        return $this->nodeRead->withEachNode($tree, $each);
+        return $this->nodeRead->withEachNode($tree, $each) ?? $tree;
     }
 
     /**
@@ -183,82 +319,25 @@ trait WriteEmptyMarkerGroups
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param array<int, true> $blocks
+     * @param list<\MarkupCarve\Carve\Ast\Node> $blocks
      */
     private function blocksPrint(Node $tree, array $blocks): string
     {
-        $children = array_values($this->nodeRead->childList($tree));
-
-        return $this->compare->fingerprint($this->nodeRead->withChildren($tree, array_values(array_intersect_key($children, $blocks))));
+        return $this->compare->fingerprint($this->nodeRead->withChildren($tree, $blocks));
     }
 
     /**
-     * Whether `$source` reads back with the content of `$marked`: the same nodes, fields and texts in the same order, but
-     * for the lists and breaks around them and for the markers, which are text where a list is lost.
+     * @param array<int, GroupRange> $ranges
      *
-     * @param \MarkupCarve\Carve\Ast\Node $marked
-     * @param string $source
-     * @param array<string, DecodedValue> $options
+     * @return array<int, array{int, int}> The byte range of each group by its first block.
      */
-    private function holdsContentOf(Node $marked, string $source, array $options): bool
+    private function spansOf(array $ranges): array
     {
-        $wanted = $this->markerContent($marked);
-        $at = 0;
-        foreach ($this->markerContent($this->compare->unpositioned($source, $options)) as $token) {
-            $next = $wanted[$at] ?? null;
-            if ($token === $next) {
-                $at++;
-
-                continue;
-            }
-            if ($token[0] !== 'text') {
-                return false;
-            }
-            $ends = $next !== null && $next[0] === 'text' && str_ends_with($token[1], $next[1]);
-            if (preg_match(self::MARKER_RUN, $ends ? substr($token[1], 0, -strlen($next[1])) : $token[1]) !== 1) {
-                return false;
-            }
-            $at += $ends ? 1 : 0;
+        $spans = [];
+        foreach ($ranges as [$first, , $start, $end]) {
+            $spans[$first] = [$start, $end];
         }
 
-        return $at === count($wanted);
-    }
-
-    /**
-     * The texts of a tree without the CRs at their ends, and the start with the fields and the end of each other node.
-     * The kinds of `MARKER_KINDS` count only where they hold attributes, a language or a direction.
-     *
-     * @return list<array{string, string}>
-     */
-    private function markerContent(Node $tree): array
-    {
-        $input = new ReadonlyInput(kinds: false, positions: false, nodeIds: false);
-        $tokens = [];
-        $each = function (Node $node) use (&$each, &$tokens, $input): ?Node {
-            $kind = $node->type()->value;
-            $fields = $input->fields($node);
-            if (isset(self::MARKER_KINDS[$kind])) {
-                $value = $node instanceof Text ? rtrim($node->value, "\r") : '';
-                if ($value !== '' && $value !== self::MARKER_TEXT) {
-                    $tokens[] = ['text', $value];
-                }
-                $fields = array_intersect_key($fields, ['attrs' => true, 'lang' => true, 'dir' => true]);
-                if ($fields === []) {
-                    $this->nodeRead->withEachNode($node, $each);
-
-                    return null;
-                }
-            }
-            unset($fields['children']);
-            ksort($fields);
-            $tokens[] = ['node ' . $kind, serialize($fields)];
-            $this->nodeRead->withEachNode($node, $each);
-            $tokens[] = ['end ' . $kind, ''];
-
-            return null;
-        };
-        $each($tree);
-
-        return $tokens;
+        return $spans;
     }
 }

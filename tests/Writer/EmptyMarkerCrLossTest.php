@@ -72,6 +72,37 @@ final class EmptyMarkerCrLossTest extends TestCase
             ['structure-unspellable /0/0/1/0/0/0', 'field-unspellable /0/0/1/1/0/0/value'],
         ];
 
+        // C2-W-146: the escapes that lint asks for stay.
+        yield 'an escaped opener' => ["- \r\r\n- a\r\r\n- \\*2024", "- \r\n- a\r\n- \\*2024\n", [$marker, $second]];
+        yield 'an escaped tag' => ["- \r\r\n- a\r\r\n- \\<u>", "- \r\n- a\r\n- \\<u>\n", [$marker, $second]];
+        yield 'an escaped opener in two items' => ["- \r\r\n- \\*2024", "- \r\n- \\*2024\n", [$marker]];
+
+        // The box becomes text of the paragraph.
+        yield 'a task' => ["- \r\r\n- a\r\r\n- [x] }", "- \r\n- a\r\n- [x] }\n", [$marker, $second, 'field-unspellable /0/2/task']];
+        yield 'a task in two items' => ["- \r\r\n- [x] }", "- \r\n- [x] }\n", [$marker, 'field-unspellable /0/1/task']];
+        yield 'a task that ends in a CR' => [
+            "- \r\r\n- [ ] a\r\r\n- }", "- \r\n- [ ] a\r\n- }\n", [$marker, 'field-unspellable /0/1/task', $second],
+        ];
+
+        yield 'a CR behind a strong' => ["- \r\r\n- *b*\r\r\n- }", "- \r\n- *b*\r\n- }\n", [$marker, 'field-unspellable /0/1/0/1/value']];
+        yield 'a private-use character' => ["- \r\r\n- a\r\r\n- \u{E000}", "- \r\n- a\r\n- \u{E000}\n", [$marker, $second]];
+
+        yield 'a lost heading in front of the list' => [
+            "= \r\n\n- \r\r\n- a\r\r\n- }", "=\n\n- \r\n- a\r\n- }\n",
+            ['structure-unspellable /1/0/0/0', 'field-unspellable /1/1/0/0/value'],
+        ];
+
+        // The heading is a structural loss, so the audit of the whole document names the list as well.
+        yield 'a lost heading behind the list' => [
+            "- \r\r\n- a\r\r\n- }\n\n= \r", "- \r\n- a\r\n- }\n\n= \r\n",
+            ['structure-unspellable /0', $marker, $second, 'structure-unspellable /1'],
+        ];
+
+        yield 'a list that reads back beside one that does not' => [
+            "- \r\r\n- a\r\r\n- }\n\np\n\n- \r\r\n- `a\r\r\n- `b", "- \r\n- a\r\n- }\n\np\n\n- \r\n- \\`a\r\n- \\`b\n",
+            [$marker, $second, 'structure-unspellable /2/0/0/0', 'field-unspellable /2/1/0/0/value'],
+        ];
+
         yield 'CRs in a quote' => [
             "> \r\r\n> a\r\r\n> }", "> \r\n> a\r\n> }\n", ['field-unspellable /0/0/0/value', 'field-unspellable /0/0/2/value'],
         ];

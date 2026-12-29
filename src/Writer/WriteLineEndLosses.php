@@ -42,7 +42,7 @@ trait WriteLineEndLosses
             }
         }
 
-        return false;
+        return !$supplied && $this->holdsTask($tree, $this->markedLosses($tree, $local));
     }
 
     /**

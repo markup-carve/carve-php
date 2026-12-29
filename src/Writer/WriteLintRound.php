@@ -93,7 +93,12 @@ trait WriteLintRound
         $form = $quotesOnly ? $this->quoteForm($read, $written, $quotes) : $this->roundForm($read, $options, $written, $asked);
         $lint->plain = $quotes !== [];
 
-        return $this->allSettled($form) ? $written : $this->lintPass($tree, $read, $layout, $options, $written, $lint, $round, $form);
+        return $this->allSettled($form) ? $written : $this->markerLintEscapes(
+            $tree,
+            $options,
+            $lint,
+            $this->lintPass($tree, $read, $layout, $options, $written, $lint, $round, $form),
+        );
     }
 
     /**
