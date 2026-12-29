@@ -370,7 +370,7 @@ trait TextContextRules2
 
     /**
      * @param string $value
-     * @param array{string, bool, bool, bool, int, array<\MarkupCarve\Carve\Ast\Node>, int} $span
+     * @param array{string, bool, bool, bool, int, array<int, \MarkupCarve\Carve\Ast\Node>, int} $span
      */
     private function isRawBehindCode(string $value, array $span): bool
     {
@@ -413,7 +413,9 @@ trait TextContextRules2
         }
         // A later node of the brace's mark takes the closer it spells; the span's own closer of that mark stays free.
         if ($later === null) {
-            return ($next === $span[0] && $i < strlen($value) - 1) || $this->undecided();
+            return ($next === $span[0] && $i < strlen($value) - 1)
+                || ($next === Marks::COMMENT && $this->commentCloses($value, $i, $span, $c))
+                || $this->undecided();
         }
         $probe = $rest . $span[0] . Marks::RBRACE;
         // C2-I-043: a braced opener needs its closer behind at least one character, a comment none. A brace before `/`
@@ -451,6 +453,19 @@ trait TextContextRules2
         }
 
         return Text::blockTakesSpanCloser($probe, $c);
+    }
+
+    /**
+     * @param string $value
+     * @param int $i
+     * @param array{string, bool, bool, bool, int, array<int, \MarkupCarve\Carve\Ast\Node>, int} $span
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     */
+    private function commentCloses(string $value, int $i, array $span, Context $c): bool
+    {
+        $c->commentClosers ??= new CommentClosers();
+
+        return $c->commentClosers->follow($value, $i, $c->textPath, $span[5], $span[6]);
     }
 
     /**
