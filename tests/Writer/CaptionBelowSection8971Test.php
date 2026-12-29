@@ -217,6 +217,23 @@ final class CaptionBelowSection8971Test extends TestCase
         );
     }
 
+    public function testAParagraphLikeAnImageWithABareMarkIsNotTakenForAnother(): void
+    {
+        $picture = ['type' => 'image', 'src' => 'a', 'alt' => 'a'];
+        $image = static fn (array ...$content): array => ['role' => 'image', 'caption' => self::node('caption', self::paragraph(...$content))] + self::paragraph($picture);
+        $split = self::paragraph($picture, self::soft(), self::text('^'), self::text('z'));
+        $bare = self::paragraph($picture, self::soft(), self::ruby(), self::text('^'));
+
+        self::assertSame(
+            ["![a](a)\n^z\n\n![a](a)\n^ k\r\n\n![a](a)\n^\n", ['field /1/caption/0/0/value', 'structure /2/2']],
+            self::write([$split, $image(self::text("k\r")), $bare]),
+        );
+        self::assertSame(
+            ['structure /0/2', 'field /1/role', 'structure /1/caption', 'field /1/caption/0/0/value'],
+            self::write([$bare, $image(self::text("\n"), self::text('x'))])[1],
+        );
+    }
+
     public function testARubyInACaptionThatIsWrittenOtherwiseAloneKeepsItsReport(): void
     {
         $table = self::table(self::paragraph(self::ruby(), self::soft(), self::text('%% x')));

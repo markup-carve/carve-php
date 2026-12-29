@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\LineBlock;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\Section;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Table;
@@ -127,13 +128,30 @@ final class CaptionPlaces
     }
 
     /**
-     * Whether `$node` is an image above a caption mark without content, which reads as text.
+     * Whether `$node` is an image above a caption mark without content, which reads as text. It is told from what is written,
+     * so that a paragraph of the tree and what it reads back as give the same answer.
      */
     private function isAboveBareMark(Paragraph $node): bool
     {
-        [$image, $break, $mark] = array_slice($node->children, 0, 3) + [null, null, null];
+        if (!($node->children[0] ?? null) instanceof Image) {
+            return false;
+        }
+        $written = '';
+        foreach (array_slice($node->children, 1) as $child) {
+            $written .= match (true) {
+                $child instanceof SoftBreak, $child instanceof HardBreak => "\n",
+                $child instanceof Text => $child->value,
+                $child instanceof Ruby && $child->pairs === [] => '',
+                default => '.',
+            };
+            if (preg_match('/^\n\^[ \t\r]*\n/', $written) === 1) {
+                return true;
+            }
+            if (preg_match('/^(?:\n(?:\^[ \t\r]*)?)?$/D', $written) !== 1) {
+                return false;
+            }
+        }
 
-        return $image instanceof Image && ($break instanceof SoftBreak || $break instanceof HardBreak)
-            && $mark instanceof Text && $mark->value === '^';
+        return str_starts_with($written, "\n^");
     }
 }

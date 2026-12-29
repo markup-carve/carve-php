@@ -81,12 +81,14 @@ final class LostCaptions
             return $written;
         }
         $entries = [];
+        $known = [];
         $found = [];
         foreach ($written->diagnostics as $entry) {
             if (preg_match(self::CAPTION, (string)$entry->path, $match) === 1) {
                 $found[$match[1]][] = $entry;
             } else {
                 $entries[] = $entry;
+                $known[(string)$entry->path] = true;
             }
         }
         $before = $found;
@@ -110,7 +112,7 @@ final class LostCaptions
             }
             $found[$path] = (new CaptionEndBreaks($this->read))->with($reports, $caption, $path);
             $around += $place->isBelowLost ? $this->sectionsAround($tree, $place->path, $lost)
-                : $this->lostRole($place, $read, $written->diagnostics);
+                : $this->lostRole($place, $read, $known);
         }
 
         if ($found === $before && $around === []) {
@@ -158,7 +160,7 @@ final class LostCaptions
      *
      * @param \MarkupCarve\Carve\Writer\CaptionPlace $place
      * @param \MarkupCarve\Carve\Writer\CaptionPlace|null $read
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $known
+     * @param array<string, true> $known The reported paths.
      *
      * @return array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
@@ -167,7 +169,7 @@ final class LostCaptions
         $path = $place->path . '/role';
         if (
             !$place->host instanceof Paragraph || $place->host->role === null || !$read?->host instanceof Paragraph
-            || $read->host->role !== null || in_array($path, $this->paths($known), true)
+            || $read->host->role !== null || isset($known[$path])
         ) {
             return [];
         }
