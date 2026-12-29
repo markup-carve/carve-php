@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -79,7 +80,8 @@ final class CaptionPlaces
     private function block(Node $node, string $path, CaptionPlace $around): void
     {
         if ($this->isHost($node)) {
-            $caption = $node->caption ?? null;
+            $caption = $this->read->node($node, 'caption');
+            $caption = $caption instanceof Caption ? $caption : null;
             $this->found[] = new CaptionPlace($node, $path, $caption, $around->isBelowLost, $around->holder, $around->hardBreaks);
         }
         if ($node instanceof Section) {
