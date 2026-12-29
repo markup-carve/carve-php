@@ -11,7 +11,7 @@ namespace MarkupCarve\Carve\Writer;
  */
 final readonly class BlockGaps
 {
-    public function __construct(private NodeRead $read)
+    public function __construct(private BlockKeys $keys)
     {
     }
 
@@ -81,9 +81,9 @@ final readonly class BlockGaps
     {
         $places = [];
         foreach ($nodes as $at => $node) {
-            $run = (new CharacterRun($this->read))->add([$node], '');
-            if (!$run->full) {
-                $places[implode(' ', $run->codes) . '|' . implode('', $run->kinds) . '|' . implode(' ', $run->signKinds())][] = $at;
+            $key = $this->keys->of($node);
+            if ($key !== null) {
+                $places[$key][] = $at;
             }
         }
 

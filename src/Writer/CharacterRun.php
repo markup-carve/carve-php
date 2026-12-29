@@ -63,12 +63,12 @@ final class CharacterRun
      *
      * @var int
      */
-    private const WRAPPER_START = -2;
+    public const WRAPPER_START = -2;
 
     /**
      * @var int
      */
-    private const WRAPPER_END = -3;
+    public const WRAPPER_END = -3;
 
     /**
      * Stands for the value of a verbatim block, which gives no text.
@@ -87,7 +87,14 @@ final class CharacterRun
      *
      * @var int
      */
-    private const MAX_LENGTH = 200_000;
+    public const MAX_LENGTH = 200_000;
+
+    /**
+     * The bytes added in one call, as each is an argument on the stack.
+     *
+     * @var int
+     */
+    private const CHUNK = 4096;
 
     /**
      * @var array<int, int>
@@ -215,10 +222,26 @@ final class CharacterRun
         return array_filter($this->codes, fn (int $at): bool => $this->kinds[$at] !== self::COMMENT, ARRAY_FILTER_USE_KEY);
     }
 
+    /**
+     * `code()` for each byte of `$value`, in bulk: a deep tree builds the run of the same text more than once.
+     */
     private function text(string $value, int $kind, int $owner = -1): void
     {
-        for ($at = 0, $length = strlen($value); $at < $length && !$this->full; $at++) {
-            $this->code(ord($value[$at]), $kind, $owner);
+        $room = self::MAX_LENGTH - count($this->codes);
+        $added = $this->full ? '' : substr($value, 0, $room);
+        $this->full = $this->full || strlen($value) > $room;
+        if ($added === '') {
+            return;
+        }
+        foreach (str_split($added, self::CHUNK) as $chunk) {
+            /** @var array<int, int> $bytes */
+            $bytes = unpack('C*', $chunk);
+            array_push($this->codes, ...array_values($bytes));
+            array_push($this->kinds, ...array_fill(0, strlen($chunk), $kind));
+            array_push($this->owners, ...array_fill(0, strlen($chunk), $owner));
+        }
+        if ($this->inLostHolder && $owner >= 0) {
+            $this->covered[$owner] = true;
         }
     }
 
