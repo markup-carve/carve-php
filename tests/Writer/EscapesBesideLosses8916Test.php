@@ -389,6 +389,19 @@ final class EscapesBesideLosses8916Test extends TestCase
                 'field-unspellable /children/0/children/1/children/3/value',
             ],
         ];
+
+        // The first sign reads back without its attributes, and stands for no lost one.
+        yield 'lost sign beside a reported one that reads back' => [
+            [$unequal + ['attrs' => ['classes' => ['k']]], self::text('a'), $strong(self::text('=='), $unequal, $comment)],
+            "!=a{*==!= %% x*}\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'field-unspellable /children/0/children/0/attrs',
+                'structure-unspellable /children/0/children/2',
+                'structure-unspellable /children/0/children/2/children/1',
+                'field-unspellable /children/0/children/2/children/2/value',
+            ],
+        ];
     }
 
     /**

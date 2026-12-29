@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Text;
 
@@ -47,68 +48,107 @@ final class JoinedSignLosses
         if ($this->lost === [] || isset($this->structural[''])) {
             return $this->written;
         }
-        $children = $this->read->childList($tree);
-        $read = $this->read->childList($readback);
-        $reports = [];
-        if (count($children) !== count($read)) {
-            $reports = $this->reports($children, $read);
-        } else {
-            foreach ($children as $at => $child) {
-                array_push($reports, ...$this->reports([$at => $child], [$read[$at]]));
-            }
-        }
+        $reports = $this->inBlocks($this->read->childList($tree), $this->read->childList($readback), '/children');
 
         return $reports === [] ? $this->written
             : new WriteResult($this->written->source, [...$this->written->diagnostics, ...$reports]);
     }
 
     /**
+     * The blocks of a list are compared one by one where as many read back, so that the alignment stays short.
+     *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $read
+     * @param string $path The path of the list.
      *
      * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private function reports(array $nodes, array $read): array
+    private function inBlocks(array $nodes, array $read, string $path): array
     {
-        $supplied = (new CharacterRun($this->read, $this->structural))->add($nodes, '/children');
+        if (count($nodes) !== count($read)) {
+            return $this->reports($nodes, $read, $path);
+        }
+        $reports = [];
+        foreach ($nodes as $at => $node) {
+            $found = $node instanceof BlockQuote && $read[$at] instanceof BlockQuote && $node->caption === null
+                ? $this->inBlocks($this->read->childList($node), $this->read->childList($read[$at]), "$path/$at/children")
+                : $this->reports([$at => $node], [$read[$at]], $path);
+            array_push($reports, ...$found);
+        }
+
+        return $reports;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $read
+     * @param string $path
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function reports(array $nodes, array $read, string $path): array
+    {
+        $supplied = (new CharacterRun($this->read, $this->structural))->add($nodes, $path);
         if ($supplied->signs === [] || $supplied->full) {
             return [];
         }
-        $other = (new CharacterRun($this->read))->add($read, '/children');
+        $other = (new CharacterRun($this->read))->add($read, $path);
         $missing = $this->missing($supplied, $other);
         // The alignment is the costly step, so it waits for a sign that can be lost.
         if ($other->full || (max($missing) <= 0 && $this->holdsTexts($supplied, $other))) {
             return [];
         }
         $targets = (new AlignedRuns())->targets($supplied->codes, $other->codes) ?? [];
-        $joined = [];
-        $false = [];
-        foreach ($targets as $at => $target) {
-            $sign = $supplied->signAt[$at] ?? null;
-            if ($sign !== null && ($other->kinds[$target] ?? null) === CharacterRun::TEXT) {
-                $joined[$sign] = true;
-            } elseif ($supplied->kinds[$at] === CharacterRun::TEXT && isset($other->signAt[$target])) {
-                $false[$other->signAt[$target]] = true;
-            }
-        }
+        [$joined, $spent] = $this->joined($supplied, $other, $targets);
         if ($joined === []) {
             return [];
         }
-        // A sign that a text reads back as is none of the tree, also where it could stand in for a lost one.
-        foreach (array_keys($false) as $sign) {
+        // A sign that a text reads back as is none of the tree, and one that is reported but reads back stands for itself.
+        // Neither makes up for a lost one.
+        foreach (array_keys($spent) as $sign) {
             $kind = $other->signs[$sign][1]->kind->value;
             $missing[$kind] = ($missing[$kind] ?? 0) + 1;
         }
         $entries = new LossEntry();
         $reports = [];
         foreach (array_keys($joined) as $sign) {
-            [$path, $node] = $supplied->signs[$sign];
-            if ($path !== null && !isset($this->lost[$path]) && $missing[$node->kind->value]-- > 0) {
-                $reports[] = $entries->node($node, $path);
+            [$place, $node] = $supplied->signs[$sign];
+            if ($place !== null && !isset($this->lost[$place]) && $missing[$node->kind->value]-- > 0) {
+                $reports[] = $entries->node($node, $place);
             }
         }
 
         return $reports;
+    }
+
+    /**
+     * The signs of `$supplied` with a character that reads back in a text, and those of `$read` that hold a character of a
+     * text or of a reported sign.
+     *
+     * @param \MarkupCarve\Carve\Writer\CharacterRun $supplied
+     * @param \MarkupCarve\Carve\Writer\CharacterRun $read
+     * @param array<int, int> $targets
+     *
+     * @return array{array<int, true>, array<int, true>}
+     */
+    private function joined(CharacterRun $supplied, CharacterRun $read, array $targets): array
+    {
+        $joined = [];
+        $spent = [];
+        foreach ($targets as $at => $target) {
+            $sign = $supplied->signAt[$at] ?? null;
+            $other = $read->signAt[$target] ?? null;
+            if ($sign !== null && ($read->kinds[$target] ?? null) === CharacterRun::TEXT) {
+                $joined[$sign] = true;
+            } elseif (
+                $other !== null
+                && ($sign === null ? $supplied->kinds[$at] === CharacterRun::TEXT : isset($this->lost[$supplied->signs[$sign][0] ?? '']))
+            ) {
+                $spent[$other] = true;
+            }
+        }
+
+        return [$joined, $spent];
     }
 
     /**
