@@ -64,6 +64,11 @@ final class CommentClosers
      */
     private WeakMap $holders;
 
+    /**
+     * @var array<string, \MarkupCarve\Carve\Writer\LeafComments> By the path of the list.
+     */
+    private array $leaves = [];
+
     private readonly NodeRead $read;
 
     public function __construct()
@@ -97,6 +102,17 @@ final class CommentClosers
     }
 
     /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes The nodes of a leaf.
+     * @param string $path The path of one of them.
+     */
+    public function leaf(array $nodes, string $path): LeafComments
+    {
+        $list = substr($path, 0, (int)strrpos($path, '/'));
+
+        return $this->leaves[$list] ??= new LeafComments($nodes, $list);
+    }
+
+    /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      */
     private function lastHolder(array $children): int
@@ -117,15 +133,15 @@ final class CommentClosers
     {
         return $this->holders[$node] ??= ($node instanceof Comment && $node->form === CommentForm::Braced)
             || str_contains(BraceBlock::of($node), self::CLOSER)
-            || $this->holdsIn($this->writtenFields($node));
+            || $this->holdsIn(self::writtenFields($this->read, $node));
     }
 
     /**
      * @return array<DecodedValue>
      */
-    private function writtenFields(Node $node): array
+    public static function writtenFields(NodeRead $read, Node $node): array
     {
-        $fields = $this->read->fields($node);
+        $fields = $read->fields($node);
         $target = isset($fields['refForm']) ? ['href' => true, 'src' => true] : [];
 
         return array_diff_key($fields, self::UNWRITTEN, self::RESOLVED[$node::class] ?? [], $target);

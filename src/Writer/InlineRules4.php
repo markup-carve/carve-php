@@ -373,7 +373,10 @@ trait InlineRules4
         }
 
         $name = Kinds::name($node);
+        $leaf = $c->leafContent;
+        $c->leafContent ??= [$nodes, $path];
         $out = $this->own($node, $type, $path, $c, $next, $before);
+        $c->leafContent = $leaf;
         // A traced write reports no losses, and a kind or pair round reported these in the first write of the leaf.
         if (!$this->rewrite && $this->w->repairTrace === null) {
             $this->loseEmptyContent($node, $path, $name);

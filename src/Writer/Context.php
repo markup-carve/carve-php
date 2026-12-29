@@ -359,6 +359,12 @@ final class Context
 
     public ?CommentClosers $commentClosers = null;
 
+    /**
+     * @var array{array<int, \MarkupCarve\Carve\Ast\Node>, string}|null The whole list of nodes that holds the one being
+     *   written at its top level, and the path of that node; null outside of a node.
+     */
+    public ?array $leafContent = null;
+
     public ?State $writerState = null;
 
     /**
