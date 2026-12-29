@@ -94,7 +94,7 @@ final class SeparatorRow8881Test extends TestCase
         foreach (['data', 'ahead'] as $directory) {
             mkdir($root . '/spec/' . $directory, 0777, true);
             foreach (['lint-model', 'lint-rules'] as $name) {
-                file_put_contents($root . '/spec/' . $directory . '/' . $name . '.json', '{"rules": [{"id": "b"}]}');
+                file_put_contents($root . '/spec/' . $directory . '/' . $name . '.json', '{"rules": [{"id": "b", "over": "block"}]}');
             }
         }
         $data = new SpecLintData($root);
@@ -107,8 +107,14 @@ final class SeparatorRow8881Test extends TestCase
             }
         }
         self::assertSame(2, $refused);
-        file_put_contents($root . '/spec/ahead/lint-model.json', '{"rules": [{"id": "c"}, {"id": "a"}, {"id": "b", "over": "line"}]}');
-        self::assertSame([['id' => 'a'], ['id' => 'b', 'over' => 'line'], ['id' => 'c']], $data->model()['rules']);
+        file_put_contents($root . '/spec/ahead/lint-model.json', '{"rules": [{"id": "c", "over": "line"}, {"id": "a", "over": "line"}, '
+            . '{"id": "b", "over": "line"}, {"id": "b", "over": "block", "types": ["table"]}]}');
+        self::assertSame([
+            ['id' => 'a', 'over' => 'line'],
+            ['id' => 'b', 'over' => 'block', 'types' => ['table']],
+            ['id' => 'b', 'over' => 'line'],
+            ['id' => 'c', 'over' => 'line'],
+        ], $data->model()['rules']);
     }
 
     /**

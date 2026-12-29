@@ -7,8 +7,8 @@ namespace MarkupCarve\Carve\Lint;
 use LogicException;
 
 /**
- * The pinned lint data of `spec/data` with the rulings newer than the pin from `spec/ahead`. An entry of `spec/ahead` that
- * the pin already states is stale: reading the data refuses it, and it has to leave the file.
+ * The pinned lint data of `spec/data` with the rulings newer than the pin from `spec/ahead`. A rule of
+ * `spec/ahead` that the pin already states is stale: reading the data refuses it, and it has to leave the file.
  *
  * @phpstan-type ModelRule array{id: string, over: string, types?: list<string>}
  * @phpstan-type CatalogRow array{
@@ -28,8 +28,8 @@ final class SpecLintData
     }
 
     /**
-     * The rules of the lint model, where a newer rule replaces the pinned rule of its id in place or stands at its place by
-     * id, and the named sets of the model (`text_leaves`, `verbatim_leaves`, ...).
+     * The rules of the lint model, where a newer rule replaces the pinned rule of its id and record kind in place or stands
+     * at its place by id, and the named sets of the model (`text_leaves`, `verbatim_leaves`, ...).
      *
      * @throws \LogicException
      *
@@ -43,15 +43,18 @@ final class SpecLintData
         $ahead = json_decode($this->text('ahead/lint-model.json'), true, 512, JSON_THROW_ON_ERROR);
         $rules = $model['rules'];
         foreach ($ahead['rules'] as $newer) {
-            $ids = array_column($rules, 'id');
-            $at = array_keys($ids, $newer['id'], true);
-            if (count($at) > 1) {
-                throw new LogicException('spec/ahead: the pin has several rules for ' . $newer['id']);
+            $place = $this->placeOf($newer['id'], array_column($rules, 'id'));
+            $replaced = 0;
+            foreach ($rules as $at => $rule) {
+                if ($rule === $newer) {
+                    throw new LogicException('spec/ahead: the pin already states ' . $newer['id']);
+                }
+                if ($rule['id'] === $newer['id'] && $rule['over'] === $newer['over']) {
+                    $place = $at;
+                    $replaced = 1;
+                }
             }
-            if ($at !== [] && $rules[$at[0]] === $newer) {
-                throw new LogicException('spec/ahead: the pin already states ' . $newer['id']);
-            }
-            array_splice($rules, $at[0] ?? $this->placeOf($newer['id'], $ids), count($at), [$newer]);
+            array_splice($rules, $place, $replaced, [$newer]);
         }
         $sets = [];
         foreach ($model as $name => $value) {
