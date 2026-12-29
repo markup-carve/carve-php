@@ -71,6 +71,23 @@ final class NodeCounts
     }
 
     /**
+     * Whether a sign can read back as part of a text in `$read`: it holds fewer signs of one kind, and their source in a
+     * text of its own. A quote joins no run of characters, and `restoreLostQuotes()` looks after it.
+     */
+    public function mayLoseSign(self $read): bool
+    {
+        foreach ($this->signs as $sign => $count) {
+            $source = Tables::SMART_SOURCES[$sign] ?? null;
+            $isLost = $source !== null && strlen($source) > 1 && $count > ($read->signs[$sign] ?? 0);
+            if ($isLost && $read->inTextsBeyond($this, $source) > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Whether `$read` misses or adds fewer nodes than `$other`. A sign that a text reads back as can stand in for a lost one
      * of its kind, so of two reads that are as near without their signs, the one without such signs is nearer.
      */

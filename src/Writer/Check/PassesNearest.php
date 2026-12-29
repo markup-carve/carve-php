@@ -14,7 +14,8 @@ trait PassesNearest
 {
     /**
      * Takes the spelling of the failed plain fallback where a text of the settled one reads back as a sign of smart
-     * punctuation and the other changes fewer nodes. The step is optional, so a spent budget (C2-W-133) refuses nothing.
+     * punctuation, or a sign as part of a text, and the other changes fewer nodes. The step is optional, so a spent budget
+     * (C2-W-133) refuses nothing.
      *
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
@@ -29,7 +30,7 @@ trait PassesNearest
         }
         $written = new NodeCounts($group);
         $settled = $this->readCounts($first && !$w->blankFirst);
-        if (!$written->mayGainSign($settled)) {
+        if (!$written->mayGainSign($settled) && !$written->mayLoseSign($settled)) {
             return;
         }
         $saved = $this->save();

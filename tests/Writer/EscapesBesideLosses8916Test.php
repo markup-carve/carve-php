@@ -323,6 +323,75 @@ final class EscapesBesideLosses8916Test extends TestCase
     }
 
     /**
+     * C2-W-002, C2-W-117: a text in front of a sign takes its escapes too, as it reads back as one text with that sign
+     * otherwise (carve#8967, CC-9538). A sign that no spelling keeps there is reported, and only that one.
+     *
+     * @param array<array<string, mixed>> $inlines
+     * @param string $source
+     * @param array<string> $losses
+     */
+    #[DataProvider('joinedSigns')]
+    public function testASignBehindATextReadsBackOrIsReported(array $inlines, string $source, array $losses): void
+    {
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [['type' => 'paragraph', 'children' => $inlines]],
+        ])));
+
+        $this->assertSame($source, $written->source);
+        $this->assertSame($losses, array_map(
+            static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+            $written->diagnostics,
+        ));
+    }
+
+    /**
+     * @return iterable<string, array{array<array<string, mixed>>, string, array<string>}>
+     */
+    public static function joinedSigns(): iterable
+    {
+        $arrow = ['type' => 'smart_punctuation', 'kind' => 'rightwards_double_arrow', 'glyph' => '⇒', 'source' => '==>'];
+        $unequal = ['type' => 'smart_punctuation', 'kind' => 'not_equal', 'glyph' => '≠', 'source' => '!='];
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'x'];
+        $strong = static fn (array ...$children): array => ['type' => 'strong', 'children' => $children];
+        $superscript = static fn (array ...$children): array => ['type' => 'superscript', 'children' => $children];
+        $lost = ['structure-unspellable /children/0/children/0', 'structure-unspellable /children/0/children/1'];
+
+        yield 'arrow that the text takes' => [
+            [$comment, $superscript(self::SOFT_BREAK, self::text('!=='), $arrow)],
+            "%% x{^\n\\!\\=\\===>^}\n",
+            $lost,
+        ];
+
+        yield 'arrow behind a word' => [
+            [$comment, $superscript(self::SOFT_BREAK, self::text('a'), $arrow)],
+            "%% x{^\na==>^}\n",
+            $lost,
+        ];
+
+        yield 'sign that no spelling keeps' => [
+            [$strong(self::text('=='), $unequal, $comment)],
+            "{*==!= %% x*}\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'structure-unspellable /children/0/children/0/children/1',
+                'field-unspellable /children/0/children/0/children/2/value',
+            ],
+        ];
+
+        yield 'one lost sign of two' => [
+            [$unequal, $strong($unequal, self::text('=='), $unequal, $comment)],
+            "!={*!=\\==!= %% x*}\n",
+            [
+                'structure-unspellable /children/0/children/1',
+                'structure-unspellable /children/0/children/1/children/2',
+                'field-unspellable /children/0/children/1/children/3/value',
+            ],
+        ];
+    }
+
+    /**
      * With an authored source the step waits until that source has failed.
      */
     public function testALayoutKeepsTheEscapesToo(): void

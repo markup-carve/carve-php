@@ -129,6 +129,20 @@ final class CharacterRun
     public array $covered = [];
 
     /**
+     * The path and the node of each sign of smart punctuation. A path is null in the content that a source form gives.
+     *
+     * @var array<int, array{string|null, \MarkupCarve\Carve\Ast\Node\SmartPunctuation}>
+     */
+    public array $signs = [];
+
+    /**
+     * The sign that a code stands in, an index of `$signs`.
+     *
+     * @var array<int, int>
+     */
+    public array $signAt = [];
+
+    /**
      * The names of the snippet definitions.
      *
      * @var array<string, true>
@@ -232,6 +246,8 @@ final class CharacterRun
             $this->text($line ? rtrim($node->value, " \t") : $node->value, self::COMMENT, $owner);
         } elseif ($node instanceof SoftBreak || $node instanceof HardBreak) {
             $this->code(self::LINE_FEED);
+        } elseif ($node instanceof SmartPunctuation) {
+            $this->sign($node, $path);
         } elseif ($node instanceof Ruby) {
             $this->ruby($node, $path);
         } elseif ($node instanceof InlineExtension || $node instanceof BlockExtension) {
@@ -249,6 +265,16 @@ final class CharacterRun
         }
     }
 
+    private function sign(SmartPunctuation $node, string $path): void
+    {
+        $start = count($this->codes);
+        $this->text($node->source, self::OTHER);
+        for ($at = $start, $end = count($this->codes); $at < $end; $at++) {
+            $this->signAt[$at] = count($this->signs);
+        }
+        $this->signs[] = [$this->inSource ? null : $path, $node];
+    }
+
     /**
      * The characters of a node that hold no field, null for a node with content.
      */
@@ -257,7 +283,6 @@ final class CharacterRun
         return match (true) {
             $node instanceof IncludeNode => '',
             $node instanceof CitationGroup => $node->raw,
-            $node instanceof SmartPunctuation => $node->source,
             $node instanceof NonBreakingSpace => "\u{A0}",
             $node instanceof Abbreviation => $node->key,
             default => $this->read->string($node, 'value'),
