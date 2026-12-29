@@ -34,22 +34,27 @@ final class CommentBelowQuoteCloser8977Test extends TestCase
             "::: >\n- x\n\"v\"} and \"v\"\n:::\n%% k\n^ c\n",
             "::: >\n- x\n  \"v\"} and \"v\"\n:::\n%% k\n^ c\n",
         ];
+
         yield 'two comments below a nested list' => [
             "::: >\n- - x\ny\n:::\n%% k\n%% m\n^ c\n",
             "::: >\n- - x\n    y\n:::\n%% k\n%% m\n^ c\n",
         ];
+
         yield 'a description' => [
             "::: >\n:: t\n: x\ny\n:::\n%% k\n^ c\n",
             "::: >\n:: t\n: x\n  y\n:::\n%% k\n^ c\n",
         ];
+
         yield 'a fence inside a quote with marks' => [
             "> ::: >\n> - x\n> y\n> :::\n> %% k\n> ^ c\n",
             "> ::: >\n> - x\n>   y\n> :::\n> %% k\n> ^ c\n",
         ];
+
         yield 'an ordered item with an overindented block' => [
             "::: >\n1. x\ny\n\n   z\n     q\n:::\n%% k\n^ c\n",
             "::: >\n1. x\n   y\n\n   z\n   q\n:::\n%% k\n^ c\n",
         ];
+
         yield 'a comment behind a paragraph stays inside the fence' => [
             "::: >\ny\n:::\n%% k\n^ c\n",
             "::: >\ny\n\n%% k\n:::\n^ c\n",
