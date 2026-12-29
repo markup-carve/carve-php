@@ -68,7 +68,10 @@ final readonly class StrayCode
             static fn (Document $changed, ?MovedLayout $moved): WriteResult => $write($changed, $path?->then($moved)),
         );
 
-        return (new LostCaptions($this->read, $alone))->with($tree, $last->reporting($named));
+        $named = $last->reporting($named);
+        $settled = $named->reporting((new LostCaptions($this->read, $alone))->with($tree, $named));
+
+        return (new StandingHosts($this->read))->settled($tree, $settled);
     }
 
     /**
