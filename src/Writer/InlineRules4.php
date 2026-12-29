@@ -468,16 +468,27 @@ trait InlineRules4
     private function loseEmptyContent(Node $node, string $path, string $type): void
     {
         $children = array_values($this->read->childList($node));
-        if (self::emptyTextRun($children, count($children) - 1) === null && !self::onlyEmptyText($children)) {
-            return;
+        // The direct children first, so a deep nest of pairs is not walked again at every level.
+        if (
+            $this->holdsText($children)
+            && (self::emptyTextRun($children, count($children) - 1) !== null || self::onlyEmptyText($children))
+        ) {
+            $this->w->lose($path, $type, null);
         }
-        foreach ($children as $child) {
-            if ($child instanceof Text) {
-                $this->w->lose($path, $type, null);
+    }
 
-                return;
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function holdsText(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof Text) {
+                return true;
             }
         }
+
+        return false;
     }
 
     /**
