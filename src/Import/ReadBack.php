@@ -65,7 +65,7 @@ final class ReadBack
                 if (!is_array($child)) {
                     continue;
                 }
-                if ($this->needsReader($child, $shortcut)) {
+                if (($shortcut || ($child['type'] ?? null) === 'inline_footnote') && $this->needsReader($child, $shortcut)) {
                     return true;
                 }
                 $shortcut = ($child['refForm'] ?? null) === 'shortcut';

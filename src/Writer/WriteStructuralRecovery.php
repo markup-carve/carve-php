@@ -114,8 +114,9 @@ trait WriteStructuralRecovery
         if ($this->parsedSource === null) {
             $tree = (new WriterInput())->node($tree);
         }
-        $limit = $tree instanceof Document && ($this->parsedSource === null || isset($options['extensions']))
-            ? new SpanLimit($this->nodeRead, $tree) : null;
+        $this->scan = $tree instanceof Document && ($this->parsedSource === null || isset($options['extensions']))
+            ? new SuppliedScan($this->nodeRead, $tree) : null;
+        $limit = $this->scan?->spanLimit();
         $limited = $limit?->tree();
         if ($limited !== null) {
             return $limit->reported($this->writeWithDiagnostics($limited, $layout, $options, $readsSupplied));
@@ -248,7 +249,8 @@ trait WriteStructuralRecovery
     private function writeScanned(Document $tree, ?Layout $layout, array $options, bool $readsSupplied): WriteResult
     {
         $core = $this->withCoreSources($tree, $options);
-        $scan = new SuppliedScan($this->nodeRead, $core);
+        $scan = $this->scan?->isOf($core) === true ? $this->scan : new SuppliedScan($this->nodeRead, $core);
+        $this->scan = null;
         if (!$scan->mayHoldBlankBody()) {
             return $this->writeAsScanned($scan, $core, $layout, $options, $readsSupplied);
         }
@@ -292,10 +294,9 @@ trait WriteStructuralRecovery
         bool $readsSupplied,
     ): WriteResult {
         $moved = $this->placedLayout($layout, $bodies->filledPath(...));
+        $scan = new SuppliedScan($this->nodeRead, $filled);
 
-        return $bodies->located(
-            $this->writeAsScanned(new SuppliedScan($this->nodeRead, $filled), $filled, $moved, $options, $readsSupplied),
-        );
+        return $bodies->located($this->writeAsScanned($scan, $filled, $moved, $options, $readsSupplied));
     }
 
     /**
