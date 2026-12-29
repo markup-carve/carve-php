@@ -450,11 +450,12 @@ final class Fixer
         $bullets = new FixBullets();
         $reported = [];
         foreach ($starts as $start) {
-            $reported += array_fill_keys($bullets->chain($findings->source, $start), true);
+            $reported += [$start => true] + array_fill_keys($bullets->chain($findings->source, $start), true);
         }
-        $marks = $reported + array_fill_keys($bullets->candidates($findings->source), false);
+        $marks = $reported + array_fill_keys($bullets->hidden($findings->source), false);
         ksort($marks);
-        $sites = $withheld = [];
+        $sites = [];
+        $withheld = $bullets->beforeComments($findings->source);
         foreach (array_keys($marks) as $mark) {
             $site = $findings->site($mark);
             $key = $rule . ':' . $site->line . ':' . $site->column;

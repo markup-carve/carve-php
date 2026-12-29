@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Comment;
@@ -13,6 +14,7 @@ use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
 
 /**
@@ -36,7 +38,7 @@ final class FixBullets
     private const MARK = '/^(?:[-+*>:.]|\[.\]|\(?[^\s()]+[.)])$/';
 
     /**
-     * The `+` marks in the run of marks at an offset, in source order.
+     * The `+` marks in the run of marks at an offset, in source order. One before a comment is none: no finding reports it.
      *
      * @return list<int>
      */
@@ -45,7 +47,7 @@ final class FixBullets
         $marks = [];
         $at = $offset;
         while (preg_match('/\G(\[ \]|\S+)[ \t]+(?=\S)/', $source, $parts, 0, $at) === 1 && preg_match(self::MARK, $parts[1]) === 1) {
-            if ($parts[1] === '+') {
+            if ($parts[1] === '+' && substr_compare($source, '%%', $at + strlen($parts[0]), 2) !== 0) {
                 $marks[] = $at;
             }
             $at += strlen($parts[0]);
@@ -55,20 +57,39 @@ final class FixBullets
     }
 
     /**
-     * The `+` marks at the start of any line, reported or not. A fence that closes only once a mark above it is fixed
-     * hides the marks below it, and with many such fences each pass would find only the next one.
+     * The `+` marks at the start of the lines that are code or a comment block. A fence that closes only once a mark above
+     * it is fixed hides the marks below it, and with many such fences each pass would find only the next one.
      *
      * @return list<int>
      */
-    public function candidates(string $source): array
+    public function hidden(string $source): array
     {
         $marks = [];
-        for ($line = 0; $line !== null; $line = $break === false ? null : $break + 1) {
-            array_push($marks, ...$this->chain($source, $line + strspn($source, " \t", $line)));
-            $break = strpos($source, "\n", $line);
+        $from = 0;
+        foreach ((new NodeWalker(Carve::parse($source)))->all() as $node) {
+            $range = $this->verbatim($node);
+            // A block starts at its fence, so its first line holds no hidden mark.
+            $break = $range === null ? false : strpos($source, "\n", max($from, $range->startOffset));
+            while ($break !== false && $break + 1 < $range->endOffset) {
+                $from = $break + 1;
+                array_push($marks, ...$this->chain($source, $from + strspn($source, " \t", $from)));
+                $break = strpos($source, "\n", $from);
+            }
         }
 
         return $marks;
+    }
+
+    /**
+     * The `+` marks that open no item, but would open a comment block in one.
+     *
+     * @return list<int>
+     */
+    public function beforeComments(string $source): array
+    {
+        preg_match_all('/(?<=^|[ \t])\+(?=[ \t]+%%%)/m', $source, $parts, PREG_OFFSET_CAPTURE);
+
+        return array_column($parts[0], 1);
     }
 
     /**
@@ -93,7 +114,7 @@ final class FixBullets
             }
             $document = Carve::parse($changed);
             $items = $this->items($document);
-            $ends = $this->textEnds($document);
+            $ends = $this->textEnds($document, $changed);
             $open = [];
             foreach ($marks as $mark => $reported) {
                 if (isset($items[$mark]) && ($reported || $this->isBelowText($source, $mark, $ends))) {
@@ -139,24 +160,39 @@ final class FixBullets
 
     /**
      * Where a paragraph, code or a block comment ends. Below another block, as a table, a `+` line can belong to that
-     * block, also with line comments between.
+     * block, and below a paragraph with a backtick or a brace to a code span or a comment in it.
      *
      * @return array<int, bool> By offset; false for the end of a caption.
      */
-    private function textEnds(Document $document): array
+    private function textEnds(Document $document, string $source): array
     {
         $ends = [];
         foreach ((new NodeWalker($document))->all() as $node) {
             if ($node instanceof Caption && $node->pos !== null) {
                 $ends[$node->pos->endOffset] = false;
-            } elseif ($node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof RawBlock || $node instanceof Comment) {
-                if ($node->pos !== null && (!$node instanceof Comment || $node->form === CommentForm::Block)) {
-                    $ends[$node->pos->endOffset] ??= true;
-                }
+
+                continue;
+            }
+            $range = $node instanceof Paragraph ? $node->pos : $this->verbatim($node);
+            if ($range === null) {
+                continue;
+            }
+            $length = $range->endOffset - $range->startOffset;
+            if (!$node instanceof Paragraph || strcspn($source, '`{', $range->startOffset, $length) === $length) {
+                $ends[$range->endOffset] ??= true;
             }
         }
 
         return $ends;
+    }
+
+    private function verbatim(Node $node): ?Position
+    {
+        if ($node instanceof Comment) {
+            return $node->form === CommentForm::Block ? $node->pos : null;
+        }
+
+        return $node instanceof CodeBlock || $node instanceof RawBlock ? $node->pos : null;
     }
 
     /**

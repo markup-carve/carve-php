@@ -33,7 +33,9 @@ final class PlusBulletCode8907Test extends TestCase
                 str_repeat('- ', 12) . "```\n{$deep}+ x\n{$deep}```\n",
                 12,
             ],
-            'comment' => ["+ + %%%\n    + x\n    %%%\n", "- - %%%\n    + x\n    %%%\n", 2],
+            'comment' => ["+ - %%%\n    + x\n    %%%\n+ b\n", "- - %%%\n    + x\n    %%%\n- b\n", 2],
+            'comment behind a mark that is not reported' => ["+ a\n\n+ %%%\n  + x\n", "- a\n\n+ %%%\n  + x\n", 1],
+            'comment behind the second mark' => ["+ + %%%\n    + x\n    %%%\n", "- + %%%\n    + x\n    %%%\n", 1],
             'code that opens in a later pass' => [
                 "+ ```\n  a\n  ```\n+ ````\n  ```\n  + x\n  ````\n+ b\n",
                 "- ```\n  a\n  ```\n- ````\n  ```\n  + x\n  ````\n- b\n",
@@ -74,6 +76,18 @@ final class PlusBulletCode8907Test extends TestCase
         }
     }
 
+    public function testALineInACodeSpanOrInlineCommentStays(): void
+    {
+        $spans = "- run `git add\n  + git commit` now\n\nT\n\n1. see {% a\n   + b %} c\n\nT\n\n+ %% c\n";
+        $source = "+ x\n\nT\n\n" . $spans;
+        self::assertSame("- x\n\nT\n\n" . $spans, Fixer::fix($source, ['rules' => ['djot-plus-bullet' => 'on']]));
+
+        // The same span, hidden at first by the fence above it.
+        $code = "```\n  a\n  ```\n\n";
+        $source = '+ ' . $code . $spans . "\n+ " . $code;
+        self::assertSame('- ' . $code . $spans . "\n- " . $code, Fixer::fix($source, ['rules' => ['djot-plus-bullet' => 'on']]));
+    }
+
     public function testAMarkThatStaysHoldsBackNoOtherRule(): void
     {
         self::assertSame(
@@ -91,7 +105,8 @@ final class PlusBulletCode8907Test extends TestCase
             'item' => ["+ ```\n  + x\n  ```\n"],
             'blank line between' => ["+ ```\n  + x\n  ```\n\n"],
             'text between' => ["+ ```\n  + x\n  ```\n\npara\n\n"],
-            'comment' => ["+ %%%\n  + x\n  %%%\n"],
+            'paragraph in the item' => ["+ ```\n  + x\n  ```\n  text\n"],
+            'comment' => ["+ - %%%\n    + x\n    %%%\n"],
             'nested' => ["+ a\n  + ```\n    + x\n    ```\n"],
         ];
     }
