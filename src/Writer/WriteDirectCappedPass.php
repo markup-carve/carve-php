@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -18,13 +20,6 @@ use MarkupCarve\Carve\Layout\Layout;
 trait WriteDirectCappedPass
 {
     /**
-     * C2-W-003: the source with its brackets bare, so that the backslashes of an earlier pass do not hide the cap.
-     *
-     * @var array<string, string>
-     */
-    private const BARE_BRACKETS = ['\\\\' => '', '\\[' => '[', '\\]' => ']'];
-
-    /**
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
@@ -32,7 +27,7 @@ trait WriteDirectCappedPass
      */
     private function directCappedPass(Node $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
     {
-        if ($parsed === null || isset($options['extensions']) || !$this->hasBracketCapRisk(strtr($parsed, self::BARE_BRACKETS))) {
+        if ($parsed === null || isset($options['extensions']) || substr_count($parsed, Atom::OPEN) < Tables::INLINE_DEPTH) {
             return null;
         }
         $children = $this->nodeRead->children($tree);
@@ -43,6 +38,10 @@ trait WriteDirectCappedPass
         // source reads back. Keep that local choice; a trailing text node leaves no pair form to choose at the edge.
         $inlines = $this->nodeRead->children($children[0]);
         if (!is_array($inlines) || $inlines === [] || !$this->nodeRead->is($inlines[array_key_last($inlines)], NodeType::Text)) {
+            return null;
+        }
+        $depth = 0;
+        if (!$this->reachesBracketCap($inlines, $depth)) {
             return null;
         }
         $verified = false;
@@ -56,6 +55,58 @@ trait WriteDirectCappedPass
         }
 
         return new WriteResult($candidate, []);
+    }
+
+    /**
+     * C2-W-003, C2-I-118: counts the open brackets of the tree, not of the source, whose escapes, code runs and
+     * attributes a format pass respells.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\Node> $inlines
+     * @param int $depth
+     */
+    private function reachesBracketCap(array $inlines, int &$depth): bool
+    {
+        foreach ($inlines as $inline) {
+            if ($this->nodeRead->is($inline, NodeType::Text)) {
+                if ($this->textReachesCap($this->nodeRead->str($inline, 'value'), $depth)) {
+                    return true;
+                }
+
+                continue;
+            }
+            $before = $depth;
+            $bracketed = $this->nodeRead->isAny(
+                $inline,
+                [NodeType::Link, NodeType::Image, NodeType::Span, NodeType::InlineFootnote, NodeType::FootnoteRef],
+            );
+            if ($bracketed && ++$depth >= Tables::INLINE_DEPTH) {
+                return true;
+            }
+            if (
+                $this->textReachesCap($this->nodeRead->str($inline, 'alt'), $depth)
+                || $this->reachesBracketCap($this->nodeRead->childList($inline), $depth)
+            ) {
+                return true;
+            }
+            if ($bracketed) {
+                $depth = $before;
+            }
+        }
+
+        return false;
+    }
+
+    private function textReachesCap(string $text, int &$depth): bool
+    {
+        $brackets = Atom::OPEN . Atom::CLOSE;
+        for ($at = strcspn($text, $brackets), $length = strlen($text); $at < $length; $at += strcspn($text, $brackets, $at)) {
+            $depth = max(0, $depth + ($text[$at++] === Atom::OPEN ? 1 : -1));
+            if ($depth >= Tables::INLINE_DEPTH) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

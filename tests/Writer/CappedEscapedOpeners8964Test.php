@@ -11,7 +11,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-W-003, C2-I-118 (carve#8964): the escapes of the first format pass take openers below the depth cap, and the next
+ * C2-W-003, C2-I-118 (carve#8964): the first format pass respells the source of a paragraph at the depth cap, and the next
  * pass still writes the paragraph as a capped one.
  */
 final class CappedEscapedOpeners8964Test extends TestCase
@@ -45,6 +45,16 @@ final class CappedEscapedOpeners8964Test extends TestCase
         yield 'on one line' => [
             '[[[]^[[[[^][^]![[^]]()' . $run . "[]\n",
             '\\[[[]^\\[[[[^]\\[^]![\\[^\\]]()\\' . $run . "\\[]\n",
+        ];
+
+        yield 'behind brackets of an attribute value that the first pass drops' => [
+            '[[[]^[[[[^][^]![[^]](){a="]]]" a=y}' . $run . "[]\n",
+            '\\[[[]^\\[[[[^]\\[^]![\\[^\\]](){a=y}\\' . $run . "\\[]\n",
+        ];
+
+        yield 'between code spans whose runs the first pass shortens' => [
+            '`\\\\`[[[]^[[[[^][^]![[^]]()' . $run . "[]``z`` a\n",
+            '`\\\\`\\[[[]^\\[[[[^]\\[^]![\\[^\\]]()\\' . $run . "\\[]`z` a\n",
         ];
     }
 
