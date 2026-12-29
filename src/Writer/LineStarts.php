@@ -191,61 +191,6 @@ final readonly class LineStarts
     }
 
     /**
-     * Whether `$node` leaves no byte between the nodes beside it.
-     */
-    private function isNothing(InlineContent $node): bool
-    {
-        $inner = $this->inner($node);
-        if ($inner === null) {
-            return ($node instanceof Ruby && $node->pairs === []) || ($node instanceof Node && $this->read->writesNothing($node));
-        }
-        foreach ($inner as $child) {
-            if (!$this->isNothing($child)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * `$nodes` with the CR that ends a blank text moved to the line feed that opens the next text, so that one text holds
-     * the whole line ending.
-     *
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
-     *
-     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
-     */
-    public function withWholeLineEnds(array $nodes): array
-    {
-        $before = null;
-        foreach ($nodes as $at => $node) {
-            if ($this->isNothing($node)) {
-                continue;
-            }
-            if ($before !== null) {
-                [$last, $text] = $before;
-                if (!$node instanceof Text || !str_starts_with($node->value, "\n")) {
-                    break;
-                }
-                $nodes[$last] = $text;
-                $node = $this->read->withValue($node, "\r" . $node->value);
-                $nodes[$at] = $node;
-                $before = null;
-            }
-            if ($node instanceof Text && str_ends_with($node->value, "\r")) {
-                $node = $this->read->withValue($node, substr($node->value, 0, -1));
-                $before = [$at, $node];
-            }
-            if (!$this->areBlank([$node])) {
-                break;
-            }
-        }
-
-        return $nodes;
-    }
-
-    /**
      * Whether `OmittedNodes` does not take a heading that holds only `$nodes` for an empty one.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes Blank inline nodes.

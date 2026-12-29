@@ -91,6 +91,8 @@ final class EmptyBodies
 
     private readonly LineStarts $bodyStarts;
 
+    private readonly WholeLineEnds $lineEnds;
+
     private readonly BlankBlocks $blocks;
 
     /**
@@ -110,6 +112,7 @@ final class EmptyBodies
         $this->cuts = new LeadCuts();
         $this->headingStarts = new LineStarts($read, true, false);
         $this->openerStarts = new LineStarts($read, true, true);
+        $this->lineEnds = new WholeLineEnds($read, $this->headingStarts, $this->openerStarts);
         $this->bodyStarts = new LineStarts($read, false, true);
         $this->starts = $this->bodyStarts;
         $this->blocks = new BlankBlocks($read);
@@ -150,7 +153,7 @@ final class EmptyBodies
      */
     private function headingNodes(Heading $heading): array
     {
-        return $this->headingStarts->withWholeLineEnds($heading->children);
+        return $this->lineEnds->in($heading->children);
     }
 
     /**
@@ -412,11 +415,7 @@ final class EmptyBodies
         $this->starts = $isOpener ? $this->openerStarts : $this->headingStarts;
         $this->capsCover = $isOpener;
         $nodes = $isOpener ? $heading->children : $this->headingNodes($heading);
-        foreach ($nodes as $at => $node) {
-            if ($node !== $heading->children[$at]) {
-                $this->loseValue($path . '/children/' . $at);
-            }
-        }
+        $this->loseChanged($heading->children, $nodes, $path . '/children');
         $inline = $this->withoutBreaks($nodes, $path . '/children', false, false);
         $this->starts = $this->bodyStarts;
         $this->capsCover = true;
@@ -532,6 +531,30 @@ final class EmptyBodies
             }
             $field = $node instanceof InlineExtension && $node->fallback !== null ? 'fallback' : 'children';
             $this->loseValues($this->starts->inner($node) ?? [], $below . '/' . $field);
+        }
+    }
+
+    /**
+     * Loses the value of each text of `$nodes` that `$changed` replaced.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $changed
+     * @param string $path
+     */
+    private function loseChanged(array $nodes, array $changed, string $path): void
+    {
+        foreach ($changed as $at => $node) {
+            if ($node === $nodes[$at]) {
+                continue;
+            }
+            $below = $path . '/' . $at;
+            if ($node instanceof Text) {
+                $this->loseValue($below);
+
+                continue;
+            }
+            $field = $node instanceof InlineExtension && $node->fallback !== null ? 'fallback' : 'children';
+            $this->loseChanged($this->starts->inner($nodes[$at]) ?? [], $this->starts->inner($node) ?? [], $below . '/' . $field);
         }
     }
 

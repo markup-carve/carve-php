@@ -9,6 +9,10 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ## [Unreleased]
 
+### Fixes
+
+- The writer keeps a heading when a carriage return and a line feed in front of its content stand in two nodes of a supplied tree, such as one in small caps, or have blanks between them (markup-carve/carve#8958).
+
 ## [0.2.3] - 2026-12-17
 
 carve-php 0.2.3 saves edited Tiptap documents reliably and reads the editor JSON of the coming Tiptap kit.
