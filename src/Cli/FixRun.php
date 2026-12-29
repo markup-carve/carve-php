@@ -18,6 +18,7 @@ final readonly class FixRun
      * @param \MarkupCarve\Carve\Cli\FixKeptText|null $kept The text no fix may touch, at its place in the fixed source. Null
      *     where a pass rewrote a block around it, which ends the run.
      * @param bool $withheld An edit was left out, so another attempt from the new source can find more.
+     * @param array<int, string> $bullets The site key of each fixed `+` mark, by its offset in the fixed source.
      */
     public function __construct(
         public FixFindings $findings,
@@ -25,12 +26,13 @@ final readonly class FixRun
         public array $maps,
         public ?FixKeptText $kept,
         public bool $withheld = false,
+        public array $bullets = [],
     ) {
     }
 
     public function withWithheld(bool $withheld): self
     {
-        return new self($this->findings, $this->applied, $this->maps, $this->kept, $withheld);
+        return new self($this->findings, $this->applied, $this->maps, $this->kept, $withheld, $this->bullets);
     }
 
     public function applies(string $code): bool

@@ -9,6 +9,10 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ## [Unreleased]
 
+### Fixes
+
+- `carve fix` with `djot-plus-bullet` turned on leaves a `+` line alone that is code or a comment once the `+` marks around it are list items. It used to write `-` there. Other fixes leave such new code alone too, and the time now grows linearly with the number of bullets (markup-carve/carve#8907).
+
 ## [0.2.3] - 2026-12-17
 
 carve-php 0.2.3 saves edited Tiptap documents reliably and reads the editor JSON of the coming Tiptap kit.
