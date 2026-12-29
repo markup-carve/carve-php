@@ -115,7 +115,7 @@ final class EntryOrder
      * The node below `$node` that `$segments` name from `$at` on, or null when they name a field of `$node`.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param TreeNode $node A node, or a node of a metadata value in array form.
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node A node, or a node of a metadata value in array form.
      * @param array<string> $segments
      * @param int $at
      *
@@ -305,7 +305,7 @@ final class EntryOrder
      * C2-X-020: the named slots in the order of the declaration, the others after them in the order of the tree.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param TreeNode $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param array<mixed> $slots
      * @param string $name
      */
