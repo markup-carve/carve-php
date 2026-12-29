@@ -25,6 +25,11 @@ trait WriteEmptyMarkerGroups
     private const MARKER_TEXT = "\u{E000}";
 
     /**
+     * @var string The markers of lost lists on one line, a task box included.
+     */
+    private const MARKER_RUN = '/^(?:(?:[-*+]|::?|\(?[0-9A-Za-z]+[.)])(?:[ \t]+\[.\])?(?:[ \t]+|$))+$/uD';
+
+    /**
      * @var array<string, true> The kinds that the text of a lost marker can add or take away.
      */
     private const MARKER_KINDS = [
@@ -187,8 +192,8 @@ trait WriteEmptyMarkerGroups
     }
 
     /**
-     * Whether `$source` reads back with the content of `$marked` but for the lists of the lost markers: as many nodes of
-     * each other kind, and every text in order.
+     * Whether `$source` reads back with the content of `$marked`: the same nodes, fields and texts in the same order, but
+     * for the lists and breaks around them and for the markers, which are text where a list is lost.
      *
      * @param \MarkupCarve\Carve\Ast\Node $marked
      * @param string $source
@@ -196,50 +201,63 @@ trait WriteEmptyMarkerGroups
      */
     private function holdsContentOf(Node $marked, string $source, array $options): bool
     {
-        $read = $this->compare->unpositioned($source, $options);
-        [$kinds, $texts] = $this->markerContent($marked);
-        [$readKinds, $readTexts] = $this->markerContent($read);
-        ksort($kinds);
-        ksort($readKinds);
-        if ($kinds !== $readKinds) {
-            return false;
-        }
-        $content = implode('', $readTexts);
+        $wanted = $this->markerContent($marked);
         $at = 0;
-        foreach ($texts as $text) {
-            if ($text === self::MARKER_TEXT) {
+        foreach ($this->markerContent($this->compare->unpositioned($source, $options)) as $token) {
+            $next = $wanted[$at] ?? null;
+            if ($token === $next) {
+                $at++;
+
                 continue;
             }
-            $found = strpos($content, rtrim($text, "\r"), $at);
-            if ($found === false) {
+            if ($token[0] !== 'text') {
                 return false;
             }
-            $at = $found + strlen(rtrim($text, "\r"));
+            $ends = $next !== null && $next[0] === 'text' && str_ends_with($token[1], $next[1]);
+            if (preg_match(self::MARKER_RUN, $ends ? substr($token[1], 0, -strlen($next[1])) : $token[1]) !== 1) {
+                return false;
+            }
+            $at += $ends ? 1 : 0;
         }
 
-        return true;
+        return $at === count($wanted);
     }
 
     /**
-     * @return array{array<string, int>, list<string>} The number of nodes of each kind but `MARKER_KINDS`, and the texts.
+     * The texts of a tree without the CRs at their ends, and the start with the fields and the end of each other node.
+     * The kinds of `MARKER_KINDS` count only where they hold attributes, a language or a direction.
+     *
+     * @return list<array{string, string}>
      */
     private function markerContent(Node $tree): array
     {
-        $kinds = [];
-        $texts = [];
-        $each = function (Node $node) use (&$each, &$kinds, &$texts): ?Node {
+        $input = new ReadonlyInput(kinds: false, positions: false, nodeIds: false);
+        $tokens = [];
+        $each = function (Node $node) use (&$each, &$tokens, $input): ?Node {
             $kind = $node->type()->value;
-            if ($node instanceof Text) {
-                $texts[] = $node->value;
-            } elseif (!isset(self::MARKER_KINDS[$kind])) {
-                $kinds[$kind] = ($kinds[$kind] ?? 0) + 1;
+            $fields = $input->fields($node);
+            if (isset(self::MARKER_KINDS[$kind])) {
+                $value = $node instanceof Text ? rtrim($node->value, "\r") : '';
+                if ($value !== '' && $value !== self::MARKER_TEXT) {
+                    $tokens[] = ['text', $value];
+                }
+                $fields = array_intersect_key($fields, ['attrs' => true, 'lang' => true, 'dir' => true]);
+                if ($fields === []) {
+                    $this->nodeRead->withEachNode($node, $each);
+
+                    return null;
+                }
             }
+            unset($fields['children']);
+            ksort($fields);
+            $tokens[] = ['node ' . $kind, serialize($fields)];
             $this->nodeRead->withEachNode($node, $each);
+            $tokens[] = ['end ' . $kind, ''];
 
             return null;
         };
         $each($tree);
 
-        return [$kinds, $texts];
+        return $tokens;
     }
 }

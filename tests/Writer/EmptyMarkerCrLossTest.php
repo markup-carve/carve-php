@@ -52,6 +52,21 @@ final class EmptyMarkerCrLossTest extends TestCase
         // The items become lines of one paragraph, so marks of two items must not pair there.
         yield 'a mark in each of two items' => ["- \r\r\n- *b\r\r\n- c*", "- \r\n- \\*b\r\n- c*\n", [$marker, $second]];
         yield 'a backtick in each of two items' => ["- \r\r\n- `a\r\r\n- `b", "- \r\n- \\`a\r\n- \\`b\n", [$marker, $second]];
+        yield 'a backtick in front of a code span' => [
+            "- \r\r\n- a\r\r\n- \\`\n- `b`", "- \r\n- a\r\n- \\`\n- `b`\n", [$marker, $second],
+        ];
+
+        // The rest of these items does not read back, so the list is lost as well.
+        yield 'a code block' => [
+            "- \r\r\n- a\r\r\n- [\n- ```js\n  x\n  y\n  ```", "- \r\n- a\r\n- \\[\n- ```js\n  x\n  y\n  ```\n",
+            ['structure-unspellable /0', $marker, $second, 'structure-unspellable /0/2/0/0'],
+        ];
+
+        yield 'a paragraph with attributes' => [
+            "- \r\r\n- a\r\r\n- {.k}\n  *x*", "- \r\n- a\r\n- {.k}\n  *x*\n",
+            ['structure-unspellable /0', $marker, $second, 'structure-unspellable /0/2/0/0'],
+        ];
+
         yield 'an escaped emphasis in a nested list' => [
             "- = _q_ \r\n  - \r\r\n  - \\*z*\r\r\n", "- = \\_q_\n\n  - \r\n  - \\*z*\r\n",
             ['structure-unspellable /0/0/1/0/0/0', 'field-unspellable /0/0/1/1/0/0/value'],
