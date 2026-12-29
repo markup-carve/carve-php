@@ -136,13 +136,14 @@ final class SplicedFallbacks
     public function restored(WriteResult $spliced): WriteResult
     {
         $entries = array_values(array_filter($this->replaced));
+        $trail = new PathTrail('');
         foreach ($spliced->diagnostics as $entry) {
             $entries[] = $entry->path === null ? $entry : new Diagnostic(
                 $entry->code,
                 $entry->severity,
                 $entry->channel,
                 $entry->message,
-                $this->suppliedPath($entry->path),
+                $this->suppliedPath($entry->path, $trail),
                 $entry->range,
                 $entry->file,
                 $entry->foreignType,
@@ -162,13 +163,17 @@ final class SplicedFallbacks
         return new WriteResult($spliced->source, EntryOrder::sort($this->tree, [...$entries, ...$state->losses]));
     }
 
-    private function suppliedPath(string $path): string
+    /**
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\PathTrail<string> $trail The supplied paths on the way to the last path.
+     */
+    private function suppliedPath(string $path, PathTrail $trail): string
     {
-        $supplied = '';
-        $at = '';
-        foreach (array_slice(explode('/', $path), 1) as $segment) {
-            $supplied = $this->supplied[$at][(int)$segment] ?? $supplied . '/' . $segment;
-            $at .= '/' . $segment;
+        [$supplied, $end] = $trail->at($path);
+        foreach ($end === strlen($path) ? [] : explode('/', substr($path, $end + 1)) as $segment) {
+            $supplied = $this->supplied[substr($path, 0, $end)][(int)$segment] ?? $supplied . '/' . $segment;
+            $end += 1 + strlen($segment);
+            $trail->add($path, $end, $supplied);
         }
 
         return $supplied;
@@ -254,9 +259,11 @@ final class SplicedFallbacks
             if (!$this->omits && $node instanceof InlineExtension && $this->read->holdNothing($fallback)) {
                 $this->held += (new HeldExtensions($this->read))->in($node, $from);
             }
-            foreach ($fallback as $index => $child) {
-                $out[] = $child;
-                $supplied[] = $from . ($node instanceof SmallCaps ? '/children/' : '/fallback/') . $index;
+            $below = $from . ($node instanceof SmallCaps ? '/children' : '/fallback');
+            foreach ($this->unnested($fallback, $below, $lost) as $origin => $child) {
+                // Only the content of small caps has nodes of `$lost` in it.
+                $out[] = $this->omits && $node instanceof SmallCaps ? $this->node($child, $origin, $at . '/' . count($out), $lost) : $child;
+                $supplied[] = $origin;
             }
         }
         if (count($out) !== count($nodes) || $out !== $nodes) {
@@ -267,6 +274,36 @@ final class SplicedFallbacks
         }
 
         return $out;
+    }
+
+    /**
+     * The nodes of a fallback by their supplied paths, with the content of the lost small caps in their place.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
+     * @param array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|null> $lost
+     *
+     * @return iterable<string, \MarkupCarve\Carve\Ast\Node>
+     */
+    private function unnested(array $nodes, string $path, array $lost): iterable
+    {
+        // A stack and not a generator in a generator, which would pass each node up through every level.
+        $open = [[$nodes, $path, 0]];
+        while ($open !== []) {
+            [$list, $at, $next] = array_pop($open);
+            for ($count = count($list); $next < $count; $next++) {
+                $from = $at . '/' . $next;
+                $node = $list[$next];
+                if ($this->omits && $node instanceof SmallCaps && array_key_exists($from, $lost)) {
+                    $this->replaced[$from] = $lost[$from];
+                    array_push($open, [$list, $at, $next + 1], [$this->read->childList($node), $from . '/children', 0]);
+
+                    continue 2;
+                }
+
+                yield $from => $node;
+            }
+        }
     }
 
     /**

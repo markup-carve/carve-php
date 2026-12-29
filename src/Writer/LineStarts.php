@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
+use WeakMap;
 
 /**
  * What opens the first line of a block: the blank inline nodes and the line breaks in front of its first content. Behind the
@@ -21,6 +22,20 @@ use MarkupCarve\Carve\Ast\Node\Text;
  */
 final readonly class LineStarts
 {
+    /**
+     * What `blankEnd()` gave for each node with content in its place. The walk asks again at each level around it.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\InlineContent, array<int, bool|null>>
+     */
+    private WeakMap $blankEnds;
+
+    /**
+     * What `opensWithBreak()` gave for the content of each node.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\InlineContent, array<int, bool>>
+     */
+    private WeakMap $openings;
+
     /**
      * @var string What keeps a line without other characters: the line ending takes only the last CR (C2-W-016).
      */
@@ -33,6 +48,8 @@ final readonly class LineStarts
      */
     public function __construct(private NodeRead $read, public bool $inHeading, private bool $takesCr)
     {
+        $this->blankEnds = new WeakMap();
+        $this->openings = new WeakMap();
     }
 
     /**
@@ -122,9 +139,14 @@ final readonly class LineStarts
         if ($inner === null) {
             return $this->isOmitted($node) ? $behindCr : null;
         }
-        [$count, $endsInCr] = $this->firstContent($inner, $behindCr);
+        $known = $this->blankEnds[$node] ?? [];
+        if (!array_key_exists((int)$behindCr, $known)) {
+            [$count, $endsInCr] = $this->firstContent($inner, $behindCr);
+            $known[(int)$behindCr] = $count === count($inner) ? $endsInCr : null;
+            $this->blankEnds[$node] = $known;
+        }
 
-        return $count === count($inner) ? $endsInCr : null;
+        return $known[(int)$behindCr];
     }
 
     private function blankTextEnd(string $value, bool $behindCr): ?bool
@@ -284,8 +306,16 @@ final readonly class LineStarts
             }
         }
 
-        return $first instanceof Text ? $this->openingBreaks($first->value, $behindCr) > 0
-            : $this->opensWithBreak($this->inner($first) ?? [], $behindCr);
+        if ($first instanceof Text) {
+            return $this->openingBreaks($first->value, $behindCr) > 0;
+        }
+        $known = $this->openings[$first] ?? [];
+        if (!isset($known[(int)$behindCr])) {
+            $known[(int)$behindCr] = $this->opensWithBreak($this->inner($first) ?? [], $behindCr);
+            $this->openings[$first] = $known;
+        }
+
+        return $known[(int)$behindCr];
     }
 
     /**

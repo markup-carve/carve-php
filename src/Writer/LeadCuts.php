@@ -43,13 +43,18 @@ final class LeadCuts
 
     /**
      * The path in the supplied tree of a path in the copy.
+     *
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\PathTrail<string> $trail The supplied paths on the way to the last path.
      */
-    public function suppliedPath(string $path): string
+    private function suppliedPath(string $path, PathTrail $trail): string
     {
-        $supplied = '';
-        foreach (array_slice(explode('/', $path), 1) as $step) {
+        [$supplied, $end] = $trail->at($path);
+        foreach ($end === strlen($path) ? [] : explode('/', substr($path, $end + 1)) as $step) {
             $count = $this->counts[$supplied] ?? 0;
             $supplied .= '/' . ($count > 0 ? (int)$step + $count : $step);
+            $end += 1 + strlen($step);
+            $trail->add($path, $end, $supplied);
         }
 
         return $supplied;
@@ -82,8 +87,9 @@ final class LeadCuts
         if ($this->counts === []) {
             return $written;
         }
-        $locate = function (Diagnostic $entry): Diagnostic {
-            $path = $entry->path === null ? null : $this->suppliedPath($entry->path);
+        $trail = new PathTrail('');
+        $locate = function (Diagnostic $entry) use ($trail): Diagnostic {
+            $path = $entry->path === null ? null : $this->suppliedPath($entry->path, $trail);
             if ($path === $entry->path) {
                 return $entry;
             }

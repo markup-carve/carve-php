@@ -43,6 +43,12 @@ final class OmittedNodes
      */
     private array $found = [];
 
+    /**
+     * Whether a nest of small caps can leave the tree at once. `LineBlockLosses` looks at the tree of each write, so a tree
+     * with a line block takes one write for each level.
+     */
+    private bool $takesNests = true;
+
     private readonly State $slotLosses;
 
     private readonly FieldLossScan $slotFields;
@@ -62,6 +68,7 @@ final class OmittedNodes
     public function in(Document $tree): array
     {
         $this->found = [];
+        $this->takesNests = !(new LineBlockLosses($this->read, new WriteResult('', [])))->holdsBlocks($tree);
         $this->node($tree, '');
 
         return $this->found;
@@ -232,6 +239,7 @@ final class OmittedNodes
         $joined = $canOmit ? $this->joinedTexts($nodes) : [];
         $last = array_key_last($nodes);
         $splicesContent = $this->holdsContent($nodes);
+        $takesNests = null;
         foreach ($nodes as $at => $node) {
             // A text with a value is written, and holds no nodes.
             if ($node instanceof Text && $node->value !== '') {
@@ -246,6 +254,9 @@ final class OmittedNodes
                         : $this->isWrittenAsFallback($node, $holdsLines && $at === $last));
                 if ($omits) {
                     $this->found[$below] = $node instanceof Text ? null : $this->loss($node, $below);
+                    if ($node instanceof SmallCaps && ($takesNests ??= $this->takesNests($nodes))) {
+                        $this->nested($node, $below);
+                    }
                     if (!$node instanceof Text && $this->isNothing($node)) {
                         $this->held->lose($this->slotLosses, $node, $below);
                     }
@@ -256,6 +267,63 @@ final class OmittedNodes
                     // The write of a pair without content reports what it holds.
                     $this->node($node, $below);
                 }
+            }
+        }
+    }
+
+    /**
+     * Whether the small caps in the small caps of `$nodes` can leave the tree at once. An extension does not count as
+     * content, since its fallback can be blank.
+     *
+     * @param array<DecodedValue> $nodes
+     */
+    private function takesNests(array $nodes): bool
+    {
+        $behindCaps = false;
+
+        return $this->takesNests && $this->holdsContent($nodes, true) && !$this->holdsTextBehindCaps($nodes, $behindCaps);
+    }
+
+    /**
+     * Whether an empty text can come to stand behind small caps. `joinedTexts()` looks at the small caps in front of it, so
+     * each level that is taken off can change whether the text is a loss.
+     *
+     * @param array<DecodedValue> $nodes
+     * @param bool $behindCaps
+     */
+    private function holdsTextBehindCaps(array $nodes, bool &$behindCaps): bool
+    {
+        foreach ($nodes as $node) {
+            $isFallback = $node instanceof InlineExtension && !$this->read->spellsExtension($node);
+            if ($behindCaps && ($isFallback || ($node instanceof Text && $node->value === ''))) {
+                return true;
+            }
+            if ($node instanceof SmallCaps && $this->holdsTextBehindCaps($node->children, $behindCaps)) {
+                return true;
+            }
+            $behindCaps = $behindCaps || $isFallback || $node instanceof SmallCaps;
+        }
+
+        return false;
+    }
+
+    /**
+     * The nodes in the content of `$caps`, which stands in the list around it once the caps are written. The small caps in it
+     * leave the tree together with `$caps`, so a nest of them takes one write and not one for each level. What else leaves
+     * that content depends on the nodes beside it, so the next write tells.
+     */
+    private function nested(SmallCaps $caps, string $path): void
+    {
+        foreach ($caps->children as $at => $child) {
+            $below = $path . '/children/' . $at;
+            if ($child instanceof SmallCaps) {
+                $this->found[$below] = $this->loss($child, $below);
+                $this->nested($child, $below);
+            } elseif (
+                $child instanceof Node && !$child instanceof Text && !$child instanceof InlineExtension
+                && !$this->isNothing($child)
+            ) {
+                $this->node($child, $below);
             }
         }
     }
@@ -345,14 +413,17 @@ final class OmittedNodes
      * Whether the list holds a node that is written as something, breaks and blanks aside, also within small caps.
      *
      * @param array<DecodedValue> $nodes
+     * @param bool $afterOmission Whether an extension that is written as its fallback does not count, since the fallback can
+     *   be blank.
      */
-    private function holdsContent(array $nodes): bool
+    private function holdsContent(array $nodes, bool $afterOmission = false): bool
     {
         foreach ($nodes as $node) {
             $holds = match (true) {
                 $node instanceof Text => trim($node->value) !== '',
-                $node instanceof SmallCaps => $this->holdsContent($this->read->childList($node)),
-                default => $node instanceof Node && !$node instanceof SoftBreak && !$node instanceof HardBreak && !$this->isNothing($node),
+                $node instanceof SmallCaps => $this->holdsContent($this->read->childList($node), $afterOmission),
+                default => $node instanceof Node && !$node instanceof SoftBreak && !$node instanceof HardBreak && !$this->isNothing($node)
+                    && !($afterOmission && $this->isWrittenAsFallback($node)),
             };
             if ($holds) {
                 return true;
