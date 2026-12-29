@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Test\Support\Linearity;
 use MarkupCarve\Carve\Writer\BlockKeys;
 use MarkupCarve\Carve\Writer\CharacterRun;
 use MarkupCarve\Carve\Writer\NodeRead;
+use MarkupCarve\Carve\Writer\RunSpan;
 use MarkupCarve\Carve\Writer\RunSpelling;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -96,6 +97,33 @@ final class BlockKeysTest extends TestCase
         $this->assertLessThanOrEqual(Linearity::LIMIT, $growth);
     }
 
+    /**
+     * The key of the outer quote takes no more than its bounds, and the inner ones still get theirs.
+     */
+    public function testAChainPastTheBoundsIsReadUpToThem(): void
+    {
+        $chain = static function (int $depth, Paragraph $paragraph): BlockQuote {
+            $block = new BlockQuote([$paragraph]);
+            while (--$depth > 0) {
+                $block = new BlockQuote([$paragraph->withChildren($paragraph->children), $block]);
+            }
+
+            return $block;
+        };
+        $paragraph = $this->paragraph(90_000);
+        [$short, $long] = [$chain(3, $paragraph), $chain(60, $paragraph)];
+        $keyed = static fn (BlockQuote $quote): ?string => (new BlockKeys(new NodeRead()))->of($quote);
+
+        $growth = Linearity::excess(static fn () => $keyed($short), static fn () => $keyed($long), 1);
+        $this->assertLessThanOrEqual(Linearity::LIMIT, $growth);
+
+        $keys = new BlockKeys(new NodeRead());
+        for ($block = $short; $block instanceof BlockQuote; $block = $block->children[1] ?? null) {
+            $this->assertSame($this->keyOfRun($block), $keys->of($block));
+        }
+        $this->assertNull($keys->of($short));
+    }
+
     public function testAQuotePastTheBoundsKeepsFewOfItsBlocks(): void
     {
         $quote = new BlockQuote(array_map(fn (): Paragraph => $this->paragraph(100_000), range(1, 120)));
@@ -113,7 +141,7 @@ final class BlockKeysTest extends TestCase
         $spelling = new RunSpelling();
         $spelling->append($run);
 
-        return $run->full ? null : $spelling->digest([0, 0, 0], $spelling->end());
+        return $run->full ? null : (new RunSpan($spelling, [0, 0, 0], $spelling->end()))->digest();
     }
 
     private function paragraph(int $length): Paragraph

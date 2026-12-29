@@ -14,14 +14,19 @@ final readonly class RunSpan
     /**
      * @param \MarkupCarve\Carve\Writer\RunSpelling $spelling
      * @param array{int, int, int} $from
-     * @param array{int, int, int}|null $to Null for a block past the bounds of a run.
+     * @param array{int, int, int} $to
      */
-    public function __construct(private RunSpelling $spelling, private array $from, private ?array $to)
+    public function __construct(private RunSpelling $spelling, private array $from, private array $to)
     {
     }
 
-    public function digest(): ?string
+    public function digest(): string
     {
-        return $this->to === null ? null : $this->spelling->digest($this->from, $this->to);
+        return hash('xxh128', implode('|', $this->spelling->part($this->from, $this->to)));
+    }
+
+    public function copyTo(RunSpelling $other): void
+    {
+        $other->appendPart($this->spelling->part($this->from, $this->to));
     }
 }
