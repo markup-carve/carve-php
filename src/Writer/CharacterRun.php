@@ -197,7 +197,12 @@ final class CharacterRun
      */
     public function signKinds(): array
     {
-        return array_map(static fn (array $sign): string => $sign[1]->kind->value, array_values($this->signs));
+        $kinds = [];
+        foreach ($this->signs as [, $node]) {
+            $kinds[] = $node->kind->value;
+        }
+
+        return $kinds;
     }
 
     /**

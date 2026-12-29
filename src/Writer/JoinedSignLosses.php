@@ -206,9 +206,17 @@ final class JoinedSignLosses
      */
     private function gone(array $open, array $missing): array
     {
-        $counts = array_count_values(array_map(static fn (array $sign): string => $sign[1]->kind->value, $open));
+        $kept = $missing;
+        foreach ($open as [, $node]) {
+            $kept[$node->kind->value]--;
+        }
+        foreach ($open as $sign => [, $node]) {
+            if ($kept[$node->kind->value] < 0) {
+                unset($open[$sign]);
+            }
+        }
 
-        return array_filter($open, static fn (array $sign): bool => $missing[$sign[1]->kind->value] >= $counts[$sign[1]->kind->value]);
+        return $open;
     }
 
     /**
