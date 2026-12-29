@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
@@ -284,7 +285,18 @@ trait BlocksRules5
         $fenced = $this->w->entry($path)?->fenced === true;
         $this->fencedQuotes[spl_object_id($node)] = $fenced;
         if ($fenced) {
-            $this->fenced($node, $path, $prefix, ' >', false, fn () => $this->blocks($children, $path . '/children', $prefix));
+            $inside = count($children) - $this->commentsBelowCloser($node, $children);
+            $this->fenced(
+                $node,
+                $path,
+                $prefix,
+                ' >',
+                false,
+                fn () => $this->blocks(array_slice($children, 0, $inside), $path . '/children', $prefix),
+            );
+            foreach (array_slice($children, $inside, null, true) as $at => $late) {
+                $this->comment($late, $path . '/children/' . $at, $prefix);
+            }
         } elseif ($children === []) {
             $this->w->emit($prefix, Shape::QUOTE);
         } else {
@@ -296,6 +308,52 @@ trait BlocksRules5
             }
         }
         $this->caption($this->w->read->node($node, 'caption'), $path . '/caption', $prefix);
+    }
+
+    /**
+     * C2-A-082: the number of comments at the end of a fenced quote that stand between its closer and its caption: those
+     * that a list above them would read in (C2-B-138). Every other comment stands inside the fence.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     *
+     * @return int
+     */
+    private function commentsBelowCloser(Node $node, array $children): int
+    {
+        if (!$this->hasCaption($node)) {
+            return 0;
+        }
+        $first = count($children);
+        while ($first > 0 && $children[$first - 1] instanceof Comment) {
+            $first--;
+            if (!$this->spellsBelowCloser($children[$first])) {
+                return 0;
+            }
+        }
+        if ($first === 0 || $first === count($children) || !$this->isReadIntoContainer($children[$first - 1], $children[$first])) {
+            return 0;
+        }
+
+        return count($children) - $first;
+    }
+
+    /**
+     * C2-B-137: whether the caption still reaches across the comment. A region marker line and an attribute line end the
+     * quote, so the caption below them would be lost. A supplied value is tested as `comment()` writes it; a CR in it can
+     * become part of the line ending and leave a marker line.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     *
+     * @return bool
+     */
+    private function spellsBelowCloser(Node $node): bool
+    {
+        $read = $this->w->read;
+        $value = rtrim(str_replace("\n", ' ', $read->value($node)), " \t");
+
+        return $read->form($node) === 'line' && !str_contains($value, "\r") && BraceBlock::of($node) === ''
+            && !$this->isRegionMarker(new Comment(CommentForm::Line, $value));
     }
 
     /**

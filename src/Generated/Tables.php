@@ -1956,6 +1956,9 @@ final class Tables
         'markdown-strong-double-star' => [
             'Markdown `**strong**` is literal text in Carve, asterisks included. Carve strong is a single `*`.',
         ],
+        'markdown-table-separator-row' => [
+            'A Markdown table separator row is an ordinary row of dashes in Carve. Mark the header cells with `|=` and delete this row.',
+        ],
         'migration-loss' => [
             'Migration could not preserve ${what}.',
         ],
@@ -3067,6 +3070,11 @@ final class Tables
             'severity' => 'warning',
             'default' => 'on',
             'status' => 'kept',
+        ],
+        'markdown-table-separator-row' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
         ],
         'non-descriptive-link-text' => [
             'severity' => 'warning',

@@ -62,6 +62,11 @@ A frontmatter declaration below 0.2 also enables them. Explicit `--rules` settin
 For example, `carve lint --upgrade` reports `deprecated-bare-underline` for `_x_`. Djot rules stay off unless
 selected by id, for example with `--rules='{"djot-emphasis-underscore":"on"}'`.
 
+`carve lint` reports the separator row of a pasted Markdown table, such as `|---|`, as `markdown-table-separator-row`
+when every cell has three or more hyphens. The rule is on by default and has no fix: mark the header cells with `|=` and
+delete the row, or convert the table with `carve import --from gfm`. A row with a shorter run gets the migration notice
+`deprecated-separator-row`.
+
 `render`, `ast`, `lint` and `fmt` take `--extensions=JSON`, a list of standard extension names from the
 [catalog](extensions.md) (`render` uses their standard renderers), and `--extension-options=JSON`, their renderer
 options keyed by name: `carve render --extensions '["carve.tabs"]' --extension-options '{"carve.tabs":{"mode":"aria"}}'`.

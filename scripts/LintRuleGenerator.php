@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use MarkupCarve\Carve\Lint\SpecLintData;
+
+require_once dirname(__DIR__) . '/src/Lint/SpecLintData.php';
+
 /** Generate a PHP method for each distinct expression in the pinned lint model. */
 final class LintRuleGenerator
 {
@@ -19,7 +23,7 @@ final class LintRuleGenerator
     /** @return array<string, string> Paths relative to the project root and their generated contents. */
     public static function generateFiles(string $dataDirectory): array
     {
-        $model = json_decode((string)file_get_contents($dataDirectory . '/lint-model.json'), true, 512, JSON_THROW_ON_ERROR);
+        $model = (new SpecLintData(dirname($dataDirectory, 2)))->model();
         $files = ['src/Generated/LintRules.php' => self::runtime()];
         foreach ($model['rules'] as $rule) {
             $id = $rule['id'] ?? null;
@@ -62,7 +66,7 @@ final class LintRuleGenerator
 
     private static function ruleEnum(string $dataDirectory): string
     {
-        $catalog = json_decode((string)file_get_contents($dataDirectory . '/lint-rules.json'), true, 512, JSON_THROW_ON_ERROR);
+        $catalog = ['rules' => (new SpecLintData(dirname($dataDirectory, 2)))->catalog()];
         $ids = [];
         foreach ($catalog['rules'] as $entry) {
             if (($entry['channel'] ?? null) === 'lint' && is_string($entry['id'] ?? null)) {

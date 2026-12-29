@@ -203,14 +203,14 @@ final class NodeRulesATest extends TestCase
                 ],
             ],
             'deprecated-separator-row' => [
-                "| a |\n|---|",
+                "| a |\n|--|",
                 '|= a |',
                 ['upgrade' => true],
                 [
                     'deprecated-separator-row',
                     '/children/0/children/0/children/1',
                     6,
-                    11,
+                    10,
                     'The separator row was removed in 0.2 and is a row of dashes here. Mark the header cells with the '
                     . 'header mark and delete this row.',
                 ],
