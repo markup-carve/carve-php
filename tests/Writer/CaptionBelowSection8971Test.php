@@ -305,6 +305,20 @@ final class CaptionBelowSection8971Test extends TestCase
             ],
         ];
 
+        $quote = self::node('block_quote', self::paragraph(self::text('z'), self::soft()));
+
+        yield 'not in a quote with a caption of its own, where a line ends' => [
+            [['caption' => self::node('caption', self::paragraph(self::text('q')))] + $quote],
+            "| a |\n^ z\n  q\n",
+            ['structure /caption/0', 'structure /caption/0/0', 'structure /caption/0/caption', 'structure /caption/0/caption/0'],
+        ];
+
+        yield 'in front of small caps around a break' => [
+            [self::paragraph(self::text('b'), self::soft(), self::node('small_caps', self::soft()))],
+            "| a |\n^ b\n",
+            ['structure /caption/0/1', 'structure /caption/0/2', 'structure /caption/0/2/0'],
+        ];
+
         yield 'not one by one in a caption that writes nothing' => [
             [self::paragraph(self::soft(), self::soft())],
             "| a |\n",

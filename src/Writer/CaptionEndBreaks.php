@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Ruby;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -70,7 +71,8 @@ final readonly class CaptionEndBreaks
     }
 
     /**
-     * The blocks below `$parent`, by path, with those in a block that holds only blocks or list items in its place.
+     * The blocks below `$parent`, by path, with those in a block that holds only blocks or list items in its place. A block with
+     * a caption stays whole, since its caption is written behind its content.
      *
      * @return \Generator<string, \MarkupCarve\Carve\Ast\Node>
      */
@@ -78,7 +80,7 @@ final readonly class CaptionEndBreaks
     {
         foreach ($this->read->childList($parent) as $at => $block) {
             $first = $this->read->childList($block)[0] ?? null;
-            if ($first instanceof BlockNode || $first instanceof ListItem) {
+            if (($first instanceof BlockNode || $first instanceof ListItem) && $this->read->node($block, 'caption') === null) {
                 yield from $this->blocks($block, $path . '/children/' . $at);
             } else {
                 yield $path . '/children/' . $at => $block;
@@ -119,8 +121,20 @@ final readonly class CaptionEndBreaks
             $node instanceof SoftBreak => true,
             $node instanceof Ruby => $node->pairs === [],
             $node instanceof Text => trim($node->value, $blanks) === '',
+            $node instanceof SmallCaps => $this->areBlank($node, $blanks),
             default => $this->read->holdNothing([$node]) || $this->read->writesNothing($node),
         };
+    }
+
+    private function areBlank(SmallCaps $node, string $blanks): bool
+    {
+        foreach ($this->read->childList($node) as $child) {
+            if (!$this->isBlank($child, $blanks)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
