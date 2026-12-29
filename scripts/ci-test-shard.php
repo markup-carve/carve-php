@@ -62,10 +62,70 @@ if ($path === false || $config->save($path) === false) {
 printf("Shard %d/%d: %d of %d test files (estimated %.1f s)\n", $shard, $count, count($groups[$shard]), count($files), $totals[$shard]);
 $settings = $clover === null ? ['-d', 'memory_limit=1G', '-d', 'pcov.enabled=0'] : ['-d', 'memory_limit=3G', '-d', 'pcov.enabled=1'];
 $command = [PHP_BINARY, ...$settings, $root . '/vendor/bin/phpunit', '--configuration', $path];
+$events = null;
 if ($clover !== null) {
     // Compares the CPU time of two code paths, which line coverage slows down unequally.
     $timing = 'PlainLinesTest::testPlainLinesSkipTheScanner';
     array_push($command, '--coverage-clover', $clover, '--exclude-filter', $timing);
+    // The progress dots do not name the test that a crash ends.
+    $events = tempnam(sys_get_temp_dir(), 'ci-shard-events-');
+    if ($events !== false) {
+        array_push($command, '--log-teamcity', $events);
+    }
+    // With pcov, each PHP call takes C stack too, and trees nested thousands of levels overflow the usual 8 MB.
+    $raise = 'ulimit -s 65520 || echo "Could not raise the stack limit: deeply nested tests may crash" >&2; exec "$@"';
+    $command = ['sh', '-c', $raise, 'sh', ...$command];
+    // PHPUnit runs in the root. A report of an earlier run must not pass for one of this run.
+    chdir($root);
+    if (is_file($clover)) {
+        unlink($clover);
+    }
 }
 $process = proc_open($command, [STDIN, STDOUT, STDERR], $pipes, $root);
-exit(is_resource($process) ? proc_close($process) : 2);
+if (!is_resource($process)) {
+    exit(2);
+}
+// proc_close() does not tell a signal from an exit status.
+while (($status = proc_get_status($process))['running']) {
+    usleep(100000);
+}
+$exit = $status['signaled'] ? 128 + $status['termsig'] : $status['exitcode'];
+// PHPUnit itself ends with 0, 1 or 2.
+if ($status['signaled'] || $exit > 2 || ($clover !== null && !is_file($clover))) {
+    $how = $status['signaled'] ? sprintf('was killed by signal %d (exit status %d)', $status['termsig'], $exit) : "ended with exit status $exit";
+    fprintf(STDERR, "\nShard %d/%d %s; %s\n", $shard, $count, $how, lastTest($events ?: null));
+}
+if (is_string($events)) {
+    unlink($events);
+}
+exit($exit);
+
+/**
+ * Names the last test in a TeamCity log of PHPUnit and says whether it finished.
+ */
+function lastTest(?string $events): string
+{
+    $log = $events === null ? false : fopen($events, 'r');
+    if ($log === false) {
+        return 'the last test is not known';
+    }
+    $test = null;
+    $finished = false;
+    $started = <<<'REGEX'
+        /^##teamcity\[testStarted name='((?:[^|']|\|.)*)'(?: locationHint='php_qn:.*?::\\((?:[^|']|\|.)*)')?/
+        REGEX;
+    while (($line = fgets($log)) !== false) {
+        if (preg_match($started, $line, $match) === 1) {
+            $test = strtr($match[2] ?? $match[1], ['||' => '|', "|'" => "'", '|n' => '\n', '|r' => '\r', '|[' => '[', '|]' => ']']);
+            $finished = false;
+        } elseif (str_starts_with($line, '##teamcity[testFinished ')) {
+            $finished = true;
+        }
+    }
+    fclose($log);
+    if ($test === null) {
+        return 'no test started';
+    }
+
+    return ($finished ? 'the last test, which finished, was ' : 'it died in the test ') . $test;
+}
