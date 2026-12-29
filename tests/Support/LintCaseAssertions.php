@@ -8,6 +8,7 @@ use BackedEnum;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Lint\SpecLintData;
 
 /**
  * Runs a lint clause case (`kind` `lint` of `spec/conformance/`) and asserts its expected findings.
@@ -152,8 +153,7 @@ trait LintCaseAssertions
     {
         static $rules = null;
         if ($rules === null) {
-            $data = json_decode((string)file_get_contents(__DIR__ . '/../../spec/data/lint-rules.json'), true, 512, JSON_THROW_ON_ERROR);
-            $rules = array_column($data['rules'], null, 'id');
+            $rules = array_column(SpecLintData::shipped()->catalog()['rules'], null, 'id');
         }
         foreach ($rules[$code]['messages'] ?? [] as $variant) {
             $condition = is_array($variant) ? ($variant['when'] ?? null) : null;

@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use MarkupCarve\Carve\Lint\SpecLintData;
+
+require_once dirname(__DIR__) . '/src/Lint/SpecLintData.php';
+
 /**
  * Turns the spec data files into PHP constants. Every value in the generated tables comes from here;
  * nothing in the engine copies a value from a data file by hand.
@@ -16,6 +20,9 @@ final class TableGenerator
     public static function generate(string $dir): string
     {
         $load = static function (string $name) use ($dir): array {
+            if ($name === 'lint-rules') {
+                return (new SpecLintData(dirname($dir, 2)))->catalog();
+            }
             $data = json_decode((string)file_get_contents($dir . '/' . $name . '.json'), true, 512, JSON_THROW_ON_ERROR);
             assert(is_array($data));
 

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Cli;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Lint\SpecLintData;
 use MarkupCarve\Carve\Options as TypedOptions;
 
 /**
@@ -525,8 +526,7 @@ final class Fixer
 
     private function readCatalog(): void
     {
-        $catalog = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/lint-rules.json'), true);
-        $rows = is_array($catalog) ? ($catalog['rules'] ?? []) : [];
+        $rows = SpecLintData::shipped()->catalog()['rules'] ?? [];
         foreach (is_array($rows) ? $rows : [] as $rule) {
             if (!is_array($rule) || !is_string($rule['id'] ?? null)) {
                 continue;

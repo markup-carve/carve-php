@@ -411,6 +411,11 @@ final class DataModel
             return;
         }
         [$start, $end, $first, $last] = $span;
+        // The first line starts behind its container prefixes, as `markContent` says for a row with a position.
+        $line = $this->context->lines[$first - 1] ?? null;
+        if ($line !== null) {
+            $line->content = $start;
+        }
         $row = new WalkedNode($item->node, $item->path, $item->parent, $item->index, $item->type, $start, $end, $first, $last);
         for ($n = $first; $n <= $last && array_key_exists($n - 1, $holders); $n++) {
             if (preg_match('/^[ \t>]*%%/', $this->context->lines[$n - 1]->text) !== 1) {

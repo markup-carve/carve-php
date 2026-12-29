@@ -29,7 +29,9 @@ final class LintRulesTest extends TestCase
     public static function rules(): array
     {
         $out = [];
-        foreach (Corpus::file('conformance/lint-pairs.json')['pairs'] as $pair) {
+        // A pair newer than the pin replaces the pinned pair of its rule.
+        $pairs = [...Corpus::file('conformance/lint-pairs.json')['pairs'], ...Corpus::file('ahead/lint-cases.json')['pairs']];
+        foreach ($pairs as $pair) {
             $out[(string)$pair['rule']] = [$pair];
         }
 

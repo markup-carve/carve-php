@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Lint\SpecLintData;
+
 /**
  * C2-T-062: the `lint --llms` summary of a run, grouped by rule.
  *
@@ -11,16 +13,6 @@ namespace MarkupCarve\Carve\Cli;
  */
 final class LintSummary
 {
-    /**
-     * @var string
-     */
-    private const RULES = '/spec/data/lint-rules.json';
-
-    /**
-     * @var string
-     */
-    private const GUIDANCE = '/spec/data/lint-guidance.json';
-
     /**
      * @var int
      */
@@ -72,16 +64,14 @@ final class LintSummary
 
     public function __construct()
     {
-        $root = dirname(__DIR__, 2);
+        $data = SpecLintData::shipped();
         /** @var array{rules: list<array{id: string, clauses: list<string>, messages?: list<string|array{text: string}>}>} $catalog */
-        $catalog = json_decode((string)file_get_contents($root . self::RULES), true, 64, JSON_THROW_ON_ERROR);
+        $catalog = $data->catalog();
         foreach ($catalog['rules'] as $row) {
             $first = $row['messages'][0] ?? '';
             $this->rules[$row['id']] = ['clauses' => $row['clauses'], 'message' => is_string($first) ? $first : $first['text']];
         }
-        /** @var array<string, string> $guidance */
-        $guidance = json_decode((string)file_get_contents($root . self::GUIDANCE), true, 8, JSON_THROW_ON_ERROR);
-        $this->guidance = $guidance;
+        $this->guidance = $data->guidance();
     }
 
     /**

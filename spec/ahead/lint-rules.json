@@ -1,0 +1,20 @@
+{
+ "rules": [
+  {
+   "id": "markdown-table-separator-row",
+   "severity": "warning",
+   "channel": "lint",
+   "status": "new",
+   "default": "on",
+   "messages": [
+    "A Markdown table separator row is an ordinary row of dashes in Carve. Mark the header cells with `|=` and delete this row."
+   ],
+   "message_origin": "design",
+   "reports": "the second row of a table where it stands in the same row group as the first row, so that no row below a head is reported, and where the first row is not a row of hyphens of any length itself, when every cell of the second row holds, inside its padding, only a run of three or more hyphens with an optional colon at either end (`---`, `:---`, `---:`, `:---:`) and has no cell prefix: the separator row of a Markdown table, left in place where Markdown reads the row above it as the head, which 0.2 reads as an ordinary body row (C2-B-166); a row whose every cell holds only hyphens, at least one of them fewer than three, is left to `deprecated-separator-row`, whichever of the two rules is on; a row of hyphens at any other place, a lone first row, an empty cell and a cell with a header mark or a brace block are not reported; once per row, the range is the row (C2-B-166, C2-B-171)",
+   "clauses": [
+    "C2-B-166",
+    "C2-B-171"
+   ]
+  }
+ ]
+}

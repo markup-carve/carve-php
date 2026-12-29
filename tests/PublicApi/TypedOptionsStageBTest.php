@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Import\ImportLimitError;
+use MarkupCarve\Carve\Lint\SpecLintData;
 use MarkupCarve\Carve\LintResult;
 use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Option\Includes;
@@ -52,12 +53,7 @@ final class TypedOptionsStageBTest extends TestCase
 
     public function testDiagnosticEnumCoversPinnedCatalog(): void
     {
-        $catalog = json_decode(
-            (string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/lint-rules.json'),
-            true,
-            512,
-            JSON_THROW_ON_ERROR,
-        );
+        $catalog = SpecLintData::shipped()->catalog();
         $codes = array_keys(Tables::DIAGNOSTICS);
         foreach ($catalog['rules'] as $row) {
             $codes[] = $row['id'];
