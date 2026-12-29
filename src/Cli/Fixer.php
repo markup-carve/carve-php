@@ -98,6 +98,8 @@ final class Fixer
      */
     private ?string $only = null;
 
+    private bool $fixesBullets = true;
+
     private readonly TypedOptions $typed;
 
     private readonly TypedOptions $includes;
@@ -128,15 +130,31 @@ final class Fixer
         if ($findings->has('plus-attach')) {
             $findings = $fixer->step($findings, $counts, 'plus-attach')->findings;
         }
+        $findings = $fixer->steps($findings, $counts);
+        if ($findings->has('djot-plus-bullet')) {
+            // The search for the mark that adds a finding can hold back other fixes, so these run once more without marks.
+            $fixer->fixesBullets = false;
+            $findings = $fixer->steps($findings, $counts);
+        }
+
+        return $findings->source;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Cli\FixFindings $findings
+     * @param array<string, int> $counts
+     */
+    private function steps(FixFindings $findings, array &$counts): FixFindings
+    {
         for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
-            $run = $fixer->step($findings, $counts);
+            $run = $this->step($findings, $counts);
             $findings = $run->findings;
             if (!$run->withheld) {
                 break;
             }
         }
 
-        return $findings->source;
+        return $findings;
     }
 
     /**
@@ -426,7 +444,7 @@ final class Fixer
     private function bulletEdits(FixFindings $findings, array $starts, FixKeptText $kept): array
     {
         $rule = 'djot-plus-bullet';
-        if ($starts === [] || !isset($this->fixable[$rule]) || !$this->applies($rule)) {
+        if ($starts === [] || !$this->fixesBullets || !isset($this->fixable[$rule]) || !$this->applies($rule)) {
             return [];
         }
         $bullets = new FixBullets();

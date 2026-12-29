@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Comment;
@@ -137,7 +138,8 @@ final class FixBullets
     }
 
     /**
-     * Where a paragraph, code or a comment ends. Below another block, as a table, a `+` line can belong to that block.
+     * Where a paragraph, code or a block comment ends. Below another block, as a table, a `+` line can belong to that
+     * block, also with line comments between.
      *
      * @return array<int, bool> By offset; false for the end of a caption.
      */
@@ -148,7 +150,7 @@ final class FixBullets
             if ($node instanceof Caption && $node->pos !== null) {
                 $ends[$node->pos->endOffset] = false;
             } elseif ($node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof RawBlock || $node instanceof Comment) {
-                if ($node->pos !== null) {
+                if ($node->pos !== null && (!$node instanceof Comment || $node->form === CommentForm::Block)) {
                     $ends[$node->pos->endOffset] ??= true;
                 }
             }

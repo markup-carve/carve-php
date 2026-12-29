@@ -67,6 +67,21 @@ final class PlusBulletCode8907Test extends TestCase
         self::assertSame(['djot-plus-bullet' => 2, 'markdown-strong-double-star' => 1], $counts);
     }
 
+    public function testARowBehindACommentInATableStays(): void
+    {
+        foreach (["| a |\n%% c\n+ b |\n", "> | a |\n> %% c\n> %% d\n> + b |\n", "- | a |\n  %% c\n  + b |\n"] as $table) {
+            self::assertSame("- x\n\nT\n\n" . $table, Fixer::fix("+ x\n\nT\n\n" . $table, ['rules' => ['djot-plus-bullet' => 'on']]));
+        }
+    }
+
+    public function testAMarkThatStaysHoldsBackNoOtherRule(): void
+    {
+        self::assertSame(
+            "*y*\n\n  + a\n  + *q*\n+ b\n- c\n\n*z*\n",
+            Fixer::fix("**y**\n\n  + a\n  + **q**\n+ b\n- c\n\n**z**\n", ['rules' => ['djot-plus-bullet' => 'on']]),
+        );
+    }
+
     /**
      * @return array<string, array{string}>
      */
