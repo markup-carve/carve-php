@@ -354,7 +354,7 @@ final class OmittedNodes
         }
         if (
             $node instanceof SoftBreak || $node instanceof HardBreak || $node instanceof InlineExtension
-            || $node instanceof Link || $node instanceof Comment || $this->isNothing($node)
+            || $node instanceof Comment || $this->isNothing($node)
         ) {
             return false;
         }

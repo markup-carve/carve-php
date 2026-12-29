@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use ArrayObject;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Strong;
@@ -63,13 +64,16 @@ final class NestedSmallCaps8006Test extends TestCase
         $plain = [new Text('a')];
         $beside = [new Text('a')];
         $marked = [new Text('a')];
+        $linked = [new Link([new Text('a')], '/x')];
         for ($level = 0; $level < self::DEPTH; $level++) {
             $plain = [new SmallCaps($plain)];
+            $linked = [new SmallCaps($linked)];
             $beside = [new Text('b'), new SmallCaps($beside), new Text('c')];
             $marked = [new Strong([new SmallCaps($marked)])];
         }
 
         yield 'small caps alone' => [$plain, self::DEPTH, 1];
+        yield 'small caps around a link' => [$linked, self::DEPTH, 1];
         yield 'small caps with text beside them' => [$beside, self::DEPTH, 1];
         yield 'small caps with a pair around each' => [$marked, self::DEPTH, 1];
 
