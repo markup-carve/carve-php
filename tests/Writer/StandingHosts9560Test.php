@@ -74,10 +74,10 @@ final class StandingHosts9560Test extends TestCase
             ['structure /0', 'field /1/caption/0/attrs'],
         ];
 
-        yield 'a table with an empty text in a cell and no caption' => [
-            [$lost, self::table('')],
-            "| |\n",
-            ['structure /0'],
+        yield 'a table without a caption beside a cell that loses its break' => [
+            [$lost, self::table('b', ['type' => 'soft_break'])],
+            "| b  |\n",
+            ['structure /0', 'structure /1/0/0/0/0/1'],
         ];
 
         yield 'a caption with a blank at the end' => [
@@ -91,14 +91,26 @@ final class StandingHosts9560Test extends TestCase
             "| a |\n^ b\n",
             ['structure /0', 'structure /1', 'field /1/caption/0/attrs'],
         ];
+
+        $strong = self::node('paragraph', self::node('strong', ['type' => 'text', 'value' => 's']), ['type' => 'text', 'value' => '']);
+
+        yield 'not a table with an empty text behind a mark in its caption' => [
+            [$lost, ['caption' => self::node('caption', $strong)] + self::table('a')],
+            "| a |\n^ *s*\n",
+            ['structure /0', 'structure /1'],
+        ];
     }
 
     /**
+     * @param string $text
+     * @param array<string, DecodedValue> ...$behind
+     *
      * @return array<string, DecodedValue>
      */
-    private static function table(string $text): array
+    private static function table(string $text, array ...$behind): array
     {
-        $cell = ['header' => false] + self::node('table_cell', ['type' => 'cell_paragraph'] + self::paragraph($text));
+        $content = self::node('cell_paragraph', ['type' => 'text', 'value' => $text], ...$behind);
+        $cell = ['header' => false] + self::node('table_cell', $content);
 
         return ['columns' => [['type' => 'table_column']]]
             + self::node('table', self::node('table_body', self::node('table_row', $cell)));

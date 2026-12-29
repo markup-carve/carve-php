@@ -8,7 +8,6 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Table;
-use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
 
@@ -27,13 +26,6 @@ final class StandingHosts
      * @var string
      */
     private const FIELD = '/caption';
-
-    /**
-     * A text that writes nothing.
-     *
-     * @var array<string, \MarkupCarve\Carve\Ast\NodeType|string>
-     */
-    private const EMPTY_TEXT = ['type' => NodeType::Text, 'value' => ''];
 
     private readonly ReadonlyInput $arrays;
 
@@ -168,8 +160,8 @@ final class StandingHosts
     }
 
     /**
-     * Two values without the nodes and fields below `$path` that a report names, and without empty texts. A named
-     * field gets the value of `$node`.
+     * Two values without the nodes and fields below `$path` that a report names. A named field gets the value of
+     * `$node`.
      *
      * @param array<DecodedValue> $node The value at `$path` of the tree.
      * @param array<DecodedValue> $read What it reads back as.
@@ -189,9 +181,6 @@ final class StandingHosts
                     unset($read[$at]);
                 }
 
-                continue;
-            }
-            if ($isList && $value === self::EMPTY_TEXT) {
                 continue;
             }
             if (isset($this->lost[$here])) {
