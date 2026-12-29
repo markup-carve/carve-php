@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
@@ -56,6 +57,16 @@ final class WholeLineEnds
     private bool $hasContent = false;
 
     /**
+     * The heading of the last `in()`, which several checks ask for in turn.
+     */
+    private ?Heading $last = null;
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private array $lastNodes = [];
+
+    /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param \MarkupCarve\Carve\Writer\LineStarts $starts The rules for a line where a lone CR is text.
      * @param \MarkupCarve\Carve\Writer\LineStarts $blankStarts The rules for a line where a lone CR is blank.
@@ -68,11 +79,26 @@ final class WholeLineEnds
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes The inline nodes that open a block.
+     * The inline nodes of `$heading` with whole line endings.
      *
      * @return array<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    public function in(array $nodes): array
+    public function in(Heading $heading): array
+    {
+        if ($this->last !== $heading) {
+            $this->lastNodes = $this->joined($heading->children);
+            $this->last = $heading;
+        }
+
+        return $this->lastNodes;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     *
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function joined(array $nodes): array
     {
         $this->changed = [];
         $this->count = 0;

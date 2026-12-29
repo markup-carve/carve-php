@@ -93,16 +93,6 @@ final class EmptyBodies
 
     private readonly WholeLineEnds $lineEnds;
 
-    /**
-     * The heading of the last `headingNodes()`, which several checks ask for in turn.
-     */
-    private ?Heading $lastHeading = null;
-
-    /**
-     * @var array<\MarkupCarve\Carve\Ast\InlineContent>
-     */
-    private array $lastNodes = [];
-
     private readonly BlankBlocks $blocks;
 
     /**
@@ -163,12 +153,7 @@ final class EmptyBodies
      */
     private function headingNodes(Heading $heading): array
     {
-        if ($this->lastHeading !== $heading) {
-            $this->lastNodes = $this->lineEnds->in($heading->children);
-            $this->lastHeading = $heading;
-        }
-
-        return $this->lastNodes;
+        return $this->lineEnds->in($heading);
     }
 
     /**
