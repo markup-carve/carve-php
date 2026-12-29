@@ -154,8 +154,9 @@ final class LeafComments
         $from = ($this->texts[$path][0] ?? 0) + $i + 2;
         $comment = $this->placeOf(self::LINE_COMMENT, $this->next(self::LINE_COMMENT, $from));
 
-        return $this->placeOf(self::START, $this->next(self::START, $comment))
-            < $this->placeOf(self::CLOSER, $this->next(self::CLOSER, $from));
+        $closer = $this->placeOf(self::CLOSER, $this->next(self::CLOSER, $from));
+
+        return $this->placeOf(self::START, $this->next(self::START, $comment)) < $closer;
     }
 
     /**
