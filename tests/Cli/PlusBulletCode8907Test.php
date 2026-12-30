@@ -56,7 +56,7 @@ final class PlusBulletCode8907Test extends TestCase
             'unclosed code beside other items' => ["+ a\n\nT\n\n+ ```\n  + x\n", "- a\n\nT\n\n+ ```\n  + x\n", 1],
             'unclosed comment beside another item' => ["+ a\n+ %%%\n", "- a\n+ %%%\n", 1],
             'mark with two new findings' => ["  + a\n+ %%%\n", "  - a\n+ %%%\n", 1],
-            'mark that adds a finding' => ["+ # h\n   + z\n  + b\n+ c\n", "- # h\n   - z\n  + b\n- c\n", 3],
+            'mark that adds a finding' => ["+ # h\n   + z\n  + b\n+ c\n", "- # h\n   - z\n  - b\n- c\n", 4],
             'line of a paragraph' => ["+ a\n\nT\n+ b\n", "- a\n\nT\n+ b\n", 1],
         ];
     }

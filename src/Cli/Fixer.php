@@ -57,12 +57,14 @@ final class Fixer
     ];
 
     /**
-     * Findings on table rows and marker columns, which a fixed `+` mark brings where the original line was text.
+     * Findings on table rows and columns, which a fixed `+` mark brings where the original line was text.
      *
      * @var array<string, true>
      */
     private const SHOWN_BY_BULLETS = [
         'comment-splits-table-row' => true,
+        'list-item-body-below-content-column' => true,
+        'list-marker-below-content-column' => true,
         'markdown-table-separator-row' => true,
         'uneven-list-indent' => true,
     ];
