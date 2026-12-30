@@ -142,14 +142,11 @@ final class Context
     // Only the five writer rules run, and the caller consumes their byte ranges.
     public bool $writerRangesOnly = false;
 
-    // Only the colon containers of the lines are read.
-    public bool $colonRunsOnly = false;
-
     /**
      * The bare colon runs of the tree before the claims, by line index, when a claim changed the tree: a transform can
      * drop, move or repeat the containers of the source.
      *
-     * @var array<int, array{open_colon: array<\stdClass>, closes_container: bool, own_closer: bool}>|null
+     * @var array<int, \MarkupCarve\Carve\Lint\ColonRun>|null
      */
     public ?array $sourceColonRuns = null;
 
@@ -219,7 +216,7 @@ final class Context
         $this->labelAnswers = $origin?->labelAnswers;
         $unclaimed = $origin?->unclaimed;
         if ($unclaimed !== null) {
-            (new Linter())->readUnclaimed($unclaimed, $this);
+            (new UnclaimedFacts($this))->read($unclaimed);
         }
         $this->parsed = $document;
         if (str_contains($this->source, '#') && !isset($this->options['includes']) && ($this->options['extensions'] ?? []) === []) {

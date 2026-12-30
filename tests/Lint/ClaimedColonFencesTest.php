@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use function array_slice;
@@ -64,6 +65,12 @@ final class ClaimedColonFencesTest extends TestCase
             'a short closer in a quote' => ["> :::: a\n> x\n> :::\n> y\n> ::::", [[25, 29]]],
             'a short closer at the end' => [":::: a\nx\n:::", [[9, 12]]],
             'a long closer' => ["::: a\nx\n::::", [[8, 12]]],
+            'no closer but a run in a comment' => [":::: a\nbody\n:::\n%%%\n:::\n%%%", [[12, 15]]],
+            'no closer but a run in code' => [":::: a\nbody\n:::\n```\n:::\n```", [[12, 15]]],
+            'no closer but a run in raw text' => [":::: a\nbody\n:::\n``` =html\n:::\n```", [[12, 15]]],
+            'a run in a comment before the closer' => [":::: a\nbody\n:::\n%%%\n:::\n%%%\n:::\n::::", []],
+            'no closer but a run in a lazy line' => [":::: a\n:::\n> q\n\nx\n> :::", [[7, 10]]],
+            'a run in a lazy line' => [":::: a\n> :::\n  x\n> :::\n::::", []],
             'a closer of the outer container' => ["::: a\n:::: b\nx\n:::", [[15, 18]]],
         ];
     }
@@ -187,6 +194,25 @@ final class ClaimedColonFencesTest extends TestCase
         }
         // The linked line records of the source tree held 3.9 MB here.
         $this->assertLessThan(1024 * 1024, $kept);
+    }
+
+    /**
+     * carve-php#8037: 100,000 blank lines ran out of the default 128 MB when the source tree had line records too.
+     */
+    public function testTheContainersOfTheSourceNeedNoSecondLineModel(): void
+    {
+        $options = new Options(extensions: Opts::standard('carve.details'));
+        $peak = static function (string $name) use ($options): int {
+            $source = '::: ' . $name . "\n" . str_repeat("\n", 20000) . ':::';
+            gc_collect_cycles();
+            $before = memory_get_usage();
+            memory_reset_peak_usage();
+            Carve::lint($source, $options);
+
+            return memory_get_peak_usage() - $before;
+        };
+        $peak('details');
+        $this->assertLessThan(1.05 * $peak('other'), $peak('details'));
     }
 
     public function testAControlCommentNeedsNoSecondLineModel(): void

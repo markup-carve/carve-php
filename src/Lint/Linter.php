@@ -61,7 +61,7 @@ final class Linter
      *
      * @var array<string, true>
      */
-    private const OPAQUE_LEAVES = [
+    public const OPAQUE_LEAVES = [
         'code' => true,
         'raw_inline' => true,
         'literal_inline' => true,
@@ -86,7 +86,7 @@ final class Linter
     /**
      * @var array<string, bool>
      */
-    private const CONTENT_TYPES = [
+    public const CONTENT_TYPES = [
         'paragraph' => true,
         'caption' => true,
         'line' => true,
@@ -118,7 +118,20 @@ final class Linter
         $context = new Context($source, [], $catalog);
         $context->writerRangesOnly = true;
         $context->joinedText = TypedSources::origin($tree)?->joinedText;
-        $this->place($tree, $context, $blocks);
+        self::measureRoot($tree, $context, $blocks);
+        $ignored = [];
+        foreach ($context->layout->nodes() as $path => $node) {
+            $type = $node->type()->value;
+            $context->nodeTypes[$path] = $type;
+            $pos = Support::pos($node);
+            if ($pos !== null) {
+                self::placed($node, $type, (string)$path, $pos, $context, $ignored);
+            }
+            if ($node instanceof Table) {
+                $context->layoutEntries += (new JoinedRows())->of($node, (string)$path, $source);
+            }
+        }
+        sort($context->leafMask);
         DataRules::run($context);
         if ($masked !== null) {
             $masked = '';
@@ -130,36 +143,6 @@ final class Linter
         }
 
         return array_values($context->diagnostics);
-    }
-
-    /**
-     * The facts of the nodes that the lines are read with, without the rules of a node.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
-     * @param \MarkupCarve\Carve\Lint\Context $context
-     * @param array<int, true>|null $blocks The top-level blocks to read, null for all.
-     *
-     * @return array<int, array<array{0: string, 1: array<string>}>> The control comments by line number.
-     */
-    private function place(Document $tree, Context $context, ?array $blocks): array
-    {
-        self::measureRoot($tree, $context, $blocks);
-        /** @var array<int, array<array{0: string, 1: array<string>}>> $controls */
-        $controls = [];
-        foreach ($context->layout->nodes() as $path => $node) {
-            $type = $node->type()->value;
-            $context->nodeTypes[$path] = $type;
-            $pos = Support::pos($node);
-            if ($pos !== null) {
-                self::placed($node, $type, (string)$path, $pos, $context, $controls);
-            }
-            if ($node instanceof Table) {
-                $context->layoutEntries += (new JoinedRows())->of($node, (string)$path, $context->source);
-            }
-        }
-        sort($context->leafMask);
-
-        return $controls;
     }
 
     /**
@@ -605,7 +588,7 @@ final class Linter
      *
      * @return array<array{0: \MarkupCarve\Carve\Ast\Node, 1: string}>
      */
-    private static function children(AstNode $node, string $path): array
+    public static function children(AstNode $node, string $path): array
     {
         $out = [];
         foreach (Tables::LINT_NODE_SLOTS[$node->type()->value] as [$names, $suffix]) {
@@ -754,7 +737,7 @@ final class Linter
      *
      * @return array{0: string, 1: array<string>}|null
      */
-    private static function control(Comment $node, Context $c): ?array
+    public static function control(Comment $node, Context $c): ?array
     {
         if ($node->form !== CommentForm::Line) {
             return null;

@@ -339,6 +339,31 @@ final class Layout
     }
 
     /**
+     * The offset of the opener itself, behind the attribute lines a block starts with.
+     */
+    public function openerStart(int $start, int $quotes): int
+    {
+        $s = $this->s;
+        $at = $start;
+        $sawAttribute = false;
+        while (($s[$at] ?? '') === '{' || ($sawAttribute && substr($s, $at, 2) === '%%')) {
+            $sawAttribute = true;
+            $end = strpos($s, "\n", $at);
+            if ($end === false) {
+                return $start;
+            }
+            $at = $end + 1;
+            $at += strspn($s, " \t", $at);
+            for ($left = $quotes; $left > 0 && ($s[$at] ?? '') === '>'; $left--) {
+                $at++;
+                $at += strspn($s, " \t", $at);
+            }
+        }
+
+        return $at;
+    }
+
+    /**
      * The opening line without its line ending (C2-B-010) or trailing horizontal padding.
      */
     public function openerText(int $start): string

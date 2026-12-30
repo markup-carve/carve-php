@@ -27,4 +27,23 @@ final class Line
         public ?int $content = null,
     ) {
     }
+
+    /**
+     * The offset behind the indentation and up to `$marks` quote marks.
+     */
+    public function quoteStart(int $marks = PHP_INT_MAX): int
+    {
+        $text = $this->text;
+        $at = strspn($text, " \t");
+        $length = strlen($text);
+        while ($marks-- > 0 && ($text[$at] ?? '') === '>' && (($text[$at + 1] ?? '') === ' ' || $at + 1 === $length)) {
+            $at++;
+            if (($text[$at] ?? '') === ' ') {
+                $at++;
+            }
+            $at += strspn($text, " \t", $at);
+        }
+
+        return $this->start + $at;
+    }
 }
