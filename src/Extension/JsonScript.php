@@ -13,9 +13,8 @@ final class JsonScript
 {
     /**
      * `</` would end the element early, and `<!--` before `<script` keeps `</script>` from ending it; both become JSON escapes.
+     *
+     * @var array<string, string>
      */
-    public static function element(string $json): string
-    {
-        return '<script type="application/json">' . str_replace(['</', '<!--'], ['<\\/', '<\\u0021--'], $json) . '</script>';
-    }
+    public const ESCAPES = ['</' => '<\\/', '<!--' => '<\\u0021--'];
 }
