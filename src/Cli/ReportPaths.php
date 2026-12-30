@@ -45,7 +45,8 @@ final class ReportPaths
                 $read[] = [$this->absolute($input), $this->file($input, true)];
             }
         }
-        $written = $output === null || $output === '-' ? [] : ['output' => [$this->absolute($output), $this->file($output, false)]];
+        // `--output -` names a file.
+        $written = $output === null ? [] : ['output' => [$this->absolute($output), $this->file($output, false)]];
         foreach ($reports as $flag => $path) {
             $report = [$this->absolute($path), $this->file($path, false)];
             foreach ($read as $input) {
@@ -59,6 +60,20 @@ final class ReportPaths
                 }
             }
             $written[$flag] = $report;
+        }
+    }
+
+    /**
+     * A directory import reads every file of its folder.
+     *
+     * @throws \MarkupCarve\Carve\Cli\UsageError
+     */
+    public function checkFolder(string $report, string $folder): void
+    {
+        $file = $report === '-' ? false : realpath($report);
+        $root = realpath($folder);
+        if ($file !== false && $root !== false && is_file($file) && str_starts_with($file, rtrim($root, '/\\') . DIRECTORY_SEPARATOR)) {
+            throw new UsageError('--report-losses names a file of --directory: ' . $report);
         }
     }
 
@@ -81,7 +96,7 @@ final class ReportPaths
         if ($target === null && !$isInput) {
             return null;
         }
-        $stat = @stat($target ?? $path);
+        $stat = @stat($path) ?: ($target === null ? false : @stat($target));
         if ($stat === false) {
             return $target;
         }
@@ -90,7 +105,7 @@ final class ReportPaths
         }
 
         // Windows has no inode for every file system.
-        return $stat['ino'] === 0 ? (string)realpath($target ?? $path) : $stat['dev'] . ':' . $stat['ino'];
+        return $stat['ino'] === 0 ? (string)(realpath($path) ?: $target) : $stat['dev'] . ':' . $stat['ino'];
     }
 
     /**

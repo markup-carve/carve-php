@@ -114,6 +114,9 @@ final class ImportCommand
         try {
             [$from, $options, $files, $output, $directory, $report] = self::parse($args);
             self::validatePaths($output, $report, $directory === null ? $files : [...$files, $directory]);
+            if ($directory !== null && $report !== null) {
+                (new ReportPaths())->checkFolder($report, $directory);
+            }
         } catch (CarveOptionError|UsageError $e) {
             return self::fail($err, 'usage', $e->getMessage(), 2);
         }

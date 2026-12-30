@@ -77,6 +77,7 @@ carve-php 0.2.4 keeps more of your document when formatting, importing and expor
 - Folder import accepts a link inside its own file, and `--report-losses` writes its report for a folder too (#7887, #7941).
 - `--output` keeps its file when a run fails, and keeps an input of the same name when the run has no result for it (#7964, #7969, markup-carve/carve#8913).
 - Trees nested deeper than 512 levels encode to JSON, decode and convert instead of failing (#7740, #7841, #7843, #7858).
+- A report path that leads to an input, to `--output` or to the other report is refused with status 2, also through a link. Before, the report replaced that file (#8054, markup-carve/carve#9001).
 
 ### Improvements
 
