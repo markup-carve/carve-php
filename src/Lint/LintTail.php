@@ -48,6 +48,9 @@ trait LintTail
         $context = new Context($claimed->source, [], self::catalog());
         $context->colonRunsOnly = true;
         $claimed->sourceControls = $this->place($tree, $context, null);
+        if (!str_contains($claimed->source, ':::')) {
+            return;
+        }
         $no = static fn (): bool => false;
         $skip = static function (): void {
         };

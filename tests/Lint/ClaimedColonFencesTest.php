@@ -172,6 +172,7 @@ final class ClaimedColonFencesTest extends TestCase
         $options = new Options(extensions: [$this->extension('a', 'core')]);
         Carve::lint($source, $options);
         gc_collect_cycles();
+        $collects = gc_enabled();
         gc_disable();
         try {
             $before = memory_get_usage();
@@ -180,10 +181,34 @@ final class ClaimedColonFencesTest extends TestCase
             }
             $kept = memory_get_usage() - $before;
         } finally {
-            gc_enable();
+            if ($collects) {
+                gc_enable();
+            }
         }
         // The linked line records of the source tree held 3.9 MB here.
         $this->assertLessThan(1024 * 1024, $kept);
+    }
+
+    public function testAControlCommentNeedsNoSecondLineModel(): void
+    {
+        $extension = new ExtensionDefinition(
+            'acme.x',
+            '1',
+            matcher: new Matcher(InlineExtensionForm::Inline, 'x'),
+            transform: static fn (Claim $claim): InlineExtension => new InlineExtension([], 'acme.x', '1', fallback: []),
+        );
+        $options = new Options(extensions: [$extension]);
+        $peak = static function (string $comment) use ($options): int {
+            $source = $comment . "\n\n" . str_repeat(':x[' . str_repeat("a\n", 100) . "b]\n\n", 50);
+            gc_collect_cycles();
+            $before = memory_get_usage();
+            memory_reset_peak_usage();
+            Carve::lint($source, $options);
+
+            return memory_get_peak_usage() - $before;
+        };
+        $peak('%% note');
+        $this->assertLessThan(1.1 * $peak('%% note'), $peak('%% carve-lint-disable'));
     }
 
     public function testOnlyALintParseKeepsTheTreeOfTheSource(): void
