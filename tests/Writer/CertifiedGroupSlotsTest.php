@@ -117,6 +117,77 @@ final class CertifiedGroupSlotsTest extends TestCase
     }
 
     /**
+     * @return array<string, array{string, string, string, string}> What stands before the inline, behind it, before each
+     *   later line of the opener and behind that.
+     */
+    public static function slotPairs(): array
+    {
+        return [
+            'title and body' => ['::: note "', "\"\n", '', "\n:::"],
+            'title and item' => ['::: box "', "\"\n- ", '  ', "\n:::"],
+            'term and description' => [':: ', "\n:  ", '   ', ''],
+            'header cell and cell' => ['|= ', " |= b |\n| ", '', ' | c |'],
+            'two blocks of a body' => ["::: note\n", "\n\n", '', "\n:::"],
+            'two blocks of an item' => ['- ', "\n\n  ", '  ', ''],
+        ];
+    }
+
+    #[DataProvider('slotPairs')]
+    public function testAnInlineAndAnOpenerInOneGroup(string $before, string $between, string $later, string $behind): void
+    {
+        foreach (['*a*: *b*', '*/a */*', '*a*: [x](u)', '*x**"*', '{ [a](u)'] as $inline) {
+            foreach (self::OPENERS as $opener) {
+                $lines = $behind === ' | c |' ? "\\{$opener}" : "\\{$opener}\n{$later}# x";
+                $this->assertCertifiedDocuments($before . $inline . $between . $lines . $behind . "\n");
+            }
+        }
+    }
+
+    #[DataProvider('captioned')]
+    public function testACaptionAndAnOpenerInOneGroup(string $before, string $later, string $behind): void
+    {
+        foreach (['*a*: *b*', '*/a */*', '*a*: [x](u)'] as $inline) {
+            foreach (self::OPENERS as $opener) {
+                $lines = $later === '' ? "\\{$opener}" : "\\{$opener}\n{$later}# x";
+                $this->assertCertifiedDocuments($before . $lines . $behind . "\n^ " . $inline . "\n");
+            }
+        }
+    }
+
+    /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function captioned(): array
+    {
+        return ['quote' => ['> ', '> ', ''], 'table' => ["|= a |\n| ", '', ' |']];
+    }
+
+    public function testATitleLeavesTheEscapesOfItsBodyToTheRounds(): void
+    {
+        $source = "::: note \"*a*: *b*\"\n\\::: note\n# x\n:::\n";
+        $written = "::: note \"*a*: *b*\"\n\\::: note\n\\# x\n:::\n";
+
+        self::assertSame($written, $this->format($source, true));
+        self::assertSame($written . "\nx\n", $this->format($source . "\nx\n", true));
+    }
+
+    public function testAnAbbreviationLineTakesNoEscapeBesideARisk(): void
+    {
+        foreach (["::: note \"*a*: *b*\"\n%s*[L]: H\n:::\n", "::: note\n*a*: *b*\n\n%s*[L]: H\n:::\n"] as $group) {
+            foreach (['', "\nx\n", "\n" . self::RISKY] as $beside) {
+                self::assertSame(sprintf($group, '') . $beside, $this->format(sprintf($group, '\\') . $beside, true));
+            }
+        }
+    }
+
+    private function assertCertifiedDocuments(string $group): void
+    {
+        foreach ([$group, $group . "\nx\n"] as $document) {
+            self::assertSame($this->format($document, false), $this->format($document, true), $document);
+        }
+    }
+
+    /**
      * As carve-js writes it. An image description and a code title hold their source as it is.
      */
     public function testEachPlaceBracesASpanThatHoldsItsMark(): void

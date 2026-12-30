@@ -46,7 +46,7 @@ trait WriteLintRound
     public int $groupPassesRun = 0;
 
     /**
-     * Whether a proven group skips its pass. Off only in the test that compares both ways.
+     * Whether a proven or planned group skips its pass. Off only in the test that compares both ways.
      */
     public bool $certifiesGroups = true;
 
