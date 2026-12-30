@@ -16,9 +16,30 @@ final readonly class InputFile
      */
     public string $display;
 
-    public function __construct(private string $path)
+    /**
+     * What `fopen()` takes, or `-`.
+     */
+    public string $path;
+
+    public function __construct(string $given)
     {
-        $this->display = $path === '-' ? '<stdin>' : $path;
+        $file = new FilePath($given, 'php://stdin');
+        $this->path = $file->isStream() ? '-' : $file->path;
+        $this->display = $this->path === '-' ? '<stdin>' : $given;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Cli\FilePath $output
+     * @param resource $in Standard input, which the shell may have redirected from the file.
+     */
+    public function isFileOf(FilePath $output, $in): bool
+    {
+        if ($this->path !== '-') {
+            return (new FilePath($this->path))->isFileOf($output);
+        }
+        $file = (new FileStat(@fstat($in)))->identity();
+
+        return $file !== null && $file === $output->file();
     }
 
     /**
@@ -38,11 +59,11 @@ final readonly class InputFile
     {
         // PHP opens a directory on Linux and reads it as an empty file.
         if (@is_dir($this->path)) {
-            throw new InputError($this->path . ': is a directory');
+            throw new InputError($this->display . ': is a directory');
         }
         $stream = $this->path === '' ? false : @fopen($this->path, 'rb');
         if ($stream === false) {
-            throw new InputError($this->path . ': cannot be read');
+            throw new InputError($this->display . ': cannot be read');
         }
 
         return $this->bytes($stream);

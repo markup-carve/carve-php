@@ -73,7 +73,9 @@ delete the row, or convert the table with `carve import --from gfm`. A row with 
 [catalog](extensions.md) (`render` uses their standard renderers), and `--extension-options=JSON`, their renderer
 options keyed by name: `carve render --extensions '["carve.tabs"]' --extension-options '{"carve.tabs":{"mode":"aria"}}'`.
 An unknown name, or options for an extension the list does not name, is a usage error.
-`-` reads standard input.
+`-` reads standard input. A file is a path, also written as `file:///PATH`; `php://stdin` is `-`, and `--output` and the
+report flags also take `php://stdout`. Every other PHP stream wrapper, such as `compress.zlib://`, `php://filter` or
+`http://`, is a usage error: unpack or fetch the file first and pass it on standard input.
 
 `snippet-in-heading-id` reports a snippet use that contributes to an unauthored heading id. `carve fix` adds an id
 line based on the heading's authored text and updates direct links and cross-references to the old id. It leaves the

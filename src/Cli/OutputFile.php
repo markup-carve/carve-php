@@ -29,17 +29,18 @@ final class OutputFile
 
     private int $current = 0;
 
+    private readonly FilePath $file;
+
     /**
      * @param string $path
-     * @param array<string> $inputs
-     * @param resource $in Standard input, which the shell may have redirected from the file.
+     * @param array<\MarkupCarve\Carve\Cli\InputFile> $inputs
+     * @param resource $in Standard input.
      */
     public function __construct(private readonly string $path, array $inputs, $in)
     {
-        $own = (new FilePath($path))->target()->identity();
+        $this->file = new FilePath($path, 'php://stdout');
         foreach (array_values($inputs) as $index => $input) {
-            $identity = $input === '-' ? (new StreamFile($in))->identity() : (new FilePath($input))->target()->identity();
-            if ($identity === $own) {
+            if ($input->isFileOf($this->file, $in)) {
                 $this->withoutProduct[$index] = true;
             }
         }
@@ -80,7 +81,7 @@ final class OutputFile
         }
         $size = ftell($this->products);
         rewind($this->products);
-        if (@stream_copy_to_stream($this->products, $this->open($this->path, 'wb')) !== $size) {
+        if (@stream_copy_to_stream($this->products, $this->open($this->file->path, 'wb')) !== $size) {
             throw $this->unwritable();
         }
     }

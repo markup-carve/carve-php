@@ -47,7 +47,7 @@ final class ImportLossReport
         $written = match ($this->path) {
             '' => false,
             '-' => $this->err->end($json),
-            default => @file_put_contents($this->path, $json) === strlen($json),
+            default => @file_put_contents((new FilePath($this->path, 'php://stdout'))->path, $json) === strlen($json),
         };
         if (!$written) {
             throw new OutputError($this->path . ': cannot be written');
