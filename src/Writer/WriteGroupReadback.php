@@ -63,7 +63,7 @@ trait WriteGroupReadback
             for ($i = $first; $i <= $last; $i++) {
                 $groupOf[$i] = $g;
                 $child = $children[$i] ?? null;
-                $risk = $risk || (($child instanceof Node) && $this->nodeHasRoundRisk($child, false, false));
+                $risk = $risk || (($child instanceof Node) && $this->hasRoundRisk($child));
                 $plain = $plain && ($child instanceof Node) && $this->plain($child);
             }
             $risky += $risk ? [$g => true] : [];

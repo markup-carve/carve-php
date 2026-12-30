@@ -198,7 +198,6 @@ trait WriteCheckInitialization
             $plusEscaped,
             $undecided,
             $depthCapSeen,
-            $risk,
             isset($options['extensions']),
         );
         $cellTicks = $this->cellTicks;
@@ -462,7 +461,7 @@ trait WriteCheckInitialization
         if ($lossReadback !== null) {
             return $lossReadback;
         }
-        $certified = $this->certifiedSourceResult($tree, $layout, $options, $parsed, $localSourceForm, $risk);
+        $certified = $this->certifiedSourceResult($tree, $layout, $options, $parsed, $localSourceForm);
         if ($certified !== null) {
             return $certified;
         }

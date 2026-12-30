@@ -25,7 +25,6 @@ trait WritePassesResult
      * @param array<string, DecodedValue> $options
      * @param string|null $parsed
      * @param array{string, array<int, GroupRange>, array<int, true>}|null $form
-     * @param bool $risk Whether a group carries round risk, which only its pass settles.
      */
     private function certifiedSourceResult(
         AstNode $tree,
@@ -33,12 +32,11 @@ trait WritePassesResult
         array $options,
         ?string $parsed,
         ?array $form,
-        bool $risk,
     ): ?WriteResult {
         if ($form === null) {
             return null;
         }
-        $canonical = $risk ? null : $this->canonicalBraceGroups($options, $form);
+        $canonical = $this->canonicalBraceGroups($options, $form);
         if ($canonical !== null) {
             return new WriteResult($canonical, []);
         }

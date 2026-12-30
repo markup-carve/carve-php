@@ -610,7 +610,7 @@ trait WriteLossAndStandaloneChecks
     ): ?string {
         $children = array_values($this->nodeRead->childList($tree));
         $kept = $risky !== null;
-        $risky ??= $this->aloneRisky($children, $groups);
+        $risky ??= $this->aloneRisky($children, $groups, $source);
         if ($risky === null) {
             return null;
         }
@@ -682,21 +682,23 @@ trait WriteLossAndStandaloneChecks
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param array<int, array{int, int, int, int, bool}> $groups
+     * @param string $source The local write.
      *
      * @return array<int, true>|null
      */
-    private function aloneRisky(array $children, array $groups): ?array
+    private function aloneRisky(array $children, array $groups, string $source): ?array
     {
         $grouped = [];
         $risky = [];
-        foreach ($groups as $g => [$first, $last, , , $undecided]) {
-            $risk = $undecided;
+        foreach ($groups as $g => [$first, $last, $start, $end, $undecided]) {
+            // As in `keptGroups()`, only the group's own pass confirms an escape.
+            $risk = $undecided || str_contains(substr($source, $start, $end - $start), '\\');
             $plain = true;
             for ($i = $first; $i <= $last; $i++) {
                 $grouped[$i] = true;
                 $child = $children[$i] ?? null;
                 $risk = $risk || (($child instanceof Node)
-                    && $this->nodeHasRoundRisk($child, false, false));
+                    && $this->hasRoundRisk($child));
                 $plain = $plain && ($child instanceof Node) && $this->plain($child);
             }
             if (!$risk && !$plain) {

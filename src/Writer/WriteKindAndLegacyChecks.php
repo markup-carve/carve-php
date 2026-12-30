@@ -124,7 +124,7 @@ trait WriteKindAndLegacyChecks
      */
     private function kindInputsEligible(Node $tree, array $localOwn, string $parsed): bool
     {
-        if ($localOwn !== []) {
+        if ($localOwn !== [] || $this->textHoldsOuterMark($tree, '')) {
             return false;
         }
         if (strpbrk($parsed, Position::LEGACY_TRIGGERS) === false && !preg_match(Position::LEGACY_SLASH, $parsed)) {
@@ -230,6 +230,7 @@ trait WriteKindAndLegacyChecks
         }
         if (
             $parsed !== null && $risk && !$undecided && !$depthCapSeen && $result->diagnostics === []
+            && !$this->textHoldsOuterMark($tree, '')
             // C2-W-088: a local escape that leaves a potential opener of its kind bare goes to the kind rounds.
             && ($localEscapes === [] || RepairPlanner::settlesKinds($tree, $localEscapes, $this->nodeRead))
         ) {

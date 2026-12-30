@@ -32,8 +32,8 @@ final class DelimiterBeforeHardBreakTest extends TestCase
             'slash below a hard-break opener' => ["::: \\\nx(/u)\\/\nfoo\n:::\n", "::: \\\nx(\\/u)/\nfoo\n:::\n"],
             'slash after a word character cannot open' => ["x \\/u\\/\\\nb\n", "x \\/u/\\\nb\n"],
             'star after a word character cannot open' => ["x \\*u\\*\\\nb\n", "x \\*u*\\\nb\n"],
-            'emphasis holding a slash before the break' => ["x(/u) \\/\\\nfoo/\n", "x({/u) /\\\nfoo/}\n"],
-            'strong holding a star before the break, in a quote' => ["> a *b \\*\\\n> foo*\n", "> a {*b *\\\n> foo*}\n"],
+            'emphasis holding a slash before the break' => ["x(/u) \\/\\\nfoo/\n", "x(/u) \\/\\\nfoo/\n"],
+            'strong holding a star before the break, in a quote' => ["> a *b \\*\\\n> foo*\n", "> a *b \\*\\\n> foo*\n"],
             'emphasis below a hard-break opener stays bare' => [
                 "::: \\\na /b \\/\nfoo/\n:::\n",
                 "::: \\\na /b /\nfoo/\n:::\n",

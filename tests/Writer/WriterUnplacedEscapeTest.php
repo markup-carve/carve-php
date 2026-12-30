@@ -33,8 +33,8 @@ final class WriterUnplacedEscapeTest extends TestCase
             'braced strong holding a symbol' => ['/[x/*\*©\**', '/[x/{**©**}'],
             'braced emphasis holding a slashed word' => ['{/\/a\//}', '{//a//}'],
             'star text before a braced strong of a star' => ['*{***}*z *z', '*{***}*z \*z'],
-            // C2-W-069: an opener inside a nested span is dropped when that span closes.
-            'strong around an emphasis opening a star' => ['*/*a/*', '*/*a/*'],
+            // C2-W-069: a mark at the edge of a nested span can pair with the outer closer.
+            'strong around an emphasis opening a star' => ['*/*a/*', '{*/*a/*}'],
             // C2-W-088: each block opener behind the marker of another block takes its own escape.
             'star marker line' => ['\* * *', '\* \* *'],
             'hyphen marker line' => ['\- - -', '\- \- -'],

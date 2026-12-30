@@ -176,14 +176,36 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
-     * Neighboring paired inlines can read each other's delimiters after their local writes.
-     * Only those groups need a whole-group read-back on top of the local writer.
+     * Neighboring paired inlines can read each other's delimiters after their local writes, and only a pass braces a span
+     * whose text holds its mark. Only those groups need a whole-group read-back on top of the local writer.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      */
     private function hasRoundRisk(Node $tree): bool
     {
-        return $this->nodeHasRoundRisk($tree, false, false);
+        return $this->nodeHasRoundRisk($tree, false, false) || $this->textHoldsOuterMark($tree, '');
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $open The bare marks of the spans around the node.
+     */
+    private function textHoldsOuterMark(Node $node, string $open): bool
+    {
+        if ($node instanceof ReadonlyText) {
+            return $open !== '' && strpbrk($node->value, $open) !== false;
+        }
+        // Brackets keep a mark in their content from the spans around them.
+        $open = in_array($node->type(), Position::BRACKETED_KINDS, true) ? '' : $open . (Marks::BARE[$node->type()->value] ?? '');
+        /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
+        $children = $node->children ?? [];
+        foreach ($children as $child) {
+            if ($this->textHoldsOuterMark($child, $open)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
