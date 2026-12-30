@@ -92,5 +92,4 @@
 7635: 0.2.4 - removes checks that phpstan reports as constant; no output changed.
 7728: 0.2.4 - test reader for split case files; no consumer change.
 7732: 0.2.4 - test case cache; no consumer change.
-7733: 0.2.4 - moves the spec pin and splits its case files; behavior changes have entries of their own.
 7865: 0.2.4 - moves the spec pin; no engine behavior changed.

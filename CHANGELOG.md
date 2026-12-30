@@ -15,7 +15,7 @@ carve-php 0.2.4 keeps more of your document when formatting, importing and expor
 
 ### Breaking
 
-- One expansion reads at most 1,000 includes, refused ones counted too. Past the cap an include stays unexpanded and `include-budget` reports it. The `count` argument of `IncludeOptions` lowers the cap and cannot raise it, so split a document that needs more (#7874, markup-carve/carve#8821).
+- One expansion reads at most 1,000 includes, refused ones counted too. Past the cap an include stays unexpanded and `include-budget` reports it. The `count` argument of `Includes` lowers the cap and cannot raise it, so split a document that needs more (#7874, markup-carve/carve#8821).
 - Composer requires the `ctype` and `mbstring` extensions, which the parser and the renderers already called. Enable them, or install a polyfill that provides them (#7947).
 - The command line refuses an option named with `--option` that the command does not read; `lint`, `fix`, `migrate-ast` and `fmt` used to ignore some of them. It also refuses `--option extensions` and `--option renderers` next to `--extensions` or `--extension-options`. Remove the option the message names (#7653, #7656).
 - Reading a tree refuses a registered extension node that lacks a required slot, one with an empty required field, and a fallback that holds another extension. Correct stored trees with that shape (#7703, #7786, #7815).
@@ -35,6 +35,7 @@ carve-php 0.2.4 keeps more of your document when formatting, importing and expor
 - A claim transform can return the node it claimed as a child without overflowing the stack. One that throws keeps the core node and reports `extension-transform-failed` instead of ending the parse (#7652, #7736, #7765, #7921, #7924).
 - The index links a term of a snippet definition where the snippet is used, and counts everything it writes against its size budget (#7810, #7828, #7834, #7868).
 - With `strictLosses`, a render is refused on every loss, also when `maxLosses` is 0 or a document transform failed. The command line reports render losses at the same places as the API (#7844, #7846, #7852, #7857, #7960).
+- A render loss inside an extension that is written as its fallback is located in `fallback`, not in `children` (#7733).
 - Tables keep supplied `colspan` and `rowspan` counts beside authored span marks, and tree equality compares them, so an edit that changes one no longer gives an empty source patch (#7948).
 - HTML round trips write a `div` carrier only where no other attribute marks the `div`, and a line block measures its spaces before bidirectional controls are filtered (#7584, #7636).
 - The writer uses the same rules as the parser for delimiters, brackets, line starts and punctuation, and adds a backslash only where the text needs one. Text that five default lint rules report keeps exactly one escape. Re-check pinned `carve fmt` output (#7555, #7556, #7557, #7558, #7562, #7587, #7623, #7631, #7640, #7641, #7644, #7655, #7657, #7660, #7661, #7663, #7666).
@@ -67,6 +68,7 @@ carve-php 0.2.4 keeps more of your document when formatting, importing and expor
 - HTML and GFM import match the shared fixtures of the three engines: lists, addresses, abbreviations and whitespace reports. HTML with a no-break space beside a block no longer needs the optional Djot package (#7745, #7755, #7837, #7866, #8023).
 - Djot import reads inline content, tables and attributes as djot.js does. It reports an empty heading and a `(1)` list marker that is lost, and so does Markdown import for an empty heading (#7839, #7942, #7946).
 - Markdown import keeps a code span directly before an HTML tag, and BBCode import ends a code tag at its own closer (#7761, #7954).
+- HTML import keeps a style value that holds the character reference `&#12;` with older libxml versions, which cut it there (#7733).
 - Folder import accepts a link inside its own file, and `--report-losses` writes its report for a folder too (#7887, #7941).
 - `--output` keeps its file when a run fails, and keeps an input of the same name when the run has no result for it (#7964, #7969, markup-carve/carve#8913).
 - Trees nested deeper than 512 levels encode to JSON, decode and convert instead of failing (#7740, #7841, #7843, #7858).
