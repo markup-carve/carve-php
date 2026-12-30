@@ -660,6 +660,7 @@ trait InlineRules2
         $probe->dotsAfter = 0;
         $probe->escapeFollowingPipeAt = -1;
         for ($i = $at + 1, $n = count($nodes); $i < $n; $i++) {
+            $this->w->text->nodesReadBehindSpans++;
             $node = $nodes[$i];
             $nextType = Kinds::of($node);
             $spanSpelling = $this->simpleSpanSpelling($node);
@@ -700,7 +701,15 @@ trait InlineRules2
 
     private function multilineSpan(mixed $node, ?NodeType $type): bool
     {
-        return $node instanceof AstNode && in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)
-            && str_contains($this->read->value($node), "\n");
+        if (!$node instanceof AstNode || !in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)) {
+            return false;
+        }
+        $value = $this->read->value($node);
+        if (!str_contains($value, "\n")) {
+            return false;
+        }
+
+        // A code span without its blank lines may be written on one line.
+        return $type !== NodeType::Code || str_contains((new CodeValue($value))->joined(), "\n");
     }
 }
