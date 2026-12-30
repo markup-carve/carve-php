@@ -32,13 +32,13 @@ final class DirectoryImport
      */
     public static function run(string $source, string $output, ?ImportLossReport $losses = null): array
     {
-        $root = realpath($source);
+        $root = @realpath($source);
         if ($root === false || !is_dir($root)) {
             throw new RuntimeException("source is not a directory: $source");
         }
         HubImporter::requireLibrary(ImportFormat::Gfm);
         $final = self::futurePath($output);
-        if (file_exists($final) || is_link($final)) {
+        if (@file_exists($final) || @is_link($final)) {
             throw new RuntimeException("output already exists: $final");
         }
         if ($final === $root || str_starts_with($final, $root . DIRECTORY_SEPARATOR)) {
@@ -49,11 +49,11 @@ final class DirectoryImport
             throw new RuntimeException('source contains no Markdown files');
         }
         $parent = dirname($final);
-        if (!is_dir($parent) && !mkdir($parent, 0777, true)) {
+        if (!@is_dir($parent) && !@mkdir($parent, 0777, true)) {
             throw new RuntimeException("cannot create output parent: $parent");
         }
         $shell = $parent . '/.' . basename($final) . '-' . bin2hex(random_bytes(8));
-        if (!mkdir($shell, 0700) || !mkdir($shell . '/out')) {
+        if (!@mkdir($shell, 0700) || !@mkdir($shell . '/out')) {
             throw new RuntimeException('cannot create temporary directory');
         }
         $stage = $shell . '/out';
@@ -105,7 +105,7 @@ final class DirectoryImport
     {
         $candidate = str_starts_with($path, '/') ? $path : getcwd() . '/' . $path;
         $missing = [];
-        while (!file_exists($candidate) && !is_link($candidate)) {
+        while (!@file_exists($candidate) && !@is_link($candidate)) {
             $parent = dirname($candidate);
             if ($parent === $candidate) {
                 throw new RuntimeException("cannot resolve output path: $path");
@@ -117,7 +117,7 @@ final class DirectoryImport
             array_unshift($missing, $name);
             $candidate = $parent;
         }
-        $ancestor = realpath($candidate);
+        $ancestor = @realpath($candidate);
         if ($ancestor === false) {
             throw new RuntimeException("cannot resolve output path: $path");
         }

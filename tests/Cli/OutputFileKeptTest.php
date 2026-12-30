@@ -147,6 +147,45 @@ final class OutputFileKeptTest extends TestCase
         self::assertSame($source, file_get_contents($this->dir . '/out'));
     }
 
+    #[TestWith(['php://stdin'])]
+    #[TestWith(['php://fd/0'])]
+    public function testAStreamNameOfStandardInputMayBeTheOutput(string $name): void
+    {
+        file_put_contents($this->dir . '/ok.html', '<i>ok</i>');
+        file_put_contents($this->dir . '/out', '<b>out</b>');
+        $command = [
+            PHP_BINARY, dirname(__DIR__, 2) . '/bin/carve', 'import', '--from', 'html', '-o', $this->dir . '/out',
+            $this->dir . '/ok.html', $name,
+        ];
+        $process = proc_open($command, [['file', $this->dir . '/out', 'r']], $pipes);
+        self::assertIsResource($process);
+
+        self::assertSame(0, proc_close($process));
+        self::assertSame("/ok/\n*out*\n", file_get_contents($this->dir . '/out'));
+    }
+
+    /**
+     * Opening a pipe to look at it would block, or end its writer.
+     */
+    public function testAPipeBehindAFilterIsOpenedOnce(): void
+    {
+        if (!function_exists('posix_mkfifo')) {
+            self::markTestSkipped('needs posix_mkfifo');
+        }
+        posix_mkfifo($this->dir . '/pipe', 0600);
+        $reader = proc_open(['timeout', '10', 'cat', $this->dir . '/pipe'], [1 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($reader);
+        $carve = proc_open([
+            'timeout', '10', PHP_BINARY, dirname(__DIR__, 2) . '/bin/carve', 'render',
+            '-o', 'php://filter/resource=' . $this->dir . '/pipe', $this->dir . '/good.crv',
+        ], [], $none);
+        self::assertIsResource($carve);
+
+        self::assertSame("<p>good</p>\n", stream_get_contents($pipes[1]));
+        self::assertSame(0, proc_close($carve));
+        self::assertSame(0, proc_close($reader));
+    }
+
     public function testInputRedirectedFromAnotherFileHoldsNothingBack(): void
     {
         file_put_contents($this->dir . '/ok.html', '<p>ok</p>');

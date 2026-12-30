@@ -109,6 +109,13 @@ final class OutputFile
     {
         $stat = @stat($path);
         if ($stat === false) {
+            // A descriptor has no stat by name. Opening it copies it, where any other stream could block or lose input.
+            $stream = preg_match('~^php://(stdin|fd/\d+)$~iD', $path) === 1 ? @fopen($path, 'rb') : false;
+            $behind = $stream === false ? null : $this->streamIdentity($stream);
+            if ($behind !== null) {
+                return $behind;
+            }
+
             return (@realpath(dirname($path)) ?: dirname($path)) . '/' . basename($path);
         }
 
