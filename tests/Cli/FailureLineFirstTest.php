@@ -122,7 +122,8 @@ final class FailureLineFirstTest extends TestCase
     }
 
     /**
-     * 60 runs over one file of 100 losses hold 24 MB of diagnostics, as a long name stands on every line.
+     * 120 runs over one file of 100 losses hold 48 MB of diagnostics, as a long name stands on every line. Without
+     * opcache the code alone takes 16 MB.
      *
      * @param int $status
      * @param array<string> $last
@@ -134,9 +135,9 @@ final class FailureLineFirstTest extends TestCase
     {
         file_put_contents($this->dir . '/many.html', str_repeat('<p>a<script>x</script></p>', 100));
         $file = $this->dir . str_repeat('/.', 1900) . '/many.html';
-        $command = [PHP_BINARY, '-d', 'memory_limit=24M', dirname(__DIR__, 2) . '/bin/carve', 'import', '--from', 'html'];
+        $command = [PHP_BINARY, '-d', 'memory_limit=40M', dirname(__DIR__, 2) . '/bin/carve', 'import', '--from', 'html'];
         $process = proc_open(
-            [...$command, ...array_fill(0, 60, $file), ...$last],
+            [...$command, ...array_fill(0, 120, $file), ...$last],
             [1 => ['file', '/dev/null', 'w'], 2 => ['file', $this->dir . '/err', $mode]],
             $pipes,
         );
@@ -145,7 +146,7 @@ final class FailureLineFirstTest extends TestCase
         self::assertSame($status, proc_close($process));
         $lines = file($this->dir . '/err');
         self::assertIsArray($lines);
-        self::assertCount(6000 + count($last), $lines);
+        self::assertCount(12000 + count($last), $lines);
         self::assertStringStartsWith($last === [] ? $file : 'carve[input-unreadable]: none', $lines[0]);
     }
 
