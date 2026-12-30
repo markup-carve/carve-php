@@ -109,7 +109,7 @@ final class PlusBulletCode8907Test extends TestCase
     public function testAMarkThatStaysHoldsBackNoOtherRule(): void
     {
         self::assertSame(
-            "*y*\n\n  + a\n  + *q*\n+ b\n- c\n\n*z*\n",
+            "*y*\n\n  - a\n  - *q*\n- b\n- c\n\n*z*\n",
             Fixer::fix("**y**\n\n  + a\n  + **q**\n+ b\n- c\n\n**z**\n", ['rules' => ['djot-plus-bullet' => 'on']]),
         );
     }

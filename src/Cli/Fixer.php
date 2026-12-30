@@ -57,13 +57,14 @@ final class Fixer
     ];
 
     /**
-     * Findings on the rows of a table, which a fixed `+` mark brings where the original line was text.
+     * Findings on table rows and marker columns, which a fixed `+` mark brings where the original line was text.
      *
      * @var array<string, true>
      */
-    private const TABLE_ROW_RULES = [
+    private const SHOWN_BY_BULLETS = [
         'comment-splits-table-row' => true,
         'markdown-table-separator-row' => true,
+        'uneven-list-indent' => true,
     ];
 
     /**
@@ -304,7 +305,7 @@ final class Fixer
      */
     private function allowedCodes(FixFindings $original, FixRun $run): array
     {
-        $allowed = $run->applies('djot-plus-bullet') ? $this->notices + self::TABLE_ROW_RULES : $this->notices;
+        $allowed = $run->applies('djot-plus-bullet') ? $this->notices + self::SHOWN_BY_BULLETS : $this->notices;
         if (!$run->findings->has('plus-refused')) {
             return $allowed;
         }
