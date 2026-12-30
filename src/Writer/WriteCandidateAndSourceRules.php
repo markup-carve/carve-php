@@ -218,6 +218,7 @@ trait WriteCandidateAndSourceRules
         $pending = [$tree];
         while (($node = array_pop($pending)) !== null) {
             foreach ($this->nodeRead->heldLists($node) as $nodes) {
+                // Queued only when the list has no such class: the two checks walk everything below it.
                 $inner = [];
                 foreach ($nodes as $held) {
                     if (isset(self::RISK_CLASSES[$held::class])) {
@@ -227,17 +228,14 @@ trait WriteCandidateAndSourceRules
 
                         continue 2;
                     }
-                    if ($held instanceof ReadonlyText) {
-                        continue;
-                    }
-                    if ($node instanceof Document && $held instanceof BlockContent) {
+                    if (!$held instanceof ReadonlyText) {
                         $inner[] = $held;
-                    } else {
-                        $pending[] = $held;
                     }
                 }
-                foreach ($inner as $block) {
-                    if ($this->hasRoundRisk($block)) {
+                foreach ($inner as $held) {
+                    if (!$node instanceof Document || !$held instanceof BlockContent) {
+                        $pending[] = $held;
+                    } elseif ($this->hasRoundRisk($held)) {
                         return true;
                     }
                 }

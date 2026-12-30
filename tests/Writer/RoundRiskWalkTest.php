@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\NodeRead;
@@ -53,6 +54,35 @@ final class RoundRiskWalkTest extends TestCase
             'a footnote' => ["a[^n]\n\n[^n]: *b \\* c*\n", true],
             'a comment' => ["a\n\n%% b\n\nc\n", false],
         ];
+    }
+
+    public function testCommentsInNestedQuotesAreWalkedOnce(): void
+    {
+        $source = str_repeat('> ', 160) . "a\n";
+        for ($depth = 160; $depth > 0; $depth--) {
+            $blank = rtrim(str_repeat('> ', $depth));
+            $source .= $blank . "\n" . str_repeat('> ', $depth) . "%% c\n" . $blank . "\n";
+        }
+        $document = Carve::parse($source);
+
+        // One full walk of the same tree is the measure. Revisited subtrees make the merged walk about 50 times slower.
+        $full = $this->fastest(fn (): bool => $this->ask('nodeHasRoundRisk', $document, false, false));
+        $this->assertLessThan(10 * $full, $this->fastest(fn (): bool => $this->ask('hasRoundRisk', $document)));
+    }
+
+    /**
+     * @param \Closure(): bool $run
+     */
+    private function fastest(Closure $run): int
+    {
+        $best = PHP_INT_MAX;
+        for ($try = 0; $try < 7; $try++) {
+            $start = hrtime(true);
+            $run();
+            $best = min($best, hrtime(true) - $start);
+        }
+
+        return $best;
     }
 
     private function ask(string $method, Node $node, string|bool ...$context): bool
