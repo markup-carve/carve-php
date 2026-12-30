@@ -24,8 +24,9 @@ use ReflectionUnionType;
 trait NodeReadWrite
 {
     /**
-     * @var array<class-string, array{array<int, string>, array<int, string>, bool}> `nodeFields()`, `walkFields()`
-     *   and whether the class has `slots`, by node class, shared by every reader.
+     * @var array<class-string, array{array<int, string>, array<int, string>, bool, array<int, string>}> `nodeFields()`,
+     *   `walkFields()`, whether the class has `slots`, and the fields `heldLists()` reads, by node class, shared by every
+     *   reader.
      */
     private static array $nodeFields = [];
 
@@ -95,9 +96,22 @@ trait NodeReadWrite
      */
     public function heldLists(Node $node): array
     {
+        $fields = (self::$nodeFields[$node::class] ??= $this->classifyNodeFields(new ReflectionClass($node)))[3];
+        if ($fields === ['children']) {
+            /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
+            $children = $node->children ?? [];
+
+            return $children === [] ? [] : [$children];
+        }
         $lists = [];
-        $pending = array_values($this->walkedValues($node));
-        for ($at = 0; isset($pending[$at]); $at++) {
+        $pending = [];
+        foreach ($fields as $name) {
+            $value = $node->{$name};
+            if ($value !== null && $value !== []) {
+                $pending[] = $value;
+            }
+        }
+        for ($at = 0; array_key_exists($at, $pending); $at++) {
             $value = $pending[$at];
             if ($value instanceof Node) {
                 $lists[] = [$value];
@@ -121,7 +135,7 @@ trait NodeReadWrite
     /**
      * @param \ReflectionClass<\MarkupCarve\Carve\Ast\Node> $class
      *
-     * @return array{array<int, string>, array<int, string>, bool}
+     * @return array{array<int, string>, array<int, string>, bool, array<int, string>}
      */
     private function classifyNodeFields(ReflectionClass $class): array
     {
@@ -151,7 +165,8 @@ trait NodeReadWrite
             $names[] = 'children';
         }
 
-        return [$names, $walked, $class->hasProperty('slots')];
+        // `segments` holds positions only.
+        return [$names, $walked, $class->hasProperty('slots'), array_values(array_diff($walked, ['segments']))];
     }
 
     private function holdsNodes(?ReflectionType $type): bool

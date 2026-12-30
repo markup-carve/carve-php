@@ -96,3 +96,4 @@
 8034: 0.2.4 - moves the spec pin; no engine behavior changed.
 8044: 0.2.4 - fixes a slow HTML import that #7875 introduced after 0.2.3; no output changed.
 8045: 0.2.4 - the release pull request; changelog and docs only.
+8052: 0.2.4 - removes a formatter slowdown that #8043 introduced after 0.2.3; no output changed.
