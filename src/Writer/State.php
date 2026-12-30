@@ -41,11 +41,6 @@ final class State
     public bool $planMode = false;
 
     /**
-     * @var array<string, array<int, true>>
-     */
-    public array $planEscapes = [];
-
-    /**
      * C2-B-238: the label brackets of leaf extensions that take a backslash, by text path.
      *
      * @var array<string, array<int, true>>

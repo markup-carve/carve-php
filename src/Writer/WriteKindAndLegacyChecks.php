@@ -7,10 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use LogicException;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\HardBreak;
-use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -209,11 +206,8 @@ trait WriteKindAndLegacyChecks
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<int, array{int, int, int, int, bool}>|null $groups
-     * @param bool $undecided
      * @param bool $risk
      * @param string|null $parsed
-     * @param bool $depthCapSeen
-     * @param array<string, array<int, true>> $localEscapes
      */
     private function checkedEarlySettlement(
         Node $tree,
@@ -223,26 +217,10 @@ trait WriteKindAndLegacyChecks
         ?array $groups,
         ?string $parsed,
         bool $risk,
-        bool $undecided,
-        bool $depthCapSeen,
-        array $localEscapes,
     ): ?WriteResult {
         $settled = $this->settled($tree, $layout, $options, $result, $groups, $parsed, $risk);
         if ($settled !== null) {
             return $settled;
-        }
-        if (
-            $this->certifiesGroups && $parsed !== null && $risk && !$undecided && !$depthCapSeen && $result->diagnostics === []
-            && !$this->textHoldsOuterMark($tree, '')
-            // C2-W-088: a local escape that leaves a potential opener of its kind bare goes to the kind rounds.
-            // The local write does not record each backslash of a line start.
-            && ($localEscapes === [] ? !str_contains($result->source, Atom::ESCAPE)
-                : RepairPlanner::settlesKinds($tree, $localEscapes, $this->nodeRead) && !$this->mayHideBlock($tree, $localEscapes))
-        ) {
-            $planned = $this->planCandidate($tree, $layout, $options);
-            if ($planned !== null) {
-                return $planned;
-            }
         }
         $children = $this->nodeRead->children($tree);
         if (
@@ -257,38 +235,6 @@ trait WriteKindAndLegacyChecks
         }
 
         return null;
-    }
-
-    /**
-     * Whether an escape may keep a line from opening a block. Bare, that block can report openers of its own, in this
-     * or another field of the group, which only the rounds see (C2-W-088). An escape behind a word or a node cannot.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param array<string, array<int, true>> $escapes
-     */
-    private function mayHideBlock(Node $tree, array $escapes): bool
-    {
-        foreach ($escapes as $path => $offsets) {
-            $value = $this->nodeRead->value($this->nodeRead->at($tree, $path));
-            $cut = (int)strrpos($path, '/');
-            $before = (int)substr($path, $cut + 1) - 1;
-            $previous = $before < 0 ? null : $this->nodeRead->at($tree, substr($path, 0, $cut) . '/' . $before);
-            $behindNode = $previous !== null && !$previous instanceof SoftBreak && !$previous instanceof HardBreak;
-            foreach ($offsets as $at => $_) {
-                $line = substr($value, 0, $at);
-                $break = strrpos($line, "\n");
-                if ($break === false ? !$behindNode && !self::startsWithWord($line) : !self::startsWithWord(substr($line, $break + 1))) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    private static function startsWithWord(string $line): bool
-    {
-        return preg_match('/\A[A-Za-z]+ /', $line) === 1;
     }
 
     /**

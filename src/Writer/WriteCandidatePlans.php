@@ -200,46 +200,4 @@ trait WriteCandidatePlans
 
         return $this->remembered('marked', [$tree, $layout, $options, $escapes, $bare, $scope], $write);
     }
-
-    /**
-     * One planned group write: model its leaf sources, apply the ordered escape decisions, and check the final tree.
-     * A plan without a decision leaves the caller's repair state unchanged.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, mixed> $options
-     */
-    private function planCandidate(Node $tree, ?Layout $layout, array $options): ?WriteResult
-    {
-        $nodes = $this->nodeRead->childList($tree);
-        if (count($nodes) !== 1) {
-            return null;
-        }
-        $plan = new Plan();
-        PlanPlaces::note($plan, $nodes, '/children', true);
-        if ($plan->undecided !== null) {
-            return null;
-        }
-        $first = $this->writeInternal($tree, $layout, $options + ['__plan' => $plan], null);
-        if (PlanReason::forGroup($plan, $nodes, '/children', $first) !== null || $plan->respell !== []) {
-            return null;
-        }
-        if ($plan->escapes !== [] && !RepairPlanner::settlesKinds($tree, $plan->escapes, $this->nodeRead)) {
-            return null;
-        }
-        if (Text::treePairOpeners($tree, $plan->escapes) !== []) {
-            return null;
-        }
-        $source = $plan->escapes === [] ? $first
-            : $this->writeInternal($tree, $layout, $options + [
-                '__planMode' => true,
-                '__planEscapes' => $plan->escapes,
-            ], null);
-        if ($source->diagnostics !== []) {
-            return null;
-        }
-        $expected = $this->trimmedPrint($tree, $layout, $options);
-
-        return $this->readsBack($source->source, $expected, $options) ? $source : null;
-    }
 }

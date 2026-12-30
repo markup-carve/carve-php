@@ -549,8 +549,7 @@ trait WriteCandidateAndSourceRules
             laterGroup: isset($options['__laterGroup']),
         );
         $w->plan = $this->planFrom($options);
-        $w->planMode = $this->planModeFrom($options, $w->plan);
-        $w->planEscapes = $this->plannedEscapesFrom($options);
+        $w->planMode = $w->plan !== null;
         $this->applyGroupOptions($w, $options);
         $w->caseEightLinks = array_fill_keys(array_filter(
             is_array($options['__caseEight'] ?? null) ? $options['__caseEight'] : [],
@@ -650,41 +649,6 @@ trait WriteCandidateAndSourceRules
         $plan = $options['__plan'] ?? null;
 
         return $plan instanceof Plan ? $plan : null;
-    }
-
-    /**
-     * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Writer\Plan|null $plan
-     */
-    private function planModeFrom(array $options, ?Plan $plan): bool
-    {
-        return ($options['__planMode'] ?? false) === true || $plan !== null;
-    }
-
-    /**
-     * @param array<string, mixed> $options
-     *
-     * @return array<string, array<int, true>>
-     */
-    private function plannedEscapesFrom(array $options): array
-    {
-        $given = $options['__planEscapes'] ?? null;
-        if (!is_array($given)) {
-            return [];
-        }
-        $escapes = [];
-        foreach ($given as $path => $offsets) {
-            if (!is_string($path) || !is_array($offsets)) {
-                continue;
-            }
-            foreach ($offsets as $at => $asked) {
-                if (is_int($at) && $asked === true) {
-                    $escapes[$path][$at] = true;
-                }
-            }
-        }
-
-        return $escapes;
     }
 
     /**

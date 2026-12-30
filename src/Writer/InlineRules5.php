@@ -84,7 +84,7 @@ trait InlineRules5
         $taken = $this->takenByPrefix($c, $length - strlen($value));
         $c->fragmentFrom += $taken;
         if ($this->w->planMode) {
-            $c->pairEscapes = ($this->w->planEscapes[$c->textPath] ?? []) + $label;
+            $c->pairEscapes = $label;
             $written = $this->w->text->escape($value, $c, $next);
             $c->pairEscapes = [];
         } else {

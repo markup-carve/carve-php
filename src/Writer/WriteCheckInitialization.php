@@ -298,9 +298,6 @@ trait WriteCheckInitialization
             $groups,
             $parsed,
             $risk,
-            $undecided,
-            $depthCapSeen,
-            $localEscapes,
         );
         if ($settled !== null) {
             return $settled;

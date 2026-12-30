@@ -173,7 +173,11 @@ final class CertifiedGroupSlotsTest extends TestCase
 
     public function testAnAbbreviationLineTakesNoEscapeBesideARisk(): void
     {
-        foreach (["::: note \"*a*: *b*\"\n%s*[L]: H\n:::\n", "::: note\n*a*: *b*\n\n%s*[L]: H\n:::\n"] as $group) {
+        $groups = [
+            "::: note \"*a*: *b*\"\n%s*[L]: H\n:::\n", "::: note\n*a*: *b*\n\n%s*[L]: H\n:::\n",
+            "::: note \"*a*: *b*\"\n%s*[L]: H\n\nword \\...\n:::\n",
+        ];
+        foreach ($groups as $group) {
             foreach (['', "\nx\n", "\n" . self::RISKY] as $beside) {
                 self::assertSame(sprintf($group, '') . $beside, $this->format(sprintf($group, '\\') . $beside, true));
             }
