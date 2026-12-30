@@ -75,61 +75,11 @@ final class ImportFixturesTest extends TestCase
     public const PROVENANCE = [];
 
     /**
-     * Expected results a ruling corrected after the pinned spec commit (markup-carve/carve#7764), until the pin moves.
+     * Expected results a ruling corrected after the pinned spec commit, until the pin moves.
      *
      * @var array<string, array<string, mixed>>
      */
-    public const CORRECTED = [
-        // A definition follows the case of its heading like an inline link (markup-carve/carve#3323).
-        'test-gfm-a8f0db2a02' => [
-            'tree' => [
-                'type' => 'document',
-                'astVersion' => '3.0',
-                'children' => [
-                    [
-                        'type' => 'heading',
-                        'level' => 1,
-                        'generatedId' => 'Install-Steps',
-                        'children' => [['type' => 'text', 'value' => 'Install Steps']],
-                    ],
-                    [
-                        'type' => 'paragraph',
-                        'children' => [
-                            [
-                                'type' => 'link',
-                                'href' => '#Install-Steps',
-                                'key' => 'go',
-                                'namespace' => 'link',
-                                'refForm' => 'full',
-                                'children' => [['type' => 'text', 'value' => 'steps']],
-                            ],
-                        ],
-                    ],
-                    [
-                        'type' => 'link_reference_definition',
-                        'href' => '#Install-Steps',
-                        'key' => 'go',
-                        'namespace' => 'link',
-                    ],
-                ],
-            ],
-            'carve' => "= Install Steps\n\n[steps][go]\n\n[go]: #Install-Steps\n",
-            'losses' => [],
-        ],
-    ];
-
-    /**
-     * Rows with two equal headings: the link to the second one takes its Carve id (markup-carve/carve#8811), until the
-     * pin moves.
-     *
-     * @var array<string, string>
-     */
-    public const REPEATED_HEADINGS = [
-        'test-gfm-581a7ba594' => 'constructoq',
-        'test-gfm-7363c28e14' => 'constructor',
-        'test-gfm-a0d2e749d7' => 'prototype',
-        'test-gfm-a1fa4c5b20' => 'prototypq',
-    ];
+    public const CORRECTED = [];
 
     /**
      * @return array<string, array{0: array<string, JsonValue>, 1: string}>
@@ -202,28 +152,6 @@ final class ImportFixturesTest extends TestCase
     }
 
     /**
-     * @return array{tree: array<string, JsonValue>, carve: string}
-     */
-    private static function repeatedHeading(string $id): array
-    {
-        $heading = ['type' => 'heading', 'level' => 1, 'generatedId' => $id, 'children' => [['type' => 'text', 'value' => $id]]];
-        $link = ['type' => 'link', 'href' => "#$id-2", 'children' => [['type' => 'text', 'value' => 'a']]];
-
-        return [
-            'tree' => [
-                'type' => 'document',
-                'astVersion' => '3.0',
-                'children' => [
-                    $heading,
-                    ['generatedId' => "$id-2"] + $heading,
-                    ['type' => 'paragraph', 'children' => [$link]],
-                ],
-            ],
-            'carve' => "= $id\n\n= $id\n\n[a](#$id-2)\n",
-        ];
-    }
-
-    /**
      * @param array<string, JsonValue> $case
      * @param string $from
      *
@@ -232,9 +160,6 @@ final class ImportFixturesTest extends TestCase
     private function mismatches(array $case, string $from): array
     {
         $expected = self::CORRECTED[$case['id']] ?? $case['expected'];
-        if (isset(self::REPEATED_HEADINGS[$case['id']])) {
-            $expected = self::repeatedHeading(self::REPEATED_HEADINGS[$case['id']]) + $expected;
-        }
         if (isset(self::PROVENANCE[$case['id']])) {
             unset($expected['tree']['extensions'], $expected['tree']['data']);
         }

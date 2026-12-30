@@ -16,35 +16,23 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-W-106, C2-W-156: the separator row of a Markdown table (carve#8881). The cases are newer than the pin; they leave
- * `spec/ahead` with its rules.
+ * C2-W-106, C2-W-156: the separator row of a Markdown table (carve#8881), and the rule data and cases of `spec/ahead`,
+ * which leave it as soon as the pin states them.
  */
 final class SeparatorRow8881Test extends TestCase
 {
     use LintCaseAssertions;
 
-    /**
-     * @return array<string, array{array<string, mixed>}>
-     */
-    public static function cases(): array
+    public function testCasesAheadOfThePin(): void
     {
-        $out = [];
-        foreach (Corpus::file('ahead/lint-cases.json')['cases'] as $case) {
-            $out[$case['id']] = [$case];
+        $pinned = Corpus::clauseCases();
+        $cases = Corpus::file('ahead/lint-cases.json')['cases'];
+        self::assertIsArray($cases);
+        foreach ($cases as $case) {
+            self::assertSame('lint', $case['kind']);
+            self::assertNotEquals($case, $pinned[$case['id']] ?? null, 'the pin already states ' . $case['id']);
+            $this->checkLintCase($case);
         }
-
-        return $out;
-    }
-
-    /**
-     * @param array<string, mixed> $case
-     */
-    #[DataProvider('cases')]
-    public function testCaseAheadOfThePin(array $case): void
-    {
-        self::assertSame('lint', $case['kind']);
-        self::assertNotEquals($case, Corpus::clauseCases()[$case['id']] ?? null, 'the pin already states this case');
-        $this->checkLintCase($case);
     }
 
     /**

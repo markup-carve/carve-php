@@ -341,7 +341,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => 'ab25c819c9c43e4423495a3779144c849ee4c1be',
+        'commit' => '0334ec5c5d4d3e47c621c96bb4a8712655751b96',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -450,6 +450,7 @@ final class Tables
         'carve.spoilerBlock' => false,
         'carve.tab' => false,
         'carve.tabNormalize' => false,
+        'carve.tableChart' => false,
         'carve.tabs' => true,
         'carve.term' => false,
         'carve.toc' => false,
@@ -482,6 +483,9 @@ final class Tables
         ],
         'carve.tab' => [
             'body' => 0,
+        ],
+        'carve.tableChart' => [
+            'table' => 0,
         ],
         'carve.tabs' => [
             'tabs' => 1,
@@ -1725,7 +1729,18 @@ final class Tables
             ],
         ],
         'extension-fallback-rendered' => [
-            'Rendered the fallback of the extension "${name}", which has no matching renderer',
+            [
+                'when' => 'no renderer matches the node',
+                'text' => 'Rendered the fallback of the extension "${name}", which has no matching renderer',
+            ],
+            [
+                'when' => 'a transform returns a node that does not validate',
+                'text' => 'Invalid transform of ${name}; the core source node was retained',
+            ],
+            [
+                'when' => 'a table cannot be drawn as a chart',
+                'text' => '${name} kept the table without a chart: ${reason}',
+            ],
         ],
         'fence-closer-indented' => [
             'This line closes the block opened on line ${line} although it is indented differently. If it is content, make the outer fence longer.',
@@ -2302,7 +2317,10 @@ final class Tables
         'extension-fallback-rendered' => [
             'warning',
             'render-loss',
-            'Rendered the fallback of the extension "${name}", which has no matching renderer',
+            [
+                'when' => 'no renderer matches the node',
+                'text' => 'Rendered the fallback of the extension "${name}", which has no matching renderer',
+            ],
         ],
         'extension-renderer-failed' => [
             'warning',

@@ -5607,7 +5607,7 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "const SPEC_COMMIT = \"ab25c819c9c43e4423495a3779144c849ee4c1be\"",
+            "const SPEC_COMMIT = \"0334ec5c5d4d3e47c621c96bb4a8712655751b96\"",
             "const SPEC_VERSION = \"0.2\""
         ],
         "methods": [
