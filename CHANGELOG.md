@@ -32,6 +32,7 @@ carve-php 0.2.4 keeps more of your document when formatting, importing and expor
 - The panel of a tab carries the authored id, classes and other attributes of its tab, so a link to the tab has a target (markup-carve/carve#8880). The PlantUML renderer writes the attributes and the title of its fence (#7944, #7950).
 - A reference in an included file takes its attributes from the definition in that file. The mark of a footnote carries its language and direction (#7817, #7947).
 - List tables keep their caption where a profile refuses the extension, number the notes of the caption first and resolve their references in every export (#7850, #7900, #7911).
+- A `chart` or `vega-lite` fence whose JSON holds `<!--<script>` no longer hides the content behind it (#8035).
 - A claim transform can return the node it claimed as a child without overflowing the stack. One that throws keeps the core node and reports `extension-transform-failed` instead of ending the parse (#7652, #7736, #7765, #7921, #7924).
 - The index links a term of a snippet definition where the snippet is used, and counts everything it writes against its size budget (#7810, #7828, #7834, #7868).
 - With `strictLosses`, a render is refused on every loss, also when `maxLosses` is 0 or a document transform failed. The command line reports render losses at the same places as the API (#7844, #7846, #7852, #7857, #7960).
@@ -58,7 +59,8 @@ carve-php 0.2.4 keeps more of your document when formatting, importing and expor
 - `fmt` no longer reports a whole list and its later items as lost, or escapes those items, when a list marker holds only a carriage return and another line ends in one too (#8027, #8029).
 - A second `carve fmt` no longer drops a backslash before a bracket in a paragraph whose brackets reach the inline nesting limit (#8017).
 - `comment-in-reference-label` follows the parser: it reads code spans, notes, images and wrapped lines before it reports a comment (#7632, #7668, #7683, #7688, #7694, #7700, #7704, #7719).
-- Lint checks joined table rows by their source, reads the fallback of an extension in link text, and ties findings to the included file they stand in. `formatWithDiagnostics` lists parse findings in source order (#7629, #7638, #7676, #7720, #7727, #7736, #7742).
+- Lint checks joined table rows by their source, reads the fallback of an extension in link text, and ties findings to the included file they stand in. `formatWithDiagnostics` lists parse findings in source order. Lint control comments and the checks of colon fences follow the source when an extension drops or moves part of what it claims (#7629, #7638, #7676, #7720, #7727, #7736, #7742, #8036).
+- `colon-fence-length-mismatch` no longer takes a colon run inside a comment, code or raw block for the closer of a container, so it also reports a container that has no other closer (#8038).
 - `deprecated-separator-row` no longer reports a row below a head, a colon between hyphens or a no-break space (#8030, markup-carve/carve#8881).
 - `carve fix` leaves out a fix that would break a reference, and keeps stacked fence attributes, metadata after a fence and a lone dot in its list item (#7553, #7554, #7870, #7885).
 - `carve fix` with `djot-plus-bullet` turned on leaves a `+` line alone that is code, a comment or a table row once the `+` marks around it are list items. It used to write `-` there. It rewrites every `+` bullet of a list with uneven markers, and its time grows linearly with the number of bullets (#8018, #8032, markup-carve/carve#8907).
