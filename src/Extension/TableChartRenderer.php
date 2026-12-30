@@ -86,8 +86,7 @@ final readonly class TableChartRenderer implements NeedsHostServices
 
     private function marker(string $json): string
     {
-        return $this->build !== null ? ($this->build)($json)
-            : '<script type="application/json">' . str_replace(['</', '<!--'], ['<\\/', '<\\u0021--'], $json) . '</script>';
+        return $this->build !== null ? ($this->build)($json) : JsonScript::element($json);
     }
 
     private function figure(Table $table): Table

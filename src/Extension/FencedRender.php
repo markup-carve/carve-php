@@ -67,7 +67,7 @@ final class FencedRender
         $render = static function (TypedNode $node, RenderHost $host) use ($contentMode, $tag, $figure, $cssClass, $label): OutputNode {
             $source = FenceExtension::source($node);
             $body = $contentMode === FenceContent::Json
-                ? '<script type="application/json">' . str_replace('</', '<\\/', $source) . '</script>'
+                ? JsonScript::element($source)
                 : str_replace(['&', '<'], ['&amp;', '&lt;'], $source);
 
             return $figure(new Element($tag, FenceAttributes::of($node, $host, $cssClass, $label), [new Raw($body)]), $host);

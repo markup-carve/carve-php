@@ -102,6 +102,17 @@ final class FencedRenderersTest extends TestCase
         $this->assertSame(1, substr_count($guarded, '</script>'));
     }
 
+    public function testJsonModeWritesACommentOpenerAsAJsonEscape(): void
+    {
+        foreach (['chart' => FencedRender::chart(), 'vega-lite' => FencedRender::vegaLite()] as $word => $bundle) {
+            $this->assertSame(
+                '<div class="' . $word . '" role="img" aria-label="' . $word . '">'
+                    . '<script type="application/json"><\\u0021--<script></script></div>',
+                self::html("```{$word}\n<!--<script>\n```", $bundle),
+            );
+        }
+    }
+
     public function testAnUnclaimedLanguageStaysCore(): void
     {
         $this->assertSame(Carve::render("```python\nprint(1)\n```"), self::html("```python\nprint(1)\n```", FencedRender::d2()));
