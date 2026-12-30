@@ -89,3 +89,10 @@
 7359: spec pin bump to the carve 0.2.1 tag; no engine behavior changed.
 7551: cites the 0.2.3 merges in CHANGELOG.md; no shipped source changed.
 7552: spec pin bump to the carve 0.2.3 tag; no engine behavior changed.
+7635: 0.2.4 - removes checks that phpstan reports as constant; no output changed.
+7728: 0.2.4 - test reader for split case files; no consumer change.
+7732: 0.2.4 - test case cache; no consumer change.
+7865: 0.2.4 - moves the spec pin; no engine behavior changed.
+8034: 0.2.4 - moves the spec pin; no engine behavior changed.
+8044: 0.2.4 - fixes a slow HTML import that #7875 introduced after 0.2.3; no output changed.
+8045: 0.2.4 - the release pull request; changelog and docs only.

@@ -9,16 +9,87 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-31
+
+carve-php 0.2.4 keeps more of your document when formatting, importing and exporting, caps includes at 1,000 per document and can draw charts from tables.
+
+### Breaking
+
+- One expansion reads at most 1,000 includes, refused ones counted too. Past the cap an include stays unexpanded and `include-budget` reports it. The `count` argument of `Includes` lowers the cap and cannot raise it, so split a document that needs more (#7874, markup-carve/carve#8821).
+- Composer requires the `ctype` and `mbstring` extensions, which the parser and the renderers already called. Enable them, or install a polyfill that provides them (#7947).
+- Composer refuses `php-collective/djot` 0.1.38 and later, which stopped Djot import with a fatal error. Stay on 0.1.37 until a later release supports them (#8042).
+- The command line refuses an option named with `--option` that the command does not read; `lint`, `fix`, `migrate-ast` and `fmt` used to ignore some of them. It also refuses `--option extensions` and `--option renderers` next to `--extensions` or `--extension-options`. Remove the option the message names (#7653, #7656).
+- Reading a tree refuses a registered extension node that lacks a required slot, one with an empty required field, and a fallback that holds another extension. Correct stored trees with that shape (#7703, #7786, #7815).
+
 ### Fixes
 
-- The writer keeps a heading when a carriage return and a line feed in front of its content stand in two nodes of a supplied tree, such as one in small caps, or have blanks between them (markup-carve/carve#8958).
-- `carve fix` with `djot-plus-bullet` turned on leaves a `+` line alone that is code, a comment or a table row once the `+` marks around it are list items. It used to write `-` there. Other fixes leave such new code alone too. A bullet whose fix would add a finding stays and holds back fewer of the other bullets, and the time now grows linearly with the number of bullets (markup-carve/carve#8907).
-- The writer escapes a `{%` in a mark or link text in front of a line comment when the `%}` stands behind the mark. The text between them used to become a comment (#7806, #8016).
-- `fmt` no longer reports a whole list and its later items as lost, or escapes those items, when a list marker holds only a carriage return and another line ends in one too (#8027).
-- Writing a tree with deeply nested small caps no longer takes cubic time (#8006).
-- `fmt` indents the lazy lines of a list in a `::: >` quote also when a comment stands between the closing fence and the caption (markup-carve/carve#8977).
+- A straight quote behind a colon or an equals sign closes when a space, the end of the text or closing punctuation follows, so `"Note:"` no longer ends in an opening quote. Re-check pinned HTML with such quotes (#7813, markup-carve/carve#8734).
+- An image keeps percent signs in its alt text, also over several lines, behind an unclosed note and in a long paragraph. Images and notes read the same behind any number of unclosed openers (#7709, #7714, #7738, #7756, #7779, #7784, #7788, #7804).
+- A `+` region keeps the attached description lists, comments and quote captions of its target and ends where the target ends. A standalone `+` ends a code fence or comment block that opens left of the item's content column (#7648, #7649, #7651, #7673, #7680, #7684).
+- A tab behind a list or description marker counts in the content column, a task box below a merged marker line is read, and a mark beside a braced comment that does not form stays a mark (#7647, #7727, #7735, #7781).
+- Snippets expand once in the caption of an include, and a snippet copy keeps its content, attributes and languages and resolves its references in the file of its definition (#7559, #7735, #7740, #7764, #7772, #7775, #7836).
+- Included footnotes keep one backlink in their last paragraph and are numbered once, includes in the definitions outside a selection expand, and each render loss of included content names the include sites (#7881, #7888, #7892).
+- An extension written as its fallback keeps its attributes, language and direction on a wrapping `<div>` or `<span>`, and an extension copied by a glossary, an index or a table of contents keeps its own (#7639, #7710, #7711, #7757, #7771, #7775, #7799, #7815).
+- The panel of a tab carries the authored id, classes and other attributes of its tab, so a link to the tab has a target (markup-carve/carve#8880). The PlantUML renderer writes the attributes and the title of its fence (#7944, #7950).
+- A reference in an included file takes its attributes from the definition in that file. The mark of a footnote carries its language and direction (#7817, #7947).
+- List tables keep their caption where a profile refuses the extension, number the notes of the caption first and resolve their references in every export (#7850, #7900, #7911).
+- A `chart` or `vega-lite` fence whose JSON holds `<!--<script>` no longer hides the content behind it (#8035).
+- A claim transform can return the node it claimed as a child without overflowing the stack. One that throws keeps the core node and reports `extension-transform-failed` instead of ending the parse (#7652, #7736, #7765, #7921, #7924).
+- The index links a term of a snippet definition where the snippet is used, and counts everything it writes against its size budget (#7810, #7828, #7834, #7868).
+- With `strictLosses`, a render is refused on every loss, also when `maxLosses` is 0 or a document transform failed. The command line reports render losses at the same places as the API (#7844, #7846, #7852, #7857, #7960).
+- A render loss inside an extension that is written as its fallback is located in `fallback`, not in `children` (#7733).
+- Tables keep supplied `colspan` and `rowspan` counts beside authored span marks, and tree equality compares them, so an edit that changes one no longer gives an empty source patch (#7948).
+- HTML round trips write a `div` carrier only where no other attribute marks the `div`, and a line block measures its spaces before bidirectional controls are filtered (#7584, #7636).
+- The writer uses the same rules as the parser for delimiters, brackets, line starts and punctuation, and adds a backslash only where the text needs one. Text that five default lint rules report keeps exactly one escape. Re-check pinned `carve fmt` output (#7555, #7556, #7557, #7558, #7562, #7587, #7623, #7631, #7640, #7641, #7644, #7655, #7657, #7660, #7661, #7663, #7666).
+- Arrows, carets, pipes, braces and notes in front of a link keep the escapes they need and read back unchanged (#7665, #7669, #7672, #7681, #7696, #7701, #7717, #7737, #7743, #7760, #7767, #7793, #7794, #7797, #7803, #7807, #7816, #7818).
+- The writer keeps your spelling of captions, titles and other inline slots where it reads back. Where nothing else reads back, it escapes the punctuation of the affected text in one step instead of dropping a node (#7637, #7638, #7642, #7654, #7659, #7686, #7819, #7830, #7860).
+- A line comment stays on its own line and is left out and reported in a line block. Formatting no longer moves the lines of a braced comment (#7560, #7643, #7762, #7782, #7838, #7867).
+- `fmt` indents the lazy lines of a list in a `::: >` quote also when a comment stands between the closing fence and the caption (#8026, markup-carve/carve#8977).
+- A line break in a pipe table cell is written as a continuation row, and HTML import keeps a `<br>` in such a cell as a hard break. A row whose breaks would add more than 10,000 empty cells gets spaces, with a report (#7814, #7822, #7894, markup-carve/carve#8738).
+- The writer puts an empty comment into an empty list item, description or term, so the list around it reads back. Blank blocks and line breaks in front of the content no longer end the list (#7825, #7862, #7869, #7886, #7895, #8009).
+- A blank line in a code span is written as spaces, with a report, instead of breaking the span. A code span stays whole when its lines are joined (#7875, #7889).
+- The writer keeps a heading that starts with a line break, also when a carriage return and a line feed in front of its content stand in two nodes of a supplied tree or have blanks between them (#8005, #8025, markup-carve/carve#8958).
+- An inline extension is written in its source form only where that form reads back in its place, and as its fallback otherwise. A field without a spelling no longer costs the whole extension (#7687, #7691, #7702, #7770, #7771, #7880, #7901, #7909, #7913).
+- A supplied `colspan` without span marks is written as at most 1,000 columns, with a report. ProseMirror conversion applies the same limit in both directions, so a small document no longer runs out of memory (#7986, #7993, markup-carve/carve#8946).
+- The writer reports each lost node, field, line break and text once, at its own place in the tree. Losses beside another loss, behind a line comment, in line blocks and in the document's own fields used to go unreported (#7627, #7667, #7677, #7708, #7782, #7808, #7829, #7832, #7854, #7856, #7906, #7922, #7953, #7958, #7992, #7995, #7998, #7999, #8007).
+- It also reports the losses in a caption below a section, soft breaks at the end of a caption, and arrows that the text beside them takes (#8013, #8015, #8019).
+- Table losses are reported at the cell, comment, group or span that is lost, not at the whole table, also where a code span joins two cells. A table, a code block or a figure that reads back is not reported (#7910, #7923, #7927, #7930, #7932, #7934, #7952, #7962, #7967, #7971, #7983, #7988, #8021).
+- Text beside a lost node keeps its escapes and no longer reads back as a link, a raw node, a comment, an arrow or an attribute (#7766, #7840, #7872, #7879, #7897, #7916, #7919, #7920, #7929, #7931, #7945, #7963, #7979, #7980, #8000, #8002, #8003).
+- Links, attributes and copied citations stay in place beside another loss, or have a report (#7956, #7985, #7991, #8004, #8008, #8011).
+- The writer escapes a `{%` in a mark or link text in front of a line comment when the `%}` stands behind the mark. The text between them used to become a comment (#7806, #8016, #8020).
+- `fmt` no longer reports a whole list and its later items as lost, or escapes those items, when a list marker holds only a carriage return and another line ends in one too (#8027, #8029).
+- The writer puts braces around a span whose text holds its own mark at an edge (`{*/*a/*}`), and leaves them out where one backslash is enough. Text is written the same whatever stands beside it (#8043).
 - A second `carve fmt` no longer drops a backslash before a bracket in a paragraph whose brackets reach the inline nesting limit (#8017).
-- `writeWithDiagnostics` no longer reports a table, a code block or a figure that reads back, beside another block that is lost. A loss in its caption keeps its own report.
+- `comment-in-reference-label` follows the parser: it reads code spans, notes, images and wrapped lines before it reports a comment (#7632, #7668, #7683, #7688, #7694, #7700, #7704, #7719).
+- Lint checks joined table rows by their source, reads the fallback of an extension in link text, and ties findings to the included file they stand in. `formatWithDiagnostics` lists parse findings in source order. Lint control comments and the checks of colon fences follow the source when an extension drops or moves part of what it claims (#7629, #7638, #7676, #7720, #7727, #7736, #7742, #8036).
+- `colon-fence-length-mismatch` no longer takes a colon run inside a comment, code or raw block for the closer of a container, so it also reports a container that has no other closer (#8038).
+- `deprecated-separator-row` no longer reports a row below a head, a colon between hyphens or a no-break space (#8030, markup-carve/carve#8881).
+- `carve fix` leaves out a fix that would break a reference, and keeps stacked fence attributes, metadata after a fence and a lone dot in its list item (#7553, #7554, #7870, #7885).
+- `carve fix` with `djot-plus-bullet` turned on leaves a `+` line alone that is code, a comment or a table row once the `+` marks around it are list items. It used to write `-` there. It rewrites every `+` bullet of a list with uneven markers, and its time grows linearly with the number of bullets (#8018, #8032, markup-carve/carve#8907).
+- `renderDiff` compares the trees after document transforms, applies `softBreak`, and marks changed captions, attributes, extension slots, emptied paragraphs, unresolved references and content outside the profile (#7748, #7763, #7778, #7815, #7868, #7877, #7884, #7896).
+- Markdown, plain-text and ANSI exports give each footnote of an expanded document its own label. Markdown export replaces a label that GFM does not read with `note_1`, `note_2` and so on (#7873, #7961, markup-carve/carve#8823, markup-carve/carve#8900).
+- Markdown export writes the right anchor for repeated headings and for headings with footnotes, and no empty lines for dropped content. The exports report refused snippets and keep empty code lines, a final backslash and long item numbers (#7853, #7859, #7864, #7966).
+- HTML and GFM import match the shared fixtures of the three engines: lists, addresses, abbreviations and whitespace reports. HTML with a no-break space beside a block no longer needs the optional Djot package (#7745, #7755, #7837, #7866, #8023).
+- Djot import reads inline content, tables and attributes as djot.js does. It reports an empty heading and a `(1)` list marker that is lost, and so does Markdown import for an empty heading (#7839, #7942, #7946).
+- Djot import works without `league/commonmark`. It used to stop with a fatal error, although only `php-collective/djot` is documented as needed (#8042).
+- Markdown import keeps a code span directly before an HTML tag, and BBCode import ends a code tag at its own closer (#7761, #7954).
+- HTML import keeps a style value that holds the character reference `&#12;` with older libxml versions, which cut it there (#7733).
+- Folder import accepts a link inside its own file, and `--report-losses` writes its report for a folder too (#7887, #7941).
+- `--output` keeps its file when a run fails, and keeps an input of the same name when the run has no result for it (#7964, #7969, markup-carve/carve#8913).
+- Trees nested deeper than 512 levels encode to JSON, decode and convert instead of failing (#7740, #7841, #7843, #7858).
+
+### Improvements
+
+- The optional `TableChart` extension draws a bar, line or pie chart from a pipe table and keeps the table below it as the accessible data (#7972, markup-carve/carve#8921).
+- The new lint rule `markdown-table-separator-row`, on by default, reports the separator row of a pasted Markdown table when every cell has three or more hyphens. `deprecated-separator-row` stays a migration notice for the shorter runs, and the two never report the same row (#8030, markup-carve/carve#8881).
+- Word and Google Docs paste reads CSS page breaks as page breaks and keeps CSS comments, snippet copies and section headings around them (#7777, #7798, #7809).
+- GFM import resolves links to repeated headings by their GitHub anchor (#7876).
+- `lintWithDiagnostics` returns the findings with the number of include failures held back (#7561).
+- HTML import names the `listTable` option where it flattens the blocks of a table cell (#7826).
+- Repeated openers, nested references and small caps, claimed divs, wide tags, many attribute blocks and tables with many losses are read, written and linted in linear time (#7634, #7747, #7776, #7785, #7787, #7790, #7805, #7824, #7882, #7915, #7947, #7951, #7955, #7965, #7982, #8006, #8014, #8024).
+- `fmt`, import and lint skip checks that cannot change the result (#7630, #7705, #7758, #7769, #7821, #7833, #7927, #7968, #8022).
+- Formatting a line with many unclosed tags such as `<a href="x"> <b` takes time in proportion to its length; it used to grow with the square (#8039).
+- The guides, the command help and the API comments match the engine on options, upgrade rules and BBCode import (#7633, #7933).
 
 ## [0.2.3] - 2026-12-17
 
