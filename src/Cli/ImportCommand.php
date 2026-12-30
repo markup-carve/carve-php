@@ -436,11 +436,6 @@ final class ImportCommand
     }
 
     /**
-     * @phpstan-param array<mixed> $args
-     * @phpstan-param array<mixed> $state
-     */
-
-    /**
      * @phpstan-param array<string> $args
      * @phpstan-param ImportState $state
      */
@@ -471,11 +466,6 @@ final class ImportCommand
     }
 
     /**
-     * @phpstan-param array<mixed> $args
-     * @phpstan-param array<mixed> $state
-     */
-
-    /**
      * @phpstan-param array<string> $args
      * @phpstan-param ImportState $state
      */
@@ -483,11 +473,6 @@ final class ImportCommand
     {
         $state['from'] = self::valueFlag($name, $embedded ?? ($args[++$i] ?? null), $state['from'], $state['options']);
     }
-
-    /**
-     * @phpstan-param array<mixed> $args
-     * @phpstan-param array<mixed> $state
-     */
 
     /**
      * @phpstan-param array<string> $args
@@ -504,11 +489,6 @@ final class ImportCommand
         }
         $state['options'][$option] = !isset(self::NEGATED_SWITCHES[$name]);
     }
-
-    /**
-     * @phpstan-param array<mixed> $args
-     * @phpstan-param array<mixed> $state
-     */
 
     /**
      * @phpstan-param array<string> $args
