@@ -89,8 +89,31 @@ final class OutputPathCollisionTest extends TestCase
             self::assertSame(2, $status, $report);
             self::assertStringEqualsFile('src/doc.md', "# a\n");
         }
+        if (is_dir('/proc/self/fd')) {
+            $command = 'exec "$0" "$1" import --from gfm --directory src -o out --report-losses /proc/self/fd/3/doc.md 3<src';
+            $process = proc_open(
+                ['sh', '-c', $command, PHP_BINARY, dirname(__DIR__, 2) . '/bin/carve'],
+                [1 => ['file', 'log', 'w'], 2 => ['redirect', 1]],
+                $pipes,
+            );
+            self::assertIsResource($process);
+            self::assertSame(2, proc_close($process));
+            self::assertStringEqualsFile('src/doc.md', "# a\n");
+        }
         unlink('src/doc.md');
         rmdir('src');
+    }
+
+    public function testAReportMayBeTheTargetOfASkippedLink(): void
+    {
+        mkdir('src');
+        file_put_contents('src/doc.md', "# a\n");
+        symlink('../r.json', 'src/latest');
+        [$status, , $err] = $this->carve(['import', '--from', 'gfm', '--directory', 'src', '-o', 'out', '--report-losses', 'r.json']);
+        self::assertSame([0, true], [$status, is_file('r.json')], $err);
+        array_map(unlink(...), ['src/doc.md', 'src/latest', ...array_filter((array)glob('out/*'), is_string(...))]);
+        rmdir('src');
+        rmdir('out');
     }
 
     public function testAFileUriIsThePathBehindIt(): void

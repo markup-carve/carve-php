@@ -81,7 +81,8 @@ final class ReportPaths
         $entries = new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS | FilesystemIterator::CURRENT_AS_PATHNAME);
         /** @var string $entry */
         foreach (new RecursiveIteratorIterator($entries, flags: RecursiveIteratorIterator::CATCH_GET_CHILD) as $entry) {
-            if ($this->file($entry, true) === $file) {
+            // The import skips links.
+            if (!is_link($entry) && $this->file($entry, true) === $file) {
                 throw new UsageError('--report-losses names a file of --directory: ' . $report);
             }
         }
@@ -134,7 +135,7 @@ final class ReportPaths
                 continue;
             }
             $next = '/' . implode('/', [...$folder, $segment]);
-            if (preg_match(self::STREAM, $next) === 1) {
+            if ($rest === [] && preg_match(self::STREAM, $next) === 1) {
                 return null;
             }
             $target = $links < self::MAX_LINKS && @is_link($next) ? @readlink($next) : false;
