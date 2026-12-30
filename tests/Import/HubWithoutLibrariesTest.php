@@ -32,4 +32,20 @@ final class HubWithoutLibrariesTest extends TestCase
         $this->assertSame([2, '', "carve[input-invalid]: gfm $commonmark\n"], $report['directory']);
         $this->assertFalse($report['directoryOutput']);
     }
+
+    public function testDjotImportNeedsNoCommonMark(): void
+    {
+        $script = dirname(__DIR__) . '/fixtures/djot-without-commonmark/run.php';
+        $sources = ["# Hi\n\n{.a}\nText *b*\n", "- a\n- b\n", "- a\n\n- b\n", "x[^n]\n\n[^n]: note\n"];
+        $process = proc_open([PHP_BINARY, $script], [['pipe', 'r'], ['pipe', 'w'], ['redirect', 1]], $pipes);
+        $this->assertIsResource($process);
+        fwrite($pipes[0], json_encode($sources, JSON_THROW_ON_ERROR));
+        fclose($pipes[0]);
+        $output = (string)stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        proc_close($process);
+
+        $expected = ["= Hi\n\n{.a}\nText *b*\n", "- a\n- b\n", "- a\n\n- b\n", "x[^n]\n\n[^n]: note\n"];
+        $this->assertSame($expected, json_decode($output, true), $output);
+    }
 }

@@ -21,7 +21,6 @@ use MarkupCarve\Carve\Import\Hub\JoinedRuns;
 use MarkupCarve\Carve\Import\Hub\MarkdownDialect;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
 use MarkupCarve\Carve\Import\Hub\NoteKeys;
-use MarkupCarve\Carve\Import\Hub\NoteParagraphs;
 use MarkupCarve\Carve\Import\Hub\Sink;
 use MarkupCarve\Carve\Option\Adapter;
 use MarkupCarve\Carve\Option\ImportFormat;
@@ -36,6 +35,14 @@ use MarkupCarve\Carve\OptionErrorReason;
 final class HubImporter
 {
     use HubImporterBodies;
+
+    /**
+     * Marks a `<p>` that does not make its list loose. Djot import reads it too, so it cannot sit in a class that
+     * needs league/commonmark.
+     *
+     * @var string
+     */
+    public const TIGHT_PARAGRAPH = 'data-carve-import-tight';
 
     /**
      * The optional Composer package and class each format renders HTML with.
@@ -467,14 +474,14 @@ final class HubImporter
                     $pending[] = $child;
                 }
             }
-            unset($node->attrs[NoteParagraphs::TIGHT]);
+            unset($node->attrs[self::TIGHT_PARAGRAPH]);
             if ((!$node->isElement('ul') && !$node->isElement('ol')) || $node->has('data-carve-tight')) {
                 continue;
             }
             $loose = false;
             foreach ($node->children as $item) {
                 $paragraph = $item->isElement('li') ? $item->firstElement('p') : null;
-                if ($paragraph !== null && !$paragraph->has(NoteParagraphs::TIGHT)) {
+                if ($paragraph !== null && !$paragraph->has(self::TIGHT_PARAGRAPH)) {
                     $loose = true;
 
                     break;
