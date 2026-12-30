@@ -214,6 +214,8 @@ final readonly class TypedParse
             $claimed = $claims === null ? null : $this->claimed($doc, $claims);
             $entries = $findings ? $this->entries($sink, $doc, $claims, $claimed) : [];
             $parsedDoc = $doc;
+            $changed = $claimed !== null && $claimed !== $doc;
+            $unclaimed = $changed && $layout !== null && str_contains($source, ':::') ? $doc : null;
             $doc = $claimed ?? $doc;
             if ($placed || $claimScope !== null && $this->slotCopies === SlotCopies::Unresolved) {
                 // A parse gives its tree as the engine parse does: the positions were for the claim transforms only.
@@ -232,7 +234,7 @@ final readonly class TypedParse
             }
         }
         [$entries, $suppressed] = Cap::apply($entries, $this->options, false);
-        $this->remember($doc, $positions ? $source : null, $snippets, $expander, $claimed !== null, $ownLines, $sink);
+        $this->remember($doc, $positions ? $source : null, $snippets, $expander, $claimed !== null, $ownLines, $sink, $unclaimed);
 
         return new ParseResult($doc, $entries, $suppressed);
     }
@@ -245,6 +247,7 @@ final readonly class TypedParse
         bool $claimed,
         ?OwnLines $ownLines,
         TypedTreeSink $sink,
+        ?Document $unclaimed,
     ): void {
         TypedSources::remember(
             $doc,
@@ -257,6 +260,7 @@ final readonly class TypedParse
             $source === null ? null : $ownLines,
             $this->renderQuotes,
             $sink->positions?->joinedText,
+            $unclaimed,
         );
     }
 

@@ -603,7 +603,7 @@ final class DataModel
                 $this->walkRows($item, $rows, $pipeTables);
             }
             if (
-                !$c->writerRangesOnly
+                !$c->writerRangesOnly && !$c->colonRunsOnly
                 && ($type === 'heading' || $type === 'link' || $type === 'figure_group' || self::field($item->node, 'attrs') !== null)
             ) {
                 $this->walkIds($item, $seenIds, $numberedPanels, $fragments);
@@ -1684,6 +1684,19 @@ final class DataModel
         return $closed;
     }
 
+    /**
+     * The bare colon runs outside verbatim text, by line index.
+     *
+     * @return array<int, \stdClass>
+     */
+    public function bareColonRuns(): array
+    {
+        return array_filter(
+            $this->lines,
+            static fn (stdClass $line): bool => $line->shape === 'div_bare_run' && !isset(self::VERBATIM[$line->leaf]),
+        );
+    }
+
     // Track nested colon runs and container boundaries in source order.
 
     private function markColonContainers(): void
@@ -1700,7 +1713,8 @@ final class DataModel
             ['block_quote', 'list_item', 'footnote', 'definition_description'],
             true,
         )));
-        $colon = $this->colonEntries($pathBlocks, $bounds);
+        $source = $this->context->sourceColonRuns;
+        $colon = $source === null ? $this->colonEntries($pathBlocks, $bounds) : [];
         $closed = $this->closedColons($colon, $pathBlocks);
         foreach ($colon as $entry) {
             $entry->closed = isset($closed[$entry->path]);
@@ -1708,6 +1722,11 @@ final class DataModel
         usort($colon, static fn (stdClass $a, stdClass $b): int => $a->start <=> $b->start);
         $this->markColonLines($pathBlocks, $bounds, $colon);
         $this->markOwnClosers($colon);
+        foreach ($source ?? [] as $i => $run) {
+            $this->lines[$i]->open_colon = $run->open_colon;
+            $this->lines[$i]->closes_container = $run->closes_container;
+            $this->lines[$i]->own_closer = $run->own_closer;
+        }
     }
 
     /**
@@ -1721,13 +1740,11 @@ final class DataModel
         $nextBound = 0;
         $openBounds = [];
         $colon = [];
-        // The source layout records one view of a claimed node; a fallback copy of its source opens no container.
-        $layout = $this->context->layoutEntries;
         $colonBlocks = array_values(array_filter($pathBlocks, static fn (stdClass $block): bool => in_array(
             $block->type,
             ['div', 'directive', 'admonition', 'figure_group', 'line_block'],
             true,
-        ) && is_string($block->path) && isset($layout[$block->path])));
+        )));
         self::orderBlocks($colonBlocks, 'opener_start', false);
         foreach ($colonBlocks as $block) {
             if (
