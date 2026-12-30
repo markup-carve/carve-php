@@ -17,6 +17,7 @@ carve-php 0.2.4 keeps more of your document when formatting, importing and expor
 
 - One expansion reads at most 1,000 includes, refused ones counted too. Past the cap an include stays unexpanded and `include-budget` reports it. The `count` argument of `Includes` lowers the cap and cannot raise it, so split a document that needs more (#7874, markup-carve/carve#8821).
 - Composer requires the `ctype` and `mbstring` extensions, which the parser and the renderers already called. Enable them, or install a polyfill that provides them (#7947).
+- Composer refuses `php-collective/djot` 0.1.38 and later, which stopped Djot import with a fatal error. Stay on 0.1.37 until a later release supports them (#8042).
 - The command line refuses an option named with `--option` that the command does not read; `lint`, `fix`, `migrate-ast` and `fmt` used to ignore some of them. It also refuses `--option extensions` and `--option renderers` next to `--extensions` or `--extension-options`. Remove the option the message names (#7653, #7656).
 - Reading a tree refuses a registered extension node that lacks a required slot, one with an empty required field, and a fallback that holds another extension. Correct stored trees with that shape (#7703, #7786, #7815).
 
@@ -57,6 +58,7 @@ carve-php 0.2.4 keeps more of your document when formatting, importing and expor
 - Links, attributes and copied citations stay in place beside another loss, or have a report (#7956, #7985, #7991, #8004, #8008, #8011).
 - The writer escapes a `{%` in a mark or link text in front of a line comment when the `%}` stands behind the mark. The text between them used to become a comment (#7806, #8016, #8020).
 - `fmt` no longer reports a whole list and its later items as lost, or escapes those items, when a list marker holds only a carriage return and another line ends in one too (#8027, #8029).
+- The writer puts braces around a span whose text holds its own mark at an edge (`{*/*a/*}`), and leaves them out where one backslash is enough. Text is written the same whatever stands beside it (#8043).
 - A second `carve fmt` no longer drops a backslash before a bracket in a paragraph whose brackets reach the inline nesting limit (#8017).
 - `comment-in-reference-label` follows the parser: it reads code spans, notes, images and wrapped lines before it reports a comment (#7632, #7668, #7683, #7688, #7694, #7700, #7704, #7719).
 - Lint checks joined table rows by their source, reads the fallback of an extension in link text, and ties findings to the included file they stand in. `formatWithDiagnostics` lists parse findings in source order. Lint control comments and the checks of colon fences follow the source when an extension drops or moves part of what it claims (#7629, #7638, #7676, #7720, #7727, #7736, #7742, #8036).
@@ -69,6 +71,7 @@ carve-php 0.2.4 keeps more of your document when formatting, importing and expor
 - Markdown export writes the right anchor for repeated headings and for headings with footnotes, and no empty lines for dropped content. The exports report refused snippets and keep empty code lines, a final backslash and long item numbers (#7853, #7859, #7864, #7966).
 - HTML and GFM import match the shared fixtures of the three engines: lists, addresses, abbreviations and whitespace reports. HTML with a no-break space beside a block no longer needs the optional Djot package (#7745, #7755, #7837, #7866, #8023).
 - Djot import reads inline content, tables and attributes as djot.js does. It reports an empty heading and a `(1)` list marker that is lost, and so does Markdown import for an empty heading (#7839, #7942, #7946).
+- Djot import works without `league/commonmark`. It used to stop with a fatal error, although only `php-collective/djot` is documented as needed (#8042).
 - Markdown import keeps a code span directly before an HTML tag, and BBCode import ends a code tag at its own closer (#7761, #7954).
 - HTML import keeps a style value that holds the character reference `&#12;` with older libxml versions, which cut it there (#7733).
 - Folder import accepts a link inside its own file, and `--report-losses` writes its report for a folder too (#7887, #7941).
