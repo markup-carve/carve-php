@@ -24,6 +24,11 @@ final class TextWriteContext extends Text
     use TextContextSearch;
 
     /**
+     * The nodes read ahead of a span for the line behind it, for the tests that count work.
+     */
+    public int $nodesReadBehindSpans = 0;
+
+    /**
      * @var array{string, int, int}
      */
     private array $boundsLast = ['', -1, -1];
