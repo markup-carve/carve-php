@@ -54,6 +54,6 @@ final readonly class StrictLossGate
 
     public function message(string $display, int $count): string
     {
-        return "carve[render-loss]: {$display}: {$count} render losses under --strict-losses\n";
+        return "{$display}: {$count} render losses under --strict-losses";
     }
 }
