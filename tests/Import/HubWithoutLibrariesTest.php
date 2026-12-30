@@ -36,9 +36,7 @@ final class HubWithoutLibrariesTest extends TestCase
     public function testDjotImportNeedsNoCommonMark(): void
     {
         $script = dirname(__DIR__) . '/fixtures/djot-without-commonmark/run.php';
-        $sources = ["# Hi\n\n{.a}\nText *b*\n", "- a\n- b\n", "- a\n\n- b\n", "x[^n]\n\n[^n]: note\n"];
-        $arguments = array_map(escapeshellarg(...), [PHP_BINARY, $script, json_encode($sources, JSON_THROW_ON_ERROR)]);
-        $output = shell_exec(implode(' ', $arguments) . ' 2>&1');
+        $output = shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' 2>&1');
         $this->assertIsString($output);
 
         $expected = ["= Hi\n\n{.a}\nText *b*\n", "- a\n- b\n", "- a\n\n- b\n", "x[^n]\n\n[^n]: note\n"];
