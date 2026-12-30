@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Lint\RegexDialect;
 use MarkupCarve\Carve\Writer\NodeRead;
+use MarkupCarve\Carve\Writer\Text;
 use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
@@ -695,7 +696,7 @@ final class TextLintEscapes
     }
 
     /**
-     * Only the last delimiter of a run can be unclosed. A backslash masks it for an earlier run on the line,
+     * Only the last delimiter of a run can be unclosed. A backslash masks it for an earlier run,
      * but it still counts as a later delimiter for its own run. Stop at an intervening non-opener.
      *
      * @param string $source
@@ -709,7 +710,7 @@ final class TextLintEscapes
     {
         $places = [];
         $owner = $text[$at] >> 32;
-        if (strpos($source, $source[$at], $at + 1) !== false) {
+        if (preg_match('%(?<!\\\\)(?:\\\\\\\\)*+\\' . $source[$at] . '%', $source, offset: $at + 1) === 1) {
             return [];
         }
         $paragraph = $this->paragraphOf($paths[$owner]);
@@ -719,7 +720,8 @@ final class TextLintEscapes
         $boundary = false;
         for ($i = $at - 1; $i > 0; $i--) {
             // A soft break splits the writer's text nodes but belongs to the same lint run.
-            if (!isset($text[$i]) && str_contains('[]{}`*/', $source[$i])) {
+            // Punctuation of no text belongs to another node. A quote prefix, a row joint and an escape do not end the run.
+            if (!isset($text[$i]) && Text::isPunct($source[$i]) && !str_contains('\\>+', $source[$i])) {
                 $boundary = true;
             }
             if ($source[$i] !== $source[$at]) {
