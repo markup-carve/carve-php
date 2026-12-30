@@ -88,7 +88,8 @@ final readonly class PathSyntax
         }
         $path = (string)preg_replace('~(?<=[^/. ])[. ]+(?=/|$)~D', '', $path);
 
-        return function_exists('mb_strtolower') ? mb_strtolower($path, 'UTF-8') : strtolower($path);
+        // Upper case, as NTFS compares: a lower case depends on the letters around it, such as the final sigma.
+        return function_exists('mb_convert_case') ? mb_convert_case($path, MB_CASE_UPPER_SIMPLE, 'UTF-8') : strtoupper($path);
     }
 
     /**
@@ -103,10 +104,10 @@ final readonly class PathSyntax
         // `\\?\C:\x` and `\\?\UNC\server\share` are the long forms of `C:\x` and `\\server\share`.
         $path = (string)preg_replace(['~^//[?.]/(?=[a-z]:)~i', '~^//[?.]/UNC/~i'], ['', '//'], $path);
         // PHP reads `C:x` as `C:\x`, not from the working folder of the drive.
-        if (preg_match('~^(?:(//[^/]+/+[^/]+)|([a-z]:)|/)/*~i', $path, $match) !== 1) {
+        if (preg_match('~^(?:(//[^/]+)/+([^/]+)|([a-z]:)|/)/*~i', $path, $match) !== 1) {
             return ['', $path];
         }
-        $root = ($match[1] ?? '') . ($match[2] ?? '') . '/';
+        $root = implode('/', array_filter(array_slice($match, 1), static fn (string $part): bool => $part !== '')) . '/';
 
         return [$root, substr($path, strlen($match[0]))];
     }
