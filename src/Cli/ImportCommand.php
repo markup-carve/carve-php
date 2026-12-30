@@ -411,6 +411,11 @@ final class ImportCommand
         ];
         $count = count($args);
         for ($i = 0; $i < $count; $i++) {
+            if ($args[$i] === '--') {
+                array_push($state['files'], ...array_slice($args, $i + 1));
+
+                break;
+            }
             if (!self::parseArgument($args, $i, $state)) {
                 return [null, [], [], null, null, null];
             }

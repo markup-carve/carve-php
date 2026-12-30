@@ -519,6 +519,10 @@ trait CommandOperations
         if (isset($options['idPrefix']) && $to !== 'html') {
             throw new UsageError('option --id-prefix is only read by HTML rendering');
         }
+        // The Markdown export links mentions and tags; the other exports write their text.
+        if (isset($options['social']) && in_array($to, ['plain', 'ansi'], true)) {
+            throw new UsageError('option social: not read by the ' . $to . ' export');
+        }
         $input = ($parsed['values']['from-ast'] ?? false) ? self::typedTree($source, $options) : $source;
 
         return $to !== 'html'

@@ -12,7 +12,7 @@ require $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__) . '/vendor/autol
 
 $args = array_slice($argv, 1);
 // Import skips the general command class, which it does not need and which costs a cold call more to compile.
-if (($args[0] ?? null) === 'import' && !in_array('--version', $args, true) && !in_array('--help', $args, true)) {
+if (($args[0] ?? null) === 'import' && array_intersect(['--version', '-V', '--help', '-h'], $args) === []) {
     exit(ImportCommand::main(array_slice($args, 1), STDIN, STDOUT, STDERR));
 }
 
