@@ -65,7 +65,8 @@ final class UnclaimedFacts
 
     private function scan(): void
     {
-        foreach ($this->claimed->lines as $i => $line) {
+        foreach ($this->claimed->lines as $line) {
+            $i = $line->number - 1;
             $colons = str_contains($line->text, ':::');
             if ($colons || str_contains($line->text, 'carve-lint-')) {
                 $this->marked[] = $line->number;

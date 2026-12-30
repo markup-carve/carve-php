@@ -14,14 +14,14 @@ use stdClass;
 final class BlockBounds extends stdClass
 {
     public function __construct(
-        public mixed $type,
-        public mixed $path,
-        public mixed $start,
-        public mixed $end,
-        public mixed $opener_start,
-        public mixed $opener_text = null,
-        public mixed $line = null,
-        public mixed $last_line = null,
+        public string $type,
+        public string $path,
+        public int $start,
+        public int $end,
+        public int $opener_start,
+        public ?string $opener_text = null,
+        public Line|LineRecord|null $line = null,
+        public Line|LineRecord|null $last_line = null,
     ) {
     }
 }

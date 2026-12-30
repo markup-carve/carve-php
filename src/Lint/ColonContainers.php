@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
-use stdClass;
-
 /**
  * The colon containers open at each bare colon run (C2-B-108, C2-B-109, C2-B-125).
  *
@@ -31,13 +29,13 @@ final class ColonContainers
 
     /**
      * @param array<int, \MarkupCarve\Carve\Lint\ColonRun> $runs The bare runs outside verbatim text, in source order.
-     * @param list<\stdClass> $blocks The block bounds in the order of `ordered()`.
+     * @param list<\MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord> $blocks As `ordered()` gives them.
      */
     public function mark(array $runs, array $blocks): void
     {
         $owners = array_values(array_filter(
             $blocks,
-            static fn (stdClass $block): bool => in_array($block->type, self::OWNERS, true),
+            static fn (BlockBounds|BlockRecord $block): bool => in_array($block->type, self::OWNERS, true),
         ));
         $containers = $this->containers($blocks, $owners);
         $this->markClosed($containers, $blocks);
@@ -58,13 +56,13 @@ final class ColonContainers
     /**
      * The blocks in source order, an outer block before the inner one that starts with it.
      *
-     * @param list<\stdClass> $blocks
+     * @param list<\MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord> $blocks
      *
-     * @return list<\stdClass>
+     * @return list<\MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord>
      */
     public static function ordered(array $blocks): array
     {
-        $order = static fn (stdClass $a, stdClass $b): int => ($a->start <=> $b->start)
+        $order = static fn (BlockBounds|BlockRecord $a, BlockBounds|BlockRecord $b): int => ($a->start <=> $b->start)
             ?: (strlen($a->path) <=> strlen($b->path));
         $previous = null;
         foreach ($blocks as $block) {
@@ -80,8 +78,8 @@ final class ColonContainers
     }
 
     /**
-     * @param list<\stdClass> $blocks
-     * @param list<\stdClass> $owners
+     * @param list<\MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord> $blocks
+     * @param list<\MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord> $owners
      *
      * @return list<\MarkupCarve\Carve\Lint\ColonContainer>
      */
@@ -89,14 +87,14 @@ final class ColonContainers
     {
         $blocks = array_values(array_filter(
             $blocks,
-            static fn (stdClass $block): bool => in_array($block->type, self::TYPES, true),
+            static fn (BlockBounds|BlockRecord $block): bool => in_array($block->type, self::TYPES, true),
         ));
-        usort($blocks, static fn (stdClass $a, stdClass $b): int => $a->opener_start <=> $b->opener_start);
+        usort($blocks, static fn (BlockBounds|BlockRecord $a, BlockBounds|BlockRecord $b): int => $a->opener_start <=> $b->opener_start);
         $next = 0;
         $open = [];
         $containers = [];
         foreach ($blocks as $block) {
-            $width = strspn($block->opener_text, ':');
+            $width = strspn($block->opener_text ?? '', ':');
             if ($width < 3) {
                 continue;
             }
@@ -110,13 +108,13 @@ final class ColonContainers
                     'admonition' => 'admonition',
                     'figure_group' => 'figure group',
                     'line_block' => 'line block',
-                    default => preg_match('/^:{3,}[ \t]+\\\\(?:[ \t]|$)/', $block->opener_text) ? 'hard-break block' : 'div',
+                    default => preg_match('/^:{3,}[ \t]+\\\\(?:[ \t]|$)/', $block->opener_text ?? '') ? 'hard-break block' : 'div',
                 },
                 start: $start,
                 end: $block->end,
                 owner: self::ownerAt($start, $owners, $next, $open),
-                firstLine: $block->line->number,
-                lastLine: $block->last_line->number,
+                firstLine: $block->line->number ?? 0,
+                lastLine: $block->last_line->number ?? 0,
                 path: $block->path,
             );
         }
@@ -128,9 +126,9 @@ final class ColonContainers
      * The path of the innermost owner at an offset; the offsets of one cursor ascend.
      *
      * @param int $at
-     * @param list<\stdClass> $owners
+     * @param list<\MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord> $owners
      * @param int $next
-     * @param array<int, \stdClass> $open
+     * @param array<int, \MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord> $open
      */
     private static function ownerAt(int $at, array $owners, int &$next, array &$open): string
     {
@@ -154,7 +152,7 @@ final class ColonContainers
      * that no block inside it covers: a run that closed a child is the child's closer.
      *
      * @param list<\MarkupCarve\Carve\Lint\ColonContainer> $containers
-     * @param list<\stdClass> $blocks
+     * @param list<\MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord> $blocks
      */
     private function markClosed(array $containers, array $blocks): void
     {
@@ -200,7 +198,7 @@ final class ColonContainers
     /**
      * @param array<int, \MarkupCarve\Carve\Lint\ColonRun> $runs
      * @param list<\MarkupCarve\Carve\Lint\ColonContainer> $containers
-     * @param list<\stdClass> $owners
+     * @param list<\MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord> $owners
      */
     private function markOpen(array $runs, array $containers, array $owners): void
     {

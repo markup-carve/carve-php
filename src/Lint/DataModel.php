@@ -182,12 +182,12 @@ final class DataModel
     private const ROW_GROUPS = ['table_head', 'table_body', 'table_foot'];
 
     /**
-     * @var list<\stdClass>
+     * @var list<\MarkupCarve\Carve\Lint\LineRecord>
      */
     public array $lines = [];
 
     /**
-     * @var list<\stdClass>
+     * @var list<\MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord>
      */
     public array $blocks = [];
 
@@ -1274,7 +1274,7 @@ final class DataModel
             $itemOwnerType = $c->nodeTypes[$itemPath] ?? 'document';
             if (!(($this->acceptBlock)($type, $parentType, $itemOwnerType, $node, $start, $end, $item->index))) {
                 if ($needBounds && ($pathless === null || self::coversPathless($pathless, $start, $end))) {
-                    $this->blocks[] = new BlockBounds(...$bounds);
+                    $this->blocks[] = $bounds;
                 }
 
                 continue;
@@ -1296,14 +1296,14 @@ final class DataModel
             // A record the rules keep carries the same span fields, so it is its own bounds entry.
             $kept = ($this->onBlock)($record);
             if ($needBounds && ($pathless === null || self::coversPathless($pathless, $start, $end))) {
-                $this->blocks[] = $kept ? $record : new BlockBounds(...$bounds);
+                $this->blocks[] = $kept ? $record : $bounds;
             }
         }
         $this->blockWalked = [];
     }
 
     /**
-     * @phpstan-return array{\MarkupCarve\Carve\Ast\Node, array{int, int}|null, int, int, \stdClass}|null
+     * @phpstan-return array{\MarkupCarve\Carve\Ast\Node, array{int, int}|null, int, int, \MarkupCarve\Carve\Lint\LineRecord}|null
      */
     private function blockStart(WalkedNode $item, bool $needBounds): ?array
     {
@@ -1362,9 +1362,9 @@ final class DataModel
      * @phpstan-param \MarkupCarve\Carve\Ast\Node $node
      * @phpstan-param array<mixed>|null $span
      *
-     * @phpstan-return array{array<string, mixed>, int, string|null, \stdClass|null}
+     * @phpstan-return array{\MarkupCarve\Carve\Lint\BlockBounds, int, string|null, \MarkupCarve\Carve\Lint\LineRecord|null}
      */
-    private function blockBounds(WalkedNode $item, AstNode $node, ?array $span, int $start, int $end, stdClass $line, int $quotes): array
+    private function blockBounds(WalkedNode $item, AstNode $node, ?array $span, int $start, int $end, LineRecord $line, int $quotes): array
     {
         $c = $this->context;
         $type = $item->type;
@@ -1372,19 +1372,12 @@ final class DataModel
         $lastLine = null;
         $checkOpener = $type === NodeType::Div->value || self::field($node, 'attrs') !== null;
         $opener = $checkOpener ? $this->context->layout->openerStart($start, $quotes) : $start;
-        $bounds = [
-            'type' => $type,
-            'path' => $item->path,
-            'start' => $start,
-            'end' => $end,
-            'opener_start' => $opener,
-        ];
         if (in_array($type, ColonContainers::TYPES, true)) {
             $openerText = $c->layout->openerText($opener);
             $lastLine = $this->lines[($span === null ? $item->endLine : $c->lineOf(max($start, $end - 1))) - 1] ?? $line;
-            $bounds['opener_text'] = $openerText;
-            $bounds['line'] = $line;
-            $bounds['last_line'] = $lastLine;
+            $bounds = new BlockBounds($type, $item->path, $start, $end, $opener, $openerText, $line, $lastLine);
+        } else {
+            $bounds = new BlockBounds($type, $item->path, $start, $end, $opener);
         }
 
         return [$bounds, $opener, $openerText, $lastLine];
@@ -1400,8 +1393,8 @@ final class DataModel
         ?array $span,
         int $start,
         int $end,
-        stdClass $line,
-        ?stdClass $lastLine,
+        LineRecord $line,
+        ?LineRecord $lastLine,
         int $opener,
         ?string $openerText,
         int $quotes,
@@ -1526,7 +1519,7 @@ final class DataModel
                 && ($previous->start > $block->start
                     || ($previous->start === $block->start && strlen($previous->path) > strlen($block->path)))
             ) {
-                usort($this->blocks, static fn (stdClass $a, stdClass $b): int => ($a->start <=> $b->start)
+                usort($this->blocks, static fn (BlockBounds|BlockRecord $a, BlockBounds|BlockRecord $b): int => ($a->start <=> $b->start)
                     ?: (strlen($a->path) <=> strlen($b->path)));
 
                 break;
@@ -1570,7 +1563,7 @@ final class DataModel
     }
 
     /**
-     * @param list<\stdClass> $blocks In source order.
+     * @param list<\MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord> $blocks In source order.
      *
      * @return array<int, \MarkupCarve\Carve\Lint\ColonRun> The bare runs outside verbatim text, by line index.
      */
@@ -1588,7 +1581,7 @@ final class DataModel
     }
 
     /**
-     * @param list<\stdClass> $blocks In source order.
+     * @param list<\MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord> $blocks In source order.
      */
     private function fillPaths(array $blocks): void
     {
