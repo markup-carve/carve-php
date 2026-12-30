@@ -55,7 +55,8 @@ cannot be combined with `--json` or `--fix`. Every switch `--NAME` also takes th
 take `--report-losses FILE`, which writes the losses as JSON (`-` is standard error; a directory import
 writes one entry per Markdown file, before it creates `--output`, so the report cannot go inside it;
 `migration-report.json` is always written there), `--allow-loss CODE`
-(repeatable) and `--max-render-losses N`. With `--to markdown`, `plain` or `ansi`, `--allow-loss` also takes the export's own
+(repeatable) and `--max-render-losses N`. A report path that leads to an input, to `--output` or to the other report,
+also through a link, is a usage error, and the run writes nothing. With `--to markdown`, `plain` or `ansi`, `--allow-loss` also takes the export's own
 loss codes, such as `list-style-dropped` and `table-span-flattened`; `--to html` and `import` refuse them. `lint` also takes `--heading-ids=off|keep-case|lower|ascii|ascii-lower|ascii-strict|ascii-strict-lower`,
 `--ignore FILE`, which leaves out the findings of that file, and `--upgrade`. `--upgrade` enables rules whose [catalog](../spec/data/lint-rules.json) default is `upgrade`.
 A frontmatter declaration below 0.2 also enables them. Explicit `--rules` settings take precedence (C2-W-156).

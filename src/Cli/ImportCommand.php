@@ -113,7 +113,10 @@ final class ImportCommand
     {
         try {
             [$from, $options, $files, $output, $directory, $report] = self::parse($args);
-            self::validatePaths($output, $report);
+            self::validatePaths($output, $report, $directory === null ? $files : [...$files, $directory]);
+            if ($directory !== null && $report !== null) {
+                (new ReportPaths())->checkFolder($report, $directory);
+            }
         } catch (CarveOptionError|UsageError $e) {
             return self::fail($err, 'usage', $e->getMessage(), 2);
         }
@@ -247,9 +250,20 @@ final class ImportCommand
             );
     }
 
-    private static function validatePaths(?string $output, ?string $report): void
+    /**
+     * @param string|null $output
+     * @param string|null $report
+     * @param array<string> $inputs
+     *
+     * @throws \MarkupCarve\Carve\Cli\UsageError
+     */
+    private static function validatePaths(?string $output, ?string $report, array $inputs): void
     {
-        if ($output === null || $report === null || $output === '-' || $report === '-') {
+        if ($report === null || $report === '-') {
+            return;
+        }
+        (new ReportPaths())->check(['report-losses' => $report], $output, $inputs);
+        if ($output === null || $output === '-') {
             return;
         }
         $outputParent = realpath(dirname($output));
