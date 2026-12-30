@@ -331,36 +331,10 @@ trait CommandOutput
         ) {
             throw new UsageError('--output conflicts with fmt write, check or diff');
         }
-        $paths = [];
-        foreach (['report-losses', 'report-includes', 'output'] as $flag) {
-            $path = $v[$flag] ?? null;
-            if (is_string($path) && $path !== '-') {
-                $absolute = self::absoluteOutputPath($path);
-                if (isset($paths[$absolute])) {
-                    throw new UsageError('--' . $flag . ' shares a path with --' . $paths[$absolute]);
-                }
-                $paths[$absolute] = $flag;
-            }
+        $reports = array_filter(array_intersect_key($v, ['report-losses' => true, 'report-includes' => true]), is_string(...));
+        if ($reports !== []) {
+            (new ReportPaths())->check($reports, is_string($v['output'] ?? null) ? $v['output'] : null, $parsed['files']);
         }
-    }
-
-    private static function absoluteOutputPath(string $path): string
-    {
-        $cwd = getcwd();
-        $absolute = str_starts_with($path, '/') ? $path : ($cwd === false ? '' : $cwd) . '/' . $path;
-        $parts = [];
-        foreach (explode('/', $absolute) as $part) {
-            if ($part === '' || $part === '.') {
-                continue;
-            }
-            if ($part === '..') {
-                array_pop($parts);
-            } else {
-                $parts[] = $part;
-            }
-        }
-
-        return '/' . implode('/', $parts);
     }
 
     /**
