@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Imports the Djot sources in the JSON list on stdin with league/commonmark out of the autoloader's reach.
+// Imports the Djot sources in the JSON list given as argument with league/commonmark out of the autoloader's reach.
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Option\ImportFormat;
@@ -18,7 +18,7 @@ spl_autoload_register(static function (string $class) use ($loader): void {
 });
 
 $report = [];
-foreach (json_decode((string)stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR) as $source) {
+foreach (json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR) as $source) {
     try {
         $report[] = Carve::importDocument($source, null, new PhpImport(ImportFormat::Djot))->source;
     } catch (Throwable $e) {
