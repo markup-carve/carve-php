@@ -451,11 +451,12 @@ trait WriteGroupPasses
         array $pairEscapes,
         ?string $wanted = null,
     ): ?WriteResult {
+        // The local write does not record each backslash of a line start. Only a pass braces a span that holds its mark.
+        if ($localEscapes === [] && (!str_contains($result->source, Atom::ESCAPE) || $this->textHoldsOuterMark($tree, ''))) {
+            return null;
+        }
         // A nested write, as of an extension body, reads back without the link keys of its document.
-        if (
-            $localEscapes === [] || $result->diagnostics !== [] || $this->lossReported
-            || isset($options['linkKeys'])
-        ) {
+        if ($result->diagnostics !== [] || $this->lossReported || isset($options['linkKeys'])) {
             return null;
         }
         $wanted ??= $this->trimmedPrint($tree, $layout, $options);

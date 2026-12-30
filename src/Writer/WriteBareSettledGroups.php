@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Writer;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -28,7 +30,7 @@ trait WriteBareSettledGroups
     /**
      * The local writer recorded every escape and the source it wrote was the parsed source. Groups with no local
      * escape have that source as their bare form. A lone escaped div opener has its C2-W-088 colon kind decided by
-     * C2-B-119 without a parse. The remaining groups still take the ordinary Stage B pass.
+     * C2-B-119 without a parse. The remaining groups, and each group with round risk, still take the ordinary Stage B pass.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $source
@@ -54,10 +56,15 @@ trait WriteBareSettledGroups
             for ($block = $first; $block <= $last; $block++) {
                 $groupEscapes += $byBlock[$block] ?? [];
             }
+            if ($this->groupHasRoundRisk($children, $first, $last)) {
+                continue;
+            }
+            $blocks = array_slice($children, $first, $last - $first + 1, true);
             if (
-                (!str_contains($text, '^') && !str_contains($text, '\\{'))
-                || ($first === $last && isset($children[$first])
-                    && $this->nodeRead->kind($children[$first]) === NodeType::CodeBlock)
+                $this->localFormStands($text, $blocks, $groupEscapes) || $this->settlesOwnKinds($tree, $text, $blocks, $groupEscapes)
+                || ($first === $last && $groupEscapes === [] && isset($children[$first])
+                    && $this->nodeRead->kind($children[$first]) === NodeType::CodeBlock
+                    && $this->nodeRead->heldLists($children[$first]) === [])
             ) {
                 $settled[$first] = true;
             } elseif (
@@ -72,9 +79,116 @@ trait WriteBareSettledGroups
     }
 
     /**
+     * Whether the pass of a group without round risk would keep the local form `text`: each caret and escaped brace
+     * stands in a code span, whose content takes no escape, and `escapesStand()` holds for each text.
+     *
+     * @param string $text
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks By their index in the document.
+     * @param array<string, array<int, true>> $escapes
+     */
+    private function localFormStands(string $text, array $blocks, array $escapes): bool
+    {
+        $left = $this->guessedMarks($text);
+        if ($left === 0 && $escapes === []) {
+            return true;
+        }
+        $pending = [[$blocks, '']];
+        while (($entry = array_pop($pending)) !== null) {
+            [$nodes, $parent] = $entry;
+            foreach ($nodes as $index => $node) {
+                $path = $parent . '/children/' . $index;
+                if ($node instanceof ReadonlyText) {
+                    if (!$this->escapesStand($node->value, $escapes[$path] ?? [])) {
+                        return false;
+                    }
+                    unset($escapes[$path]);
+
+                    continue;
+                }
+                if ($node instanceof Code) {
+                    $left -= $this->guessedMarks($node->value);
+                }
+                $pending[] = [$this->nodeRead->childList($node), $path];
+            }
+        }
+
+        return $left === 0 && $escapes === [];
+    }
+
+    /**
+     * C2-W-088 (carve-js `leavesKindBare`): whether the escapes of a group leave no opener of their kinds bare, so its
+     * pass places no more of them. Only a paragraph whose escaped lines each start with a word counts: at any other
+     * place an escape can hide a block, whose bare read asks for others.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param string $text
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks By their index in the document.
+     * @param array<string, array<int, true>> $escapes
+     */
+    private function settlesOwnKinds(AstNode $tree, string $text, array $blocks, array $escapes): bool
+    {
+        $block = $blocks[array_key_first($blocks)] ?? null;
+        if (count($blocks) !== 1 || $this->nodeRead->kind($block) !== NodeType::Paragraph || $this->guessedMarks($text) > 0) {
+            return false;
+        }
+        $prefix = strlen('/children/' . array_key_first($blocks));
+        $own = [];
+        foreach (explode("\n", $text) as $line) {
+            if (str_contains($line, Atom::ESCAPE) && preg_match('/\A[A-Za-z]+ /', $line) !== 1) {
+                return false;
+            }
+        }
+        foreach ($escapes as $path => $offsets) {
+            $own['/children/0' . substr($path, $prefix)] = $offsets;
+        }
+
+        return RepairPlanner::settlesKinds($this->nodeRead->withChildren($tree, array_values($blocks)), $own, $this->nodeRead);
+    }
+
+    /**
+     * Whether the escapes only keep a quote or an ellipsis as typed. Beside any other escape the pass can place more of
+     * its kind (C2-W-088).
+     *
+     * @param string $value
+     * @param array<int, true> $escapes
+     */
+    private function escapesStand(string $value, array $escapes): bool
+    {
+        foreach ($escapes as $at => $_) {
+            if (!str_contains('\'"', $value[$at]) && substr($value, $at, 3) !== '...') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function guessedMarks(string $text): int
+    {
+        return substr_count($text, Atom::CARET) + substr_count($text, '\\{');
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param int $first
+     * @param int $last
+     */
+    private function groupHasRoundRisk(array $children, int $first, int $last): bool
+    {
+        for ($block = $first; $block <= $last; $block++) {
+            if (isset($children[$block]) && $this->hasRoundRisk($children[$block])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Canonicalize context-independent brace groups on their own. The blank line between groups preserves their block
-     * boundaries; brackets and includes can use definitions outside a group, so those take the document check. More
-     * than one brace group uses Stage B together instead of starting a format session for each group.
+     * boundaries; brackets and includes can use definitions outside a group, so those take the document check, as does
+     * a document with another unsettled group. More than one brace group uses Stage B together instead of starting a
+     * format session for each group.
      *
      * @param array<string, DecodedValue> $options
      * @param array{string, array<int, GroupRange>, array<int, true>} $form
@@ -90,12 +204,12 @@ trait WriteBareSettledGroups
             $group = substr($source, $start, $end - $start);
             $joined .= substr($source, $at, $start - $at);
             $at = $end;
-            if (isset($settled[$first]) || !str_contains($group, '\\{')) {
+            if (isset($settled[$first])) {
                 $joined .= $group;
 
                 continue;
             }
-            if (++$braceGroups > 1) {
+            if (!str_contains($group, '\\{') || ++$braceGroups > 1) {
                 return null;
             }
             if (strpbrk($group, Atom::OPEN . Atom::CLOSE) !== false || str_contains($group, Shape::INCLUDE_OPEN)) {
@@ -123,7 +237,7 @@ trait WriteBareSettledGroups
      * @param array<string, array<int, true>> $pairs
      * @param bool $depthCap
      * @param bool $undecided
-     * @param bool $risk
+     * @param bool $plusEscaped
      * @param bool $hasExtensions
      *
      * @return array{string, array<int, GroupRange>, array<int, true>}|null
@@ -134,16 +248,16 @@ trait WriteBareSettledGroups
         WriteResult $result,
         array $escapes,
         array $pairs,
-        bool $risk,
+        bool $plusEscaped,
         bool $undecided,
         bool $depthCap,
         bool $hasExtensions,
     ): ?array {
         $ranges = $this->localRanges[1] ?? null;
         if (
-            $parsed === null || $parsed !== $result->source || $result->diagnostics !== []
+            !$this->certifiesGroups || $parsed === null || $parsed !== $result->source || $result->diagnostics !== []
             || $ranges === null || count($ranges) < 2 || $this->localSpelling === null
-            || $risk || $undecided || $depthCap || $pairs !== [] || $hasExtensions
+            || $plusEscaped || $undecided || $depthCap || $pairs !== [] || $hasExtensions
             || (str_contains($parsed, Shape::LINE_COMMENT) && $this->hasFenceCommentBoundary($tree))
         ) {
             return null;
@@ -320,7 +434,7 @@ trait WriteBareSettledGroups
     ): array {
         [$bare, $ranges, $standIn] = $bareForm;
         $children = $this->nodeRead->childList($tree);
-        if ($ranges === null || !$plainWrite || $this->inGroups || !array_is_list($children)) {
+        if (!$this->certifiesGroups || $ranges === null || !$plainWrite || $this->inGroups || !array_is_list($children)) {
             return [];
         }
         $paired = [];

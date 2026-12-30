@@ -10,8 +10,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A run of complete and unclosed tags takes the same number of lint rounds (C2-W-146) at any length, as each round
- * writes and reads the whole group again.
+ * A run of complete and unclosed tags, or of unclosed marks beside smart punctuation, takes the same number of lint rounds
+ * (C2-W-146) at any length, as each round writes and reads the whole group again.
  */
 final class UnclosedTagRoundsTest extends TestCase
 {
@@ -32,6 +32,11 @@ final class UnclosedTagRoundsTest extends TestCase
             'a heading' => ['= ', '<a> <b ', '\<a> \<b ', '\<a> <b'],
             'a quote' => ['> ', '<a> <b ', '\<a> \<b ', '\<a> <b'],
             'a table cell' => ['| ', '<a> <b ', '\<a> \<b ', '\<a> <b |'],
+            'a mark beside quotes' => ['', '*x "q" ', '\*x "q" ', '\*x "q"'],
+            'a mark beside an apostrophe' => ['', "*x it's ", "\\*x it's ", "\\*x it's"],
+            'a mark beside a dash' => ['- ', '/x a -- b ', '\/x a -- b ', '\/x a -- b'],
+            'a mark beside an ellipsis' => ['> ', '*x ... ', '\*x ... ', '\*x ...'],
+            'a mark beside a symbol' => ['', '*x :a: ', '\*x :a: ', '\*x :a:'],
         ];
     }
 

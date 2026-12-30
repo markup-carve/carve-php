@@ -176,14 +176,36 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
-     * Neighboring paired inlines can read each other's delimiters after their local writes.
-     * Only those groups need a whole-group read-back on top of the local writer.
+     * Neighboring paired inlines can read each other's delimiters after their local writes, and only a pass braces a span
+     * whose text holds its mark. Only those groups need a whole-group read-back on top of the local writer.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      */
     private function hasRoundRisk(Node $tree): bool
     {
-        return $this->nodeHasRoundRisk($tree, false, false);
+        return $this->nodeHasRoundRisk($tree, false, false) || $this->textHoldsOuterMark($tree, '');
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $open The bare marks of the spans around the node.
+     */
+    private function textHoldsOuterMark(Node $node, string $open): bool
+    {
+        if ($node instanceof ReadonlyText) {
+            return $open !== '' && strpbrk($node->value, $open) !== false;
+        }
+        // Brackets keep a mark in their content from the spans around them.
+        $open = in_array($node->type(), Position::BRACKETED_KINDS, true) ? '' : $open . (Marks::BARE[$node->type()->value] ?? '');
+        foreach ($this->nodeRead->heldLists($node) as $nodes) {
+            foreach ($nodes as $held) {
+                if ($this->textHoldsOuterMark($held, $open)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -381,8 +403,23 @@ trait WriteCandidateAndSourceRules
         if ($node instanceof ReadonlyText) {
             return $pairedBefore && !$bracketedBefore && strpbrk($node->value, Position::CROSSING_OPENERS) !== false;
         }
-        /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
-        $children = $node->children ?? [];
+        foreach ($this->nodeRead->heldLists($node) as $nodes) {
+            if ($this->listHasRoundRisk($node, $nodes, $pairedBefore, $bracketedBefore)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children The nodes of one of its fields.
+     * @param bool $pairedBefore
+     * @param bool $bracketedBefore
+     */
+    private function listHasRoundRisk(Node $node, array $children, bool $pairedBefore, bool $bracketedBefore): bool
+    {
         $paired = 0;
         $previous = null;
         foreach ($children as $child) {
@@ -512,8 +549,7 @@ trait WriteCandidateAndSourceRules
             laterGroup: isset($options['__laterGroup']),
         );
         $w->plan = $this->planFrom($options);
-        $w->planMode = $this->planModeFrom($options, $w->plan);
-        $w->planEscapes = $this->plannedEscapesFrom($options);
+        $w->planMode = $w->plan !== null;
         $this->applyGroupOptions($w, $options);
         $w->caseEightLinks = array_fill_keys(array_filter(
             is_array($options['__caseEight'] ?? null) ? $options['__caseEight'] : [],
@@ -613,41 +649,6 @@ trait WriteCandidateAndSourceRules
         $plan = $options['__plan'] ?? null;
 
         return $plan instanceof Plan ? $plan : null;
-    }
-
-    /**
-     * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Writer\Plan|null $plan
-     */
-    private function planModeFrom(array $options, ?Plan $plan): bool
-    {
-        return ($options['__planMode'] ?? false) === true || $plan !== null;
-    }
-
-    /**
-     * @param array<string, mixed> $options
-     *
-     * @return array<string, array<int, true>>
-     */
-    private function plannedEscapesFrom(array $options): array
-    {
-        $given = $options['__planEscapes'] ?? null;
-        if (!is_array($given)) {
-            return [];
-        }
-        $escapes = [];
-        foreach ($given as $path => $offsets) {
-            if (!is_string($path) || !is_array($offsets)) {
-                continue;
-            }
-            foreach ($offsets as $at => $asked) {
-                if (is_int($at) && $asked === true) {
-                    $escapes[$path][$at] = true;
-                }
-            }
-        }
-
-        return $escapes;
     }
 
     /**

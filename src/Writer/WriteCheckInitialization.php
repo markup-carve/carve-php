@@ -195,7 +195,7 @@ trait WriteCheckInitialization
             $result,
             $localEscapes,
             $pairEscapes,
-            $risk,
+            $plusEscaped,
             $undecided,
             $depthCapSeen,
             isset($options['extensions']),
@@ -298,9 +298,6 @@ trait WriteCheckInitialization
             $groups,
             $parsed,
             $risk,
-            $undecided,
-            $depthCapSeen,
-            $localEscapes,
         );
         if ($settled !== null) {
             return $settled;
@@ -594,7 +591,7 @@ trait WriteCheckInitialization
             $result->diagnostics !== [] || $this->inGroups || isset($options['linkKeys'])
             || str_contains($result->source, '\\>')
             || (!str_contains($result->source, '\\[') && !str_contains($result->source, '\\*['))
-            || $this->hasExtensionNode($tree)
+            || $this->hasExtensionNode($tree) || $this->textHoldsOuterMark($tree, '')
         ) {
             return null;
         }

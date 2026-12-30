@@ -124,7 +124,7 @@ trait WriteKindAndLegacyChecks
      */
     private function kindInputsEligible(Node $tree, array $localOwn, string $parsed): bool
     {
-        if ($localOwn !== []) {
+        if ($localOwn !== [] || $this->textHoldsOuterMark($tree, '')) {
             return false;
         }
         if (strpbrk($parsed, Position::LEGACY_TRIGGERS) === false && !preg_match(Position::LEGACY_SLASH, $parsed)) {
@@ -206,11 +206,8 @@ trait WriteKindAndLegacyChecks
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<int, array{int, int, int, int, bool}>|null $groups
-     * @param bool $undecided
      * @param bool $risk
      * @param string|null $parsed
-     * @param bool $depthCapSeen
-     * @param array<string, array<int, true>> $localEscapes
      */
     private function checkedEarlySettlement(
         Node $tree,
@@ -220,23 +217,10 @@ trait WriteKindAndLegacyChecks
         ?array $groups,
         ?string $parsed,
         bool $risk,
-        bool $undecided,
-        bool $depthCapSeen,
-        array $localEscapes,
     ): ?WriteResult {
         $settled = $this->settled($tree, $layout, $options, $result, $groups, $parsed, $risk);
         if ($settled !== null) {
             return $settled;
-        }
-        if (
-            $parsed !== null && $risk && !$undecided && !$depthCapSeen && $result->diagnostics === []
-            // C2-W-088: a local escape that leaves a potential opener of its kind bare goes to the kind rounds.
-            && ($localEscapes === [] || RepairPlanner::settlesKinds($tree, $localEscapes, $this->nodeRead))
-        ) {
-            $planned = $this->planCandidate($tree, $layout, $options);
-            if ($planned !== null) {
-                return $planned;
-            }
         }
         $children = $this->nodeRead->children($tree);
         if (

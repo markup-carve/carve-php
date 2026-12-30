@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -72,12 +74,29 @@ final class PairForm
     }
 
     /**
+     * C2-I-007: the content of a node written in brackets pairs only within them. C2-W-116: a qualified extension can
+     * write its fallback.
+     */
+    private function ownScope(Node $node): bool
+    {
+        if (!in_array($node->kind, Position::NESTED_BARRIERS_KINDS, true)) {
+            return false;
+        }
+        $extension = $node->kind === NodeType::InlineExtension ? $node->readonly() : null;
+
+        return !$extension instanceof InlineExtension || !str_contains($extension->name, Position::QUALIFIED_NAME_SEPARATOR);
+    }
+
+    /**
      * A mark in a text of a nested span can pair with the bare closer of `node`.
      */
     private function nestedPairingMark(Node $node, string $mark): bool
     {
         $pending = array_filter($node->children(), static fn (Node $child): bool => $child->kind !== NodeType::Text);
         while (($child = array_pop($pending)) !== null) {
+            if ($this->ownScope($child)) {
+                continue;
+            }
             if ($child->kind === NodeType::Text && $this->pairingText($child->value ?? '', $mark)) {
                 return true;
             }
@@ -128,7 +147,7 @@ final class PairForm
     private function nestedEdgeMark(Node $node, string $mark): bool
     {
         foreach ($node->children() as $child) {
-            if ($child->kind === NodeType::Text) {
+            if ($child->kind === NodeType::Text || $this->ownScope($child)) {
                 continue;
             }
             foreach ($child->children() as $nested) {
@@ -259,8 +278,7 @@ final class PairForm
                 continue;
             }
             $next = $children[$index + 1] ?? null;
-            // A mark split from the smart punctuation behind it can pair in the bare form.
-            if ($next?->kind === NodeType::SmartPunctuation && str_ends_with($value, $mark)) {
+            if ($next?->kind === NodeType::SmartPunctuation && $this->loneMarkAtEnd($value, $mark)) {
                 return true;
             }
             if ($this->splitOpeningMark($children, $index, $mark) || $this->openingTextMark($value, $mark)) {
@@ -303,6 +321,17 @@ final class PairForm
         $previous = $before->kind === NodeType::Text ? $this->before($before->value ?? '', strlen($before->value ?? '')) : Marks::RBRACE;
 
         return $previous !== '' && $previous !== $mark && $previous !== Marks::LBRACE && !$this->isWordCharacter($previous);
+    }
+
+    /**
+     * A mark split from the smart punctuation behind it can pair in the bare form. C2-I-049, C2-I-055: a run and a
+     * braced opener cannot.
+     */
+    private function loneMarkAtEnd(string $value, string $mark): bool
+    {
+        $previous = strlen($value) > 1 ? $value[-2] : '';
+
+        return str_ends_with($value, $mark) && $previous !== $mark && $previous !== Marks::LBRACE;
     }
 
     private function openingTextMark(string $value, string $mark): bool
