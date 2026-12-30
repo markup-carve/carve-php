@@ -112,7 +112,7 @@ final class ColonContainers
                 },
                 start: $start,
                 end: $block->end,
-                owner: self::ownerAt($start, $owners, $next, $open),
+                owner: $this->ownerAt($start, $owners, $next, $open),
                 firstLine: $block->line->number ?? 0,
                 lastLine: $block->last_line->number ?? 0,
                 path: $block->path,
@@ -130,7 +130,7 @@ final class ColonContainers
      * @param int $next
      * @param array<int, \MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord> $open
      */
-    private static function ownerAt(int $at, array $owners, int &$next, array &$open): string
+    private function ownerAt(int $at, array $owners, int &$next, array &$open): string
     {
         while (isset($owners[$next]) && $owners[$next]->start <= $at) {
             $open[] = $owners[$next++];
@@ -207,7 +207,7 @@ final class ColonContainers
         $next = 0;
         $open = [];
         foreach ($runs as $run) {
-            $owner = self::ownerAt($run->start, $owners, $nextOwner, $openOwners);
+            $owner = $this->ownerAt($run->start, $owners, $nextOwner, $openOwners);
             while (isset($containers[$next]) && $containers[$next]->start < $run->start) {
                 $open[] = $containers[$next++];
             }

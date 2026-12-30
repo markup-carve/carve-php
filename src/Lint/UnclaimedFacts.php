@@ -113,7 +113,7 @@ final class UnclaimedFacts
 
     private function holdsMarked(Position $pos): bool
     {
-        return ($this->marked[self::firstFrom($this->marked, $pos->startLine)] ?? PHP_INT_MAX) <= $pos->endLine;
+        return ($this->marked[$this->firstFrom($this->marked, $pos->startLine)] ?? PHP_INT_MAX) <= $pos->endLine;
     }
 
     private function place(Node $node, string $type, Position $pos): void
@@ -144,7 +144,7 @@ final class UnclaimedFacts
     private function dropRuns(Position $leaf): void
     {
         $count = count($this->runLines);
-        for ($i = self::firstFrom($this->runLines, $leaf->startLine - 1); $i < $count && $this->runLines[$i] < $leaf->endLine; $i++) {
+        for ($i = $this->firstFrom($this->runLines, $leaf->startLine - 1); $i < $count && $this->runLines[$i] < $leaf->endLine; $i++) {
             $line = $this->runLines[$i];
             if (isset($this->runs[$line]) && $this->runs[$line][0] < $leaf->endOffset && $this->runs[$line][1] > $leaf->startOffset) {
                 unset($this->runs[$line]);
@@ -201,7 +201,7 @@ final class UnclaimedFacts
      * @param list<int> $values Ascending.
      * @param int $from
      */
-    private static function firstFrom(array $values, int $from): int
+    private function firstFrom(array $values, int $from): int
     {
         $low = 0;
         $high = count($values);
