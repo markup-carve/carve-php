@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+
 /**
  * C2-T-015, C2-T-053: a report never replaces an input, the product or the other report. Two paths name one file where
  * they are equal as absolute paths, or where both lead to one regular file or to one place where no file exists yet.
@@ -70,10 +74,16 @@ final class ReportPaths
      */
     public function checkFolder(string $report, string $folder): void
     {
-        $file = $report === '-' ? false : realpath($report);
-        $root = realpath($folder);
-        if ($file !== false && $root !== false && is_file($file) && str_starts_with($file, rtrim($root, '/\\') . DIRECTORY_SEPARATOR)) {
-            throw new UsageError('--report-losses names a file of --directory: ' . $report);
+        $file = $report === '-' ? null : $this->file($report, false);
+        if ($file === null || !is_dir($folder) || !is_readable($folder)) {
+            return;
+        }
+        $entries = new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS | FilesystemIterator::CURRENT_AS_PATHNAME);
+        /** @var string $entry */
+        foreach (new RecursiveIteratorIterator($entries, flags: RecursiveIteratorIterator::CATCH_GET_CHILD) as $entry) {
+            if ($this->file($entry, true) === $file) {
+                throw new UsageError('--report-losses names a file of --directory: ' . $report);
+            }
         }
     }
 

@@ -78,6 +78,21 @@ final class OutputPathCollisionTest extends TestCase
         self::assertSame($files, $this->files());
     }
 
+    public function testAnAliasOfAFolderFileIsRefused(): void
+    {
+        mkdir('src');
+        file_put_contents('src/doc.md', "# a\n");
+        link('src/doc.md', 'alias');
+        foreach (['src/doc.md', 'src/none/../doc.md', 'file://' . $this->dir . '/src/doc.md', 'alias'] as $report) {
+            [$status] = $this->carve(['import', '--from', 'gfm', '--directory', 'src', '-o', 'out', '--report-losses', $report]);
+
+            self::assertSame(2, $status, $report);
+            self::assertStringEqualsFile('src/doc.md', "# a\n");
+        }
+        unlink('src/doc.md');
+        rmdir('src');
+    }
+
     public function testAFileUriIsThePathBehindIt(): void
     {
         [$status] = $this->carve(['render', '--report-losses', 'file://' . $this->dir . '/b.crv', 'b.crv']);
