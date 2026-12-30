@@ -88,7 +88,7 @@ trait WriteBareSettledGroups
      */
     private function localFormStands(string $text, array $blocks, array $escapes): bool
     {
-        $left = self::guessedMarks($text);
+        $left = $this->guessedMarks($text);
         if ($left === 0 && $escapes === []) {
             return true;
         }
@@ -98,7 +98,7 @@ trait WriteBareSettledGroups
             foreach ($nodes as $index => $node) {
                 $path = $parent . '/children/' . $index;
                 if ($node instanceof ReadonlyText) {
-                    if (!self::escapesStand($node->value, $escapes[$path] ?? [])) {
+                    if (!$this->escapesStand($node->value, $escapes[$path] ?? [])) {
                         return false;
                     }
                     unset($escapes[$path]);
@@ -106,7 +106,7 @@ trait WriteBareSettledGroups
                     continue;
                 }
                 if ($node instanceof Code) {
-                    $left -= self::guessedMarks($node->value);
+                    $left -= $this->guessedMarks($node->value);
                 }
                 $pending[] = [$this->nodeRead->childList($node), $path];
             }
@@ -128,7 +128,7 @@ trait WriteBareSettledGroups
     private function settlesOwnKinds(AstNode $tree, string $text, array $blocks, array $escapes): bool
     {
         $block = $blocks[array_key_first($blocks)] ?? null;
-        if (count($blocks) !== 1 || $this->nodeRead->kind($block) !== NodeType::Paragraph || self::guessedMarks($text) > 0) {
+        if (count($blocks) !== 1 || $this->nodeRead->kind($block) !== NodeType::Paragraph || $this->guessedMarks($text) > 0) {
             return false;
         }
         $prefix = strlen('/children/' . array_key_first($blocks));
@@ -152,7 +152,7 @@ trait WriteBareSettledGroups
      * @param string $value
      * @param array<int, true> $escapes
      */
-    private static function escapesStand(string $value, array $escapes): bool
+    private function escapesStand(string $value, array $escapes): bool
     {
         foreach ($escapes as $at => $_) {
             if (!str_contains('\'"', $value[$at]) && substr($value, $at, 3) !== '...') {
@@ -163,7 +163,7 @@ trait WriteBareSettledGroups
         return true;
     }
 
-    private static function guessedMarks(string $text): int
+    private function guessedMarks(string $text): int
     {
         return substr_count($text, Atom::CARET) + substr_count($text, '\\{');
     }
