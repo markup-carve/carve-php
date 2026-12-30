@@ -208,10 +208,12 @@ final class ImportCommand
         $in,
         $err,
     ): array {
-        $input = $file === '-' ? StdinReader::read($in) : @file_get_contents($file);
-        $display = $file === '-' ? '<stdin>' : $file;
-        if ($input === false) {
-            return [self::fail($err, 'input-unreadable', $display . ': cannot be read', 2), null];
+        $inputFile = new InputFile($file);
+        $display = $inputFile->display;
+        try {
+            $input = $inputFile->read($in);
+        } catch (InputError $e) {
+            return [self::fail($err, $e->category, $e->getMessage(), 2), null];
         }
         try {
             // carve-php#5965: the command line writes only the source, so it skips the tree check the library keeps.
