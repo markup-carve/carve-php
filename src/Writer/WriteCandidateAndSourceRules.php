@@ -6,12 +6,14 @@ namespace MarkupCarve\Carve\Writer;
 
 use Closure;
 use LogicException;
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Delete;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Emphasis;
 use MarkupCarve\Carve\Ast\Node\Highlight;
+use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Insert;
@@ -31,6 +33,7 @@ use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\AuthoredSlots;
+use WeakMap;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -56,6 +59,21 @@ trait WriteCandidateAndSourceRules
         Link::class => true, Span::class => true, InlineFootnote::class => true,
         InlineExtension::class => true,
     ];
+
+    /**
+     * The only classes that can give a list `listHasRoundRisk()` or a text an outer mark: the paired inlines, the other
+     * kind of `BRACKETED_KINDS`, and a comment.
+     *
+     * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, true>
+     */
+    private const RISK_CLASSES = self::PAIRED_CLASSES + [Image::class => true, Comment::class => true];
+
+    /**
+     * The answers of `hasRoundRisk()`: the document and then its groups ask for a block, and a node never changes.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, bool>|null
+     */
+    private ?WeakMap $roundRisks = null;
 
     /**
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
@@ -183,7 +201,63 @@ trait WriteCandidateAndSourceRules
      */
     private function hasRoundRisk(Node $tree): bool
     {
-        return $this->nodeHasRoundRisk($tree, false, false) || $this->textHoldsOuterMark($tree, '');
+        $this->roundRisks ??= new WeakMap();
+
+        return $this->roundRisks[$tree] ??= $this->walkedRoundRisk($tree);
+    }
+
+    /**
+     * `readonlyRoundRisk()` or `textHoldsOuterMark()` outside any span, in one walk that asks them only for a list with
+     * one of `RISK_CLASSES`.
+     */
+    private function walkedRoundRisk(Node $tree): bool
+    {
+        if (isset(self::RISK_CLASSES[$tree::class])) {
+            return $this->nodeHasRoundRisk($tree, false, false) || $this->textHoldsOuterMark($tree, '');
+        }
+        $pending = [$tree];
+        while (($node = array_pop($pending)) !== null) {
+            foreach ($this->nodeRead->heldLists($node) as $nodes) {
+                // Queued only when the list has no such class: the two checks walk everything below it.
+                $inner = [];
+                foreach ($nodes as $held) {
+                    if (isset(self::RISK_CLASSES[$held::class])) {
+                        if ($this->listHasRoundRisk($node, $nodes, false, false) || $this->listHoldsOuterMark($nodes, '')) {
+                            return true;
+                        }
+
+                        continue 2;
+                    }
+                    if (!$held instanceof ReadonlyText) {
+                        $inner[] = $held;
+                    }
+                }
+                foreach ($inner as $held) {
+                    if (!$node instanceof Document || !$held instanceof BlockContent) {
+                        $pending[] = $held;
+                    } elseif ($this->hasRoundRisk($held)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $open
+     */
+    private function listHoldsOuterMark(array $nodes, string $open): bool
+    {
+        foreach ($nodes as $node) {
+            if (($open !== '' || !$node instanceof ReadonlyText) && $this->textHoldsOuterMark($node, $open)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -195,13 +269,14 @@ trait WriteCandidateAndSourceRules
         if ($node instanceof ReadonlyText) {
             return $open !== '' && strpbrk($node->value, $open) !== false;
         }
+        if ($open === '' && ($this->roundRisks[$node] ?? null) === false) {
+            return false;
+        }
         // Brackets keep a mark in their content from the spans around them.
         $open = in_array($node->type(), Position::BRACKETED_KINDS, true) ? '' : $open . (Marks::BARE[$node->type()->value] ?? '');
         foreach ($this->nodeRead->heldLists($node) as $nodes) {
-            foreach ($nodes as $held) {
-                if ($this->textHoldsOuterMark($held, $open)) {
-                    return true;
-                }
+            if ($this->listHoldsOuterMark($nodes, $open)) {
+                return true;
             }
         }
 
