@@ -133,45 +133,33 @@ final class Linter
     }
 
     /**
-     * The bare colon runs of a source by line index, each with the containers open at it.
-     *
-     * @return array<int, \stdClass>
-     */
-    public function colonRuns(string $source, Document $tree): array
-    {
-        $context = new Context($source, [], self::catalog());
-        $context->colonRunsOnly = true;
-        $this->place($tree, $context, null);
-        $no = static fn (): bool => false;
-        $skip = static function (): void {
-        };
-
-        return (new DataModel($context, $skip, $no, $no, $no, $no, false, '', false))->bareColonRuns();
-    }
-
-    /**
      * The facts of the nodes that the lines are read with, without the rules of a node.
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Lint\Context $context
      * @param array<int, true>|null $blocks The top-level blocks to read, null for all.
+     *
+     * @return array<int, array<array{0: string, 1: array<string>}>> The control comments by line number.
      */
-    private function place(Document $tree, Context $context, ?array $blocks): void
+    private function place(Document $tree, Context $context, ?array $blocks): array
     {
         self::measureRoot($tree, $context, $blocks);
-        $ignored = [];
+        /** @var array<int, array<array{0: string, 1: array<string>}>> $controls */
+        $controls = [];
         foreach ($context->layout->nodes() as $path => $node) {
             $type = $node->type()->value;
             $context->nodeTypes[$path] = $type;
             $pos = Support::pos($node);
             if ($pos !== null) {
-                self::placed($node, $type, (string)$path, $pos, $context, $ignored);
+                self::placed($node, $type, (string)$path, $pos, $context, $controls);
             }
             if ($node instanceof Table) {
                 $context->layoutEntries += (new JoinedRows())->of($node, (string)$path, $context->source);
             }
         }
         sort($context->leafMask);
+
+        return $controls;
     }
 
     /**

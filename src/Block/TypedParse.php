@@ -215,7 +215,8 @@ final readonly class TypedParse
             $entries = $findings ? $this->entries($sink, $doc, $claims, $claimed) : [];
             $parsedDoc = $doc;
             $changed = $claimed !== null && $claimed !== $doc;
-            $unclaimed = $changed && $layout !== null && str_contains($source, ':::') ? $doc : null;
+            $unclaimed = $changed && $this->slotCopies === SlotCopies::Linted
+                && (str_contains($source, ':::') || str_contains($source, 'carve-lint-')) ? $doc : null;
             $doc = $claimed ?? $doc;
             if ($placed || $claimScope !== null && $this->slotCopies === SlotCopies::Unresolved) {
                 // A parse gives its tree as the engine parse does: the positions were for the claim transforms only.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Tables;
@@ -40,6 +41,21 @@ trait LintTail
     }
 
     /**
+     * Reads what the claims can hide from a lint: the containers open at each bare colon run, and the control comments.
+     */
+    public function readUnclaimed(Document $tree, Context $claimed): void
+    {
+        $context = new Context($claimed->source, [], self::catalog());
+        $context->colonRunsOnly = true;
+        $claimed->sourceControls = $this->place($tree, $context, null);
+        $no = static fn (): bool => false;
+        $skip = static function (): void {
+        };
+
+        $claimed->sourceColonRuns = (new DataModel($context, $skip, $no, $no, $no, $no, false, '', false))->bareColonRuns();
+    }
+
+    /**
      * C2-B-216: the findings no control comment suppresses.
      *
      * @param \MarkupCarve\Carve\Lint\Context $c
@@ -49,6 +65,7 @@ trait LintTail
      */
     private static function filter(Context $c, array $controls): array
     {
+        $controls = $c->sourceControls ?? $controls;
         $byLine = [];
         foreach ($c->diagnostics as $i => $diagnostic) {
             $byLine[$c->findingLines[$i]][] = $diagnostic;

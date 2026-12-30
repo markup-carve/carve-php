@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -99,6 +102,104 @@ final class ClaimedColonFencesTest extends TestCase
         $expected = $codes(new Options());
         $this->assertContains('unattached-block-attribute', $expected);
         $this->assertSame($expected, $codes(new Options(extensions: [$this->extension('a', 'core')])));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: list<string>}>
+     */
+    public static function controls(): array
+    {
+        $rule = 'colon-fence-length-mismatch';
+        $id = 'carve-lint-';
+
+        return [
+            'next line' => [":::: a\n::: b\nx\n%% {$id}disable-next-line {$rule}\n::::\n::::", []],
+            'next line without a rule' => [":::: a\n::: b\nx\n%% {$id}disable-next-line\n::::\n::::", []],
+            'next line of another rule' => [":::: a\n::: b\nx\n%% {$id}disable-next-line duplicate-id\n::::\n::::", [$rule]],
+            'the line itself' => [":::: a\n%% {$id}disable-line {$rule}\n::: b\nx\n::::\n::::", [$rule]],
+            'the line of another finding' => [":::: a\n**b** %% {$id}disable-line\n::: b\nx\n::::\n::::", [$rule]],
+            'the rest of the file' => [":::: a\n%% {$id}disable {$rule}\n::: b\nx\n::::\n::::", []],
+            'the rest of the file without a rule' => [":::: a\n%% {$id}disable\n::: b\nx\n::::\n::::", []],
+            'a range before the finding' => [
+                ":::: a\n%% {$id}disable {$rule}\np\n\n%% {$id}enable {$rule}\n::: b\nx\n::::\n::::",
+                [$rule],
+            ],
+            'a range after an enabled one' => [
+                "%% {$id}disable {$rule}\n\n:::: a\n%% {$id}enable {$rule}\n::: b\nx\n::::\n::::",
+                [$rule],
+            ],
+            'a comment outside the container' => ["%% {$id}disable {$rule}\n\n:::: a\n::: b\nx\n::::\n::::", []],
+        ];
+    }
+
+    /**
+     * @param string $source
+     * @param list<string> $expected
+     */
+    #[DataProvider('controls')]
+    public function testAControlCommentCountsOnceWhateverTheTransformKeeps(string $source, array $expected): void
+    {
+        $codes = static fn (Options $options): array => array_map(
+            static fn (Diagnostic $entry): string => $entry->code->value,
+            Carve::lint($source, $options),
+        );
+        $plain = $codes(new Options());
+        $this->assertSame($expected, array_values(array_intersect($plain, ['colon-fence-length-mismatch'])));
+        foreach (self::SHAPES as $shape) {
+            foreach (self::CLAIMED as $names) {
+                $extensions = array_map(fn (string $name): ExtensionDefinition => $this->extension($name, $shape), $names);
+                $this->assertSame($plain, $codes(new Options(extensions: $extensions)), $shape . ' of ' . implode(', ', $names));
+            }
+        }
+    }
+
+    public function testAControlCommentInAClaimedInlineExtensionStays(): void
+    {
+        $extension = new ExtensionDefinition(
+            'acme.x',
+            '1',
+            matcher: new Matcher(InlineExtensionForm::Inline, 'x'),
+            transform: static fn (Claim $claim): InlineExtension => new InlineExtension([], 'acme.x', '1', fallback: []),
+        );
+        $options = new Options(extensions: [$extension]);
+        $this->assertSame([], Carve::lint(":x[a\n%% carve-lint-disable\nb]\n\n**c**", $options));
+        $this->assertCount(1, Carve::lint(":x[a\nb]\n\n**c**", $options));
+    }
+
+    public function testALintLeavesNoCycles(): void
+    {
+        $source = ':::: a' . str_repeat("\n", 1000) . '::::';
+        $options = new Options(extensions: [$this->extension('a', 'core')]);
+        Carve::lint($source, $options);
+        gc_collect_cycles();
+        gc_disable();
+        try {
+            $before = memory_get_usage();
+            for ($i = 0; $i < 5; $i++) {
+                Carve::lint($source, $options);
+            }
+            $kept = memory_get_usage() - $before;
+        } finally {
+            gc_enable();
+        }
+        // The linked line records of the source tree held 3.9 MB here.
+        $this->assertLessThan(1024 * 1024, $kept);
+    }
+
+    public function testOnlyALintParseKeepsTheTreeOfTheSource(): void
+    {
+        $source = "::: a\n" . str_repeat("p\n\n", 5000) . ':::';
+        $options = new Options(extensions: [$this->extension('a', 'nothing')]);
+        Carve::parseWithLayout(":::a\n:::", $options);
+        gc_collect_cycles();
+        $before = memory_get_usage();
+        $parsed = Carve::parseWithLayout($source, $options);
+        gc_collect_cycles();
+        // The paragraphs the transform dropped held 6 MB here.
+        $this->assertLessThan(3 * 1024 * 1024, memory_get_usage() - $before);
+        $this->assertNull(TypedSources::origin($parsed->tree)?->unclaimed);
+        $prepared = Carve::prepareLint($source, $options);
+        $this->assertNotNull(TypedSources::origin($prepared->document())?->unclaimed);
     }
 
     private function extension(string $name, string $shape): ExtensionDefinition

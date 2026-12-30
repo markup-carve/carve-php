@@ -367,8 +367,11 @@ final class DataModel
         if ($c->writerRangesOnly) {
             return;
         }
-        $this->linkLineRecords($holders);
-        $this->markTableLines($rows, $pipeTables);
+        // The colon runs read no neighbor, and links would leave cycles that no rule run clears.
+        if (!$c->colonRunsOnly) {
+            $this->linkLineRecords($holders);
+            $this->markTableLines($rows, $pipeTables);
+        }
         $this->buildNodes($needBounds);
         if ($needBounds) {
             $this->markColonContainers();
@@ -1687,14 +1690,22 @@ final class DataModel
     /**
      * The bare colon runs outside verbatim text, by line index.
      *
-     * @return array<int, \stdClass>
+     * @return array<int, array{open_colon: array<\stdClass>, closes_container: bool, own_closer: bool}>
      */
     public function bareColonRuns(): array
     {
-        return array_filter(
-            $this->lines,
-            static fn (stdClass $line): bool => $line->shape === 'div_bare_run' && !isset(self::VERBATIM[$line->leaf]),
-        );
+        $runs = [];
+        foreach ($this->lines as $i => $line) {
+            if ($line->shape === 'div_bare_run' && !isset(self::VERBATIM[$line->leaf])) {
+                $runs[$i] = [
+                    'open_colon' => $line->open_colon,
+                    'closes_container' => $line->closes_container,
+                    'own_closer' => $line->own_closer,
+                ];
+            }
+        }
+
+        return $runs;
     }
 
     // Track nested colon runs and container boundaries in source order.
@@ -1723,9 +1734,9 @@ final class DataModel
         $this->markColonLines($pathBlocks, $bounds, $colon);
         $this->markOwnClosers($colon);
         foreach ($source ?? [] as $i => $run) {
-            $this->lines[$i]->open_colon = $run->open_colon;
-            $this->lines[$i]->closes_container = $run->closes_container;
-            $this->lines[$i]->own_closer = $run->own_closer;
+            $this->lines[$i]->open_colon = $run['open_colon'];
+            $this->lines[$i]->closes_container = $run['closes_container'];
+            $this->lines[$i]->own_closer = $run['own_closer'];
         }
     }
 

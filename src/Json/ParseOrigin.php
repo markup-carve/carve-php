@@ -38,8 +38,8 @@ final readonly class ParseOrigin
      *   resolved with, those of the render it was parsed for.
      * @param \MarkupCarve\Carve\Block\JoinedText|null $joinedText The pieces of the joined table texts of a parse with
      *   positions.
-     * @param \MarkupCarve\Carve\Ast\Node\Document|null $unclaimed The tree before the claim pass changed it, of a parse
-     *   with a source layout whose source can hold a colon container.
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $unclaimed The tree before the claim pass changed it, of a lint
+     *   parse whose source can hold a colon container or a lint control comment.
      */
     public function __construct(
         public ?string $source,
