@@ -16,7 +16,7 @@ carve-php parses, renders, lints, formats, and imports Carve for PHP application
 composer require markup-carve/carve-php
 ```
 
-Requires PHP 8.2 or later with `ext-ctype` and `ext-mbstring`. Import needs `ext-dom`; Markdown and GFM import also need `league/commonmark:^2.10.10`, and Djot import needs `php-collective/djot`.
+Requires PHP 8.2 or later with `ext-ctype` and `ext-mbstring`. Import needs `ext-dom`; Markdown and GFM import also need `league/commonmark:^2.10.10`, and Djot import needs `php-collective/djot:0.1.37`.
 
 ## Usage
 

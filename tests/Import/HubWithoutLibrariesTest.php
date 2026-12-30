@@ -32,4 +32,14 @@ final class HubWithoutLibrariesTest extends TestCase
         $this->assertSame([2, '', "carve[input-invalid]: gfm $commonmark\n"], $report['directory']);
         $this->assertFalse($report['directoryOutput']);
     }
+
+    public function testDjotImportNeedsNoCommonMark(): void
+    {
+        $script = dirname(__DIR__) . '/fixtures/djot-without-commonmark/run.php';
+        $output = shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' 2>&1');
+        $this->assertIsString($output);
+
+        $expected = ["= Hi\n\n{.a}\nText *b*\n", "- a\n- b\n", "- a\n\n- b\n", "x[^n]\n\n[^n]: note\n"];
+        $this->assertSame($expected, json_decode($output, true), $output);
+    }
 }

@@ -11,6 +11,7 @@ use League\CommonMark\Node\Block\Paragraph;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Renderer\ChildNodeRendererInterface;
 use League\CommonMark\Renderer\NodeRendererInterface;
+use MarkupCarve\Carve\Import\HubImporter;
 
 /**
  * carve#7486: a tight item's paragraphs are written without tags and its notes render elsewhere, so a paragraph that
@@ -20,13 +21,6 @@ use League\CommonMark\Renderer\NodeRendererInterface;
  */
 final class NoteParagraphs implements NodeRendererInterface
 {
-    /**
-     * Marks a `<p>` that does not make its list loose.
-     *
-     * @var string
-     */
-    public const TIGHT = 'data-carve-import-tight';
-
     /**
      * @var string
      */
@@ -55,6 +49,6 @@ final class NoteParagraphs implements NodeRendererInterface
             return null;
         }
 
-        return '<p ' . self::TIGHT . '="">' . $childRenderer->renderNodes($node->children()) . '</p>';
+        return '<p ' . HubImporter::TIGHT_PARAGRAPH . '="">' . $childRenderer->renderNodes($node->children()) . '</p>';
     }
 }
