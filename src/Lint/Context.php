@@ -142,6 +142,24 @@ final class Context
     // Only the five writer rules run, and the caller consumes their byte ranges.
     public bool $writerRangesOnly = false;
 
+    // Only the colon containers of the lines are read.
+    public bool $colonRunsOnly = false;
+
+    /**
+     * The bare colon runs of the tree before the claims, by line index, when a claim changed the tree: a transform can
+     * drop, move or repeat the containers of the source.
+     *
+     * @var array<int, array{open_colon: array<\stdClass>, closes_container: bool, own_closer: bool}>|null
+     */
+    public ?array $sourceColonRuns = null;
+
+    /**
+     * The control comments of that tree, by line number: a transform can drop them too.
+     *
+     * @var array<int, array<array{0: string, 1: array<string>}>>|null
+     */
+    public ?array $sourceControls = null;
+
     /**
      * @var array<string, array<string, array<int, int>>> The braced openers a closer pairs with, by leaf block and text node;
      *   see `NodeRulesB::bracedSpanAsText`.
@@ -199,6 +217,10 @@ final class Context
         $origin = TypedSources::origin($document);
         $this->joinedText = $origin?->joinedText;
         $this->labelAnswers = $origin?->labelAnswers;
+        $unclaimed = $origin?->unclaimed;
+        if ($unclaimed !== null) {
+            (new Linter())->readUnclaimed($unclaimed, $this);
+        }
         $this->parsed = $document;
         if (str_contains($this->source, '#') && !isset($this->options['includes']) && ($this->options['extensions'] ?? []) === []) {
             $this->renderable = $document;
