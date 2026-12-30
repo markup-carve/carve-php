@@ -51,7 +51,8 @@ cannot be combined with `--json` or `--fix`. Every switch `--NAME` also takes th
 
 `ast` takes `--positions`, `--envelope` and `--view parsed|render`. `render` also takes `--id-prefix PREFIX`, `--soft-break newline|space|br` and `--heading-shift N` (also with `--to markdown`), and the switches and values of these [library options](options.md):
 `--labels JSON`, `--mode interactive|static`, `--profile full|article|comment|minimal`, `--roundtrip`, `--sections`,
-`--smart-typography`, `--social JSON`, `--source-lines`, `--symbols JSON` and `--url-policy JSON`. `render` and `import`
+`--smart-typography`, `--social JSON`, `--source-lines`, `--symbols JSON` and `--url-policy JSON`. With `--to plain` or
+`--to ansi`, `--social` is a usage error, as those exports write no links for mentions and tags. `render` and `import`
 take `--report-losses FILE`, which writes the losses as JSON (`-` is standard error; a directory import
 writes one entry per Markdown file, before it creates `--output`, so the report cannot go inside it;
 `migration-report.json` is always written there), `--allow-loss CODE`

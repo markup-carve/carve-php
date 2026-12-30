@@ -21,7 +21,7 @@ final readonly class StrictLossGate
      */
     public function __construct(private array $options)
     {
-        $limit = $options['maxLosses'] ?? 100;
+        $limit = array_key_exists('maxLosses', $options) ? $options['maxLosses'] : 100;
         $this->limit = is_int($limit) ? $limit : -1;
         $this->strict = ($options['strictLosses'] ?? false) === true && $this->limit >= 0;
     }
