@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
-use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Tables;
@@ -38,24 +37,6 @@ trait LintTail
         if ($line !== null && ($line->content === null || $at < $line->content)) {
             $line->content = $at;
         }
-    }
-
-    /**
-     * Reads what the claims can hide from a lint: the containers open at each bare colon run, and the control comments.
-     */
-    public function readUnclaimed(Document $tree, Context $claimed): void
-    {
-        $context = new Context($claimed->source, [], self::catalog());
-        $context->colonRunsOnly = true;
-        $claimed->sourceControls = $this->place($tree, $context, null);
-        if (!str_contains($claimed->source, ':::')) {
-            return;
-        }
-        $no = static fn (): bool => false;
-        $skip = static function (): void {
-        };
-
-        $claimed->sourceColonRuns = (new DataModel($context, $skip, $no, $no, $no, $no, false, '', false))->bareColonRuns();
     }
 
     /**

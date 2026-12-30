@@ -805,87 +805,9 @@ parameters:
 			path: ../../src/Lint/DataAttributes.php
 
 		-
-			message: '#^Binary operation "\-" between mixed and 1 results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 3
-			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Binary operation "\-" between mixed and mixed results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 2
-			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Cannot access an offset on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Cannot access property \$number on mixed\.$#'
-			identifier: property.nonObject
-			count: 2
-			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Cannot access property \$own_closed on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Cannot access property \$width on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\Lint\\DataModel\:\:boundaryAt\(\) should return string but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\Lint\\DataModel\:\:closedColons\(\) should return array\<string, true\> but returns array\<true\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Parameter \#1 \$array of function usort expects array\<stdClass\>, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Parameter \#1 \$at of static method MarkupCarve\\Carve\\Lint\\DataModel\:\:boundaryAt\(\) expects int, mixed given\.$#'
-			identifier: argument.type
-			count: 2
-			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Parameter \#1 \$haystack of function str_starts_with expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 2
-			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Parameter \#1 \$offset of method MarkupCarve\\Carve\\Lint\\Context\:\:lineOf\(\) expects int, mixed given\.$#'
-			identifier: argument.type
-			count: 2
-			path: ../../src/Lint/DataModel.php
-
-		-
 			message: '#^Parameter \#1 \$offset of method MarkupCarve\\Carve\\Lint\\Layout\:\:columnOf\(\) expects int, mixed given\.$#'
 			identifier: argument.type
 			count: 1
-			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Parameter \#1 \$string of function strlen expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 12
 			path: ../../src/Lint/DataModel.php
 
 		-
@@ -895,27 +817,9 @@ parameters:
 			path: ../../src/Lint/DataModel.php
 
 		-
-			message: '#^Parameter \#2 \$offset of function substr expects int, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Lint/DataModel.php
-
-		-
 			message: '#^Parameter \#2 \$quotes of method MarkupCarve\\Carve\\Lint\\Layout\:\:columnOf\(\) expects int, mixed given\.$#'
 			identifier: argument.type
 			count: 1
-			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Parameter \#2 \$subject of function preg_match expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 2
-			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Possibly invalid array key type mixed\.$#'
-			identifier: offsetAccess.invalidOffset
-			count: 7
 			path: ../../src/Lint/DataModel.php
 
 		-
@@ -956,18 +860,6 @@ parameters:
 			path: ../../src/Lint/DataRules.php
 
 		-
-			message: '#^Binary operation "\." between mixed and "\\000" results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: ../../src/Lint/DataRules.php
-
-		-
-			message: '#^Binary operation "\." between non\-falsy\-string and mixed results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: ../../src/Lint/DataRules.php
-
-		-
 			message: '#^Cannot access offset \(float\<\-1\.0, max\>\|int\<0, max\>\) on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -994,7 +886,7 @@ parameters:
 		-
 			message: '#^Cannot access property \$quote_depth on mixed\.$#'
 			identifier: property.nonObject
-			count: 2
+			count: 1
 			path: ../../src/Lint/DataRules.php
 
 		-
@@ -1071,12 +963,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$path of method MarkupCarve\\Carve\\Lint\\Layout\:\:markerColumn\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Lint/DataRules.php
-
-		-
-			message: '#^Parameter \#1 \$string of function ltrim expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 1
 			path: ../../src/Lint/DataRules.php
@@ -1187,7 +1073,7 @@ parameters:
 		-
 			message: '#^Possibly invalid array key type mixed\.$#'
 			identifier: offsetAccess.invalidOffset
-			count: 6
+			count: 4
 			path: ../../src/Lint/DataRules.php
 
 		-

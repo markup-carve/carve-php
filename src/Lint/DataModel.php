@@ -88,6 +88,14 @@ final class DataModel
     }
 
     /**
+     * Whether the children of a node of the type are no blocks.
+     */
+    public static function holdsInline(string $type): bool
+    {
+        return isset(self::INLINE_HOLDERS[$type]);
+    }
+
+    /**
      * @var array<string, true>
      */
     private const BLOCK_OPAQUE = [
@@ -174,12 +182,12 @@ final class DataModel
     private const ROW_GROUPS = ['table_head', 'table_body', 'table_foot'];
 
     /**
-     * @var list<\stdClass>
+     * @var list<\MarkupCarve\Carve\Lint\LineRecord>
      */
     public array $lines = [];
 
     /**
-     * @var list<\stdClass>
+     * @var list<\MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord>
      */
     public array $blocks = [];
 
@@ -261,22 +269,6 @@ final class DataModel
 
         return $this->quoteDepths[$path] = $this->quoteDepth($parent)
             + (($this->context->nodeTypes[$parent] ?? '') === 'block_quote' ? 1 : 0);
-    }
-
-    private static function quoteStart(Line $line, int $marks = PHP_INT_MAX): int
-    {
-        $text = $line->text;
-        $at = strspn($text, " \t");
-        $length = strlen($text);
-        while ($marks-- > 0 && ($text[$at] ?? '') === '>' && (($text[$at + 1] ?? '') === ' ' || $at + 1 === $length)) {
-            $at++;
-            if (($text[$at] ?? '') === ' ') {
-                $at++;
-            }
-            $at += strspn($text, " \t", $at);
-        }
-
-        return $line->start + $at;
     }
 
     /**
@@ -367,11 +359,8 @@ final class DataModel
         if ($c->writerRangesOnly) {
             return;
         }
-        // The colon runs read no neighbor, and links would leave cycles that no rule run clears.
-        if (!$c->colonRunsOnly) {
-            $this->linkLineRecords($holders);
-            $this->markTableLines($rows, $pipeTables);
-        }
+        $this->linkLineRecords($holders);
+        $this->markTableLines($rows, $pipeTables);
         $this->buildNodes($needBounds);
         if ($needBounds) {
             $this->markColonContainers();
@@ -475,7 +464,7 @@ final class DataModel
                 && $sourceLine->content >= $sourceLine->start
                 && $sourceLine->content <= $sourceLine->end
                 ? $sourceLine->content
-                : self::quoteStart($sourceLine, $marks);
+                : $sourceLine->quoteStart($marks);
             $masked = $sourceLine->masked = $this->masked($sourceLine);
             $body = self::trimEnd(substr($masked, $start - $sourceLine->start));
             $rawBody = $masked === $sourceLine->text
@@ -606,7 +595,7 @@ final class DataModel
                 $this->walkRows($item, $rows, $pipeTables);
             }
             if (
-                !$c->writerRangesOnly && !$c->colonRunsOnly
+                !$c->writerRangesOnly
                 && ($type === 'heading' || $type === 'link' || $type === 'figure_group' || self::field($item->node, 'attrs') !== null)
             ) {
                 $this->walkIds($item, $seenIds, $numberedPanels, $fragments);
@@ -1188,7 +1177,7 @@ final class DataModel
             : ($layoutContent
                 ?? $this->context->layout->columnOf($this->context->layout->startOffset($path) ?? 0, $quotes));
         if ($layoutContent === null && isset(self::MARKER_CONTENT[$type])) {
-            $from = $this->openerStart($this->context->layout->startOffset($path) ?? 0, $quotes);
+            $from = $this->context->layout->openerStart($this->context->layout->startOffset($path) ?? 0, $quotes);
             $lineEnd = strpos($this->context->source, "\n", $from);
             $written = substr($this->context->source, $from, ($lineEnd === false ? strlen($this->context->source) : $lineEnd) - $from);
             $marker = match ($type) {
@@ -1215,29 +1204,7 @@ final class DataModel
     {
         $start = $this->context->layout->startOffset($path);
 
-        return $start === null ? 1 : $this->context->lineOf($this->openerStart($start, $quotes));
-    }
-
-    private function openerStart(int $start, int $quotes): int
-    {
-        $s = $this->context->source;
-        $at = $start;
-        $sawAttribute = false;
-        while (($s[$at] ?? '') === '{' || ($sawAttribute && substr($s, $at, 2) === '%%')) {
-            $sawAttribute = true;
-            $end = strpos($s, "\n", $at);
-            if ($end === false) {
-                return $start;
-            }
-            $at = $end + 1;
-            $at += strspn($s, " \t", $at);
-            for ($left = $quotes; $left > 0 && ($s[$at] ?? '') === '>'; $left--) {
-                $at++;
-                $at += strspn($s, " \t", $at);
-            }
-        }
-
-        return $at;
+        return $start === null ? 1 : $this->context->lineOf($this->context->layout->openerStart($start, $quotes));
     }
 
     // Node records retain the shape-specific fields required by the shared data grammar.
@@ -1293,7 +1260,7 @@ final class DataModel
             $parentType = $c->nodeTypes[$item->parent] ?? 'document';
             if (
                 !(($this->mightUseBlock)($type, $parentType))
-                && !in_array($type, ['div', 'directive', 'admonition', 'figure_group', 'line_block'], true)
+                && !in_array($type, ColonContainers::TYPES, true)
             ) {
                 // All blocks still contribute their source spans to line ownership, even when no rule can read a record.
                 if ($needBounds && ($pathless === null || self::coversPathless($pathless, $start, $end))) {
@@ -1307,7 +1274,7 @@ final class DataModel
             $itemOwnerType = $c->nodeTypes[$itemPath] ?? 'document';
             if (!(($this->acceptBlock)($type, $parentType, $itemOwnerType, $node, $start, $end, $item->index))) {
                 if ($needBounds && ($pathless === null || self::coversPathless($pathless, $start, $end))) {
-                    $this->blocks[] = new BlockBounds(...$bounds);
+                    $this->blocks[] = $bounds;
                 }
 
                 continue;
@@ -1329,14 +1296,14 @@ final class DataModel
             // A record the rules keep carries the same span fields, so it is its own bounds entry.
             $kept = ($this->onBlock)($record);
             if ($needBounds && ($pathless === null || self::coversPathless($pathless, $start, $end))) {
-                $this->blocks[] = $kept ? $record : new BlockBounds(...$bounds);
+                $this->blocks[] = $kept ? $record : $bounds;
             }
         }
         $this->blockWalked = [];
     }
 
     /**
-     * @phpstan-return array{\MarkupCarve\Carve\Ast\Node, array{int, int}|null, int, int, \stdClass}|null
+     * @phpstan-return array{\MarkupCarve\Carve\Ast\Node, array{int, int}|null, int, int, \MarkupCarve\Carve\Lint\LineRecord}|null
      */
     private function blockStart(WalkedNode $item, bool $needBounds): ?array
     {
@@ -1395,29 +1362,22 @@ final class DataModel
      * @phpstan-param \MarkupCarve\Carve\Ast\Node $node
      * @phpstan-param array<mixed>|null $span
      *
-     * @phpstan-return array{array<string, mixed>, int, string|null, \stdClass|null}
+     * @phpstan-return array{\MarkupCarve\Carve\Lint\BlockBounds, int, string|null, \MarkupCarve\Carve\Lint\LineRecord|null}
      */
-    private function blockBounds(WalkedNode $item, AstNode $node, ?array $span, int $start, int $end, stdClass $line, int $quotes): array
+    private function blockBounds(WalkedNode $item, AstNode $node, ?array $span, int $start, int $end, LineRecord $line, int $quotes): array
     {
         $c = $this->context;
         $type = $item->type;
         $openerText = null;
         $lastLine = null;
         $checkOpener = $type === NodeType::Div->value || self::field($node, 'attrs') !== null;
-        $opener = $checkOpener ? $this->openerStart($start, $quotes) : $start;
-        $bounds = [
-            'type' => $type,
-            'path' => $item->path,
-            'start' => $start,
-            'end' => $end,
-            'opener_start' => $opener,
-        ];
-        if (in_array($type, ['div', 'directive', 'admonition', 'figure_group', 'line_block'], true)) {
+        $opener = $checkOpener ? $this->context->layout->openerStart($start, $quotes) : $start;
+        if (in_array($type, ColonContainers::TYPES, true)) {
             $openerText = $c->layout->openerText($opener);
             $lastLine = $this->lines[($span === null ? $item->endLine : $c->lineOf(max($start, $end - 1))) - 1] ?? $line;
-            $bounds['opener_text'] = $openerText;
-            $bounds['line'] = $line;
-            $bounds['last_line'] = $lastLine;
+            $bounds = new BlockBounds($type, $item->path, $start, $end, $opener, $openerText, $line, $lastLine);
+        } else {
+            $bounds = new BlockBounds($type, $item->path, $start, $end, $opener);
         }
 
         return [$bounds, $opener, $openerText, $lastLine];
@@ -1433,8 +1393,8 @@ final class DataModel
         ?array $span,
         int $start,
         int $end,
-        stdClass $line,
-        ?stdClass $lastLine,
+        LineRecord $line,
+        ?LineRecord $lastLine,
         int $opener,
         ?string $openerText,
         int $quotes,
@@ -1550,53 +1510,6 @@ final class DataModel
         return ($next[$low] ?? PHP_INT_MAX) <= $end;
     }
 
-    /**
-     * @param int $at
-     * @param list<\stdClass> $bounds
-     * @param int $next
-     * @param array<int, \stdClass> $open
-     */
-    private static function boundaryAt(int $at, array $bounds, int &$next, array &$open): string
-    {
-        while (isset($bounds[$next]) && $bounds[$next]->start <= $at) {
-            $open[] = $bounds[$next++];
-        }
-        $found = '';
-        foreach ($open as $i => $block) {
-            if ($block->end <= $at) {
-                unset($open[$i]);
-            } elseif (strlen($block->path) > strlen($found)) {
-                $found = $block->path;
-            }
-        }
-
-        return $found;
-    }
-
-    /**
-     * @param list<\stdClass> $blocks
-     * @param bool $pathTie
-     * @param string $field
-     */
-    private static function orderBlocks(array &$blocks, string $field = 'start', bool $pathTie = true): void
-    {
-        $previous = null;
-        foreach ($blocks as $block) {
-            if (
-                $previous !== null
-                && ($previous->$field > $block->$field
-                    || ($pathTie && $previous->$field === $block->$field
-                        && strlen($previous->path) > strlen($block->path)))
-            ) {
-                usort($blocks, static fn (stdClass $a, stdClass $b): int => ($a->$field <=> $b->$field)
-                    ?: ($pathTie ? strlen($a->path) <=> strlen($b->path) : 0));
-
-                return;
-            }
-            $previous = $block;
-        }
-    }
-
     private function fillPathsOnly(): void
     {
         $previous = null;
@@ -1606,7 +1519,7 @@ final class DataModel
                 && ($previous->start > $block->start
                     || ($previous->start === $block->start && strlen($previous->path) > strlen($block->path)))
             ) {
-                usort($this->blocks, static fn (stdClass $a, stdClass $b): int => ($a->start <=> $b->start)
+                usort($this->blocks, static fn (BlockBounds|BlockRecord $a, BlockBounds|BlockRecord $b): int => ($a->start <=> $b->start)
                     ?: (strlen($a->path) <=> strlen($b->path)));
 
                 break;
@@ -1630,87 +1543,8 @@ final class DataModel
     }
 
     /**
-     * A colon container is closed by a bare run of at least its width on a later line of its own
-     * that no block inside it covers: a run that closed a child is the child's closer.
-     *
-     * @param list<\stdClass> $colon
-     * @param list<\stdClass> $blocks Source-ordered block bounds.
-     *
-     * @return array<string, true> The paths of the closed containers.
+     * Names the lines without a path and marks the colon containers at each bare run.
      */
-    private function closedColons(array $colon, array $blocks): array
-    {
-        $byPath = [];
-        foreach ($colon as $entry) {
-            $byPath[$entry->path] = $entry;
-        }
-        if ($byPath === []) {
-            return [];
-        }
-        $runs = [];
-        foreach ($this->context->lines as $sourceLine) {
-            if (!str_contains($sourceLine->text, ':')) {
-                continue;
-            }
-            $from = self::quoteStart($sourceLine);
-            $text = rtrim(substr($sourceLine->text, $from - $sourceLine->start));
-            if (strlen($text) >= 3 && strspn($text, ':') === strlen($text)) {
-                $runs[] = [$from, $from + strlen($text), $sourceLine->number];
-            }
-        }
-        $closed = [];
-        if ($runs === []) {
-            return $closed;
-        }
-        $next = 0;
-        $stack = [];
-        foreach ($runs as [$start, $end, $number]) {
-            while (isset($blocks[$next]) && $blocks[$next]->start <= $start) {
-                $block = $blocks[$next++];
-                while ($stack !== [] && $stack[array_key_last($stack)]->end < $block->start) {
-                    array_pop($stack);
-                }
-                $stack[] = $block;
-            }
-            while ($stack !== [] && $stack[array_key_last($stack)]->end < $end) {
-                array_pop($stack);
-            }
-            $entry = $stack === [] ? null : ($byPath[$stack[array_key_last($stack)]->path] ?? null);
-            if (
-                $entry !== null && $number > $entry->first_line && $number <= $entry->last_line
-                && $end - $start >= $entry->width
-            ) {
-                $closed[$entry->path] = true;
-            }
-        }
-
-        return $closed;
-    }
-
-    /**
-     * The bare colon runs outside verbatim text, by line index.
-     *
-     * @return array<int, array{open_colon: array<\stdClass>, closes_container: bool, own_closer: bool}>
-     */
-    public function bareColonRuns(): array
-    {
-        $runs = [];
-        foreach ($this->lines as $i => $line) {
-            /** @var object{shape: string|null, leaf: string, open_colon: array<\stdClass>, closes_container: bool, own_closer: bool} $line */
-            if ($line->shape === 'div_bare_run' && !isset(self::VERBATIM[$line->leaf])) {
-                $runs[$i] = [
-                    'open_colon' => $line->open_colon,
-                    'closes_container' => $line->closes_container,
-                    'own_closer' => $line->own_closer,
-                ];
-            }
-        }
-
-        return $runs;
-    }
-
-    // Track nested colon runs and container boundaries in source order.
-
     private function markColonContainers(): void
     {
         if (!str_contains($this->context->source, ':::')) {
@@ -1718,172 +1552,50 @@ final class DataModel
 
             return;
         }
-        $pathBlocks = $this->blocks;
-        self::orderBlocks($pathBlocks);
-        $bounds = array_values(array_filter($pathBlocks, static fn (stdClass $block): bool => in_array(
-            $block->type,
-            ['block_quote', 'list_item', 'footnote', 'definition_description'],
-            true,
-        )));
-        $source = $this->context->sourceColonRuns;
-        $colon = $source === null ? $this->colonEntries($pathBlocks, $bounds) : [];
-        $closed = $this->closedColons($colon, $pathBlocks);
-        foreach ($colon as $entry) {
-            $entry->closed = isset($closed[$entry->path]);
-        }
-        usort($colon, static fn (stdClass $a, stdClass $b): int => $a->start <=> $b->start);
-        $this->markColonLines($pathBlocks, $bounds, $colon);
-        $this->markOwnClosers($colon);
-        foreach ($source ?? [] as $i => $run) {
-            $this->lines[$i]->open_colon = $run['open_colon'];
-            $this->lines[$i]->closes_container = $run['closes_container'];
-            $this->lines[$i]->own_closer = $run['own_closer'];
+        $blocks = ColonContainers::ordered($this->blocks);
+        $this->fillPaths($blocks);
+        foreach ($this->context->sourceColonRuns ?? $this->colonRuns($blocks) as $i => $run) {
+            $line = $this->lines[$i];
+            $line->open_colon = $run->open;
+            $line->closes_container = $run->closesContainer;
+            $line->own_closer = $run->ownCloser;
         }
     }
 
     /**
-     * @phpstan-param list<\stdClass> $bounds
-     * @phpstan-param list<\stdClass> $pathBlocks
+     * @param list<\MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord> $blocks In source order.
      *
-     * @phpstan-return list<\stdClass>
+     * @return array<int, \MarkupCarve\Carve\Lint\ColonRun> The bare runs outside verbatim text, by line index.
      */
-    private function colonEntries(array $pathBlocks, array $bounds): array
+    private function colonRuns(array $blocks): array
     {
-        $nextBound = 0;
-        $openBounds = [];
-        $colon = [];
-        $colonBlocks = array_values(array_filter($pathBlocks, static fn (stdClass $block): bool => in_array(
-            $block->type,
-            ['div', 'directive', 'admonition', 'figure_group', 'line_block'],
-            true,
-        )));
-        self::orderBlocks($colonBlocks, 'opener_start', false);
-        foreach ($colonBlocks as $block) {
-            if (
-                preg_match('/^(:{3,})/', $block->opener_text, $match) !== 1
-            ) {
-                continue;
+        $runs = [];
+        foreach ($this->lines as $i => $line) {
+            if ($line->shape === 'div_bare_run' && !isset(self::VERBATIM[$line->leaf])) {
+                $runs[$i] = new ColonRun($line->number, $line->start, $line->body_start, strlen($line->body));
             }
-            $start = $block->opener_start;
-            $kind = match ($block->type) {
-                'admonition' => 'admonition', 'figure_group' => 'figure group', 'line_block' => 'line block',
-                default => preg_match('/^:{3,}[ \t]+\\\\(?:[ \t]|$)/', $block->opener_text) ? 'hard-break block' : 'div',
-            };
-            $colon[] = (object)[
-                'width' => strlen($match[1]),
-                'line' => $this->context->lineOf($start),
-                'column' => $start - ($this->lines[$this->context->lineOf($start) - 1]->start ?? 0) + 1,
-                'kind' => $kind,
-                'start' => $start,
-                'end' => $block->end,
-                'owner' => self::boundaryAt($start, $bounds, $nextBound, $openBounds),
-                'last_line' => $block->last_line->number,
-                'first_line' => $block->line->number,
-                'path' => $block->path,
-                'own_closed' => false,
-            ];
         }
+        (new ColonContainers($this->context))->mark($runs, $blocks);
 
-        return $colon;
+        return $runs;
     }
 
     /**
-     * @phpstan-param list<\stdClass> $bounds
-     * @phpstan-param list<\stdClass> $colon
-     * @phpstan-param list<\stdClass> $pathBlocks
+     * @param list<\MarkupCarve\Carve\Lint\BlockBounds|\MarkupCarve\Carve\Lint\BlockRecord> $blocks In source order.
      */
-    private function markColonLines(array $pathBlocks, array $bounds, array $colon): void
+    private function fillPaths(array $blocks): void
     {
-        $nextBound = 0;
-        $openBounds = [];
-        $nextColon = 0;
-        $openColon = [];
-        $nextPath = 0;
-        $openPaths = [];
+        $next = 0;
+        $open = [];
         foreach ($this->lines as $line) {
-            while (isset($pathBlocks[$nextPath]) && $pathBlocks[$nextPath]->start <= $line->body_start) {
-                $openPaths[] = $pathBlocks[$nextPath++];
+            while (isset($blocks[$next]) && $blocks[$next]->start <= $line->body_start) {
+                $open[] = $blocks[$next++];
             }
-            while ($openPaths !== [] && $openPaths[array_key_last($openPaths)]->end < $line->start) {
-                array_pop($openPaths);
+            while ($open !== [] && $open[array_key_last($open)]->end < $line->start) {
+                array_pop($open);
             }
             if ($line->path === '') {
-                $line->path = $openPaths === [] ? '' : $openPaths[array_key_last($openPaths)]->path;
-            }
-            // Only a bare colon run reads open-colon metadata or can close a container.
-            if ($line->shape !== 'div_bare_run') {
-                continue;
-            }
-            $this->markBareColonLine($line, $bounds, $nextBound, $openBounds, $colon, $nextColon, $openColon);
-        }
-    }
-
-    /**
-     * @phpstan-param list<\stdClass> $bounds
-     * @phpstan-param list<\stdClass> $colon
-     * @phpstan-param array<int, \stdClass> $openBounds
-     * @phpstan-param array<int, \stdClass> $openColon
-     */
-    private function markBareColonLine(
-        stdClass $line,
-        array $bounds,
-        int &$nextBound,
-        array &$openBounds,
-        array $colon,
-        int &$nextColon,
-        array &$openColon,
-    ): void {
-        $boundary = self::boundaryAt($line->body_start, $bounds, $nextBound, $openBounds);
-        while (isset($colon[$nextColon]) && $colon[$nextColon]->start < $line->body_start) {
-            $openColon[] = $colon[$nextColon++];
-        }
-        foreach ($openColon as $i => $entry) {
-            if ($entry->closed && $line->number > $entry->last_line) {
-                unset($openColon[$i]);
-
-                continue;
-            }
-            $gap = $entry->end < $line->start - 1
-                ? substr($this->context->source, $entry->end, $line->start - $entry->end) : '';
-            if ($entry->end < $line->start - 1 && trim($gap, " \t\r\n>") !== '') {
-                unset($openColon[$i]);
-
-                continue;
-            }
-            if (
-                $entry->start < $line->body_start
-                && ($entry->end >= $line->start - 1 || (!$entry->closed && trim($gap, " \t\r\n>") === ''))
-                && $entry->owner === $boundary
-            ) {
-                $line->open_colon[] = $entry;
-            }
-        }
-        usort($line->open_colon, static fn (stdClass $a, stdClass $b): int => $b->start <=> $a->start);
-        foreach ($line->open_colon as $entry) {
-            if ($entry->width <= strlen($line->body)) {
-                $line->closes_container = true;
-                $entry->own_closed = true;
-
-                break;
-            }
-        }
-    }
-
-    /**
-     * @phpstan-param list<\stdClass> $colon
-     */
-    private function markOwnClosers(array $colon): void
-    {
-        // carve#6974: the anonymous div a bare run opens has a closer of its own when a later run closed it first.
-        $divs = [];
-        foreach ($colon as $entry) {
-            if ($entry->kind === 'div') {
-                $divs[$entry->start] = $entry;
-            }
-        }
-        foreach ($this->lines as $line) {
-            if ($line->shape === 'div_bare_run' && isset($divs[$line->body_start])) {
-                $line->own_closer = $divs[$line->body_start]->own_closed;
+                $line->path = $open === [] ? '' : $open[array_key_last($open)]->path;
             }
         }
     }
