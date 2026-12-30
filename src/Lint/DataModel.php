@@ -1696,6 +1696,7 @@ final class DataModel
     {
         $runs = [];
         foreach ($this->lines as $i => $line) {
+            /** @var object{shape: string|null, leaf: string, open_colon: array<\stdClass>, closes_container: bool, own_closer: bool} $line */
             if ($line->shape === 'div_bare_run' && !isset(self::VERBATIM[$line->leaf])) {
                 $runs[$i] = [
                     'open_colon' => $line->open_colon,
