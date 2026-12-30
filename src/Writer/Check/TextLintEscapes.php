@@ -520,24 +520,8 @@ final class TextLintEscapes
      */
     private function tags(string $source, array $text, int $line, int $at, array $paths): array
     {
-        $places = [];
         $owner = $text[$at] >> 32;
-        $name = '/?[a-zA-Z][a-zA-Z0-9_:-]*+';
-        // A comparison cannot start a tag. Stop at a possible name or comment, even if it is incomplete.
-        // With doubled angle brackets the lint rule can consume both before it encounters a comment.
-        $comparison = '<(?!' . $name . '(?:/?>|[ \t\n])|<?!)';
-        $comment = '<!--(?:(?!-->)[^\n\r\x{2028}\x{2029}])*+-->';
-        $tag = RegexDialect::pattern(
-            '\G<' . $name . '(?:[ \t][^<>\n]*+)?/?>'
-            . '(?:[^<{\n]++|\{(?![.#_a-zA-Z])|\{[^<>{}\n]*+\}|' . $comparison . '|' . $comment . ')*+',
-            'u',
-        );
-        for ($next = $at; preg_match($tag, $source, $match, 0, $next) === 1; $next += strlen($match[0])) {
-            if (!isset($text[$next]) || $this->inReference($paths[$text[$next] >> 32])) {
-                break;
-            }
-            $places[$next] = true;
-        }
+        $places = $this->tagsFrom($source, $text, $at, $paths);
 
         // Masking a tag can also complete an earlier tag whose attribute list it interrupted. An angle right after
         // `<!` belongs to that bang and is no finding of its own.
@@ -552,6 +536,49 @@ final class TextLintEscapes
                     return [];
                 }
                 $places[$i] = true;
+            }
+        }
+
+        return $places;
+    }
+
+    /**
+     * The tags from `$at` on. A tag whose attributes run up to the next tag is complete once that tag is masked, so it
+     * joins the batch with it. It stays text where no complete tag follows.
+     *
+     * @param string $source
+     * @param array<int, int> $text
+     * @param int $at
+     * @param array<int, string> $paths
+     *
+     * @return array<int, true>
+     */
+    private function tagsFrom(string $source, array $text, int $at, array $paths): array
+    {
+        $name = '/?[a-zA-Z][a-zA-Z0-9_:-]*+';
+        // A comparison cannot start a tag. Stop at a possible name or comment, even if it is incomplete.
+        // With doubled angle brackets the lint rule can consume both before it encounters a comment.
+        $comparison = '<(?!' . $name . '(?:/?>|[ \t\n])|<?!)';
+        $comment = '<!--(?:(?!-->)[^\n\r\x{2028}\x{2029}])*+-->';
+        $plain = '[^<{\n]++|\{(?![.#_a-zA-Z])|\{[^<>{}\n]*+\}';
+        $rest = '(?:' . $plain . '|' . $comparison . '|' . $comment . ')*+';
+        $next = RegexDialect::pattern(
+            '\G<' . $name . '(?:(?:[ \t][^<>\n]*+)?(?<whole>/?>)' . $rest
+            . '|[ \t](?:' . $plain . ')*+(?=<)(?:(?<never>' . $comparison . '|' . $comment . ')' . $rest . ')?)',
+            'u',
+        );
+        $places = [];
+        $open = [];
+        for (; preg_match($next, $source, $match, 0, $at) === 1; $at += strlen($match[0])) {
+            if (!isset($text[$at]) || $this->inReference($paths[$text[$at] >> 32])) {
+                break;
+            }
+            $open[$at] = true;
+            if (($match['whole'] ?? '') !== '') {
+                $places += $open;
+                $open = [];
+            } elseif (isset($match['never'])) {
+                $open = [];
             }
         }
 
