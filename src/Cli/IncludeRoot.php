@@ -23,10 +23,10 @@ final readonly class IncludeRoot
         if ($this->path === '') {
             throw new UsageError('the include root is empty');
         }
-        if (is_dir($this->path)) {
+        if (@is_dir($this->path)) {
             return;
         }
-        $reason = file_exists($this->path) ? 'is not a directory' : 'cannot be read';
+        $reason = @file_exists($this->path) ? 'is not a directory' : 'cannot be read';
 
         throw new UsageError('the include root ' . $reason . ': ' . $this->path);
     }

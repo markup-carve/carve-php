@@ -169,7 +169,7 @@ final class MergeCommand
     private function bytes(string $path): string
     {
         // A merge takes regular files only: no stream, and no pipe that would block.
-        if (!is_file($path) && !is_dir($path)) {
+        if (!@is_file($path) && !@is_dir($path)) {
             throw new InputError($path . ': cannot be read');
         }
 

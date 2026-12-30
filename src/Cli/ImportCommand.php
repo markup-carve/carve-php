@@ -138,7 +138,7 @@ final class ImportCommand
         $losses = $report === null ? null : new ImportLossReport($report, $err);
         $import = static fn (string $file) => self::importFile($file, $format, $options, $losses, $in, $err);
 
-        return self::importFiles($files === [] ? ['-'] : $files, $import, $output, $losses, $out, $err);
+        return self::importFiles($files === [] ? ['-'] : $files, $import, $output, $losses, $in, $out, $err);
     }
 
     /**
@@ -148,6 +148,7 @@ final class ImportCommand
      * @param \Closure(string): array{int, string|null} $import `importFile()` with the options of the run.
      * @param string|null $output
      * @param \MarkupCarve\Carve\Cli\ImportLossReport|null $losses
+     * @param resource $in
      * @param resource $out
      * @param resource $err
      */
@@ -156,10 +157,11 @@ final class ImportCommand
         Closure $import,
         ?string $output,
         ?ImportLossReport $losses,
+        $in,
         $out,
         $err,
     ): int {
-        $target = $output === null ? null : new OutputFile($output, $files);
+        $target = $output === null ? null : new OutputFile($output, $files, $in);
         $status = 0;
         try {
             foreach (array_values($files) as $index => $file) {
@@ -337,8 +339,8 @@ final class ImportCommand
         if ($output === null || $output === '-') {
             return;
         }
-        $outputParent = realpath(dirname($output));
-        $reportParent = realpath(dirname($report));
+        $outputParent = @realpath(dirname($output));
+        $reportParent = @realpath(dirname($report));
         if (
             $outputParent !== false && $reportParent !== false
             && $outputParent . '/' . basename($output) === $reportParent . '/' . basename($report)

@@ -43,6 +43,8 @@ final class ImportFlags7977Test extends TestCase
         $refused = [2, '', 'carve[usage]: option social: not read by the ' . $target . " export\n"];
         self::assertSame($refused, self::carve(['render', '--to', $target, '--option', 'social=' . $social], '@bob'));
         self::assertSame($refused, self::carve(['render', '--to', $target, '--social', $social], '@bob'));
+        self::assertSame($refused, self::carve(['render', '--to', $target, '--option', 'social=null'], '@bob'));
+        self::assertSame($refused, self::carve(['render', '--to', $target, '--social', 'null'], '@bob'));
     }
 
     /**
@@ -57,6 +59,7 @@ final class ImportFlags7977Test extends TestCase
     {
         $social = 'social={"mentionUrl":"/u/{name}"}';
         self::assertSame([0, "[@bob](/u/bob)\n", ''], self::carve(['render', '--to', 'markdown', '--option', $social], '@bob'));
+        self::assertSame([0, "@bob\n", ''], self::carve(['render', '--to', 'markdown', '--social', 'null'], '@bob'));
         [$status, $html] = self::carve(['render', '--option', $social], '@bob');
         self::assertSame(0, $status);
         self::assertStringContainsString('href="/u/bob"', $html);

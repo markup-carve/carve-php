@@ -37,7 +37,7 @@ final readonly class InputFile
     public function readPath(): string
     {
         // PHP opens a directory on Linux and reads it as an empty file.
-        if (is_dir($this->path)) {
+        if (@is_dir($this->path)) {
             throw new InputError($this->path . ': is a directory');
         }
         $stream = $this->path === '' ? false : @fopen($this->path, 'rb');
