@@ -91,7 +91,7 @@ final class OutputFile
      */
     private function open(string $path, string $mode)
     {
-        $stream = @fopen($path, $mode);
+        $stream = $path === '' ? false : @fopen($path, $mode);
 
         return $stream === false ? throw $this->unwritable() : $stream;
     }

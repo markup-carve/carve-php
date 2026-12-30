@@ -85,6 +85,49 @@ final class OutputFileKeptTest extends TestCase
         self::assertNotSame('', file_get_contents($this->dir . '/out'));
     }
 
+    /**
+     * @param int $status
+     * @param array<string> $files
+     */
+    #[TestWith([1, ['ok.html', 'out']])]
+    #[TestWith([1, ['out', 'ok.html']])]
+    #[TestWith([2, ['ok.html', 'missing.html', 'out']])]
+    public function testAnImportKeepsAnInputWithoutProduct(int $status, array $files): void
+    {
+        $source = (string)file_get_contents($this->dir . '/loss.html');
+        file_put_contents($this->dir . '/out', $source);
+        file_put_contents($this->dir . '/ok.html', '<p>ok</p>');
+
+        self::assertSame($status, $this->carve(['import', '--from', 'html', '--strict-losses', ...$files]));
+        self::assertSame($source, file_get_contents($this->dir . '/out'));
+    }
+
+    public function testAnImportMayReplaceItsInput(): void
+    {
+        file_put_contents($this->dir . '/out', '<b>out</b>');
+        file_put_contents($this->dir . '/ok.html', '<i>ok</i>');
+
+        self::assertSame(0, $this->carve(['import', '--from', 'html', 'ok.html', 'out']));
+        self::assertSame("/ok/\n*out*\n", file_get_contents($this->dir . '/out'));
+    }
+
+    /**
+     * @param array<string> $command
+     */
+    #[TestWith([['import', '--from', 'html']])]
+    #[TestWith([['render']])]
+    public function testAnEmptyOutputPathIsUnwritable(array $command): void
+    {
+        [$in, $out, $err] = array_map(static fn () => fopen('php://memory', 'r+'), range(0, 2));
+        self::assertIsResource($in);
+        self::assertIsResource($out);
+        self::assertIsResource($err);
+
+        self::assertSame(2, Command::main([...$command, '--output=', $this->dir . '/good.crv'], $in, $out, $err));
+        rewind($err);
+        self::assertStringContainsString("carve[output-unwritable]: : cannot be written\n", (string)stream_get_contents($err));
+    }
+
     public function testALinkAndThePermissionsStay(): void
     {
         rename($this->dir . '/out', $this->dir . '/target');
