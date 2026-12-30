@@ -170,13 +170,13 @@ final class MergeCommand
 
     private function bytes(string $path): string
     {
-        $file = new InputFile($path);
+        $file = (new FilePath($path))->path;
         // A merge takes regular files only: no stream, and no pipe that would block.
-        if (!@is_file($file->path) && !@is_dir($file->path)) {
+        if (!@is_file($file) && !@is_dir($file)) {
             throw new InputError($path . ': cannot be read');
         }
 
-        return $file->readPath();
+        return (new InputFile($path))->readPath();
     }
 
     private function json(JsonSerializable $result): string

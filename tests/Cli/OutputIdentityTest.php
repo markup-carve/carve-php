@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Cli;
 
+use FilesystemIterator;
 use MarkupCarve\Carve\Cli\Command;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 
 /**
  * C2-T-053 over every pair of spellings: a failed run changes no file that it refused or never read. What a spelling
@@ -76,16 +79,11 @@ final class OutputIdentityTest extends TestCase
     protected function tearDown(): void
     {
         chdir($this->cwd);
-        foreach (['', '/real', '/real/deep'] as $folder) {
-            foreach ((array)scandir($this->dir . $folder) as $name) {
-                $path = $this->dir . $folder . '/' . $name;
-                if (is_link($path) || is_file($path)) {
-                    unlink($path);
-                }
-            }
+        $entries = new RecursiveDirectoryIterator($this->dir, FilesystemIterator::SKIP_DOTS | FilesystemIterator::CURRENT_AS_PATHNAME);
+        foreach (new RecursiveIteratorIterator($entries, RecursiveIteratorIterator::CHILD_FIRST) as $path) {
+            self::assertIsString($path);
+            is_dir($path) && !is_link($path) ? rmdir($path) : unlink($path);
         }
-        rmdir($this->dir . '/real/deep');
-        rmdir($this->dir . '/real');
         rmdir($this->dir);
     }
 
@@ -194,6 +192,7 @@ final class OutputIdentityTest extends TestCase
             ['render', '-o', 'out', 'ok.crv', $name],
             ['render', '-o', $name, 'ok.crv'],
             ['render', '--report-losses', $name, 'ok.crv'],
+            ['render', '--include-root', $name, 'ok.crv'],
             ['fmt', '-o', 'out', 'ok.crv', $name],
             ['fmt', '--write', $name],
             ['flatten', '-o', 'out', 'ok.crv', $name],
@@ -246,6 +245,45 @@ final class OutputIdentityTest extends TestCase
         file_put_contents('main.crv', "**ok**\n");
         self::assertSame(0, $this->carve(['fmt', '--write', $uri])[0]);
         self::assertNotSame("**ok**\n", file_get_contents('main.crv'));
+    }
+
+    public function testFoldersAreReadFromAFileUriAsWell(): void
+    {
+        file_put_contents('real/a.md', "a\n");
+        file_put_contents('main.crv', "{{ real/deep/x.crv }}\n");
+        file_put_contents('real/deep/x.crv', "x\n");
+        $uri = 'file://' . $this->dir;
+
+        self::assertSame([0, "<p>x</p>\n", ''], $this->carve(['render', '--include-root', $uri, 'main.crv']));
+        [$status, , $err] = $this->carve(['import', '--from', 'gfm', '--directory', $uri . '/none', '-o', $uri . '/new']);
+        self::assertSame(2, $status);
+        self::assertStringEndsWith('source is not a directory: ' . $uri . "/none\n", $err);
+        [$status, $out] = $this->carve(['import', '--from', 'gfm', '--directory', $uri . '/real', '-o', $uri . '/new']);
+        self::assertSame(0, $status);
+        self::assertStringContainsString('Report: ' . $this->dir . '/new/', $out);
+        self::assertStringEqualsFile('new/a.crv', "a\n");
+    }
+
+    /**
+     * @param array<string> $args
+     */
+    #[TestWith([['import', '--from', 'gfm', '--directory', 'real', '-o', 'php://stdout']])]
+    #[TestWith([['merge', 'php://stdin', 'ok.crv', 'ok.crv']])]
+    #[TestWith([['render', '--include-root', 'php://stdin', 'ok.crv']])]
+    public function testAStandardStreamIsNoFolderAndNoSideOfAMerge(array $args): void
+    {
+        file_put_contents('-', "dash\n");
+        [$status, $out, $err] = $this->carve($args);
+
+        self::assertSame([2, ''], [$status, $out]);
+        self::assertStringStartsWith('carve[usage]: php://std', $err);
+    }
+
+    public function testAnEmptyReportPathIsUnwritable(): void
+    {
+        [$status, , $err] = $this->carve(['render', '--report-losses=', 'ok.crv']);
+
+        self::assertSame([2, "carve[output-unwritable]: : cannot be written\n"], [$status, $err]);
     }
 
     public function testProductsReachTheStreamOfStandardOutput(): void

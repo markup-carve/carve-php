@@ -116,12 +116,8 @@ final class ImportCommand
         try {
             try {
                 [$from, $options, $files, $output, $directory, $report] = self::parse($args);
+                self::validatePaths($output, $report, $directory, $files);
                 $inputs = array_map(static fn (string $file): InputFile => new InputFile($file), $files === [] ? ['-'] : $files);
-                $folder = $directory === null ? null : (new FilePath($directory))->path;
-                self::validatePaths($output, $report, $folder === null ? $files : [...$files, $folder]);
-                if ($folder !== null && $report !== null) {
-                    (new ReportPaths())->checkFolder($report, $folder);
-                }
             } catch (CarveOptionError|UsageError $e) {
                 return self::fail($log, 'usage', $e->getMessage(), 2);
             }
@@ -137,7 +133,7 @@ final class ImportCommand
                     return self::fail($log, 'usage', 'directory import requires --from gfm --directory SOURCE --output TARGET', 2);
                 }
 
-                return self::importDirectory((string)$folder, (new FilePath($output))->path, $report, $out, $log);
+                return self::importDirectory($directory, $output, $report, $out, $log);
             }
             $losses = $report === null ? null : new ImportLossReport($report, $log);
             $import = static fn (InputFile $file) => self::importFile($file, $format, $options, $losses, $in, $log);
@@ -332,18 +328,27 @@ final class ImportCommand
     /**
      * @param string|null $output
      * @param string|null $report
-     * @param array<string> $inputs
+     * @param string|null $directory
+     * @param array<string> $files
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
      */
-    private static function validatePaths(?string $output, ?string $report, array $inputs): void
+    private static function validatePaths(?string $output, ?string $report, ?string $directory, array $files): void
     {
-        if ($report !== null) {
-            (new ReportPaths())->check(['report-losses' => $report], $output, $inputs);
+        if ($directory !== null) {
+            // Folders: no standard stream can stand for them.
+            array_map(static fn (string $path): FilePath => new FilePath($path), array_filter([$directory, $output], is_string(...)));
         }
         $file = static fn (?string $path): ?FilePath => $path === null || $path === '-' ? null : new FilePath($path, 'php://stdout');
         $product = $file($output);
         $losses = $file($report);
+        if ($report !== null) {
+            $folder = $directory === null ? null : (new FilePath($directory))->path;
+            (new ReportPaths())->check(['report-losses' => $report], $output, $folder === null ? $files : [...$files, $folder]);
+            if ($folder !== null) {
+                (new ReportPaths())->checkFolder($report, $folder);
+            }
+        }
         if ($product !== null && $losses !== null && $product->collidesWith($losses)) {
             throw new UsageError('--output shares a path with --report-losses');
         }

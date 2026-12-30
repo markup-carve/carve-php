@@ -18,11 +18,23 @@ use Throwable;
 final class ErrorOutput
 {
     /**
-     * The lines that wait, or null once the first failure or the end of the run has written them.
+     * @var int
+     */
+    private const MEMORY = 2 * 1024 * 1024;
+
+    private bool $open = false;
+
+    /**
+     * The lines that wait, without those on disk.
+     */
+    private string $waiting = '';
+
+    /**
+     * The first lines that wait, where they are many. Not `php://temp`, which reports no short write when it moves to disk.
      *
      * @var resource|null
      */
-    private $waiting;
+    private $disk;
 
     /**
      * @var resource
@@ -35,16 +47,24 @@ final class ErrorOutput
     public function __construct($stream)
     {
         $this->stream = $stream;
-        $this->waiting = @fopen('php://temp', 'w+b') ?: null;
     }
 
     public function write(string $text): void
     {
-        $kept = $this->waiting === null ? 0 : (int)@fwrite($this->waiting, $text);
-        if ($kept < strlen($text)) {
+        if ($this->open) {
+            fwrite($this->stream, $text);
+
+            return;
+        }
+        $this->waiting .= $text;
+        if (strlen($this->waiting) <= self::MEMORY) {
+            return;
+        }
+        $this->disk ??= @tmpfile() ?: null;
+        $this->waiting = substr($this->waiting, $this->disk === null ? 0 : (int)@fwrite($this->disk, $this->waiting));
+        if ($this->waiting !== '') {
             // Without room on disk the order gives way: no line is lost.
             $this->flush();
-            fwrite($this->stream, substr($text, $kept));
         }
     }
 
@@ -86,12 +106,14 @@ final class ErrorOutput
      */
     public function flush(): void
     {
-        if ($this->waiting === null) {
-            return;
+        $this->open = true;
+        if ($this->disk !== null) {
+            rewind($this->disk);
+            stream_copy_to_stream($this->disk, $this->stream);
+            $this->disk = null;
         }
-        rewind($this->waiting);
-        stream_copy_to_stream($this->waiting, $this->stream);
-        $this->waiting = null;
+        fwrite($this->stream, $this->waiting);
+        $this->waiting = '';
     }
 
     /**
