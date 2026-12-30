@@ -85,6 +85,7 @@ carve-php 0.2.4 keeps more of your document when formatting, importing and expor
 - HTML import names the `listTable` option where it flattens the blocks of a table cell (#7826).
 - Repeated openers, nested references and small caps, claimed divs, wide tags, many attribute blocks and tables with many losses are read, written and linted in linear time (#7634, #7747, #7776, #7785, #7787, #7790, #7805, #7824, #7882, #7915, #7947, #7951, #7955, #7965, #7982, #8006, #8014, #8024).
 - `fmt`, import and lint skip checks that cannot change the result (#7630, #7705, #7758, #7769, #7821, #7833, #7927, #7968, #8022).
+- Formatting a line with many unclosed tags such as `<a href="x"> <b` takes time in proportion to its length; it used to grow with the square (#8039).
 - The guides, the command help and the API comments match the engine on options, upgrade rules and BBCode import (#7633, #7933).
 
 ## [0.2.3] - 2026-12-17
