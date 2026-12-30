@@ -197,11 +197,11 @@ trait WriteCandidateAndSourceRules
         }
         // Brackets keep a mark in their content from the spans around them.
         $open = in_array($node->type(), Position::BRACKETED_KINDS, true) ? '' : $open . (Marks::BARE[$node->type()->value] ?? '');
-        /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
-        $children = $node->children ?? [];
-        foreach ($children as $child) {
-            if ($this->textHoldsOuterMark($child, $open)) {
-                return true;
+        foreach ($this->nodeRead->heldLists($node) as $nodes) {
+            foreach ($nodes as $held) {
+                if ($this->textHoldsOuterMark($held, $open)) {
+                    return true;
+                }
             }
         }
 
@@ -403,8 +403,23 @@ trait WriteCandidateAndSourceRules
         if ($node instanceof ReadonlyText) {
             return $pairedBefore && !$bracketedBefore && strpbrk($node->value, Position::CROSSING_OPENERS) !== false;
         }
-        /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
-        $children = $node->children ?? [];
+        foreach ($this->nodeRead->heldLists($node) as $nodes) {
+            if ($this->listHasRoundRisk($node, $nodes, $pairedBefore, $bracketedBefore)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children The nodes of one of its fields.
+     * @param bool $pairedBefore
+     * @param bool $bracketedBefore
+     */
+    private function listHasRoundRisk(Node $node, array $children, bool $pairedBefore, bool $bracketedBefore): bool
+    {
         $paired = 0;
         $previous = null;
         foreach ($children as $child) {

@@ -594,7 +594,7 @@ trait WriteCheckInitialization
             $result->diagnostics !== [] || $this->inGroups || isset($options['linkKeys'])
             || str_contains($result->source, '\\>')
             || (!str_contains($result->source, '\\[') && !str_contains($result->source, '\\*['))
-            || $this->hasExtensionNode($tree)
+            || $this->hasExtensionNode($tree) || $this->textHoldsOuterMark($tree, '')
         ) {
             return null;
         }

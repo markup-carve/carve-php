@@ -46,6 +46,11 @@ trait WriteLintRound
     public int $groupPassesRun = 0;
 
     /**
+     * Whether a proven group skips its pass. Off only in the test that compares both ways.
+     */
+    public bool $certifiesGroups = true;
+
+    /**
      * The lint round (C2-W-146) over the read-back of `written`: the first write, or its spelling with the escapes the
      * round found. Where the source is known to read back as the tree, the texts of the tree show without that read-back
      * that no text asks for an escape.

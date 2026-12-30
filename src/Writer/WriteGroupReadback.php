@@ -231,11 +231,11 @@ trait WriteGroupReadback
         ) {
             return false;
         }
-        /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
-        $children = $node->children ?? [];
-        foreach ($children as $child) {
-            if (!$this->readonlyPlain($child)) {
-                return false;
+        foreach ($this->nodeRead->heldLists($node) as $nodes) {
+            foreach ($nodes as $held) {
+                if (!$this->readonlyPlain($held)) {
+                    return false;
+                }
             }
         }
 

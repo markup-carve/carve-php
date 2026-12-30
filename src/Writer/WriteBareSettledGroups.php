@@ -62,8 +62,9 @@ trait WriteBareSettledGroups
             $blocks = array_slice($children, $first, $last - $first + 1, true);
             if (
                 $this->localFormStands($text, $blocks, $groupEscapes) || $this->settlesOwnKinds($tree, $text, $blocks, $groupEscapes)
-                || ($first === $last && isset($children[$first])
-                    && $this->nodeRead->kind($children[$first]) === NodeType::CodeBlock)
+                || ($first === $last && $groupEscapes === [] && isset($children[$first])
+                    && $this->nodeRead->kind($children[$first]) === NodeType::CodeBlock
+                    && $this->nodeRead->heldLists($children[$first]) === [])
             ) {
                 $settled[$first] = true;
             } elseif (
@@ -116,7 +117,8 @@ trait WriteBareSettledGroups
 
     /**
      * C2-W-088 (carve-js `leavesKindBare`): whether the escapes of a group leave no opener of their kinds bare, so its
-     * pass places no more of them. An escape that starts a line can hide a block, whose bare read asks for others.
+     * pass places no more of them. Only a paragraph whose escaped lines each start with a word counts: at any other
+     * place an escape can hide a block, whose bare read asks for others.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $text
@@ -125,13 +127,14 @@ trait WriteBareSettledGroups
      */
     private function settlesOwnKinds(AstNode $tree, string $text, array $blocks, array $escapes): bool
     {
-        if (count($blocks) !== 1 || self::guessedMarks($text) > 0) {
+        $block = $blocks[array_key_first($blocks)] ?? null;
+        if (count($blocks) !== 1 || $this->nodeRead->kind($block) !== NodeType::Paragraph || self::guessedMarks($text) > 0) {
             return false;
         }
         $prefix = strlen('/children/' . array_key_first($blocks));
         $own = [];
         foreach (explode("\n", $text) as $line) {
-            if (str_starts_with(ltrim($line, " \t>"), Atom::ESCAPE)) {
+            if (str_contains($line, Atom::ESCAPE) && preg_match('/\A[A-Za-z]+ /', $line) !== 1) {
                 return false;
             }
         }
@@ -252,7 +255,7 @@ trait WriteBareSettledGroups
     ): ?array {
         $ranges = $this->localRanges[1] ?? null;
         if (
-            $parsed === null || $parsed !== $result->source || $result->diagnostics !== []
+            !$this->certifiesGroups || $parsed === null || $parsed !== $result->source || $result->diagnostics !== []
             || $ranges === null || count($ranges) < 2 || $this->localSpelling === null
             || $plusEscaped || $undecided || $depthCap || $pairs !== [] || $hasExtensions
             || (str_contains($parsed, Shape::LINE_COMMENT) && $this->hasFenceCommentBoundary($tree))
@@ -431,7 +434,7 @@ trait WriteBareSettledGroups
     ): array {
         [$bare, $ranges, $standIn] = $bareForm;
         $children = $this->nodeRead->childList($tree);
-        if ($ranges === null || !$plainWrite || $this->inGroups || !array_is_list($children)) {
+        if (!$this->certifiesGroups || $ranges === null || !$plainWrite || $this->inGroups || !array_is_list($children)) {
             return [];
         }
         $paired = [];

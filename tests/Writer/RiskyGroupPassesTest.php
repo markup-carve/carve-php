@@ -58,6 +58,7 @@ final class RiskyGroupPassesTest extends TestCase
             'a run of marks before a quote' => ["*x**\"*\n", "*x**\"*\n"],
             'an opener beside an escaped bracket' => ["{ [a\\]b](u)\n", "\\{ [a\\]b](u)\n"],
             'a tag opener the plan escapes' => ["</b/\n", "</b/\n"],
+            'a definition line that a div holds as text' => ["::: box\n\\*[L]: H\n:::\n", "::: box\n*[L]: H\n:::\n"],
             'an escaped line that would hide a heading' => ["\\::: note\n# >  x\n\\:::\n", "\\::: note\n\\# >  x\n\\:::\n"],
         ];
     }
@@ -67,6 +68,7 @@ final class RiskyGroupPassesTest extends TestCase
     {
         $others = [
             self::RISKY, "text\n", "-\n", "`^`\n", "`\\{`\n", "x ^ y\n", "\\{#x}\n", "\\\\\n", "[](\n", "*/x */*`\\{`\n",
+            "a \\[b\n",
             "`\\{`\n\n-\n",
             "\\{#x}\n\n`^`\n", "[](\n\n/a / b/\n",
         ];

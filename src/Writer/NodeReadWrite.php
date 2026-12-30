@@ -89,6 +89,36 @@ trait NodeReadWrite
     }
 
     /**
+     * The nodes of each field of `walkFields()`, a nested list as its own entry.
+     *
+     * @return list<non-empty-array<int, \MarkupCarve\Carve\Ast\Node>>
+     */
+    public function heldLists(Node $node): array
+    {
+        $lists = [];
+        $pending = array_values($this->walkedValues($node));
+        for ($at = 0; isset($pending[$at]); $at++) {
+            $value = $pending[$at];
+            if ($value instanceof Node) {
+                $lists[] = [$value];
+            } elseif (is_array($value) && ($value[0] ?? null) instanceof Node) {
+                // The generated nodes hold lists of one element type.
+                /** @var non-empty-array<int, \MarkupCarve\Carve\Ast\Node> $nodes */
+                $nodes = $value;
+                $lists[] = $nodes;
+            } elseif (is_array($value) || (is_object($value) && !$value instanceof Position)) {
+                foreach (is_array($value) ? $value : get_object_vars($value) as $held) {
+                    if (is_array($held) || is_object($held)) {
+                        $pending[] = $held;
+                    }
+                }
+            }
+        }
+
+        return $lists;
+    }
+
+    /**
      * @param \ReflectionClass<\MarkupCarve\Carve\Ast\Node> $class
      *
      * @return array{array<int, string>, array<int, string>, bool}
