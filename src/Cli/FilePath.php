@@ -44,7 +44,7 @@ final readonly class FilePath
     public function target(): self
     {
         $path = $this->path;
-        while (preg_match('~^(?:file://|php://filter(?=/).*?/resource=)(.*)$~isD', $path, $match) === 1) {
+        while (preg_match('~^(?:file://(?:localhost(?=/))?|php://filter(?=/).*?/resource=)(.*)$~isD', $path, $match) === 1) {
             $path = $match[1];
         }
 
@@ -52,7 +52,8 @@ final readonly class FilePath
     }
 
     /**
-     * The file past its links, or the place of one that does not exist.
+     * The file past its links. A path that leads to none is compared without its `..` segments, even behind a link
+     * (C2-T-053, C2-T-015).
      */
     public function identity(): string
     {

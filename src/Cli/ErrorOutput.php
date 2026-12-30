@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\CarveInputError;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Writer\CarveWriteError;
+use Throwable;
+
 /**
  * Standard error of one run. The first failure line opens it (C2-T-039), so the lines before that failure wait for it.
  *
@@ -47,15 +52,30 @@ final class ErrorOutput
     }
 
     /**
-     * Where the products of the files before a failing input cannot be written either, both failures are named in order.
+     * Writes the failure that ended the run.
+     *
+     * @throws \Throwable For a defect, which has no category.
+     *
+     * @return int The status of the run.
      */
-    public function failInput(InputError $error): void
+    public function failWith(Throwable $error): int
     {
-        $first = $error->getPrevious();
-        if ($first instanceof InputError) {
-            $this->fail($first->category, $first->getMessage());
+        // The products before a failure are still written, so an unwritable output comes second to that failure.
+        $first = $error instanceof InputError && $error->category === 'output-unwritable' ? $error->getPrevious() : null;
+        if ($first !== null) {
+            $this->failWith($first);
         }
-        $this->fail($error->category, $error->getMessage());
+        $category = match (true) {
+            $error instanceof CarveOptionError, $error instanceof UsageError => 'usage',
+            $error instanceof InputError => $error->category,
+            $error instanceof CarveInputError => 'input-invalid',
+            // C2-W-134
+            $error instanceof CarveWriteError => 'writer-refused',
+            default => throw $error,
+        };
+        $this->fail($category, $error->getMessage());
+
+        return $category === 'writer-refused' ? 1 : 2;
     }
 
     /**

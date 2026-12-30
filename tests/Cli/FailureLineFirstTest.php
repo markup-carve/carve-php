@@ -20,6 +20,7 @@ final class FailureLineFirstTest extends TestCase
         $this->dir = sys_get_temp_dir() . '/carve-first-' . bin2hex(random_bytes(5));
         mkdir($this->dir);
         file_put_contents($this->dir . '/fix.crv', "**bold**\n");
+        file_put_contents($this->dir . '/long.crv', str_repeat('word ', 30000));
         foreach (['a', 'b'] as $name) {
             file_put_contents($this->dir . '/' . $name . '.html', '<p>' . $name . '<script>x</script></p>');
             file_put_contents($this->dir . '/' . $name . '.crv', "[x](javascript:x)\n");
@@ -76,6 +77,11 @@ final class FailureLineFirstTest extends TestCase
         ['import', '--from', 'html', '-o', 'DIR/no/out', 'DIR/a.html', 'DIR/none'],
         2,
         ['carve[input-unreadable]: DIR/none', 'DIR/a.html', 'carve[output-unwritable]: DIR/no/out'],
+    ])]
+    #[TestWith([
+        ['render', '--profile', 'comment', '-o', 'DIR/no/out', 'DIR/fix.crv', 'DIR/long.crv'],
+        2,
+        ['carve[input-invalid]: the source exceeds', 'carve[output-unwritable]: DIR/no/out'],
     ])]
     #[TestWith([
         ['import', '--from', 'html', '--report-losses', 'DIR/no/report', 'DIR/a.html'],

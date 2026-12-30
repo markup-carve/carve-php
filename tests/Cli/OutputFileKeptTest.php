@@ -207,6 +207,18 @@ final class OutputFileKeptTest extends TestCase
         self::assertSame("good\nold\n", file_get_contents($this->dir . '/out'));
     }
 
+    public function testLargeProductsDoNotFillTheMemory(): void
+    {
+        $line = str_repeat('w', 20000) . "\n";
+        file_put_contents($this->dir . '/big.crv', "```\n" . str_repeat($line, 50) . "```\n");
+        $command = [PHP_BINARY, '-d', 'memory_limit=48M', dirname(__DIR__, 2) . '/bin/carve', 'render', '-o', $this->dir . '/out'];
+        $process = proc_open([...$command, ...array_fill(0, 60, $this->dir . '/big.crv')], [], $pipes);
+        self::assertIsResource($process);
+
+        self::assertSame(0, proc_close($process));
+        self::assertGreaterThan(60 * 50 * 20000, filesize($this->dir . '/out'));
+    }
+
     /**
      * `link/../out` is beside the target of the link, where the segments alone name the output.
      */
@@ -234,6 +246,7 @@ final class OutputFileKeptTest extends TestCase
     #[TestWith([1, ['ok.html', 'DIR/missing/../out']])]
     #[TestWith([2, ['ok.html', 'missing.html', 'DIR/missing/../out']])]
     #[TestWith([1, ['ok.html', 'php://filter/resource=DIR/out']])]
+    #[TestWith([1, ['ok.html', 'file://localhostDIR/out']])]
     #[TestWith([2, ['ok.html', 'missing.html', 'php://filter/string.tolower/resource=DIR/missing/../out']])]
     public function testAnInputWithoutProductIsKeptUnderAnotherName(int $status, array $files): void
     {
