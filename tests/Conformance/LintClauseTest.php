@@ -19,10 +19,7 @@ final class LintClauseTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const KNOWN_FAIL = [
-        'CC-717' => 'carve#8881: the next pin splits the row over two rules',
-        'CC-1819' => 'carve#8881: the next pin splits the row over two rules',
-    ];
+    private const KNOWN_FAIL = [];
 
     /**
      * @return array<string, array{0: array<string, mixed>}>

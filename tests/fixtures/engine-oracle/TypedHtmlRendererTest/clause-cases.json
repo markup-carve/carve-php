@@ -1303,8 +1303,8 @@
     "html CC-1815": "83687e8669e3068bec2427f1ac60b01037eb9c00541129c71a5a384d659a5cf0",
     "html CC-1816": "159df9c1d19c8266532dd7a16efa4e1436cac4c8a3c84c80c93b329e7a64241c",
     "html CC-1817": "159df9c1d19c8266532dd7a16efa4e1436cac4c8a3c84c80c93b329e7a64241c",
-    "html CC-1818": "7595c56bda8d49b65ffa2d3d997fb004f919c7ac39e87478dc9287ace74b2a22",
-    "html CC-1819": "7595c56bda8d49b65ffa2d3d997fb004f919c7ac39e87478dc9287ace74b2a22",
+    "html CC-1818": "b43c2aa1d98aa51e7fd36cd16575dac66d9de4946c14ed2ca15641ac664d5e1c",
+    "html CC-1819": "b43c2aa1d98aa51e7fd36cd16575dac66d9de4946c14ed2ca15641ac664d5e1c",
     "html CC-1820": "abe546a9e27b8261ed4d437de4ab16d0b750b287901c85f7920a3e3fc0ff103a",
     "html CC-1821": "abe546a9e27b8261ed4d437de4ab16d0b750b287901c85f7920a3e3fc0ff103a",
     "html CC-1822": "5969b53bc0161dd4fc2e1599b7ce7ed53dfb8c99dc66b39b911d539766f6bd8a",
@@ -7409,11 +7409,11 @@
         "diagnostics": 0
     },
     "with diagnostics CC-1818": {
-        "result": "258ebd479a1101f47eb2b6ace248a16195c23c57b3d3be5782ab0eb0cb9afaba",
+        "result": "696dee5b47861857c6083d956f509a61422bd89fe3b01bc35db7fc4a0318776c",
         "diagnostics": 0
     },
     "with diagnostics CC-1819": {
-        "result": "258ebd479a1101f47eb2b6ace248a16195c23c57b3d3be5782ab0eb0cb9afaba",
+        "result": "696dee5b47861857c6083d956f509a61422bd89fe3b01bc35db7fc4a0318776c",
         "diagnostics": 0
     },
     "with diagnostics CC-1820": {
