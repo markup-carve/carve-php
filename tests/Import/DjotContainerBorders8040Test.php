@@ -135,6 +135,28 @@ final class DjotContainerBorders8040Test extends TestCase
         self::assertSame($expected, self::import($input)->source);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function looseTaskLists(): iterable
+    {
+        yield 'behind a tab' => ["- [ ] a\n\n- [ ] \t- x\n", "- [ ] a\n\n- [ ] - x\n"];
+        yield 'behind a space' => ["- [ ] a\n\n- [ ] - x\n", "- [ ] a\n\n- [ ] - x\n"];
+        yield 'below the box' => ["- [ ] a\n\n- [ ]\n  - x\n", "- [ ] a\n\n- [ ] - x\n"];
+        yield 'below the box and a blank line' => ["- [ ] a\n\n- [ ]\n\n  - x\n", "- [ ] a\n\n- [ ] - x\n"];
+        yield 'a plain list stays tight' => ["- a\n\n- - x\n", "- a\n- - x\n"];
+        yield 'a list above the blank line takes it' => ["- [ ] - x\n\n- [ ] a\n", "- [ ] - x\n- [ ] a\n"];
+    }
+
+    /**
+     * A task box is content, so a list behind it leaves the blank line above the item to the task list.
+     */
+    #[DataProvider('looseTaskLists')]
+    public function testBlankLineAboveTaskItemWithList(string $input, string $expected): void
+    {
+        self::assertSame($expected, self::import($input)->source);
+    }
+
     private static function import(string $input): ImportResult
     {
         return Carve::importDocument($input, ...Opts::import(['from' => 'djot']));

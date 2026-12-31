@@ -94,7 +94,8 @@ trait DjotListTightness
     /**
      * The library makes a list loose for each blank line above an item. In djot.js one above an empty item counts for
      * the item after it, and one above an item that starts with a list, or one a note holds, does not count. A list
-     * that ends in an empty item keeps the reading of the library, as the shared import fixtures expect.
+     * that ends in an empty item keeps the reading of the library, as the shared import fixtures expect. A task box is
+     * content of its own in front of a list.
      */
     private function tightenList(?Node $list): void
     {
@@ -103,18 +104,19 @@ trait DjotListTightness
         }
         $endsInList = true;
         $body = null;
+        $isTask = $list->getListType() === ListBlock::TYPE_TASK;
         foreach ($list->getChildren() as $item) {
             $body = $item instanceof ListItem ? $this->itemBody($item) : null;
             if ($body === null) {
-                // Only an empty item has no line. A task box is content.
-                if ($item->hasChildren() || $list->getListType() === ListBlock::TYPE_TASK) {
+                // Only an empty item has no line.
+                if ($item->hasChildren() || $isTask) {
                     return;
                 }
                 $endsInList = false;
 
                 continue;
             }
-            if ($body['loose'] || (!$endsInList && !$body['list'] && $this->isBlankAbove($body['line']))) {
+            if ($body['loose'] || (!$endsInList && ($isTask || !$body['list']) && $this->isBlankAbove($body['line']))) {
                 return;
             }
             $endsInList = $body['endsInList'];
@@ -144,7 +146,7 @@ trait DjotListTightness
     private function isBlankAbove(int $line): bool
     {
         $above = $line - 1;
-        while (preg_match('/\A[ \t>]*(?:[-*+]|\(?[0-9a-zA-Z]+[.)])[ \t]*\z/', $this->sourceLines[$above] ?? '') === 1) {
+        while (preg_match('/\A[ \t>]*(?:[-*+]|\(?[0-9a-zA-Z]+[.)])(?: \[[ xX]\])?[ \t]*\z/', $this->sourceLines[$above] ?? '') === 1) {
             $above--;
         }
 
