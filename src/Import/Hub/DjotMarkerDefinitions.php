@@ -21,6 +21,16 @@ trait DjotMarkerDefinitions
     private const ITEM_DEFINITION = '/\A((?:(?:[-+*]|\(?+(?:[0-9]+|[A-Za-z]+)[.)])[ \t]++(?:\[[ xX]\][ \t]++)?+)*)'
         . '(?:[-+*]|\(?+(?:[0-9]+|[A-Za-z]+)[.)])[ \t]++(?:\[[ xX]\][ \t]++)?+:(?=[ \t]|\z)/';
 
+    /**
+     * @var string White space and the marks of `DjotAttributeLines`.
+     */
+    private const LINE_END = " \t\0\x01";
+
+    /**
+     * @var list<int>|null The line of each document line, where a line has other tabs than its source.
+     */
+    private ?array $documentMap = null;
+
     private bool $hasItemDefinitions = false;
 
     /**
@@ -233,8 +243,13 @@ trait DjotMarkerDefinitions
         $parts = explode("\n", $text);
         foreach ($parts as $index => $part) {
             $source = $lineMap[$index] ?? $line + $index;
-            $authored = isset($this->spacedLines[$source]) ? substr($this->codeLines[$source], -strlen($part)) : '';
-            if ($part !== '' && strtr($authored, "\t", ' ') === strtr($part, "\t", ' ')) {
+            if (!isset($this->spacedLines[$source])) {
+                continue;
+            }
+            // White space at the end of the line can be cut off already.
+            $width = strlen(rtrim($part, self::LINE_END));
+            $authored = substr($this->codeLines[$source], strlen(rtrim($this->codeLines[$source], self::LINE_END)) - $width, strlen($part));
+            if ($width > 0 && strtr($authored, "\t", ' ') === strtr($part, "\t", ' ')) {
                 $parts[$index] = $authored;
             }
         }
