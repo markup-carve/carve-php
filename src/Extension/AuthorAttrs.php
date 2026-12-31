@@ -16,6 +16,11 @@ use function in_array;
 final class AuthorAttrs
 {
     /**
+     * @var int
+     */
+    private const MAX_HEADER_COUNT = 10000;
+
+    /**
      * The attributes without the keys `$keys` names, compared without ASCII case.
      *
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
@@ -45,6 +50,16 @@ final class AuthorAttrs
         }
 
         return null;
+    }
+
+    /**
+     * The number of rows or columns an authored key of a list table counts; 0 for a count above the bound.
+     */
+    public static function headerCount(?Attributes $attrs, string $name): int
+    {
+        $value = self::value($attrs, $name);
+
+        return $value !== null && preg_match('/^\d+$/D', $value) === 1 && (int)$value <= self::MAX_HEADER_COUNT ? (int)$value : 0;
     }
 
     public static function withClass(?Attributes $attrs, string $base): Attributes

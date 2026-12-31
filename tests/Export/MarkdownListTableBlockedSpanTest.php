@@ -96,6 +96,23 @@ final class MarkdownListTableBlockedSpanTest extends TestCase
         }
     }
 
+    /**
+     * The HTML of the extension reads a count above 10,000 as none, so its rows are data in Markdown too.
+     */
+    public function testACountAboveTheBoundIsIgnored(): void
+    {
+        $options = Opts::of(['extensions' => [ListTable::bundle()]]);
+        foreach (['10000' => true, '10001' => false, '99999999999999999999' => false] as $count => $heads) {
+            foreach (['header-rows', 'Header-Rows', 'header-cols'] as $key) {
+                $list = '{' . $key . '=' . $count . "}\n::: list-table\n- - a\n- - b\n:::\n";
+                $result = (new MarkdownExporter())->export(Carve::parse($list, $options));
+
+                self::assertSame($heads, str_contains(Carve::render($list, $options), '<th'), $list);
+                self::assertSame($heads ? ['table-header-row-demoted'] : [], $result->codes(), $list);
+            }
+        }
+    }
+
     public function testAHeaderRowInsideTheBodyStartsAGroup(): void
     {
         $list = "::: list-table\n- - a\n  - b\n- -{header-row} c\n  - ^\n- - ^\n  - ^\n:::\n";

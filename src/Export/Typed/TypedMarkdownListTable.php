@@ -30,6 +30,7 @@ use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Extension\AuthorAttrs;
 use SplObjectStorage;
 
 /**
@@ -40,11 +41,6 @@ use SplObjectStorage;
  */
 final class TypedMarkdownListTable
 {
-    /**
-     * @var int
-     */
-    private const MAX_HEADER_COUNT = 10000;
-
     /**
      * @var string
      */
@@ -227,7 +223,7 @@ final class TypedMarkdownListTable
             return null;
         }
         [$rows, $width] = $grid;
-        $aligns = explode(',', $this->value($attrs, 'aligns') ?? '');
+        $aligns = explode(',', AuthorAttrs::value($attrs, 'aligns') ?? '');
         $columns = [];
         for ($at = 0; $at < $width; $at++) {
             $align = strtolower(trim($aligns[$at] ?? ''));
@@ -237,7 +233,7 @@ final class TypedMarkdownListTable
         $caption = $inlines === [] ? null : new Caption([new Paragraph($inlines)]);
 
         // C2-X-076: the rows `header-rows` counts are the head, so a row of joining span marks there is a header row.
-        $headRows = $this->count($attrs, 'header-rows');
+        $headRows = AuthorAttrs::headerCount($attrs, 'header-rows');
         $head = array_slice($rows, 0, $headRows);
         $body = array_slice($rows, $headRows);
         $sections = [
@@ -305,10 +301,10 @@ final class TypedMarkdownListTable
                 return null;
             }
             $grid[] = $entries;
-            $rowHeads[] = $this->value($entries[0][0]->attrs, 'header-row') !== null;
+            $rowHeads[] = AuthorAttrs::value($entries[0][0]->attrs, 'header-row') !== null;
         }
-        $headRows = $this->count($attrs, 'header-rows');
-        $headCols = $this->count($attrs, 'header-cols');
+        $headRows = AuthorAttrs::headerCount($attrs, 'header-rows');
+        $headCols = AuthorAttrs::headerCount($attrs, 'header-cols');
         $starts = $this->groupStarts($rowHeads, $attrs);
         $rows = [];
         $width = 0;
@@ -319,7 +315,7 @@ final class TypedMarkdownListTable
             $rowHead = $index < $headRows || $rowHeads[$index];
             $cells = [];
             foreach ($entries as $column => [$item, $blocks]) {
-                $header = $rowHead || $column < $headCols || $this->value($item->attrs, 'header') !== null;
+                $header = $rowHead || $column < $headCols || AuthorAttrs::value($item->attrs, 'header') !== null;
                 $cells[] = $this->cell($item, $blocks, $header, $marks[$column]);
             }
             $rows[] = new TableRow($cells);
@@ -339,8 +335,8 @@ final class TypedMarkdownListTable
     private function groupStarts(array $rowHeads, ?Attributes $attrs): array
     {
         $count = count($rowHeads);
-        $head = min($this->count($attrs, 'header-rows'), $count);
-        $foot = $count - min($this->count($attrs, 'footer-rows'), $count - $head);
+        $head = min(AuthorAttrs::headerCount($attrs, 'header-rows'), $count);
+        $foot = $count - min(AuthorAttrs::headerCount($attrs, 'footer-rows'), $count - $head);
         $hasData = false;
         $starts = [];
         foreach ($rowHeads as $index => $rowHead) {
@@ -382,25 +378,6 @@ final class TypedMarkdownListTable
         }
 
         return [$marks, $single];
-    }
-
-    private function value(?Attributes $attrs, string $key): ?string
-    {
-        foreach ($attrs->keyValues ?? [] as [$name, $value]) {
-            if (strtolower($name) === $key) {
-                return $value;
-            }
-        }
-
-        return null;
-    }
-
-    private function count(?Attributes $attrs, string $key): int
-    {
-        $written = $this->value($attrs, $key);
-
-        return $written !== null && preg_match('/^[0-9]+$/D', $written) === 1
-            ? (int)min((float)$written, self::MAX_HEADER_COUNT) : 0;
     }
 
     /**
