@@ -223,6 +223,19 @@ trait CompareRules7
     }
 
     /**
+     * Where no line above a displaced paragraph took an escape, the paragraph takes it, so that the round changes something.
+     */
+    private function escapeDisplaced(): void
+    {
+        if ($this->c->changes() > 0) {
+            return;
+        }
+        foreach ($this->c->displaced as $paragraph) {
+            $this->escapeLineStart($paragraph->children(), 0, $paragraph);
+        }
+    }
+
+    /**
      * Compares the blocks `es` with their parse `as` in order. Returns false where the blocks behind cannot be compared.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
@@ -476,8 +489,10 @@ trait CompareRules7
         if ($check->compare()->escapeTableCloser($w, $group, $parsed)) {
             return $check;
         }
+        $check->firstLine = $first ? 1 : 2;
         $check->compare()->compareBlocks($group, $parsed->children(), $document);
-        $check->compare()->escapeOpeners($parsed, $first ? 1 : 2);
+        $check->compare()->escapeOpeners($parsed, $check->firstLine);
+        $check->compare()->escapeDisplaced();
         (new StageBLines())->placeOpenedLineEscapes($check);
         (new ReadForms())->dropStandIns($check);
         if (
