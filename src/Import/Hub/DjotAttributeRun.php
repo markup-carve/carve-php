@@ -18,9 +18,15 @@ final readonly class DjotAttributeRun
      * @param int $lines How many lines a taken run spans, or a refused run read before djot.js gave up on it.
      * @param string $source
      * @param bool $dedented Whether a line without the indentation refused the run.
+     * @param bool $failed Whether djot.js gave up on the run at the end of its last line, and not on the line below.
      */
-    private function __construct(public bool $taken, public int $lines, private string $source, public bool $dedented = false)
-    {
+    private function __construct(
+        public bool $taken,
+        public int $lines,
+        private string $source,
+        public bool $dedented = false,
+        public bool $failed = false,
+    ) {
     }
 
     /**
@@ -56,7 +62,7 @@ final readonly class DjotAttributeRun
             // djot.js closes a run that fails before the end of its container's last line as a complete one.
             return $state === 'fail' && !$endsLine && $at === $count - 1 && ($goesOn === null || !$goesOn($at))
                 ? new self(true, $at - $start + 1, preg_replace('/\S*+\z/', '}', substr($source, 0, $end - strlen($line))) ?? $source)
-                : new self(false, $at - $start + 1, $source);
+                : new self(false, $at - $start + 1, $source, failed: $state === 'fail' && $endsLine);
         }
 
         return new self(false, $at - $start, $source);

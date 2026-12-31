@@ -18,7 +18,7 @@ use WeakMap;
 trait DjotListTightness
 {
     /**
-     * @var array<int, true> The source lines of the blanks that belong to a note.
+     * @var array<int, true> The source lines of the blanks that belong to a note or a refused attribute group.
      */
     private array $noteBlanks = [];
 
