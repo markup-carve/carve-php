@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Ast\Node\Section;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\Export\AnsiText;
 use MarkupCarve\Carve\Export\BlockRun;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Export\ExportTarget;
@@ -152,7 +153,7 @@ final class TypedMarkdownExport
         $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
         $this->unwrittenNoteMetadata($doc);
         $this->run->losses->settleAbbreviations($this->run->expansions);
-        $body = rtrim((string)preg_replace('/^\n+/', '', $written));
+        $body = AnsiText::trimEnd((string)preg_replace('/^\n+/', '', $written));
         $head = $this->frontmatter($doc);
         if ($body === '') {
             return $head === '' ? '' : rtrim($head) . "\n";
