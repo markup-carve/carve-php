@@ -33,6 +33,7 @@ final class DjotAttributeLines
      * The suffix that marks a line which opens the body of a definition: white space, so that the line reads as without
      * it, and no line ends with it. Of n + 1 different suffixes at most n end one of n lines.
      *
+     * @param string $input
      * @param array<string> $lines
      */
     public static function blockMark(string $input, array $lines): string
