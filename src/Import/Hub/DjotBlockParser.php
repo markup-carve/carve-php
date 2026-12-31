@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use Closure;
 use Djot\Node\Block\BlockNode;
-use Djot\Node\Block\BlockQuote;
 use Djot\Node\Block\CodeBlock;
 use Djot\Node\Block\Div;
 use Djot\Node\Block\Footnote;
 use Djot\Node\Block\Heading;
 use Djot\Node\Block\ListBlock;
-use Djot\Node\Block\ListItem;
 use Djot\Node\Block\RawBlock;
 use Djot\Node\Document;
 use Djot\Node\Inline\Image;
@@ -35,6 +32,7 @@ final class DjotBlockParser extends BlockParser
     use DjotBlockLists;
     use DjotListTightness;
     use DjotBlockDefinitions;
+    use DjotMarkerDefinitions;
     use DjotDiagnosticReferences;
 
     /**
@@ -83,11 +81,6 @@ final class DjotBlockParser extends BlockParser
     private const ATTRIBUTE_LINE = '/^[ \t]+\{[^{}]+\}\s*$/';
 
     /**
-     * @var string A description marker line that holds only a list marker or a reference definition.
-     */
-    private const BLOCK_MARKER_LINE = '/^: +(?|([-*+]|[0-9]+[.)]) *|(\[(?!\^)[^\]]*\]:[ \t]*+[^ \t]*+)[ \t]*+)$/';
-
-    /**
      * @var array<string> The label of each heading's implicit reference.
      */
     public array $headingLabels = [];
@@ -124,6 +117,11 @@ final class DjotBlockParser extends BlockParser
 
     private int $blockLine = -1;
 
+    /**
+     * @var array<int, true> The source lines that open an attribute group no line closes before the next blank line.
+     */
+    private array $openGroups = [];
+
     private bool $readingParagraph = false;
 
     private bool $readingCaption = false;
@@ -139,11 +137,6 @@ final class DjotBlockParser extends BlockParser
      * @var array<string>
      */
     private array $noteStack = [];
-
-    /**
-     * @var list<\Djot\Node\Block\ListBlock>
-     */
-    private array $movedDefinitionLists = [];
 
     private ?Document $document = null;
 
@@ -163,33 +156,13 @@ final class DjotBlockParser extends BlockParser
 
     private DjotInlineParser $djotInline;
 
-    private DjotFencedBlockParser $djotFences;
-
-    /**
-     * @var \Closure(string): bool
-     */
-    private Closure $opensBlock;
-
-    private DjotAttributeLines $attributeLines;
-
-    private DjotListParser $djotLists;
-
-    private DjotSublistLines $sublistLines;
-
-    private DjotListTip $listTip;
-
     public function __construct()
     {
         parent::__construct();
         $this->inlineParser = $this->djotInline = new DjotInlineParser($this);
-        $this->fencedBlockParser = $this->djotFences = new DjotFencedBlockParser();
+        $this->fencedBlockParser = new DjotFencedBlockParser();
         $this->tableParser = new DjotTableParser();
-        // The library's own test for a line that ends a list instead of continuing its paragraph.
-        $this->opensBlock = Closure::bind(fn (string $line): bool => $this->opensBlock($line), $this, BlockParser::class);
-        $this->listParser = $this->djotLists = new DjotListParser($this->opensBlock);
-        $this->attributeLines = new DjotAttributeLines($this->djotLists, $this->opensBlock);
-        $this->sublistLines = new DjotSublistLines($this->djotLists, $this->fencedBlockParser, $this->opensBlock);
-        $this->listTip = new DjotListTip($this->djotLists, $this->fencedBlockParser, $this->opensBlock);
+        $this->listParser = new DjotListParser();
         $this->labels = new WeakMap();
         $this->initDiagnosticReferences();
         $this->ownClasses = new WeakMap();
@@ -235,7 +208,8 @@ final class DjotBlockParser extends BlockParser
         $this->nestedNotes = [];
         $this->noteStack = [];
         $this->noteBlanks = [];
-        $this->movedDefinitionLists = [];
+        $this->bodyStarts = [];
+        $this->itemBodies = new WeakMap();
         $this->document = null;
         $this->headingLabels = [];
         $this->generatedHeadings = [];
@@ -257,10 +231,6 @@ final class DjotBlockParser extends BlockParser
             DjotCommentSpaces::mark($document, $this->spaceMarker);
         }
         $this->loosenListsAfterClosedDivs($document);
-        foreach ($this->movedDefinitionLists as $list) {
-            $list->setTight(false);
-        }
-        $this->movedDefinitionLists = [];
 
         return $document;
     }
@@ -280,24 +250,16 @@ final class DjotBlockParser extends BlockParser
         // array_key_last, not end(): end() moves the pointer and copies the shared array on every block.
         $code = $children[array_key_last($children)] ?? null;
         if ($code instanceof CodeBlock) {
-            $columns = new DjotFenceColumn($this->sourceLines);
-            $columns->restore($code, $lines, $start, $consumed, $this->sourceIndex(...));
-            (new DjotBlankCodeLines($this->sourceLines))->restore(
-                $code,
-                $lines,
-                $start,
-                $consumed,
-                $this->sourceIndex(...),
-                strspn($lines[$start], ' '),
-            );
-            $columns->restoreTabs($code, $lines, $start, $consumed, $this->sourceIndex(...));
-            $columns->resyncLines($code, $lines, $start, $consumed, $this->sourceIndex(...));
-            $opener = $this->djotFences->parseCodeFenceOpener($lines[$start]);
+            $code->setContent(DjotAttributeLines::untag($code->getContent()));
+            $blanks = new DjotCodeLines($this->sourceLines);
+            $blanks->restore($code, $lines, $start, $consumed, $this->sourceIndex(...), strspn($lines[$start], " \t"));
+            $opener = $this->fencedBlockParser->parseCodeFenceOpener($lines[$start]);
             $last = $start + $consumed - 1;
-            $closed = $opener === null || $consumed > 1
-                && $this->djotFences->isCodeFenceCloser($lines[$last], $opener['char'], $opener['length']);
-            if (!$closed) {
-                $columns->keepOwnedBlankLines($code, $lines, $start, $last, $this->sourceIndex(...));
+            if (
+                $opener !== null
+                && ($consumed === 1 || !$this->fencedBlockParser->isCodeFenceCloser($lines[$last], $opener['char'], $opener['length']))
+            ) {
+                $blanks->keepOwned($code, $lines, $start, $last, $this->sourceIndex(...));
             }
         }
 
@@ -305,96 +267,7 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * @param \Djot\Node\Node $parent
-     * @param array<string> $lines
-     * @param int $start
-     * @param array<int, int>|null $lineMap
-     */
-    protected function tryParseBlockQuote(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
-    {
-        if (!str_starts_with($lines[$start], '>')) {
-            return null;
-        }
-
-        $sourceLine = $lineMap === null ? $start : ($lineMap[$start] ?? -1);
-        $opener = $lines[$start];
-        $boundary = (new DjotQuoteBoundary($this->djotFences, $this->djotLists))->end($lines, $start);
-        if ($boundary !== null) {
-            $map = [];
-            foreach (range($start, $boundary - 1) as $at) {
-                $map[] = $lineMap === null ? $at : ($lineMap[$at] ?? -1);
-            }
-            $lines = array_slice($lines, $start, $boundary - $start);
-            $lineMap = $map;
-            $start = 0;
-        }
-        $quote = (new DjotQuoteColumns($this->sourceLines, $this->opensBlock, new DjotOpenRun($this->djotLists)))
-            ->shift($lines, $start, $lineMap);
-        if ($quote === null) {
-            $consumed = parent::tryParseBlockQuote($parent, $lines, $start, $lineMap);
-        } else {
-            $map = [];
-            foreach (array_keys($quote) as $at) {
-                $map[] = $lineMap === null ? $start + $at : ($lineMap[$start + $at] ?? -1);
-            }
-            $consumed = parent::tryParseBlockQuote($parent, $quote, 0, $map);
-        }
-        $this->dropOuterBareQuoteBlank($parent, $opener, $sourceLine, $consumed);
-
-        return $consumed;
-    }
-
-    private function dropOuterBareQuoteBlank(Node $parent, string $opener, int $sourceLine, ?int $consumed): void
-    {
-        if (
-            !$parent instanceof ListItem || $consumed === null || $sourceLine < 0
-            || preg_match('/^>[ \t]+(.*)$/', $opener, $match) !== 1
-            || $this->djotFences->parseCodeFenceOpener($match[1]) === null
-            || preg_match('/^[ \t]*>[ \t]*>[ \t]*$/', $this->sourceLines[$sourceLine + 1] ?? '') !== 1
-            || strspn($this->sourceLines[$sourceLine + 1], " \t") >= strspn($this->sourceLines[$sourceLine], " \t")
-        ) {
-            return;
-        }
-        $children = $parent->getChildren();
-        $quote = $children[count($children) - 1] ?? null;
-        $code = $quote instanceof BlockQuote ? ($quote->getChildren()[0] ?? null) : null;
-        if ($code instanceof CodeBlock && $code->getContent() === "\n") {
-            $code->setContent('');
-        }
-    }
-
-    /**
-     * The code fence a list line opens, whether it leaves a paragraph open, and the column of the item holding it. A
-     * line that continues the item's paragraph is text, whatever it looks like.
-     *
-     * @param string $line
-     * @param array{content: string}|null $item The list marker the line opens.
-     * @param bool $continues
-     * @param int $base
-     * @param int $owner The column of the item holding the open paragraph.
-     *
-     * @return array{0: array{fence: string, char: string, length: int, info: string, indent: string}|null, 1: bool, 2: int}
-     */
-    private function fenceAfter(string $line, ?array $item, bool $continues, int $base, int $owner): array
-    {
-        if ($continues) {
-            return [null, true, $owner];
-        }
-        $text = ltrim($item === null ? $line : $item['content'], " \t");
-        $owner = $item === null ? $base : strspn($line, " \t");
-        // Items opened on the same line: the innermost one holds what follows.
-        for ($inner = $item === null ? null : $this->nestedMarker($text); $inner !== null; $inner = $this->nestedMarker($text)) {
-            $owner = strlen($line) - strlen($text);
-            $text = ltrim($inner['content'], " \t");
-        }
-        $fence = $this->fencedBlockParser->parseCodeFenceOpener($text);
-
-        return [$fence, $fence === null && $text !== '' && !($this->opensBlock)($text), $owner];
-    }
-
-    /**
-     * djot.js reads a `#` run after any indentation: a deeper indented line of the heading's level continues it, and
-     * one of another level opens a heading. The library takes such a line as plain text, so it reaches it unindented.
+     * djot.js keeps the line break before an invalid attribute line that ends a heading; the import reports it.
      *
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
@@ -402,57 +275,12 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseHeading(Node $parent, array $lines, int $start): ?int
     {
-        if (preg_match('/\A[ ]{0,3}(#{1,6})(?: |\z)/', $lines[$start], $opener) !== 1) {
-            return parent::tryParseHeading($parent, $lines, $start);
-        }
-        $count = count($lines);
-        for ($i = $start + 1; $i < $count && !IndentationHelper::isBlankLine($lines[$i]); $i++) {
-            if (preg_match('/\A([ ]*)((#{1,6})(?: |\z).*)\z/', $lines[$i], $bangs) === 1) {
-                $lines[$i] = strlen($bangs[1]) > 3 ? $bangs[2] : $lines[$i];
-                if ($bangs[3] !== $opener[1]) {
-                    break;
-                }
-
-                continue;
-            }
-            if ($this->startsHeadingBlock($lines[$i])) {
-                break;
-            }
-        }
-
-        return parent::tryParseHeading($parent, $lines, $start);
-    }
-
-    /**
-     * A raw block loses indentation up to its fence's source column, like a code block.
-     *
-     * @param \Djot\Node\Node $parent
-     * @param array<string> $lines
-     * @param int $start
-     */
-    protected function tryParseRawBlock(Node $parent, array $lines, int $start): ?int
-    {
-        $fence = $this->parseRawFence($parent, $lines, $start);
-        if ($fence === null) {
-            return null;
-        }
-        $consumed = $fence['consumed'];
-        $children = $parent->getChildren();
-        $raw = $children[array_key_last($children)] ?? null;
-        if ($raw instanceof RawBlock) {
-            $indent = strspn($lines[$start], " \t");
-            if ($indent > 0) {
-                $raw->setContent(implode("\n", array_map(
-                    static fn (string $line): string => substr($line, min(strspn($line, " \t"), $indent)),
-                    explode("\n", $raw->getContent()),
-                )));
-            }
-            $columns = new DjotFenceColumn($this->sourceLines);
-            $columns->restore($raw, $lines, $start, $consumed, $this->sourceIndex(...));
-            $columns->restoreTabs($raw, $lines, $start, $consumed, $this->sourceIndex(...));
-            $columns->resyncLines($raw, $lines, $start, $consumed, $this->sourceIndex(...));
-            if (!$fence['closed']) {
-                $columns->keepOwnedBlankLines($raw, $lines, $start, $start + $consumed - 1, $this->sourceIndex(...));
+        $consumed = parent::tryParseHeading($parent, $lines, $start);
+        $breaks = $consumed === null ? [] : $this->djotInline->takeHeadingBreaks();
+        if ($breaks !== []) {
+            $children = $parent->getChildren();
+            foreach ($breaks as $break) {
+                $children[array_key_last($children)]->appendChild($break);
             }
         }
 
@@ -460,26 +288,83 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
+     * A line that opens an attribute group which no later line of its paragraph closes stays text of the quote above
+     * it; the library ends the quote there.
+     *
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
      * @param int $start
-     *
-     * @return array{consumed: int, closed: bool}|null
+     * @param array<int, int>|null $lineMap
      */
-    private function parseRawFence(Node $parent, array $lines, int $start): ?array
+    protected function tryParseBlockQuote(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
     {
-        $fence = $this->djotFences->readRawFence($lines, $start);
-        if ($fence === null) {
+        $at = $this->openGroups === [] ? null : $this->lazyGroup($lines, $start, $lineMap);
+        if ($at === null) {
+            return parent::tryParseBlockQuote($parent, $lines, $start, $lineMap);
+        }
+        // A quote ends before a blank line, so a change of its own lines alone does not copy the whole body.
+        $end = $at + 1;
+        while (isset($lines[$end]) && !IndentationHelper::isBlankLine($lines[$end])) {
+            $end++;
+        }
+        $quote = array_slice($lines, $start, $end - $start);
+        $quote[$at - $start] = "\0" . $lines[$at];
+        $map = [];
+        for ($line = $start; $line < $end; $line++) {
+            $map[] = $lineMap === null ? $line : ($lineMap[$line] ?? -1);
+        }
+
+        return parent::tryParseBlockQuote($parent, $quote, 0, $map);
+    }
+
+    /**
+     * @param array<string> $lines
+     * @param int $start
+     * @param array<int, int>|null $lineMap
+     */
+    private function lazyGroup(array $lines, int $start, ?array $lineMap): ?int
+    {
+        if (!str_starts_with(ltrim($lines[$start], " \t"), '>')) {
             return null;
         }
-        if (!$fence['closed']) {
-            $this->addWarning('Unclosed raw block', $start, 1, true);
+        for ($at = $start + 1; isset($lines[$at]) && !IndentationHelper::isBlankLine($lines[$at]); $at++) {
+            $text = ltrim($lines[$at], " \t");
+            if (isset($this->openGroups[$lineMap === null ? $at : ($lineMap[$at] ?? -1)]) && $text[0] === '{') {
+                // Below the line of a list item the group is a block after the list.
+                return $this->isBlockElementStart(ltrim($lines[$at - 1], " \t>")) ? null : $at;
+            }
+            if ($text[0] !== '>' && ($this->isBlockElementStart($text) || preg_match('/^\[[^\]]*\]:/', $text) === 1)) {
+                return null;
+            }
         }
-        $raw = new RawBlock($fence['content'], $fence['format']);
-        $this->applyPendingAttributes($raw);
-        $parent->appendChild($raw);
 
-        return ['consumed' => $fence['consumed'], 'closed' => $fence['closed']];
+        return null;
+    }
+
+    /**
+     * djot.js reads a raw block like a code block: it opens with tildes too and keeps every line of its content.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseRawBlock(Node $parent, array $lines, int $start): ?int
+    {
+        $opener = $this->fencedBlockParser->parseRawBlockOpener($lines[$start]);
+        $consumed = $opener === null ? null : $this->tryParseCodeBlock($parent, $lines, $start);
+        if ($opener === null || $consumed === null) {
+            return null;
+        }
+        $children = $parent->getChildren();
+        $last = (int)array_key_last($children);
+        $code = $children[$last];
+        if ($code instanceof CodeBlock) {
+            $raw = new RawBlock($code->getContent(), $opener['format']);
+            $raw->setAttributes($code->getAttributes());
+            $parent->replaceChild($last, $raw);
+        }
+
+        return $consumed;
     }
 
     /**
@@ -723,7 +608,9 @@ final class DjotBlockParser extends BlockParser
             $end++;
         }
 
-        return parent::tryParseReferenceDefinition([$match[1] . ' ' . $destination], 0) === null ? null : $end - $start;
+        $line = DjotAttributeLines::untag($match[1] . ' ' . $destination);
+
+        return parent::tryParseReferenceDefinition([$line], 0) === null ? null : $end - $start;
     }
 
     /**
