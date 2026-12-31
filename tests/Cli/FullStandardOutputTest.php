@@ -86,6 +86,28 @@ final class FullStandardOutputTest extends TestCase
     }
 
     /**
+     * A reader such as `head` closes the pipe once it has what it wants.
+     */
+    public function testAClosedPipeEndsQuietly(): void
+    {
+        $source = $this->dir . '/long.crv';
+        file_put_contents($source, str_repeat("a long line of text for the pipe\n\n", 20000));
+        foreach (['render ', 'fmt ', ''] as $command) {
+            $process = proc_open(
+                PHP_BINARY . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/bin/carve') . ' ' . $command . escapeshellarg($source),
+                [['file', '/dev/null', 'r'], ['pipe', 'w'], ['pipe', 'w']],
+                $pipes,
+            );
+            self::assertIsResource($process);
+            fread($pipes[1], 10);
+            fclose($pipes[1]);
+            $error = stream_get_contents($pipes[2]);
+            fclose($pipes[2]);
+            self::assertSame([0, ''], [proc_close($process), $error], $command);
+        }
+    }
+
+    /**
      * @return array{int, string}
      */
     private function carve(string $arguments, string $out): array
