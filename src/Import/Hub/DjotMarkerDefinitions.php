@@ -70,10 +70,10 @@ trait DjotMarkerDefinitions
         $column = $marker + 1 + strspn($lines[$at], " \t", $marker + 1);
         if ($column === strlen($lines[$at])) {
             $at++;
-            $column = strspn($lines[$at] ?? '', " \t");
-            if ($column <= $marker) {
+            if (!isset($lines[$at]) || $this->textColumnOf($lines, $at) <= $item) {
                 return null;
             }
+            $column = strspn($lines[$at], " \t");
         }
         $line = $lines[$at];
         $text = substr($line, $column);
