@@ -56,6 +56,9 @@ final class DjotMarkerBlocks8040Test extends TestCase
 
         yield 'a lazy line after a row in quote text' => ["> x\n> | c |\nlazy\n", "> x\n> \\| c |\n> lazy\n"];
         yield 'a lazy line after a row in note text' => ["a[^m]\n\n[^m]: x\n  | c |\npara\n", "a[^m]\n\n[^m]: x\n  \\| c |\n  para\n"];
+        yield 'white space behind the text of an item' => ["- a\t \t \t \nb\n", "- a\n  b\n"];
+        yield 'white space behind a term' => [": a\t \t \t \nb\n", ":: a\n   b\n: %%\n"];
+        yield 'white space behind a marked line' => [": [x]: u\n  y\n- a\t \t \t \nb\n", ":: y\n: %%\n\n- a\n  b\n"];
     }
 
     #[DataProvider('cases')]
@@ -71,6 +74,22 @@ final class DjotMarkerBlocks8040Test extends TestCase
         self::assertSame(":: %%\n: %%\n", $result->source);
         $codes = array_map(static fn (Diagnostic $loss): string => $loss->code->value, $result->diagnostics);
         self::assertSame(['import-attribute-dropped'], $codes);
+    }
+
+    /**
+     * No white space behind the text of an item may read as the mark of a definition item.
+     */
+    public function testWhiteSpaceBehindItems(): void
+    {
+        $input = $expected = '';
+        for ($length = 1; $length <= 9; $length++) {
+            for ($number = 0; $number < 2 ** $length; $number++) {
+                $input .= '- a' . strtr(sprintf('%0' . $length . 'b', $number), '01', " \t") . "\nb\n";
+                $expected .= "- a\n  b\n";
+            }
+        }
+
+        self::assertSame($expected . "\n:: %%\n: %%\n", self::import($input . "\n: [x]: u\n")->source);
     }
 
     private static function import(string $input): ImportResult

@@ -342,6 +342,8 @@ trait DjotBlockLists
     {
         $lines = parent::splitLines($input);
         $this->openGroups = DjotAttributeLines::open($lines);
+        $this->blockMark = DjotAttributeLines::blockMark($input, $lines);
+        $this->djotTables->blockMark = $this->blockMark;
 
         return DjotAttributeLines::tag($lines);
     }
@@ -369,8 +371,8 @@ trait DjotBlockLists
         if ($parent instanceof Document) {
             $this->document = $parent;
         }
-        if ($parent instanceof DefinitionDescription && str_ends_with($lines[0] ?? '', DjotAttributeLines::BLOCK)) {
-            $lines[0] = substr($lines[0], 0, -strlen(DjotAttributeLines::BLOCK));
+        if ($parent instanceof DefinitionDescription && str_ends_with($lines[0] ?? '', $this->blockMark)) {
+            $lines[0] = substr($lines[0], 0, -strlen($this->blockMark));
             $this->unmarkSource($lineMap[0] ?? -1);
         }
         // The library writes containers past its limit as text, which the tree limit (C2-A-171) would never see.
