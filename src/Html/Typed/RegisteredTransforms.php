@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\EngineReplay;
 use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Html\RenderFacts;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Option\PhpRender;
 use MarkupCarve\Carve\Options as TypedOptions;
@@ -22,6 +23,10 @@ use MarkupCarve\Carve\StrictLosses;
  */
 final class RegisteredTransforms
 {
+    public function __construct(private readonly RenderFacts $facts = new RenderFacts())
+    {
+    }
+
     public function apply(?TypedOptions $options): bool
     {
         if ($options === null || $options->extensions === []) {
@@ -72,7 +77,7 @@ final class RegisteredTransforms
      */
     private function run(Document|string $input, ?TypedOptions $options, ?PhpRender $host, int $leastLosses): RenderResult
     {
-        $readonly = new ReadonlyTransforms($leastLosses);
+        $readonly = new ReadonlyTransforms($leastLosses, $this->facts);
         $result = $readonly->of($input, [], $options, $host);
         if ($result !== null) {
             return $result;
@@ -91,7 +96,7 @@ final class RegisteredTransforms
             $engineOptions,
             $host,
             $replayed === null,
-            new EngineReplay($readonly->claimReplay(), $readonly->includeReplay()),
+            new EngineReplay($readonly->claimReplay(), $readonly->includeReplay(), $this->facts),
         );
     }
 }
