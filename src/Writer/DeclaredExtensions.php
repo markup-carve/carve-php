@@ -24,12 +24,19 @@ use MarkupCarve\Carve\Diagnostics\Severity;
  */
 final class DeclaredExtensions
 {
+    private NodeRead $read;
+
     /**
      * The names whose `data` the writer leaves out without a report (`WriteLossAudit::rootDocumentLosses()`).
      *
      * @var list<string>
      */
     private const STANDARD = ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity', 'carve.range'];
+
+    public function __construct()
+    {
+        $this->read = new NodeRead();
+    }
 
     /**
      * `$written` with the loss of the list, where `$tree` has one.
@@ -70,7 +77,8 @@ final class DeclaredExtensions
      */
     private function used(Node $node): array
     {
-        $names = $node->data instanceof NodeData ? array_fill_keys(array_keys($node->data->items), true) : [];
+        $data = $this->read->field($node, 'data');
+        $names = $data instanceof NodeData ? array_fill_keys(array_keys($data->items), true) : [];
         if ($node instanceof BlockExtension || $node instanceof InlineExtension) {
             $names[$node->name] = true;
         }
