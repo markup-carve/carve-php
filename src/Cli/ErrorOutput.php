@@ -91,6 +91,7 @@ final class ErrorOutput
         $category = match (true) {
             $error instanceof CarveOptionError, $error instanceof UsageError => 'usage',
             $error instanceof InputError => $error->category,
+            $error instanceof OutputError => 'output-unwritable',
             $error instanceof CarveInputError => 'input-invalid',
             // C2-W-134
             $error instanceof CarveWriteError => 'writer-refused',

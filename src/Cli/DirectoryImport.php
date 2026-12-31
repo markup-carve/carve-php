@@ -68,7 +68,7 @@ final class DirectoryImport
                 'skipped' => $skipped,
                 'review' => $review,
             ];
-            $reportJson = json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            $reportJson = (new ReportJson($final . '/migration-report.json'))->encode($report, pretty: true);
             if (file_put_contents($stage . '/migration-report.json', $reportJson . "\n") === false) {
                 throw new RuntimeException('cannot write migration report');
             }
