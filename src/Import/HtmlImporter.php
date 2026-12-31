@@ -381,6 +381,10 @@ final class HtmlImporter
             $d->range,
             $d->file,
             $d->foreignType,
+            $d->includedBy,
+            $d->sourceLine,
+            $d->fidelity,
+            $d->confidence,
         );
     }
 
