@@ -535,7 +535,7 @@ final class TypedExpander
             symbols: $this->options->symbols,
             quotes: $this->quotes,
         );
-        (new BlockParser($sink))->parse($source, $fileStart);
+        (new BlockParser($sink))->parse($source, $fileStart, skipMark: false);
         $this->sinks[] = $sink;
 
         return $sink;
