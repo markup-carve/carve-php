@@ -159,30 +159,27 @@ final class ImportCommand
         $out,
         $err,
     ): int {
+        $target = $output === null ? null : new OutputFile($output, $files);
         $status = 0;
-        $products = [];
-        foreach ($files as $file) {
-            [$code, $source] = $import($file);
-            $status = max($status, $code);
-            if ($source !== null && $output === null) {
-                fwrite($out, $source);
-            } elseif ($source !== null) {
-                $products[] = $source;
-            }
-            if ($code === 2) {
-                // As the other commands: a stopped run writes no report.
-                $losses = null;
-
-                break;
-            }
-        }
-        // Written after the last read, so the output may be one of the inputs.
-        if ($output !== null && $products !== [] && @file_put_contents($output, implode('', $products)) === false) {
-            $status = self::fail($err, 'output-unwritable', $output . ': cannot be written', 2);
-        }
-
         try {
+            foreach (array_values($files) as $index => $file) {
+                $target?->begin($index);
+                [$code, $source] = $import($file);
+                $status = max($status, $code);
+                if ($source !== null) {
+                    $target === null ? fwrite($out, $source) : $target->write($source);
+                }
+                if ($code === 2) {
+                    // As the other commands: a stopped run writes no report.
+                    $losses = null;
+
+                    break;
+                }
+            }
+            $target?->finish();
             $losses?->write();
+        } catch (InputError $e) {
+            return self::fail($err, $e->category, $e->getMessage(), 2);
         } catch (OutputError $e) {
             return self::fail($err, 'output-unwritable', $e->getMessage(), 2);
         }
