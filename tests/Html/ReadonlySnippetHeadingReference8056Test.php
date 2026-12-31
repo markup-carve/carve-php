@@ -51,6 +51,42 @@ final class ReadonlySnippetHeadingReference8056Test extends TestCase
     }
 
     /**
+     * @return array<string, array{0: string}>
+     */
+    public static function typographicSources(): array
+    {
+        return [
+            'an arrow' => ["{\$v}: 1\n\n[t][A ---> 1]\n\n= A ---> {{ \$v }}"],
+            'an arrow in the snippet' => ["{\$v}: ---> 1\n\n[t][A ---> 1]\n\n= A {{ \$v }}"],
+            'an arrow in a later heading' => ["{\$v}: 1\n\n[t][A ---> 1]\n\n= X {{ \$v }}\n\n= A ---> 1"],
+        ];
+    }
+
+    /**
+     * C2-H-022: an id is made of the glyphs, also where the render writes the source of a mark.
+     */
+    #[DataProvider('typographicSources')]
+    public function testEveryRouteMakesIdsOfGlyphsWithoutSmartTypography(string $source): void
+    {
+        $options = new Options(smartTypography: false);
+        $tree = Carve::parse($source);
+        $routes = [
+            'engine source' => Engine::toHtml($source, ['smartTypography' => false]),
+            'render' => Carve::render($source, $options),
+            'render of a parse' => Carve::render($tree, $options),
+            'render of a decoded tree' => Carve::render(Carve::decodeTree(Carve::encodeTree($tree)), $options),
+            'diagnostics' => Carve::renderWithDiagnostics($source, $options)->html,
+            'diagnostics of a parse' => Carve::renderWithDiagnostics($tree, $options)->html,
+            'document transforms' => Carve::renderWithDocumentTransforms($source, [], $options)->html,
+        ];
+        foreach ($routes as $route => $html) {
+            $this->assertStringContainsString('<p><a href="#A-⟶-1">t</a></p>', $html, $route);
+            $this->assertStringContainsString('<section id="A-⟶-1">', $html, $route);
+        }
+        $this->assertCount(1, array_unique($routes));
+    }
+
+    /**
      * @return array<string, array{0: string, 1: string, 2?: array<string, mixed>, 3?: array<string, array<string, string>>}>
      */
     public static function references(): array

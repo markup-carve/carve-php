@@ -98,7 +98,6 @@ final class TypedHeadingIds
      * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param \MarkupCarve\Carve\EngineOptions $o
      * @param \MarkupCarve\Carve\Html\Typed\TypedSnippets $snippets
-     * @param \MarkupCarve\Carve\Html\Typed\TypedPlainText $plain Reads a use as the text of its copy.
      * @param \MarkupCarve\Carve\Html\Typed\TypedFileScopes $files
      * @param \MarkupCarve\Carve\Html\Typed\TypedResolution $resolution Takes what the references resolve to.
      *
@@ -108,7 +107,6 @@ final class TypedHeadingIds
         Document $doc,
         Options $o,
         TypedSnippets $snippets,
-        TypedPlainText $plain,
         TypedFileScopes $files,
         TypedResolution $resolution,
     ): void {
@@ -119,16 +117,19 @@ final class TypedHeadingIds
         if ($this->refused && ($o->headingIds !== HeadingIds::Off || $this->references !== [])) {
             throw new UnsupportedNode();
         }
+        // Ids and keys are made of the glyphs, also where the render writes the source of a mark.
+        $text = new TypedPlainText(false, $o->textQuotes(), resolution: $resolution);
+        $text->useText = static fn (SnippetUse $use): string => $snippets->text($use, $text->of(...));
         if ($o->headingIds === HeadingIds::Off) {
             // No id is derived; the uses still write their copies in the heading.
             $snippets->admitHeadings();
         } else {
-            $this->generate($o->headingIds, $snippets, $plain);
+            $this->generate($o->headingIds, $snippets, $text);
         }
-        $this->resolveReferences($o, $snippets, $files, $resolution);
+        $this->resolveReferences($o, $text, $files, $resolution);
     }
 
-    private function generate(HeadingIds $mode, TypedSnippets $snippets, TypedPlainText $plain): void
+    private function generate(HeadingIds $mode, TypedSnippets $snippets, TypedPlainText $text): void
     {
         $this->ids = new WeakMap();
         $suffix = [];
@@ -137,7 +138,7 @@ final class TypedHeadingIds
             if ($heading->attrs?->id !== null) {
                 continue;
             }
-            $this->texts[$at] = $plain->of($heading->children);
+            $this->texts[$at] = $text->of($heading->children);
             $slug = Slug::of($this->texts[$at], $mode);
             $next = $suffix[$slug] ?? 2;
             $id = $slug;
@@ -154,7 +155,7 @@ final class TypedHeadingIds
      * C2-I-081, C2-I-084: a reference that no definition resolves links to the first heading with an id whose expanded
      * text is the text of its key.
      */
-    private function resolveReferences(Options $o, TypedSnippets $snippets, TypedFileScopes $files, TypedResolution $resolution): void
+    private function resolveReferences(Options $o, TypedPlainText $text, TypedFileScopes $files, TypedResolution $resolution): void
     {
         $references = array_filter(
             $this->references,
@@ -163,14 +164,10 @@ final class TypedHeadingIds
         if ($references === []) {
             return;
         }
-        $text = new TypedPlainText(false, $o->textQuotes());
-        $text->useText = static fn (SnippetUse $use): string => $snippets->text($use, $text->of(...));
-        // Without smart typography generate() read the source of a mark, and a key its glyph.
-        $texts = $o->smartTypography ? $this->texts : [];
         $targets = [];
         foreach ($this->headings as $at => $heading) {
             $id = $heading->attrs->id ?? $this->ids[$heading] ?? null;
-            $plain = $id === null ? '' : Resolver::nfc(Chars::fold($texts[$at] ?? $text->of($heading->children)));
+            $plain = $id === null ? '' : Resolver::nfc(Chars::fold($this->texts[$at] ?? $text->of($heading->children)));
             if ($plain !== '') {
                 $targets[$plain] ??= '#' . $id;
             }

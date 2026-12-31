@@ -378,7 +378,6 @@ final class TypedHtmlRenderer
                 $doc,
                 $this->o,
                 $this->inline->snippets,
-                $this->inline->plain,
                 $this->inline->files ?? new TypedFileScopes($doc),
                 $this->resolution,
             );
