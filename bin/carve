@@ -22,6 +22,7 @@ if (
     && !in_array($args[0], ['render', 'ast', 'diagnostics', 'lint', 'fix', 'flatten', 'fmt', 'migrate-ast', 'merge', 'import', 'git'], true)
     && ($args[0][0] ?? '-') !== '-'
     && !str_contains($args[0], '://')
+    && !str_starts_with($args[0], '/dev/')
     && @is_file($args[0])
 ) {
     $source = @file_get_contents($args[0]);
