@@ -12,41 +12,39 @@ namespace MarkupCarve\Carve\Html;
 final class Decimal
 {
     /**
-     * A decimal this short is far from the next double, so no shorter one reads back as the same width.
-     *
-     * @var int
-     */
-    private const EXACT_LENGTH = 14;
-
-    /**
      * C2-H-152: a column width times 100, rounded to the fewest digits that divided by 100 give the width again.
      */
     public static function percent(float $width): string
     {
         $percent = $width * 100;
-        $text = self::of($percent);
-        if (strlen($text) <= self::EXACT_LENGTH && (float)$text / 100 === $width) {
-            return $text;
+        // Decimals of 15 digits lie so far apart that the nearest is the only one that can read back, so it stands for
+        // every shorter one too.
+        $text = sprintf('%.15H', $percent);
+        if ((float)$text / 100 === $width) {
+            return self::plain($text);
         }
-        for ($digits = 1; $digits < 17; $digits++) {
-            $candidate = (float)sprintf('%.' . $digits . 'H', $percent);
-            if ($candidate / 100 === $width) {
-                return self::of($candidate);
-            }
-        }
+        $candidate = (float)sprintf('%.16H', $percent);
 
-        return $text;
+        return self::of($candidate / 100 === $width ? $candidate : $percent);
     }
 
     public static function of(float $value): string
     {
         // The precision -1 gives the shortest digits that read back, whatever the ini setting `serialize_precision` is.
-        $raw = sprintf('%.*H', -1, $value);
-        $parts = preg_split('/[eE]/', $raw);
-        if ($parts === false || count($parts) === 1) {
+        return self::plain(sprintf('%.*H', -1, $value));
+    }
+
+    /**
+     * The text of a float without its exponent and closing zeros.
+     */
+    private static function plain(string $raw): string
+    {
+        $at = strpos($raw, 'E');
+        if ($at === false) {
             return str_contains($raw, '.') ? rtrim(rtrim($raw, '0'), '.') : $raw;
         }
-        [$mantissa, $exponent] = $parts;
+        $mantissa = substr($raw, 0, $at);
+        $exponent = substr($raw, $at + 1);
         $negative = str_starts_with($mantissa, '-');
         $unsigned = $negative ? substr($mantissa, 1) : $mantissa;
         $dot = strpos($unsigned, '.');
