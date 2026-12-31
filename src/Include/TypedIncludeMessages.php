@@ -22,7 +22,7 @@ final readonly class TypedIncludeMessages
 
     public function failure(DiagnosticCode $code, IncludeNode $node): string
     {
-        return Message::fill($code->value, ['path' => $this->shownPath($node->path)] + $this->slots($code, $node));
+        return Message::fill($code->value, ['path' => $node->path] + $this->slots($code, $node));
     }
 
     /**
@@ -30,14 +30,9 @@ final readonly class TypedIncludeMessages
      */
     public function countSpent(IncludeNode $node): string
     {
-        $slots = ['path' => $this->shownPath($node->path), 'limit' => $this->countLimit];
+        $slots = ['path' => $node->path, 'limit' => $this->countLimit];
 
         return Message::fill(DiagnosticCode::IncludeBudget->value, $slots, 1);
-    }
-
-    private function shownPath(string $path): string
-    {
-        return (new ShownIncludePath())->of($path);
     }
 
     /**
