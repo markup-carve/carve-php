@@ -241,7 +241,7 @@ final class TypedHtmlRenderer
             $this->codeBlocks = new TypedCodeBlocks($this, $this->aw);
             $html = $this->document($doc);
             $this->shiftLoss($doc);
-            $losses = $this->log->losses();
+            $losses = $this->inline->withDefinitions($this->log->losses());
 
             return new TypedRendered($this->codeBlocks->withHostedCode($html), $losses);
         } catch (UnsupportedNode) {

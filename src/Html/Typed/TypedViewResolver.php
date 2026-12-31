@@ -261,6 +261,7 @@ final class TypedViewResolver
             $this->collect([$block], $found);
             $this->headings[$block] ??= $found;
         }
+        (new TypedTitleCopies())->scope($view, $this->scopes);
         $this->numberNotes($view);
         $this->resolution->notes = $this->notes;
         $ranges = $this->ranges($view);

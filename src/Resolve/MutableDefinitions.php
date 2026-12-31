@@ -118,6 +118,9 @@ trait MutableDefinitions
                 $stack[] = [$child, $scope];
             }
         }
+        if ($this->scopeParent !== []) {
+            (new TitleCopies())->scope($this->doc, $this->nodeScope);
+        }
     }
 
     /**
