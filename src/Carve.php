@@ -57,6 +57,8 @@ use MarkupCarve\Carve\SourcePatch\SourcePatch;
 use MarkupCarve\Carve\SourcePatch\SourcePatcher;
 use MarkupCarve\Carve\SourcePatch\SourcePatchResult;
 use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
+use MarkupCarve\Carve\Writer\CarveWriteError;
+use MarkupCarve\Carve\Writer\DeclaredExtensions;
 use MarkupCarve\Carve\Writer\MovedLayout;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\StrayCode;
@@ -305,10 +307,21 @@ final class Carve
      * @param \MarkupCarve\Carve\Options|null $options
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout The source-layout sidecar (`LayoutReader::fromJson()` reads its
      *   JSON); a record C2-L-058 refuses throws `CarveLayoutError` and nothing is written. Null writes the defaults (C2-L-015).
+     *
+     * @throws \MarkupCarve\Carve\Writer\CarveWriteError
      */
     public static function write(Document $tree, ?TypedOptions $options = null, ?Layout $layout = null): string
     {
-        return Writer::write($tree, self::sidecar($tree, $layout), (new OptionsConverter($options))->toFormatArray());
+        $layout = self::sidecar($tree, $layout);
+        $format = (new OptionsConverter($options))->toFormatArray();
+        $declared = new DeclaredExtensions();
+        if ($declared->isLost($tree)) {
+            $written = $declared->with($tree, Writer::writeWithDiagnostics($tree, $layout, $format));
+
+            throw new CarveWriteError(Writer::refusing($written->diagnostics));
+        }
+
+        return Writer::write($tree, $layout, $format);
     }
 
     /**
@@ -323,7 +336,7 @@ final class Carve
         $layout = self::sidecar($tree, $layout);
         $format = (new OptionsConverter($options))->toFormatArray();
 
-        return (new StrayCode())->without(
+        $result = (new StrayCode())->without(
             $tree,
             static fn (Document $written, ?MovedLayout $moved): WriteResult => Writer::writeWithDiagnostics(
                 $written,
@@ -331,6 +344,8 @@ final class Carve
                 $format,
             ),
         );
+
+        return (new DeclaredExtensions())->with($tree, $result);
     }
 
     /**

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\UnusedExtensionList;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -52,7 +53,7 @@ final class HeadingSplitLineEnd8958Test extends TestCase
         [$written, $reports] = self::written(...$inlines);
 
         $this->assertSame($source, $written);
-        $this->assertSame($losses, $reports);
+        $this->assertSame([...UnusedExtensionList::losses(implode(',', $inlines), 'field /extensions'), ...$losses], $reports);
         $this->assertInstanceOf(Heading::class, Carve::parse($written)->children[0] ?? null);
     }
 
@@ -143,7 +144,7 @@ final class HeadingSplitLineEnd8958Test extends TestCase
      */
     public function testAHeadingWithoutContentIsReported(): void
     {
-        $this->assertSame(["\n", ['structure ']], self::written(self::caps(self::CR), '{"type":"text","value":"\n"}'));
+        $this->assertSame(["\n", ['field /extensions', 'structure ']], self::written(self::caps(self::CR), '{"type":"text","value":"\n"}'));
     }
 
     /**
@@ -170,7 +171,7 @@ final class HeadingSplitLineEnd8958Test extends TestCase
         return [
             $written->source, array_map(
                 static fn (Diagnostic $entry): string => strstr($entry->code->value, '-', true) . ' '
-                . str_replace('/children', '', substr((string)$entry->path, strlen('/children/0'))),
+                . str_replace('/children', '', (string)preg_replace('~^/children/0~', '', (string)$entry->path)),
                 $written->diagnostics,
             ),
         ];

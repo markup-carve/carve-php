@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Test\Support\UnusedExtensionList;
 use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\WriteResult;
 use MarkupCarve\Carve\Writer\WriterInput;
@@ -402,7 +403,8 @@ final class ExtensionFieldLosses7904Test extends TestCase
             'extensions' => [['name' => 'x.y', 'version' => '1', 'required' => false, 'slots' => []]],
             'children' => $blocks,
         ]));
-        $this->assertSame([$source, $reports], [$written->source, $this->reports($written)]);
+        $list = UnusedExtensionList::losses((string)json_encode($blocks), 'field-unspellable /extensions');
+        $this->assertSame([$source, [...$list, ...$reports]], [$written->source, $this->reports($written)]);
     }
 
     /**
