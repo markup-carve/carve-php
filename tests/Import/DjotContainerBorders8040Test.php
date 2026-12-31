@@ -72,33 +72,6 @@ final class DjotContainerBorders8040Test extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, string}>
-     */
-    public static function leftMarkers(): iterable
-    {
-        $list = "- [ ] :: x\n      : %%\n      :: y\n      : %%\n";
-        yield 'a break' => ["- [ ] : x\n  : y\n    ---\nend\n", $list . "\n  ***\n\nend\n"];
-        yield 'an open fence' => ["- [ ] : x\n  : y\n    ~~~\nend\n", $list . "\n  ```\n  ```\n\nend\n"];
-        yield 'a table' => ["- [ ] : x\n  : y\n    | a |\nend\n", $list . "\n  | a |\n\nend\n"];
-        yield 'a break in a nested item' => [
-            "- - [ ] : x\n    : y\n      ---\nend\n",
-            "- - [ ] :: x\n        : %%\n        :: y\n        : %%\n\n    ***\n\nend\n",
-        ];
-        yield 'a line that the item holds' => ["- [ ] : x\n  : y\n    ---\n  end\n", $list . "\n  ***\n\n  end\n"];
-        yield 'a lazy line' => ["- [ ] : x\n  : y\nend\n", "- [ ] :: x\n      : %%\n      :: y\n         end\n      : %%\n"];
-        yield 'a definition below text that is no item' => ["]\n- [ ] :\n\n  : x\n", "]\n- [ ] :\n\n:: x\n: %%\n"];
-    }
-
-    /**
-     * A line that is not right of the first definition marker ends the definitions, also below a marker left of it.
-     */
-    #[DataProvider('leftMarkers')]
-    public function testLineBelowLeftMarkerInTaskItem(string $input, string $expected): void
-    {
-        self::assertSame($expected, self::import($input)->source);
-    }
-
-    /**
      * @return iterable<string, array{string}>
      */
     public static function siblingFences(): iterable

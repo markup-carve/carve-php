@@ -254,7 +254,7 @@ final class DjotBlockParser extends BlockParser
         }
         $children = $parent->getChildren();
         // array_key_last, not end(): end() moves the pointer and copies the shared array on every block.
-        $code = $children[array_key_last($children)] ?? null;
+        $code = $children[(int)array_key_last($children)] ?? null;
         if ($code instanceof CodeBlock) {
             $code->setContent(DjotAttributeLines::untag($code->getContent()));
             $blanks = new DjotCodeLines($this->codeLines);
