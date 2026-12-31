@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\Node\Block\ListBlock;
+use Djot\Node\Block\ListItem;
 use Djot\Node\Node;
 use Djot\Parser\Utility\IndentationHelper;
+use WeakMap;
 
 /**
- * Check whether a parsed list needs its nested-start tightness review.
+ * Which blank lines make a list loose in djot.js.
  *
  * @internal
  */
@@ -19,6 +21,18 @@ trait DjotListTightness
      * @var array<int, true> The source lines of the blanks that belong to a note.
      */
     private array $noteBlanks = [];
+
+    /**
+     * @var \WeakMap<\Djot\Node\Block\ListItem, array{line: int, loose: bool, list: bool, endsInList: bool}> The first
+     *   source line of an item read as blocks, whether a blank line spaces its blocks, and whether the first and the
+     *   last one is a list.
+     */
+    private WeakMap $itemBodies;
+
+    /**
+     * @var array<array<int, true>> The lines a block starts at, per open body.
+     */
+    private array $bodyStarts = [];
 
     /**
      * djot.js gives the blank lines in and after a note to the note, so they space no list around it.
@@ -46,48 +60,94 @@ trait DjotListTightness
     }
 
     /**
-     * @param \Djot\Node\Node|false $list
+     * @param \Djot\Node\Block\ListItem $item
      * @param array<string> $lines
-     * @param int $start
-     * @param int $consumed
-     * @param array{content: string} $marker
+     * @param array<int, true> $starts
+     * @param array<int>|null $lineMap
      */
-    private function reviewListTightness(Node|false $list, array $lines, int $start, int $consumed, array $marker): bool
+    private function recordItemBody(ListItem $item, array $lines, array $starts, ?array $lineMap): void
     {
-        if (!$list instanceof ListBlock) {
-            return false;
+        $body = ['line' => $lineMap[0] ?? -1, 'loose' => false, 'list' => false, 'endsInList' => false];
+        $blank = false;
+        $first = true;
+        foreach ($lines as $at => $line) {
+            if (IndentationHelper::isBlankLine($line)) {
+                $source = $lineMap[$at] ?? -1;
+                $blank = $blank || ($source >= 0 && !isset($this->noteBlanks[$source]));
+            } elseif (isset($starts[$at])) {
+                $list = $this->opensList(ltrim($line, " \t"));
+                $body['loose'] = $body['loose'] || ($blank && !$list && !$body['endsInList']);
+                $body['list'] = $first ? $list : $body['list'];
+                $body['endsInList'] = $list;
+                $first = false;
+                $blank = false;
+            }
         }
-        if ((new DjotQuoteBoundary($this->djotFences, $this->djotLists))->spacesList($lines, $start, $consumed, $marker)) {
-            $list->setTight(false);
+        $this->itemBodies[$item] = $body;
+    }
 
-            return false;
-        }
-
-        return !$list->isTight();
+    private function opensList(string $text): bool
+    {
+        return preg_match('/\A(?:[-*][ \t]*){3,}\0?\z/', $text) !== 1 && $this->listParser->parseListItemMarker($text) !== null;
     }
 
     /**
-     * A list-looking line inside a code fence is literal content, including a line after a blank. A line at or left of
-     * the column of the item holding the fence ends that item, and the fence with it.
-     *
-     * @param string $line
-     * @param array{char: string, length: int, fence: string, info: string, indent: string}|null $fence
-     * @param int $owner
+     * The library makes a list loose for each blank line above an item. In djot.js one above an empty item counts for
+     * the item after it, and one above an item that starts with a list, or one a note holds, does not count. A list
+     * that ends in an empty item keeps the reading of the library, as the shared import fixtures expect.
      */
-    private function skipFencedListLine(string $line, ?array &$fence, int $owner): bool
+    private function tightenList(?Node $list): void
     {
-        if ($fence === null) {
-            return false;
+        if (!$list instanceof ListBlock || $list->isTight()) {
+            return;
         }
-        if (!IndentationHelper::isBlankLine($line) && strspn($line, " \t") <= $owner) {
-            $fence = null;
+        $endsInList = true;
+        $body = null;
+        foreach ($list->getChildren() as $item) {
+            $body = $item instanceof ListItem ? $this->itemBody($item) : null;
+            if ($body === null) {
+                // Only an empty item has no line. A task box is content.
+                if ($item->hasChildren() || $list->getListType() === ListBlock::TYPE_TASK) {
+                    return;
+                }
+                $endsInList = false;
 
-            return false;
+                continue;
+            }
+            if ($body['loose'] || (!$endsInList && !$body['list'] && $this->isBlankAbove($body['line']))) {
+                return;
+            }
+            $endsInList = $body['endsInList'];
         }
-        if ($this->fencedBlockParser->isCodeFenceCloser(ltrim($line, " \t"), $fence['char'], $fence['length'])) {
-            $fence = null;
+        if ($body !== null) {
+            $list->setTight(true);
+        }
+    }
+
+    /**
+     * @return array{line: int, loose: bool, list: bool, endsInList: bool}|null
+     */
+    private function itemBody(ListItem $item): ?array
+    {
+        if (isset($this->itemBodies[$item])) {
+            return $this->itemBodies[$item];
+        }
+        $first = $item->getChildren()[0] ?? null;
+        $line = $first === null ? null : $this->djotInline->firstLine($first);
+
+        return $line === null ? null : ['line' => $line, 'loose' => false, 'list' => false, 'endsInList' => false];
+    }
+
+    /**
+     * Whether a blank line that no note holds is above the item whose content starts at the source line.
+     */
+    private function isBlankAbove(int $line): bool
+    {
+        $above = $line - 1;
+        while (preg_match('/\A[ \t>]*(?:[-*+]|\(?[0-9a-zA-Z]+[.)])[ \t]*\z/', $this->sourceLines[$above] ?? '') === 1) {
+            $above--;
         }
 
-        return true;
+        return $above >= 0 && !isset($this->noteBlanks[$above]) && trim($this->sourceLines[$above], " \t>") === '';
     }
 }
