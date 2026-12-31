@@ -243,11 +243,9 @@ trait CommandOperations
      */
     private static function one(array $parsed, string $file, $in, $out, $err): array
     {
-        $source = $file === '-' ? StdinReader::read($in) : @file_get_contents($file);
-        $display = $file === '-' ? '<stdin>' : $file;
-        if ($source === false) {
-            throw new InputError($display . ': cannot be read');
-        }
+        $input = new InputFile($file);
+        $source = $input->read($in);
+        $display = $input->display;
         if ((($parsed['values']['from-ast'] ?? false) || $parsed['command'] === 'migrate-ast') && !mb_check_encoding($source, 'UTF-8')) {
             throw new InputError($display . ': not UTF-8', 'input-unreadable');
         }

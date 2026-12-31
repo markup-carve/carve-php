@@ -166,17 +166,9 @@ final class MergeCommand
         return Carve::parse($this->bytes($path));
     }
 
-    /**
-     * @throws \MarkupCarve\Carve\Cli\InputError
-     */
     private function bytes(string $path): string
     {
-        $bytes = is_file($path) ? @file_get_contents($path) : false;
-        if ($bytes === false) {
-            throw new InputError($path . ': cannot be read');
-        }
-
-        return $bytes;
+        return (new InputFile($path))->readPath();
     }
 
     private function json(JsonSerializable $result): string
