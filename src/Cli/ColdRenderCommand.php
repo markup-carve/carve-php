@@ -47,9 +47,7 @@ final class ColdRenderCommand
         }
         $plain = $route->cliPlain($source, false);
         if ($plain !== null) {
-            fwrite($out, $plain . "\n");
-
-            return 0;
+            return (new StandardOutput($out))->finish($err, $plain . "\n");
         }
         if (!str_contains($source, '{{')) {
             try {
@@ -100,12 +98,12 @@ final class ColdRenderCommand
         if ($result->diagnostics !== [] || $result->suppressedDiagnostics !== 0) {
             return null;
         }
-        fwrite($out, $result->html . "\n");
-        if ($this->facts->escapedRawHtml) {
+        $status = (new StandardOutput($out))->finish($err, $result->html . "\n");
+        if ($status === 0 && $this->facts->escapedRawHtml) {
             fwrite($err, ErrorOutput::RAW_HTML_NOTE);
         }
 
-        return 0;
+        return $status;
     }
 
     /**
