@@ -485,13 +485,41 @@ trait DjotBlockDefinitions
      * @param array<string> $lines
      * @param int $start
      */
+    private function attributeRun(array $lines, int $start): DjotAttributeRun
+    {
+        return DjotAttributeRun::at(
+            $lines,
+            $start,
+            fn (int $at): int => $this->textColumnOf($lines, $at),
+            fn (int $at): bool => $this->isAboveBlank($lines, $at),
+        );
+    }
+
+    /**
+     * Whether the source line below is blank and in the quotes of the line. The library cuts such lines off a body.
+     *
+     * @param array<string> $lines
+     * @param int $at
+     */
+    private function isAboveBlank(array $lines, int $at): bool
+    {
+        $source = $this->sourceIndex($at);
+        $quotes = substr_count(substr($this->sourceLines[$source] ?? '', 0, $this->textColumnOf($lines, $at)), '>');
+
+        return preg_match('/\A[ \t]*+(?:>[ \t]*+){' . $quotes . '}\z/', $this->sourceLines[$source + 1] ?? 'x') === 1;
+    }
+
+    /**
+     * @param array<string> $lines
+     * @param int $start
+     */
     private function readBlockAttributes(array $lines, int $start): ?int
     {
         $this->refusedLines = null;
         if (!str_starts_with(ltrim($lines[$start], " \t"), '{')) {
             return null;
         }
-        $run = DjotAttributeRun::at($lines, $start, fn (int $at): int => $this->textColumnOf($lines, $at));
+        $run = $this->attributeRun($lines, $start);
         if (!$run->taken) {
             $this->refusedLines = $run->lines > 0 ? [$start, $run->lines, $run->dedented] : null;
 

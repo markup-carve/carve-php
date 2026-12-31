@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Lines whose reading depends on their source column or on the end of a container, read as in djot.js 0.3.2.
+ */
+final class DjotContainerBorders8040Test extends TestCase
+{
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function refusedGroups(): iterable
+    {
+        yield 'a term in an item' => ["- : {.a\n     - word\n\n- next\n", "- :: {.a\n     \\- word\n  : %%\n- next\n"];
+        yield 'a term in the last item' => ["- : {.a\n     - word\n\n", "- :: {.a\n     \\- word\n  : %%\n"];
+        yield 'a term in a task item' => ["- [ ] : {.a\n         - word\n\n- [ ] next\n", "- [ ] :: {.a\n         \\- word\n      : %%\n- [ ] next\n"];
+        yield 'an item' => ["- {.a\n   - word\n\nnext\n", "- \\{.a\n  \\- word\n\nnext\n"];
+        yield 'a description' => ["- : a\n\n    {.a\n      - word\n\n- next\n", "- :: a\n  : \\{.a\n    \\- word\n- next\n"];
+    }
+
+    /**
+     * A blank line in the container refuses an attribute group that failed on the line above it.
+     */
+    #[DataProvider('refusedGroups')]
+    public function testRefusedGroupAboveBlankLineIsText(string $input, string $expected): void
+    {
+        $result = self::import($input);
+
+        self::assertSame($expected, $result->source);
+        self::assertSame([], $result->diagnostics);
+    }
+
+    /**
+     * djot.js closes the group as a complete one where the container ends right below it.
+     */
+    public function testRefusedGroupAtTheEndOfAQuoteIsReported(): void
+    {
+        $result = self::import("> : {.a\n>      - word\n\nx\n");
+
+        self::assertSame("> :: %%\n> : %%\n\nx\n", $result->source);
+        self::assertSame('import-attribute-dropped', $result->diagnostics[0]->code->value);
+    }
+
+    private static function import(string $input): ImportResult
+    {
+        return Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
+    }
+}

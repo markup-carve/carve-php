@@ -84,7 +84,7 @@ trait DjotMarkerDefinitions
             return $opens ? $at : null;
         }
         $lines[$at] = $text;
-        $run = DjotAttributeRun::at($lines, $at, fn (int $line): int => $this->textColumnOf($lines, $line));
+        $run = $this->attributeRun($lines, $at);
         $lines[$at] = $line;
 
         // A group left open by a line outside the item is a paragraph that takes no lazy line.

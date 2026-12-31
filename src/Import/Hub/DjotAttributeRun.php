@@ -27,8 +27,9 @@ final readonly class DjotAttributeRun
      * @param array<string> $lines
      * @param int $start
      * @param \Closure(int): int $column The source column of the text of a line.
+     * @param (\Closure(int): bool)|null $goesOn Whether the container goes on below the last line, with a blank line.
      */
-    public static function at(array $lines, int $start, Closure $column): self
+    public static function at(array $lines, int $start, Closure $column, ?Closure $goesOn = null): self
     {
         $state = 'scan';
         $source = '';
@@ -53,7 +54,7 @@ final readonly class DjotAttributeRun
             }
 
             // djot.js closes a run that fails before the end of its container's last line as a complete one.
-            return $state === 'fail' && !$endsLine && $at === $count - 1
+            return $state === 'fail' && !$endsLine && $at === $count - 1 && ($goesOn === null || !$goesOn($at))
                 ? new self(true, $at - $start + 1, preg_replace('/\S*+\z/', '}', substr($source, 0, $end - strlen($line))) ?? $source)
                 : new self(false, $at - $start + 1, $source);
         }
