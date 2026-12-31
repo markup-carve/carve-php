@@ -81,7 +81,7 @@ final class OutputFile
         }
         $size = ftell($this->products);
         rewind($this->products);
-        if (@stream_copy_to_stream($this->products, $this->open($this->file->path, 'wb')) !== $size) {
+        if (@stream_copy_to_stream($this->products, $this->open($this->file->writable(), 'wb')) !== $size) {
             throw $this->unwritable();
         }
     }

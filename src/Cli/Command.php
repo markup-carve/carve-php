@@ -309,7 +309,7 @@ HELP;
             $report = (new ReportJson())->encode(['files' => $entries]) . "\n";
             if ($path === '-') {
                 $err->write($report);
-            } elseif ($path === '' || @file_put_contents((new FilePath($path, 'php://stdout'))->path, $report) === false) {
+            } elseif ($path === '' || @file_put_contents((new FilePath($path, 'php://stdout'))->writable(), $report) === false) {
                 throw new InputError($path . ': cannot be written', 'output-unwritable');
             }
         }

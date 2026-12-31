@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Cli;
+
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * An output or report path that names an open stream of the process is that stream, whatever is behind it.
+ */
+final class OpenStreamPathTest extends TestCase
+{
+    /**
+     * @var string
+     */
+    private const PRODUCT = "<p><a href=\"\">x</a></p>\n";
+
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        if (!is_dir('/proc/self/fd')) {
+            self::markTestSkipped('needs /proc/self/fd');
+        }
+        $this->dir = sys_get_temp_dir() . '/carve-stream-' . bin2hex(random_bytes(5));
+        mkdir($this->dir);
+        file_put_contents($this->dir . '/in.crv', "[x](javascript:x)\n");
+        file_put_contents($this->dir . '/in.html', '<b>b</b>');
+        symlink('/dev/stdout', $this->dir . '/link');
+        symlink('link', $this->dir . '/link2');
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->dir)) {
+            array_map(unlink(...), array_filter((array)glob($this->dir . '/*'), is_string(...)));
+            rmdir($this->dir);
+        }
+    }
+
+    #[TestWith(['/dev/stdout'])]
+    #[TestWith(['/dev/../dev//stdout'])]
+    #[TestWith(['file:///dev/stdout'])]
+    #[TestWith(['/dev/fd/1'])]
+    #[TestWith(['/proc/self/fd/1'])]
+    #[TestWith(['/proc/thread-self/fd/1'])]
+    #[TestWith(['link'])]
+    #[TestWith(['link2'])]
+    public function testOutputToAPipe(string $output): void
+    {
+        self::assertSame($this->pipe('render in.crv'), $this->pipe('render in.crv -o ' . $output));
+        self::assertSame([0, self::PRODUCT], array_slice($this->pipe('render in.crv -o ' . $output), 0, 2));
+        self::assertSame([0, "*b*\n", ''], $this->pipe('import --from html in.html -o ' . $output));
+    }
+
+    public function testALargeOutputToAPipe(): void
+    {
+        file_put_contents($this->dir . '/in.crv', $text = str_repeat("line of text\n\n", 20_000) . "end\n");
+
+        self::assertSame([0, $text, ''], $this->pipe('fmt in.crv -o /dev/stdout'));
+    }
+
+    public function testTheOutputIsAppendedWhereTheShellAppends(): void
+    {
+        file_put_contents($this->dir . '/log', "before\n");
+
+        self::assertSame(0, $this->pipe('render in.crv -o /dev/stdout >>log')[0]);
+        self::assertStringEqualsFile($this->dir . '/log', "before\n" . self::PRODUCT);
+    }
+
+    #[TestWith(['render in.crv --report-losses'])]
+    #[TestWith(['render in.crv --report-includes'])]
+    #[TestWith(['import --from html in.html --report-losses'])]
+    public function testAReportToAPipe(string $command): void
+    {
+        [$status, $out, $err] = $this->pipe($command . ' /dev/stderr', 2);
+
+        self::assertSame(0, $status, $err);
+        self::assertStringEndsWith("\n", $out);
+        self::assertStringContainsString('{"files":[{"file":"in.', $err);
+        self::assertStringNotContainsString('carve[', $err);
+    }
+
+    public function testAClosedStreamIsUnwritable(): void
+    {
+        [$status, , $err] = $this->pipe('render in.crv -o /dev/fd/77');
+
+        self::assertSame([2, "carve[output-unwritable]: /dev/fd/77: cannot be written\n"], [$status, explode('in.crv:', $err)[0]]);
+    }
+
+    /**
+     * @param string $command
+     * @param int $piped The stream that is a pipe, 1 or 2. The other one is a file.
+     *
+     * @return array{int, string, string} The status, standard output and standard error.
+     */
+    private function pipe(string $command, int $piped = 1): array
+    {
+        $file = $this->dir . '/other';
+        $streams = [$piped => ['pipe', 'w'], 3 - $piped => ['file', $file, 'w']];
+        $shell = ['sh', '-c', 'exec "$0" "$1" ' . $command, PHP_BINARY, dirname(__DIR__, 2) . '/bin/carve'];
+        $process = proc_open($shell, $streams, $pipes, $this->dir);
+        self::assertIsResource($process);
+        $text = (string)stream_get_contents($pipes[$piped]);
+        $status = proc_close($process);
+        $other = (string)file_get_contents($file);
+
+        return $piped === 1 ? [$status, $text, $other] : [$status, $other, $text];
+    }
+}

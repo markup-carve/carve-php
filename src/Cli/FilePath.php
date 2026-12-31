@@ -20,6 +20,13 @@ final readonly class FilePath
     private const MAX_LINKS = 40;
 
     /**
+     * A path that names an open stream of this process, by its number.
+     *
+     * @var string
+     */
+    private const OPEN_STREAM = '~^/(?:dev|proc/(?:self|thread-self|%d)(?:/task/\d+)?)/fd/(\d+)$~D';
+
+    /**
      * What `fopen()` takes: a path, or the standard stream.
      */
     public string $path;
@@ -45,6 +52,28 @@ final readonly class FilePath
     public function isStream(): bool
     {
         return $this->path === $this->stream;
+    }
+
+    /**
+     * What `fopen()` takes to write. PHP follows the links of a path before it opens it, and the link of an open pipe, as
+     * behind `/dev/stdout`, leads to no path. So an open stream is taken by its number, and written where it stands.
+     */
+    public function writable(): string
+    {
+        $path = $this->path;
+        for ($links = 0; $path !== '' && !$this->isStream() && $links <= self::MAX_LINKS; $links++) {
+            $path = $this->syntax->resolved($path);
+            if (preg_match(sprintf(self::OPEN_STREAM, getmypid()), $path, $match) === 1) {
+                return 'php://fd/' . $match[1];
+            }
+            $target = @is_link($path) ? @readlink($path) : false;
+            if ($target === false) {
+                break;
+            }
+            $path = $this->syntax->absolute($target, dirname($path));
+        }
+
+        return $this->path;
     }
 
     /**
