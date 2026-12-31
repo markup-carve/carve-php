@@ -56,6 +56,11 @@ final class GeneratedImport7806Test extends TestCase
             "- ```=html\n  <h1>q</h1>\n  <!-- x\n  ```\n\n= Foo\n\n[l](#Foo)\n",
             ['link-fragment-case-rewritten'],
         ];
+
+        yield 'empty Djot heading with a tab' => [ImportFormat::Djot, "#\t\n", "\n", ['structure-unspellable']];
+        yield 'Djot heading with a tab' => [ImportFormat::Djot, "#\ta\n#\tb\n", "= a\n  b\n", []];
+        yield 'Djot heading of another level behind a tab' => [ImportFormat::Djot, "# a\n##\tb\n", "= a\n\n== b\n", []];
+        yield 'Djot tab behind a run in a paragraph' => [ImportFormat::Djot, "a\n#\tb\n", "a\n#\tb\n", []];
     }
 
     /**

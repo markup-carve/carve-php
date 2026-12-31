@@ -402,11 +402,14 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseHeading(Node $parent, array $lines, int $start): ?int
     {
+        // djot.js takes any whitespace behind the marker, the library only a space.
+        $lines[$start] = (string)preg_replace('/\A([ ]*#{1,6})\t/', '$1 ', $lines[$start]);
         if (preg_match('/\A[ ]{0,3}(#{1,6})(?: |\z)/', $lines[$start], $opener) !== 1) {
             return parent::tryParseHeading($parent, $lines, $start);
         }
         $count = count($lines);
         for ($i = $start + 1; $i < $count && !IndentationHelper::isBlankLine($lines[$i]); $i++) {
+            $lines[$i] = (string)preg_replace('/\A([ ]*#{1,6})\t/', '$1 ', $lines[$i]);
             if (preg_match('/\A([ ]*)((#{1,6})(?: |\z).*)\z/', $lines[$i], $bangs) === 1) {
                 $lines[$i] = strlen($bangs[1]) > 3 ? $bangs[2] : $lines[$i];
                 if ($bangs[3] !== $opener[1]) {
