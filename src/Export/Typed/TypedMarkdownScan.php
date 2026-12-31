@@ -144,6 +144,9 @@ final class TypedMarkdownScan
         if ($node instanceof SnippetUse || $node instanceof SnippetDefinition) {
             // A definition writes nothing; its uses are expanded before the export reads the document.
             $this->snippetUses = $this->snippetUses || $node instanceof SnippetUse;
+            if ($node instanceof SnippetDefinition) {
+                $this->definitionReferences($node, $walker);
+            }
 
             return [];
         }
@@ -166,6 +169,23 @@ final class TypedMarkdownScan
         $caption = $node instanceof BlockExtension ? (new TypedListTableTitle())->caption($node) : [];
 
         return [...$caption, ...$node->children, ...$node->fallback ?? []];
+    }
+
+    /**
+     * C2-N-098: a reference in a snippet definition is one of the document, so it takes a note key and uses a link
+     * definition; the rest of the definition is not exported.
+     */
+    private function definitionReferences(SnippetDefinition $definition, NodeWalker $walker): void
+    {
+        $pending = [$definition];
+        while ($pending !== []) {
+            foreach ($walker->children(array_pop($pending)) as $node) {
+                if ($node instanceof Link || $node instanceof Image || $node instanceof FootnoteRef) {
+                    $this->visit($node);
+                }
+                $pending[] = $node;
+            }
+        }
     }
 
     private function heading(Heading $node, bool $inNote, int $headingShift): void
