@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Test\Support\CountedNode;
+use MarkupCarve\Carve\Test\Support\UnusedExtensionList;
 use MarkupCarve\Carve\Writer\EntryOrder;
 use MarkupCarve\Carve\Writer\LineStarts;
 use MarkupCarve\Carve\Writer\NodeRead;
@@ -218,7 +219,7 @@ final class NestedSmallCaps8006Test extends TestCase
         ));
 
         self::assertSame($source, $written->source);
-        self::assertSame($paths, array_map(
+        self::assertSame([...UnusedExtensionList::losses($block), ...$paths], array_map(
             static fn (Diagnostic $entry): string => str_replace('/children', '', (string)$entry->path),
             $written->diagnostics,
         ));

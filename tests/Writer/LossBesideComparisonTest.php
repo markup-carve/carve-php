@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\UnusedExtensionList;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -127,7 +128,10 @@ final class LossBesideComparisonTest extends TestCase
 
         self::assertSame($source, $written->source);
         self::assertSame(
-            array_map(static fn (string $path): string => 'structure-unspellable ' . $path, $lost),
+            [
+                ...UnusedExtensionList::losses($children, 'field-unspellable /extensions'),
+                ...array_map(static fn (string $path): string => 'structure-unspellable ' . $path, $lost),
+            ],
             array_map(static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path, $written->diagnostics),
         );
     }

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\UnusedExtensionList;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -121,7 +122,8 @@ final class SmallCapsContent8612Test extends TestCase
         ], JSON_THROW_ON_ERROR)));
 
         self::assertSame($expected . "\n", $written->source);
-        self::assertSame($losses, array_map(
+        $list = UnusedExtensionList::losses((string)json_encode($children), 'field-unspellable /extensions', 'carve.wiki');
+        self::assertSame([...$list, ...$losses], array_map(
             static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
             $written->diagnostics,
         ));
