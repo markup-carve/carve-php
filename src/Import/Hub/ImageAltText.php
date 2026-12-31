@@ -14,9 +14,9 @@ use MarkupCarve\Carve\Import\HtmlNode;
 use MarkupCarve\Carve\Import\HtmlParser;
 
 /**
- * The alt text of an image as GFM import keeps it. carve#7052: a footnote call renders as a number the alt drops; the
- * 0.1 importer and C2-I-074 keep the authored `[^label]`. carve-js#5815: raw HTML is markup, not alt text, so only
- * the plain string of the description stays (GFM 6.4).
+ * The alt text of an image as Markdown and GFM import keep it. carve#7052: a footnote call renders as a number the alt
+ * drops; the 0.1 importer and C2-I-074 keep the authored `[^label]`. carve-js#5815: raw HTML is markup, not alt text,
+ * so only the plain string of the description stays (CommonMark 6.4).
  *
  * @internal
  */
