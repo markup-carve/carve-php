@@ -45,23 +45,13 @@ final class DjotCodeLines
         }
         $content = explode("\n", $code->getContent());
         $changed = false;
-        foreach ($content as $at => $text) {
+        // The content ends with a line break, so its last part is no line.
+        for ($at = count($content) - 2; $at >= 0; $at--) {
             $line = $start + 1 + $at;
-            $kept = $line < $start + $consumed ? $this->authored($text, $this->sourceLines[$source($line)] ?? '') : null;
-            if ($kept !== null) {
+            $raw = $line < $start + $consumed ? $this->sourceLines[$source($line)] ?? null : null;
+            $kept = $raw === null ? null : $this->authored($content[$at], DjotAttributeLines::untag($raw), $column);
+            if ($kept !== null && $kept !== $content[$at]) {
                 $content[$at] = $kept;
-                $changed = true;
-
-                continue;
-            }
-            if ($text !== '' || $line >= $start + $consumed || ($lines[$line] ?? null) !== '') {
-                continue;
-            }
-            $raw = $this->sourceLines[$source($line)] ?? '';
-            $tail = (string)substr($raw, $column);
-            // Only a blank line of the source, under any quote markers.
-            if ($tail !== '' && strspn($tail, ' ') === strlen($tail) && strspn($raw, " \t>") === strlen($raw)) {
-                $content[$at] = $tail;
                 $changed = true;
             }
         }
@@ -71,19 +61,18 @@ final class DjotCodeLines
     }
 
     /**
-     * The library writes spaces for the quote markers right of the fence column; djot.js reads them as code
-     * (carve-php#7111). Null where the source holds the line as it is.
+     * A code line starts at the column of its fence, or at its first text where that is further left. Quote markers
+     * right of the fence column are code (carve-php#7111). Null where the source does not hold the line.
      */
-    private function authored(string $text, string $source): ?string
+    private function authored(string $text, string $source, int $column): ?string
     {
-        $lead = strspn($text, ' ');
-        $length = strlen($text);
-        if ($lead === 0 || $lead === $length || $length > strlen($source) || str_ends_with($source, $text)) {
+        $text = ltrim($text, " \t");
+        // Only a blank line of the source, under any quote markers.
+        if (!str_ends_with($source, $text) || ($text === '' && strspn($source, " \t>") !== strlen($source))) {
             return null;
         }
-        $authored = substr($source, -$length);
 
-        return strspn($authored, " \t>", 0, $lead) === $lead && substr($authored, $lead) === substr($text, $lead) ? $authored : null;
+        return substr($source, min($column, strlen($source) - strlen($text)));
     }
 
     /**
