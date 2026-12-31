@@ -43,6 +43,12 @@ final class GeneratedImport7806Test extends TestCase
             "[x][1] [-][]\n\n[1]: u\n\n[-]: v\n",
             [],
         ];
+
+        foreach ([ImportFormat::Markdown, ImportFormat::Gfm] as $format) {
+            yield 'denied autolink in ' . $format->value => [
+                $format, "<javascript:x> <https://a.b>\n", "javascript:x <https://a.b>\n", ['import-destination-denied'],
+            ];
+        }
     }
 
     /**
