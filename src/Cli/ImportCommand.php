@@ -188,7 +188,7 @@ final class ImportCommand
                 [$code, $source] = $import($file);
                 $status = max($status, $code);
                 if ($source !== null) {
-                    $target === null ? fwrite($out, $source) : $target->write($source);
+                    $target === null ? (new StandardOutput($out))->write($source) : $target->write($source);
                 }
                 if ($code === 2) {
                     // As the other commands: a stopped run writes no report.
@@ -266,12 +266,15 @@ final class ImportCommand
         } catch (RuntimeException $e) {
             return self::fail($err, 'input-invalid', $e->getMessage(), 2);
         }
-        fwrite(
-            $out,
-            $counts['files'] . ' file(s) converted; ' . $counts['assets'] . ' asset(s) copied; '
-                . $counts['review'] . ' file(s) need review; ' . $counts['skipped'] . ' entry(s) skipped. Report: '
-                . $counts['report'] . "\n",
-        );
+
+        $summary = $counts['files'] . ' file(s) converted; ' . $counts['assets'] . ' asset(s) copied; '
+            . $counts['review'] . ' file(s) need review; ' . $counts['skipped'] . ' entry(s) skipped. Report: '
+            . $counts['report'] . "\n";
+        try {
+            (new StandardOutput($out))->write($summary);
+        } catch (InputError $e) {
+            return self::fail($err, $e->category, $e->getMessage(), 2);
+        }
 
         return 0;
     }
