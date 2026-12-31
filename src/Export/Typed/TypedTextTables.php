@@ -102,7 +102,10 @@ final class TypedTextTables
             };
         }
 
-        return $this->inline->oneLine($out);
+        $line = $this->inline->oneLine($out);
+
+        // A terminal draws a tab up to its next tab stop, which would move the borders after it.
+        return $this->inline->ansi ? strtr($line, "\t", ' ') : $line;
     }
 
     /**
