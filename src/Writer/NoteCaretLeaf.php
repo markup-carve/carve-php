@@ -50,10 +50,15 @@ final class NoteCaretLeaf
      * @param list<int> $carets The offsets of the backslash before each leading caret.
      * @param list<int> $all Those, and the ones before the brackets.
      * @param list<int>|null $closed Where an escaped `]` closes the note itself: what C2-W-125 case eight leaves out then.
+     * @param list<int>|null $bare Every backslash of a leaf with an escaped note caret, which is tried first (C2-W-166).
      */
-    public function __construct(private readonly array $carets, array $all, private readonly ?array $closed)
-    {
-        $this->trial = $all;
+    public function __construct(
+        private readonly array $carets,
+        private readonly array $all,
+        private readonly ?array $closed,
+        private ?array $bare = null,
+    ) {
+        $this->trial = $bare ?? $all;
     }
 
     public function isOpen(): bool
@@ -76,6 +81,13 @@ final class NoteCaretLeaf
         }
         if ($readsBack) {
             $this->settled = $this->trial;
+        }
+        if ($this->bare !== null) {
+            $this->bare = null;
+            $this->open = !$readsBack && $this->all !== [];
+            $this->trial = $readsBack ? $this->settled : $this->all;
+
+            return;
         }
         if ($this->high === null && !$readsBack && $this->closed !== null && $this->trial !== $this->closed) {
             $this->trial = $this->closed;
