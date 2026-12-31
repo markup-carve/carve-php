@@ -62,6 +62,14 @@ final class OpenStreamPathTest extends TestCase
         self::assertSame([0, "*b*\n", ''], $this->pipe('import --from html in.html -o ' . $output));
     }
 
+    public function testNoStreamIsReachedBehindAFile(): void
+    {
+        symlink('in.crv', $this->dir . '/pointed');
+
+        $error = 'carve[output-unwritable]: pointed/../link: cannot be written';
+        self::assertSame([2, '', $error . "\n"], $this->pipe('import --from html in.html -o pointed/../link'));
+    }
+
     public function testALargeOutputToAPipe(): void
     {
         file_put_contents($this->dir . '/in.crv', $text = str_repeat("line of text\n\n", 20_000) . "end\n");

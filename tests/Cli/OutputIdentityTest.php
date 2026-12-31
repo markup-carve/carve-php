@@ -160,6 +160,26 @@ final class OutputIdentityTest extends TestCase
     }
 
     /**
+     * `fopen()` reads nothing behind a file, so the names decide here too.
+     */
+    #[TestWith(['pointed/../out', 'out', 'real/out'])]
+    #[TestWith(['./pointed/x/../../out', 'out', 'real/out'])]
+    #[TestWith(['out/../real/out', 'real/out', 'out'])]
+    public function testAnInputBehindAFileHasTheNameItSpells(string $input, string $same, string $other): void
+    {
+        symlink('real/out', 'pointed');
+        foreach ($this->prefixes() as $prefix) {
+            self::assertFalse(@file_get_contents($prefix . $input), $prefix . $input);
+            foreach ([$same => 'kept', $other => "ok\n"] as $output => $expected) {
+                file_put_contents($output, 'kept');
+
+                self::assertSame(2, $this->carve(['import', '--from', 'html', '-o', $output, 'ok.html', $prefix . $input])[0]);
+                self::assertSame($expected, file_get_contents($output), $output . ' <- ' . $prefix . $input);
+            }
+        }
+    }
+
+    /**
      * C2-T-011: a file is a path or `-`, so PHP's other names are refused before any input is read.
      *
      * @param string $name
