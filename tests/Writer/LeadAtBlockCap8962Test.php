@@ -29,12 +29,14 @@ final class LeadAtBlockCap8962Test extends TestCase
             "- a\n\n  > " . str_repeat('- ', 98) . "- x\n",
             "- a\n\n  > " . str_repeat('- ', 98) . "- x\n",
         ];
+
         yield 'escaped marker that would be text' => [":::\n" . $items . "\\- x\n", ":::\n" . $items . "- x\n:::\n"];
         yield 'escaped quote marker that still fits' => [":::\n" . $items . "\\> x\n", ":::\n" . $items . "\\> x\n:::\n"];
         yield 'escaped marker that still fits' => [
             ":::\n" . str_repeat('- ', 98) . "\\- x\n",
             ":::\n" . str_repeat('- ', 98) . "\\- x\n:::\n",
         ];
+
         yield 'escaped heading at the cap' => [":::\n" . $items . "\\# x\n", ":::\n" . $items . "\\# x\n:::\n"];
     }
 
