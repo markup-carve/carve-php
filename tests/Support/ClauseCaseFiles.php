@@ -61,7 +61,7 @@ final class ClauseCaseFiles
      *
      * @return list<array<string, mixed>>
      */
-    private static function cases(string $file): array
+    public static function cases(string $file): array
     {
         $data = json_decode((string)file_get_contents($file), true, 4096, JSON_THROW_ON_ERROR);
         if (!is_array($data) || !is_array($data['cases'] ?? null)) {
