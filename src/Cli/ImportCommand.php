@@ -228,14 +228,7 @@ final class ImportCommand
             return [self::fail($err, 'import-tree-invalid', $display . ': ' . $e->getMessage(), 1), null];
         }
         $imported = new ImportedFile($display, $result, $format, $input);
-        try {
-            $losses?->add($imported);
-        } catch (OutputError $e) {
-            $status = self::fail($err, 'output-unwritable', $e->getMessage(), 2);
-            self::writeDiagnostics($imported, $err);
-
-            return [$status, null];
-        }
+        $losses?->add($imported);
 
         return self::finish($imported, (bool)($options['strictLosses'] ?? false), $err);
     }

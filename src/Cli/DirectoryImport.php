@@ -68,7 +68,7 @@ final class DirectoryImport
                 'skipped' => $skipped,
                 'review' => $review,
             ];
-            $reportJson = (new ReportJson($final . '/migration-report.json'))->encode($report, pretty: true);
+            $reportJson = (new ReportJson())->encode($report, pretty: true);
             if (file_put_contents($stage . '/migration-report.json', $reportJson . "\n") === false) {
                 throw new RuntimeException('cannot write migration report');
             }
@@ -179,7 +179,9 @@ final class DirectoryImport
             if (!function_exists('mb_strtolower') && preg_match('/[^\x00-\x7F]/', $dest) === 1) {
                 throw new RuntimeException('non-ASCII output names require mbstring');
             }
-            $key = function_exists('mb_strtolower') ? mb_strtolower($dest, 'UTF-8') : strtolower($dest);
+            // mb_strtolower() writes every invalid byte as `?`.
+            $isText = function_exists('mb_strtolower') && mb_check_encoding($dest, 'UTF-8');
+            $key = $isText ? mb_strtolower($dest, 'UTF-8') : strtolower($dest);
             if (isset($used[$key])) {
                 throw new RuntimeException("two inputs map to the same output: $dest");
             }
