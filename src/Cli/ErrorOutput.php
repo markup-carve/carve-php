@@ -109,7 +109,10 @@ final class ErrorOutput
         $this->open = true;
         if ($this->disk !== null) {
             rewind($this->disk);
-            stream_copy_to_stream($this->disk, $this->stream);
+            // stream_copy_to_stream() writes nothing from a file to one opened for appending, as `2>>log` does.
+            while (is_string($text = fread($this->disk, 65536)) && $text !== '') {
+                fwrite($this->stream, $text);
+            }
             $this->disk = null;
         }
         fwrite($this->stream, $this->waiting);

@@ -120,6 +120,7 @@ final class MergeCommand
         if (!$help && count($files) !== 3) {
             throw new InputError('merge takes three file paths', 'usage');
         }
+        array_map(static fn (string $file): FilePath => new FilePath($file), $files);
         if ($json && $keepLayout) {
             throw new InputError('--keep-layout cannot be combined with --json', 'usage');
         }

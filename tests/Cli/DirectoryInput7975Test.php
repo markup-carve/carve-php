@@ -49,7 +49,7 @@ final class DirectoryInput7975Test extends TestCase
     public function testAMergeTakesNoStream(): void
     {
         self::assertSame(
-            [2, '', "carve[input-unreadable]: php://stdin: cannot be read\n"],
+            [2, '', "carve[usage]: php://stdin: a stream wrapper is not a file path\n"],
             self::callCli(['merge', __FILE__, 'php://stdin', __FILE__]),
         );
     }

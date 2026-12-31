@@ -126,17 +126,18 @@ final class FailureLineFirstTest extends TestCase
      *
      * @param int $status
      * @param array<string> $last
+     * @param string $mode How standard error is opened: `a` is `2>>err`.
      */
-    #[TestWith([0, []])]
-    #[TestWith([2, ['none']])]
-    public function testWaitingDiagnosticsDoNotFillTheMemory(int $status, array $last): void
+    #[TestWith([0, [], 'w'])]
+    #[TestWith([2, ['none'], 'a'])]
+    public function testWaitingDiagnosticsDoNotFillTheMemory(int $status, array $last, string $mode): void
     {
         file_put_contents($this->dir . '/many.html', str_repeat('<p>a<script>x</script></p>', 100));
         $file = $this->dir . str_repeat('/.', 1900) . '/many.html';
         $command = [PHP_BINARY, '-d', 'memory_limit=24M', dirname(__DIR__, 2) . '/bin/carve', 'import', '--from', 'html'];
         $process = proc_open(
             [...$command, ...array_fill(0, 60, $file), ...$last],
-            [1 => ['file', '/dev/null', 'w'], 2 => ['file', $this->dir . '/err', 'w']],
+            [1 => ['file', '/dev/null', 'w'], 2 => ['file', $this->dir . '/err', $mode]],
             $pipes,
         );
         self::assertIsResource($process);

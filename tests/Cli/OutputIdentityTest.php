@@ -268,7 +268,7 @@ final class OutputIdentityTest extends TestCase
      * @param array<string> $args
      */
     #[TestWith([['import', '--from', 'gfm', '--directory', 'real', '-o', 'php://stdout']])]
-    #[TestWith([['merge', 'php://stdin', 'ok.crv', 'ok.crv']])]
+    #[TestWith([['merge', 'none', 'ok.crv', 'php://stdin']])]
     #[TestWith([['render', '--include-root', 'php://stdin', 'ok.crv']])]
     public function testAStandardStreamIsNoFolderAndNoSideOfAMerge(array $args): void
     {
@@ -277,6 +277,17 @@ final class OutputIdentityTest extends TestCase
 
         self::assertSame([2, ''], [$status, $out]);
         self::assertStringStartsWith('carve[usage]: php://std', $err);
+    }
+
+    public function testAGitMergeWritesToAFileUri(): void
+    {
+        file_put_contents('theirs.crv', "new\n");
+        copy('ok.crv', 'ours.crv');
+
+        $ours = 'file://localhost' . $this->dir . '/ours.crv';
+        self::assertSame([0, '', ''], $this->carve(['git', 'merge', 'ok.crv', $ours, 'theirs.crv']));
+        self::assertStringEqualsFile('ours.crv', "new\n");
+        self::assertSame([], glob('.carve-*'));
     }
 
     public function testAnEmptyReportPathIsUnwritable(): void
