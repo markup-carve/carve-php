@@ -179,10 +179,11 @@ trait WriteCheckedGroups
         [$subResult, $captures] = $this->recording(fn (): WriteResult => $this->writeChecked($sub, $subLayout, $options), true);
         $finalRanges = $this->writtenRanges($subResult->source, $captures) ?? $this->repairedRanges($subResult->source);
         [$subLocal, $localRanges] = $captures[0] ?? ['', null];
-        if (
-            $subResult->diagnostics !== [] || $localRanges === null || $finalRanges === null
-            || $this->spans($localRanges) !== $expected || $this->spans($finalRanges) !== $expected
-        ) {
+        if ($subResult->diagnostics !== [] || $localRanges === null || $this->spans($localRanges) !== $expected) {
+            return null;
+        }
+        $finalRanges ??= $this->readRanges($subResult->source, $expected, $options);
+        if ($finalRanges === null || $this->spans($finalRanges) !== $expected) {
             return null;
         }
         $forms = [];
@@ -202,14 +203,15 @@ trait WriteCheckedGroups
             $forms[$g] = substr($subResult->source, $finalStart, $finalEnd - $finalStart);
         }
         [$joined, $joinedRanges] = $this->joinedForms($source, $groups, $forms);
+        if ($joined !== $parsed && !$this->readsBack($joined, $this->trimmedPrint($tree, $layout, $options), $options)) {
+            return null;
+        }
         if ($passesAll) {
             // With these the lint round sees without a read that it leaves each group as it is.
             $this->localRanges = [$joined, $joinedRanges];
         }
 
-        return $joined === $parsed || $this->readsBack($joined, $this->trimmedPrint($tree, $layout, $options), $options)
-            ? new WriteResult($joined, [])
-            : null;
+        return new WriteResult($joined, []);
     }
 
     /**
@@ -241,6 +243,36 @@ trait WriteCheckedGroups
         [$repaired, $ranges] = $this->repairedForm ?? [null, null];
 
         return $repaired === $source ? $ranges : null;
+    }
+
+    /**
+     * The ranges of the groups in the read-back of a source, null where its blocks do not show them. A late step of the
+     * write can give a spelling that no write recorded.
+     *
+     * @param string $source
+     * @param array<int, array{int, int}> $spans The first and the last block of each group.
+     * @param array<string, DecodedValue> $options
+     *
+     * @return array<int, GroupRange>|null
+     */
+    private function readRanges(string $source, array $spans, array $options): ?array
+    {
+        $blocks = array_values($this->nodeRead->childList($this->compare->read($source, $options)));
+        $ranges = [];
+        $next = 0;
+        $at = 0;
+        foreach ($spans as [$first, $last]) {
+            $start = $this->nodeRead->offsets($blocks[$first] ?? null)[0] ?? -1;
+            $end = $this->nodeRead->offsets($blocks[$last] ?? null)[1] ?? -1;
+            if ($first !== $next || $start < $at || $end <= $start || strspn($source, "\n", $at, $start - $at) !== $start - $at) {
+                return null;
+            }
+            $ranges[] = [$first, $last, $start, $end, false];
+            $at = $end;
+            $next = $last + 1;
+        }
+
+        return $next === count($blocks) && substr($source, $at) === "\n" ? $ranges : null;
     }
 
     /**
