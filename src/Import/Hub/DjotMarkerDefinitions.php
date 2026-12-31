@@ -272,10 +272,11 @@ trait DjotMarkerDefinitions
             if (!isset($this->spacedLines[$source])) {
                 continue;
             }
-            // White space at the end of the line can be cut off already.
+            // Spaces at the end of the line can be cut off already, also one that stands for a tab.
             $width = strlen(rtrim($part, self::LINE_END));
-            $authored = substr($this->codeLines[$source], strlen(rtrim($this->codeLines[$source], self::LINE_END)) - $width, strlen($part));
-            if ($width > 0 && strtr($authored, "\t", ' ') === strtr($part, "\t", ' ')) {
+            $rest = substr($this->codeLines[$source], strlen(rtrim($this->codeLines[$source], self::LINE_END)) - $width);
+            $authored = substr($rest, 0, max(strlen($part), strlen(rtrim($rest, ' '))));
+            if ($width > 0 && str_starts_with(strtr($authored, "\t", ' '), strtr($part, "\t", ' '))) {
                 $parts[$index] = $authored;
             }
         }

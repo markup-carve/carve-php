@@ -526,6 +526,11 @@ trait DjotBlockDefinitions
         $run = $this->attributeRun($lines, $start);
         if (!$run->taken) {
             $this->refusedLines = $run->lines > 0 ? [$start, $run->lines, $run->dedented] : null;
+            $last = $start + $run->lines - 1;
+            if ($run->lines > 0 && !$run->failed && $this->isAboveBlank($lines, $last)) {
+                // djot.js ends the group with that line, so it is no blank line of a list.
+                $this->noteBlanks[$this->sourceIndex($last) + 1] = true;
+            }
 
             return null;
         }

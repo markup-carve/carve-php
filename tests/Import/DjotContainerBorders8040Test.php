@@ -141,6 +141,7 @@ final class DjotContainerBorders8040Test extends TestCase
         yield 'blanks behind the closing backtick' => [": a `c\n  -\td`  \n", ":: a `c\n   -\td`\n: %%\n"];
         yield 'a term in an item' => ["- : a\n  : b `c\n    -\td` \n", "- :: a\n  : %%\n  :: b `c\n     -\td`\n  : %%\n"];
         yield 'a term below a bare marker' => [": a\n:\n  b `c\n  -\td`\n", ":: a\n: %%\n:: b `c\n   -\td`\n: %%\n"];
+        yield 'a tab at the end of the term' => [": a `c\n  -\t\n", ":: a `c\n   -\t`\n: %%\n"];
         yield 'a tab at the end of the line' => [": a `c\n  -\t\n  d`\n", ":: a `c\n   -\t d`\n: %%\n"];
     }
 
@@ -159,6 +160,8 @@ final class DjotContainerBorders8040Test extends TestCase
         yield 'behind a space' => ["- [ ] a\n\n- [ ] - x\n", "- [ ] a\n\n- [ ] - x\n"];
         yield 'below the box' => ["- [ ] a\n\n- [ ]\n  - x\n", "- [ ] a\n\n- [ ] - x\n"];
         yield 'below the box and a blank line' => ["- [ ] a\n\n- [ ]\n\n  - x\n", "- [ ] a\n\n- [ ] - x\n"];
+        yield 'a blank line that ends an open group' => ["- [ ]\n  {\n\n- [ ] - x\n", "- [ ] {\n- [ ] - x\n"];
+        yield 'a blank line below a group that failed before it' => ["1. {.a\n    b\n\n1. c\n", ". \\{.a\n  b\n\n. c\n"];
         yield 'a plain list stays tight' => ["- a\n\n- - x\n", "- a\n- - x\n"];
         yield 'a list above the blank line takes it' => ["- [ ] - x\n\n- [ ] a\n", "- [ ] - x\n- [ ] a\n"];
     }
