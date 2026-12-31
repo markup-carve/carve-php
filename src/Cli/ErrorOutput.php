@@ -10,18 +10,19 @@ use MarkupCarve\Carve\Writer\CarveWriteError;
 use Throwable;
 
 /**
- * Standard error of one run. The first failure line opens it (C2-T-039), so the lines before that failure wait for it.
+ * Standard error of one run. The first failure line opens it (C2-T-039), so the lines before that failure wait for it,
+ * on disk where they are many.
  *
  * @internal
  */
 final class ErrorOutput
 {
     /**
-     * @var list<string>
+     * The lines that wait, or null once the first failure or the end of the run has written them.
+     *
+     * @var resource|null
      */
-    private array $waiting = [];
-
-    private bool $open = false;
+    private $waiting;
 
     /**
      * @var resource
@@ -34,14 +35,16 @@ final class ErrorOutput
     public function __construct($stream)
     {
         $this->stream = $stream;
+        $this->waiting = @fopen('php://temp', 'w+b') ?: null;
     }
 
     public function write(string $text): void
     {
-        if ($this->open) {
-            fwrite($this->stream, $text);
-        } else {
-            $this->waiting[] = $text;
+        $kept = $this->waiting === null ? 0 : (int)@fwrite($this->waiting, $text);
+        if ($kept < strlen($text)) {
+            // Without room on disk the order gives way: no line is lost.
+            $this->flush();
+            fwrite($this->stream, substr($text, $kept));
         }
     }
 
@@ -83,11 +86,12 @@ final class ErrorOutput
      */
     public function flush(): void
     {
-        $this->open = true;
-        foreach ($this->waiting as $text) {
-            fwrite($this->stream, $text);
+        if ($this->waiting === null) {
+            return;
         }
-        $this->waiting = [];
+        rewind($this->waiting);
+        stream_copy_to_stream($this->waiting, $this->stream);
+        $this->waiting = null;
     }
 
     /**

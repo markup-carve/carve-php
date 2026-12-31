@@ -74,7 +74,8 @@ final class GitCommand
 
     private function read(string $path): string
     {
-        $bytes = @is_file($path) ? @file_get_contents($path) : false;
+        $file = (new InputFile($path))->path;
+        $bytes = @is_file($file) ? @file_get_contents($file) : false;
         if ($bytes === false) {
             throw new RuntimeException($path . ': cannot be read');
         }

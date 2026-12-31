@@ -74,6 +74,8 @@ final class MergeCommand
             }
 
             return 0;
+        } catch (UsageError $e) {
+            return $this->fail($err, 'usage', $e->getMessage(), 2);
         } catch (InputError $e) {
             return $this->fail($err, $e->category, $e->getMessage(), 2);
         } catch (CarveMergeError $e) {
@@ -168,12 +170,13 @@ final class MergeCommand
 
     private function bytes(string $path): string
     {
+        $file = new InputFile($path);
         // A merge takes regular files only: no stream, and no pipe that would block.
-        if (!@is_file($path) && !@is_dir($path)) {
+        if (!@is_file($file->path) && !@is_dir($file->path)) {
             throw new InputError($path . ': cannot be read');
         }
 
-        return (new InputFile($path))->readPath();
+        return $file->readPath();
     }
 
     private function json(JsonSerializable $result): string

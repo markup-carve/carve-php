@@ -222,9 +222,12 @@ HELP;
     private static function execute(array $args, $in, $out, ErrorOutput $err): int
     {
         $parsed = self::parse($args);
-        $files = $parsed['files'] === [] ? ['-'] : $parsed['files'];
+        $files = array_map(
+            static fn (string $file): InputFile => new InputFile($file),
+            $parsed['files'] === [] ? ['-'] : $parsed['files'],
+        );
         self::validateCombination($parsed);
-        if (($parsed['values']['write'] ?? false) && in_array('-', $files, true)) {
+        if (($parsed['values']['write'] ?? false) && in_array('-', array_column($files, 'path'), true)) {
             throw new UsageError('cannot write standard input in place');
         }
         [$status, $records, $includeRecords] = self::runFiles($parsed, $files, $in, $out, $err);
@@ -306,7 +309,7 @@ HELP;
             $report = json_encode(['files' => $entries], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
             if ($path === '-') {
                 $err->write($report);
-            } elseif (@file_put_contents($path, $report) === false) {
+            } elseif (@file_put_contents((new FilePath($path, 'php://stdout'))->path, $report) === false) {
                 throw new InputError($path . ': cannot be written', 'output-unwritable');
             }
         }
@@ -314,7 +317,7 @@ HELP;
 
     /**
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @param array<string> $files
+     * @param array<\MarkupCarve\Carve\Cli\InputFile> $files
      * @param resource $in
      * @param resource $out
      * @param \MarkupCarve\Carve\Cli\ErrorOutput $err

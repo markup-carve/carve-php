@@ -116,9 +116,11 @@ final class ImportCommand
         try {
             try {
                 [$from, $options, $files, $output, $directory, $report] = self::parse($args);
-                self::validatePaths($output, $report, $directory === null ? $files : [...$files, $directory]);
-                if ($directory !== null && $report !== null) {
-                    (new ReportPaths())->checkFolder($report, $directory);
+                $inputs = array_map(static fn (string $file): InputFile => new InputFile($file), $files === [] ? ['-'] : $files);
+                $folder = $directory === null ? null : (new FilePath($directory))->path;
+                self::validatePaths($output, $report, $folder === null ? $files : [...$files, $folder]);
+                if ($folder !== null && $report !== null) {
+                    (new ReportPaths())->checkFolder($report, $folder);
                 }
             } catch (CarveOptionError|UsageError $e) {
                 return self::fail($log, 'usage', $e->getMessage(), 2);
@@ -135,12 +137,12 @@ final class ImportCommand
                     return self::fail($log, 'usage', 'directory import requires --from gfm --directory SOURCE --output TARGET', 2);
                 }
 
-                return self::importDirectory($directory, $output, $report, $out, $log);
+                return self::importDirectory((string)$folder, (new FilePath($output))->path, $report, $out, $log);
             }
             $losses = $report === null ? null : new ImportLossReport($report, $log);
-            $import = static fn (string $file) => self::importFile($file, $format, $options, $losses, $in, $log);
+            $import = static fn (InputFile $file) => self::importFile($file, $format, $options, $losses, $in, $log);
 
-            return self::importFiles($files === [] ? ['-'] : $files, $import, $output, $losses, $in, $out, $log);
+            return self::importFiles($inputs, $import, $output, $losses, $in, $out, $log);
         } finally {
             $log->flush();
         }
@@ -149,8 +151,8 @@ final class ImportCommand
     /**
      * C2-T-011, C2-T-017: the files in order, up to one that fails with status 2.
      *
-     * @param array<string> $files
-     * @param \Closure(string): array{int, string|null} $import `importFile()` with the options of the run.
+     * @param array<\MarkupCarve\Carve\Cli\InputFile> $files
+     * @param \Closure(\MarkupCarve\Carve\Cli\InputFile): array{int, string|null} $import `importFile()` with the options of the run.
      * @param string|null $output
      * @param \MarkupCarve\Carve\Cli\ImportLossReport|null $losses
      * @param resource $in
@@ -195,7 +197,7 @@ final class ImportCommand
     }
 
     /**
-     * @param string $file
+     * @param \MarkupCarve\Carve\Cli\InputFile $file
      * @param \MarkupCarve\Carve\Option\ImportFormat $format
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Cli\ImportLossReport|null $losses
@@ -205,17 +207,16 @@ final class ImportCommand
      * @return array{int, string|null} The status, and the source unless the file failed.
      */
     private static function importFile(
-        string $file,
+        InputFile $file,
         ImportFormat $format,
         array $options,
         ?ImportLossReport $losses,
         $in,
         ErrorOutput $err,
     ): array {
-        $inputFile = new InputFile($file);
-        $display = $inputFile->display;
+        $display = $file->display;
         try {
-            $input = $inputFile->read($in);
+            $input = $file->read($in);
         } catch (InputError $e) {
             return [self::fail($err, $e->category, $e->getMessage(), 2), null];
         }
@@ -337,20 +338,13 @@ final class ImportCommand
      */
     private static function validatePaths(?string $output, ?string $report, array $inputs): void
     {
-        if ($report === null || $report === '-') {
-            return;
+        if ($report !== null) {
+            (new ReportPaths())->check(['report-losses' => $report], $output, $inputs);
         }
-        (new ReportPaths())->check(['report-losses' => $report], $output, $inputs);
-        if ($output === null || $output === '-') {
-            return;
-        }
-        $outputParent = @realpath(dirname($output));
-        $reportParent = @realpath(dirname($report));
-        if (
-            (new FilePath($output))->absolute() === (new FilePath($report))->absolute()
-            || ($outputParent !== false && $reportParent !== false
-                && $outputParent . '/' . basename($output) === $reportParent . '/' . basename($report))
-        ) {
+        $file = static fn (?string $path): ?FilePath => $path === null || $path === '-' ? null : new FilePath($path, 'php://stdout');
+        $product = $file($output);
+        $losses = $file($report);
+        if ($product !== null && $losses !== null && $product->collidesWith($losses)) {
             throw new UsageError('--output shares a path with --report-losses');
         }
     }

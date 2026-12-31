@@ -321,19 +321,6 @@ trait CommandOutput
     private static function validateOutputCombination(array $parsed): void
     {
         $v = $parsed['values'];
-        $destinations = [];
-        foreach (['output', 'report-losses', 'report-includes'] as $flag) {
-            $path = $v[$flag] ?? null;
-            if (!is_string($path) || $path === '-') {
-                continue;
-            }
-            $parent = @realpath(dirname($path));
-            $destination = ($parent === false ? dirname($path) : $parent) . '/' . basename($path);
-            if (isset($destinations[$destination])) {
-                throw new UsageError('output and report paths must differ');
-            }
-            $destinations[$destination] = true;
-        }
         if (
             isset($v['output']) && $parsed['command'] === 'fmt'
             && (($v['write'] ?? false) || ($v['check'] ?? false) || ($v['diff'] ?? false))
@@ -348,11 +335,13 @@ trait CommandOutput
         foreach (['report-losses', 'report-includes', 'output'] as $flag) {
             $path = $v[$flag] ?? null;
             if (is_string($path) && $path !== '-') {
-                $absolute = (new FilePath($path))->absolute();
-                if (isset($paths[$absolute])) {
-                    throw new UsageError('--' . $flag . ' shares a path with --' . $paths[$absolute]);
+                $file = new FilePath($path, 'php://stdout');
+                foreach ($paths as $other => $taken) {
+                    if ($file->collidesWith($taken)) {
+                        throw new UsageError('--' . $flag . ' shares a path with --' . $other);
+                    }
                 }
-                $paths[$absolute] = $flag;
+                $paths[$flag] = $file;
             }
         }
     }

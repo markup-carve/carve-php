@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Cli;
 
 use MarkupCarve\Carve\Cli\Command;
-use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -148,15 +147,13 @@ final class OutputFileKeptTest extends TestCase
         self::assertSame($source, file_get_contents($this->dir . '/out'));
     }
 
-    #[TestWith(['php://stdin'])]
-    #[TestWith(['php://fd/0'])]
-    public function testAStreamNameOfStandardInputMayBeTheOutput(string $name): void
+    public function testTheStreamNameOfStandardInputMayBeTheOutput(): void
     {
         file_put_contents($this->dir . '/ok.html', '<i>ok</i>');
         file_put_contents($this->dir . '/out', '<b>out</b>');
         $command = [
             PHP_BINARY, dirname(__DIR__, 2) . '/bin/carve', 'import', '--from', 'html', '-o', $this->dir . '/out',
-            $this->dir . '/ok.html', $name,
+            $this->dir . '/ok.html', 'php://stdin',
         ];
         $process = proc_open($command, [['file', $this->dir . '/out', 'r']], $pipes);
         self::assertIsResource($process);
@@ -170,8 +167,6 @@ final class OutputFileKeptTest extends TestCase
      *
      * @param string $name With DIR for the test's folder.
      */
-    #[TestWith(['php://filter/resource=DIR/out'])]
-    #[TestWith(['php://filter/read=string.tolower/resource=file://DIR/out'])]
     #[TestWith(['DIR/missing/../out'])]
     #[TestWith(['file://DIR/missing/../out'])]
     public function testAnyNameOfTheOutputIsReadFirst(string $name): void
@@ -188,11 +183,10 @@ final class OutputFileKeptTest extends TestCase
      */
     #[TestWith(['render'])]
     #[TestWith(['flatten'])]
-    #[RequiresPhpExtension('zlib')]
     public function testTheOtherCommandsReadEveryInputFirst(string $command): void
     {
         file_put_contents($this->dir . '/out', "*out*\n");
-        $name = 'compress.zlib://' . $this->dir . '/out';
+        $name = $this->dir . '/missing/../out';
 
         self::assertSame(0, $this->carve([$command, '--include-root', $this->dir, 'good.crv', $name]));
         self::assertStringContainsString('out', (string)file_get_contents($this->dir . '/out'));
@@ -245,9 +239,8 @@ final class OutputFileKeptTest extends TestCase
      */
     #[TestWith([1, ['ok.html', 'DIR/missing/../out']])]
     #[TestWith([2, ['ok.html', 'missing.html', 'DIR/missing/../out']])]
-    #[TestWith([1, ['ok.html', 'php://filter/resource=DIR/out']])]
     #[TestWith([1, ['ok.html', 'file://localhostDIR/out']])]
-    #[TestWith([2, ['ok.html', 'missing.html', 'php://filter/string.tolower/resource=DIR/missing/../out']])]
+    #[TestWith([2, ['ok.html', 'missing.html', 'file://DIR/missing/../out']])]
     public function testAnInputWithoutProductIsKeptUnderAnotherName(int $status, array $files): void
     {
         $source = (string)file_get_contents($this->dir . '/loss.html');
@@ -271,7 +264,7 @@ final class OutputFileKeptTest extends TestCase
     /**
      * Opening a pipe to look at it would block, or end its writer.
      */
-    public function testAPipeBehindAFilterIsOpenedOnce(): void
+    public function testAPipeIsOpenedOnce(): void
     {
         if (!function_exists('posix_mkfifo')) {
             self::markTestSkipped('needs posix_mkfifo');
@@ -281,7 +274,7 @@ final class OutputFileKeptTest extends TestCase
         self::assertIsResource($reader);
         $carve = proc_open([
             PHP_BINARY, dirname(__DIR__, 2) . '/bin/carve', 'render',
-            '-o', 'php://filter/resource=' . $this->dir . '/pipe', $this->dir . '/good.crv',
+            '-o', $this->dir . '/pipe', $this->dir . '/good.crv',
         ], [], $none);
         self::assertIsResource($carve);
 

@@ -232,7 +232,7 @@ trait CommandOperations
 
     /**
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @param string $file
+     * @param \MarkupCarve\Carve\Cli\InputFile $input
      * @param resource $in
      * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
      * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
@@ -241,9 +241,9 @@ trait CommandOperations
      *
      * @return array{0: int, 1: array<string, mixed>|null, 2: array<string, mixed>|null}
      */
-    private static function one(array $parsed, string $file, $in, $out, ErrorOutput $err): array
+    private static function one(array $parsed, InputFile $input, $in, $out, ErrorOutput $err): array
     {
-        $input = new InputFile($file);
+        $file = $input->path;
         $source = $input->read($in);
         $display = $input->display;
         if ((($parsed['values']['from-ast'] ?? false) || $parsed['command'] === 'migrate-ast') && !mb_check_encoding($source, 'UTF-8')) {
