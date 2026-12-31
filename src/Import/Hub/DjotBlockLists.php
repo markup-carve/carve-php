@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use Djot\Node\Block\BlockQuote;
 use Djot\Node\Block\Comment;
 use Djot\Node\Block\DefinitionDescription;
 use Djot\Node\Block\ListBlock;
@@ -323,10 +322,10 @@ trait DjotBlockLists
         }
         $line = $lines[$start];
         $text = ltrim($line, ' ');
-        // The library retries an indented attribute line dedented; a comment-only block sets no attribute (0.1).
-        if ($text === '' || IndentationHelper::isBlankLine($line) || ($text[0] === '{' && $text !== $line)) {
+        if ($text === '' || IndentationHelper::isBlankLine($line)) {
             return;
         }
+        // A comment-only block sets no attribute (0.1).
         if (str_starts_with($text, '{%') && DjotNoteAttributes::setsNothing(rtrim($text))) {
             return;
         }
@@ -337,26 +336,54 @@ trait DjotBlockLists
     }
 
     /**
+     * @var array<string> The document lines with the tabs of their container markers.
+     */
+    private array $codeLines = [];
+
+    /**
      * @return array<string>
      */
     protected function splitLines(string $input): array
     {
         $lines = parent::splitLines($input);
         $this->openGroups = DjotAttributeLines::open($lines);
-        $this->blockMark = DjotAttributeLines::blockMark($input, $lines);
-        $this->djotTables->blockMark = $this->blockMark;
+        $this->blockMark = $this->newBlockMark($input, $lines);
+        $this->djotTables->marked = [];
 
-        return DjotAttributeLines::tag($lines);
+        $this->spacedLines = [];
+        $this->codeLines = DjotAttributeLines::tag($lines);
+
+        return str_contains($input, "\t") ? $this->spaceQuotes($this->codeLines) : $this->codeLines;
     }
 
     /**
-     * An item that starts with an attribute group is read as blocks, which tell a refused group.
+     * An item that starts with an attribute group is read as blocks, which tell a refused group. The library wants one
+     * character in all of a thematic break, no white space behind a `>`, and no end of a table row.
      *
      * @param string $line
      */
     protected function isBlockElementStart(string $line): bool
     {
-        return str_starts_with($line, '{') || parent::isBlockElementStart($line);
+        if (str_starts_with($line, '>')) {
+            return $line === '>' || $line[1] === ' ' || $line[1] === "\t";
+        }
+        if (str_starts_with($line, '|')) {
+            return $this->djotTables->isTableRow($line);
+        }
+
+        return str_starts_with($line, '{') || $this->opensIndentedGroup($line) || parent::isBlockElementStart($line)
+            || preg_match('/\A(?:[-*][ \t]*+){3,}+\z/', $line) === 1;
+    }
+
+    /**
+     * The library passes the line below a term with its white space, and knows an open group there only without it.
+     */
+    private function opensIndentedGroup(string $line): bool
+    {
+        $text = ltrim($line, " \t");
+
+        return str_starts_with($text, '{')
+            && !in_array(DjotAttributeOpener::advance('scan', $text . "\n", 1)[0], ['done', 'fail'], true);
     }
 
     /**
@@ -384,7 +411,7 @@ trait DjotBlockLists
                 'The input exceeds the nesting limits of a tree (C2-A-171)',
             );
         }
-        if ($parent instanceof BlockQuote && $lineMap !== null) {
+        if ($lineMap !== null) {
             $lines = $this->alignDefinitions($lines, $lineMap);
         }
         $this->lineMaps[] = $lineMap;

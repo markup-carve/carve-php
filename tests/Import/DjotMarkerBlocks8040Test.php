@@ -68,6 +68,41 @@ final class DjotMarkerBlocks8040Test extends TestCase
         ];
 
         yield 'a first quote marker that is indented' => ["  > : a\n>\n>   : b\n", "> :: a\n> : %%\n> :: b\n> : %%\n"];
+        yield 'blanks behind a plus sign in a definition' => [": + \nx\n", ":: %%\n: - %%\n\nx\n"];
+        yield 'blanks behind a plus sign in code' => ["```\n: + ", "```\n: + \n```\n"];
+        yield 'a plus sign in a note in an item' => ["+ [^n]: +\nx\n", "- %%\n\n[^n]: - %%\n\nx\n"];
+        yield 'a mixed thematic break in an item' => ["+ -**\n x\n", "- ***\n\n  x\n"];
+        yield 'a pipe that is no row below an empty term' => [": :\n  |\n", ":: %%\n: :: %%\n  : %%\n\n  |\n"];
+        yield 'a greater-than sign that is no quote below a term' => ["- : a\n  >.\n", "- :: a\n     >.\n  : %%\n"];
+        yield 'text behind a note label in a definition' => [": [^n]: -a\nx\n", ":: %%\n: %%\n\n[^n]: -a\n  x\n"];
+        yield 'a refused group as the text of an item' => [" 1.\n1. {d}\n x\n", ". %%\n. \\{d}\n  x\n"];
+        yield 'a refused group as a later term' => [
+            "- [ ] : a\n : {a}\nb\n",
+            "- [ ] :: a\n      : %%\n      :: {a}\n         b\n      : %%\n",
+        ];
+
+        yield 'a refused group in a note' => ["[^n]: [^m]: { b}\na\n", "[^n]: %%\n\n[^m]: \\{ b}\n  a\n"];
+        yield 'an open group as a term' => [": {\n>-\n", ":: {\n: %%\n\n>-\n"];
+        yield 'an open group with a line left of it' => [": {.\n *\na\n", ":: {.\n   *\n   a\n: %%\n"];
+        yield 'an open group below a term in a task item' => ["- [ ] : a\n   {\n", "- [ ] :: a\n      : %%\n\n  {\n"];
+        yield 'definitions behind a tab and behind blanks' => [":\n\t:\n  :\n", ":: %%\n: :: %%\n  : :: %%\n    : %%\n"];
+        yield 'a definition left of the first one in a task item' => [
+            "\t- [ ] :\n    :\n",
+            "- [ ] :: %%\n      : %%\n      :: %%\n      : %%\n",
+        ];
+
+        yield 'a definition inside a later one' => ["- :\n :\n  :\n", "- :: %%\n  : %%\n  :: %%\n  : :: %%\n    : %%\n"];
+        yield 'definitions inside a later one, then the next' => [
+            "- : a\n : b\n\n  : c\n  : d\n : e\n",
+            "- :: a\n  : %%\n  :: b\n  : :: c\n    : %%\n    :: d\n    : %%\n  :: e\n  : %%\n",
+        ];
+
+        yield 'a marker below a later term' => ["- : a\n : b\n  : c\n", "- :: a\n  : %%\n  :: b\n     : c\n  : %%\n"];
+        yield 'a tab behind an indented quote marker' => [">\t:\n   >\t-\n   > *\n", "> :: %%\n> : - %%\n>\n>\n>\n>   - %%\n"];
+        yield 'a tab in front of a term below an empty one' => [">\t: :\n   >\t|\n", "> :: %%\n> : :: |\n>   : %%\n"];
+        yield 'a tab behind a marker in a code span' => ["- a `b\n  -\tc`\n", "- a `b\n  -\tc`\n"];
+        yield 'a tab behind a marker in code' => ["- ~~~\n  -\tx\n  ~~~\n", "- ```\n  -\tx\n  ```\n"];
+        yield 'a bare marker behind a tab in a bare item' => ["*\n\t+\n\t a\n", "- - a\n"];
         yield 'white space behind the text of an item' => ["- a\t \t \t \nb\n", "- a\n  b\n"];
         yield 'white space behind a term' => [": a\t \t \t \nb\n", ":: a\n   b\n: %%\n"];
         yield 'white space behind a marked line' => [": [x]: u\n  y\n- a\t \t \t \nb\n", ":: y\n: %%\n\n- a\n  b\n"];
@@ -86,6 +121,14 @@ final class DjotMarkerBlocks8040Test extends TestCase
         self::assertSame(":: %%\n: %%\n", $result->source);
         $codes = array_map(static fn (Diagnostic $loss): string => $loss->code->value, $result->diagnostics);
         self::assertSame(['import-attribute-dropped'], $codes);
+    }
+
+    public function testGroupAboveRefusedIndentedGroupIsKept(): void
+    {
+        $result = self::import("{.c}\n {d}\n");
+
+        self::assertSame("{.c}\n\\{d\\}\n", $result->source);
+        self::assertSame([], $result->diagnostics);
     }
 
     /**
