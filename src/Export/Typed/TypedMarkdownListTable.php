@@ -247,7 +247,7 @@ final class TypedMarkdownListTable
     /**
      * Every list in a row gives cells; any other block joins the cell before it (0.1.17).
      *
-     * @return array<array{0: \MarkupCarve\Carve\Ast\Node\ListItem, 1: array<int, \MarkupCarve\Carve\Ast\Node>}>|null
+     * @return array<int, array{0: \MarkupCarve\Carve\Ast\Node\ListItem, 1: array<int, \MarkupCarve\Carve\Ast\Node>}>|null
      */
     private function rowEntries(ListItem $row): ?array
     {
@@ -354,7 +354,7 @@ final class TypedMarkdownListTable
      * C2-X-076: the span mark of each cell of a row that joins another cell; a mark that joins nothing is text. The
      * second list tells for each slot of the row whether the cell that covers it is one column wide.
      *
-     * @param array<array{0: \MarkupCarve\Carve\Ast\Node\ListItem, 1: array<int, \MarkupCarve\Carve\Ast\Node>}> $entries
+     * @param array<int, array{0: \MarkupCarve\Carve\Ast\Node\ListItem, 1: array<int, \MarkupCarve\Carve\Ast\Node>}> $entries
      * @param array<int, bool> $above The second list of the row above.
      * @param bool $startsGroup
      *

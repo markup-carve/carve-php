@@ -19,7 +19,7 @@ final class ColumnWidth
         $percent = $width * 100;
         // Decimals of 15 digits lie so far apart that the nearest is the only one that can read back, so it stands for
         // every shorter one too. Below PHP_FLOAT_MIN a float holds fewer digits.
-        for ($digits = $width < PHP_FLOAT_MIN ? 1 : 15; $digits <= 15; $digits++) {
+        foreach (range($width < PHP_FLOAT_MIN ? 1 : 15, 15) as $digits) {
             $text = sprintf('%.*H', $digits, $percent);
             if ((float)$text / 100 === $width) {
                 return str_contains($text, 'E') ? Decimal::of((float)$text) : $text;
