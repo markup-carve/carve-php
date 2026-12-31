@@ -13,14 +13,11 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\EngineOptions as Options;
-use MarkupCarve\Carve\Inline\Chars;
-use MarkupCarve\Carve\Inline\InlineContext;
-use MarkupCarve\Carve\Inline\InlineRunner;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Option\HeadingIds;
-use MarkupCarve\Carve\Resolve\PlainText;
-use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
 use WeakMap;
 
@@ -48,7 +45,7 @@ final class TypedHeadingIds
     private array $headings = [];
 
     /**
-     * The expanded text of each heading that generate() gave an id, by its place in `$headings`.
+     * The expanded text of each heading that holds a use, by its place in `$headings`.
      *
      * @var array<int, string>
      */
@@ -121,13 +118,11 @@ final class TypedHeadingIds
         $text = new TypedPlainText(false, $o->textQuotes(), resolution: $resolution);
         $text->useText = static fn (SnippetUse $use): string => $snippets->text($use, $text->of(...));
         try {
-            if ($o->headingIds === HeadingIds::Off) {
-                // No id is derived; the uses still write their copies in the heading.
-                $snippets->admitHeadings();
-            } else {
+            $snippets->admitHeadings();
+            if ($o->headingIds !== HeadingIds::Off) {
                 $this->generate($o->headingIds, $snippets, $text);
             }
-            $this->resolveReferences($o, $text, $files, $resolution);
+            $this->resolveReferences($doc, $o, $snippets, $text, $files, $resolution);
         } finally {
             // The closure holds `$text` itself, a cycle that would keep the document.
             $text->useText = null;
@@ -139,12 +134,15 @@ final class TypedHeadingIds
         $this->ids = new WeakMap();
         $suffix = [];
         foreach ($this->headings as $at => $heading) {
-            $snippets->admitIn($heading);
             if ($heading->attrs?->id !== null) {
                 continue;
             }
-            $this->texts[$at] = $text->of($heading->children);
-            $slug = Slug::of($this->texts[$at], $mode);
+            if ($snippets->retitled($heading)) {
+                $this->texts[$at] = $text->of($heading->children);
+                $slug = Slug::of($this->texts[$at], $mode);
+            } else {
+                $slug = $this->parsedSlug($heading) ?? Slug::of($text->of($heading->children), $mode);
+            }
             $next = $suffix[$slug] ?? 2;
             $id = $slug;
             while (isset($this->taken[$id])) {
@@ -157,11 +155,27 @@ final class TypedHeadingIds
     }
 
     /**
-     * C2-I-081, C2-I-084: a reference that no definition resolves links to the first heading with an id whose expanded
-     * text is the text of its key.
+     * The slug the parse gave the id of a heading without a use, or null where the id may end in the number of a
+     * duplicate (C2-H-024).
      */
-    private function resolveReferences(Options $o, TypedPlainText $text, TypedFileScopes $files, TypedResolution $resolution): void
+    private function parsedSlug(Heading $heading): ?string
     {
+        $id = $heading->generatedId;
+
+        return $id === null || ctype_digit(substr($id, -1)) ? null : $id;
+    }
+
+    /**
+     * Resolves the references that no definition resolves.
+     */
+    private function resolveReferences(
+        Document $doc,
+        Options $o,
+        TypedSnippets $snippets,
+        TypedPlainText $text,
+        TypedFileScopes $files,
+        TypedResolution $resolution,
+    ): void {
         $references = array_filter(
             $this->references,
             static fn (Link $link): bool => $link->href === null || $files->of($link)->link((string)$link->key) === null,
@@ -169,38 +183,16 @@ final class TypedHeadingIds
         if ($references === []) {
             return;
         }
-        $targets = [];
+        $ids = [];
         foreach ($this->headings as $at => $heading) {
-            $id = $heading->attrs->id ?? $this->ids[$heading] ?? null;
-            $plain = $id === null ? '' : Resolver::nfc(Chars::fold($this->texts[$at] ?? $text->of($heading->children)));
-            if ($plain !== '') {
-                $targets[$plain] ??= '#' . $id;
+            $ids[$at] = $heading->attrs->id ?? $this->ids[$heading] ?? null;
+            if ($ids[$at] !== null && $snippets->retitled($heading)) {
+                $this->texts[$at] ??= $text->of($heading->children);
             }
         }
-        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node, string|false> $destinations */
-        $destinations = new WeakMap();
-        $byKey = [];
-        foreach ($references as $link) {
-            $key = (string)$link->key;
-            $destinations[$link] = $byKey[$key] ??= $targets[$this->keyText($key, $o)] ?? false;
-        }
-        $resolution->headingReferences = $destinations;
-    }
-
-    /**
-     * C2-I-084: the folded plain text of a key read as inline content.
-     */
-    private function keyText(string $key, Options $o): string
-    {
-        // Letters, digits, single spaces and single dots between them hold no markup, and most keys are such words.
-        if (preg_match('/\A[A-Za-z0-9]+(?:[ .][A-Za-z0-9]+)*\z/', $key) === 1) {
-            return $key;
-        }
-
-        return Resolver::nfc(Chars::fold(PlainText::of(
-            InlineRunner::parse($key, [0, strlen($key)], new InlineContext()),
-            quotes: $o->textQuotes(),
-        )));
+        $keyTexts = TypedSources::origin($doc)->keyTexts ?? [];
+        $targets = new TypedHeadingReferences($this->headings, $ids, $this->texts, $text, $keyTexts, $o->textQuotes());
+        $resolution->headingReferences = $targets->changed($references);
     }
 
     /**
@@ -221,6 +213,9 @@ final class TypedHeadingIds
     private function scan(array $nodes): void
     {
         foreach ($nodes as $node) {
+            if ($node instanceof Text && $node->attrs === null) {
+                continue;
+            }
             if ($node instanceof SnippetUse || $node instanceof SnippetDefinition) {
                 // C2-N-092: a copy carries no authored id, and the render resolves no id in a definition.
                 continue;
@@ -245,7 +240,9 @@ final class TypedHeadingIds
             if ($node instanceof Table) {
                 $this->scan($node->columns);
             }
-            $this->scan($children);
+            if ($children !== []) {
+                $this->scan($children);
+            }
         }
     }
 }

@@ -144,9 +144,9 @@ final class TypedSnippets
     private bool $retitled = false;
 
     /**
-     * The headings that hold a use, in document order.
+     * The headings that hold a use, in document order, by object id.
      *
-     * @var list<\MarkupCarve\Carve\Ast\Node\Heading>
+     * @var array<int, \MarkupCarve\Carve\Ast\Node\Heading>
      */
     private array $retitledHeadings = [];
 
@@ -408,7 +408,7 @@ final class TypedSnippets
     private function retitle(Heading $heading): void
     {
         $this->retitled = true;
-        $this->retitledHeadings[] = $heading;
+        $this->retitledHeadings[spl_object_id($heading)] = $heading;
     }
 
     /**
@@ -471,6 +471,11 @@ final class TypedSnippets
         }
 
         return false;
+    }
+
+    public function retitled(Heading $heading): bool
+    {
+        return isset($this->retitledHeadings[spl_object_id($heading)]);
     }
 
     /**

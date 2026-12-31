@@ -70,6 +70,13 @@ final class TypedTreeSink implements Sink
 
     public bool $hasSnippetDefinition = false;
 
+    /**
+     * See ParseOrigin.
+     *
+     * @var array<string, string>
+     */
+    public array $keyTexts = [];
+
     private bool $hasHeading = false;
 
     public TypedFindings $findings;
@@ -385,8 +392,16 @@ final class TypedTreeSink implements Sink
             && $this->expander === null
             && strcspn($this->source, self::DEFERRED_SYNTAX) === strlen($this->source);
         if (!$direct) {
-            (new TypedResolver($this->leaves, $this->definitions, $this->headingIds, strlen($this->source), $this->symbols, $this->quotes))
-                ->resolve($builder);
+            $resolver = new TypedResolver(
+                $this->leaves,
+                $this->definitions,
+                $this->headingIds,
+                strlen($this->source),
+                $this->symbols,
+                $this->quotes,
+            );
+            $resolver->resolve($builder);
+            $this->keyTexts = $resolver->keyTexts();
         }
         $children = $builder->closeChildren($this->leaves);
         $root = new Document(

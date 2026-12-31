@@ -149,6 +149,16 @@ final class TypedResolver
     }
 
     /**
+     * The folded plain text of each reference key that was looked up among the headings.
+     *
+     * @return array<string, string>
+     */
+    public function keyTexts(): array
+    {
+        return $this->referenceTargets->plainKeys();
+    }
+
+    /**
      * The expansions a parse may copy into its tree, in document order, about eight bytes per source byte.
      *
      * @param array<\MarkupCarve\Carve\Inline\InlineBuilder> $nodes

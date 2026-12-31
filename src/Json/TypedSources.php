@@ -54,6 +54,7 @@ final class TypedSources
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes See ParseOrigin.
      * @param \MarkupCarve\Carve\Block\JoinedText|null $joinedText See ParseOrigin.
      * @param \MarkupCarve\Carve\Ast\Node\Document|null $unclaimed See ParseOrigin.
+     * @param array<string, string> $keyTexts See ParseOrigin.
      */
     public static function remember(
         Document $doc,
@@ -67,6 +68,7 @@ final class TypedSources
         ?array $quotes = null,
         ?JoinedText $joinedText = null,
         ?Document $unclaimed = null,
+        array $keyTexts = [],
     ): void {
         self::$sources ??= new WeakMap();
         self::$sources[$doc] = new ParseOrigin(
@@ -80,6 +82,7 @@ final class TypedSources
             $quotes,
             $joinedText,
             $unclaimed,
+            $keyTexts,
         );
     }
 
