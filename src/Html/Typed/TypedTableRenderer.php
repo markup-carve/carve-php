@@ -102,7 +102,7 @@ final class TypedTableRenderer
         $out = $pad . '<colgroup>';
         foreach ($columns as $column) {
             $out .= "\n" . $pad . '  <col'
-                . ($column->width !== null ? ' style="width: ' . Decimal::of($column->width * 100) . '%;"' : '')
+                . ($column->width !== null ? ' style="width: ' . Decimal::percent($column->width) . '%;"' : '')
                 . $close;
         }
 
