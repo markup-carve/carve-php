@@ -12,7 +12,7 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
 /**
- * A report that cannot hold the name of an input is `output-unwritable`, and the products before it are written.
+ * A report holds the name of an input that is not UTF-8 with U+FFFD in it, and the run ends as it does without the report.
  */
 final class ReportFileNameTest extends TestCase
 {
@@ -29,6 +29,7 @@ final class ReportFileNameTest extends TestCase
         file_put_contents($this->dir . "/\xff.html", '<b>b</b><script>x</script>');
         file_put_contents($this->dir . '/a.crv', "a\n");
         file_put_contents($this->dir . "/\xff.crv", "[x](javascript:x)\n");
+        file_put_contents($this->dir . '/copy.crv', "[x](javascript:x)\n");
         file_put_contents($this->dir . "/docs/\xff.md", "a\n");
         file_put_contents($this->dir . '/out', 'kept');
     }
@@ -46,53 +47,61 @@ final class ReportFileNameTest extends TestCase
         rmdir($this->dir);
     }
 
-    #[TestWith(['DIR/report'])]
-    #[TestWith(['-'])]
-    public function testAnImportKeepsTheProductsBeforeTheName(string $report): void
+    /**
+     * @param array<string> $output
+     */
+    #[TestWith([[]])]
+    #[TestWith([['-o', 'DIR/out']])]
+    public function testAnImportReportsTheName(array $output): void
     {
-        $args = ['import', '--from', 'html', '--report-losses', $report, 'DIR/a.html', "DIR/\xff.html", 'DIR/a.html'];
+        $args = ['import', '--from', 'html', ...$output, 'DIR/a.html', "DIR/\xff.html", 'DIR/a.html'];
+        $plain = $this->carve($args);
+        $file = $output === [] ? '' : file_get_contents($this->dir . '/out');
 
-        [$status, $out, $err] = $this->carve([...$args, '-o', 'DIR/out']);
+        self::assertSame($plain, $this->carve([...$args, '--report-losses', 'DIR/report']));
 
-        self::assertSame([2, ''], [$status, $out]);
-        self::assertStringEqualsFile($this->dir . '/out', "*a*\n");
-        self::assertFileDoesNotExist($this->dir . '/report');
-        $lines = explode("\n", rtrim($err));
-        self::assertCount(2, $lines);
-        self::assertStringStartsWith($this->named("carve[output-unwritable]: {$report}: cannot be written: DIR/\xff.html: "), $lines[0]);
-        self::assertStringStartsWith($this->named("DIR/\xff.html:1:9: warning "), $lines[1]);
-
-        self::assertSame([2, "*a*\n"], array_slice($this->carve($args), 0, 2));
+        self::assertSame(0, $plain[0]);
+        self::assertSame("*a*\n*b*\n*a*\n", $plain[1] . $file);
+        self::assertSame($file, $output === [] ? '' : file_get_contents($this->dir . '/out'));
+        self::assertSame(["{$this->dir}/a.html", "{$this->dir}/\u{FFFD}.html", "{$this->dir}/a.html"], $this->names('report'));
     }
 
-    public function testAnImportKeepsAnOutputThatIsTheRefusedInput(): void
+    public function testAnImportWritesTheReportToStandardError(): void
+    {
+        [$status, $out, $err] = $this->carve(['import', '--from', 'html', '--report-losses', '-', "DIR/\xff.html"]);
+
+        self::assertSame([0, "*b*\n"], [$status, $out]);
+        self::assertStringContainsString($this->named("{\"files\":[{\"file\":\"DIR/\u{FFFD}.html\","), $err);
+    }
+
+    public function testAnImportReplacesAnOutputThatIsTheInput(): void
     {
         $file = "DIR/\xff.html";
         $args = ['import', '--from', 'html', '--report-losses', 'DIR/report', '-o', $file, 'DIR/a.html', $file];
 
-        self::assertSame(2, $this->carve($args)[0]);
-        self::assertStringEqualsFile($this->dir . "/\xff.html", '<b>b</b><script>x</script>');
+        self::assertSame(0, $this->carve($args)[0]);
+        self::assertStringEqualsFile($this->dir . "/\xff.html", "*a*\n*b*\n");
     }
 
     #[TestWith(['--report-losses'])]
     #[TestWith(['--report-includes'])]
-    public function testARenderKeepsItsProducts(string $flag): void
+    public function testARenderReportsTheName(string $flag): void
     {
         file_put_contents($this->dir . "/\xff.crv", "{{ a.crv }}\n");
         [$status, , $err] = $this->carve(['render', $flag, 'DIR/report', '-o', 'DIR/out', 'DIR/a.crv', "DIR/\xff.crv"]);
 
-        self::assertSame(2, $status);
+        self::assertSame([0, ''], [$status, $err]);
         self::assertStringEqualsFile($this->dir . '/out', "<p>a</p>\n<p>a</p>\n");
-        self::assertFileDoesNotExist($this->dir . '/report');
-        self::assertStringStartsWith($this->named('carve[output-unwritable]: DIR/report: cannot be written: '), $err);
+        self::assertSame(["{$this->dir}/a.crv", "{$this->dir}/\u{FFFD}.crv"], $this->names('report'));
     }
 
-    public function testLintJsonNamesTheFailure(): void
+    public function testLintJsonHoldsTheName(): void
     {
         [$status, $out, $err] = $this->carve(['lint', '--json', "DIR/\xff.crv"]);
 
-        self::assertSame([2, ''], [$status, $out]);
-        self::assertStringStartsWith('carve[output-unwritable]: <stdout>: cannot be written: ', $err);
+        self::assertSame('', $err);
+        self::assertSame($this->carve(['lint', '--json', 'DIR/copy.crv'])[0], $status);
+        self::assertStringContainsString($this->named("\"file\": \"DIR/\u{FFFD}.crv\""), $out);
     }
 
     /**
@@ -100,16 +109,41 @@ final class ReportFileNameTest extends TestCase
      */
     #[TestWith([[]])]
     #[TestWith([['--report-losses', 'DIR/report']])]
-    public function testADirectoryImportWritesNothing(array $flags): void
+    public function testADirectoryImportReportsTheName(array $flags): void
     {
-        $args = ['import', '--from', 'gfm', '--directory', 'DIR/docs', '-o', 'DIR/new', ...$flags];
+        [$status, , $err] = $this->carve(['import', '--from', 'gfm', '--directory', 'DIR/docs', '-o', 'DIR/new', ...$flags]);
 
-        [$status, , $err] = $this->carve($args);
+        self::assertSame([0, ''], [$status, $err]);
+        self::assertStringEqualsFile($this->dir . "/new/\xff.crv", "a\n");
+        $report = (string)file_get_contents($this->dir . '/new/migration-report.json');
+        self::assertStringContainsString("\"source\": \"\u{FFFD}.md\"", $report);
+        self::assertStringContainsString("\"output\": \"\u{FFFD}.crv\"", $report);
+        if ($flags !== []) {
+            self::assertSame(["{$this->dir}/docs/\u{FFFD}.md"], $this->names('report'));
+        }
+    }
 
-        self::assertSame(2, $status);
-        self::assertStringStartsWith('carve[output-unwritable]: ', $err);
-        self::assertFileDoesNotExist($this->dir . '/new');
-        self::assertSame([], glob($this->dir . '/.new*'));
+    public function testADirectoryImportTellsTwoSuchNamesApart(): void
+    {
+        file_put_contents($this->dir . "/docs/\xfe.md", "b\n");
+
+        [$status, , $err] = $this->carve(['import', '--from', 'gfm', '--directory', 'DIR/docs', '-o', 'DIR/new']);
+
+        self::assertSame([0, ''], [$status, $err]);
+        self::assertStringEqualsFile($this->dir . "/new/\xff.crv", "a\n");
+        self::assertStringEqualsFile($this->dir . "/new/\xfe.crv", "b\n");
+    }
+
+    /**
+     * @return array<mixed> The file names of a report.
+     */
+    private function names(string $report): array
+    {
+        $data = json_decode((string)file_get_contents($this->dir . '/' . $report), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+        self::assertIsArray($data['files']);
+
+        return array_column($data['files'], 'file');
     }
 
     /**

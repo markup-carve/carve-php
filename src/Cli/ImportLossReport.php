@@ -24,9 +24,6 @@ final class ImportLossReport
     {
     }
 
-    /**
-     * @throws \MarkupCarve\Carve\Cli\OutputError ! From a name that JSON cannot hold.
-     */
     public function add(ImportedFile $file): void
     {
         $entries = [];
@@ -38,7 +35,7 @@ final class ImportLossReport
             $entries[] = $data;
         }
         $record = ['file' => $file->name, 'diagnostics' => $entries, 'suppressed' => $file->result->suppressedDiagnostics];
-        $this->files[] = (new ReportJson($this->path))->encode($record, $file->name);
+        $this->files[] = (new ReportJson())->encode($record);
     }
 
     /**

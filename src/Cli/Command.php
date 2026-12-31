@@ -198,7 +198,7 @@ HELP;
         $log = new ErrorOutput($err);
         try {
             return self::execute($args, $in, $out, $log);
-        } catch (CarveOptionError|UsageError|InputError|OutputError|CarveInputError|CarveWriteError $e) {
+        } catch (CarveOptionError|UsageError|InputError|CarveInputError|CarveWriteError $e) {
             return $log->failWith($e);
         } finally {
             $log->flush();
@@ -214,7 +214,6 @@ HELP;
      * @throws \MarkupCarve\Carve\Cli\UsageError
      * @throws \MarkupCarve\Carve\CarveOptionError ! From the options the command passes on.
      * @throws \MarkupCarve\Carve\Cli\InputError ! From file and output handling.
-     * @throws \MarkupCarve\Carve\Cli\OutputError ! From a report.
      * @throws \MarkupCarve\Carve\CarveInputError ! From tree decoding.
      * @throws \MarkupCarve\Carve\Writer\CarveWriteError ! From checked writing.
      *
@@ -236,7 +235,7 @@ HELP;
             fwrite($out, (new LintSummary())->ofRecords($records, count($files)) . "\n");
         }
         if ($parsed['values']['json'] ?? false) {
-            $json = (new ReportJson('<stdout>'))->encode(['files' => $records], pretty: true);
+            $json = (new ReportJson())->encode(['files' => $records], pretty: true);
             // The carve-js command line indents by two spaces.
             $halve = static fn (array $m): string => substr($m[0], 0, intdiv(strlen($m[0]), 2));
             fwrite($out, (string)preg_replace_callback('/^ +/m', $halve, $json) . "\n");
@@ -298,7 +297,6 @@ HELP;
      * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
-     * @throws \MarkupCarve\Carve\Cli\OutputError ! From a report that JSON cannot hold.
      */
     private static function writeReports(array $parsed, array $records, array $includeRecords, ErrorOutput $err): void
     {
@@ -308,7 +306,7 @@ HELP;
                 continue;
             }
             $entries = $flag === 'report-includes' ? $includeRecords : $records;
-            $report = (new ReportJson($path))->encode(['files' => $entries]) . "\n";
+            $report = (new ReportJson())->encode(['files' => $entries]) . "\n";
             if ($path === '-') {
                 $err->write($report);
             } elseif ($path === '' || @file_put_contents((new FilePath($path, 'php://stdout'))->path, $report) === false) {
