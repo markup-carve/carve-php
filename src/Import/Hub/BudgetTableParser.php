@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use League\CommonMark\Extension\Table\TableParser;
 use League\CommonMark\Node\Block\AbstractBlock;
+use League\CommonMark\Node\Node;
 use League\CommonMark\Parser\Block\BlockContinue;
 use League\CommonMark\Parser\Block\BlockContinueParserInterface;
 use League\CommonMark\Parser\Block\BlockContinueParserWithInlinesInterface;
@@ -94,10 +95,12 @@ final class BudgetTableParser implements BlockContinueParserWithInlinesInterface
 
     private function endsWithDirective(): bool
     {
-        for ($node = $this->getBlock()->parent(); $node !== null; $node = $node->parent()) {
+        $node = $this->getBlock()->parent();
+        while ($node instanceof Node) {
             if ($node instanceof Directive && $node->closed) {
                 return true;
             }
+            $node = $node->parent();
         }
 
         return false;
