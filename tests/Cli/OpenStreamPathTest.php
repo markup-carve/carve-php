@@ -159,6 +159,9 @@ final class OpenStreamPathTest extends TestCase
         self::assertNotSame($losses, $includes);
         self::assertStringEndsWith($losses . $includes, $this->pipe('render in.crv --report-losses - --report-includes -', 2)[2]);
         self::assertStringEndsWith($includes . $losses, $this->pipe('render in.crv --report-includes - --report-losses -', 2)[2]);
+        // C2-T-009: the last of two equal flags counts, and so does its place.
+        $repeated = '--report-includes ignored --report-losses - --report-includes -';
+        self::assertStringEndsWith($losses . $includes, $this->pipe('render in.crv ' . $repeated, 2)[2]);
     }
 
     /**

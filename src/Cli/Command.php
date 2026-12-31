@@ -589,6 +589,8 @@ HELP;
             return;
         }
         if (in_array($name, ['report-losses', 'report-includes', 'extensions', 'extension-options', 'view'], true)) {
+            // The reports keep the order of the flags, and only the last of two equal flags counts (C2-T-009, C2-T-015).
+            unset($parsed['values'][$name]);
             $parsed['values'][$name] = $value;
 
             return;
