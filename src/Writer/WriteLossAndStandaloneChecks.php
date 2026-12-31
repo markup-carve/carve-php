@@ -266,12 +266,17 @@ trait WriteLossAndStandaloneChecks
 
             return $result;
         }
-        $alone = $risk && $groups !== null ? $this->checkedAlone($tree, $layout, $options, $result->source, $groups) : null;
+        if (!$risk || $groups === null) {
+            return null;
+        }
+        $risks = $this->groupRisks($tree, $groups, $result->source, $options);
+        $risky = $this->aloneRisky(array_values($this->nodeRead->childList($tree)), $groups, $risks);
+        $alone = $risky === null ? null : $this->checkedAlone($tree, $layout, $options, $result->source, $groups, $risky);
         if ($alone !== null && ($alone === $parsed || $this->readsBack($alone, $this->trimmedPrint($tree, $layout, $options), $options))) {
             return new WriteResult($alone, []);
         }
 
-        return $this->checkedGroups($tree, $layout, $options, $result->source, $groups, $parsed, $risk);
+        return $this->checkedGroups($tree, $layout, $options, $result->source, $groups, $parsed, $risks);
     }
 
     /**
@@ -316,7 +321,7 @@ trait WriteLossAndStandaloneChecks
         foreach (array_keys($groups) as $g) {
             $all[$g] = true;
         }
-        $alone = $this->checkedAlone($tree, $layout, $options, $result->source, $groups, $all, $parsed !== null);
+        $alone = $this->checkedAlone($tree, $layout, $options, $result->source, $groups, $all, true, $parsed !== null);
         if ($alone !== null && ($alone === $parsed || $this->readsBack($alone, $this->trimmedPrint($tree, $layout, $options), $options))) {
             return new WriteResult($alone, []);
         }
@@ -511,80 +516,6 @@ trait WriteLossAndStandaloneChecks
     }
 
     /**
-     * C2-W-133: the read-back rounds of the groups that need them, with only those groups and the blocks the parse
-     * and resolve stage read beside them. The other groups keep their local write, and the joined form is read back
-     * once; null where a risky group writes otherwise alone or the join does not read back.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, mixed> $options
-     * @param string $source The local write.
-     * @param array<int, array{int, int, int, int, bool}>|null $groups Its group ranges.
-     * @param string|null $parsed
-     * @param bool $risk Whether a group carries round risk.
-     *
-     * @return \MarkupCarve\Carve\Writer\WriteResult|null
-     */
-    private function checkedGroups(
-        Node $tree,
-        ?Layout $layout,
-        array $options,
-        string $source,
-        ?array $groups,
-        ?string $parsed,
-        bool $risk,
-    ): ?WriteResult {
-        $children = array_values($this->nodeRead->childList($tree));
-        $kept = $risk && $groups !== null ? $this->keptGroups($children, $groups, $source) : null;
-        if ($kept === null) {
-            return null;
-        }
-        [$keep, $risky, $map, $expected] = $kept;
-        $sub = $this->nodeRead->withChildren($tree, array_values(array_intersect_key($children, $map)));
-        $subLayout = $layout === null ? null : $this->remapRoot($layout, $map);
-        [$subResult, $captures] = $this->recording(fn (): WriteResult => $this->writeChecked($sub, $subLayout, $options), true);
-        $finalRanges = null;
-        foreach ($captures as [$written, $ranges]) {
-            if ($written === $subResult->source) {
-                $finalRanges = $ranges;
-            }
-        }
-        [$subLocal, $localRanges] = $captures[0] ?? ['', null];
-        if (
-            $subResult->diagnostics !== [] || $localRanges === null || $finalRanges === null
-            || $this->spans($localRanges) !== $expected || $this->spans($finalRanges) !== $expected
-        ) {
-            return null;
-        }
-        $joined = '';
-        $at = 0;
-        $j = 0;
-        foreach ($groups as $g => [, , $start, $end]) {
-            $joined .= substr($source, $at, $start - $at);
-            $at = $end;
-            $text = substr($source, $start, $end - $start);
-            $j += isset($keep[$g]) ? 1 : 0;
-            if (!isset($risky[$g])) {
-                $joined .= $text;
-
-                continue;
-            }
-            [, , $localStart, $localEnd] = $localRanges[$j - 1];
-            [, , $finalStart, $finalEnd] = $finalRanges[$j - 1];
-            // A risky group that writes otherwise alone is decided with its neighbors.
-            if (substr($subLocal, $localStart, $localEnd - $localStart) !== $text) {
-                return null;
-            }
-            $joined .= substr($subResult->source, $finalStart, $finalEnd - $finalStart);
-        }
-        $joined .= substr($source, $at);
-
-        return $joined === $parsed || $this->readsBack($joined, $this->trimmedPrint($tree, $layout, $options), $options)
-            ? new WriteResult($joined, [])
-            : null;
-    }
-
-    /**
      * C2-W-133 where no block outside the risky groups feeds their parse or resolve stage: each risky group is checked
      * as a document of its own, as carve-js repairs group by group, so a round reads only the group it changes. Groups
      * with the same blocks, sidecar facts and local write take the same form, which is written once. Returns the
@@ -595,8 +526,9 @@ trait WriteLossAndStandaloneChecks
      * @param array<string, mixed> $options
      * @param string $source The local write.
      * @param array<int, array{int, int, int, int, bool}> $groups
-     * @param array<int, true>|null $risky The groups to write alone, each kept only where its form is its local write
-     *   or, for a single block the rounds stop on, its authored source; null for the risky groups of `aloneRisky()`.
+     * @param array<int, true> $risky The groups to write alone.
+     * @param bool $kept Whether each is kept only where its form is its local write or, for a single block the rounds
+     *   stop on, its authored source.
      * @param bool $parsed Whether the tree is the parse of its sidecar source, so each group is the parse of its slice.
      */
     private function checkedAlone(
@@ -605,29 +537,20 @@ trait WriteLossAndStandaloneChecks
         array $options,
         string $source,
         array $groups,
-        ?array $risky = null,
+        array $risky,
+        bool $kept = false,
         bool $parsed = false,
     ): ?string {
         $children = array_values($this->nodeRead->childList($tree));
-        $kept = $risky !== null;
-        $risky ??= $this->aloneRisky($children, $groups, $source);
-        if ($risky === null) {
-            return null;
-        }
         $forms = [];
-        $joined = '';
-        $at = 0;
+        $placed = [];
         $index = $this->rootIndex($layout);
         $verbatimIndex = $this->rootIndex($this->verbatimLayout);
         foreach ($groups as $g => [$first, $last, $start, $end]) {
-            $joined .= substr($source, $at, $start - $at);
-            $at = $end;
-            $text = substr($source, $start, $end - $start);
             if (!isset($risky[$g])) {
-                $joined .= $text;
-
                 continue;
             }
+            $text = substr($source, $start, $end - $start);
             $sub = $this->nodeRead->withChildren($tree, array_slice($children, $first, $last - $first + 1));
             $subLayout = $this->remapRange($layout, $index, $first, $last);
             // A control comment reads the lines of the whole source around it (`ControlLines::keepAbove()`).
@@ -648,10 +571,10 @@ trait WriteLossAndStandaloneChecks
             if ($key !== null) {
                 $forms[$key] = $form;
             }
-            $joined .= $form;
+            $placed[$g] = $form;
         }
 
-        return $joined . substr($source, $at);
+        return $this->joinedForms($source, $groups, $placed);
     }
 
     /**
@@ -681,41 +604,28 @@ trait WriteLossAndStandaloneChecks
      * The risky groups where there are at least two and every other block is plain, else null.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
-     * @param array<int, array{int, int, int, int, bool}> $groups
-     * @param string $source The local write.
+     * @param array<int, GroupRange> $groups
+     * @param array{array<int, true>, array<int, true>} $risks `groupRisks()`
      *
      * @return array<int, true>|null
      */
-    private function aloneRisky(array $children, array $groups, string $source): ?array
+    private function aloneRisky(array $children, array $groups, array $risks): ?array
     {
+        [$risky, $fed] = $risks;
+        if (count($risky) < 2 || array_diff_key($fed, $risky) !== []) {
+            return null;
+        }
         $grouped = [];
-        $risky = [];
-        foreach ($groups as $g => [$first, $last, $start, $end, $undecided]) {
-            // As in `keptGroups()`, only the group's own pass confirms an escape.
-            $risk = $undecided || str_contains(substr($source, $start, $end - $start), '\\');
-            $plain = true;
-            for ($i = $first; $i <= $last; $i++) {
-                $grouped[$i] = true;
-                $child = $children[$i] ?? null;
-                $risk = $risk || (($child instanceof Node)
-                    && $this->hasRoundRisk($child));
-                $plain = $plain && ($child instanceof Node) && $this->plain($child);
-            }
-            if (!$risk && !$plain) {
-                return null;
-            }
-            $risky += $risk ? [$g => true] : [];
+        foreach ($groups as [$first, $last]) {
+            $grouped += array_fill($first, $last - $first + 1, true);
         }
         foreach ($children as $i => $child) {
-            if (
-                !isset($grouped[$i])
-                && (!$this->plain($child))
-            ) {
+            if (!isset($grouped[$i]) && !$this->plain($child)) {
                 return null;
             }
         }
 
-        return count($risky) < 2 ? null : $risky;
+        return $risky;
     }
 
     /**
@@ -748,12 +658,7 @@ trait WriteLossAndStandaloneChecks
         } finally {
             $this->verbatimLayout = $outerVerbatim;
         }
-        $final = null;
-        foreach ($captures as [$written, $ranges]) {
-            if ($written === $result->source) {
-                $final = $ranges;
-            }
-        }
+        $final = $this->writtenRanges($result->source, $captures);
         [$local, $localRanges] = $captures[0] ?? ['', null];
         if (
             $localRanges === null || $final === null
