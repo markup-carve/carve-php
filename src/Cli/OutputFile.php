@@ -14,9 +14,11 @@ namespace MarkupCarve\Carve\Cli;
 final class OutputFile
 {
     /**
-     * @var list<string>
+     * The products, on disk where they are large.
+     *
+     * @var resource|null
      */
-    private array $products = [];
+    private $products;
 
     /**
      * The inputs that are this file and have no product yet, by index.
@@ -51,9 +53,18 @@ final class OutputFile
         $this->current = $index;
     }
 
+    /**
+     * @throws \MarkupCarve\Carve\Cli\InputError
+     */
     public function write(string $product): void
     {
-        $this->products[] = $product;
+        $this->products ??= $this->open('php://temp', 'w+b');
+        if (@fwrite($this->products, $product) !== strlen($product)) {
+            // Incomplete products must not replace a file.
+            $this->products = null;
+
+            throw $this->unwritable();
+        }
         unset($this->withoutProduct[$this->current]);
     }
 
@@ -64,14 +75,30 @@ final class OutputFile
      */
     public function finish(): void
     {
-        if ($this->products === [] || $this->withoutProduct !== []) {
+        if ($this->products === null || $this->withoutProduct !== []) {
             return;
         }
-        $stream = $this->path === '' ? false : @fopen($this->path, 'wb');
-        foreach ($this->products as $product) {
-            if ($stream === false || @fwrite($stream, $product) !== strlen($product)) {
-                throw new InputError($this->path . ': cannot be written', 'output-unwritable');
-            }
+        $size = ftell($this->products);
+        rewind($this->products);
+        if (@stream_copy_to_stream($this->products, $this->open($this->path, 'wb')) !== $size) {
+            throw $this->unwritable();
         }
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Cli\InputError
+     *
+     * @return resource
+     */
+    private function open(string $path, string $mode)
+    {
+        $stream = $path === '' ? false : @fopen($path, $mode);
+
+        return $stream === false ? throw $this->unwritable() : $stream;
+    }
+
+    private function unwritable(): InputError
+    {
+        return new InputError($this->path . ': cannot be written', 'output-unwritable');
     }
 }

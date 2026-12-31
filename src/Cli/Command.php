@@ -198,23 +198,8 @@ HELP;
         $log = new ErrorOutput($err);
         try {
             return self::execute($args, $in, $out, $log);
-        } catch (CarveOptionError|UsageError $e) {
-            $log->fail('usage', $e->getMessage());
-
-            return 2;
-        } catch (InputError $e) {
-            $log->failInput($e);
-
-            return 2;
-        } catch (CarveInputError $e) {
-            $log->fail('input-invalid', $e->getMessage());
-
-            return 2;
-        } catch (CarveWriteError $e) {
-            // C2-W-134
-            $log->fail('writer-refused', $e->getMessage());
-
-            return 1;
+        } catch (CarveOptionError|UsageError|InputError|CarveInputError|CarveWriteError $e) {
+            return $log->failWith($e);
         } finally {
             $log->flush();
         }
