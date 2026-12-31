@@ -156,12 +156,14 @@ final class DjotBlockParser extends BlockParser
 
     private DjotInlineParser $djotInline;
 
+    private DjotTableParser $djotTables;
+
     public function __construct()
     {
         parent::__construct();
         $this->inlineParser = $this->djotInline = new DjotInlineParser($this);
         $this->fencedBlockParser = new DjotFencedBlockParser();
-        $this->tableParser = new DjotTableParser();
+        $this->tableParser = $this->djotTables = new DjotTableParser();
         $this->listParser = new DjotListParser();
         $this->labels = new WeakMap();
         $this->initDiagnosticReferences();
