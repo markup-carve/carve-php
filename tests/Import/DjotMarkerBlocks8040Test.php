@@ -56,6 +56,11 @@ final class DjotMarkerBlocks8040Test extends TestCase
 
         yield 'a lazy line after a row in quote text' => ["> x\n> | c |\nlazy\n", "> x\n> \\| c |\n> lazy\n"];
         yield 'a lazy line after a row in note text' => ["a[^m]\n\n[^m]: x\n  | c |\npara\n", "a[^m]\n\n[^m]: x\n  \\| c |\n  para\n"];
+        yield 'a quote marker before a group in code' => ["> ~~~\n  > {.d}\n> ~~~\n", "> ```\n> > {.d}\n> ```\n"];
+        yield 'a quote marker before a refused group in code' => ["> ~~~\n  > {d}\n> ~~~\n", "> ```\n> > {d}\n> ```\n"];
+        yield 'a quote marker alone in code' => ["> ~~~\n  >\n> ~~~\n", "> ```\n> >\n> ```\n"];
+        yield 'a quote marker with blanks in code' => ["> ~~~\n   > \n> ~~~\n", "> ```\n>  > \n> ```\n"];
+        yield 'a quote marker in an open fence' => ["> ~~~\n  >\n", "> ```\n> >\n> ```\n"];
         yield 'white space behind the text of an item' => ["- a\t \t \t \nb\n", "- a\n  b\n"];
         yield 'white space behind a term' => [": a\t \t \t \nb\n", ":: a\n   b\n: %%\n"];
         yield 'white space behind a marked line' => [": [x]: u\n  y\n- a\t \t \t \nb\n", ":: y\n: %%\n\n- a\n  b\n"];
