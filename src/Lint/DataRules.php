@@ -571,7 +571,7 @@ final class DataRules
             return;
         }
         $start = $record->start + strlen($match[1]);
-        $ownerColumn = $this->quoteOwnerColumn($prev->ancestor_path, $record->quote_depth);
+        $ownerColumn = $this->quoteOwnerColumn($prev->ancestor_path, $record);
         if (
             $ownerColumn === null
             || $this->context->layout->columnOf($start, $record->quote_depth) < $ownerColumn
@@ -584,11 +584,11 @@ final class DataRules
     /**
      * The content column of the innermost item around the quote. A column inside the quote counts from its mark (C2-B-003).
      */
-    private function quoteOwnerColumn(string $path, int $quotes): ?int
+    private function quoteOwnerColumn(string $path, stdClass $record): ?int
     {
         while ($path !== '') {
             $column = $this->context->layoutEntries[$path]['contentColumn'] ?? null;
-            if (is_int($column) && $this->context->layout->quoteDepth($path) <= $quotes) {
+            if (is_int($column) && $this->context->layout->quoteDepth($path) <= $record->quote_depth) {
                 return $column;
             }
             $path = $this->context->layout->parent($path);

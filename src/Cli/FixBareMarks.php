@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Emphasis;
 use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\AttributeParser;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Inline\Chars;
 use function strlen;
@@ -66,12 +68,28 @@ final class FixBareMarks
             $end = $start + strlen($edit->text);
             $found = $spans[self::SPANS[$edit->code]][$start] ?? null;
             // The range of a span takes in the attributes behind its last mark.
-            if ($found !== $end && ($found === null || $found < $end || $fixed->source[$end] !== '{')) {
+            if ($found === null || $found !== $this->attributesEnd($fixed->source, $end, $found)) {
                 $spanless[] = $edit;
             }
         }
 
         return $spanless;
+    }
+
+    /**
+     * The end of the attribute blocks from `$at` on, read up to `$limit`.
+     */
+    private function attributesEnd(string $source, int $at, int $limit): int
+    {
+        while ($at < $limit && $source[$at] === '{') {
+            $after = AttributeParser::read($source, $at, $limit, new Attrs());
+            if ($after <= $at) {
+                break;
+            }
+            $at = $after;
+        }
+
+        return $at;
     }
 
     /**

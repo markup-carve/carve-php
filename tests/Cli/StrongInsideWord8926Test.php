@@ -37,6 +37,7 @@ final class StrongInsideWord8926Test extends TestCase
             'beside a fix' => ["**a** foo**b**c **d**\n", "*a* foo{*b*}c *d*\n", 3, 0],
             'several beside fixes' => ["x**a** **b** y**c**z **d**\n**e**\n", "x{*a*} *b* y{*c*}z *d*\n*e*\n", 5, 0],
             'with attributes' => ["x**a**{.b} **c**{.d}\n", "x{*a*}{.b} *c*{.d}\n", 2, 0],
+            'a comment behind the marks' => ["**a!**{%c%}b**c**d* e*\n", "{*a!*}{%c%}b{*c*}d* e*\n", 2, 0],
             'around another fix' => ["foo**a ~~b~~**c\n", "foo{*a {~b~}*}c\n", 1, 0],
             'inside another fix' => ["~~x**b**y~~ **c**\n", "{~x{*b*}y~} *c*\n", 2, 0],
             'next to punctuation' => ["(**a**) -**b**- _**c**_\n", "(*a*) -*b*- _*c*_\n", 3, 0],

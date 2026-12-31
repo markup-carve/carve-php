@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\AttributeParser;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 
 /**
@@ -294,11 +296,15 @@ final class Layout
     private function braceBlocksEnd(int $p, int $end): int
     {
         while ($p < $end && $this->s[$p] === '{') {
-            $close = strpos($this->s, '}', $p);
-            if ($close === false || $close >= $end) {
+            $after = AttributeParser::read($this->s, $p, $end, new Attrs());
+            if ($after <= $p) {
+                $close = strpos($this->s, '}', $p);
+                $after = $close === false || $close >= $end ? $p : $close + 1;
+            }
+            if ($after === $p) {
                 break;
             }
-            $p = $close + 1;
+            $p = $after;
         }
 
         return $p;

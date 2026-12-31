@@ -35,6 +35,10 @@ final class QuoteOnMarkerLine8986Test extends TestCase
             'an item inside a quote' => ["> - > - a\n>   > - b\n", [[0, 2], [0, 2], [0, 2]]],
             'a quote in an item in a quote' => ["- > - > - a\n  >   > - b\n", [[0, 2], [0, 2], [0, 2]]],
             'an item with attributes' => ["-{.x} > - a\n      > - b\n", [[0, 2], [0, 2]]],
+            'a brace and a quote mark in an attribute value' => [
+                '-{title="} > "} > - a' . "\n" . str_repeat(' ', 16) . "> - b\n",
+                [[0, 2], [0, 2]],
+            ],
             'a task item' => ["- [>] > - a\n  > - b\n", [[0, 2], [0, 2]]],
             'a tab behind the marker' => ["- \t> - a\n\t> - b\n", [[0, 2], [0, 2]]],
             'a description' => [":: t\n: > - a\n  > - b\n", [[0, 2], [0, 2]]],
