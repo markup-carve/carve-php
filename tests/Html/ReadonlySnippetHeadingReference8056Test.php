@@ -8,7 +8,9 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
+use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\Includes;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -111,6 +113,59 @@ final class ReadonlySnippetHeadingReference8056Test extends TestCase
 
             $this->assertStringContainsString('<a href="#own">t</a>', $html);
             $this->assertSame(Engine::toHtml($source, ['headingIds' => 'off']), $html);
+        }
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string, 2?: string}>
+     */
+    public static function sourcesWithoutHeadingIds(): array
+    {
+        $own = "{#own}\n= A {{ \$v }}\n\n[t][A 1]\n";
+        $note = "[^n]: N\n\n  {#note}\n  = A {{ \$v }}\n\n";
+
+        return [
+            'the text with the copy' => [$own, '<a href="#own">t</a>'],
+            'the text without the copy' => ["{#own}\n= C{{ \$v }}\n\n[t][C]\n", '<p>[t][C]</p>'],
+            'the first heading of the text' => ["{#a}\n= C{{ \$v }}\n\n{#b}\n= C1\n\n[t][C1]\n", '<a href="#a">t</a>'],
+            'a heading without an id is no target' => ["= A {{ \$v }}\n\n{#own}\n= A 1\n\n[t][A 1]\n", '<a href="#own">t</a>'],
+            'the body before a note above it' => ["x[^n]\n\n" . $note . $own, '<a href="#own">t</a>'],
+            'a heading of a note' => ["x[^n]\n\n" . $note . "[t][A 1]\n", '<a href="#note">t</a>'],
+            'notes in number order' => [
+                "x[^m] y[^n]\n\n" . $note . "[^m]: M[^o]\n\n  {#m}\n  = A {{ \$v }}\n\n[^o]: O\n\n[t][A 1]\n",
+                '<a href="#m">t</a>',
+            ],
+            'a cross-reference' => ["</#own>\n\n" . $own, '<a href="#own">t</a>'],
+            'a note of an included file' => [
+                "x[^n]\n\n{{ part.crv }}\n\n" . $own, '<a href="#own">t</a>', "y[^n]\n\n[^n]: N\n\n  {#in}\n  = A 1\n",
+            ],
+        ];
+    }
+
+    #[DataProvider('sourcesWithoutHeadingIds')]
+    public function testEveryRouteReadsTheCopyWithoutHeadingIds(string $source, string $expected, string $file = ''): void
+    {
+        $source = "{\$v}: 1\n\n" . $source;
+        $calls = 0;
+        $includes = new Includes(static function () use (&$calls, $file): IncludeResponse {
+            $calls++;
+
+            return new IncludeResponse($file, 'part.crv');
+        });
+        $options = new Options(headingIds: HeadingIds::Off, includes: $includes);
+        $html = Carve::render($source, $options);
+        $this->assertSame($file === '' ? 0 : 1, $calls);
+        $tree = Carve::parse($source, $options);
+        $routes = [
+            'render' => $html,
+            'render of a parse' => Carve::render($tree, $options),
+            'render of a decoded tree' => Carve::render(Carve::decodeTree(Carve::encodeTree($tree)), $options),
+            'diagnostics' => Carve::renderWithDiagnostics($source, $options)->html,
+            'document transforms' => Carve::renderWithDocumentTransforms($source, [], $options)->html,
+        ];
+        foreach ($routes as $route => $html) {
+            $this->assertStringContainsString($expected, $html, $route);
+            $this->assertSame(Engine::render($source, $options), $html, $route);
         }
     }
 
