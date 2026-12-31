@@ -307,7 +307,8 @@ final class ReadonlyHtml
         array $entries,
         int $suppressed,
     ): RenderResult {
-        $losses = new TypedRenderLosses($opts, $out->losses);
+        $origin = TypedSources::origin($out->authored ?? $doc);
+        $losses = new TypedRenderLosses($opts, $out->losses, files: $origin->includeSources ?? []);
         $counted = $losses->counted($out->losses);
         $strict = new StrictLosses($opts);
         if (!$diagnostics) {

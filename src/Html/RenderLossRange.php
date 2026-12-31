@@ -27,18 +27,32 @@ final class RenderLossRange
     private array $destinations = [];
 
     /**
+     * @var array<string, self> The ranges in each included file, whose offsets are its own.
+     */
+    private array $files = [];
+
+    /**
+     * The ranges in the source, or in an included file.
+     */
+    public function in(?string $file): self
+    {
+        return $file === null ? $this : $this->files[$file] ??= new self();
+    }
+
+    /**
      * The render losses of `$log`, each noted at its node; a loss on a node the snippet expansion placed is noted at the
      * authored node it stands for (C2-A-173).
      */
     public function findings(RenderLog $log, ?string $source, Node $doc): Findings
     {
         $this->destinations = [];
+        $this->files = [];
         $ranges = new DeniedRanges($doc);
         $losses = new Findings();
         $placement = new Placement();
         foreach ($log->entries as $entry) {
             $node = $entry['node'] === null ? null : $placement->standIn($entry['node']);
-            [$start, $end] = $this->of($source, $entry, $node, $ranges);
+            [$start, $end] = $this->of($source, $entry, $node, $ranges, $doc->includeSources);
             $losses->add($entry['code'], $node, $entry['file'] ?? $node?->file, $start, $end, $entry['message']);
         }
 
@@ -50,11 +64,16 @@ final class RenderLossRange
      * @param array{code: string, slots: array<string, string|int>} $entry
      * @param \MarkupCarve\Carve\Node|null $node The node the loss is located at.
      * @param \MarkupCarve\Carve\Html\DeniedRanges $ranges
+     * @param array<string, string> $files The text of each included file, by id.
      *
      * @return array{int, int}
      */
-    private function of(?string $source, array $entry, ?Node $node, DeniedRanges $ranges): array
+    private function of(?string $source, array $entry, ?Node $node, DeniedRanges $ranges, array $files): array
     {
+        $text = $node?->file === null ? null : $files[$node->file] ?? null;
+        if ($text !== null && $node->start >= 0 && $entry['code'] === 'destination-denied') {
+            return $this->in($node->file)->denied($text, $entry['slots'], $node, $ranges);
+        }
         // C2-N-063: a node of an included file is ranged in that file, by its own position, not by a search of the source.
         if ($source === null || $node === null || $node->start < 0 || $node->file !== null) {
             return [-1, -1];
@@ -71,19 +90,34 @@ final class RenderLossRange
             return $this->droppedRange($source, $entry['slots'], $start, $end, $this->childPlaces($node), $literal);
         }
         if ($entry['code'] === 'destination-denied') {
-            $key = $node->f['key'] ?? null;
-            $range = $ranges->locate($source, is_string($key) ? $key : null, $entry['slots'], $start, $end);
-            if ($range !== null) {
-                return [$range->startOffset, $range->endOffset];
-            }
-            if (isset($entry['slots']['attribute'])) {
-                return [$start, $end];
-            }
-
-            return $this->nodeDestination($source, $node, $start, $end);
+            return $this->denied($source, $entry['slots'], $node, $ranges);
         }
 
         return [$start, $end];
+    }
+
+    /**
+     * @param string $source The text of the node's file.
+     * @param array<string, string|int> $slots
+     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Html\DeniedRanges $ranges
+     *
+     * @return array{int, int}
+     */
+    private function denied(string $source, array $slots, Node $node, DeniedRanges $ranges): array
+    {
+        $key = $node->f['key'] ?? null;
+        $key = is_string($key) ? $key : null;
+        $range = $ranges->locate($source, $key, $slots, $node->start, $node->end, $node->file);
+        if ($range !== null) {
+            return [$range->startOffset, $range->endOffset];
+        }
+        // The destination of a reference with no definition in its included file stands in a file further out.
+        if (isset($slots['attribute']) || ($node->file !== null && $key !== null)) {
+            return [$node->start, $node->end];
+        }
+
+        return $this->nodeDestination($source, $node, $node->start, $node->end);
     }
 
     /**
