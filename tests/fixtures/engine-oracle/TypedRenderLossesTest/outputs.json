@@ -9,8 +9,8 @@
                 "message": "Blanked a denied destination scheme",
                 "path": "/children/1/children/0/children/0/href",
                 "range": {
-                    "startOffset": 0,
-                    "endOffset": 17
+                    "startOffset": 4,
+                    "endOffset": 16
                 },
                 "file": "a.crv",
                 "includedBy": [
@@ -35,8 +35,8 @@
                 "message": "Blanked a denied destination scheme",
                 "path": "/children/0/children/0/children/0/href",
                 "range": {
-                    "startOffset": 0,
-                    "endOffset": 17
+                    "startOffset": 4,
+                    "endOffset": 16
                 },
                 "file": "a.crv",
                 "includedBy": [
