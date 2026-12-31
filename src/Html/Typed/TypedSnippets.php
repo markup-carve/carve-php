@@ -300,7 +300,7 @@ final class TypedSnippets
 
             return;
         }
-        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def);
+        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def, $this->retitles(...));
         // At least what admitted() charges: a wrapper per use, its kind and its attributes.
         $this->walkNodes += $count + 1;
         $wrapper = strlen('paragraph') + $this->cost()->attrsBytes($this->attributes($def));
@@ -506,7 +506,7 @@ final class TypedSnippets
 
             return Syntax::spelling($use->name);
         }
-        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def);
+        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def, $this->retitles(...));
         $this->textNodes += $count;
         $this->textCost += Expander::NODE_COST * $count + $bytes;
         if ($this->textNodes > Expander::NODES || $this->textCost > $this->inline->spans->derivedRemaining) {
@@ -712,7 +712,7 @@ final class TypedSnippets
 
             return null;
         }
-        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def);
+        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def, $this->retitles(...));
         // C2-H-214: a block use, or a definition with attributes, wraps its copy; each use pays for its own wrapper.
         $inline = $use->mode !== SnippetMode::Block;
         if (!$inline || $def->attrs !== null || ($this->r->o->roundtrip && $this->single($def) === null)) {
@@ -736,7 +736,7 @@ final class TypedSnippets
 
     private function cost(): TypedSnippetCost
     {
-        return $this->cost ??= new TypedSnippetCost($this->inline->plain, $this->retitles(...));
+        return $this->cost ??= new TypedSnippetCost($this->inline->plain);
     }
 
     private function attributes(SnippetDefinition $def): ?Attributes

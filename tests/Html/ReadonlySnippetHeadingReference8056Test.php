@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use WeakReference;
 
 /**
  * C2-I-084, C2-H-022 to C2-H-024, C2-N-090: a reference resolves against the headings of the expanded tree on every
@@ -84,6 +85,35 @@ final class ReadonlySnippetHeadingReference8056Test extends TestCase
             $this->assertStringContainsString('<section id="A-⟶-1">', $html, $route);
         }
         $this->assertCount(1, array_unique($routes));
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function heldSources(): array
+    {
+        return [
+            'a use in a heading' => ["{\$v}: 1\n\n= A {{ \$v }}\n\n[t][A 1]\n"],
+            'a use of no snippet in a heading' => ["= A {{ \$v }}\n\n[t][A 1]\n"],
+            'a use in a paragraph' => ["{\$v}: 1\n\nA {{ \$v }}\n"],
+        ];
+    }
+
+    #[DataProvider('heldSources')]
+    public function testARenderDoesNotKeepItsDocument(string $source): void
+    {
+        $collects = gc_enabled();
+        gc_disable();
+        $document = Carve::parse($source);
+        Carve::render($document);
+        $held = WeakReference::create($document);
+        unset($document);
+        $kept = $held->get() !== null;
+        if ($collects) {
+            gc_enable();
+        }
+
+        $this->assertFalse($kept);
     }
 
     /**

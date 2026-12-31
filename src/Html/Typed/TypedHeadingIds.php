@@ -120,13 +120,18 @@ final class TypedHeadingIds
         // Ids and keys are made of the glyphs, also where the render writes the source of a mark.
         $text = new TypedPlainText(false, $o->textQuotes(), resolution: $resolution);
         $text->useText = static fn (SnippetUse $use): string => $snippets->text($use, $text->of(...));
-        if ($o->headingIds === HeadingIds::Off) {
-            // No id is derived; the uses still write their copies in the heading.
-            $snippets->admitHeadings();
-        } else {
-            $this->generate($o->headingIds, $snippets, $text);
+        try {
+            if ($o->headingIds === HeadingIds::Off) {
+                // No id is derived; the uses still write their copies in the heading.
+                $snippets->admitHeadings();
+            } else {
+                $this->generate($o->headingIds, $snippets, $text);
+            }
+            $this->resolveReferences($o, $text, $files, $resolution);
+        } finally {
+            // The closure holds `$text` itself, a cycle that would keep the document.
+            $text->useText = null;
         }
-        $this->resolveReferences($o, $text, $files, $resolution);
     }
 
     private function generate(HeadingIds $mode, TypedSnippets $snippets, TypedPlainText $text): void
