@@ -15,6 +15,17 @@ use PHPUnit\Framework\TestCase;
 final class ImportCommandTest extends TestCase
 {
     /**
+     * @var array<string>
+     */
+    private static array $inputs = [];
+
+    protected function tearDown(): void
+    {
+        array_map(unlink(...), self::$inputs);
+        self::$inputs = [];
+    }
+
+    /**
      * @param array<string> $args
      * @param string $stdin
      *
@@ -110,5 +121,93 @@ final class ImportCommandTest extends TestCase
         [$status, , $err] = self::call(['import', '--from=html'], str_repeat('<div>', 300));
         $this->assertSame(2, $status);
         $this->assertStringStartsWith('carve[import-input-invalid]: <stdin>: ', $err);
+    }
+
+    /**
+     * C2-T-011: the outputs follow each other in argument order, and each diagnostic names its own file.
+     */
+    public function testImportsSeveralFilesInOrder(): void
+    {
+        $a = self::input('<b>x</b>');
+        $b = self::input('<i onclick="y()">y</i>');
+        $lost = ':1:1: warning import-attribute-dropped Attribute onclick dropped: an event handler' . "\n";
+
+        $this->assertSame(
+            [0, "*x*\nz\n/y/\n", '<stdin>' . $lost . $b . $lost],
+            self::call(['import', '--from', 'html', $a, '-', $b], '<p onclick="z()">z</p>'),
+        );
+    }
+
+    /**
+     * C2-T-017: a failure of status 2 stops the run at its file.
+     */
+    public function testUnreadableOrInvalidFileStopsTheRun(): void
+    {
+        $a = self::input('<b>x</b>');
+        $b = self::input('<i>y</i>');
+        $deep = self::input(str_repeat('<div>', 300));
+        $report = self::input('unchanged');
+        foreach (['/nonexistent/x.html' => 'input-unreadable', $deep => 'import-input-invalid'] as $bad => $category) {
+            [$status, $out, $err] = self::call(['import', '--from', 'html', '--report-losses', $report, $a, $bad, $b]);
+            $this->assertSame([2, "*x*\n"], [$status, $out]);
+            $this->assertStringStartsWith('carve[' . $category . ']: ' . $bad . ': ', $err);
+            $this->assertStringEqualsFile($report, 'unchanged');
+        }
+    }
+
+    /**
+     * C2-T-017, C2-T-026: a refused loss fails its own file, and the run goes on. C2-T-021: one report entry per file.
+     */
+    public function testRefusedLossGoesOnWithTheNextFile(): void
+    {
+        $a = self::input('<p onclick="x()">x</p>');
+        $b = self::input('<i>y</i>');
+        $report = self::input('');
+        [$status, $out, $err] = self::call(['import', '--from', 'html', '--strict-losses', '--report-losses', $report, $a, $b]);
+
+        $this->assertSame([1, "/y/\n"], [$status, $out]);
+        $this->assertStringStartsWith('carve[render-loss]: ' . $a . ': ', $err);
+        $record = json_decode((string)file_get_contents($report), true);
+        $this->assertIsArray($record);
+        $this->assertIsArray($record['files']);
+        $this->assertSame([$a, $b], array_column($record['files'], 'file'));
+    }
+
+    /**
+     * C2-T-053: `--output` takes the products of all files, those before a failure of status 2 included.
+     */
+    public function testOutputTakesTheProductsOfAllFiles(): void
+    {
+        $a = self::input('<b>x</b>');
+        $b = self::input('<i>y</i>');
+        $target = self::input('');
+
+        $this->assertSame([0, '', ''], self::call(['import', '--from', 'html', '-o', $target, $a, $b]));
+        $this->assertStringEqualsFile($target, "*x*\n/y/\n");
+        [$status, $out] = self::call(['import', '--from', 'html', '-o', $target, $b, '/nonexistent/x.html', $a]);
+        $this->assertSame([2, ''], [$status, $out]);
+        $this->assertStringEqualsFile($target, "/y/\n");
+    }
+
+    public function testDirectoryImportTakesNoFiles(): void
+    {
+        [$status, , $err] = self::call(['import', '--from', 'gfm', '--directory', 'src', '--output', 'dst', 'a.md', 'b.md']);
+        $this->assertSame(2, $status);
+        $this->assertStringStartsWith('carve[usage]: directory import requires ', $err);
+    }
+
+    public function testHelpNamesSeveralFiles(): void
+    {
+        $this->assertStringContainsString("carve import --from FORMAT [flags] [file ...]\n", self::call(['--help'])[1]);
+    }
+
+    private static function input(string $text): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'carve-import');
+        self::assertNotFalse($path);
+        file_put_contents($path, $text);
+        self::$inputs[] = $path;
+
+        return $path;
     }
 }
