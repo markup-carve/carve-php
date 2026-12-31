@@ -244,7 +244,7 @@ final class TypedHtmlRenderer
             $this->shiftLoss($doc);
             $losses = $this->log->losses();
 
-            return new TypedRendered($this->codeBlocks->withHostedCode($html), $losses);
+            return new TypedRendered($this->codeBlocks->withHostedCode($html), $losses, escapedRaw: $this->log->escapedRaw);
         } catch (UnsupportedNode) {
             return null;
         } finally {

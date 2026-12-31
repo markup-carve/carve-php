@@ -30,7 +30,7 @@ if (
         $source !== false
         && !(str_contains($source, '{{') && (str_contains($source, '^') || str_contains($source, '<') || str_contains($source, '+')))
     ) {
-        $cold = (new ColdRenderCommand())->tryFile($args[0], $source, STDOUT);
+        $cold = (new ColdRenderCommand())->tryFile($args[0], $source, STDOUT, STDERR);
         if ($cold !== null) {
             exit($cold);
         }

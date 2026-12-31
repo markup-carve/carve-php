@@ -33,6 +33,7 @@ use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Html\RenderFacts;
 use MarkupCarve\Carve\Include\IncludeReplay;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -108,8 +109,9 @@ final class ReadonlyTransforms
 
     /**
      * @param int $leastLosses The least number of losses the record keeps, over `maxLosses`: 1 for `StrictLosses::html()`.
+     * @param \MarkupCarve\Carve\Html\RenderFacts $facts
      */
-    public function __construct(private readonly int $leastLosses = 0)
+    public function __construct(private readonly int $leastLosses = 0, private readonly RenderFacts $facts = new RenderFacts())
     {
     }
 
@@ -175,7 +177,7 @@ final class ReadonlyTransforms
      */
     private function parsedAndRendered(string $source, array $all, ClaimLog $claims): ?RenderResult
     {
-        $html = new ReadonlyHtml();
+        $html = new ReadonlyHtml($this->facts);
         $parse = $html->sourceParse($this->opts, $source, $claims);
         if ($parse === null) {
             return null;
@@ -248,7 +250,7 @@ final class ReadonlyTransforms
         }
         [$final, $entries] = $run;
         if ($final === null) {
-            return (new ReadonlyHtml())->transformedTree($doc, $this->opts, $entries, 0);
+            return (new ReadonlyHtml($this->facts))->transformedTree($doc, $this->opts, $entries, 0);
         }
 
         $origin = TypedSources::origin($doc);
@@ -345,7 +347,8 @@ final class ReadonlyTransforms
         // The expansion's losses come before the render's own (C2-N-093), then those of the snippet nodes a transform
         // inserted (C2-N-095).
         $first = [...$expansion, ...$this->unexpanded->losses ?? []];
-        $out = $first === [] ? $out : new TypedRendered($out->html, array_values([...$first, ...$out->losses]), $out->authored);
+        $out = $first === []
+            ? $out : new TypedRendered($out->html, array_values([...$first, ...$out->losses]), $out->authored, $out->escapedRaw);
 
         return $this->result($final, $out, $entries, $suppressed, $source, $view);
     }
@@ -411,6 +414,8 @@ final class ReadonlyTransforms
             }
         }
         array_push($entries, ...$located);
+
+        $this->facts->escapedRawHtml = $out->escapedRaw;
 
         return (new StrictLosses($this->opts))->record($out->html, $entries, $suppressed);
     }

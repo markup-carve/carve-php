@@ -122,6 +122,7 @@ final class TypedLeaves
         if ($this->o->rawHtml) {
             return $node->value;
         }
+        $this->inline->log->escapedRaw = true;
 
         return $this->o->roundtrip
             ? '<span data-carve-raw="' . Escape::attr($node->format) . '">' . Escape::text($node->value) . '</span>'
