@@ -168,7 +168,8 @@ trait BlocksRules3
                 $protected = $text;
             } else {
                 $traceFree = $this->w->repairTrace === null;
-                $protected = FirstLine::lead($text, $children, $this->w->lead, $path, $traceFree, $idAbove, $this->w->text, $c->cappedDepth());
+                $depth = $c->cappedDepth();
+                $protected = FirstLine::lead($text, $children, $this->w->lead, $path, $traceFree, $idAbove, $this->w->text, $depth);
             }
             $kind = $this->w->repairTrace === null && $protected !== $text ? FirstLine::kind($text, $protected) : null;
             if ($kind !== null) {
