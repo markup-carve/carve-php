@@ -401,7 +401,11 @@ final class TypedTreeSink implements Sink
                 $this->quotes,
             );
             $resolver->resolve($builder);
-            $this->keyTexts = $resolver->keyTexts();
+            if (str_contains($this->source, '{{')) {
+                $this->keyTexts = $resolver->keyTexts();
+            }
+            // It holds the inline builders, which closing the tree frees one by one.
+            unset($resolver);
         }
         $children = $builder->closeChildren($this->leaves);
         $root = new Document(
