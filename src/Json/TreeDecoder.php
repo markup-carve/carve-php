@@ -123,7 +123,7 @@ final class TreeDecoder
      */
     public static function fromArray(array $tree): ?Node
     {
-        $json = json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, DeepJson::DEPTH);
+        $json = (new TreeNumbers())->shortest(json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, DeepJson::DEPTH));
 
         return $json === false ? null : self::json($json);
     }

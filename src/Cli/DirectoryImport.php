@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\HeadingTargets;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Json\DeepJson;
+use MarkupCarve\Carve\Json\TreeNumbers;
 use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Option\PhpImport;
 use MarkupCarve\Carve\Options as TypedOptions;
@@ -326,7 +327,11 @@ final class DirectoryImport
             }
             if ($check->changed) {
                 $mode = fileperms($path) & 0777;
-                $json = json_encode($tree, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, DeepJson::DEPTH);
+                $json = (new TreeNumbers())->shortest(json_encode(
+                    $tree,
+                    JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+                    DeepJson::DEPTH,
+                ));
                 $written = Carve::write(Carve::decodeTree($json));
                 if (!chmod($path, $mode | 0200) || file_put_contents($path, $written) === false || !chmod($path, $mode)) {
                     throw new RuntimeException('cannot write converted output');
