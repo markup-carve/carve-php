@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\NodeData;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
@@ -69,7 +70,7 @@ final class DeclaredExtensions
      */
     private function used(Node $node): array
     {
-        $names = array_fill_keys(array_keys($node->data->items ?? []), true);
+        $names = $node->data instanceof NodeData ? array_fill_keys(array_keys($node->data->items), true) : [];
         if ($node instanceof BlockExtension || $node instanceof InlineExtension) {
             $names[$node->name] = true;
         }

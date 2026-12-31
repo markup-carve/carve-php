@@ -38,6 +38,7 @@ final class StandardInputPathTest extends TestCase
     #[TestWith(['render %s', 'link'])]
     #[TestWith(['render --to markdown %s', '/dev/stdin'])]
     #[TestWith(['%s', '/dev/stdin'])]
+    #[TestWith(['%s', 'link'])]
     #[TestWith(['ast %s', '/dev/stdin'])]
     #[TestWith(['fmt %s', '/dev/stdin'])]
     #[TestWith(['lint %s', '/dev/stdin'])]

@@ -100,7 +100,7 @@ final class ColdRenderCommand
         }
         $status = (new StandardOutput($out))->finish($err, $result->html . "\n");
         if ($status === 0 && $this->facts->escapedRawHtml) {
-            fwrite($err, ErrorOutput::RAW_HTML_NOTE);
+            @fwrite($err, ErrorOutput::RAW_HTML_NOTE);
         }
 
         return $status;
