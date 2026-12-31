@@ -23,7 +23,8 @@ final class DjotTableParser extends TableParser
 
     public function isTableRow(string $line): bool
     {
-        return $this->cells($line) !== null;
+        // The library asks this to tell a block that opens the body of a definition from its term.
+        return str_ends_with($line, "\0" . DjotAttributeLines::BLOCK) || $this->cells($line) !== null;
     }
 
     public function stripRowAttributes(string $line): string
@@ -96,7 +97,7 @@ final class DjotTableParser extends TableParser
     {
         if ($line !== $this->row) {
             $this->row = $line;
-            $this->cells = $this->split(rtrim($line, " \t\r"));
+            $this->cells = $this->split(rtrim($line, " \t\r\0"));
         }
 
         return $this->cells;
