@@ -11,6 +11,33 @@ namespace MarkupCarve\Carve\Html;
  */
 final class Decimal
 {
+    /**
+     * A decimal this short is far from the next double, so no shorter one reads back as the same width.
+     *
+     * @var int
+     */
+    private const EXACT_LENGTH = 14;
+
+    /**
+     * C2-H-152: a column width times 100, as the shortest decimal that divided by 100 gives the width again.
+     */
+    public static function percent(float $width): string
+    {
+        $percent = $width * 100;
+        $text = self::of($percent);
+        if (strlen($text) <= self::EXACT_LENGTH && (float)$text / 100 === $width) {
+            return $text;
+        }
+        for ($digits = 1; $digits < 17; $digits++) {
+            $candidate = (float)sprintf('%.' . $digits . 'H', $percent);
+            if ($candidate / 100 === $width) {
+                return self::of($candidate);
+            }
+        }
+
+        return $text;
+    }
+
     public static function of(float $value): string
     {
         $raw = json_encode($value, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
