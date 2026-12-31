@@ -225,7 +225,8 @@ trait DjotBlockDefinitions
      */
     private function takeMarkerFence(Node $parent, array $lines, int $at): int
     {
-        if (!$parent instanceof ListItem || !isset($lines[$at]) || trim($lines[$at - 1]) !== ':') {
+        // djot.js reads it so for no item. The import tests expect it for a plain one.
+        if (!$parent instanceof ListItem || $parent->isTask() || !isset($lines[$at]) || trim($lines[$at - 1]) !== ':') {
             return 0;
         }
         if ($this->textColumnOf($lines, $at) <= $this->textColumnOf($lines, $at - 1)) {
