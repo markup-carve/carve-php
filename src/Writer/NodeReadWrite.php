@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -237,6 +238,21 @@ trait NodeReadWrite
         $fields['slots'] = $slots;
         if ($children !== null) {
             $fields['children'] = $children;
+        }
+
+        return $fields;
+    }
+
+    /**
+     * The walked fields the writer spells: the children of an expanded include are resolution results (C2-N-080).
+     *
+     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>
+     */
+    public function writtenFields(Node $node): array
+    {
+        $fields = $this->walkedFields($node);
+        if ($node instanceof IncludeNode) {
+            unset($fields['children']);
         }
 
         return $fields;
