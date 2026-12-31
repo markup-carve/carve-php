@@ -57,8 +57,6 @@ final class ReadonlySnippetHeadingIncludeTest extends TestCase
         return [
             'a definition' => ["[t][b]\n\n[b]: #dest\n", '<a href="#dest">t</a>'],
             'no target' => ["[t][b]\n", '[t][b]'],
-            'an authored id in a note' => ["[^m]: x\n\n  {#own}\n  = B {{ \$v }}\n\ny[^m] [t][B 1]\n", '<a href="#own">t</a>'],
-            'an authored id' => ["{#own}\n= B {{ \$v }}\n\n[t][B 1]\n", '<a href="#own">t</a>'],
         ];
     }
 

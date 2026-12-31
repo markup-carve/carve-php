@@ -172,7 +172,7 @@ final class Carve
             return $html;
         }
 
-        return Engine::render(TypedSources::input($input), $options ?? [], $host, replay: $readonly->replay());
+        return Engine::render(TypedSources::input($input), $options ?? [], $host, replay: new EngineReplay($readonly->claimReplay()));
     }
 
     /**
@@ -193,7 +193,7 @@ final class Carve
                 return $result;
             }
 
-            return Engine::renderWithDiagnostics($input, $options ?? [], $host, replay: $readonly->replay());
+            return Engine::renderWithDiagnostics($input, $options ?? [], $host, replay: new EngineReplay($readonly->claimReplay()));
         }
 
         $readonly = new ReadonlyHtml();
@@ -203,7 +203,7 @@ final class Carve
                 TypedSources::input($input),
                 $options ?? [],
                 $host,
-                replay: $readonly->replay(),
+                replay: new EngineReplay($readonly->claimReplay()),
             );
     }
 

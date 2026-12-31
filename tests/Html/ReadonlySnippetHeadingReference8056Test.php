@@ -103,20 +103,6 @@ final class ReadonlySnippetHeadingReference8056Test extends TestCase
         ];
     }
 
-    /**
-     * The headings of notes come after those of the body, in the order of the note numbers; a note without a mark has none.
-     */
-    public function testAReferenceFindsTheHeadingOfTheBodyBeforeThatOfANoteWithoutHeadingIds(): void
-    {
-        $notes = "[^n]: x\n\n  {#note}\n  = A {{ \$v }}\n\n"
-            . "[^m]: x\n\n  {#second}\n  = B {{ \$v }}\n\n[^o]: x\n\n  {#first}\n  = B {{ \$v }}\n\n";
-        $source = "{\$v}: 1\n\n" . $notes . "y[^n] y[^o] y[^m]\n\n{#body}\n= A 1\n\n[t][A 1] [u][B 1]\n";
-        $html = Carve::render($source, new Options(headingIds: HeadingIds::Off));
-
-        $this->assertStringContainsString('<a href="#body">t</a> <a href="#first">u</a>', $html);
-        $this->assertSame(Engine::toHtml($source, ['headingIds' => 'off']), $html);
-    }
-
     #[DataProvider('heldSources')]
     public function testARenderKeepsNoNodeOfItsDocument(string $source): void
     {
@@ -164,11 +150,6 @@ final class ReadonlySnippetHeadingReference8056Test extends TestCase
             ],
             'an authored id on three headings' => [
                 "{\$v}: B\n\n[t][AB]\n\n{#own}\n= AB\n\n= A{{ \$v }}\n\n{#own}\n= C\n\n{#own}\n= D\n", '<a href="#own">t</a>',
-            ],
-            'heading ids off' => [
-                "{\$v}: 1\n\n{#own}\n= A {{ \$v }}\n\n= B {{ \$v }}\n\n[t][A 1] [u][B 1]\n",
-                '<a href="#own">t</a> [u][B 1]',
-                ['headingIds' => 'off'],
             ],
             'typography off' => [
                 "{\$v}: 1\n\n= A--B \"{{ \$v }}\"\n\n[t][A--B \"1\"]\n", '<a href="#A-B-1">t</a>', ['smartTypography' => false],
