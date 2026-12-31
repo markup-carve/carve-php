@@ -101,10 +101,7 @@ final class TypedMarkdownInlines
 
     private int $abbrDepth = 0;
 
-    /**
-     * @var array<int, array<\MarkupCarve\Carve\Ast\Node\Link>> Object id of a text => the refused links it stands for.
-     */
-    private array $refused = [];
+    private TypedRefusedLinks $refused;
 
     /**
      * Inside a line of a line block, whose spaces keep their columns (C2-H-043).
@@ -130,6 +127,7 @@ final class TypedMarkdownInlines
         $this->nodes = $run->nodes;
         $this->underscores = new TypedMarkdownUnderscores($run->nodes);
         $this->autolinkLines = new TypedMarkdownAutolinks($run->nodes);
+        $this->refused = new TypedRefusedLinks($run, $leaves);
     }
 
     /**
@@ -139,7 +137,7 @@ final class TypedMarkdownInlines
     {
         $this->run->enter();
         $authored = $list;
-        $list = $this->withoutRefusedLinks($list);
+        $list = $this->profile === null ? $list : $this->refused->asText($list, $this->profile);
         $inside = $this->level > 0;
         $previousPairs = $this->underscorePairs;
         $freeRoot = !$this->underscoreFree && $this->enterUnderscorePairs($list, $inside);
@@ -169,82 +167,6 @@ final class TypedMarkdownInlines
     }
 
     /**
-     * C2-H-163: a refused link outside any other is its text, which is one text with the text beside it.
-     *
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
-     *
-     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
-     */
-    private function withoutRefusedLinks(array $list): array
-    {
-        if ($this->profile === null || $this->run->linkDepth > 0) {
-            return $list;
-        }
-        $out = [];
-        $text = null;
-        $links = [];
-        foreach ($list as $node) {
-            $isRefused = $node instanceof Link && $this->isResolved($node) && $this->profile->refuses($node);
-            if ($isRefused) {
-                $links[] = $node;
-                if ($text === null) {
-                    $last = end($out);
-                    $text = $last instanceof Text ? $last->value : '';
-                    if ($last instanceof Text) {
-                        array_pop($out);
-                    }
-                }
-                $text .= $this->profile->inlineText($node);
-            } elseif ($text !== null && $node instanceof Text) {
-                $text .= $node->value;
-            } else {
-                if ($text !== null) {
-                    $out[] = $this->refusedText($text, $links);
-                    $text = null;
-                    $links = [];
-                }
-                $out[] = $node;
-            }
-        }
-        if ($text !== null) {
-            $out[] = $this->refusedText($text, $links);
-        }
-
-        return $out;
-    }
-
-    /**
-     * @param string $text
-     * @param array<\MarkupCarve\Carve\Ast\Node\Link> $links The links it stands for, which are reported where it is written.
-     */
-    private function refusedText(string $text, array $links): Text
-    {
-        $node = new Text($text);
-        $this->refused[spl_object_id($node)] = $links;
-        // The scan of the document reads no text of a code span, which is plain text here.
-        $this->run->autolinkCandidates = true;
-
-        return $node;
-    }
-
-    private function reportRefused(InlineContent $node): void
-    {
-        if ($this->refused === []) {
-            return;
-        }
-        $id = spl_object_id($node);
-        foreach ($this->refused[$id] ?? [] as $link) {
-            $this->leaves->linkDestination($link->href ?? '', $link);
-        }
-        unset($this->refused[$id]);
-    }
-
-    private function isResolved(Link $node): bool
-    {
-        return $node->key === null || $node->href !== null;
-    }
-
-    /**
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
      * @param bool $inside
      *
@@ -259,7 +181,7 @@ final class TypedMarkdownInlines
             if ($break && $this->nodes->skippedBreak($list, $at, $inside)) {
                 continue;
             }
-            $this->reportRefused($node);
+            $this->refused->report($node);
             $written = $this->verse && $node instanceof Text
                 ? $this->verseText($node, !$inside && $out === '') : $this->inlineAt($list, $at);
             if ($node instanceof HardBreak) {
