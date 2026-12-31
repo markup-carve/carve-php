@@ -49,6 +49,12 @@ final class MarkdownListTableBlockedSpanTest extends TestCase
                 "|  |\n| --- |\n| a |\n| ^ |\n",
                 [],
             ],
+            'a foot whose attribute has capital letters' => [
+                "{Footer-Rows=1}\n::: list-table\n- - a\n- - ^\n:::\n",
+                null,
+                "|  |\n| --- |\n| a |\n| ^ |\n",
+                [],
+            ],
             'a mark below a wide cell' => [
                 "::: list-table\n- - a\n  - <\n- - ^\n  - ^\n:::\n",
                 "| a | < |\n| ^ | ^ |\n",

@@ -387,7 +387,7 @@ final class TypedMarkdownListTable
     private function value(?Attributes $attrs, string $key): ?string
     {
         foreach ($attrs->keyValues ?? [] as [$name, $value]) {
-            if ($name === $key) {
+            if (strtolower($name) === $key) {
                 return $value;
             }
         }
