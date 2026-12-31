@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Json\PatchEntryReader;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeMigration;
+use MarkupCarve\Carve\Json\TreeNumbers;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -566,7 +567,11 @@ trait TreeOperations
             return TreeReader::readNode($tree, $options);
         }
         $json = $tree instanceof Node ? TreeEncoder::json($tree, self::sourceOf($tree))
-            : json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE, DeepJson::DEPTH);
+            : (new TreeNumbers())->shortest(json_encode(
+                $tree,
+                JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE,
+                DeepJson::DEPTH,
+            ));
 
         return TreeReader::read($json === false ? '' : $json, $options, $depth);
     }

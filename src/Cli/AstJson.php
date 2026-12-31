@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Cli;
 
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Json\DeepJson;
+use MarkupCarve\Carve\Json\TreeNumbers;
 use function is_array;
 
 /**
@@ -37,7 +38,11 @@ final class AstJson
             $tree = $wrapped;
         }
 
-        return json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR, DeepJson::DEPTH);
+        return (new TreeNumbers())->shortest(json_encode(
+            $tree,
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+            DeepJson::DEPTH,
+        ));
     }
 
     /**

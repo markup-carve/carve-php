@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\Hub\NoteKeys;
 use MarkupCarve\Carve\Json\DeepJson;
+use MarkupCarve\Carve\Json\TreeNumbers;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Option\ImportFormat;
@@ -63,7 +64,11 @@ final class HeadingFragmentFixup
             } else {
                 [$ids, $aliases] = HeadingTargets::fromHtml(Carve::render($typed, new Options(rawHtml: true)));
                 // carve-js resolves the tree for this check, which leaves each heading's `generatedId` on the imported tree.
-                $tree = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, DeepJson::DEPTH);
+                $tree = (new TreeNumbers())->shortest(json_encode(
+                    $document,
+                    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+                    DeepJson::DEPTH,
+                ));
                 $generated = $tree === false ? [] : (new ResolvedHeadingIds())->of($tree);
             }
             $anchors = (new HeadingAnchors($typed, $generated))->ids();

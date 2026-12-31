@@ -57,14 +57,42 @@ final class TreeNumbers
             return false;
         }
 
-        return self::decimal($token) === self::decimal(self::shortest($value));
+        return self::decimal($token) === self::decimal(self::spelled($value));
+    }
+
+    /**
+     * The result of `json_encode()` with floats that `check()` takes. Under a `serialize_precision` of 17 PHP writes more
+     * digits than read back, and `ini_set()` may be disabled.
+     *
+     * @phpstan-return ($json is string ? string : string|false)
+     */
+    public function shortest(string|false $json): string|false
+    {
+        if ($json === false || ini_get('serialize_precision') === '-1') {
+            return $json;
+        }
+
+        return preg_replace_callback(self::CANDIDATE, $this->shortened(...), $json) ?? $json;
+    }
+
+    /**
+     * The spelling `json_encode()` gives a refused float under a `serialize_precision` of -1. An integer stays: one that
+     * is no binary64 value is refused, not rounded.
+     *
+     * @param array<string> $match
+     */
+    private function shortened(array $match): string
+    {
+        [$token] = $match;
+
+        return strpbrk($token, '.eE') === false || self::keeps($token) ? $token : sprintf('%.*h', -1, (float)$token);
     }
 
     /**
      * The shortest digits that read back as `$value`, the nearest of that length (as RFC 8785 picks them), apart from
      * `serialize_precision`.
      */
-    private static function shortest(float $value): string
+    private static function spelled(float $value): string
     {
         for ($digits = 0; $digits < 17; $digits++) {
             $text = sprintf('%.' . $digits . 'e', $value);
