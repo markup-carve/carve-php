@@ -164,6 +164,19 @@ trait TypedMarkdownBlocks
     }
 
     /**
+     * Only an expanded include brings metadata into a note, and `notes` is set where the document holds one.
+     */
+    private function unwrittenNoteMetadata(Document $doc, TypedMarkdownScan $scan): void
+    {
+        if ($this->run->notes === null || $this->profile?->allowsBlockType(NodeType::Frontmatter->value) === false) {
+            return;
+        }
+        foreach ($scan->unwrittenMetadata($doc, $this->run->notes->definitions, $this->listTables) as $node) {
+            $this->metadataBlock($node);
+        }
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param \Closure(): string $write

@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\CaptionNumber;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
@@ -219,6 +220,41 @@ final class TypedMarkdownScan
         }
 
         return $out;
+    }
+
+    /**
+     * The metadata blocks in the note definitions that are not written, such as a repeated one. A snippet can refer to
+     * a note inside one of those, so each note decides for itself.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
+     * @param array<\MarkupCarve\Carve\Ast\Node\Footnote> $written
+     * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownListTable $listTables
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node\Frontmatter>
+     */
+    public function unwrittenMetadata(Document $doc, array $written, TypedMarkdownListTable $listTables): array
+    {
+        $ids = [];
+        foreach ($written as $note) {
+            $ids[spl_object_id($note)] = true;
+        }
+        $found = [];
+        $walker = new NodeWalker($doc);
+        /** @var array<array{0: object, 1: bool}> $pending */
+        $pending = [[$doc, false]];
+        while ($pending !== []) {
+            [$node, $lost] = array_pop($pending);
+            if ($node instanceof Footnote) {
+                $lost = !isset($ids[spl_object_id($node)]);
+            } elseif ($lost && $node instanceof Frontmatter) {
+                $found[] = $node;
+            }
+            foreach (array_reverse($this->writtenKids($node, $walker, $listTables)) as $child) {
+                $pending[] = [$child, $lost];
+            }
+        }
+
+        return $found;
     }
 
     /**

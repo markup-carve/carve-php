@@ -31,7 +31,7 @@ final class DeclaredExtensions
      *
      * @var list<string>
      */
-    private const STANDARD = ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity', 'carve.range'];
+    private const STANDARD = ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity'];
 
     public function __construct()
     {
@@ -55,7 +55,10 @@ final class DeclaredExtensions
     {
         $open = [];
         foreach ($tree->extensions ?? [] as $declared) {
-            $open[$declared->name] = true;
+            // Only version 1 of `carve.range` is the standard one (C2-A-214).
+            if ($declared->name !== 'carve.range' || $declared->version !== '1') {
+                $open[$declared->name] = true;
+            }
         }
         $open = array_diff_key($open, array_flip(self::STANDARD), $tree->data->items ?? []);
         if ($open === []) {

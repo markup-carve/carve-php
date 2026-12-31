@@ -150,6 +150,7 @@ final class TypedMarkdownExport
         $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes, $this->listTables, $this->exporters, $this->profile);
         $slugs->collect($doc, $scan, $this->run->notes);
         $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
+        $this->unwrittenNoteMetadata($doc, $scan);
         $this->run->losses->settleAbbreviations($this->run->expansions);
         $body = rtrim((string)preg_replace('/^\n+/', '', $written));
         $head = $this->frontmatter($doc);

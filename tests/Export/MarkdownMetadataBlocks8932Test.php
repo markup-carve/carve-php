@@ -130,6 +130,32 @@ final class MarkdownMetadataBlocks8932Test extends TestCase
     }
 
     /**
+     * A repeated definition is not written, and a note inside it only where a snippet refers to that note.
+     */
+    public function testABlockInsideARepeatedNoteIsReportedOnce(): void
+    {
+        $files = [
+            'define.crv' => "{\$s}: x[^1]\n\n[^1]: note B\n\n    {{ c.crv }}\n",
+            'c.crv' => "---\nt: c\n---\n\nChapter.\n",
+        ];
+        $resolver = static fn (array $request): array => ['text' => $files[$request['path']], 'id' => $request['path']];
+        $options = Opts::of(['includes' => ['resolver' => $resolver]]);
+        $repeated = (new MarkdownExporter())->export(
+            Carve::parse("a[^n]\n\n[^n]: one\n\n[^n]: two\n\n    {{ c.crv }}\n", $options),
+        );
+        $nested = (new MarkdownExporter())->export(
+            Carve::parse("a[^1] {{ \$s }}\n\n[^1]: note A\n\n[^1]: lost\n\n    {{ define.crv }}\n", $options),
+        );
+
+        self::assertSame("a[^n]\n\n[^n]: one\n", $repeated->output);
+        self::assertSame([self::CODE], $repeated->codes());
+        self::assertSame('/children/2/children/1/children/0', $repeated->diagnostics[0]->path);
+        self::assertSame('c.crv', $repeated->diagnostics[0]->file);
+        self::assertStringContainsString('Chapter.', $nested->output);
+        self::assertSame([self::CODE], $nested->codes());
+    }
+
+    /**
      * C2-N-091: a snippet use makes the export write a copy of the tree, whose first child is still the frontmatter.
      */
     public function testAnExpandedSnippetKeepsTheLeadingFrontmatter(): void

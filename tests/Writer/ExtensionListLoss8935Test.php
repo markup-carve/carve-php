@@ -36,6 +36,7 @@ final class ExtensionListLoss8935Test extends TestCase
         yield 'an empty list' => ['"extensions":[],', self::HI, []];
         yield 'standard names' => ['"extensions":[' . self::item('carve.source') . ',' . self::item('carve.style') . '],', self::HI, []];
         yield 'annotation ranges' => ['"extensions":[' . self::item('carve.range') . '],', self::HI, []];
+        yield 'another version of annotation ranges' => ['"extensions":[' . self::item('carve.range', '2') . '],', self::HI, [$loss]];
         yield 'a standard name and another' => [
             '"extensions":[' . self::item('carve.source') . ',' . self::item('org.example.notes') . '],',
             self::HI,
@@ -107,8 +108,8 @@ final class ExtensionListLoss8935Test extends TestCase
         $this->assertEquals($tree->extensions, Carve::parse($written->source, $options)->extensions);
     }
 
-    private static function item(string $name): string
+    private static function item(string $name, string $version = '1'): string
     {
-        return '{"name":"' . $name . '","version":"1","required":false,"slots":[]}';
+        return '{"name":"' . $name . '","version":"' . $version . '","required":false,"slots":[]}';
     }
 }
