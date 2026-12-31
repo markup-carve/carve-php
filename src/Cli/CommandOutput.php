@@ -367,7 +367,7 @@ trait CommandOutput
         if ($out instanceof OutputFile || $out instanceof ErrorOutput) {
             $out->write($source);
         } else {
-            fwrite($out, $source);
+            (new StandardOutput($out))->write($source);
         }
     }
 
