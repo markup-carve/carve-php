@@ -57,13 +57,15 @@ final class TypedHeadingReferences
         private array $keyTexts,
         private readonly ?array $quotes,
     ) {
+        // TypedHeadingIds adds the headings with an authored id last.
+        ksort($texts);
         foreach ($texts as $at => $expanded) {
             $this->add($this->expanded, $expanded, $at);
         }
         foreach ($headings as $at => $heading) {
             $id = $heading->attrs->id ?? $heading->generatedId;
             if ($id !== null) {
-                $this->places['#' . $id] = isset($this->places['#' . $id]) ? null : $at;
+                $this->places['#' . $id] = array_key_exists('#' . $id, $this->places) ? null : $at;
             }
         }
     }

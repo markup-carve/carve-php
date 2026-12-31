@@ -134,6 +134,12 @@ final class ReadonlySnippetHeadingReference8056Test extends TestCase
                 "{\$v}: B\n\n= {{ \$v }} C\n\n= B\\  C\n\n= D\n\n[t][D]\n", '<a href="#D">t</a>',
             ],
             'an authored id' => ["{\$v}: 1\n\n{#own}\n= A {{ \$v }}\n\n[t][A 1]\n", '<a href="#own">t</a>'],
+            'an authored id before the same text with a generated id' => [
+                "{\$v}: B\n\n[t][AB]\n\n{#own}\n= A{{ \$v }}\n\n= A{{ \$v }}\n", '<a href="#own">t</a>',
+            ],
+            'an authored id on three headings' => [
+                "{\$v}: B\n\n[t][AB]\n\n{#own}\n= AB\n\n= A{{ \$v }}\n\n{#own}\n= C\n\n{#own}\n= D\n", '<a href="#own">t</a>',
+            ],
             'heading ids off' => [
                 "{\$v}: 1\n\n{#own}\n= A {{ \$v }}\n\n= B {{ \$v }}\n\n[t][A 1] [u][B 1]\n",
                 '<a href="#own">t</a> [u][B 1]',
