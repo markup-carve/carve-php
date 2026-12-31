@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
@@ -72,6 +73,8 @@ final class LiveTree
     private bool $isFenced = false;
 
     private bool $hasCodeFenceInText = false;
+
+    private readonly bool $hasLostMarker;
 
     /**
      * Whether a value of several lines holds a code fence, as a math span or a data cell.
@@ -147,6 +150,7 @@ final class LiveTree
      */
     public function __construct(Document $tree, array $diagnostics, private readonly bool $escapesCitations = true)
     {
+        $this->hasLostMarker = $this->losesMarker($tree, $diagnostics);
         $lost = array_map(fn (Diagnostic $entry): string => $this->lostText($tree, (string)$entry->path), $diagnostics);
         $this->lost = implode("\n", $lost);
         $this->keys = new LiveKeys();
@@ -601,7 +605,8 @@ final class LiveTree
 
         return match ($construct->part) {
             // A span that ends where one of the tree ends is that one, or one that the writer joined.
-            LivePart::Code => isset($this->quoted[$construct->key]) && !isset($this->codeEnds[$construct->trail]),
+            LivePart::Code => ($this->hasLostMarker || isset($this->quoted[$construct->key]))
+                && !isset($this->codeEnds[$construct->trail]),
             LivePart::Node => match ($construct->type) {
                 NodeType::Div => $this->isFenced,
                 NodeType::DefinitionTerm => $this->count($construct->key) === 0,
@@ -610,5 +615,25 @@ final class LiveTree
             },
             default => true,
         };
+    }
+
+    /**
+     * C2-W-124: whether a list marker loses its text. The items behind it are lines of one paragraph then, where the
+     * backticks of two texts pair.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     */
+    private function losesMarker(Document $tree, array $diagnostics): bool
+    {
+        $read = new NodeRead();
+        foreach ($diagnostics as $entry) {
+            $node = $entry->knownCode() === DiagnosticCode::StructureUnspellable ? $read->at($tree, (string)$entry->path) : null;
+            if ($node instanceof Text && trim($node->value, " \t") === "\r") {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
