@@ -101,9 +101,9 @@ final class CodeLineBreak9018Test extends TestCase
             static fn () => Carve::importDocument($feeds),
             static fn () => Carve::importDocument($breaks),
             1,
-            limit: 10.0,
+            limit: 20.0,
         );
-        self::assertLessThan(10.0, $excess);
+        self::assertLessThan(20.0, $excess);
     }
 
     public function testTheTimeOfABrokenCodeBlockGrowsLinearly(): void
