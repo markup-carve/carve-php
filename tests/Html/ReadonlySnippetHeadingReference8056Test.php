@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Html;
 
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
@@ -96,24 +97,30 @@ final class ReadonlySnippetHeadingReference8056Test extends TestCase
             'a use in a heading' => ["{\$v}: 1\n\n= A {{ \$v }}\n\n[t][A 1]\n"],
             'a use of no snippet in a heading' => ["= A {{ \$v }}\n\n[t][A 1]\n"],
             'a use in a paragraph' => ["{\$v}: 1\n\nA {{ \$v }}\n"],
+            'a reference a definition answers' => ["{\$v}: 1\n\n= A {{ \$v }}\n\n[t][b]\n\n[b]: #x\n"],
+            'a note, which refuses the render' => ["{\$v}: 1\n\n= A {{ \$v }}\n\n[t][A 1][^n]\n\n[^n]: N\n"],
         ];
     }
 
     #[DataProvider('heldSources')]
-    public function testARenderDoesNotKeepItsDocument(string $source): void
+    public function testARenderKeepsNoNodeOfItsDocument(string $source): void
     {
         $collects = gc_enabled();
         gc_disable();
         $document = Carve::parse($source);
         Carve::render($document);
-        $held = WeakReference::create($document);
-        unset($document);
-        $kept = $held->get() !== null;
+        $held = [];
+        foreach ((new NodeWalker($document))->walk() as $node) {
+            $held[] = WeakReference::create($node);
+        }
+        unset($document, $node);
+        $kept = array_filter($held, static fn (WeakReference $reference): bool => $reference->get() !== null);
         if ($collects) {
             gc_enable();
         }
 
-        $this->assertFalse($kept);
+        $this->assertGreaterThan(4, count($held));
+        $this->assertCount(0, $kept);
     }
 
     /**

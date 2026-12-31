@@ -110,14 +110,14 @@ final class TypedHeadingIds
         if (!$snippets->retitles()) {
             return;
         }
-        $this->scan($doc->children);
-        if ($this->refused && $o->headingIds !== HeadingIds::Off) {
-            throw new UnsupportedNode();
-        }
         // Ids and keys are made of the glyphs, also where the render writes the source of a mark.
         $text = new TypedPlainText(false, $o->textQuotes(), resolution: $resolution);
         $text->useText = static fn (SnippetUse $use): string => $snippets->text($use, $text->of(...));
         try {
+            $this->scan($doc->children);
+            if ($this->refused && $o->headingIds !== HeadingIds::Off) {
+                throw new UnsupportedNode();
+            }
             $snippets->admitHeadings();
             if ($o->headingIds !== HeadingIds::Off) {
                 $this->generate($o->headingIds, $snippets, $text);
@@ -126,6 +126,9 @@ final class TypedHeadingIds
         } finally {
             // The closure holds `$text` itself, a cycle that would keep the document.
             $text->useText = null;
+            // The renderer stands in cycles, which would keep these nodes after the render.
+            $this->headings = [];
+            $this->references = [];
         }
     }
 
