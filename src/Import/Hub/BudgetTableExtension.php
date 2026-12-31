@@ -24,7 +24,7 @@ use League\Config\ConfigurationBuilderInterface;
  */
 final class BudgetTableExtension implements ConfigurableExtensionInterface
 {
-    public function __construct(private InlineBudgetParser $budget)
+    public function __construct(private InlineBudgetParser $budget, private GfmExcessCells $excess)
     {
     }
 
@@ -41,7 +41,7 @@ final class BudgetTableExtension implements ConfigurableExtensionInterface
         /** @var array<'center'|'left'|'right', array<string, array<string>|bool|string>> $alignment */
         $alignment = $config->get('table/alignment_attributes');
         $environment
-            ->addBlockStartParser(new TableBudgetStartParser($this->budget, $cells))
+            ->addBlockStartParser(new TableBudgetStartParser($this->budget, $cells, $this->excess))
             ->addRenderer(Table::class, new TableRenderer())
             ->addRenderer(TableSection::class, new TableSectionRenderer())
             ->addRenderer(TableRow::class, new TableRowRenderer())

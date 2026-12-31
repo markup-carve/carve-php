@@ -186,7 +186,14 @@ final class HubImporter
                 report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink, $format, $input): array {
                     $fences = (new FenceMetaLosses($sink))->losses($input);
 
-                    return array_merge($assessments, $fixups, $sink->losses, $fences, self::withoutHtmlRanges($diagnostics, $format));
+                    return array_merge(
+                        $assessments,
+                        $fixups,
+                        $sink->losses,
+                        $fences,
+                        $sink->excessCells->losses($input),
+                        self::withoutHtmlRanges($diagnostics, $format),
+                    );
                 },
                 checksTree: $checksTree,
                 gfmAbbreviationWords: $hasAbbreviations,

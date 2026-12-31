@@ -57,11 +57,7 @@ final class FenceMetaLosses
         }
         $lines = array_unique($lines);
         sort($lines);
-        preg_match_all('/\r\n?|\n/', $input, $breaks, PREG_OFFSET_CAPTURE);
-        $starts = [0];
-        foreach ($breaks[0] as [$break, $at]) {
-            $starts[] = $at + strlen($break);
-        }
+        $starts = (new InputLines())->starts($input);
         $out = [];
         foreach ($lines as $line) {
             $start = $starts[$line - 1] ?? null;
