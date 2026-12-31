@@ -64,6 +64,21 @@ final class Check
     public bool $misaligned = false;
 
     /**
+     * The line of the parse that holds the first written line of the group, or null in a probe of part of it.
+     */
+    public ?int $firstLine = null;
+
+    /**
+     * @var list<\MarkupCarve\Carve\Writer\Check\Node> Paragraphs that met a block opened on a line above them.
+     */
+    public array $displaced = [];
+
+    /**
+     * @var array<int, int>|null The parse line of each written paragraph, by node id.
+     */
+    private ?array $writtenLines = null;
+
+    /**
      * C2-W-124: the blocks hold a lost node that other blocks are read from, so the texts alone tell what to repair.
      */
     public bool $settlesByText = false;
@@ -402,6 +417,24 @@ final class Check
     public function round(): Round
     {
         return new Round($this);
+    }
+
+    /**
+     * Whether the block `$parsed` starts above the first written line of the paragraph `$node`.
+     */
+    public function startsAbove(Node $parsed, Node $node): bool
+    {
+        if ($this->firstLine === null || $parsed->line === null) {
+            return false;
+        }
+        if ($this->writtenLines === null) {
+            $this->writtenLines = [];
+            foreach ($this->w->starts as [$paragraph, $place]) {
+                $this->writtenLines[spl_object_id($paragraph)] = intdiv($place, WriterState::PLACE_COLUMNS) + $this->firstLine;
+            }
+        }
+
+        return $parsed->line < ($this->writtenLines[spl_object_id($node)] ?? 0);
     }
 
     /**
