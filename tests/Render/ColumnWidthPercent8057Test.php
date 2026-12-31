@@ -50,6 +50,13 @@ final class ColumnWidthPercent8057Test extends TestCase
         $this->assertSame('50.000000000000036', Decimal::percent(50.00000000000003 / 100));
     }
 
+    public function testAWidthBelowTheNormalFloatsKeepsItsFewDigits(): void
+    {
+        $this->assertSame('0.' . str_repeat('0', 321) . '5', Decimal::percent(5e-324));
+        $width = '0.' . str_repeat('0', 317) . '1';
+        $this->assertStringContainsString('<col style="width: ' . $width . '%;">', Carve::render("{widths=$width}\n| a |\n"));
+    }
+
     public function testTheIniSettingForFloatsChangesNoWidth(): void
     {
         $setting = (string)ini_get('serialize_precision');
