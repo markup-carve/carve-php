@@ -597,4 +597,22 @@ final class NavigationTest extends TestCase
             self::html("http://x.org https://y.org a@b.co\n", Navigation::autolink(['https'])),
         );
     }
+
+    /**
+     * C2-X-073, C2-I-124: a bare `mailto` URL is its own destination in any case, as `<MAILTO:a@b.co>` is.
+     */
+    public function testAutolinkReadsMailtoWithoutCase(): void
+    {
+        foreach (['MAILTO:a@b.co', 'Mailto:A@b.co', 'mailto:a@b.co', 'HTTPS://x.org'] as $url) {
+            $this->assertSame(
+                '<p>(<a href="' . $url . '">' . $url . '</a>).</p>',
+                self::html("($url).\n", Navigation::autolink()),
+            );
+            $this->assertSame(Carve::render("<$url>\n"), self::html("$url\n", Navigation::autolink()));
+        }
+        $this->assertSame(
+            '<p>xMAILTO:<a href="mailto:a@b.co">a@b.co</a> MAILTO:a</p>',
+            self::html("xMAILTO:a@b.co MAILTO:a\n", Navigation::autolink()),
+        );
+    }
 }
