@@ -391,7 +391,8 @@ final class Layout
     }
 
     /**
-     * C2-B-003: at most `quotes` quote marks, each with its one space.
+     * C2-B-003: at most `quotes` quote marks, each with its one space. On a marker line they can stand behind the markers
+     * of the containers around them.
      *
      * @param int $start
      * @param int $end
@@ -411,8 +412,17 @@ final class Layout
             while ($p < $end && ($this->s[$p] === ' ' || $this->s[$p] === "\t")) {
                 $c = self::advance($c, $this->s[$p++]);
             }
-            if ($p >= $end || $this->s[$p] !== '>') {
+            if ($p >= $end) {
                 break;
+            }
+            if ($this->s[$p] !== '>') {
+                $content = $this->markerContent($p, $end);
+                if ($content <= $p) {
+                    break;
+                }
+                [$pos, $column] = [$content, $this->advanceTo($c, $p, $content)];
+
+                continue;
             }
             $p++;
             $c++;
@@ -438,13 +448,36 @@ final class Layout
     public function columnOf(int $offset, int $quotes): int
     {
         [$pos, $column, $origin] = $this->prefix($this->lineStart($offset), $offset, $quotes);
-        for (; $pos < $offset; $pos++) {
-            if ((ord($this->s[$pos]) & 0xC0) !== 0x80) {
-                $column = self::advance($column, $this->s[$pos]);
+
+        return $this->advanceTo($column, $pos, $offset) - $origin;
+    }
+
+    /**
+     * The offset behind the marker of an item, a description or a footnote and the task box of an item, or -1.
+     */
+    private function markerContent(int $start, int $end): int
+    {
+        if ($this->s[$start] === ':') {
+            return $this->afterSpace($start + 1, $end, 1);
+        }
+        if ($this->s[$start] === '[') {
+            return $this->footnoteContent($start, $end);
+        }
+        $content = $this->itemContent($start, $end);
+
+        return $content > $start && preg_match('/\G[ \t]*\[[ xX_\-\/!>?]\][ \t]/', $this->s, $box, 0, $content) === 1
+            ? $content + strlen($box[0]) : $content;
+    }
+
+    private function advanceTo(int $column, int $from, int $to): int
+    {
+        for (; $from < $to; $from++) {
+            if ((ord($this->s[$from]) & 0xC0) !== 0x80) {
+                $column = self::advance($column, $this->s[$from]);
             }
         }
 
-        return $column - $origin;
+        return $column;
     }
 
     private function blankInside(int $start, int $end, int $quotes): bool
