@@ -106,6 +106,7 @@ final class DjotInlineParser extends InlineParser
         if ($parent instanceof Paragraph && !$parent->hasChildren()) {
             $this->firstLines[$parent] = $sourceLine;
         }
+        $text = $this->djotBlocks->authoredTabs($text, $sourceLine, $sourceLineMap);
         $text = DjotAttributeLines::untag($text) . ($endsLine ? "\n" : '');
         $attributeFreeEnd = $this->attributeFreeLines > 0 ? $this->refusedRunEnd($text) : 0;
         $this->attributeFreeLines = 0;

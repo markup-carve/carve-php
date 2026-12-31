@@ -66,6 +66,9 @@ trait DjotBlockDefinitions
      */
     protected function tryParseDjotDefinitionList(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
     {
+        // The items of this list can hold lists of their own.
+        $before = $this->definitionsEnd;
+        $open = $this->openDefinitions ?? [];
         $view = $lines;
         $marked = $this->markItemBlocks($view, $start);
         $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $view, $start, $lineMap));
@@ -78,46 +81,73 @@ trait DjotBlockDefinitions
             return null;
         }
         $end += $this->takeMarkerFence($parent, $lines, $start + $end);
-        if ($this->definitionsEnd[0] === $parent && $this->definitionsEnd[1] === $start) {
-            $this->joinDefinitions($parent);
-        }
+        $this->joinDefinitions($before, $open, $parent, $lines, $start, $end);
         $this->definitionsEnd = [$parent, $start + $end];
 
         return $end;
     }
 
     /**
-     * djot.js compares source columns, so white space in front of a quote marker moves a `:` behind it. The library
-     * reads such a `:` without that white space as the next item, also where it is inside the one above.
+     * djot.js compares source columns: a `:` right of the item above it is inside that item, any other is the next one.
+     * The library reads every `:` that starts its line as the next item, though the containers of two lines can take
+     * different widths off them, such as white space in front of a quote marker. It also ends the list at a `:` inside
+     * an item that is not right of the first item; `joinDefinitions()` puts the list that starts there in its place.
      *
-     * @param array<string> $lines The lines of a quote.
+     * @param array<string> $lines
      * @param array<int, int> $lineMap
      *
      * @return array<string>
      */
     private function alignDefinitions(array $lines, array $lineMap): array
     {
-        $left = PHP_INT_MAX;
-        $markers = [];
+        $first = $item = PHP_INT_MAX;
+        $started = false;
+        $outer = [];
+        $indent = 0;
         foreach ($lines as $at => $line) {
-            $source = $this->sourceLines[$lineMap[$at] ?? -1] ?? '';
-            $column = strlen($source) - strlen($line);
-            // A lazy line has no quote marker.
-            if ($line === '' || $column < 2 || $source[$column - 2] !== '>') {
+            if (preg_match('/\A[ \t]*+:(?:[ \t]|\z)/', $line) !== 1) {
                 continue;
             }
-            $left = min($left, $column);
-            if (preg_match('/\A[ \t]*:(?:[ \t]|\z)/', $line) === 1) {
-                $markers[$at] = $column;
+            $lead = strspn($line, " \t");
+            $column = max(0, strlen($this->sourceLines[$lineMap[$at] ?? -1] ?? '') - strlen($line)) + $lead;
+            if (!$started) {
+                $started = true;
+                $first = $item = $column;
+                $indent = $lead;
+            } elseif ($column > $item && $column <= $first) {
+                if ($this->isTermText($lines[$at - 1])) {
+                    // The NUL keeps the library from reading the line as an item.
+                    $lines[$at] = "\0" . substr($line, $lead);
+
+                    continue;
+                }
+                $outer[] = $item;
+                $first = $item = $column;
+                $indent++;
+            } elseif ($outer !== [] && $column <= $outer[array_key_last($outer)]) {
+                while ($outer !== [] && $column <= $outer[array_key_last($outer)]) {
+                    array_pop($outer);
+                }
+                $first = $item = $column;
+                $indent++;
             }
-        }
-        foreach ($markers as $at => $column) {
-            if ($column > $left) {
-                $lines[$at] = str_repeat(' ', $column - $left) . $lines[$at];
+            $item = min($item, $column);
+            $width = $indent + $column - $item;
+            if ($lead !== $width) {
+                $lines[$at] = str_repeat(' ', $width) . substr($line, $lead);
             }
         }
 
         return $lines;
+    }
+
+    /**
+     * Whether the line is a term, which goes on below it, or such a line itself.
+     */
+    private function isTermText(string $line): bool
+    {
+        return str_starts_with($line, "\0")
+            || (preg_match('/\A[ \t]*+:[ \t]++(?=[^\[ \t])(.*)\z/', $line, $term) === 1 && !$this->isBlockElementStart($term[1]));
     }
 
     /**
@@ -126,21 +156,60 @@ trait DjotBlockDefinitions
     private array $definitionsEnd = [null, 0];
 
     /**
-     * On the marker line of a task item the library ends a definition list at a `:` that is left of the first one but
-     * past the task marker, and opens another list for it.
+     * @var non-empty-list<array{\Djot\Node\Block\DefinitionList, int}>|null The last definition list and the lists that are open
+     *     in its last items, each with the column of its last item.
      */
-    private function joinDefinitions(Node $parent): void
+    private ?array $openDefinitions = null;
+
+    /**
+     * The library ends a definition list at a `:` that its first item does not hold, and opens another list for it. The
+     * new list holds items of the list before it, or is inside the last item there.
+     *
+     * @param array{\Djot\Node\Node|null, int} $end Where the list before it ended.
+     * @param array<array{\Djot\Node\Block\DefinitionList, int}> $open
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param int $consumed
+     */
+    private function joinDefinitions(array $end, array $open, Node $parent, array $lines, int $start, int $consumed): void
     {
         $children = $parent->getChildren();
-        $last = array_pop($children);
-        $before = array_pop($children);
-        if (!$last instanceof DefinitionList || !$before instanceof DefinitionList) {
+        $list = $children[array_key_last($children)] ?? null;
+        if (!$list instanceof DefinitionList) {
+            $this->openDefinitions = null;
+
             return;
         }
-        foreach ($last->getChildren() as $item) {
-            $before->appendChild($item);
+        $first = $last = $this->textColumnOf($lines, $start);
+        for ($at = $start + 1; $at < $start + $consumed; $at++) {
+            if (preg_match('/\A[ \t]*+:(?:[ \t]|\z)/', $lines[$at]) === 1) {
+                $last = min($last, $this->textColumnOf($lines, $at));
+            }
         }
-        $parent->removeChild($last);
+        if ($end !== [$parent, $start]) {
+            $open = [];
+        }
+        do {
+            [$before, $column] = array_pop($open) ?? [null, 0];
+            $outer = $open[array_key_last($open)][1] ?? null;
+        } while ($outer !== null && $first <= $outer);
+        if ($before !== null) {
+            $parent->removeChild($list);
+            $items = $before->getChildren();
+            $description = $items[array_key_last($items)] ?? null;
+            if ($first <= $column || !$description instanceof DefinitionDescription) {
+                foreach ($list->getChildren() as $item) {
+                    $before->appendChild($item);
+                }
+                $list = $before;
+            } else {
+                $open[] = [$before, $column];
+                $description->appendChild($list);
+            }
+        }
+        $open[] = [$list, $last];
+        $this->openDefinitions = array_values($open);
     }
 
     /**

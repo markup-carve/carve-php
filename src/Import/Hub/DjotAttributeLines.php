@@ -20,39 +20,14 @@ final class DjotAttributeLines
     private const LINE = '/\{[^{}]+\}[ \t]*\z|:[ \t]+\+[ \t]*\z/';
 
     /**
-     * @var string The usual result of `blockMark()`.
+     * @var string The container markers in front of the text of a line.
      */
-    private const BLOCK = "\t \t \t ";
+    public const MARKERS = '/\A(?:[ \t>]|(?:[-+*:]|\(?+(?:[0-9]+|[A-Za-z]+)[.)]|\[[ xX]\]|\[\^[^\]]+\]:)[ \t])++/';
 
     /**
      * @var string Behind a group that djot.js refuses, such as `{name}`. The library trims a NUL and takes the group.
      */
     private const REFUSED = "\0\x01";
-
-    /**
-     * The suffix that marks a line which opens the body of a definition: white space, so that the line reads as without
-     * it, and no line ends with it. Of n + 1 different suffixes at most n end one of n lines.
-     *
-     * @param string $input
-     * @param array<string> $lines
-     */
-    public static function blockMark(string $input, array $lines): string
-    {
-        if (!str_contains($input, self::BLOCK)) {
-            return self::BLOCK;
-        }
-        $width = strlen(decbin(count($lines)));
-        $ends = [];
-        foreach ($lines as $line) {
-            $ends[substr($line, -$width - 1)] = true;
-        }
-        $number = 0;
-        do {
-            $mark = strtr(sprintf('%0' . $width . 'b', $number++), '01', " \t") . "\t";
-        } while (isset($ends[$mark]));
-
-        return $mark;
-    }
 
     /**
      * @param array<string> $lines
@@ -63,7 +38,7 @@ final class DjotAttributeLines
     {
         foreach ($lines as $index => $line) {
             if (strpbrk($line, '}+') !== false && preg_match(self::LINE, $line) === 1) {
-                $group = ltrim($line, " \t>");
+                $group = preg_replace(self::MARKERS, '', $line) ?? $line;
                 $refused = str_starts_with($group, '{') && !DjotAttributeOpener::closes([$group]);
                 $lines[$index] = $line . ($refused ? self::REFUSED : "\0");
             }
