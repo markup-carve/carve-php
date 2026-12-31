@@ -148,6 +148,19 @@ final class TableLossPaths7925Test extends TestCase
         ];
     }
 
+    public function testACommentInFrontOfTheRowsIsReportedWithAndWithoutAnotherLoss(): void
+    {
+        $groups = [self::comment('c'), self::body(self::pair())];
+        $source = "%% c\n| a | b |\n";
+
+        self::assertWritten($source, ['structure-unspellable '], self::table($groups));
+        self::assertWritten(
+            $source,
+            ['structure-unspellable /children/0', 'structure-unspellable /caption'],
+            self::table($groups, self::EMPTY_CAPTION),
+        );
+    }
+
     /**
      * @param array<string, mixed> $table
      * @param string $source
