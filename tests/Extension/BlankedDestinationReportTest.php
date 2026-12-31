@@ -120,6 +120,27 @@ final class BlankedDestinationReportTest extends TestCase
         );
     }
 
+    public function testTheReportNamesTheOuterNodeAfterANestedOne(): void
+    {
+        $renderer = new ClosureRenderer(static fn (BlockExtension $node, RenderHost $host): OutputNode => new Fragment([
+            $host->content($node->children),
+            new Element('i', $host->attributes($node)),
+        ]));
+        $extension = new ExtensionDefinition('ex.k', '1', renderer: $renderer);
+        $node = ['type' => 'block_extension', 'name' => 'ex.k', 'version' => '1', 'fallback' => []];
+        $tree = Carve::decodeTree(json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'extensions' => [['name' => 'ex.k', 'version' => '1', 'required' => false, 'slots' => []]],
+            'children' => [
+                $node + ['children' => [$node + ['children' => []]], 'attrs' => ['keyValues' => [['href', 'javascript:x']]]],
+            ],
+        ], JSON_THROW_ON_ERROR));
+        $result = Carve::renderWithDiagnostics($tree, new Options(extensions: [$extension]));
+
+        self::assertSame(['/children/0'], array_map(static fn (Diagnostic $diagnostic): ?string => $diagnostic->path, $result->diagnostics));
+    }
+
     public function testTheEnginePathReportsToo(): void
     {
         $options = Opts::of(['extensions' => ['carve.details'], 'renderers' => ['carve.details' => 'standard']]);

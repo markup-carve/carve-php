@@ -133,10 +133,16 @@ final class TypedMarkdownInlines
     public function inlines(array $list): string
     {
         $this->run->enter();
+        $authored = $list;
+        $list = $this->withoutRefusedLinks($list);
         $inside = $this->level > 0;
         $previousPairs = $this->underscorePairs;
         $freeRoot = !$this->underscoreFree && $this->enterUnderscorePairs($list, $inside);
+        $previousAutolinks = $this->autolinks;
         $autolinkRoot = $this->enterAutolinkLine($list);
+        if (!$autolinkRoot && $this->autolinkLine && $list !== $authored) {
+            $this->autolinks = ($this->autolinkLines->escapes($list) ?? []) + ($previousAutolinks ?? []);
+        }
         $this->level++;
         try {
             [$out, $lastBreak] = $this->written($list, $inside);
@@ -144,6 +150,7 @@ final class TypedMarkdownInlines
             $this->level--;
             $this->run->depth--;
             $this->underscorePairs = $previousPairs;
+            $this->autolinks = $previousAutolinks;
             if ($freeRoot) {
                 $this->underscoreFree = false;
             }
@@ -154,6 +161,54 @@ final class TypedMarkdownInlines
         }
 
         return $lastBreak < 0 ? $out : MarkdownSyntax::terminalBreak($out, $lastBreak);
+    }
+
+    /**
+     * C2-H-163: a refused link outside any other is its text, which is one text with the text beside it.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
+     *
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function withoutRefusedLinks(array $list): array
+    {
+        if ($this->profile === null || $this->run->linkDepth > 0) {
+            return $list;
+        }
+        $out = [];
+        $text = null;
+        foreach ($list as $node) {
+            $isRefused = $node instanceof Link && $this->isResolved($node) && $this->profile->refuses($node);
+            if ($isRefused) {
+                $this->leaves->linkDestination($node->href ?? '', $node);
+                if ($text === null) {
+                    $last = end($out);
+                    $text = $last instanceof Text ? $last->value : '';
+                    if ($last instanceof Text) {
+                        array_pop($out);
+                    }
+                }
+                $text .= $this->profile->inlineText($node);
+            } elseif ($text !== null && $node instanceof Text) {
+                $text .= $node->value;
+            } else {
+                if ($text !== null) {
+                    $out[] = new Text($text);
+                    $text = null;
+                }
+                $out[] = $node;
+            }
+        }
+        if ($text !== null) {
+            $out[] = new Text($text);
+        }
+
+        return $out;
+    }
+
+    private function isResolved(Link $node): bool
+    {
+        return $node->key === null || $node->href !== null;
     }
 
     /**
@@ -385,7 +440,7 @@ final class TypedMarkdownInlines
     {
         for ($before = $at - 1; $before >= 0; $before--) {
             $node = $list[$before];
-            if (!$this->writesNothing($node)) {
+            if (!$node instanceof Comment && !($node instanceof Text && $node->value === '')) {
                 return $node;
             }
         }
@@ -436,13 +491,6 @@ final class TypedMarkdownInlines
         return $this->nodes->htmlFallback($node, substr($core, $n, -$n)) . $trail;
     }
 
-    private function writesNothing(InlineContent $node): bool
-    {
-        return $node instanceof Comment || ($node instanceof Text && $node->value === '')
-            || ($node instanceof Link && $this->run->linkDepth === 0 && $this->profile?->refuses($node) === true
-                && $this->profile->inlineText($node) === '');
-    }
-
     /**
      * Markdown::firstCharacter(): the first character the inlines from `$from` on would write.
      *
@@ -455,11 +503,8 @@ final class TypedMarkdownInlines
         $count = count($list);
         for ($at = $from; $at < $count; $at++) {
             $node = $list[$at];
-            if ($this->writesNothing($node)) {
+            if ($node instanceof Comment || ($node instanceof Text && $node->value === '')) {
                 continue;
-            }
-            if ($node instanceof Link && $this->run->linkDepth === 0 && $this->profile?->refuses($node) === true) {
-                return MarkdownSyntax::charAt($this->profile->inlineText($node), 0);
             }
             if ($this->nodes->delimiter($node) !== null && $this->nodes->sharesRun($node, $previous)) {
                 return '<';
@@ -736,9 +781,6 @@ final class TypedMarkdownInlines
             return $this->inlines($node->children);
         }
         $destination = $this->leaves->linkDestination($node->href ?? '', $node);
-        if ($destination === '' && $this->profile?->refuses($node) === true) {
-            return MarkdownSyntax::escapeText($this->profile->inlineText($node));
-        }
         $this->run->linkDepth++;
         try {
             $text = $this->leaves->linkText($this->inlines($node->children));

@@ -26,6 +26,10 @@ final class RefusedCommentLinkTest extends TestCase
         yield 'reference' => ["[x *y*][r] z\n\n[r]: javascript:1", 'x y z', 'x y z'];
         yield 'tooltip' => ['[x](javascript:1 "t") z', 'x z', 'x z'];
         yield 'empty' => ['a[](javascript:1)b', 'ab', 'ab'];
+        yield 'URL' => ['[https://example.com](javascript:1)', 'https\://example.com', 'https://example.com'];
+        yield 'URL in a mark' => ['*[https://example.com](javascript:1)* https://e.org', '**https\://example.com** https\://e.org', "\e[1mhttps://example.com\e[0m https://e.org"];
+        yield 'underscores of two links' => ['[_a](javascript:1)[b_](javascript:1)', '\_ab\_', '_ab_'];
+        yield 'entity across the edge' => ['[a &](javascript:1)copy;', 'a \&copy;', 'a &copy;'];
         yield 'block marker' => ['[# a](javascript:1)', '\# a', '# a'];
     }
 

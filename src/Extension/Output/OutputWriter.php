@@ -129,9 +129,13 @@ final class OutputWriter
     public function write(OutputNode $node, bool $trustedRaw = false, bool $svgImage = false, ?Node $at = null, string $pad = ''): string
     {
         $this->check($node, $trustedRaw, 1);
+        $outer = $this->at;
         $this->at = $at;
-
-        return ($pad === '' || self::startsWithBlocks($node) ? '' : $pad) . $this->html($node, $svgImage);
+        try {
+            return ($pad === '' || self::startsWithBlocks($node) ? '' : $pad) . $this->html($node, $svgImage);
+        } finally {
+            $this->at = $outer;
+        }
     }
 
     /**
