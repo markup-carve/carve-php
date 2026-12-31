@@ -123,7 +123,7 @@ final class TreeDecoder
      */
     public static function fromArray(array $tree): ?Node
     {
-        $json = DeepJson::encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $json = json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, DeepJson::DEPTH);
 
         return $json === false ? null : self::json($json);
     }
@@ -405,6 +405,6 @@ final class TreeDecoder
 
     private function number(mixed $value): mixed
     {
-        return $this->jsonNumbers && is_float($value) ? json_decode((string)DeepJson::encode($value)) : $value;
+        return $this->jsonNumbers && is_float($value) ? json_decode((string)json_encode($value)) : $value;
     }
 }

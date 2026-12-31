@@ -392,7 +392,7 @@ final class ReadonlyInput
         if (!is_object($value)) {
             if (is_float($value) && !$this->readBack) {
                 // An integral float reads back as the integer its JSON text decodes to.
-                return json_decode((string)DeepJson::encode($value));
+                return json_decode((string)json_encode($value));
             }
 
             return is_array($value) ? $this->list($value) : $value;

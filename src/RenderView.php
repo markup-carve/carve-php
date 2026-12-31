@@ -53,7 +53,7 @@ final class RenderView
             $view = DeepJson::decode($json);
             if ($view instanceof stdClass) {
                 $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
-                $json = (string)DeepJson::encode($this->withoutOrigins($view), $flags);
+                $json = (string)json_encode($this->withoutOrigins($view), $flags, DeepJson::DEPTH);
             }
         }
 

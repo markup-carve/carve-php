@@ -73,24 +73,6 @@ final class DeepJson
     }
 
     /**
-     * `json_encode()` for a value that can hold a tree. A float keeps the shortest digits that read back whatever the ini
-     * setting `serialize_precision` is: TreeNumbers refuses any longer spelling.
-     */
-    public static function encode(mixed $value, int $flags = 0): string|false
-    {
-        $precision = (string)ini_get('serialize_precision');
-        if ($precision === '-1') {
-            return json_encode($value, $flags, self::DEPTH);
-        }
-        ini_set('serialize_precision', '-1');
-        try {
-            return json_encode($value, $flags, self::DEPTH);
-        } finally {
-            ini_set('serialize_precision', $precision);
-        }
-    }
-
-    /**
      * The values read so far of the containers nested deeper than one piece, by the string that stands for each.
      *
      * @var array<string, \stdClass|array<array-key, Json>>
