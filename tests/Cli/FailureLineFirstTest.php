@@ -144,10 +144,17 @@ final class FailureLineFirstTest extends TestCase
         self::assertIsResource($process);
 
         self::assertSame($status, proc_close($process));
-        $lines = file($this->dir . '/err');
-        self::assertIsArray($lines);
-        self::assertCount(12000 + count($last), $lines);
-        self::assertStringStartsWith($last === [] ? $file : 'carve[input-unreadable]: none', $lines[0]);
+        // The log does not fit in the memory of the test itself.
+        $log = fopen($this->dir . '/err', 'r');
+        self::assertIsResource($log);
+        $first = (string)fgets($log);
+        $lines = 1;
+        while (fgets($log) !== false) {
+            $lines++;
+        }
+        fclose($log);
+        self::assertSame(12000 + count($last), $lines);
+        self::assertStringStartsWith($last === [] ? $file : 'carve[input-unreadable]: none', $first);
     }
 
     public function testAnImportReportMayNotBeTheOutputUnderAnotherName(): void
