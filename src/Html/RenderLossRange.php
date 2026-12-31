@@ -108,7 +108,9 @@ final class RenderLossRange
     {
         $key = $node->f['key'] ?? null;
         $key = is_string($key) ? $key : null;
-        $range = $ranges->locate($source, $key, $slots, $node->start, $node->end, $node->file);
+        $used = $node->linkDefinition;
+        $used = $used === null || $used->file !== $node->file || $used->start < 0 ? null : new ByteRange($used->start, $used->end);
+        $range = $ranges->locate($source, $key, $slots, $node->start, $node->end, $node->file, $used);
         if ($range !== null) {
             return [$range->startOffset, $range->endOffset];
         }
