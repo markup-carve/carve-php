@@ -60,9 +60,10 @@ final readonly class DjotAttributeRun
                 return new self(false, 0, $source);
             }
 
-            [$below, $refused] = $state === 'fail' && $endsLine ? [0, true] : $blanks($at, true);
+            // djot.js ends a run on the line that closes it or that it fails at the end of, above any blank line.
+            [$below, $refused] = $state === 'done' || $endsLine ? [0, true] : $blanks($at, true);
 
-            if ($state === 'fail' && !$refused && $at + $below >= $count - 1) {
+            if (!$refused && $at + $below >= $count - 1) {
                 // djot.js closes a run that fails before the end of its container's last line as a complete one.
                 $source = preg_replace('/\S*+\z/', '}', substr($source, 0, $end - strlen($line))) ?? $source;
 
