@@ -102,8 +102,8 @@ final class SnippetFindingPathsTest extends TestCase
             $diagnostics,
         );
         self::assertSame([
-            ['/children/1/children/1/children/0/href', 'c.crv', 25, 42],
-            ['/children/1/children/0/children/0/href', 'c.crv', 6, 23],
+            ['/children/1/children/1/children/0/href', 'c.crv', 29, 41],
+            ['/children/1/children/0/children/0/href', 'c.crv', 10, 22],
         ], $found);
     }
 

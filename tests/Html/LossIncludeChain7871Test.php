@@ -54,7 +54,7 @@ final class LossIncludeChain7871Test extends TestCase
             $details + ['profile' => 'article'],
         ];
 
-        yield 'destination' => ['destination-denied', "x\n\n[l](javascript:x)\n", 3, []];
+        yield 'destination' => ['destination-denied', "x\n\n[l](javascript:x)\n", 7, []];
         yield 'fallback' => ['extension-fallback-rendered', "x\n\n```img\nq\n```\n", 3, $image];
         yield 'failed renderer' => [
             'extension-renderer-failed', "x\n\n```img\nq\n```\n", 3, $image + [

@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Resolve\Walk;
 
 /**
  * C2-W-138: source spans for both renderers, independent of the path of the use.
@@ -19,12 +23,19 @@ use MarkupCarve\Carve\Node;
 final class DeniedRanges
 {
     /**
-     * @var array<string, \MarkupCarve\Carve\Diagnostics\ByteRange>|null
+     * The first definition of each key, by the included file it stands in; '' is the document. Null until it is read.
+     *
+     * @var array<string, array<string, \MarkupCarve\Carve\Diagnostics\ByteRange>>|null
      */
     private ?array $definitions = null;
 
     /**
-     * @var array<string, \MarkupCarve\Carve\Diagnostics\ByteRange|null>
+     * Whether the definitions of the included files are read too.
+     */
+    private bool $walked = false;
+
+    /**
+     * @var array<string, array<string, \MarkupCarve\Carve\Diagnostics\ByteRange|null>>
      */
     private array $destinations = [];
 
@@ -33,40 +44,79 @@ final class DeniedRanges
     }
 
     /**
-     * The link definition of `$key` in the source, or null.
+     * The link definition of `$key` in the source, or in the included file `$file`, or null.
      */
-    public function definition(?string $key): ?ByteRange
+    public function definition(?string $key, ?string $file = null): ?ByteRange
     {
         if ($key === null) {
             return null;
         }
-        $this->definitions ??= $this->indexDefinitions();
+        if ($this->definitions === null || ($file !== null && !$this->walked)) {
+            $this->definitions = [];
+            $this->walked = $file !== null;
+            $this->index($this->walked ? $this->nodes() : $this->doc->children ?? []);
+        }
 
-        return $this->definitions[$key] ?? null;
+        return $this->definitions[$file ?? ''][$key] ?? null;
     }
 
     /**
-     * @return array<string, \MarkupCarve\Carve\Diagnostics\ByteRange>
+     * The nodes a definition can be among: an include can stand in any container.
+     *
+     * @return iterable<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Node>
      */
-    private function indexDefinitions(): array
+    private function nodes(): iterable
     {
-        $definitions = [];
-        foreach ($this->doc->children ?? [] as $child) {
-            if ($child instanceof LinkReferenceDefinition && $child->pos !== null && $child->pos->file === null) {
-                $definitions[$child->key] ??= new ByteRange($child->pos->startOffset, $child->pos->endOffset);
+        if ($this->doc instanceof Document) {
+            yield from $this->blocks($this->doc);
+
+            return;
+        }
+        $stack = [$this->doc];
+        while ($stack !== []) {
+            $node = array_pop($stack);
+
+            yield $node;
+
+            array_push($stack, ...array_reverse(Walk::allKids($node)));
+        }
+    }
+
+    /**
+     * @return iterable<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function blocks(Document $doc): iterable
+    {
+        $walker = new NodeWalker($doc);
+        $stack = [$doc];
+        while ($stack !== []) {
+            $node = array_pop($stack);
+
+            yield $node;
+
+            if (!$node instanceof Paragraph && !$node instanceof Heading) {
+                array_push($stack, ...array_reverse($walker->children($node)));
             }
-            if (
-                $child instanceof Node && $child->kind === NodeType::LinkReferenceDefinition
-                && $child->file === null && $child->start >= 0
-            ) {
-                $key = $child->f['key'] ?? null;
+        }
+    }
+
+    /**
+     * @param iterable<object> $nodes
+     */
+    private function index(iterable $nodes): void
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof LinkReferenceDefinition && $node->pos !== null) {
+                $range = new ByteRange($node->pos->startOffset, $node->pos->endOffset);
+                $this->definitions[$node->pos->file ?? ''][$node->key] ??= $range;
+            }
+            if ($node instanceof Node && $node->kind === NodeType::LinkReferenceDefinition && $node->start >= 0) {
+                $key = $node->f['key'] ?? null;
                 if (is_string($key)) {
-                    $definitions[$key] ??= new ByteRange($child->start, $child->end);
+                    $this->definitions[$node->file ?? ''][$key] ??= new ByteRange($node->start, $node->end);
                 }
             }
         }
-
-        return $definitions;
     }
 
     /**
@@ -75,10 +125,11 @@ final class DeniedRanges
      * @param array<string, string|int> $slots
      * @param int $end
      * @param int $start
+     * @param string|null $file The included file whose text `$source` is.
      */
-    public function locate(string $source, ?string $key, array $slots, int $start, int $end): ?ByteRange
+    public function locate(string $source, ?string $key, array $slots, int $start, int $end, ?string $file = null): ?ByteRange
     {
-        $definition = $this->definition($key);
+        $definition = $this->definition($key, $file);
         if (isset($slots['attribute'])) {
             $range = $this->attribute($source, $slots, $start, $end);
             if ($range !== null || $definition === null) {
@@ -90,11 +141,11 @@ final class DeniedRanges
         if ($key === null || $definition === null) {
             return null;
         }
-        if (!array_key_exists($key, $this->destinations)) {
-            $this->destinations[$key] = $this->destination($source, $definition);
+        if (!array_key_exists($key, $this->destinations[$file ?? ''] ?? [])) {
+            $this->destinations[$file ?? ''][$key] = $this->destination($source, $definition);
         }
 
-        return $this->destinations[$key];
+        return $this->destinations[$file ?? ''][$key];
     }
 
     private function destination(string $source, ByteRange $definition): ?ByteRange

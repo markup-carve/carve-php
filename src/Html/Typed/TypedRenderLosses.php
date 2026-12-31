@@ -52,9 +52,14 @@ final class TypedRenderLosses
      * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses Every loss of the render, those `allowLosses` names included.
      * @param \MarkupCarve\Carve\Ast\Node\Document|null $before The tree before the document transforms, which may
      *   have moved a node out of its include.
+     * @param array<string, string> $files The text of each included file, by id.
      */
-    public function __construct(private readonly Options $o, array $losses, private readonly ?Document $before = null)
-    {
+    public function __construct(
+        private readonly Options $o,
+        array $losses,
+        private readonly ?Document $before = null,
+        private readonly array $files = [],
+    ) {
         $this->fallbacks = new WeakMap();
         foreach ($losses as $loss) {
             $node = $loss->at;
@@ -200,26 +205,42 @@ final class TypedRenderLosses
         $start = $pos->startOffset;
         $end = $pos->endOffset;
         // C2-N-063: a node of an included file is ranged in that file, by its own position, not by a search of the source.
-        if ($source === null || $pos->file !== null) {
+        if ($source === null) {
             return [$start, $end];
         }
-
-        if ($loss->code === 'destination-denied') {
-            $key = $loss->at instanceof Link || $loss->at instanceof Image ? $loss->at->key : null;
-            $range = $denied->locate($source, $key, $loss->slots, $start, $end);
-            if ($range !== null) {
-                return [$range->startOffset, $range->endOffset];
-            }
-            if (isset($loss->slots['attribute'])) {
-                return [$start, $end];
-            }
-        }
+        $text = $pos->file === null ? $source : $this->files[$pos->file] ?? null;
 
         return match (DiagnosticCode::tryFrom($loss->code)) {
-            DiagnosticCode::CarrierAttributeDropped => $this->droppedRange($source, $loss, $start, $end, $ranges, $denied),
-            DiagnosticCode::DestinationDenied => $this->destinationRange($source, $loss->at, $start, $end, $ranges),
+            DiagnosticCode::CarrierAttributeDropped => $pos->file === null
+                ? $this->droppedRange($source, $loss, $start, $end, $ranges, $denied) : [$start, $end],
+            DiagnosticCode::DestinationDenied => $text === null
+                ? [$start, $end] : $this->deniedRange($text, $loss, $pos, $ranges->in($pos->file), $denied),
             default => [$start, $end],
         };
+    }
+
+    /**
+     * @param string $source The text of the node's file.
+     * @param \MarkupCarve\Carve\Html\RenderLoss $loss
+     * @param \MarkupCarve\Carve\Ast\Value\Position $pos
+     * @param \MarkupCarve\Carve\Html\RenderLossRange $ranges
+     * @param \MarkupCarve\Carve\Html\DeniedRanges $denied
+     *
+     * @return array{int, int}
+     */
+    private function deniedRange(string $source, RenderLoss $loss, Position $pos, RenderLossRange $ranges, DeniedRanges $denied): array
+    {
+        $key = $loss->at instanceof Link || $loss->at instanceof Image ? $loss->at->key : null;
+        $range = $denied->locate($source, $key, $loss->slots, $pos->startOffset, $pos->endOffset, $pos->file);
+        if ($range !== null) {
+            return [$range->startOffset, $range->endOffset];
+        }
+        // The destination of a reference with no definition in its included file stands in a file further out.
+        if (isset($loss->slots['attribute']) || ($pos->file !== null && $key !== null)) {
+            return [$pos->startOffset, $pos->endOffset];
+        }
+
+        return $this->destinationRange($source, $loss->at, $pos->startOffset, $pos->endOffset, $ranges);
     }
 
     /**
