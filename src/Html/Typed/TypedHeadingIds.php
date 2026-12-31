@@ -111,7 +111,7 @@ final class TypedHeadingIds
             return;
         }
         $this->scan($doc->children);
-        if ($this->refused && ($o->headingIds !== HeadingIds::Off || $this->references !== [])) {
+        if ($this->refused && $o->headingIds !== HeadingIds::Off) {
             throw new UnsupportedNode();
         }
         // Ids and keys are made of the glyphs, also where the render writes the source of a mark.

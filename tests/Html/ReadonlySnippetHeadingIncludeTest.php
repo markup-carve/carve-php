@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Option\Includes;
 use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -45,5 +47,38 @@ final class ReadonlySnippetHeadingIncludeTest extends TestCase
             $this->assertSame(1, $calls);
             $this->assertStringContainsString('answer 1', $html);
         }
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function references(): array
+    {
+        return [
+            'a definition' => ["[t][b]\n\n[b]: #dest\n", '<a href="#dest">t</a>'],
+            'no target' => ["[t][b]\n", '[t][b]'],
+            'an authored id' => ["{#own}\n= B {{ \$v }}\n\n[t][B 1]\n", '<a href="#own">t</a>'],
+        ];
+    }
+
+    #[DataProvider('references')]
+    public function testTheResolverIsAskedOnceWithoutHeadingIds(string $reference, string $expected): void
+    {
+        $calls = 0;
+        $includes = new Includes(static function () use (&$calls): IncludeResponse {
+            $calls++;
+
+            return new IncludeResponse("answer $calls\n", 'part.crv');
+        });
+        $source = "{\$v}: 1\n\n= A {{ \$v }}\n\nx[^n]\n\n[^n]: N\n\n" . $reference;
+        $html = Carve::render($source . "\n{{ part.crv }}\n", new Options(headingIds: HeadingIds::Off, includes: $includes));
+
+        $this->assertSame(1, $calls);
+        $this->assertStringContainsString('answer 1', $html);
+        $this->assertStringContainsString($expected, $html);
+        $this->assertSame(
+            Engine::toHtml($source, ['headingIds' => 'off']),
+            Carve::render($source, new Options(headingIds: HeadingIds::Off)),
+        );
     }
 }
