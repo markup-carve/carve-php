@@ -17,11 +17,17 @@ final class ImportLossReport
     private array $files = [];
 
     /**
+     * Null for standard error.
+     */
+    private readonly ?WriteTarget $target;
+
+    /**
      * @param string $path A file, or `-` for standard error.
      * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      */
     public function __construct(private readonly string $path, private readonly ErrorOutput $err)
     {
+        $this->target = $path === '-' ? null : new WriteTarget($path);
     }
 
     public function add(ImportedFile $file): void
@@ -44,12 +50,7 @@ final class ImportLossReport
     public function write(): void
     {
         $json = '{"files":[' . implode(',', $this->files) . "]}\n";
-        $written = match ($this->path) {
-            '' => false,
-            '-' => $this->err->end($json),
-            default => @file_put_contents((new FilePath($this->path, 'php://stdout'))->writable(), $json) === strlen($json),
-        };
-        if (!$written) {
+        if (!($this->target === null ? $this->err->end($json) : $this->target->write($json))) {
             throw new OutputError($this->path . ': cannot be written');
         }
     }

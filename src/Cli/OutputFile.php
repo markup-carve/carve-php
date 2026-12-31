@@ -29,7 +29,7 @@ final class OutputFile
 
     private int $current = 0;
 
-    private readonly FilePath $file;
+    private readonly WriteTarget $target;
 
     /**
      * @param string $path
@@ -38,9 +38,10 @@ final class OutputFile
      */
     public function __construct(private readonly string $path, array $inputs, $in)
     {
-        $this->file = new FilePath($path, 'php://stdout');
+        $this->target = new WriteTarget($path);
+        $file = new FilePath($path, 'php://stdout');
         foreach (array_values($inputs) as $index => $input) {
-            if ($input->isFileOf($this->file, $in)) {
+            if ($input->isFileOf($file, $in)) {
                 $this->withoutProduct[$index] = true;
             }
         }
@@ -59,7 +60,7 @@ final class OutputFile
      */
     public function write(string $product): void
     {
-        $this->products ??= $this->open('php://temp', 'w+b');
+        $this->products ??= @fopen('php://temp', 'w+b') ?: throw $this->unwritable();
         if (@fwrite($this->products, $product) !== strlen($product)) {
             // Incomplete products must not replace a file.
             $this->products = null;
@@ -81,21 +82,10 @@ final class OutputFile
         }
         $size = ftell($this->products);
         rewind($this->products);
-        if (@stream_copy_to_stream($this->products, $this->open($this->file->writable(), 'wb')) !== $size) {
+        $stream = $this->target->open();
+        if ($stream === false || @stream_copy_to_stream($this->products, $stream) !== $size) {
             throw $this->unwritable();
         }
-    }
-
-    /**
-     * @throws \MarkupCarve\Carve\Cli\InputError
-     *
-     * @return resource
-     */
-    private function open(string $path, string $mode)
-    {
-        $stream = $path === '' ? false : @fopen($path, $mode);
-
-        return $stream === false ? throw $this->unwritable() : $stream;
     }
 
     private function unwritable(): InputError

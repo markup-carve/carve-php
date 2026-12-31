@@ -79,6 +79,11 @@ final class Command
     private const RENDER_TARGETS = ['html', 'markdown', 'plain', 'ansi'];
 
     /**
+     * @var array<string, true>
+     */
+    private const REPORTS = ['report-losses' => true, 'report-includes' => true];
+
+    /**
      * Flags that set one option: `softBreak` and the count `headingShift` (C2-T-010), `allowLosses` one code per instance
      * (C2-T-027) and `maxLosses` (C2-T-029).
      *
@@ -230,6 +235,10 @@ HELP;
         if (($parsed['values']['write'] ?? false) && in_array('-', array_column($files, 'path'), true)) {
             throw new UsageError('cannot write standard input in place');
         }
+        $reports = array_map(
+            static fn (string $path): ?WriteTarget => $path === '-' ? null : new WriteTarget($path),
+            array_filter(array_intersect_key($parsed['values'], self::REPORTS), is_string(...)),
+        );
         [$status, $records, $includeRecords] = self::runFiles($parsed, $files, $in, $out, $err);
         if (($parsed['values']['llms'] ?? false) === true) {
             fwrite($out, (new LintSummary())->ofRecords($records, count($files)) . "\n");
@@ -240,7 +249,7 @@ HELP;
             $halve = static fn (array $m): string => substr($m[0], 0, intdiv(strlen($m[0]), 2));
             fwrite($out, (string)preg_replace_callback('/^ +/m', $halve, $json) . "\n");
         }
-        self::writeReports($parsed, $records, $includeRecords, $err);
+        self::writeReports($reports, $records, $includeRecords, $err);
 
         return $status;
     }
@@ -291,26 +300,23 @@ HELP;
     }
 
     /**
-     * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @param array<string, \MarkupCarve\Carve\Cli\WriteTarget|null> $targets By flag in the order of the command line, null
+     *   for standard error.
      * @param array<array<string, mixed>> $records
      * @param array<array<string, mixed>> $includeRecords
      * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      */
-    private static function writeReports(array $parsed, array $records, array $includeRecords, ErrorOutput $err): void
+    private static function writeReports(array $targets, array $records, array $includeRecords, ErrorOutput $err): void
     {
-        foreach (['report-losses', 'report-includes'] as $flag) {
-            $path = $parsed['values'][$flag] ?? null;
-            if (!is_string($path)) {
-                continue;
-            }
+        foreach ($targets as $flag => $target) {
             $entries = $flag === 'report-includes' ? $includeRecords : $records;
             $report = (new ReportJson())->encode(['files' => $entries]) . "\n";
-            if ($path === '-') {
+            if ($target === null) {
                 $err->write($report);
-            } elseif ($path === '' || @file_put_contents((new FilePath($path, 'php://stdout'))->writable(), $report) === false) {
-                throw new InputError($path . ': cannot be written', 'output-unwritable');
+            } elseif (!$target->write($report)) {
+                throw new InputError($target->given . ': cannot be written', 'output-unwritable');
             }
         }
     }

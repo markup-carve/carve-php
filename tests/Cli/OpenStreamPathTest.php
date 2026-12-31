@@ -120,6 +120,48 @@ final class OpenStreamPathTest extends TestCase
     }
 
     /**
+     * PHP gives the number of a closed stream to the next file it opens, such as the one that holds a large product.
+     */
+    #[TestWith(['fmt large.crv -o /dev/fd/4'])]
+    #[TestWith(['import --from html large.html -o /dev/fd/4'])]
+    #[TestWith(['import --from html large.html -o out --report-losses /dev/fd/4'])]
+    #[TestWith(['import --from html LOSSES.html --report-losses /dev/fd/4'])]
+    #[TestWith(['render LOSSES.crv --report-losses /dev/fd/4'])]
+    public function testAClosedStreamIsNotAFileThatPhpOpensLater(string $command): void
+    {
+        $text = str_repeat('word ', 500_000);
+        file_put_contents($this->dir . '/large.crv', $text . "end\n");
+        file_put_contents($this->dir . '/large.html', '<p>' . $text . 'end</p>');
+        // A long name stands on every line, so few losses fill the memory for the lines that wait.
+        file_put_contents($this->dir . '/losses.html', str_repeat('<p>a<script>x</script></p>', 100));
+        file_put_contents($this->dir . '/losses.crv', str_repeat("[x](javascript:x)\n\n", 100));
+        // PHP reads the program from 3.
+        $command = (string)preg_replace_callback(
+            '~LOSSES(\S+)~',
+            static fn (array $match): string => str_repeat(str_repeat('./', 1900) . 'losses' . $match[1] . ' ', 7),
+            $command,
+        ) . ' 3>&- 4>&-';
+        $line = "carve[output-unwritable]: /dev/fd/4: cannot be written\n";
+        [$status, , $err] = $this->pipe($command);
+
+        self::assertSame([2, $line], [$status, substr($err, 0, strlen($line))]);
+    }
+
+    /**
+     * C2-T-015
+     */
+    public function testReportsToStandardErrorKeepTheOrderOfTheFlags(): void
+    {
+        $losses = $this->pipe('render in.crv --report-losses -', 2)[2];
+        $includes = $this->pipe('render in.crv --report-includes -', 2)[2];
+        [$losses, $includes] = [strstr($losses, '{'), strstr($includes, '{')];
+
+        self::assertNotSame($losses, $includes);
+        self::assertStringEndsWith($losses . $includes, $this->pipe('render in.crv --report-losses - --report-includes -', 2)[2]);
+        self::assertStringEndsWith($includes . $losses, $this->pipe('render in.crv --report-includes - --report-losses -', 2)[2]);
+    }
+
+    /**
      * @param string $command
      * @param int $piped The stream that is a pipe, 1 or 2. The other one is a file.
      *
