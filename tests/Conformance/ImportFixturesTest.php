@@ -85,29 +85,39 @@ final class ImportFixturesTest extends TestCase
             'tree' => [
                 'type' => 'document',
                 'astVersion' => '3.0',
-                'children' => [[
-                    'type' => 'table',
-                    'columns' => [['type' => 'table_column']],
-                    'children' => [[
-                        'type' => 'table_body',
-                        'children' => [[
-                            'type' => 'table_row',
-                            'children' => [[
-                                'type' => 'table_cell',
-                                'header' => false,
-                                'children' => [[
-                                    'type' => 'cell_paragraph',
-                                    'children' => [
-                                        ['type' => 'text', 'value' => 'a'],
-                                        ['type' => 'hard_break', 'attrs' => ['keyValues' => [['title', 'x']]]],
-                                        ['type' => 'code', 'value' => 'c d'],
-                                        ['type' => 'text', 'value' => 'b'],
+                'children' => [
+                    [
+                        'type' => 'table',
+                        'columns' => [['type' => 'table_column']],
+                        'children' => [
+                            [
+                                'type' => 'table_body',
+                                'children' => [
+                                    [
+                                        'type' => 'table_row',
+                                        'children' => [
+                                            [
+                                                'type' => 'table_cell',
+                                                'header' => false,
+                                                'children' => [
+                                                    [
+                                                        'type' => 'cell_paragraph',
+                                                        'children' => [
+                                                            ['type' => 'text', 'value' => 'a'],
+                                                            ['type' => 'hard_break', 'attrs' => ['keyValues' => [['title', 'x']]]],
+                                                            ['type' => 'code', 'value' => 'c d'],
+                                                            ['type' => 'text', 'value' => 'b'],
+                                                        ],
+                                                    ],
+                                                ],
+                                            ],
+                                        ],
                                     ],
-                                ]],
-                            ]],
-                        ]],
-                    ]],
-                ]],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
             ],
             'carve' => "| a\\ |\n+ `c d`b |\n",
             'losses' => [
