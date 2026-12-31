@@ -144,9 +144,13 @@ final class TableInclude
         return [$text, $kept];
     }
 
-    public static function malformed(string $source, string $separator): bool
+    /**
+     * The offset of the quote that no later quote closes (C2-B-181), or null.
+     */
+    public static function unclosedQuote(string $source, string $separator): ?int
     {
         $quoted = false;
+        $quote = 0;
         $fieldStart = true;
         for ($i = 0, $n = strlen($source); $i < $n; $i++) {
             $ch = $source[$i];
@@ -155,6 +159,7 @@ final class TableInclude
                     $i++;
                 } elseif ($quoted || $fieldStart) {
                     $quoted = !$quoted;
+                    $quote = $i;
                 }
             } elseif (!$quoted && ($ch === $separator || $ch === "\n")) {
                 $fieldStart = true;
@@ -163,7 +168,7 @@ final class TableInclude
             }
         }
 
-        return $quoted;
+        return $quoted ? $quote : null;
     }
 
     /**

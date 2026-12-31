@@ -271,8 +271,9 @@ final class Expander
 
             return false;
         }
-        if (TableInclude::malformed($content, ($options['code'] ?? null) === 'tsv' ? "\t" : ',')) {
-            $this->findings->add('delimited-table-malformed', $table, $id);
+        $quote = TableInclude::unclosedQuote($content, ($options['code'] ?? null) === 'tsv' ? "\t" : ',');
+        if ($quote !== null) {
+            $this->findings->add('delimited-table-malformed', $table, $id, $bom + $quote, $bom + $quote + 1);
         }
         $node->children = [$table];
 
