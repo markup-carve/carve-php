@@ -168,7 +168,7 @@ trait BlocksRules3
                 $protected = $text;
             } else {
                 $traceFree = $this->w->repairTrace === null;
-                $protected = FirstLine::lead($text, $children, $this->w->lead, $path, $traceFree, $idAbove, $this->w->text);
+                $protected = FirstLine::lead($text, $children, $this->w->lead, $path, $traceFree, $idAbove, $this->w->text, $c->cappedDepth());
             }
             $kind = $this->w->repairTrace === null && $protected !== $text ? FirstLine::kind($text, $protected) : null;
             if ($kind !== null) {
@@ -177,9 +177,9 @@ trait BlocksRules3
                 $c->attributed = $attributed;
                 $c->kinds = [$kind => true];
                 $text = $this->inline->content($children, $path . '/children', $c, -1);
-                $protected = FirstLine::lead($text, $children, $this->w->lead, $path, true, $idAbove, $this->w->text);
+                $protected = FirstLine::lead($text, $children, $this->w->lead, $path, true, $idAbove, $this->w->text, $c->cappedDepth());
             }
-            $this->recordLead($text, $protected, $children, $path, $idAbove);
+            $this->recordLead($text, $protected, $children, $path, $idAbove, $c->cappedDepth());
             $text = $protected;
         }
         $text = $this->endContent($text, $children, $c);
@@ -205,8 +205,9 @@ trait BlocksRules3
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      * @param bool $idAbove
+     * @param int $depth `Context::cappedDepth()`.
      */
-    private function recordLead(string $text, string $protected, array $children, string $path, bool $idAbove): void
+    private function recordLead(string $text, string $protected, array $children, string $path, bool $idAbove, int $depth): void
     {
         if ($protected !== $text) {
             $this->w->text->unrecorded = true;
@@ -219,7 +220,7 @@ trait BlocksRules3
             return;
         }
         $bare = substr($text, 1);
-        if (FirstLine::lead($bare, $children, $this->w->lead, $path, false, $idAbove, $this->w->text) === $text) {
+        if (FirstLine::lead($bare, $children, $this->w->lead, $path, false, $idAbove, $this->w->text, $depth) === $text) {
             $this->w->text->recordedSpelling[$first][0] = true;
         }
     }
@@ -234,6 +235,7 @@ trait BlocksRules3
      * @param string $path
      * @param bool $idAbove Whether the attribute line above the paragraph holds an id.
      * @param \MarkupCarve\Carve\Writer\TextWriteContext|null $context
+     * @param int $depth `Context::cappedDepth()`.
      *
      * @return string
      */
@@ -244,6 +246,7 @@ trait BlocksRules3
         string $path,
         bool $idAbove = false,
         ?TextWriteContext $context = null,
+        int $depth = 0,
     ): string {
         if (!self::mayOpenBlock($text)) {
             return $text;
@@ -259,7 +262,7 @@ trait BlocksRules3
         $head ??= '';
         $key = null;
         if ($context?->leadMemo !== null) {
-            $key = self::leadKey($head, $text, $children, $context->nodeKeys);
+            $key = $depth . ' ' . self::leadKey($head, $text, $children, $context->nodeKeys);
             if (isset($context->leadMemo[$key])) {
                 return $context->leadMemo[$key];
             }
@@ -268,7 +271,8 @@ trait BlocksRules3
         $referenceLead = self::isReferenceLead($first instanceof AstNode ? $first : null, $text);
         $afterReference = $referenceLead ? (int)strpos($text, Atom::CLOSE) + 1 : 0;
         $nested = $head === '' ? [] : self::containers($head . 'x', $context);
-        $lead = self::readsAsParagraph($head . $text, $children, true, $nested)
+        // An escape can only turn the line into a paragraph, so the depth decides nothing for the escaped forms.
+        $lead = self::blocksOf($head . $text . "\n", max(0, $depth - count($nested)))->firstIsParagraph($nested)
             ? $text
             : self::escapedLead($text, $children, $head, $referenceLead, $afterReference, $nested);
         if ($key !== null) {
@@ -462,10 +466,13 @@ trait BlocksRules3
     /**
      * The block outline of a source without its inline pass: no later stage changes a block's kind, and the inline
      * nodes of a long paragraph cost far more than its blocks (carve-php#5664).
+     *
+     * @param string $source
+     * @param int $depth The containers around the source that count toward the depth cap (C2-B-190).
      */
-    public static function blocksOf(string $source): BlockOutline
+    public static function blocksOf(string $source, int $depth = 0): BlockOutline
     {
-        return OutlineSink::read($source)[0];
+        return OutlineSink::read($source, depth: $depth)[0];
     }
 
     /**

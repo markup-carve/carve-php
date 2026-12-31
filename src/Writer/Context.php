@@ -21,6 +21,16 @@ final class Context
     }
 
     /**
+     * C2-B-190: the containers around the leaf where a list marker no longer fits below them, 0 where every opener does.
+     */
+    public function cappedDepth(): int
+    {
+        $depth = $this->blockDepth + $this->untrackedDepth;
+
+        return $depth + 2 > Tables::BLOCK_DEPTH ? $depth : 0;
+    }
+
+    /**
      * Last code point written, -1 at the start of the content, 10 after a line break.
      */
     public int $last = -1;
