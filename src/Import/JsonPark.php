@@ -34,7 +34,8 @@ final class JsonPark
         $this->length = strlen($json);
         if ($this->length >= self::MIN_BYTES) {
             $file = new SplTempFileObject(0);
-            if ($file->fwrite($json) === $this->length) {
+            // A temporary folder that is full or missing raises a notice, and the text then stays on the heap.
+            if (@$file->fwrite($json) === $this->length) {
                 $this->file = $file;
                 $json = '';
 
