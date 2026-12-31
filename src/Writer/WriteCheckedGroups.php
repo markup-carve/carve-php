@@ -73,11 +73,10 @@ trait WriteCheckedGroups
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<int, GroupRange> $groups
      * @param string $source The local write.
-     * @param array<string, DecodedValue> $options
      *
      * @return array{array<int, true>, array<int, true>}
      */
-    private function groupRisks(Node $tree, array $groups, string $source, array $options): array
+    private function groupRisks(Node $tree, array $groups, string $source): array
     {
         $children = array_values($this->nodeRead->childList($tree));
         $risky = [];
@@ -86,7 +85,8 @@ trait WriteCheckedGroups
             // An escape can be a local guess. Only the group's own pass can confirm it.
             $risk = $undecided || str_contains(substr($source, $start, $end - $start), '\\');
             $plain = true;
-            foreach (array_slice($children, $first, $last - $first + 1) as $child) {
+            for ($i = $first; $i <= $last; $i++) {
+                $child = $children[$i];
                 $risk = $risk || $this->hasRoundRisk($child);
                 $plain = $plain && $this->plain($child);
             }
@@ -94,7 +94,7 @@ trait WriteCheckedGroups
             $fed += $plain ? [] : [$g => true];
         }
 
-        return [$risky + $this->askingGroups($tree, array_diff_key($groups, $risky), $source, $options), $fed];
+        return [$risky, $fed];
     }
 
     /**
@@ -117,7 +117,7 @@ trait WriteCheckedGroups
         $blocks = $requests->blocks($tree, null, $requests->among($source, $groups));
         $asking = [];
         foreach ($groups as $g => [$first, $last]) {
-            if (array_intersect_key($blocks, array_fill($first, $last - $first + 1, true)) !== []) {
+            if (array_intersect_key(array_fill($first, $last - $first + 1, true), $blocks) !== []) {
                 $asking[$g] = true;
             }
         }
@@ -160,7 +160,16 @@ trait WriteCheckedGroups
         array $risks,
     ): ?WriteResult {
         $children = array_values($this->nodeRead->childList($tree));
-        $kept = $this->keptGroups($children, $groups, $risks, $source);
+        [$risky, $fed] = $risks;
+        $asking = $this->askingGroups($tree, array_diff_key($groups, $risky), $source, $options);
+        $kept = $this->keptGroups($children, $groups, [$risky + $asking, $fed], $source);
+        $passesAll = $kept !== null;
+        if ($passesAll) {
+            $risky += $asking;
+        } elseif ($asking !== []) {
+            // The lint round takes the groups that ask where the check would hold too much of the source with them.
+            $kept = $this->keptGroups($children, $groups, $risks, $source);
+        }
         if ($kept === null) {
             return null;
         }
@@ -168,7 +177,7 @@ trait WriteCheckedGroups
         $sub = $this->nodeRead->withChildren($tree, array_values(array_intersect_key($children, $map)));
         $subLayout = $layout === null ? null : $this->remapRoot($layout, $map);
         [$subResult, $captures] = $this->recording(fn (): WriteResult => $this->writeChecked($sub, $subLayout, $options), true);
-        $finalRanges = $this->writtenRanges($subResult->source, $captures);
+        $finalRanges = $this->writtenRanges($subResult->source, $captures) ?? $this->repairedRanges($subResult->source);
         [$subLocal, $localRanges] = $captures[0] ?? ['', null];
         if (
             $subResult->diagnostics !== [] || $localRanges === null || $finalRanges === null
@@ -182,7 +191,7 @@ trait WriteCheckedGroups
             [, , $localStart, $localEnd] = $localRanges[$j];
             [, , $finalStart, $finalEnd] = $finalRanges[$j];
             $j++;
-            if (!isset($risks[0][$g])) {
+            if (!isset($risky[$g])) {
                 continue;
             }
             // A risky group that writes otherwise alone is decided with its neighbors.
@@ -192,7 +201,11 @@ trait WriteCheckedGroups
             }
             $forms[$g] = substr($subResult->source, $finalStart, $finalEnd - $finalStart);
         }
-        $joined = $this->joinedForms($source, $groups, $forms);
+        [$joined, $joinedRanges] = $this->joinedForms($source, $groups, $forms);
+        if ($passesAll) {
+            // With these the lint round sees without a read that it leaves each group as it is.
+            $this->localRanges = [$joined, $joinedRanges];
+        }
 
         return $joined === $parsed || $this->readsBack($joined, $this->trimmedPrint($tree, $layout, $options), $options)
             ? new WriteResult($joined, [])
@@ -200,7 +213,7 @@ trait WriteCheckedGroups
     }
 
     /**
-     * The group ranges of a source that one of the recorded writes or the last repair gave, null for any other.
+     * The group ranges of the last recorded write that gave this source, null where none did.
      *
      * @param string $source
      * @param array<int, array{string, array<int, GroupRange>|null}> $captures
@@ -215,20 +228,31 @@ trait WriteCheckedGroups
             }
         }
 
+        return null;
+    }
+
+    /**
+     * The group ranges of the last repair, null where it gave another source.
+     *
+     * @return array<int, GroupRange>|null
+     */
+    private function repairedRanges(string $source): ?array
+    {
         [$repaired, $ranges] = $this->repairedForm ?? [null, null];
 
         return $repaired === $source ? $ranges : null;
     }
 
     /**
-     * The local write with the forms of its groups. Keeps the group ranges of the join, so that the lint round sees
-     * without a read which groups it can leave as they are.
+     * The local write with the given forms of its groups, and the group ranges of the join.
      *
      * @param string $source
      * @param array<int, GroupRange> $groups
      * @param array<int, string> $forms
+     *
+     * @return array{string, array<int, GroupRange>}
      */
-    private function joinedForms(string $source, array $groups, array $forms): string
+    private function joinedForms(string $source, array $groups, array $forms): array
     {
         $joined = '';
         $ranges = [];
@@ -240,10 +264,8 @@ trait WriteCheckedGroups
             $ranges[$g] = [$first, $last, $from, strlen($joined), $undecided];
             $at = $end;
         }
-        $joined .= substr($source, $at);
-        $this->localRanges = [$joined, $ranges];
 
-        return $joined;
+        return [$joined . substr($source, $at), $ranges];
     }
 
     /**
