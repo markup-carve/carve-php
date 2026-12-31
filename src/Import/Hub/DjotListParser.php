@@ -39,7 +39,7 @@ final class DjotListParser extends ListParser
             return null;
         }
         // Only a bare marker would not match with the tag; the content keeps it, as the library compares it with the source.
-        $text = str_ends_with($line, "+\0") ? substr($line, 0, -1) : $line;
+        $text = str_ends_with($line, "\0") && trim($line) === '+' ? '+' : $line;
         $info = parent::parseListItemMarker(preg_replace(self::MARKER_TAB, '$1 ', $text, 1) ?? $text);
         if ($info === null) {
             return null;

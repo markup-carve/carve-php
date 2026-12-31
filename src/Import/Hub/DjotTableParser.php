@@ -15,9 +15,9 @@ use Djot\Parser\Block\TableParser;
 final class DjotTableParser extends TableParser
 {
     /**
-     * The suffix of a line that opens the body of a definition, see `DjotAttributeLines::blockMark()`.
+     * @var array<string, true> The marked texts that open the body of a definition, see `DjotMarkerDefinitions`.
      */
-    public string $blockMark = "\t";
+    public array $marked = [];
 
     private string $row = '';
 
@@ -29,7 +29,7 @@ final class DjotTableParser extends TableParser
     public function isTableRow(string $line): bool
     {
         // The library asks this to tell a block that opens the body of a definition from its term.
-        return str_ends_with($line, $this->blockMark) || $this->cells($line) !== null;
+        return isset($this->marked[$line]) || $this->cells($line) !== null;
     }
 
     public function stripRowAttributes(string $line): string

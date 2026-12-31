@@ -219,9 +219,11 @@ final class DjotBlockParser extends BlockParser
         $this->droppedGroups = [];
         $this->noteIdsApplied = false;
         $this->definitionsEnd = [null, 0];
+        $this->openDefinitions = null;
         $document = parent::parse($input);
         $this->document = null;
         $this->definitionsEnd = [null, 0];
+        $this->openDefinitions = null;
         $this->applyNoteIds($document);
         $this->notePositions = $this->positions($document);
         $this->noteAttributesKept = $this->keptAttributes();
@@ -255,7 +257,7 @@ final class DjotBlockParser extends BlockParser
         $code = $children[array_key_last($children)] ?? null;
         if ($code instanceof CodeBlock) {
             $code->setContent(DjotAttributeLines::untag($code->getContent()));
-            $blanks = new DjotCodeLines($this->sourceLines);
+            $blanks = new DjotCodeLines($this->codeLines);
             $blanks->restore($code, $lines, $start, $consumed, $this->sourceIndex(...), strspn($lines[$start], " \t"));
             $opener = $this->fencedBlockParser->parseCodeFenceOpener($lines[$start]);
             $last = $start + $consumed - 1;
