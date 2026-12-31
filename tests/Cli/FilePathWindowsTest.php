@@ -30,11 +30,14 @@ final class FilePathWindowsTest extends TestCase
     #[TestWith(['out.json', 'file://localhost/c:/work/out.json'])]
     #[TestWith(['out.json', 'file://C:\work\out.json'])]
     #[TestWith(['ÄÖ.json', 'äö.JSON'])]
+    #[TestWith(['ΟΔΟΣ', 'οδοσ'])]
+    #[TestWith(['οδος', 'οδοσ'])]
     #[TestWith(['C:\out.json', '..\..\..\out.json'])]
     #[TestWith(['C:\out.json', 'C:/../out.json'])]
     #[TestWith(['\\\\server\share\out.json', '//SERVER/share/x/../out.json'])]
     #[TestWith(['\\\\server\share\out.json', '\\\\server\share\..\..\out.json'])]
     #[TestWith(['\\\\server\share\out.json', '\\\\?\UNC\server\share\out.json'])]
+    #[TestWith(['\\\\server\share\out.json', '\\\\server\\\share\\\out.json'])]
     public function testNamesOfOneFile(string $left, string $right): void
     {
         $this->assertSameFile(true, $left, $right, new PathSyntax(true, 'C:\work'));
