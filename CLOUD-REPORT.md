@@ -56,7 +56,7 @@ All four equal the expected text, and a second `fmt` changes nothing. On the bas
 | --- | --- |
 | New tests before the fixes | failing for each issue |
 | `tests/Writer`, all files, with all fixes | 9364 tests, 0 failures, 2 skipped |
-| All other tests except `tests/Performance` | 47890 tests, 109 failures, 1285 skipped |
+| All other tests except `tests/Performance` | 47890 tests, 109 failures, 1385 skipped |
 | `tests/Performance` | 1 test, skipped by itself |
 | phpcs on the changed files | clean |
 | phpstan on `src/Writer`, `src/Block` and the new tests | 1 error, also on the base |
