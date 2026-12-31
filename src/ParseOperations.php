@@ -50,6 +50,7 @@ use MarkupCarve\Carve\Preservation\TablePreservationOutput;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Resolve\WalkView;
+use MarkupCarve\Carve\Snippet\CopyScopes;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\Writer;
@@ -536,6 +537,7 @@ trait ParseOperations
                 // The root facts a host cannot build: the included sources and the source of the view.
                 $engine->includeSources = $view->includeSources;
                 $engine->layout += $view->layout;
+                (new CopyScopes())->follow($view, $engine);
             }
 
             return $engine;

@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
@@ -231,7 +232,9 @@ final class TypedRenderLosses
     private function deniedRange(string $source, RenderLoss $loss, Position $pos, RenderLossRange $ranges, DeniedRanges $denied): array
     {
         $key = $loss->at instanceof Link || $loss->at instanceof Image ? $loss->at->key : null;
-        $range = $denied->locate($source, $key, $loss->slots, $pos->startOffset, $pos->endOffset, $pos->file);
+        $used = $this->position($loss->definition);
+        $used = $used === null || $used->file !== $pos->file ? null : new ByteRange($used->startOffset, $used->endOffset);
+        $range = $denied->locate($source, $key, $loss->slots, $pos->startOffset, $pos->endOffset, $pos->file, $used);
         if ($range !== null) {
             return [$range->startOffset, $range->endOffset];
         }

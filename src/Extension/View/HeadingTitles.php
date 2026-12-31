@@ -36,6 +36,13 @@ final class HeadingTitles
     private const HEADING_REFERENCE = 'heading-reference';
 
     /**
+     * What stands before the heading's id in the data of a cross-reference that copied its title.
+     *
+     * @var string
+     */
+    public const COPY = 'heading-xref:';
+
+    /**
      * The display text of each heading id, read before the transform edits the headings.
      *
      * @var array<string, list<\MarkupCarve\Carve\Ast\InlineContent>>
@@ -328,7 +335,7 @@ final class HeadingTitles
     {
         $link = new Link($children, '#' . $xref->key, attrs: $xref->attrs, data: $xref->data);
 
-        return $this->edit->withDataString($link, $this->owner, 'heading-xref:' . $xref->key);
+        return $this->edit->withDataString($link, $this->owner, self::COPY . $xref->key);
     }
 
     /**
