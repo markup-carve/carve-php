@@ -33,7 +33,7 @@ final class DjotParser8040Test extends TestCase
             ":: a\n: b\n:: %%\n: {.c}\n  = h\n",
         ];
 
-        yield 'a line that an empty note does not hold' => ["x[^n]\n\n :\n  [^n]:\n\ty\n", "x[^n]\n\n:: %%\n: %%\n\ny\n\n[^n]: %%\n"];
+        yield 'a line that an empty note does not hold' => ["x[^n]\n\n :\n  [^n]:\n\ty\n", "x[^n]\n\n:: %%\n: %%\n\n[^n]: %%\n\ny\n"];
     }
 
     #[DataProvider('cases')]
