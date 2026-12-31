@@ -60,6 +60,11 @@ final class Sink
     public array $fenceMetaLines = [];
 
     /**
+     * The GFM table rows with more cells than their header (C2-T-085).
+     */
+    public readonly GfmExcessCells $excessCells;
+
+    /**
      * The GFM source constructs `GfmAssessments` read (carve#7059).
      *
      * @var array<array{type: string, line: int, parent: int|null, denied?: bool, url?: string|null, label?: string}>
@@ -116,6 +121,7 @@ final class Sink
      */
     public function __construct(string $input = '', ?MarkdownDialect $dialect = null)
     {
+        $this->excessCells = new GfmExcessCells();
         $this->raw = new RawPlaceholders($input);
         $this->dialect = $dialect ?? new MarkdownDialect();
     }

@@ -123,6 +123,10 @@ renderer. Known losses of the 0.2 language: a loose list of one item is tight, a
 `import-element-mapped`), Djot reference links become inline links, a code fence keeps only its language, and Djot
 smart punctuation keeps its glyph. A finding names its byte range in the input where the importer can locate it.
 
+A GFM table row with more cells than its header drops the rest and reports `import-structure-repaired` (C2-T-085), often
+because of a bare `|` in a code span. It is the one loss for which a GFM `importDocument()` with `strictLosses` throws
+`CarveRenderError`; other losses stay in `diagnostics` with the severity `error`.
+
 `Carve::importDocument($bbcode, null, new PhpImport(ImportFormat::Bbcode))` imports BBCode (C2-T-076 to C2-T-079) with no extra
 package. Tags pair by name, case-insensitive; an unclosed tag or a stray closer stays literal text, and the content
 of `[code]`, `[c]`, `[icode]` and `[noparse]` is never read as tags. `[color]`, `[size]` and `[font]` keep their

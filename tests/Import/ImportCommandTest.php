@@ -70,6 +70,24 @@ final class ImportCommandTest extends TestCase
         $this->assertStringStartsWith('\\[a [b\\] c](x) ', $out);
     }
 
+    /**
+     * C2-T-085: a GFM table row with more cells than its header fails under `--strict-losses`.
+     */
+    public function testExcessGfmCellsAreALoss(): void
+    {
+        $gfm = "| a | b |\n|---|---|\n| 1 | `x | y` |\n";
+        [$status, $out, $err] = self::call(['import', '--from', 'gfm'], $gfm);
+        $this->assertSame([0, "|= a |= b |\n| 1 | `x |\n"], [$status, $out]);
+        $this->assertSame(
+            "<stdin>:3:1: warning import-structure-repaired Table row 2 has more cells than its header; dropped: y`\n",
+            $err,
+        );
+
+        [$status, $out, $err] = self::call(['import', '--from', 'gfm', '--strict-losses'], $gfm);
+        $this->assertSame([1, ''], [$status, $out]);
+        $this->assertStringStartsWith('carve[render-loss]: ', $err);
+    }
+
     public function testRawHtmlFlagKeepsComments(): void
     {
         [$status, $out] = self::call(['import', '--from', 'html', '--raw-html', '-'], '<!--c-->');

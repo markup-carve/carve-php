@@ -107,8 +107,8 @@ final class MarkdownHtml
             $footnoteLabels,
             $outerReferences,
         );
+        $lineBase = (int)preg_match_all('/\r\n?|\n/', substr($original, 0, strlen($original) - strlen($sink->markdownBody)));
         if (str_contains($input, '```') || str_contains($input, '~~~')) {
-            $lineBase = (int)preg_match_all('/\r\n?|\n/', substr($original, 0, strlen($original) - strlen($sink->markdownBody)));
             $fences = new FenceMetaLosses($sink, $lineBase, $foldedLines);
             $environment->addEventListener(DocumentParsedEvent::class, [$fences, 'onDocumentParsed'], PHP_INT_MAX - 2);
         }
@@ -121,6 +121,7 @@ final class MarkdownHtml
             );
         }
         $html = self::convert($environment, $input, $assessments, $sink);
+        $sink->excessCells->locate($lineBase, $foldedLines);
 
         if (!$abbreviations) {
             return $html;
@@ -246,7 +247,7 @@ final class MarkdownHtml
             $environment->addInlineParser(new GfmUrlParser(), self::PRIORITY);
             $environment->addExtension(new StrikethroughExtension());
             $environment->addInlineParser(new StrikeFlankDelimiterParser(), self::PRIORITY);
-            $environment->addExtension(new BudgetTableExtension($budget));
+            $environment->addExtension(new BudgetTableExtension($budget, $sink->excessCells));
             $environment->addInlineParser(new TaskMarkerParser(), self::TASK_PRIORITY);
             $environment->addRenderer(TaskListItemMarker::class, new TaskListItemMarkerRenderer());
             $environment->addExtension(new GfmFootnoteExtension($footnoteLabels));
