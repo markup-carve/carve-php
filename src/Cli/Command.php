@@ -149,18 +149,13 @@ final class Command
             return (new GitCommand())->main(array_slice($args, 1), $out, $err);
         }
         if (self::hasFlag($args, '--version', '-V')) {
-            fwrite($out, 'carve-php ' . (Carve::version() ?? 'unknown') . "\n");
-
-            return 0;
+            return (new StandardOutput($out))->finish($err, 'carve-php ' . (Carve::version() ?? 'unknown') . "\n");
         }
         if ((new MergeCommand())->applies($args)) {
             return (new MergeCommand())->main(array_slice($args, 1), $out, $err);
         }
         if (self::hasFlag($args, '--help', '-h')) {
-            if (self::commandHelp($args[0] ?? null, $out)) {
-                return 0;
-            }
-            $help = <<<'HELP'
+            $help = self::commandHelp($args[0] ?? null) ?? <<<'HELP'
 Carve 0.2 command line
 
 Usage: carve [command] [flags] [file ...]
@@ -193,9 +188,8 @@ Common file options: --output FILE (-o), --include-root DIR,
 Other command options: --option NAME=JSON (except import and merge)
 
 HELP;
-            fwrite($out, $help);
 
-            return 0;
+            return (new StandardOutput($out))->finish($err, $help);
         }
         if (($args[0] ?? null) === 'import') {
             return ImportCommand::main(array_slice($args, 1), $in, $out, $err);
@@ -243,31 +237,22 @@ HELP;
         );
         [$status, $records, $includeRecords] = self::runFiles($parsed, $files, $in, $out, $err);
         if (($parsed['values']['llms'] ?? false) === true) {
-            fwrite($out, (new LintSummary())->ofRecords($records, count($files)) . "\n");
+            (new StandardOutput($out))->write((new LintSummary())->ofRecords($records, count($files)) . "\n");
         }
         if ($parsed['values']['json'] ?? false) {
             $json = (new ReportJson())->encode(['files' => $records], pretty: true);
             // The carve-js command line indents by two spaces.
             $halve = static fn (array $m): string => substr($m[0], 0, intdiv(strlen($m[0]), 2));
-            fwrite($out, (string)preg_replace_callback('/^ +/m', $halve, $json) . "\n");
+            (new StandardOutput($out))->write((string)preg_replace_callback('/^ +/m', $halve, $json) . "\n");
         }
         self::writeReports($reports, $records, $includeRecords, $err);
 
         return $status;
     }
 
-    /**
-     * @param string|null $command
-     * @param resource $out
-     */
-    private static function commandHelp(?string $command, $out): bool
+    private static function commandHelp(?string $command): ?string
     {
-        if ($command !== 'import' && !isset(self::COMMANDS[$command ?? ''])) {
-            return false;
-        }
-        fwrite($out, (new CommandHelp())->text($command));
-
-        return true;
+        return $command === 'import' || isset(self::COMMANDS[$command ?? '']) ? (new CommandHelp())->text($command) : null;
     }
 
     /**
@@ -354,9 +339,10 @@ HELP;
                 }
             }
         } catch (InputError $e) {
-            // C2-T-062, as carve-js: a run stopped by a failing file still summarizes the files before it.
+            // C2-T-062, as carve-js: a run stopped by a failing file still summarizes the files before it. That failure is
+            // the one to report, also where the summary cannot be written.
             if (($parsed['values']['llms'] ?? false) === true && $records !== []) {
-                fwrite($out, (new LintSummary())->ofRecords($records, count($files)) . "\n");
+                @fwrite($out, (new LintSummary())->ofRecords($records, count($files)) . "\n");
             }
 
             throw $e;

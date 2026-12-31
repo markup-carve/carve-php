@@ -49,7 +49,7 @@ final class MergeCommand
         try {
             [$json, $keepLayout, $files, $help] = $this->parse($args);
             if ($help) {
-                fwrite($out, (new CommandHelp())->text('merge'));
+                (new StandardOutput($out))->write((new CommandHelp())->text('merge'));
 
                 return 0;
             }
@@ -62,14 +62,14 @@ final class MergeCommand
             if ($result->status === MergeStatus::Conflicted) {
                 // C2-T-065: both streams are buffered until the result is known.
                 if ($json) {
-                    fwrite($out, $this->json($result) . "\n");
+                    (new StandardOutput($out))->write($this->json($result) . "\n");
                 }
                 fwrite($err, "carve[merge-conflict]: tree changes conflict\n");
 
                 return 1;
             }
             [$output, $warning] = $this->output($result, $json, $snapshot);
-            fwrite($out, $output);
+            (new StandardOutput($out))->write($output);
             if ($warning !== '') {
                 fwrite($err, $warning);
             }
