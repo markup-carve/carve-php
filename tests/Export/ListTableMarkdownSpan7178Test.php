@@ -28,7 +28,7 @@ final class ListTableMarkdownSpan7178Test extends TestCase
 
         self::assertSame("|  |  |\n| --- | --- |\n| a | b |\n|  |  |\n", $result->output);
         self::assertSame(
-            ['table-header-row-demoted', 'table-span-flattened', 'table-span-flattened'],
+            ['table-span-flattened', 'table-span-flattened'],
             $result->codes(),
         );
         self::assertSame(
@@ -36,7 +36,7 @@ final class ListTableMarkdownSpan7178Test extends TestCase
                 '/children/0/slots/rows/0/children/1/children/0/children/0',
                 '/children/0/slots/rows/0/children/1/children/0/children/1',
             ],
-            array_map(static fn ($diagnostic): ?string => $diagnostic->path, array_slice($result->diagnostics, 1)),
+            array_map(static fn ($diagnostic): ?string => $diagnostic->path, $result->diagnostics),
         );
     }
 
@@ -47,8 +47,8 @@ final class ListTableMarkdownSpan7178Test extends TestCase
             (new MarkdownExporter())->export($tree, Opts::of(['strictLosses' => true, 'maxLosses' => 1]));
             self::fail('strictLosses accepted flattened span marks');
         } catch (CarveExportError $error) {
-            self::assertSame(['table-header-row-demoted'], array_map(static fn ($d): string => $d->code->value, $error->diagnostics));
-            self::assertSame(2, $error->suppressedDiagnostics);
+            self::assertSame(['table-span-flattened'], array_map(static fn ($d): string => $d->code->value, $error->diagnostics));
+            self::assertSame(1, $error->suppressedDiagnostics);
         }
     }
 
