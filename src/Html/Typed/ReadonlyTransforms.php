@@ -99,6 +99,11 @@ final class ReadonlyTransforms
      */
     private ?string $source = null;
 
+    /**
+     * @var array<string, string> The text of each included file, by id.
+     */
+    private array $includeSources = [];
+
     private bool $walkedSnippetNodes = false;
 
     /**
@@ -195,6 +200,7 @@ final class ReadonlyTransforms
      */
     private function fromParsed(ReadonlyHtml $html, ParseResult $parsed, string $source, array $all, ?OwnLines $ownLines): ?RenderResult
     {
+        $this->includeSources = TypedSources::origin($parsed->tree)->includeSources ?? [];
         $views = new ReadonlyRenderView();
         $view = $views->ofResolvedParse($parsed->tree, $this->opts, $source);
         $this->usesExpanded = $this->holdsUses($parsed->tree);
@@ -229,6 +235,7 @@ final class ReadonlyTransforms
     private function ofTree(Document $doc, array $all, ?TypedOptions $options, ?PhpRender $host): ?RenderResult
     {
         $this->source = TypedSources::origin($doc)?->source;
+        $this->includeSources = TypedSources::origin($doc)->includeSources ?? [];
         $view = $this->unchanged($doc);
         // A tree the render resolves again gets the render view, whose copies name no origin in the view a transform
         // gets.
@@ -399,7 +406,7 @@ final class ReadonlyTransforms
         ?string $source,
         Document $view,
     ): RenderResult {
-        $losses = new TypedRenderLosses($this->opts, $out->losses, $view);
+        $losses = new TypedRenderLosses($this->opts, $out->losses, $view, $this->includeSources);
         $counted = $losses->counted($out->losses);
         $located = $this->copies === null
             ? $losses->diagnostics($doc, $counted, $source)
