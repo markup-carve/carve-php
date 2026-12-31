@@ -21,6 +21,7 @@ use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportLossCode;
 use MarkupCarve\Carve\Export\ExportResult;
+use MarkupCarve\Carve\StrictLosses;
 use SplObjectStorage;
 
 /**
@@ -163,7 +164,7 @@ final class TypedExportLosses
             }
         }
         if ($options->strictLosses && ($kept !== [] || $suppressed > 0)) {
-            throw new CarveExportError($kept, $suppressed);
+            throw new CarveExportError((new StrictLosses($options))->asErrors($kept), $suppressed);
         }
 
         return new ExportResult($output, $kept, $suppressed);

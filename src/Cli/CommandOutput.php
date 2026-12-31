@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\EngineReplay;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Extension\Bundle;
@@ -24,6 +25,7 @@ use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\RenderResult;
+use MarkupCarve\Carve\StrictLosses;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -72,6 +74,7 @@ trait CommandOutput
         $retained = array_slice($losses, 0, is_int($limit) ? $limit : 100);
         if ($strictLoss) {
             $err->fail('render-loss', (new StrictLossGate($options))->message($display, count($losses)));
+            $retained = (new StrictLosses(new EngineOptions()))->asErrors($retained);
         } else {
             self::product($export->output, $out);
         }
