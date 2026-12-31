@@ -734,7 +734,7 @@ final class TypedMarkdownInlines
         }
         $title = $this->leaves->linkTitle($node->tooltip, $node->attrs, $node->key);
 
-        return '[' . $text . '](' . $destination . ($title === null ? '' : ' "' . MarkdownSyntax::escapeTitle($title) . '"') . ')';
+        return '[' . $text . '](' . $this->leaves->target($destination, $title) . ')';
     }
 
     private function span(Span $node): string
