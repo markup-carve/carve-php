@@ -2601,19 +2601,8 @@
         "suppressedDiagnostics": 0
     },
     "testFormerEngineInputsTakeTheReadonlyPath list table div 0": {
-        "output": "**grp**\n\n| a |  |\n| ---: | --- |\n| q | b |\n\nCap\n",
+        "output": "**grp**\n\n| a | ^ |\n| ---: | --- |\n| q | b |\n\nCap\n",
         "diagnostics": [
-            {
-                "code": "table-span-flattened",
-                "severity": "warning",
-                "channel": "render-loss",
-                "message": "Flattened a spanned table cell while rendering markdown",
-                "path": "/children/0/children/0/children/0/children/0/children/1",
-                "range": {
-                    "startOffset": 66,
-                    "endOffset": 69
-                }
-            },
             {
                 "code": "markdown-caption-flattened",
                 "severity": "warning",

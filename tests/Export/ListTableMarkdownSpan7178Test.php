@@ -19,7 +19,7 @@ final class ListTableMarkdownSpan7178Test extends TestCase
     /**
      * @var string
      */
-    private const SOURCE = "::: list-table\n- - a\n  - b\n- - ^\n  - <\n:::\n";
+    private const SOURCE = "::: list-table\n- - a\n  - b\n- - ^\n  - ^\n:::\n";
 
     public function testReportsEachFlattenedMarkAtItsListItem(): void
     {
