@@ -13,6 +13,7 @@ enum ExportLossCode: string
     case MarkdownContainerFlattened = 'markdown-container-flattened';
     case MarkdownCaptionFlattened = 'markdown-caption-flattened';
     case MarkdownAttributesDropped = 'markdown-attributes-dropped';
+    case MarkdownAbbreviationDropped = 'markdown-abbreviation-dropped';
     case FenceTitleDropped = 'fence-title-dropped';
     case RawHtmlEscaped = 'raw-html-escaped';
     case TableHeaderRowDemoted = 'table-header-row-demoted';

@@ -59,6 +59,7 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Export\BlockRun;
 use MarkupCarve\Carve\Export\CodeFence;
+use MarkupCarve\Carve\Export\ExportLossCode;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 
@@ -121,14 +122,28 @@ trait TypedMarkdownBlocks
             $node instanceof RawBlock => $this->flattened->rawBlock($node),
             $node instanceof LinkReferenceDefinition
                 => $this->leaves->linkDefinition($node, isset($this->leaves->referenced[$node->key])),
-            $node instanceof AbbreviationDef
-                => '*[' . MarkdownSyntax::escapeHtml($node->key) . ']: ' . MarkdownSyntax::escapeHtml($node->expansion) . "\n\n",
+            $node instanceof AbbreviationDef => $this->abbreviationDefinition($node),
             $node instanceof LeafExtension => $this->leafExtension($node),
             $node instanceof Footnote, $node instanceof Comment, $node instanceof Frontmatter,
             $node instanceof SnippetDefinition => '',
             $node instanceof CitationDefinition => $this->attributed($node, $node->attrs, static fn (): string => ''),
             default => throw new UnsupportedNode(),
         };
+    }
+
+    /**
+     * C2-T-084: Markdown has no abbreviation definitions, so one writes nothing. Its loss is recorded at its place,
+     * before its uses are known; the end of the export takes back those of the used definitions.
+     */
+    private function abbreviationDefinition(AbbreviationDef $node): string
+    {
+        $this->run->losses->record(
+            $node,
+            ExportLossCode::MarkdownAbbreviationDropped->value,
+            'Dropped an abbreviation definition that nothing uses in Markdown',
+        );
+
+        return '';
     }
 
     /**
