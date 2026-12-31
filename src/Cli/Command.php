@@ -202,12 +202,14 @@ HELP;
         }
         $log = new ErrorOutput($err);
         try {
-            return self::execute($args, $in, $out, $log);
+            $status = self::execute($args, $in, $out, $log);
         } catch (CarveOptionError|UsageError|InputError|CarveInputError|CarveWriteError $e) {
-            return $log->failWith($e);
+            $status = $log->failWith($e);
         } finally {
             $log->flush();
         }
+
+        return $log->close($status);
     }
 
     /**
@@ -250,7 +252,6 @@ HELP;
             fwrite($out, (string)preg_replace_callback('/^ +/m', $halve, $json) . "\n");
         }
         self::writeReports($reports, $records, $includeRecords, $err);
-        $err->finish();
 
         return $status;
     }

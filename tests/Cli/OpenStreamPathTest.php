@@ -208,6 +208,32 @@ final class OpenStreamPathTest extends TestCase
     }
 
     /**
+     * The second tree has a node that Carve cannot spell, so the run ends with an exception and status 1.
+     */
+    #[TestWith(['2>/dev/full', 2])]
+    #[TestWith(['2>&-', 2])]
+    #[TestWith(['', 1])]
+    public function testAProductLostOnStandardErrorOutranksARefusedFile(string $redirect, int $expected): void
+    {
+        $paragraph = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'x']]];
+        $group = static fn (array $child): array => [
+            'type' => 'figure_group',
+            'children' => [$child],
+            'caption' => ['type' => 'caption', 'children' => [$paragraph]],
+        ];
+        foreach (['good' => $paragraph, 'refused' => $group($group($paragraph))] as $name => $node) {
+            $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$node]];
+            file_put_contents($this->dir . '/' . $name . '.json', json_encode($tree));
+        }
+        [$status, , $err] = $this->pipe('fmt --from-ast good.json refused.json -o /dev/stderr ' . $redirect);
+
+        self::assertSame($expected, $status);
+        if ($redirect === '') {
+            self::assertMatchesRegularExpression('~^carve\\[writer-refused\\]: .*\\nx\\n$~s', $err);
+        }
+    }
+
+    /**
      * @param string $command
      * @param int $piped The stream that is a pipe, 1 or 2. The other one is a file.
      *

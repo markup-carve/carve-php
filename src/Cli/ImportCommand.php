@@ -114,35 +114,50 @@ final class ImportCommand
     {
         $log = new ErrorOutput($err);
         try {
-            try {
-                [$from, $options, $files, $output, $directory, $report] = self::parse($args);
-                // First, as `validatePaths()` asks for the files behind the paths, and a stream wrapper is refused before that.
-                $inputs = array_map(static fn (string $file): InputFile => new InputFile($file), $files === [] ? ['-'] : $files);
-                self::validatePaths($output, $report, $directory, $files);
-            } catch (CarveOptionError|UsageError $e) {
-                return self::fail($log, 'usage', $e->getMessage(), 2);
-            }
-            $format = ImportFormat::tryFrom($from ?? '');
-            if ($format === null) {
-                return self::fail($log, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html', 2);
-            }
-            if ($directory !== null) {
-                if (
-                    $format !== ImportFormat::Gfm || $output === null || $files !== []
-                    || $options !== ['rawHtml' => false]
-                ) {
-                    return self::fail($log, 'usage', 'directory import requires --from gfm --directory SOURCE --output TARGET', 2);
-                }
-
-                return self::importDirectory($directory, $output, $report, $out, $log);
-            }
-            $losses = $report === null ? null : new ImportLossReport($report, $log);
-            $import = static fn (InputFile $file) => self::importFile($file, $format, $options, $losses, $in, $log);
-
-            return self::importFiles($inputs, $import, $output, $losses, $in, $out, $log);
+            $status = self::run($args, $in, $out, $log);
         } finally {
             $log->flush();
         }
+
+        return $log->close($status);
+    }
+
+    /**
+     * @param array<string> $args
+     * @param resource $in
+     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $log
+     *
+     * @return int
+     */
+    private static function run(array $args, $in, $out, ErrorOutput $log): int
+    {
+        try {
+            [$from, $options, $files, $output, $directory, $report] = self::parse($args);
+            // First, as `validatePaths()` asks for the files behind the paths, and a stream wrapper is refused before that.
+            $inputs = array_map(static fn (string $file): InputFile => new InputFile($file), $files === [] ? ['-'] : $files);
+            self::validatePaths($output, $report, $directory, $files);
+        } catch (CarveOptionError|UsageError $e) {
+            return self::fail($log, 'usage', $e->getMessage(), 2);
+        }
+        $format = ImportFormat::tryFrom($from ?? '');
+        if ($format === null) {
+            return self::fail($log, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html', 2);
+        }
+        if ($directory !== null) {
+            if (
+                $format !== ImportFormat::Gfm || $output === null || $files !== []
+                || $options !== ['rawHtml' => false]
+            ) {
+                return self::fail($log, 'usage', 'directory import requires --from gfm --directory SOURCE --output TARGET', 2);
+            }
+
+            return self::importDirectory($directory, $output, $report, $out, $log);
+        }
+        $losses = $report === null ? null : new ImportLossReport($report, $log);
+        $import = static fn (InputFile $file) => self::importFile($file, $format, $options, $losses, $in, $log);
+
+        return self::importFiles($inputs, $import, $output, $losses, $in, $out, $log);
     }
 
     /**
@@ -184,7 +199,6 @@ final class ImportCommand
             }
             $target?->finish();
             $losses?->write();
-            $err->finish();
         } catch (InputError $e) {
             return self::fail($err, $e->category, $e->getMessage(), 2);
         } catch (OutputError $e) {

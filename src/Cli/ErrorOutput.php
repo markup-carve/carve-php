@@ -73,7 +73,7 @@ final class ErrorOutput
     }
 
     /**
-     * Text that the run was asked for: a product or a report. `finish()` fails where it was lost.
+     * Text that the run was asked for: a product or a report. `close()` fails the run where it was lost.
      */
     public function product(string $text): void
     {
@@ -82,16 +82,19 @@ final class ErrorOutput
     }
 
     /**
-     * Ends a run that has not failed.
+     * Ends the run, failed or not. Every way out passes here, as each of them may write what still waits.
      *
-     * @throws \MarkupCarve\Carve\Cli\InputError
+     * @return int The status, 2 where a product or a report was lost.
      */
-    public function finish(): void
+    public function close(int $status): int
     {
         $this->flush();
-        if ($this->hasProduct && $this->isShort) {
-            throw new InputError('standard error: cannot be written', 'output-unwritable');
+        if (!$this->hasProduct || !$this->isShort) {
+            return $status;
         }
+        $this->fail('output-unwritable', 'standard error: cannot be written');
+
+        return 2;
     }
 
     public function fail(string $category, string $message): void
