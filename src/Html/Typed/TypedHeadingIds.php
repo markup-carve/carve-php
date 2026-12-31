@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Option\HeadingIds;
@@ -170,6 +171,8 @@ final class TypedHeadingIds
 
     /**
      * Resolves the references that no definition resolves.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function resolveReferences(
         Document $doc,
@@ -186,6 +189,9 @@ final class TypedHeadingIds
         if ($references === []) {
             return;
         }
+        if ($this->refused && $this->noteHoldsTarget($doc)) {
+            throw new UnsupportedNode();
+        }
         $ids = [];
         foreach ($this->headings as $at => $heading) {
             $ids[$at] = $heading->attrs->id ?? $this->ids[$heading] ?? null;
@@ -196,6 +202,23 @@ final class TypedHeadingIds
         $keyTexts = TypedSources::origin($doc)->keyTexts ?? [];
         $targets = new TypedHeadingReferences($this->headings, $ids, $this->texts, $text, $keyTexts, $o->textQuotes());
         $resolution->headingReferences = $targets->changed($references);
+    }
+
+    /**
+     * Whether a note holds a heading with an authored id: the engine reads the headings of the notes after those of the
+     * body, in the order of the note numbers.
+     */
+    private function noteHoldsTarget(Document $doc): bool
+    {
+        foreach ((new NodeWalker($doc))->filter(Footnote::class) as $note) {
+            foreach ((new NodeWalker($note))->filter(Heading::class) as $heading) {
+                if ($heading instanceof Heading && $heading->attrs?->id !== null) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

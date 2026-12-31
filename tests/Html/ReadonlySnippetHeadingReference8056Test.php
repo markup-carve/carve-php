@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -102,16 +103,33 @@ final class ReadonlySnippetHeadingReference8056Test extends TestCase
         ];
     }
 
+    /**
+     * The headings of notes come after those of the body, in the order of the note numbers; a note without a mark has none.
+     */
+    public function testAReferenceFindsTheHeadingOfTheBodyBeforeThatOfANoteWithoutHeadingIds(): void
+    {
+        $notes = "[^n]: x\n\n  {#note}\n  = A {{ \$v }}\n\n"
+            . "[^m]: x\n\n  {#second}\n  = B {{ \$v }}\n\n[^o]: x\n\n  {#first}\n  = B {{ \$v }}\n\n";
+        $source = "{\$v}: 1\n\n" . $notes . "y[^n] y[^o] y[^m]\n\n{#body}\n= A 1\n\n[t][A 1] [u][B 1]\n";
+        $html = Carve::render($source, new Options(headingIds: HeadingIds::Off));
+
+        $this->assertStringContainsString('<a href="#body">t</a> <a href="#first">u</a>', $html);
+        $this->assertSame(Engine::toHtml($source, ['headingIds' => 'off']), $html);
+    }
+
     #[DataProvider('heldSources')]
     public function testARenderKeepsNoNodeOfItsDocument(string $source): void
     {
         $collects = gc_enabled();
         gc_disable();
-        $document = Carve::parse($source);
-        Carve::render($document);
         $held = [];
-        foreach ((new NodeWalker($document))->walk() as $node) {
-            $held[] = WeakReference::create($node);
+        foreach (HeadingIds::cases() as $mode) {
+            $options = new Options(headingIds: $mode);
+            $document = Carve::parse($source, $options);
+            Carve::render($document, $options);
+            foreach ((new NodeWalker($document))->walk() as $node) {
+                $held[] = WeakReference::create($node);
+            }
         }
         unset($document, $node);
         $kept = array_filter($held, static fn (WeakReference $reference): bool => $reference->get() !== null);

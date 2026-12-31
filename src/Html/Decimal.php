@@ -35,10 +35,14 @@ final class Decimal
      */
     private static function ofSixteenDigits(float $value): float
     {
+        $rounded = sprintf('%.15E', $value);
         $exact = sprintf('%.50E', $value);
-        $digits = (int)($exact[0] . substr($exact, 2, 15)) + ($exact[17] >= '5' ? 1 : 0);
+        if ($exact[17] >= '5' && $rounded[16] === $exact[16]) {
+            // Only a tie above an even digit was rounded down, so one more needs no carry.
+            $rounded[16] = (string)((int)$exact[16] + 1);
+        }
 
-        return (float)($digits . 'E' . ((int)substr($exact, 53) - 15));
+        return (float)$rounded;
     }
 
     public static function of(float $value): string

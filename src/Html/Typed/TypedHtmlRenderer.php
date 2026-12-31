@@ -187,6 +187,7 @@ final class TypedHtmlRenderer
         $this->inline->document = null;
         $this->inline->files = null;
         $this->inline->snippets = null;
+        $this->inline->notes = null;
         $this->inline->plain->useText = null;
     }
 
