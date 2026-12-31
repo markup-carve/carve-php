@@ -66,9 +66,9 @@ final class TypedMarkdownTables
     }
 
     /**
-     * The rows of each section. A comment between rows writes nothing.
+     * The rows of each section, and whether that is the head. A comment between rows writes nothing.
      *
-     * @return array<\MarkupCarve\Carve\Ast\Node\TableRow>
+     * @return array<array{0: \MarkupCarve\Carve\Ast\Node\TableRow, 1: bool}>
      */
     private function tableRows(Table $node): array
     {
@@ -79,7 +79,7 @@ final class TypedMarkdownTables
             }
             foreach ($section->children as $row) {
                 if ($row instanceof TableRow) {
-                    $rows[] = $row;
+                    $rows[] = [$row, $section instanceof TableHead];
                 }
             }
         }
@@ -97,14 +97,17 @@ final class TypedMarkdownTables
     {
         $header = null;
         $rows = [];
-        foreach ($this->tableRows($node) as $row) {
+        foreach ($this->tableRows($node) as [$row, $inHead]) {
             $rowCells = $this->cells($row);
             $isHeader = $rowCells !== [];
+            // A joining span mark holds no header flag, but with the header mark it makes its row a head row (C2-B-174).
+            $hasHeaderCell = $inHead;
             foreach ($rowCells as $cell) {
+                $hasHeaderCell = $hasHeaderCell || $cell->header;
                 $isHeader = $isHeader && ($cell->header || $cell->span !== null);
             }
             $first = $header === null && $rows === [];
-            if ($isHeader && !$first) {
+            if ($isHeader && $hasHeaderCell && !$first) {
                 $this->run->losses->record($row, 'table-header-row-demoted', 'Wrote a header row as an ordinary row in Markdown');
             }
             $cells = [];
@@ -164,7 +167,7 @@ final class TypedMarkdownTables
     private function bodyAligns(Table $node): array
     {
         $aligns = [];
-        foreach ($this->tableRows($node) as $row) {
+        foreach ($this->tableRows($node) as [$row]) {
             foreach ($row->children as $at => $cell) {
                 $aligns[$at] ??= $cell instanceof TableCell ? $cell->align?->value : null;
             }
