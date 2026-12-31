@@ -100,11 +100,10 @@ final class GfmExcessCells
         if ($this->rows === []) {
             return [];
         }
-        $starts = (new InputLines())->starts($input);
+        $texts = (new InputLines())->at($input, array_column($this->rows, 'line'));
         $out = [];
         foreach ($this->rows as ['line' => $line, 'row' => $row, 'columns' => $columns, 'prefix' => $prefix]) {
-            $start = $starts[$line - 1];
-            $text = rtrim(substr($input, $start, ($starts[$line] ?? strlen($input)) - $start), "\r\n");
+            [$start, $text] = $texts[$line];
             $from = $prefix + strspn($text, " \t", $prefix);
             $source = rtrim(substr($text, $from), " \t");
             $dropped = array_map(static fn (string $cell): string => trim($cell, " \t"), array_slice($this->cells($source), $columns));

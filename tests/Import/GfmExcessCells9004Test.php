@@ -76,6 +76,19 @@ final class GfmExcessCells9004Test extends TestCase
                 $written . "| 1 | 2 |\n",
                 [["Table row 2 has more cells than its header; dropped: \f", 20, "| 1 | 2 |\f|"]],
             ],
+            'a table that the closing line of a directive ends' => [
+                ":::note\n| a |\n|---|\n| 1 | 2 |\n:::\n",
+                null,
+                [['Table row 2 has more cells than its header; dropped: 2', 20, '| 1 | 2 |']],
+            ],
+            'a table that the closing line of an outer directive ends' => [
+                "::::note\n> | a |\n> |---|\n> | 1 | 2 |\n\n:::tip\n| a |\n|---|\n| 3 | 4 |\n::::\n",
+                null,
+                [
+                    ['Table row 2 has more cells than its header; dropped: 2', 27, '| 1 | 2 |'],
+                    ['Table row 2 has more cells than its header; dropped: 4', 57, '| 3 | 4 |'],
+                ],
+            ],
             'several empty cells' => [
                 $head . "| 1 | 2 | | |\n",
                 $written . "| 1 | 2 |\n",
@@ -91,14 +104,14 @@ final class GfmExcessCells9004Test extends TestCase
 
     /**
      * @param string $input
-     * @param string $source
+     * @param string|null $source
      * @param array<array{0: string, 1: int, 2: string}> $losses
      */
     #[DataProvider('rows')]
-    public function testReportsEachRow(string $input, string $source, array $losses): void
+    public function testReportsEachRow(string $input, ?string $source, array $losses): void
     {
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
-        $this->assertSame($source, $result->source);
+        $this->assertSame($source ?? $result->source, $result->source);
         $this->assertSame($losses, $this->losses($input, $result->diagnostics));
     }
 

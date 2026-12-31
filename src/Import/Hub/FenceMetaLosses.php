@@ -57,15 +57,14 @@ final class FenceMetaLosses
         }
         $lines = array_unique($lines);
         sort($lines);
-        $starts = (new InputLines())->starts($input);
+        $texts = (new InputLines())->at($input, $lines);
         $out = [];
         foreach ($lines as $line) {
-            $start = $starts[$line - 1] ?? null;
-            if ($start === null) {
+            if (!isset($texts[$line])) {
                 continue;
             }
-            $end = $starts[$line] ?? strlen($input);
-            $span = $this->metaSpan(rtrim(substr($input, $start, $end - $start), "\r\n"));
+            [$start, $text] = $texts[$line];
+            $span = $this->metaSpan($text);
             // The library splits the info string after decoding it; a meta behind an entity such as `&#32;` has no
             // span of its own.
             $range = $span === null ? null : new ByteRange($start + $span[0], $start + $span[1]);

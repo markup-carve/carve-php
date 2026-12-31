@@ -12,18 +12,29 @@ namespace MarkupCarve\Carve\Import\Hub;
 final class InputLines
 {
     /**
-     * The byte offset each line starts at.
+     * The byte offset and the text, without its line break, of each of the 1-based lines `$wanted` that the input has.
      *
-     * @return array<int>
+     * @param string $input
+     * @param array<int> $wanted
+     *
+     * @return array<int, array{int, string}>
      */
-    public function starts(string $input): array
+    public function at(string $input, array $wanted): array
     {
-        preg_match_all('/\r\n?|\n/', $input, $breaks, PREG_OFFSET_CAPTURE);
-        $starts = [0];
-        foreach ($breaks[0] as [$break, $at]) {
-            $starts[] = $at + strlen($break);
+        $wanted = array_flip($wanted);
+        $left = count($wanted);
+        $length = strlen($input);
+        $out = [];
+        for ($line = 1, $start = 0; $left > 0 && $start <= $length; $line++) {
+            $size = strcspn($input, "\r\n", $start);
+            if (isset($wanted[$line])) {
+                $out[$line] = [$start, substr($input, $start, $size)];
+                $left--;
+            }
+            $end = $start + $size;
+            $start = $end + (substr_compare($input, "\r\n", $end, 2) === 0 ? 2 : 1);
         }
 
-        return $starts;
+        return $out;
     }
 }

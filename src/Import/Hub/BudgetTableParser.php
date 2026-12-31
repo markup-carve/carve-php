@@ -82,11 +82,25 @@ final class BudgetTableParser implements BlockContinueParserWithInlinesInterface
     public function closeBlock(): void
     {
         $this->table->closeBlock();
+        if ($this->excessRows === []) {
+            return;
+        }
         // Its start line can be that of a link definition above the header, but its last line is always a row.
-        $header = (int)$this->getBlock()->getEndLine() - $this->lines;
+        $header = (int)$this->getBlock()->getEndLine() - $this->lines - (int)$this->endsWithDirective();
         foreach ($this->excessRows as $below => $prefix) {
             $this->excess->add($header + $below, $below, $this->columns, $prefix);
         }
+    }
+
+    private function endsWithDirective(): bool
+    {
+        for ($node = $this->getBlock()->parent(); $node !== null; $node = $node->parent()) {
+            if ($node instanceof Directive && $node->closed) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function parseInlines(InlineParserEngineInterface $inlineParser): void
