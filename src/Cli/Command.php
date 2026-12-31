@@ -195,25 +195,28 @@ HELP;
         if (($args[0] ?? null) === 'import') {
             return ImportCommand::main(array_slice($args, 1), $in, $out, $err);
         }
+        $log = new ErrorOutput($err);
         try {
-            return self::execute($args, $in, $out, $err);
+            return self::execute($args, $in, $out, $log);
         } catch (CarveOptionError|UsageError $e) {
-            fwrite($err, 'carve[usage]: ' . $e->getMessage() . "\n");
+            $log->fail('usage', $e->getMessage());
 
             return 2;
         } catch (InputError $e) {
-            fwrite($err, 'carve[' . $e->category . ']: ' . $e->getMessage() . "\n");
+            $log->failInput($e);
 
             return 2;
         } catch (CarveInputError $e) {
-            fwrite($err, 'carve[input-invalid]: ' . $e->getMessage() . "\n");
+            $log->fail('input-invalid', $e->getMessage());
 
             return 2;
         } catch (CarveWriteError $e) {
             // C2-W-134
-            fwrite($err, 'carve[writer-refused]: ' . $e->getMessage() . "\n");
+            $log->fail('writer-refused', $e->getMessage());
 
             return 1;
+        } finally {
+            $log->flush();
         }
     }
 
@@ -221,7 +224,7 @@ HELP;
      * @param array<string> $args
      * @param resource $in
      * @param resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
      * @throws \MarkupCarve\Carve\CarveOptionError ! From the options the command passes on.
@@ -231,7 +234,7 @@ HELP;
      *
      * @return int
      */
-    private static function execute(array $args, $in, $out, $err): int
+    private static function execute(array $args, $in, $out, ErrorOutput $err): int
     {
         $parsed = self::parse($args);
         $files = $parsed['files'] === [] ? ['-'] : $parsed['files'];
@@ -303,11 +306,11 @@ HELP;
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      * @param array<array<string, mixed>> $records
      * @param array<array<string, mixed>> $includeRecords
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      */
-    private static function writeReports(array $parsed, array $records, array $includeRecords, $err): void
+    private static function writeReports(array $parsed, array $records, array $includeRecords, ErrorOutput $err): void
     {
         foreach (['report-losses', 'report-includes'] as $flag) {
             $path = $parsed['values'][$flag] ?? null;
@@ -317,7 +320,7 @@ HELP;
             $entries = $flag === 'report-includes' ? $includeRecords : $records;
             $report = json_encode(['files' => $entries], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
             if ($path === '-') {
-                fwrite($err, $report);
+                $err->write($report);
             } elseif (@file_put_contents($path, $report) === false) {
                 throw new InputError($path . ': cannot be written', 'output-unwritable');
             }
@@ -329,13 +332,13 @@ HELP;
      * @param array<string> $files
      * @param resource $in
      * @param resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      *
      * @return array{int, array<array<string, mixed>>, array<array<string, mixed>>}
      */
-    private static function runFiles(array $parsed, array $files, $in, $out, $err): array
+    private static function runFiles(array $parsed, array $files, $in, $out, ErrorOutput $err): array
     {
         $path = $parsed['values']['output'] ?? null;
         $target = is_string($path) ? new OutputFile($path, $files, $in) : null;

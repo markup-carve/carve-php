@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Cli;
 
 use MarkupCarve\Carve\Cli\Command;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -165,6 +166,96 @@ final class OutputFileKeptTest extends TestCase
     }
 
     /**
+     * A name of the output that no comparison has to recognize: every input is read before the file is opened.
+     *
+     * @param string $name With DIR for the test's folder.
+     */
+    #[TestWith(['php://filter/resource=DIR/out'])]
+    #[TestWith(['php://filter/read=string.tolower/resource=file://DIR/out'])]
+    #[TestWith(['DIR/missing/../out'])]
+    #[TestWith(['file://DIR/missing/../out'])]
+    public function testAnyNameOfTheOutputIsReadFirst(string $name): void
+    {
+        file_put_contents($this->dir . '/ok.html', '<i>ok</i>');
+        file_put_contents($this->dir . '/out', '<b>out</b>');
+
+        self::assertSame(0, $this->carve(['import', '--from', 'html', 'ok.html', str_replace('DIR', $this->dir, $name)]));
+        self::assertSame("/ok/\n*out*\n", file_get_contents($this->dir . '/out'));
+    }
+
+    /**
+     * @param string $command
+     */
+    #[TestWith(['render'])]
+    #[TestWith(['flatten'])]
+    #[RequiresPhpExtension('zlib')]
+    public function testTheOtherCommandsReadEveryInputFirst(string $command): void
+    {
+        file_put_contents($this->dir . '/out', "*out*\n");
+        $name = 'compress.zlib://' . $this->dir . '/out';
+
+        self::assertSame(0, $this->carve([$command, '--include-root', $this->dir, 'good.crv', $name]));
+        self::assertStringContainsString('out', (string)file_get_contents($this->dir . '/out'));
+    }
+
+    public function testAnIncludedFileMayBeTheOutput(): void
+    {
+        file_put_contents($this->dir . '/out', "old\n");
+        file_put_contents($this->dir . '/main.crv', "{{ out }}\n");
+
+        self::assertSame(0, $this->carve(['flatten', 'good.crv', 'main.crv']));
+        self::assertSame("good\nold\n", file_get_contents($this->dir . '/out'));
+    }
+
+    /**
+     * `link/../out` is beside the target of the link, where the segments alone name the output.
+     */
+    public function testAFileBehindALinkIsNotTheOutput(): void
+    {
+        mkdir($this->dir . '/a/b', 0777, true);
+        symlink($this->dir . '/a/b', $this->dir . '/link');
+        copy($this->dir . '/loss.html', $this->dir . '/a/out');
+        file_put_contents($this->dir . '/ok.html', '<p>ok</p>');
+
+        $status = $this->carve(['import', '--from', 'html', '--strict-losses', 'ok.html', $this->dir . '/link/../out']);
+        $kept = (string)file_get_contents($this->dir . '/out');
+        unlink($this->dir . '/a/out');
+        rmdir($this->dir . '/a/b');
+        rmdir($this->dir . '/a');
+
+        self::assertSame(1, $status);
+        self::assertSame("ok\n", $kept);
+    }
+
+    /**
+     * @param int $status
+     * @param array<string> $files
+     */
+    #[TestWith([1, ['ok.html', 'DIR/missing/../out']])]
+    #[TestWith([2, ['ok.html', 'missing.html', 'DIR/missing/../out']])]
+    #[TestWith([1, ['ok.html', 'php://filter/resource=DIR/out']])]
+    #[TestWith([2, ['ok.html', 'missing.html', 'php://filter/string.tolower/resource=DIR/missing/../out']])]
+    public function testAnInputWithoutProductIsKeptUnderAnotherName(int $status, array $files): void
+    {
+        $source = (string)file_get_contents($this->dir . '/loss.html');
+        file_put_contents($this->dir . '/out', $source);
+        file_put_contents($this->dir . '/ok.html', '<p>ok</p>');
+        $files = str_replace('DIR', $this->dir, $files);
+
+        self::assertSame($status, $this->carve(['import', '--from', 'html', '--strict-losses', ...$files]));
+        self::assertSame($source, file_get_contents($this->dir . '/out'));
+    }
+
+    public function testAMissingInputThatIsTheOutputIsNotCreated(): void
+    {
+        unlink($this->dir . '/out');
+        file_put_contents($this->dir . '/ok.html', '<p>ok</p>');
+
+        self::assertSame(2, $this->carve(['import', '--from', 'html', 'ok.html', $this->dir . '/missing/../out']));
+        self::assertFileDoesNotExist($this->dir . '/out');
+    }
+
+    /**
      * Opening a pipe to look at it would block, or end its writer.
      */
     public function testAPipeBehindAFilterIsOpenedOnce(): void
@@ -173,17 +264,16 @@ final class OutputFileKeptTest extends TestCase
             self::markTestSkipped('needs posix_mkfifo');
         }
         posix_mkfifo($this->dir . '/pipe', 0600);
-        $reader = proc_open(['timeout', '10', 'cat', $this->dir . '/pipe'], [1 => ['pipe', 'w']], $pipes);
+        $reader = proc_open(['cat', $this->dir . '/pipe'], [1 => ['pipe', 'w']], $pipes);
         self::assertIsResource($reader);
         $carve = proc_open([
-            'timeout', '10', PHP_BINARY, dirname(__DIR__, 2) . '/bin/carve', 'render',
+            PHP_BINARY, dirname(__DIR__, 2) . '/bin/carve', 'render',
             '-o', 'php://filter/resource=' . $this->dir . '/pipe', $this->dir . '/good.crv',
         ], [], $none);
         self::assertIsResource($carve);
 
+        self::assertSame([0, 0], $this->exitCodes([$carve, $reader]));
         self::assertSame("<p>good</p>\n", stream_get_contents($pipes[1]));
-        self::assertSame(0, proc_close($carve));
-        self::assertSame(0, proc_close($reader));
     }
 
     public function testInputRedirectedFromAnotherFileHoldsNothingBack(): void
@@ -224,6 +314,34 @@ final class OutputFileKeptTest extends TestCase
         self::assertTrue(is_link($this->dir . '/out'));
         self::assertSame("<p>good</p>\n", file_get_contents($this->dir . '/target'));
         self::assertSame(0640, fileperms($this->dir . '/target') & 0777);
+    }
+
+    /**
+     * Waits ten seconds at most, then ends what still runs.
+     *
+     * @param array<resource> $processes
+     *
+     * @return array<int|null> The exit code of each, or null where it had to be ended.
+     */
+    private function exitCodes(array $processes): array
+    {
+        $codes = array_fill_keys(array_keys($processes), null);
+        $deadline = microtime(true) + 10;
+        while ($processes !== [] && microtime(true) < $deadline) {
+            foreach ($processes as $key => $process) {
+                $status = proc_get_status($process);
+                if (!$status['running']) {
+                    $codes[$key] = $status['exitcode'];
+                    unset($processes[$key]);
+                }
+            }
+            usleep(10000);
+        }
+        foreach ($processes as $process) {
+            proc_terminate($process, 9);
+        }
+
+        return $codes;
     }
 
     /**

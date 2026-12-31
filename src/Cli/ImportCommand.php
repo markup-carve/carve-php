@@ -112,33 +112,38 @@ final class ImportCommand
      */
     public static function main(array $args, $in, $out, $err): int
     {
+        $log = new ErrorOutput($err);
         try {
-            [$from, $options, $files, $output, $directory, $report] = self::parse($args);
-            self::validatePaths($output, $report, $directory === null ? $files : [...$files, $directory]);
-            if ($directory !== null && $report !== null) {
-                (new ReportPaths())->checkFolder($report, $directory);
+            try {
+                [$from, $options, $files, $output, $directory, $report] = self::parse($args);
+                self::validatePaths($output, $report, $directory === null ? $files : [...$files, $directory]);
+                if ($directory !== null && $report !== null) {
+                    (new ReportPaths())->checkFolder($report, $directory);
+                }
+            } catch (CarveOptionError|UsageError $e) {
+                return self::fail($log, 'usage', $e->getMessage(), 2);
             }
-        } catch (CarveOptionError|UsageError $e) {
-            return self::fail($err, 'usage', $e->getMessage(), 2);
-        }
-        $format = ImportFormat::tryFrom($from ?? '');
-        if ($format === null) {
-            return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html', 2);
-        }
-        if ($directory !== null) {
-            if (
-                $format !== ImportFormat::Gfm || $output === null || $files !== []
-                || $options !== ['rawHtml' => false]
-            ) {
-                return self::fail($err, 'usage', 'directory import requires --from gfm --directory SOURCE --output TARGET', 2);
+            $format = ImportFormat::tryFrom($from ?? '');
+            if ($format === null) {
+                return self::fail($log, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html', 2);
             }
+            if ($directory !== null) {
+                if (
+                    $format !== ImportFormat::Gfm || $output === null || $files !== []
+                    || $options !== ['rawHtml' => false]
+                ) {
+                    return self::fail($log, 'usage', 'directory import requires --from gfm --directory SOURCE --output TARGET', 2);
+                }
 
-            return self::importDirectory($directory, $output, $report, $out, $err);
+                return self::importDirectory($directory, $output, $report, $out, $log);
+            }
+            $losses = $report === null ? null : new ImportLossReport($report, $log);
+            $import = static fn (string $file) => self::importFile($file, $format, $options, $losses, $in, $log);
+
+            return self::importFiles($files === [] ? ['-'] : $files, $import, $output, $losses, $in, $out, $log);
+        } finally {
+            $log->flush();
         }
-        $losses = $report === null ? null : new ImportLossReport($report, $err);
-        $import = static fn (string $file) => self::importFile($file, $format, $options, $losses, $in, $err);
-
-        return self::importFiles($files === [] ? ['-'] : $files, $import, $output, $losses, $in, $out, $err);
     }
 
     /**
@@ -150,7 +155,7 @@ final class ImportCommand
      * @param \MarkupCarve\Carve\Cli\ImportLossReport|null $losses
      * @param resource $in
      * @param resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      */
     private static function importFiles(
         array $files,
@@ -159,7 +164,7 @@ final class ImportCommand
         ?ImportLossReport $losses,
         $in,
         $out,
-        $err,
+        ErrorOutput $err,
     ): int {
         $target = $output === null ? null : new OutputFile($output, $files, $in);
         $status = 0;
@@ -195,7 +200,7 @@ final class ImportCommand
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Cli\ImportLossReport|null $losses
      * @param resource $in
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @return array{int, string|null} The status, and the source unless the file failed.
      */
@@ -205,7 +210,7 @@ final class ImportCommand
         array $options,
         ?ImportLossReport $losses,
         $in,
-        $err,
+        ErrorOutput $err,
     ): array {
         $inputFile = new InputFile($file);
         $display = $inputFile->display;
@@ -236,9 +241,9 @@ final class ImportCommand
      * @param string $output
      * @param string|null $report
      * @param resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      */
-    private static function importDirectory(string $source, string $output, ?string $report, $out, $err): int
+    private static function importDirectory(string $source, string $output, ?string $report, $out, ErrorOutput $err): int
     {
         $losses = $report === null ? null : new ImportLossReport($report, $err);
         try {
@@ -342,8 +347,9 @@ final class ImportCommand
         $outputParent = @realpath(dirname($output));
         $reportParent = @realpath(dirname($report));
         if (
-            $outputParent !== false && $reportParent !== false
-            && $outputParent . '/' . basename($output) === $reportParent . '/' . basename($report)
+            (new FilePath($output))->absolute() === (new FilePath($report))->absolute()
+            || ($outputParent !== false && $reportParent !== false
+                && $outputParent . '/' . basename($output) === $reportParent . '/' . basename($report))
         ) {
             throw new UsageError('--output shares a path with --report-losses');
         }
@@ -352,11 +358,11 @@ final class ImportCommand
     /**
      * @param \MarkupCarve\Carve\Cli\ImportedFile $file
      * @param bool $strict
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @return array{int, string|null} The status, and the source unless the losses refuse it.
      */
-    private static function finish(ImportedFile $file, bool $strict, $err): array
+    private static function finish(ImportedFile $file, bool $strict, ErrorOutput $err): array
     {
         $result = $file->result;
         $losses = HtmlImporter::sourceRefusals($result->diagnostics);
@@ -382,13 +388,13 @@ final class ImportCommand
 
     /**
      * @param \MarkupCarve\Carve\Cli\ImportedFile $file
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      */
-    private static function writeDiagnostics(ImportedFile $file, $err): void
+    private static function writeDiagnostics(ImportedFile $file, ErrorOutput $err): void
     {
         foreach ($file->losses() as [$entry, $at]) {
             $where = $file->name . ($at === null ? '' : ':' . $at[0] . ':' . $at[1]);
-            fwrite($err, $where . ': ' . $entry->severity->value . ' ' . $entry->code->value . ' ' . $entry->message . "\n");
+            $err->write($where . ': ' . $entry->severity->value . ' ' . $entry->code->value . ' ' . $entry->message . "\n");
         }
     }
 
@@ -541,16 +547,16 @@ final class ImportCommand
     }
 
     /**
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      * @param string $category
      * @param string $message
      * @param int $status
      *
      * @return int
      */
-    private static function fail($err, string $category, string $message, int $status): int
+    private static function fail(ErrorOutput $err, string $category, string $message, int $status): int
     {
-        fwrite($err, 'carve[' . $category . ']: ' . $message . "\n");
+        $err->fail($category, $message);
 
         return $status;
     }
