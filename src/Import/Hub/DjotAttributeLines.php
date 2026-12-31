@@ -20,9 +20,14 @@ final class DjotAttributeLines
     private const LINE = '/\{[^{}]+\}[ \t]*\z|:[ \t]+\+[ \t]*\z/';
 
     /**
-     * @var string Marks a tagged line that opens the body of a definition, as the group belongs to a block below it.
+     * @var string Marks a line that opens the body of a definition: white space, so the line reads as without it.
      */
-    public const BLOCK = "\0";
+    public const BLOCK = "\t \t \t ";
+
+    /**
+     * @var string Behind a group that djot.js refuses, such as `{name}`. The library trims a NUL and takes the group.
+     */
+    private const REFUSED = "\0\x01";
 
     /**
      * @param array<string> $lines
@@ -33,7 +38,9 @@ final class DjotAttributeLines
     {
         foreach ($lines as $index => $line) {
             if (strpbrk($line, '}+') !== false && preg_match(self::LINE, $line) === 1) {
-                $lines[$index] = $line . "\0";
+                $group = ltrim($line, " \t>");
+                $refused = str_starts_with($group, '{') && !DjotAttributeOpener::closes([$group]);
+                $lines[$index] = $line . ($refused ? self::REFUSED : "\0");
             }
         }
 
@@ -64,6 +71,6 @@ final class DjotAttributeLines
 
     public static function untag(string $text): string
     {
-        return str_replace("\0", '', $text);
+        return str_replace([self::REFUSED, "\0"], '', $text);
     }
 }
