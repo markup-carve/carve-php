@@ -249,7 +249,8 @@ trait CommandOperations
         if ((($parsed['values']['from-ast'] ?? false) || $parsed['command'] === 'migrate-ast') && !mb_check_encoding($source, 'UTF-8')) {
             throw new InputError($display . ': not UTF-8', 'input-unreadable');
         }
-        $options = $parsed['options'] + self::includes($parsed, $file);
+        // Formatting expands no includes, so it needs no include root.
+        $options = $parsed['options'] + ($parsed['command'] === 'fmt' ? [] : self::includes($parsed, $file));
         $json = (bool)($parsed['values']['json'] ?? false);
         $handler = self::ONE_HANDLERS[$parsed['command']] ?? 'oneRender';
 
