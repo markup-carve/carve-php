@@ -269,7 +269,7 @@ trait WriteLossAndStandaloneChecks
         if (!$risk || $groups === null) {
             return null;
         }
-        $risks = $this->groupRisks($tree, $groups, $result->source, $options);
+        $risks = $this->groupRisks($tree, $groups, $result->source);
         $risky = $this->aloneRisky(array_values($this->nodeRead->childList($tree)), $groups, $risks);
         $alone = $risky === null ? null : $this->checkedAlone($tree, $layout, $options, $result->source, $groups, $risky);
         if ($alone !== null && ($alone === $parsed || $this->readsBack($alone, $this->trimmedPrint($tree, $layout, $options), $options))) {
@@ -574,7 +574,7 @@ trait WriteLossAndStandaloneChecks
             $placed[$g] = $form;
         }
 
-        return $this->joinedForms($source, $groups, $placed);
+        return $this->joinedForms($source, $groups, $placed)[0];
     }
 
     /**

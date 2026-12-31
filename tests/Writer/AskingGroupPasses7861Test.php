@@ -30,7 +30,7 @@ final class AskingGroupPasses7861Test extends TestCase
             'a tag' => ['x <b>y</b>', 'x \\<b>y\\</b>'],
         ];
         foreach ($asking as $name => [$source, $written]) {
-            yield "$name, groups alone" => ["$risky\n$source\n\n$plain", "$risky$written\n\n$plain", 4];
+            yield "$name, beside plain groups" => ["$risky\n$source\n\n$plain", "$risky$written\n\n$plain", 3];
             yield "$name, beside a note" => ["$risky\n$note$source\n\n$plain", "$risky$note$written\n\n$plain", 5];
             yield "$name, risky groups above two thirds" => ["$risky\n$note$source\n", "$risky$note$written\n", 5];
         }
