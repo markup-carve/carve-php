@@ -42,7 +42,8 @@ final class GitCommand
 
                 return 0;
             }
-            if (!$args && in_array($command, ['--help', '-h'], true)) {
+            $request = in_array($command, ['diff', 'merge'], true) ? $args : [$command, ...$args];
+            if (in_array($request, [['--help'], ['-h']], true)) {
                 fwrite($out, self::USAGE);
 
                 return 0;
