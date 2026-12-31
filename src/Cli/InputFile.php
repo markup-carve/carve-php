@@ -21,10 +21,17 @@ final readonly class InputFile
      */
     public string $path;
 
+    /**
+     * What `fopen()` takes, also where the path leads to standard input.
+     */
+    private string $file;
+
     public function __construct(private string $given)
     {
         $file = new FilePath($given, 'php://stdin');
-        $this->path = $file->isStream() ? '-' : $file->path;
+        $this->file = $file->path;
+        // PHP cannot open a pipe by a name such as `/dev/stdin`, so the open stream is read where it stands.
+        $this->path = $file->isStream() || $file->writable() === 'php://fd/0' ? '-' : $file->path;
         $this->display = $this->path === '-' ? '<stdin>' : $given;
     }
 
@@ -58,10 +65,10 @@ final readonly class InputFile
     public function readPath(): string
     {
         // PHP opens a directory on Linux and reads it as an empty file.
-        if (@is_dir($this->path)) {
+        if (@is_dir($this->file)) {
             throw new InputError($this->given . ': is a directory');
         }
-        $stream = $this->path === '' ? false : @fopen($this->path, 'rb');
+        $stream = $this->file === '' ? false : @fopen($this->file, 'rb');
         if ($stream === false) {
             throw new InputError($this->given . ': cannot be read');
         }
