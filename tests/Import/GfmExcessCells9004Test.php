@@ -115,6 +115,19 @@ final class GfmExcessCells9004Test extends TestCase
         $this->assertSame($losses, $this->losses($input, $result->diagnostics));
     }
 
+    public function testReportsInSourceOrderWithLostFenceMeta(): void
+    {
+        $input = "| a |\n|---|\n| 1 | 2 |\n\n```js x=1\nb\n```\n\n| a |\n|---|\n| 1 | 3 |\n";
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
+        $lines = [];
+        foreach ($result->diagnostics as $diagnostic) {
+            if (in_array($diagnostic->code->value, ['import-structure-repaired', 'import-attribute-dropped'], true)) {
+                $lines[] = $diagnostic->sourceLine;
+            }
+        }
+        $this->assertSame([3, 5, 11], $lines);
+    }
+
     /**
      * @return array<string, array{0: string}>
      */

@@ -138,7 +138,8 @@ final class BlankedDestinationReportTest extends TestCase
         ], JSON_THROW_ON_ERROR));
         $result = Carve::renderWithDiagnostics($tree, new Options(extensions: [$extension]));
 
-        self::assertSame(['/children/0'], array_map(static fn (Diagnostic $diagnostic): ?string => $diagnostic->path, $result->diagnostics));
+        $paths = array_map(static fn (Diagnostic $diagnostic): ?string => $diagnostic->path, $result->diagnostics);
+        self::assertSame(['/children/0'], $paths);
     }
 
     public function testTheEnginePathReportsToo(): void

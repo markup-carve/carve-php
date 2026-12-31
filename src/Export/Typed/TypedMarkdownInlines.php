@@ -102,6 +102,11 @@ final class TypedMarkdownInlines
     private int $abbrDepth = 0;
 
     /**
+     * @var array<int, array<\MarkupCarve\Carve\Ast\Node\Link>> Object id of a text => the refused links it stands for.
+     */
+    private array $refused = [];
+
+    /**
      * Inside a line of a line block, whose spaces keep their columns (C2-H-043).
      */
     private bool $verse = false;
@@ -177,10 +182,11 @@ final class TypedMarkdownInlines
         }
         $out = [];
         $text = null;
+        $links = [];
         foreach ($list as $node) {
             $isRefused = $node instanceof Link && $this->isResolved($node) && $this->profile->refuses($node);
             if ($isRefused) {
-                $this->leaves->linkDestination($node->href ?? '', $node);
+                $links[] = $node;
                 if ($text === null) {
                     $last = end($out);
                     $text = $last instanceof Text ? $last->value : '';
@@ -193,17 +199,44 @@ final class TypedMarkdownInlines
                 $text .= $node->value;
             } else {
                 if ($text !== null) {
-                    $out[] = new Text($text);
+                    $out[] = $this->refusedText($text, $links);
                     $text = null;
+                    $links = [];
                 }
                 $out[] = $node;
             }
         }
         if ($text !== null) {
-            $out[] = new Text($text);
+            $out[] = $this->refusedText($text, $links);
         }
 
         return $out;
+    }
+
+    /**
+     * @param string $text
+     * @param array<\MarkupCarve\Carve\Ast\Node\Link> $links The links it stands for, which are reported where it is written.
+     */
+    private function refusedText(string $text, array $links): Text
+    {
+        $node = new Text($text);
+        $this->refused[spl_object_id($node)] = $links;
+        // The scan of the document reads no text of a code span, which is plain text here.
+        $this->run->autolinkCandidates = true;
+
+        return $node;
+    }
+
+    private function reportRefused(InlineContent $node): void
+    {
+        if ($this->refused === []) {
+            return;
+        }
+        $id = spl_object_id($node);
+        foreach ($this->refused[$id] ?? [] as $link) {
+            $this->leaves->linkDestination($link->href ?? '', $link);
+        }
+        unset($this->refused[$id]);
     }
 
     private function isResolved(Link $node): bool
@@ -226,6 +259,7 @@ final class TypedMarkdownInlines
             if ($break && $this->nodes->skippedBreak($list, $at, $inside)) {
                 continue;
             }
+            $this->reportRefused($node);
             $written = $this->verse && $node instanceof Text
                 ? $this->verseText($node, !$inside && $out === '') : $this->inlineAt($list, $at);
             if ($node instanceof HardBreak) {

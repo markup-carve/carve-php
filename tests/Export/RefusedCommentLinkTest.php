@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -27,7 +28,13 @@ final class RefusedCommentLinkTest extends TestCase
         yield 'tooltip' => ['[x](javascript:1 "t") z', 'x z', 'x z'];
         yield 'empty' => ['a[](javascript:1)b', 'ab', 'ab'];
         yield 'URL' => ['[https://example.com](javascript:1)', 'https\://example.com', 'https://example.com'];
-        yield 'URL in a mark' => ['*[https://example.com](javascript:1)* https://e.org', '**https\://example.com** https\://e.org', "\e[1mhttps://example.com\e[0m https://e.org"];
+        yield 'URL in a mark' => [
+            '*[https://example.com](javascript:1)* https://e.org',
+            '**https\://example.com** https\://e.org',
+            "\e[1mhttps://example.com\e[0m https://e.org",
+        ];
+
+        yield 'URL in a code span' => ['[`https://example.com`](javascript:1)', 'https\://example.com', 'https://example.com'];
         yield 'underscores of two links' => ['[_a](javascript:1)[b_](javascript:1)', '\_ab\_', '_ab_'];
         yield 'entity across the edge' => ['[a &](javascript:1)copy;', 'a \&copy;', 'a &copy;'];
         yield 'block marker' => ['[# a](javascript:1)', '\# a', '# a'];
@@ -61,6 +68,14 @@ final class RefusedCommentLinkTest extends TestCase
     {
         $tree = static fn (string $source) => Carve::writeTo('markdown', Carve::parse($source), Opts::of(['profile' => 'comment']));
         self::assertSame("**a**<strong>b</strong>\n", $tree('*a*[](javascript:1)*b*'));
+    }
+
+    public function testRefusedLinksAreReportedInOrder(): void
+    {
+        $source = '*[a](javascript:1)*[b](javascript:2) /x [c](javascript:3)/';
+        $result = (new MarkdownExporter())->export(Carve::parse($source), Opts::of(['profile' => 'comment']));
+        $paths = array_map(static fn (Diagnostic $diagnostic): ?string => $diagnostic->path, $result->diagnostics);
+        self::assertSame(['/children/0/children/0/children/0', '/children/0/children/1', '/children/0/children/3/children/1'], $paths);
     }
 
     public function testOtherLinksStayAsTheyWere(): void

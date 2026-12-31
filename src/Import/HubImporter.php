@@ -8,6 +8,7 @@ use Error;
 use Exception;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\Hub\ByteOrderMark;
 use MarkupCarve\Carve\Import\Hub\DjotHtml;
 use MarkupCarve\Carve\Import\Hub\FenceMetaLosses;
@@ -187,14 +188,14 @@ final class HubImporter
                     return NoteKeys::respell(HeadingFragmentFixup::apply($finished, $format, $fixups));
                 },
                 report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink, $format, $input, $mark): array {
-                    $fences = (new FenceMetaLosses($sink))->losses($input);
+                    $located = [...(new FenceMetaLosses($sink))->losses($input), ...$sink->excessCells->losses($input)];
+                    usort($located, static fn (Diagnostic $a, Diagnostic $b): int => $a->sourceLine <=> $b->sourceLine);
 
                     return $mark->placed(array_merge(
                         $assessments,
                         $fixups,
                         $sink->losses,
-                        $fences,
-                        $sink->excessCells->losses($input),
+                        $located,
                         self::withoutHtmlRanges($diagnostics, $format),
                     ));
                 },
