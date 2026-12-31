@@ -27,6 +27,18 @@ final class NoteCaretScan
     private array $opener = [];
 
     /**
+     * Every backslash from the first escaped note caret `\^[` on, which only the bare form of the whole leaf leaves out.
+     *
+     * @var list<int>
+     */
+    private array $escaped = [];
+
+    /**
+     * Whether a caret pair stands behind that caret.
+     */
+    private bool $escapedPair = false;
+
+    /**
      * The carets that C2-W-125 case eight leaves bare where an escaped `]` closes the note.
      *
      * @var list<int>
@@ -79,14 +91,15 @@ final class NoteCaretScan
      */
     public function leaf(bool $holdsPair): ?NoteCaretLeaf
     {
+        $bare = $this->escapedPair ? $this->escaped : null;
         // An escaped note opener without other brackets was put there for the pair.
         if ($this->brackets === [] ? $this->carets === [] || $this->opener !== [] : $this->carets === [] && !$holdsPair) {
-            return null;
+            return $bare === null ? null : new NoteCaretLeaf([], [], null, $bare);
         }
         $all = [...$this->opener, ...$this->brackets, ...$this->carets];
         sort($all);
 
-        return new NoteCaretLeaf($this->carets, $all, $this->closes ? $this->closed : null);
+        return new NoteCaretLeaf($this->carets, $all, $this->closes ? $this->closed : null, $bare);
     }
 
     /**
@@ -96,6 +109,7 @@ final class NoteCaretScan
      */
     private function mark(string $mark, int $at, string $glued): void
     {
+        $this->escaped($mark, $at, $glued);
         if ($this->depth === 0) {
             if ($glued === '^' && $mark[-1] === '[') {
                 $this->depth = 1;
@@ -113,10 +127,36 @@ final class NoteCaretScan
         }
     }
 
+    private function escaped(string $mark, int $at, string $glued): void
+    {
+        if ($glued === '\\^' && $mark === '[') {
+            // In `[\^[` the caret of a pair is one of a note opener too.
+            if (end($this->escaped) !== $at - 2) {
+                $this->escaped[] = $at - 2;
+            }
+        } elseif ($this->escaped === []) {
+            return;
+        } elseif ($glued === '[' && $mark === '\\^') {
+            if (!$this->isReference($at)) {
+                $this->escaped[] = $at;
+                $this->escapedPair = true;
+            }
+        } elseif ($mark === '\\[' || $mark === '\\]') {
+            $this->escaped[] = $at;
+        }
+    }
+
+    /**
+     * A reference with a label keeps its raw text (C2-W-075).
+     */
+    private function isReference(int $caret): bool
+    {
+        return substr($this->source, $caret + 2, 2) === '][';
+    }
+
     private function caret(int $at): void
     {
-        // A reference with a label keeps its raw text (C2-W-075).
-        if (substr($this->source, $at + 2, 2) === '][') {
+        if ($this->isReference($at)) {
             return;
         }
         $this->carets[] = $at;

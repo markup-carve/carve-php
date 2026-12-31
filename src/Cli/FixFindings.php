@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Options as TypedOptions;
@@ -69,12 +70,17 @@ final class FixFindings
         return false;
     }
 
+    public function document(): Document
+    {
+        return $this->prepared->document();
+    }
+
     public function references(): FixReferences
     {
         return $this->references ??= new FixReferences(
             $this->includes->includes !== null && str_contains($this->source, '{{ ')
                 ? Carve::parse($this->source, $this->includes)
-                : $this->prepared->document(),
+                : $this->document(),
             $this->source,
         );
     }

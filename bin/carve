@@ -21,8 +21,10 @@ if (
     count($args) === 1
     && !in_array($args[0], ['render', 'ast', 'diagnostics', 'lint', 'fix', 'flatten', 'fmt', 'migrate-ast', 'merge', 'import', 'git'], true)
     && ($args[0][0] ?? '-') !== '-'
-    && !str_contains($args[0], '://')
+    && (!str_contains($args[0], '://') || strncasecmp($args[0], 'file:///', 8) === 0)
     && @is_file($args[0])
+    // A name of standard input, such as `/dev/stdin`, is read like the dash.
+    && @fileinode($args[0]) !== (@fstat(STDIN)['ino'] ?? null)
 ) {
     $source = @file_get_contents($args[0]);
     // Keep source with both includes and complex inline or continuation syntax on the general command's typed path.
@@ -30,7 +32,7 @@ if (
         $source !== false
         && !(str_contains($source, '{{') && (str_contains($source, '^') || str_contains($source, '<') || str_contains($source, '+')))
     ) {
-        $cold = (new ColdRenderCommand())->tryFile($args[0], $source, STDOUT);
+        $cold = (new ColdRenderCommand())->tryFile($args[0], $source, STDOUT, STDERR);
         if ($cold !== null) {
             exit($cold);
         }

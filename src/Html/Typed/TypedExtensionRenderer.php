@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Extension\Output\OutputWriter;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\TrustedRawRenderer;
 use MarkupCarve\Carve\Html\AttrWriter;
+use MarkupCarve\Carve\Html\BlankedDestinations;
 use MarkupCarve\Carve\Html\LineOptions;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Option\UrlPolicy as UrlPolicyOption;
@@ -40,6 +41,8 @@ final class TypedExtensionRenderer implements HostServices
 
     private ?OutputWriter $writer = null;
 
+    private readonly BlankedDestinations $blanked;
+
     private ?UrlPolicyOption $urlPolicy = null;
 
     public function __construct(
@@ -50,6 +53,7 @@ final class TypedExtensionRenderer implements HostServices
         private readonly TypedFigures $figures,
     ) {
         $this->view = new TypedExtensionView($r->o->rendered);
+        $this->blanked = new BlankedDestinations($r->o);
     }
 
     public function block(BlockExtension $node, int $depth): ?string
@@ -183,7 +187,7 @@ final class TypedExtensionRenderer implements HostServices
             // C2-X-034, C2-X-084: the host checks the whole output before it writes any of it.
             $output = (new BoundRenderer($renderer, $this))->render($node, $this->host($depth, $captioned));
 
-            return ($this->writer ??= new OutputWriter($this->r->o, $this->log, $this->content(...)))
+            return ($this->writer ??= new OutputWriter($this->r->o, $this->log, $this->content(...), $this->blanked))
                 ->write(
                     $output,
                     $renderer instanceof TrustedRawRenderer,
@@ -335,19 +339,15 @@ final class TypedExtensionRenderer implements HostServices
         $attributes = $vars['attrs'] ?? null;
         $lang = $vars['lang'] ?? null;
         $dir = $vars['dir'] ?? null;
+        $authored = $this->inline->attrsOf($attributes instanceof Attributes ? $attributes : null);
         $pairs = $this->aw->pairs(
-            $this->inline->attrsOf($attributes instanceof Attributes ? $attributes : null),
+            $authored,
             is_string($lang) ? $lang : null,
             $style,
             $line,
             $dir instanceof Dir ? $dir->value : null,
         );
 
-        $attributes = [];
-        foreach ($pairs as [$name, $value]) {
-            $attributes[] = new Attribute($name, $value ?? true);
-        }
-
-        return $attributes;
+        return $this->blanked->attributes($pairs, $authored);
     }
 }

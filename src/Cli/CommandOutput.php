@@ -12,15 +12,20 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\EngineOptions;
+use MarkupCarve\Carve\EngineReplay;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Extension\Bundle;
+use MarkupCarve\Carve\Html\RenderFacts;
 use MarkupCarve\Carve\Html\SourceRoute;
+use MarkupCarve\Carve\Html\Typed\DiagnosedRender;
 use MarkupCarve\Carve\Include\ArrayFileResolver;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\RenderResult;
+use MarkupCarve\Carve\StrictLosses;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -69,6 +74,7 @@ trait CommandOutput
         $retained = array_slice($losses, 0, is_int($limit) ? $limit : 100);
         if ($strictLoss) {
             $err->fail('render-loss', (new StrictLossGate($options))->message($display, count($losses)));
+            $retained = (new StrictLosses(new EngineOptions()))->asErrors($retained);
         } else {
             self::product($export->output, $out);
         }
@@ -119,6 +125,7 @@ trait CommandOutput
         $gate = new StrictLossGate($options);
         $options = $gate->renderOptions();
         $result = null;
+        $facts = new RenderFacts();
         if (
             is_string($input) && (new SourceRoute())->cliAllowed(
                 $input,
@@ -129,15 +136,17 @@ trait CommandOutput
             )
         ) {
             $plain = (new SourceRoute())->cliPlain($input, $strict);
-            $result = $plain === null ? Engine::renderWithDiagnostics($input, $options, parseEntries: $strict)
+            $result = $plain === null
+                ? Engine::renderWithDiagnostics($input, $options, parseEntries: $strict, replay: new EngineReplay(facts: $facts))
                 : new RenderResult($plain, []);
         }
         if ($result === null) {
             $typed = new CliOptions($options, CliOptions::RENDER);
             // Without bundle transforms this is the same render; that entry also reads includes on the readonly path.
+            $render = new DiagnosedRender($facts);
             $result = $transforms === []
-                ? Carve::renderWithDiagnostics($input, $typed->options, $typed->host)
-                : Carve::renderWithDocumentTransforms($input, $transforms, $typed->options, $typed->host);
+                ? $render->result($input, $typed->options, $typed->host)
+                : $render->transformed($input, $transforms, $typed->options, $typed->host);
         }
         $losses = array_values(array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss));
         $strictLoss = $gate->refuses($losses);
@@ -145,6 +154,9 @@ trait CommandOutput
             $err->fail('render-loss', $gate->message($display, count($losses)));
         } else {
             self::product($result->html . "\n", $out);
+            if ($facts->escapedRawHtml) {
+                $err->noteRawHtml();
+            }
         }
         $kept = $gate->kept($losses);
         self::report([$display, $source, self::root($parsed, $file)], $kept, false, $err);
@@ -358,7 +370,7 @@ trait CommandOutput
         if ($out instanceof OutputFile || $out instanceof ErrorOutput) {
             $out->write($source);
         } else {
-            fwrite($out, $source);
+            (new StandardOutput($out))->write($source);
         }
     }
 

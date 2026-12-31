@@ -84,6 +84,7 @@ final class DirectiveParser extends AbstractBlockContinueParser implements Block
             && strlen($match[1]) >= $this->length
         ) {
             $cursor->advanceToEnd();
+            $this->getBlock()->closed = true;
 
             return BlockContinue::finished();
         }

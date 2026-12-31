@@ -48,6 +48,7 @@ final class WriteSession
     use WriteLossAndStandaloneChecks;
     use WriteLintRound;
     use WriteGroupReadback;
+    use WriteCheckedGroups;
     use WriteCandidateAndSourceRules;
     use WriteLossAudit;
     use WriteInterruptedInline;

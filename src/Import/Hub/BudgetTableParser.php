@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use League\CommonMark\Extension\Table\TableParser;
 use League\CommonMark\Node\Block\AbstractBlock;
+use League\CommonMark\Node\Node;
 use League\CommonMark\Parser\Block\BlockContinue;
 use League\CommonMark\Parser\Block\BlockContinueParserInterface;
 use League\CommonMark\Parser\Block\BlockContinueParserWithInlinesInterface;
@@ -19,8 +20,27 @@ use League\CommonMark\Parser\InlineParserEngineInterface;
  */
 final class BudgetTableParser implements BlockContinueParserWithInlinesInterface
 {
-    public function __construct(private TableParser $table, private InlineBudgetParser $budget)
-    {
+    /**
+     * The line being read, past the markers of its containers.
+     */
+    private ?Cursor $line = null;
+
+    /**
+     * The lines the table holds below its header, the delimiter row included.
+     */
+    private int $lines = 0;
+
+    /**
+     * @var array<int, int> Line below the header => the bytes in front of its row, where the row has excess cells.
+     */
+    private array $excessRows = [];
+
+    public function __construct(
+        private TableParser $table,
+        private InlineBudgetParser $budget,
+        private GfmExcessCells $excess,
+        private int $columns,
+    ) {
     }
 
     public function getBlock(): AbstractBlock
@@ -45,6 +65,8 @@ final class BudgetTableParser implements BlockContinueParserWithInlinesInterface
 
     public function tryContinue(Cursor $cursor, BlockContinueParserInterface $activeBlockParser): ?BlockContinue
     {
+        $this->line = $cursor;
+
         return $this->table->tryContinue($cursor, $activeBlockParser);
     }
 
@@ -52,11 +74,36 @@ final class BudgetTableParser implements BlockContinueParserWithInlinesInterface
     {
         $this->budget->checkLine($line);
         $this->table->addLine($line);
+        $this->lines++;
+        if ($this->line !== null && $this->excess->exceeds($line, $this->columns)) {
+            $this->excessRows[$this->lines] = strlen($this->line->getLine()) - strlen(ltrim($line, " \t"));
+        }
     }
 
     public function closeBlock(): void
     {
         $this->table->closeBlock();
+        if ($this->excessRows === []) {
+            return;
+        }
+        // Its start line can be that of a link definition above the header, but its last line is always a row.
+        $header = (int)$this->getBlock()->getEndLine() - $this->lines - (int)$this->endsWithDirective();
+        foreach ($this->excessRows as $below => $prefix) {
+            $this->excess->add($header + $below, $below, $this->columns, $prefix);
+        }
+    }
+
+    private function endsWithDirective(): bool
+    {
+        $node = $this->getBlock()->parent();
+        while ($node instanceof Node) {
+            if ($node instanceof Directive && $node->closed) {
+                return true;
+            }
+            $node = $node->parent();
+        }
+
+        return false;
     }
 
     public function parseInlines(InlineParserEngineInterface $inlineParser): void

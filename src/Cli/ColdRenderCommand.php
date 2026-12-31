@@ -8,6 +8,8 @@ use Closure;
 use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\EngineReplay;
+use MarkupCarve\Carve\Html\RenderFacts;
 use MarkupCarve\Carve\Html\SourceRoute;
 use MarkupCarve\Carve\Include\ArrayFileResolver;
 use MarkupCarve\Carve\RenderResult;
@@ -27,12 +29,17 @@ final class ColdRenderCommand
      */
     private Closure $resolver;
 
+    public function __construct(private readonly RenderFacts $facts = new RenderFacts())
+    {
+    }
+
     /**
      * @param string $path
      * @param string $source
      * @param resource $out
+     * @param resource $err
      */
-    public function tryFile(string $path, string $source, $out): ?int
+    public function tryFile(string $path, string $source, $out, $err): ?int
     {
         $route = new SourceRoute();
         if (str_contains($source, '+') && !$route->internal($source)) {
@@ -40,29 +47,28 @@ final class ColdRenderCommand
         }
         $plain = $route->cliPlain($source, false);
         if ($plain !== null) {
-            fwrite($out, $plain . "\n");
-
-            return 0;
+            return (new StandardOutput($out))->finish($err, $plain . "\n");
         }
         if (!str_contains($source, '{{')) {
             try {
-                $result = Engine::renderWithDiagnostics($source, parseEntries: false);
+                $result = Engine::renderWithDiagnostics($source, parseEntries: false, replay: new EngineReplay(facts: $this->facts));
             } catch (CarveInputError|CarveOptionError) {
                 return null;
             }
 
-            return $this->output($result, $out);
+            return $this->output($result, $out, $err);
         }
 
-        return $this->included($path, $source, $out);
+        return $this->included($path, $source, $out, $err);
     }
 
     /**
      * @param string $path
      * @param string $source
      * @param resource $out
+     * @param resource $err
      */
-    private function included(string $path, string $source, $out): ?int
+    private function included(string $path, string $source, $out, $err): ?int
     {
         $root = realpath(dirname($path));
         $entry = realpath($path);
@@ -74,26 +80,30 @@ final class ColdRenderCommand
         $this->resolver = ArrayFileResolver::closure($root);
         $options = ['includes' => ['resolver' => $this->resolve(...), 'file' => $id]];
         try {
-            $result = Engine::renderWithDiagnostics($source, $options, parseEntries: false);
+            $result = Engine::renderWithDiagnostics($source, $options, parseEntries: false, replay: new EngineReplay(facts: $this->facts));
         } catch (CarveInputError|CarveOptionError) {
             return null;
         }
 
-        return $this->unsafeInclude ? null : $this->output($result, $out);
+        return $this->unsafeInclude ? null : $this->output($result, $out, $err);
     }
 
     /**
      * @param \MarkupCarve\Carve\RenderResult $result
      * @param resource $out
+     * @param resource $err
      */
-    private function output(RenderResult $result, $out): ?int
+    private function output(RenderResult $result, $out, $err): ?int
     {
         if ($result->diagnostics !== [] || $result->suppressedDiagnostics !== 0) {
             return null;
         }
-        fwrite($out, $result->html . "\n");
+        $status = (new StandardOutput($out))->finish($err, $result->html . "\n");
+        if ($status === 0 && $this->facts->escapedRawHtml) {
+            @fwrite($err, ErrorOutput::RAW_HTML_NOTE);
+        }
 
-        return 0;
+        return $status;
     }
 
     /**

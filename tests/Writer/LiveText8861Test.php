@@ -21,7 +21,11 @@ final class LiveText8861Test extends TestCase
         $this->assertSame(
             [
                 "`q``<script>alert(1)</script>`\\{=html}\n\n`<script>alert(1)</script>`\\{=html}\n",
-                ['structure-unspellable /children/0/children/0', 'structure-unspellable /children/1/children/1'],
+                [
+                    'field-unspellable /extensions',
+                    'structure-unspellable /children/0/children/0',
+                    'structure-unspellable /children/1/children/1',
+                ],
             ],
             $this->write($lost, $twin),
         );
@@ -35,7 +39,11 @@ final class LiveText8861Test extends TestCase
         $this->assertSame(
             [
                 "click here now\n\nclick here `now`\\{onclick=y}\n",
-                ['field-unspellable /children/0/children/0/attrs', 'structure-unspellable /children/1/children/2'],
+                [
+                    'field-unspellable /extensions',
+                    'field-unspellable /children/0/children/0/attrs',
+                    'structure-unspellable /children/1/children/2',
+                ],
             ],
             $this->write($lost, $twin),
         );

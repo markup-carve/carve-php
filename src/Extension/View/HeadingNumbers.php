@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension\View;
 
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Xref;
@@ -47,11 +48,7 @@ final readonly class HeadingNumbers implements ScopedViewTransform, BuildsFallba
         $view = $titles->freezeReferences($this->edit->declared($view, $this->owner));
         $titles->read($view);
         $numbering = new SectionNumbering($this->minLevel, $titles, $this->titled);
-        $blocks = [];
-        foreach ($view->children as $block) {
-            $blocks[] = $block instanceof Heading ? $this->numbered($block, $numbering) : $block;
-        }
-        $view = $view->withChildren($blocks);
+        $view = $view->withChildren($this->blocks($view->children, $numbering));
         $byId = $numbering->targets();
         if ($this->crossref === CrossReferenceForm::Title || $byId === []) {
             return $titles->freezeCrossReferences($view);
@@ -68,6 +65,29 @@ final readonly class HeadingNumbers implements ScopedViewTransform, BuildsFallba
 
             return $titles->crossReferenceLink($xref, $children);
         });
+    }
+
+    /**
+     * The blocks with their headings numbered, those of an expanded include in its place (C2-X-077, C2-N-075).
+     *
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $blocks
+     * @param \MarkupCarve\Carve\Extension\View\SectionNumbering $numbering
+     *
+     * @return list<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    private function blocks(array $blocks, SectionNumbering $numbering): array
+    {
+        $out = [];
+        foreach ($blocks as $block) {
+            $out[] = match (true) {
+                $block instanceof Heading => $this->numbered($block, $numbering),
+                $block instanceof IncludeNode && $block->children !== null
+                    => $block->withChildren($this->blocks($block->children, $numbering)),
+                default => $block,
+            };
+        }
+
+        return $out;
     }
 
     private function numbered(Heading $heading, SectionNumbering $numbering): Heading

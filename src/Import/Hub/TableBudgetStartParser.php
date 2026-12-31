@@ -20,7 +20,7 @@ final class TableBudgetStartParser implements BlockStartParserInterface
 {
     private TableStartParser $tables;
 
-    public function __construct(private InlineBudgetParser $budget, int $maxAutocompletedCells)
+    public function __construct(private InlineBudgetParser $budget, int $maxAutocompletedCells, private GfmExcessCells $excess)
     {
         $this->tables = new TableStartParser($maxAutocompletedCells);
     }
@@ -31,14 +31,20 @@ final class TableBudgetStartParser implements BlockStartParserInterface
         if ($cursor->isIndented()) {
             return BlockStart::none();
         }
+        $delimiter = $cursor->saveState();
         $start = $this->tables->tryStart($cursor, $parserState);
         $state = $start?->getCursorState();
         if ($start === null || $state === null) {
             return $start;
         }
+        $cursor->restoreState($delimiter);
+        // The library starts a table only where the header has as many cells as this row.
+        $columns = count(TableParser::split($cursor->getRemainder()));
         $parsers = [];
         foreach ($start->getBlockParsers() as $parser) {
-            $parsers[] = $parser instanceof TableParser ? new BudgetTableParser($parser, $this->budget) : $parser;
+            $parsers[] = $parser instanceof TableParser
+                ? new BudgetTableParser($parser, $this->budget, $this->excess, $columns)
+                : $parser;
         }
         $cursor->restoreState($state);
         $budgeted = BlockStart::of(...$parsers)->at($cursor);

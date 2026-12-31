@@ -50,6 +50,7 @@ use MarkupCarve\Carve\Preservation\TablePreservationOutput;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Resolve\WalkView;
+use MarkupCarve\Carve\Snippet\CopyScopes;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\Writer;
@@ -536,6 +537,7 @@ trait ParseOperations
                 // The root facts a host cannot build: the included sources and the source of the view.
                 $engine->includeSources = $view->includeSources;
                 $engine->layout += $view->layout;
+                (new CopyScopes())->follow($view, $engine);
             }
 
             return $engine;
@@ -662,6 +664,7 @@ trait ParseOperations
      * @param array<string, true> $inheritedLinkKeys Keys from the files that include this source.
      * @param \MarkupCarve\Carve\Inline\InlineTally|null $tally Records what the inline pass read, for the caller.
      * @param int $linesAbove The lines of the file above the source, for a selection of an included file.
+     * @param bool $included Whether the source is text of an included file, which comes without its byte-order mark.
      *
      * @return array{0: \MarkupCarve\Carve\Node, 1: \MarkupCarve\Carve\Diagnostics\Findings, 2: bool}
      */
@@ -673,10 +676,11 @@ trait ParseOperations
         array $inheritedLinkKeys = [],
         ?InlineTally $tally = null,
         int $linesAbove = 0,
+        bool $included = false,
     ): array {
         $sink = new TreeSink($source, $linesAbove);
         $parser = new BlockParser($sink);
-        $parser->parse($source, $fileStart);
+        $parser->parse($source, $fileStart, skipMark: !$included);
         $doc = $sink->root;
         assert($doc !== null);
         if ($parser->plusEvents !== []) {

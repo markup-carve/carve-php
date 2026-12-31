@@ -8,6 +8,7 @@ use JsonSerializable;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\DeepJson;
+use MarkupCarve\Carve\Json\TreeNumbers;
 use MarkupCarve\Carve\Merge\CarveMergeError;
 use MarkupCarve\Carve\Merge\MergeResult;
 use MarkupCarve\Carve\Merge\MergeStatus;
@@ -48,7 +49,7 @@ final class MergeCommand
         try {
             [$json, $keepLayout, $files, $help] = $this->parse($args);
             if ($help) {
-                fwrite($out, (new CommandHelp())->text('merge'));
+                (new StandardOutput($out))->write((new CommandHelp())->text('merge'));
 
                 return 0;
             }
@@ -61,14 +62,14 @@ final class MergeCommand
             if ($result->status === MergeStatus::Conflicted) {
                 // C2-T-065: both streams are buffered until the result is known.
                 if ($json) {
-                    fwrite($out, $this->json($result) . "\n");
+                    (new StandardOutput($out))->write($this->json($result) . "\n");
                 }
                 fwrite($err, "carve[merge-conflict]: tree changes conflict\n");
 
                 return 1;
             }
             [$output, $warning] = $this->output($result, $json, $snapshot);
-            fwrite($out, $output);
+            (new StandardOutput($out))->write($output);
             if ($warning !== '') {
                 fwrite($err, $warning);
             }
@@ -184,7 +185,7 @@ final class MergeCommand
     {
         $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION;
 
-        return (string)json_encode($result, $flags, DeepJson::DEPTH);
+        return (string)(new TreeNumbers())->shortest(json_encode($result, $flags, DeepJson::DEPTH));
     }
 
     /**

@@ -250,11 +250,17 @@ trait CompareRules6
     }
 
     /**
-     * The block `e` read back as a block of another type.
+     * The block `e` read back as the block `a` of another type.
      */
-    private function blockMismatch(Node $e): void
+    private function blockMismatch(Node $e, Node $a): void
     {
         $this->c->misaligned = true;
+        // C2-W-088: a line of the leaf block above opened `a`, and `escapeOpeners` finds that line.
+        if ($e->kind === NodeType::Paragraph && $e->children() !== [] && $this->c->startsAbove($a, $e)) {
+            $this->c->displaced[] = $e;
+
+            return;
+        }
         // C2-W-092: the first line of a paragraph read as a block opener.
         if ($e->kind === NodeType::Paragraph && $e->children() !== []) {
             $this->escapeLineStart($e->children(), 0, $e);
@@ -490,7 +496,7 @@ trait CompareRules6
             if ($e->kind === NodeType::Line && $a->kind === NodeType::Comment) {
                 $this->escapeLineStart($e->children(), 0, $e);
             } else {
-                $this->blockMismatch($e);
+                $this->blockMismatch($e, $a);
             }
 
             return false;

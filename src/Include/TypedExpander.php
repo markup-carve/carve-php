@@ -535,7 +535,7 @@ final class TypedExpander
             symbols: $this->options->symbols,
             quotes: $this->quotes,
         );
-        (new BlockParser($sink))->parse($source, $fileStart);
+        (new BlockParser($sink))->parse($source, $fileStart, skipMark: false);
         $this->sinks[] = $sink;
 
         return $sink;
@@ -582,11 +582,12 @@ final class TypedExpander
 
             return;
         }
-        if ($include->malformed()) {
+        $quote = $include->unclosedQuote();
+        if ($quote !== null) {
             $frame = new Frame(Frame::CODE, $file->bom);
             $frame->handle = $table;
             $code = DiagnosticCode::DelimitedTableMalformed;
-            $this->findings->includeNote($frame, $code, Message::fill($code->value), $inner->origin);
+            $this->findings->includeNote($frame, $code, Message::fill($code->value), $inner->origin, $quote);
         }
         $expansion->children = [$table];
         $expansion->copiesCaption = true;

@@ -17,10 +17,10 @@ use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\SourceRoute;
+use MarkupCarve\Carve\Html\Typed\DiagnosedRender;
 use MarkupCarve\Carve\Html\Typed\ReadonlyDiff;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
-use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
 use MarkupCarve\Carve\Html\Typed\RegisteredTransforms;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Include\IncludeRegion;
@@ -57,6 +57,8 @@ use MarkupCarve\Carve\SourcePatch\SourcePatch;
 use MarkupCarve\Carve\SourcePatch\SourcePatcher;
 use MarkupCarve\Carve\SourcePatch\SourcePatchResult;
 use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
+use MarkupCarve\Carve\Writer\CarveWriteError;
+use MarkupCarve\Carve\Writer\DeclaredExtensions;
 use MarkupCarve\Carve\Writer\MovedLayout;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\StrayCode;
@@ -183,28 +185,7 @@ final class Carve
         ?TypedOptions $options = null,
         ?PhpRender $host = null,
     ): RenderResult {
-        if ((new RegisteredTransforms())->apply($options)) {
-            return (new RegisteredTransforms())->result($input, $options, $host);
-        }
-        if (is_string($input)) {
-            $readonly = new ReadonlyHtml();
-            $result = $readonly->ofSource($input, $options, true, $host);
-            if ($result !== null) {
-                return $result;
-            }
-
-            return Engine::renderWithDiagnostics($input, $options ?? [], $host, replay: new EngineReplay($readonly->claimReplay()));
-        }
-
-        $readonly = new ReadonlyHtml();
-
-        return $readonly->result($input, $options, $host)
-            ?? Engine::renderWithDiagnostics(
-                TypedSources::input($input),
-                $options ?? [],
-                $host,
-                replay: new EngineReplay($readonly->claimReplay()),
-            );
+        return (new DiagnosedRender())->result($input, $options, $host);
     }
 
     /**
@@ -221,21 +202,7 @@ final class Carve
         ?TypedOptions $options = null,
         ?PhpRender $host = null,
     ): RenderResult {
-        $readonly = new ReadonlyTransforms();
-        $result = $readonly->of($input, $transforms, $options, $host);
-        if ($result !== null) {
-            return $result;
-        }
-        $replayed = $readonly->replayed();
-
-        return Engine::renderWithDocumentTransforms(
-            TypedSources::input($input),
-            $replayed ?? $transforms,
-            $options ?? [],
-            $host,
-            $replayed === null,
-            new EngineReplay($readonly->claimReplay(), $readonly->includeReplay()),
-        );
+        return (new DiagnosedRender())->transformed($input, $transforms, $options, $host);
     }
 
     /**
@@ -340,10 +307,21 @@ final class Carve
      * @param \MarkupCarve\Carve\Options|null $options
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout The source-layout sidecar (`LayoutReader::fromJson()` reads its
      *   JSON); a record C2-L-058 refuses throws `CarveLayoutError` and nothing is written. Null writes the defaults (C2-L-015).
+     *
+     * @throws \MarkupCarve\Carve\Writer\CarveWriteError
      */
     public static function write(Document $tree, ?TypedOptions $options = null, ?Layout $layout = null): string
     {
-        return Writer::write($tree, self::sidecar($tree, $layout), (new OptionsConverter($options))->toFormatArray());
+        $layout = self::sidecar($tree, $layout);
+        $format = (new OptionsConverter($options))->toFormatArray();
+        $declared = new DeclaredExtensions();
+        if ($declared->isLost($tree)) {
+            $written = $declared->with($tree, Writer::writeWithDiagnostics($tree, $layout, $format));
+
+            throw new CarveWriteError(Writer::refusing($written->diagnostics));
+        }
+
+        return Writer::write($tree, $layout, $format);
     }
 
     /**
@@ -358,7 +336,7 @@ final class Carve
         $layout = self::sidecar($tree, $layout);
         $format = (new OptionsConverter($options))->toFormatArray();
 
-        return (new StrayCode())->without(
+        $result = (new StrayCode())->without(
             $tree,
             static fn (Document $written, ?MovedLayout $moved): WriteResult => Writer::writeWithDiagnostics(
                 $written,
@@ -366,6 +344,8 @@ final class Carve
                 $format,
             ),
         );
+
+        return (new DeclaredExtensions())->with($tree, $result);
     }
 
     /**

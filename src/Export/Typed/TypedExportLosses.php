@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
@@ -18,7 +19,9 @@ use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\CarveExportError;
+use MarkupCarve\Carve\Export\ExportLossCode;
 use MarkupCarve\Carve\Export\ExportResult;
+use MarkupCarve\Carve\StrictLosses;
 use SplObjectStorage;
 
 /**
@@ -70,6 +73,26 @@ final class TypedExportLosses
     }
 
     /**
+     * Takes back the loss of each abbreviation definition whose expansion a written `<abbr>` carries (C2-T-084).
+     *
+     * @param array<array<string, true>> $expansions The written expansions by the key of their abbreviation.
+     */
+    public function settleAbbreviations(array $expansions): void
+    {
+        if ($expansions === []) {
+            return;
+        }
+        foreach ($this->losses as $at => [$code, , , $node]) {
+            if (
+                $code === ExportLossCode::MarkdownAbbreviationDropped->value && $node instanceof AbbreviationDef
+                && isset($expansions[$node->key][$node->expansion])
+            ) {
+                unset($this->losses[$at]);
+            }
+        }
+    }
+
+    /**
      * A loss on `$copy` is reported on `$original`, the node of the tree it was copied from.
      */
     public function copied(Node $copy, Node $original): void
@@ -106,7 +129,8 @@ final class TypedExportLosses
      */
     public function finish(Document $doc, string $output, Options $options, ?Document $authored = null): ExportResult
     {
-        $diagnostics = [];
+        $kept = [];
+        $suppressed = 0;
         if ($this->losses !== []) {
             $paths = $this->paths($doc);
             if ($authored !== null && $authored !== $doc) {
@@ -118,9 +142,14 @@ final class TypedExportLosses
                 if (isset($options->allowLosses[$code])) {
                     continue;
                 }
+                if (count($kept) >= $options->maxLosses) {
+                    $suppressed++;
+
+                    continue;
+                }
                 $pos = $node !== null && property_exists($node, 'pos') ? $node->pos : null;
                 $pos = $pos instanceof Position ? $pos : null;
-                $diagnostics[] = new Diagnostic(
+                $kept[] = new Diagnostic(
                     new RecordCode(
                         $code,
                     ),
@@ -134,10 +163,8 @@ final class TypedExportLosses
                 );
             }
         }
-        $kept = array_slice($diagnostics, 0, $options->maxLosses);
-        $suppressed = count($diagnostics) - count($kept);
-        if ($options->strictLosses && $diagnostics !== []) {
-            throw new CarveExportError($kept, $suppressed);
+        if ($options->strictLosses && ($kept !== [] || $suppressed > 0)) {
+            throw new CarveExportError((new StrictLosses($options))->asErrors($kept), $suppressed);
         }
 
         return new ExportResult($output, $kept, $suppressed);

@@ -100,7 +100,11 @@ final class TreePatch
             $root = self::operation($root, $operation, '/' . $index);
         }
         try {
-            return $read((string)json_encode($root, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, DeepJson::DEPTH));
+            return $read((string)(new TreeNumbers())->shortest(json_encode(
+                $root,
+                JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+                DeepJson::DEPTH,
+            )));
         } catch (CarveTreeError $e) {
             throw new CarvePatchError($e->path, PatchErrorReason::ResultInvalid, 'the result is no tree: ' . $e->getMessage());
         }

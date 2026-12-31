@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\UnusedExtensionList;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -241,7 +242,7 @@ final class BlankLead8831Test extends TestCase
         $written = Carve::writeWithDiagnostics($tree);
 
         self::assertSame($source, $written->source);
-        self::assertSame($lost, array_map(
+        self::assertSame([...UnusedExtensionList::losses($block), ...$lost], array_map(
             static fn (Diagnostic $entry): string => str_replace('/children', '', (string)$entry->path),
             $written->diagnostics,
         ));

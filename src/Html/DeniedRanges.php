@@ -24,6 +24,8 @@ final class DeniedRanges
     private ?array $definitions = null;
 
     /**
+     * The destination of each definition, by its start and its file.
+     *
      * @var array<string, \MarkupCarve\Carve\Diagnostics\ByteRange|null>
      */
     private array $destinations = [];
@@ -75,10 +77,20 @@ final class DeniedRanges
      * @param array<string, string|int> $slots
      * @param int $end
      * @param int $start
+     * @param string|null $file The included file whose text `$source` is.
+     * @param \MarkupCarve\Carve\Diagnostics\ByteRange|null $used The definition in that file the reference resolved to: a
+     *   file included twice may define the key for each include.
      */
-    public function locate(string $source, ?string $key, array $slots, int $start, int $end): ?ByteRange
-    {
-        $definition = $this->definition($key);
+    public function locate(
+        string $source,
+        ?string $key,
+        array $slots,
+        int $start,
+        int $end,
+        ?string $file = null,
+        ?ByteRange $used = null,
+    ): ?ByteRange {
+        $definition = $file === null ? $this->definition($key) : $used;
         if (isset($slots['attribute'])) {
             $range = $this->attribute($source, $slots, $start, $end);
             if ($range !== null || $definition === null) {
@@ -90,11 +102,12 @@ final class DeniedRanges
         if ($key === null || $definition === null) {
             return null;
         }
-        if (!array_key_exists($key, $this->destinations)) {
-            $this->destinations[$key] = $this->destination($source, $definition);
+        $place = $definition->startOffset . ':' . $file;
+        if (!array_key_exists($place, $this->destinations)) {
+            $this->destinations[$place] = $this->destination($source, $definition);
         }
 
-        return $this->destinations[$key];
+        return $this->destinations[$place];
     }
 
     private function destination(string $source, ByteRange $definition): ?ByteRange

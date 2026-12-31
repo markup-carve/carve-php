@@ -33,6 +33,7 @@ use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Html\RenderFacts;
 use MarkupCarve\Carve\Include\IncludeReplay;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -99,6 +100,11 @@ final class ReadonlyTransforms
      */
     private ?string $source = null;
 
+    /**
+     * @var array<string, string> The text of each included file, by id.
+     */
+    private array $includeSources = [];
+
     private bool $walkedSnippetNodes = false;
 
     /**
@@ -108,8 +114,9 @@ final class ReadonlyTransforms
 
     /**
      * @param int $leastLosses The least number of losses the record keeps, over `maxLosses`: 1 for `StrictLosses::html()`.
+     * @param \MarkupCarve\Carve\Html\RenderFacts $facts
      */
-    public function __construct(private readonly int $leastLosses = 0)
+    public function __construct(private readonly int $leastLosses = 0, private readonly RenderFacts $facts = new RenderFacts())
     {
     }
 
@@ -175,7 +182,7 @@ final class ReadonlyTransforms
      */
     private function parsedAndRendered(string $source, array $all, ClaimLog $claims): ?RenderResult
     {
-        $html = new ReadonlyHtml();
+        $html = new ReadonlyHtml($this->facts);
         $parse = $html->sourceParse($this->opts, $source, $claims);
         if ($parse === null) {
             return null;
@@ -195,6 +202,7 @@ final class ReadonlyTransforms
      */
     private function fromParsed(ReadonlyHtml $html, ParseResult $parsed, string $source, array $all, ?OwnLines $ownLines): ?RenderResult
     {
+        $this->includeSources = TypedSources::origin($parsed->tree)->includeSources ?? [];
         $views = new ReadonlyRenderView();
         $view = $views->ofResolvedParse($parsed->tree, $this->opts, $source);
         $this->usesExpanded = $this->holdsUses($parsed->tree);
@@ -229,6 +237,7 @@ final class ReadonlyTransforms
     private function ofTree(Document $doc, array $all, ?TypedOptions $options, ?PhpRender $host): ?RenderResult
     {
         $this->source = TypedSources::origin($doc)?->source;
+        $this->includeSources = TypedSources::origin($doc)->includeSources ?? [];
         $view = $this->unchanged($doc);
         // A tree the render resolves again gets the render view, whose copies name no origin in the view a transform
         // gets.
@@ -248,7 +257,7 @@ final class ReadonlyTransforms
         }
         [$final, $entries] = $run;
         if ($final === null) {
-            return (new ReadonlyHtml())->transformedTree($doc, $this->opts, $entries, 0);
+            return (new ReadonlyHtml($this->facts))->transformedTree($doc, $this->opts, $entries, 0);
         }
 
         $origin = TypedSources::origin($doc);
@@ -345,7 +354,8 @@ final class ReadonlyTransforms
         // The expansion's losses come before the render's own (C2-N-093), then those of the snippet nodes a transform
         // inserted (C2-N-095).
         $first = [...$expansion, ...$this->unexpanded->losses ?? []];
-        $out = $first === [] ? $out : new TypedRendered($out->html, array_values([...$first, ...$out->losses]), $out->authored);
+        $out = $first === []
+            ? $out : new TypedRendered($out->html, array_values([...$first, ...$out->losses]), $out->authored, $out->escapedRaw);
 
         return $this->result($final, $out, $entries, $suppressed, $source, $view);
     }
@@ -399,7 +409,7 @@ final class ReadonlyTransforms
         ?string $source,
         Document $view,
     ): RenderResult {
-        $losses = new TypedRenderLosses($this->opts, $out->losses, $view);
+        $losses = new TypedRenderLosses($this->opts, $out->losses, $view, $this->includeSources);
         $counted = $losses->counted($out->losses);
         $located = $this->copies === null
             ? $losses->diagnostics($doc, $counted, $source)
@@ -411,6 +421,8 @@ final class ReadonlyTransforms
             }
         }
         array_push($entries, ...$located);
+
+        $this->facts->escapedRawHtml = $out->escapedRaw;
 
         return (new StrictLosses($this->opts))->record($out->html, $entries, $suppressed);
     }

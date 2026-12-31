@@ -156,8 +156,8 @@
                 "message": "This marked CSV/TSV fence has malformed quoting. It stays a table, and the cell with the unclosed quote holds the rest of the fence body.",
                 "path": "/children/0/children/0/children/0",
                 "range": {
-                    "startOffset": 0,
-                    "endOffset": 15
+                    "startOffset": 5,
+                    "endOffset": 6
                 },
                 "file": "a.csv",
                 "includedBy": [

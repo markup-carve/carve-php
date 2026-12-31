@@ -14,6 +14,11 @@ use League\CommonMark\Node\Block\AbstractBlock;
 final class Directive extends AbstractBlock
 {
     /**
+     * Whether its closing `:::` is read, which the library counts to the blocks still open inside.
+     */
+    public bool $closed = false;
+
+    /**
      * @param string $name
      * @param array<array{string, string}> $attributes In source order; a repeated key keeps its last value, classes add up.
      */

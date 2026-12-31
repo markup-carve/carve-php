@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\UnusedExtensionList;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -53,7 +54,7 @@ final class HeadingLeadBreaks7997Test extends TestCase
         $written = Carve::writeWithDiagnostics($tree);
 
         $this->assertSame($source, $written->source);
-        $this->assertSame($losses, array_map(
+        $this->assertSame([...UnusedExtensionList::losses($blocks, 'field-unspellable /extensions'), ...$losses], array_map(
             static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
             $written->diagnostics,
         ));

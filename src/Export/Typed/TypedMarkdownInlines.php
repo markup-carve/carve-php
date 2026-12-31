@@ -101,6 +101,8 @@ final class TypedMarkdownInlines
 
     private int $abbrDepth = 0;
 
+    private TypedRefusedLinks $refused;
+
     /**
      * Inside a line of a line block, whose spaces keep their columns (C2-H-043).
      */
@@ -125,6 +127,7 @@ final class TypedMarkdownInlines
         $this->nodes = $run->nodes;
         $this->underscores = new TypedMarkdownUnderscores($run->nodes);
         $this->autolinkLines = new TypedMarkdownAutolinks($run->nodes);
+        $this->refused = new TypedRefusedLinks($run, $leaves);
     }
 
     /**
@@ -133,10 +136,16 @@ final class TypedMarkdownInlines
     public function inlines(array $list): string
     {
         $this->run->enter();
+        $authored = $list;
+        $list = $this->profile === null ? $list : $this->refused->asText($list, $this->profile);
         $inside = $this->level > 0;
         $previousPairs = $this->underscorePairs;
         $freeRoot = !$this->underscoreFree && $this->enterUnderscorePairs($list, $inside);
+        $previousAutolinks = $this->autolinks;
         $autolinkRoot = $this->enterAutolinkLine($list);
+        if (!$autolinkRoot && $this->autolinkLine && $list !== $authored) {
+            $this->autolinks = ($this->autolinkLines->escapes($list) ?? []) + ($previousAutolinks ?? []);
+        }
         $this->level++;
         try {
             [$out, $lastBreak] = $this->written($list, $inside);
@@ -144,6 +153,7 @@ final class TypedMarkdownInlines
             $this->level--;
             $this->run->depth--;
             $this->underscorePairs = $previousPairs;
+            $this->autolinks = $previousAutolinks;
             if ($freeRoot) {
                 $this->underscoreFree = false;
             }
@@ -171,6 +181,7 @@ final class TypedMarkdownInlines
             if ($break && $this->nodes->skippedBreak($list, $at, $inside)) {
                 continue;
             }
+            $this->refused->report($node);
             $written = $this->verse && $node instanceof Text
                 ? $this->verseText($node, !$inside && $out === '') : $this->inlineAt($list, $at);
             if ($node instanceof HardBreak) {

@@ -34,7 +34,9 @@ final class DerivedTextBudgetExportTest extends TestCase
                 $output = $target === 'ansi' ? (string)preg_replace('/\e\[[0-9;]*m/', '', $result->output) : $result->output;
                 $suffix = $suffixes[$target === 'markdown' ? 'markdown' : 'text'];
                 self::assertSame($suffix, substr($output, -strlen($suffix)), $id . ' ' . $target);
-                self::assertSame(['derived-text-budget'], $result->codes(), $id . ' ' . $target);
+                // C2-T-084: Markdown also reports each definition whose uses all stand past the budget.
+                $dropped = $target === 'markdown' ? array_fill(0, $id === 'CC-590' ? 2 : 1, 'markdown-abbreviation-dropped') : [];
+                self::assertSame([...$dropped, 'derived-text-budget'], $result->codes(), $id . ' ' . $target);
             }
         }
     }

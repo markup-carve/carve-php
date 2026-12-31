@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -20,6 +19,7 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
+use MarkupCarve\Carve\Import\Hub\GfmExcessCells;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Option\Adapter;
 use MarkupCarve\Carve\Option\ImportFormat;
@@ -266,6 +266,7 @@ final class HtmlImporter
         ));
         $hasRefusingLoss = Writer::refusing($unallowed) !== [];
         $hasUnallowedLoss = $unallowed !== [];
+        $hasExcessCells = $throughHub && (new GfmExcessCells())->reportedIn($unallowed);
         [$diagnostics, $suppressed] = Cap::apply($diagnostics, $opts, true);
         if ($opts->strictLosses) {
             $diagnostics = array_map(self::strict(...), $diagnostics);
@@ -273,7 +274,10 @@ final class HtmlImporter
 
         $result = new ImportResult($tree, $diagnostics, $source, $suppressed);
 
-        return self::withLosses($result, new LossFlags(self::sourceRefusals($unallowed) !== [], $hasRefusingLoss, $hasUnallowedLoss));
+        return self::withLosses(
+            $result,
+            new LossFlags(self::sourceRefusals($unallowed) !== [], $hasRefusingLoss, $hasUnallowedLoss, $hasExcessCells),
+        );
     }
 
     /**
@@ -289,14 +293,12 @@ final class HtmlImporter
      */
     public static function refuseStrictLosses(ImportResult $result, array $options): ImportResult
     {
-        if (($options['strictLosses'] ?? false) !== true || !self::lossFlags($result)->unallowed) {
+        $flags = self::lossFlags($result);
+        if (!$flags->unallowed || ($options['strictLosses'] ?? false) !== true) {
             return $result;
         }
 
-        throw new CarveRenderError(array_values(array_filter(
-            $result->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
-        )));
+        throw $flags->refusal($result);
     }
 
     private static function withLosses(ImportResult $result, LossFlags $flags): ImportResult
@@ -379,6 +381,10 @@ final class HtmlImporter
             $d->range,
             $d->file,
             $d->foreignType,
+            $d->includedBy,
+            $d->sourceLine,
+            $d->fidelity,
+            $d->confidence,
         );
     }
 

@@ -241,6 +241,7 @@ trait TypedHtmlRareBlocks
         if ($this->o->rawHtml) {
             return str_ends_with($node->value, "\n") ? substr($node->value, 0, -1) : $node->value;
         }
+        $this->log->escapedRaw = true;
 
         return $this->pad($depth) . '<pre' . $this->attrs($node->attrs, $node->lang, $node->dir, line: $this->line($node->pos))
             . '><code class="language-html">'

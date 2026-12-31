@@ -35,6 +35,7 @@ final class FirstLine
      * @param bool $lines
      * @param bool $idAbove
      * @param \MarkupCarve\Carve\Writer\TextWriteContext|null $context
+     * @param int $depth `Context::cappedDepth()`.
      *
      * @return string
      */
@@ -46,12 +47,13 @@ final class FirstLine
         bool $lines,
         bool $idAbove = false,
         ?TextWriteContext $context = null,
+        int $depth = 0,
     ): string {
         $newline = strpos($text, "\n");
         $first = $children[0] ?? null;
         $textFirst = ($first instanceof Node ? $first : null) instanceof ReadonlyText;
         if ($newline === false) {
-            return $lines ? Blocks::protectParagraphLead($text, $children, $head, $path, $idAbove, $context) : $text;
+            return $lines ? Blocks::protectParagraphLead($text, $children, $head, $path, $idAbove, $context, $depth) : $text;
         }
         // C2-W-092: a first line that starts with text is tested as it is written (Text::firstLine), and only an
         // attribute or include line starts with a brace, which the text writer tests too. A snippet definition
@@ -60,7 +62,7 @@ final class FirstLine
             return $text;
         }
 
-        return self::protect($text, $newline, $children, $head, $path, $idAbove, $context);
+        return self::protect($text, $newline, $children, $head, $path, $idAbove, $context, $depth);
     }
 
     /**
@@ -71,6 +73,7 @@ final class FirstLine
      * @param string $path
      * @param bool $idAbove
      * @param \MarkupCarve\Carve\Writer\TextWriteContext|null $context
+     * @param int $depth `Context::cappedDepth()`.
      *
      * @return string
      */
@@ -82,6 +85,7 @@ final class FirstLine
         string $path,
         bool $idAbove = false,
         ?TextWriteContext $context = null,
+        int $depth = 0,
     ): string {
         $hard = false;
         $first = self::children($children, $hard);
@@ -92,7 +96,7 @@ final class FirstLine
         }
         $lead = $head ?? '';
         $containers = $lead === '' ? [] : Blocks::containers($lead . 'x', $context);
-        if (Blocks::blocksOf($lead . $line . "\n")->firstIsParagraph($containers)) {
+        if (Blocks::blocksOf($lead . $line . "\n", max(0, $depth - count($containers)))->firstIsParagraph($containers)) {
             return $text;
         }
         // C2-W-088: protecting a definition here could hide block openers on later lines.
@@ -108,7 +112,7 @@ final class FirstLine
         // The backslash of a hard break is no content of the line, which is tested with it (C2-B-167).
         $break = $hard && str_ends_with($line, Atom::ESCAPE) ? 1 : 0;
 
-        return Blocks::protectParagraphLead(substr($line, 0, strlen($line) - $break), $first, $head, $path, $idAbove, $context)
+        return Blocks::protectParagraphLead(substr($line, 0, strlen($line) - $break), $first, $head, $path, $idAbove, $context, $depth)
             . substr($text, $newline - $break);
     }
 

@@ -302,6 +302,7 @@ final class TypedMarkdownLeaves implements TypedXrefText
         if ($expansion === null || $insideAbbr || !$this->run->derive($node, $expansion)) {
             return $term;
         }
+        $this->run->expansions[$node->key][$expansion] = true;
 
         return '<abbr title="' . MarkdownSyntax::escapeAttribute($expansion) . '">' . $term . '</abbr>';
     }

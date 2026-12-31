@@ -59,6 +59,7 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Export\BlockRun;
 use MarkupCarve\Carve\Export\CodeFence;
+use MarkupCarve\Carve\Export\ExportLossCode;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 
@@ -121,14 +122,58 @@ trait TypedMarkdownBlocks
             $node instanceof RawBlock => $this->flattened->rawBlock($node),
             $node instanceof LinkReferenceDefinition
                 => $this->leaves->linkDefinition($node, isset($this->leaves->referenced[$node->key])),
-            $node instanceof AbbreviationDef
-                => '*[' . MarkdownSyntax::escapeHtml($node->key) . ']: ' . MarkdownSyntax::escapeHtml($node->expansion) . "\n\n",
+            $node instanceof AbbreviationDef => $this->abbreviationDefinition($node),
             $node instanceof LeafExtension => $this->leafExtension($node),
-            $node instanceof Footnote, $node instanceof Comment, $node instanceof Frontmatter,
-            $node instanceof SnippetDefinition => '',
+            $node instanceof Frontmatter => $this->metadataBlock($node),
+            $node instanceof Footnote, $node instanceof Comment, $node instanceof SnippetDefinition => '',
             $node instanceof CitationDefinition => $this->attributed($node, $node->attrs, static fn (): string => ''),
             default => throw new UnsupportedNode(),
         };
+    }
+
+    /**
+     * C2-T-084: Markdown has no abbreviation definitions, so one writes nothing. Its loss is recorded at its place,
+     * before its uses are known; the end of the export takes back those of the used definitions.
+     */
+    private function abbreviationDefinition(AbbreviationDef $node): string
+    {
+        $this->run->losses->record(
+            $node,
+            ExportLossCode::MarkdownAbbreviationDropped->value,
+            'Dropped an abbreviation definition that nothing uses in Markdown',
+        );
+
+        return '';
+    }
+
+    /**
+     * C2-T-086: a metadata block writes nothing at its place. Only the first child of the document is the frontmatter
+     * of the file, which the end of the export writes; every other block is a loss.
+     */
+    private function metadataBlock(Frontmatter $node): string
+    {
+        if ($node !== ($this->doc->children[0] ?? null)) {
+            $this->run->losses->record(
+                $node,
+                ExportLossCode::MarkdownMetadataDropped->value,
+                'Dropped a metadata block that is not the leading frontmatter in Markdown',
+            );
+        }
+
+        return '';
+    }
+
+    /**
+     * Only an expanded include brings metadata into a note, and `notes` is set where the document holds one.
+     */
+    private function unwrittenNoteMetadata(Document $doc): void
+    {
+        if ($this->run->notes === null || $this->profile?->allowsBlockType(NodeType::Frontmatter->value) === false) {
+            return;
+        }
+        foreach ($this->run->notes->unwrittenMetadata($doc) as $node) {
+            $this->metadataBlock($node);
+        }
     }
 
     /**
@@ -477,14 +522,12 @@ trait TypedMarkdownBlocks
         if ($this->profile !== null && !$this->profile->allowsBlockType(NodeType::Frontmatter->value)) {
             return '';
         }
-        foreach ($doc->children as $child) {
-            if ($child instanceof Frontmatter) {
-                $value = str_ends_with($child->value, "\n") ? substr($child->value, 0, -1) : $child->value;
-
-                return '---' . ($child->format === 'yaml' ? '' : $child->format) . "\n" . $value . "\n---\n\n";
-            }
+        $first = $doc->children[0] ?? null;
+        if (!$first instanceof Frontmatter) {
+            return '';
         }
+        $value = str_ends_with($first->value, "\n") ? substr($first->value, 0, -1) : $first->value;
 
-        return '';
+        return '---' . ($first->format === 'yaml' ? '' : $first->format) . "\n" . $value . "\n---\n\n";
     }
 }

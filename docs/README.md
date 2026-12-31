@@ -123,6 +123,10 @@ renderer. Known losses of the 0.2 language: a loose list of one item is tight, a
 `import-element-mapped`), Djot reference links become inline links, a code fence keeps only its language, and Djot
 smart punctuation keeps its glyph. A finding names its byte range in the input where the importer can locate it.
 
+A GFM table row with more cells than its header drops the rest and reports `import-structure-repaired` (C2-T-085), often
+because of a bare `|` in a code span. It is the one loss for which a GFM `importDocument()` with `strictLosses` throws
+`CarveRenderError`; other losses stay in `diagnostics` with the severity `error`.
+
 `Carve::importDocument($bbcode, null, new PhpImport(ImportFormat::Bbcode))` imports BBCode (C2-T-076 to C2-T-079) with no extra
 package. Tags pair by name, case-insensitive; an unclosed tag or a stray closer stays literal text, and the content
 of `[code]`, `[c]`, `[icode]` and `[noparse]` is never read as tags. `[color]`, `[size]` and `[font]` keep their
@@ -326,11 +330,22 @@ assert(Carve::render('{style="color:red" data-ok="1"}' . "\n" . ':::' . "\n" . '
 The CLI spelling is `carve render --strip-authored-style`.
 
 The losses are `render-loss` entries with the pointer of their node: `markdown-container-flattened`,
-`markdown-caption-flattened`, `markdown-attributes-dropped`, `fence-title-dropped`, `raw-html-escaped`,
-`table-header-row-demoted`, `table-header-cell-demoted` and `list-style-dropped` (Markdown); `ruby-flattened` and
-`editorial-comment-flattened` (plain, ANSI); and `table-span-flattened`, `raw-format-dropped`, `destination-denied`,
-`include-unresolved` and `derived-text-budget` (all three). The command line writes them with
+`markdown-caption-flattened`, `markdown-attributes-dropped`, `markdown-abbreviation-dropped`, `markdown-metadata-dropped`,
+`fence-title-dropped`, `raw-html-escaped`, `table-header-row-demoted`, `table-header-cell-demoted` and
+`list-style-dropped` (Markdown); `ruby-flattened` and `editorial-comment-flattened` (plain, ANSI); and
+`table-span-flattened`, `raw-format-dropped`, `destination-denied`, `include-unresolved` and `derived-text-budget` (all
+three). Under `strictLosses` their severity is `error`. The command line writes them with
 `carve render --to markdown|plain|ansi`.
+
+Markdown has no abbreviation definitions, so its export writes none (C2-T-084). Each use carries the expansion instead:
+`*[CPU]: central processing unit` with the text `CPU` gives `<abbr title="central processing unit">CPU</abbr>`. A
+definition that no `<abbr>` carries is reported as `markdown-abbreviation-dropped`, and `strictLosses` fails on it. The
+cost: Markdown that is read back into Carve no longer has the definition, so a later use of the word that is added to the
+Markdown file gets no expansion.
+
+A leading frontmatter, the first child of the document, becomes the frontmatter of the Markdown file. Every other
+metadata block, those of an included file too, is left out and reported as `markdown-metadata-dropped` (C2-T-086), and
+`strictLosses` fails on it.
 
 ## Table preservation
 

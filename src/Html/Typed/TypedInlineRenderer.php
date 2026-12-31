@@ -39,6 +39,7 @@ use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
@@ -500,6 +501,25 @@ final class TypedInlineRenderer
 
         return $this->resolution->resolvesDefinition($node)
             ? $this->resolution->definition($node) : $this->files?->of($node)->link($node->key);
+    }
+
+    /**
+     * C2-W-138: a denied destination of a reference stands in the definition, which the render alone looks up.
+     *
+     * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses
+     *
+     * @return list<\MarkupCarve\Carve\Html\RenderLoss>
+     */
+    public function withDefinitions(array $losses): array
+    {
+        foreach ($losses as $loss) {
+            $node = $loss->code === DiagnosticCode::DestinationDenied->value ? $loss->at : null;
+            if ($node instanceof Link || $node instanceof Image) {
+                $loss->definition = $this->definition($node);
+            }
+        }
+
+        return $losses;
     }
 
     /**

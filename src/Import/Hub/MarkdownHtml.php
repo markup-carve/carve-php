@@ -107,8 +107,8 @@ final class MarkdownHtml
             $footnoteLabels,
             $outerReferences,
         );
+        $lineBase = (int)preg_match_all('/\r\n?|\n/', substr($original, 0, strlen($original) - strlen($sink->markdownBody)));
         if (str_contains($input, '```') || str_contains($input, '~~~')) {
-            $lineBase = (int)preg_match_all('/\r\n?|\n/', substr($original, 0, strlen($original) - strlen($sink->markdownBody)));
             $fences = new FenceMetaLosses($sink, $lineBase, $foldedLines);
             $environment->addEventListener(DocumentParsedEvent::class, [$fences, 'onDocumentParsed'], PHP_INT_MAX - 2);
         }
@@ -121,6 +121,7 @@ final class MarkdownHtml
             );
         }
         $html = self::convert($environment, $input, $assessments, $sink);
+        $sink->excessCells->locate($lineBase, $foldedLines);
 
         if (!$abbreviations) {
             return $html;
@@ -156,7 +157,7 @@ final class MarkdownHtml
             references: $references,
             footnoteLabels: $footnoteLabels,
         );
-        $document = (new TrailingFormFeeds($gfm))->parser($environment, $input)->parse($input);
+        $document = (new TrailingFormFeeds($gfm))->parser($environment, $input)->parse((new ByteOrderMark($input))->forLibrary());
 
         return [
             $document,
@@ -246,7 +247,7 @@ final class MarkdownHtml
             $environment->addInlineParser(new GfmUrlParser(), self::PRIORITY);
             $environment->addExtension(new StrikethroughExtension());
             $environment->addInlineParser(new StrikeFlankDelimiterParser(), self::PRIORITY);
-            $environment->addExtension(new BudgetTableExtension($budget));
+            $environment->addExtension(new BudgetTableExtension($budget, $sink->excessCells));
             $environment->addInlineParser(new TaskMarkerParser(), self::TASK_PRIORITY);
             $environment->addRenderer(TaskListItemMarker::class, new TaskListItemMarkerRenderer());
             $environment->addExtension(new GfmFootnoteExtension($footnoteLabels));
@@ -395,7 +396,7 @@ final class MarkdownHtml
         }
         $frontmatter = null;
         if ($sink->frontmatterFormat !== null) {
-            $frontmatter = str_starts_with(ltrim($original, "\u{FEFF}"), '+++') ? 'toml' : 'yaml';
+            $frontmatter = str_starts_with($original, '+++') ? 'toml' : 'yaml';
         }
 
         $lines = preg_match_all('/\r\n?|\n/', substr($original, 0, strlen($original) - strlen($input)));
@@ -406,7 +407,7 @@ final class MarkdownHtml
     private static function convert(Environment $environment, string $input, ?GfmAssessments $assessments, Sink $sink): string
     {
         if ($assessments === null) {
-            $document = (new TrailingFormFeeds(false))->parser($environment, $input)->parse($input);
+            $document = (new TrailingFormFeeds(false))->parser($environment, $input)->parse((new ByteOrderMark($input))->forLibrary());
 
             return (string)(new HtmlRenderer($environment))->renderDocument($document);
         }
@@ -414,7 +415,7 @@ final class MarkdownHtml
         $environment->addEventListener(DocumentParsedEvent::class, [$assessments, 'onDocumentParsed'], 35);
         $parser = (new TrailingFormFeeds(true))->parser($environment, $input);
         $assessments->attach($parser);
-        $html = (string)(new HtmlRenderer($environment))->renderDocument($parser->parse($input));
+        $html = (string)(new HtmlRenderer($environment))->renderDocument($parser->parse((new ByteOrderMark($input))->forLibrary()));
         $sink->assessments = $assessments->entries;
 
         return $html;
@@ -629,32 +630,27 @@ final class MarkdownHtml
 
     /**
      * YAML (`---`) or TOML (`+++`) frontmatter as `micromark-extension-frontmatter` reads it: fenced at the very start.
-     * Its text is not HTML; the hub adds it to the tree after the import. micromark drops a leading U+FEFF before the
-     * fence is matched (carve#6447).
+     * Its text is not HTML; the hub adds it to the tree after the import.
      */
     private static function frontmatter(string $input, Sink $sink): string
     {
-        $source = $input;
-        if (str_starts_with($input, "\u{FEFF}")) {
-            $input = substr($input, 3);
-        }
         $typed = self::typedFrontmatter($input, $sink);
         if ($typed !== null) {
             return substr($input, $typed);
         }
         if (preg_match('/\A(---|\+\+\+)[ \t]*(?:\r\n|\r|\n)/', $input, $open) !== 1) {
-            return $source;
+            return $input;
         }
         $fence = preg_quote($open[1], '/');
         $start = strlen($open[0]);
         if (preg_match('/(?:\A|\r\n|\r|\n)' . $fence . '[ \t]*(?:\r\n|\r|\n|\z)/', $input, $close, PREG_OFFSET_CAPTURE, $start - 1) !== 1) {
-            return $source;
+            return $input;
         }
         $at = (int)$close[0][1];
         $lines = $at < $start ? [] : (preg_split('/\r\n|\r|\n/', substr($input, $start, $at - $start)) ?: []);
         // A bare `---` also starts a CommonMark thematic break. Only a mapping-shaped body makes it metadata (#2799).
         if ($open[1] === '---' && !self::bareFrontmatterIsMapping($lines)) {
-            return $source;
+            return $input;
         }
         $sink->frontmatterFormat = $open[1] === '---' ? 'yaml' : 'toml';
         $sink->frontmatter = $lines === [] ? '' : implode("\n", $lines) . "\n";

@@ -62,7 +62,7 @@ final readonly class FilePath
     {
         $path = $this->path;
         for ($links = 0; $path !== '' && !$this->isStream() && $links <= self::MAX_LINKS; $links++) {
-            $path = $this->inFollowedFolder($path);
+            $path = $this->inFollowedFolder($path) ?? '';
             if (preg_match(sprintf(self::OPEN_STREAM, getmypid()), $path, $match) === 1) {
                 return 'php://fd/' . $match[1];
             }
@@ -105,7 +105,7 @@ final readonly class FilePath
             return $stream === false ? null : (new FileStat(@fstat($stream)))->identity();
         }
         // `fopen()` drops a `..` behind a missing folder, so it finds files that `stat()` does not.
-        foreach ([$this->path, $this->followed($this->path)] as $path) {
+        foreach (array_filter([$this->path, $this->followed($this->path)], is_string(...)) as $path) {
             $stat = @stat($path);
             if ($stat !== false) {
                 return (new FileStat($stat))->identity() ?? (@is_file($path) ? (@realpath($path) ?: null) : null);
@@ -132,32 +132,43 @@ final readonly class FilePath
 
     private function place(): string
     {
-        return $this->isStream() ? $this->path : $this->syntax->key($this->inFollowedFolder($this->path));
+        $path = $this->isStream() ? null : $this->inFollowedFolder($this->path);
+
+        return $path === null ? $this->absolute() : $this->syntax->key($path);
     }
 
     /**
      * The path with the links of its folder followed. A link in its last segment stays.
+     *
+     * @return string|null Null where the folder is behind a file or is one.
      */
-    private function inFollowedFolder(string $path): string
+    private function inFollowedFolder(string $path): ?string
     {
         $path = $this->syntax->absolute($path);
         $name = (int)strrpos($path, '/') + 1;
+        $folder = $this->followed(substr($path, 0, $name));
 
-        return rtrim($this->followed(substr($path, 0, $name)), '/') . '/' . substr($path, $name);
+        return $folder === null || @is_file($folder) ? null : rtrim($folder, '/') . '/' . substr($path, $name);
     }
 
     /**
      * The path `fopen()` opens: links are followed as far as the path exists, and the segments behind that are names.
+     *
+     * @return string|null Null where a segment stands behind a file, which `fopen()` refuses.
      */
-    private function followed(string $path, int $links = 0): string
+    private function followed(string $path, int $links = 0): ?string
     {
         $path = $this->syntax->absolute($path);
         $folder = $this->syntax->root($path);
-        $segments = array_filter(explode('/', substr($path, strlen($folder))), static fn (string $part): bool => $part !== '');
+        $parts = explode('/', substr($path, strlen($folder)));
+        $segments = array_values(array_filter($parts, static fn (string $part): bool => $part !== ''));
         foreach ($segments as $at => $segment) {
             $next = rtrim($folder, '/') . '/' . $segment;
             $real = @realpath($next);
             if ($real !== false) {
+                if (isset($segments[$at + 1]) && @is_file($real)) {
+                    return null;
+                }
                 $folder = $this->syntax->absolute($real);
 
                 continue;

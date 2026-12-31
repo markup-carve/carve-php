@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
@@ -277,6 +278,38 @@ final class TypedNoteLabels
         foreach (array_reverse($nodes) as $node) {
             $pending[] = [$node, $file];
         }
+    }
+
+    /**
+     * The metadata blocks in the definitions that are not written, such as a repeated one. A snippet can refer to a note
+     * inside one of those, so each definition decides for itself.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node\Frontmatter>
+     */
+    public function unwrittenMetadata(Document $doc): array
+    {
+        $ids = [];
+        foreach ($this->definitions as $note) {
+            $ids[spl_object_id($note)] = true;
+        }
+        $found = [];
+        /** @var array<array{0: \MarkupCarve\Carve\Ast\Node, 1: bool}> $pending */
+        $pending = [[$doc, false]];
+        while ($pending !== []) {
+            [$node, $lost] = array_pop($pending);
+            if ($node instanceof Footnote) {
+                $lost = !isset($ids[spl_object_id($node)]);
+            } elseif ($lost && $node instanceof Frontmatter) {
+                $found[] = $node;
+            }
+            foreach (array_reverse($this->written($node)) as $child) {
+                if ($child instanceof Node) {
+                    $pending[] = [$child, $lost];
+                }
+            }
+        }
+
+        return $found;
     }
 
     /**

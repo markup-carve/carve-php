@@ -389,7 +389,7 @@ trait WriteLocalAndUnspelledRepair
         $written = false;
         $lost = false;
         $refused = false;
-        $spans = [];
+        [$spans, $placed] = [[], []];
         [$verifiedSource, $checked] = [null, $noneAsks || $settled === []];
         [$layoutIndex, $verbatimIndex] = [$this->layoutIndex($layout), $this->layoutIndex($this->verbatimLayout)];
         $authored = $this->authoredSource($layout);
@@ -405,6 +405,7 @@ trait WriteLocalAndUnspelledRepair
                 $joinedAuthored .= substr($bare, $at, $end - $at);
                 $at = $end;
                 $written = $written || $end > $start;
+                $placed[] = [$first, $last, strlen($joined) - $end + $start, strlen($joined), false];
 
                 continue;
             }
@@ -451,8 +452,10 @@ trait WriteLocalAndUnspelledRepair
             $between = substr($bare, $at, $start - $at);
             $form = implode("\n", $w->lines);
             $between = $this->firstGroupGap($between, $w->blankFirst, $written, $guarded, $form);
+            $from = strlen($joined);
             // A standalone group can need a line-one guard that the document's existing gap already supplies.
             $joined .= $between . $this->groupFormAfterGap($form, $between);
+            $placed[] = [$first, $last, $from + strlen($between), strlen($joined), false];
             $spans[$first] = [strlen($joined) - strlen($form), strlen($joined)];
             $authoredGroup = $authoredLines === null ? $form : implode("\n", $authoredLines);
             $joinedAuthored .= $between . $this->groupFormAfterGap($authoredGroup, $between);
@@ -467,6 +470,7 @@ trait WriteLocalAndUnspelledRepair
 
         $source = $joined . substr($bare, $at);
         $this->repairedSpans = $spans;
+        $this->repairedForm = [$source, $placed];
         $this->rememberLintCheck($source, $checked, $lost, $refused, $authoredUsed);
 
         return [$source, $lost, $refused, $authoredForm, $verifiedSource !== null && $source === $verifiedSource && !$authoredUsed];
@@ -583,30 +587,6 @@ trait WriteLocalAndUnspelledRepair
         }
 
         return ltrim(substr($trimmed, $mismatch), " \t") === ltrim(substr($written, $mismatch), " \t") ? $written : $trimmed;
-    }
-
-    /**
-     * C2-W-005: the first group stands below one blank line only where its passes put it there (carve-js `blankFirst`),
-     * not where its bare form needed one.
-     */
-    private function firstGroupGap(string $between, bool $blankFirst, bool $written, bool $guarded, string $form): string
-    {
-        if ($written) {
-            return $between;
-        }
-        if ($guarded) {
-            $blankFirst = $this->needsFirstBlank($form . "\n", null);
-        }
-        if ($between === "\n" && !$blankFirst) {
-            return '';
-        }
-
-        return $between === '' && $blankFirst ? "\n" : $between;
-    }
-
-    private function groupFormAfterGap(string $form, string $between): string
-    {
-        return str_ends_with($between, "\n") && str_starts_with($form, "\n") ? substr($form, 1) : $form;
     }
 
     /**

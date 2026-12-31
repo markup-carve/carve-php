@@ -44,6 +44,14 @@ final class FixKeptText
     }
 
     /**
+     * @param list<\MarkupCarve\Carve\Diagnostics\ByteRange> $regions
+     */
+    public function with(array $regions): self
+    {
+        return $regions === [] ? $this : new self([...$this->regions, ...$regions]);
+    }
+
+    /**
      * The fix of a finding starts or ends in a region. That of a bullet is its marker, though the finding holds the whole item.
      */
     public function meets(string $rule, ByteRange $range): bool

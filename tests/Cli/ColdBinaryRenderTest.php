@@ -56,6 +56,7 @@ final class ColdBinaryRenderTest extends TestCase
             self::assertIsString($path);
             fwrite($main, $source);
             $this->assertBinaryMatchesCommand($path);
+            $this->assertBinaryMatchesCommand("file://$path");
             fclose($main);
         }
         foreach (["[link](https://example.test)\n", "Text[^n].\n\n[^n]: Note.\n", "| a^[n] | b |\n+c | d |\n"] as $body) {
