@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\TreeJsonValue;
+use MarkupCarve\Carve\Json\TreeNumbers;
 use MarkupCarve\Carve\Merge\GitWraps;
 use MarkupCarve\Carve\Merge\SemanticTree;
 use MarkupCarve\Carve\TreeChanges;
@@ -90,7 +91,7 @@ final class GitCommand
     {
         $value = (new SemanticTree(foldWraps: true))->of((new TreeJsonValue())->of($tree), true);
 
-        return Carve::decodeTree(json_encode($value, JSON_THROW_ON_ERROR, DeepJson::DEPTH));
+        return Carve::decodeTree((new TreeNumbers())->shortest(json_encode($value, JSON_THROW_ON_ERROR, DeepJson::DEPTH)));
     }
 
     private function side(string $path): Document

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeDepth;
+use MarkupCarve\Carve\Json\TreeNumbers;
 use MarkupCarve\Carve\Json\TreeReader;
 use stdClass;
 use function is_array;
@@ -53,7 +54,7 @@ final class RenderView
             $view = DeepJson::decode($json);
             if ($view instanceof stdClass) {
                 $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
-                $json = (string)json_encode($this->withoutOrigins($view), $flags, DeepJson::DEPTH);
+                $json = (string)(new TreeNumbers())->shortest(json_encode($this->withoutOrigins($view), $flags, DeepJson::DEPTH));
             }
         }
 

@@ -103,7 +103,7 @@ final class CanonicalJson
         if ($value === 0.0) {
             return '0';
         }
-        $text = (string)json_encode($value);
+        $text = (string)(new TreeNumbers())->shortest(json_encode($value));
         if (!str_contains($text, 'e')) {
             return $text;
         }
