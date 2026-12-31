@@ -153,7 +153,6 @@ trait DjotMarkerDefinitions
         $moved = false;
         $first = $item = PHP_INT_MAX;
         $blank = false;
-        $lists = [];
         foreach ($lines as $at => $line) {
             $text = ltrim($line, " \t");
             if ($text === '') {
@@ -162,12 +161,8 @@ trait DjotMarkerDefinitions
                 continue;
             }
             $column = $this->textColumnOf($lines, $at);
-            if ($this->listParser->parseListItemMarker($text) !== null && $text[0] !== ':') {
-                $lists = $this->listsWith($lists, $column);
-            }
             if (preg_match(self::ITEM_DEFINITION, $text, $match) === 1) {
-                // Only an item of the same list can be left of its first one.
-                $item = max($column + strlen($match[1]), $lists[array_key_last($lists)] ?? 0);
+                $item = $column + strlen($match[1]);
                 $first = $column + strlen($match[0]) - 1;
             } elseif (preg_match('/\A:(?:[ \t]|\z)/', $text) === 1 && $column > $item) {
                 if ($column < $first) {
@@ -181,26 +176,6 @@ trait DjotMarkerDefinitions
         }
 
         return $moved ? $lines : null;
-    }
-
-    /**
-     * @param list<int> $lists The column of the first item of each open list, outermost first.
-     * @param int $column The column of the next item.
-     *
-     * @return list<int>
-     */
-    private function listsWith(array $lists, int $column): array
-    {
-        $last = array_key_last($lists);
-        while ($last > 0 && $column <= $lists[$last - 1]) {
-            array_pop($lists);
-            $last--;
-        }
-        if ($last === null || $column > $lists[$last]) {
-            $lists[] = $column;
-        }
-
-        return $lists;
     }
 
     /**
@@ -247,7 +222,6 @@ trait DjotMarkerDefinitions
             ) {
                 $lines[$index] = strtr($markers[0], "\t", ' ') . substr($line, strlen($markers[0]));
                 $this->spacedLines[$index] = true;
-                $this->documentMap ??= array_keys($lines);
             }
         }
 
