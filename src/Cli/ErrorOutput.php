@@ -22,7 +22,14 @@ final class ErrorOutput
      */
     private const MEMORY = 2 * 1024 * 1024;
 
+    /**
+     * @var string
+     */
+    public const RAW_HTML_NOTE = "carve: raw HTML escaped; pass --raw-html to allow it\n";
+
     private bool $open = false;
+
+    private bool $escapedRawHtml = false;
 
     private bool $hasProduct = false;
 
@@ -89,6 +96,14 @@ final class ErrorOutput
     }
 
     /**
+     * C2-H-052: the run escaped raw HTML, which `close()` says once.
+     */
+    public function noteRawHtml(): void
+    {
+        $this->escapedRawHtml = true;
+    }
+
+    /**
      * Ends the run, failed or not. Every way out passes here, as each of them may write what still waits.
      *
      * @return int The status, 2 where a product or a report was lost.
@@ -96,12 +111,15 @@ final class ErrorOutput
     public function close(int $status): int
     {
         $this->flush();
-        if (!$this->hasProduct || !$this->isShort) {
-            return $status;
+        if ($this->hasProduct && $this->isShort) {
+            $this->fail('output-unwritable', 'standard error: cannot be written');
+            $status = 2;
         }
-        $this->fail('output-unwritable', 'standard error: cannot be written');
+        if ($this->escapedRawHtml) {
+            $this->put(self::RAW_HTML_NOTE);
+        }
 
-        return 2;
+        return $status;
     }
 
     public function fail(string $category, string $message): void

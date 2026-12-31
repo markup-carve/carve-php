@@ -79,6 +79,10 @@ final readonly class TransformedView
             );
         }
 
+        if ($log->escapedRaw && $opts->replay?->facts !== null) {
+            $opts->replay->facts->escapedRawHtml = true;
+        }
+
         return (new StrictLosses($opts))->record($html, $entries);
     }
 
