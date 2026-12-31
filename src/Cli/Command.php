@@ -338,7 +338,7 @@ HELP;
     private static function runFiles(array $parsed, array $files, $in, $out, $err): array
     {
         $path = $parsed['values']['output'] ?? null;
-        $target = is_string($path) ? new OutputFile($path, $files) : null;
+        $target = is_string($path) ? new OutputFile($path, $files, $in) : null;
         $status = 0;
         $records = [];
         $includeRecords = [];

@@ -112,6 +112,53 @@ final class OutputFileKeptTest extends TestCase
     }
 
     /**
+     * Standard input that the shell redirects from the output file is read before the file is replaced.
+     *
+     * @param array<string> $args
+     * @param string $before
+     * @param string $after
+     */
+    #[TestWith([['import', '--from', 'html', 'ok.html', '-'], '<b>out</b>', "/ok/\n*out*\n"])]
+    #[TestWith([['import', '--from', 'html', '-', 'ok.html'], '<b>out</b>', "*out*\n/ok/\n"])]
+    #[TestWith([['import', '--from', 'html'], '<b>out</b>', "*out*\n"])]
+    #[TestWith([['render', 'good.crv', '-'], "*out*\n", "<p>good</p>\n<p><strong>out</strong></p>\n"])]
+    public function testRedirectedInputMayBeTheOutput(array $args, string $before, string $after): void
+    {
+        file_put_contents($this->dir . '/ok.html', '<i>ok</i>');
+        file_put_contents($this->dir . '/out', $before);
+
+        self::assertSame(0, $this->carve($args, $this->dir . '/out'));
+        self::assertSame($after, file_get_contents($this->dir . '/out'));
+    }
+
+    /**
+     * @param int $status
+     * @param array<string> $files
+     */
+    #[TestWith([1, ['ok.html', '-']])]
+    #[TestWith([2, ['ok.html', 'missing.html', '-']])]
+    public function testRedirectedInputWithoutProductIsKept(int $status, array $files): void
+    {
+        $source = (string)file_get_contents($this->dir . '/loss.html');
+        file_put_contents($this->dir . '/out', $source);
+        file_put_contents($this->dir . '/ok.html', '<p>ok</p>');
+
+        self::assertSame($status, $this->carve(['import', '--from', 'html', '--strict-losses', ...$files], $this->dir . '/out'));
+        self::assertSame($source, file_get_contents($this->dir . '/out'));
+    }
+
+    public function testInputRedirectedFromAnotherFileHoldsNothingBack(): void
+    {
+        file_put_contents($this->dir . '/ok.html', '<p>ok</p>');
+
+        self::assertSame(
+            1,
+            $this->carve(['import', '--from', 'html', '--strict-losses', 'ok.html', '-'], $this->dir . '/loss.html'),
+        );
+        self::assertSame("ok\n", file_get_contents($this->dir . '/out'));
+    }
+
+    /**
      * @param array<string> $command
      */
     #[TestWith([['import', '--from', 'html']])]
@@ -142,13 +189,14 @@ final class OutputFileKeptTest extends TestCase
 
     /**
      * @param array<string> $args The command with files of the test's folder, which hold a dot or name the output.
+     * @param string|null $stdin The file standard input reads.
      */
-    private function carve(array $args): int
+    private function carve(array $args, ?string $stdin = null): int
     {
         $args = array_map(fn (string $arg): string => preg_match('/^\w+\.\w+$|^out$/', $arg) ? $this->dir . '/' . $arg : $arg, $args);
         $streams = [];
         for ($i = 0; $i < 3; $i++) {
-            $stream = fopen('php://memory', 'r+');
+            $stream = $i === 0 && $stdin !== null ? fopen($stdin, 'rb') : fopen('php://memory', 'r+');
             self::assertNotFalse($stream);
             $streams[] = $stream;
         }

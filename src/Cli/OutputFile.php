@@ -35,12 +35,13 @@ final class OutputFile
     /**
      * @param string $path
      * @param array<string> $inputs
+     * @param resource $in Standard input, which the shell may have redirected from the file.
      */
-    public function __construct(private readonly string $path, array $inputs)
+    public function __construct(private readonly string $path, array $inputs, $in)
     {
         $own = $this->identity($path);
         foreach (array_values($inputs) as $index => $input) {
-            if ($input !== '-' && $this->identity($input) === $own) {
+            if (($input === '-' ? $this->streamIdentity($in) : $this->identity($input)) === $own) {
                 $this->withoutProduct[$index] = true;
             }
         }
@@ -108,9 +109,23 @@ final class OutputFile
     {
         $stat = @stat($path);
         if ($stat === false) {
-            return (realpath(dirname($path)) ?: dirname($path)) . '/' . basename($path);
+            return (@realpath(dirname($path)) ?: dirname($path)) . '/' . basename($path);
         }
 
         return $stat['ino'] === 0 ? (string)realpath($path) : $stat['dev'] . ':' . $stat['ino'];
+    }
+
+    /**
+     * The regular file behind a stream. A terminal is none: it may be the input and the output without a conflict.
+     *
+     * @param resource $stream
+     */
+    private function streamIdentity($stream): ?string
+    {
+        $stat = @fstat($stream);
+
+        return $stat === false || ($stat['mode'] & 0170000) !== 0100000 || $stat['ino'] === 0
+            ? null
+            : $stat['dev'] . ':' . $stat['ino'];
     }
 }

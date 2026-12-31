@@ -320,7 +320,7 @@ trait CommandOutput
             if (!is_string($path) || $path === '-') {
                 continue;
             }
-            $parent = realpath(dirname($path));
+            $parent = @realpath(dirname($path));
             $destination = ($parent === false ? dirname($path) : $parent) . '/' . basename($path);
             if (isset($destinations[$destination])) {
                 throw new UsageError('output and report paths must differ');
