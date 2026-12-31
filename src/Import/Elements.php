@@ -211,26 +211,31 @@ final class Elements
 
     /**
      * C2-M-030, C2-M-066: code keeps ordinary descendant text, but raw descendants follow normal HTML treatment.
+     *
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param \MarkupCarve\Carve\Import\ImportContext $context
+     * @param string $lineBreak What a `<br>` reads as: a line feed in `<pre>`, a space in a code span (C2-M-022).
      */
-    public static function codeValue(HtmlNode $node, ImportContext $context): string
+    public static function codeValue(HtmlNode $node, ImportContext $context, string $lineBreak): string
     {
-        if ($node->isText()) {
-            return $node->name;
-        }
-        if ($node->isComment()) {
-            self::keepsRaw($node, $context);
-
-            return '';
-        }
-        if (!$node->isElement()) {
-            return '';
-        }
-        if ($node->name === 'input' || self::isRawSpan($node) || self::treatment($node) === 'raw') {
-            return self::keepsRaw($node, $context) ? $node->plain() : '';
-        }
         $value = '';
-        foreach ($node->children as $child) {
-            $value .= self::codeValue($child, $context);
+        // Each entry is a node and whether it stands in raw content that is kept, whose text is read without reports.
+        $pending = [[$node, false]];
+        while ($pending !== []) {
+            [$next, $kept] = array_pop($pending);
+            if ($next->isText()) {
+                $value .= $next->name;
+            } elseif ($next->isElement('br')) {
+                $value .= $lineBreak;
+            } elseif ($next->isElement() || $next->isComment()) {
+                $raw = !$kept && ($next->name === 'input' || self::isRaw($next));
+                if ($raw && !self::keepsRaw($next, $context)) {
+                    continue;
+                }
+                foreach (array_reverse($next->children) as $child) {
+                    $pending[] = [$child, $kept || $raw];
+                }
+            }
         }
 
         return $value;
