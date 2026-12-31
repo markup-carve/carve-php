@@ -62,7 +62,7 @@ final readonly class FilePath
     {
         $path = $this->path;
         for ($links = 0; $path !== '' && !$this->isStream() && $links <= self::MAX_LINKS; $links++) {
-            $path = $this->syntax->resolved($path);
+            $path = $this->inFollowedFolder($path);
             if (preg_match(sprintf(self::OPEN_STREAM, getmypid()), $path, $match) === 1) {
                 return 'php://fd/' . $match[1];
             }
@@ -132,13 +132,18 @@ final readonly class FilePath
 
     private function place(): string
     {
-        if ($this->isStream()) {
-            return $this->path;
-        }
-        $path = $this->syntax->absolute($this->path);
+        return $this->isStream() ? $this->path : $this->syntax->key($this->inFollowedFolder($this->path));
+    }
+
+    /**
+     * The path with the links of its folder followed. A link in its last segment stays.
+     */
+    private function inFollowedFolder(string $path): string
+    {
+        $path = $this->syntax->absolute($path);
         $name = (int)strrpos($path, '/') + 1;
 
-        return $this->syntax->key(rtrim($this->followed(substr($path, 0, $name)), '/') . '/' . substr($path, $name));
+        return rtrim($this->followed(substr($path, 0, $name)), '/') . '/' . substr($path, $name);
     }
 
     /**

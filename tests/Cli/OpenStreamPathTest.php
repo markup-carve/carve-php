@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Cli;
 
+use FilesystemIterator;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 
 /**
  * An output or report path that names an open stream of the process is that stream, whatever is behind it.
@@ -35,7 +38,11 @@ final class OpenStreamPathTest extends TestCase
     protected function tearDown(): void
     {
         if (isset($this->dir)) {
-            array_map(unlink(...), array_filter((array)glob($this->dir . '/*'), is_string(...)));
+            $entries = new RecursiveDirectoryIterator($this->dir, FilesystemIterator::SKIP_DOTS | FilesystemIterator::CURRENT_AS_PATHNAME);
+            /** @var string $entry */
+            foreach (new RecursiveIteratorIterator($entries, RecursiveIteratorIterator::CHILD_FIRST) as $entry) {
+                is_dir($entry) && !is_link($entry) ? rmdir($entry) : unlink($entry);
+            }
             rmdir($this->dir);
         }
     }
@@ -88,6 +95,28 @@ final class OpenStreamPathTest extends TestCase
         [$status, , $err] = $this->pipe('render in.crv -o /dev/fd/77');
 
         self::assertSame([2, "carve[output-unwritable]: /dev/fd/77: cannot be written\n"], [$status, explode('in.crv:', $err)[0]]);
+    }
+
+    /**
+     * PHP follows a link before the `..` behind it, so the name can look like a stream and be a file.
+     */
+    public function testAParentSegmentBehindALinkLeavesItsTarget(): void
+    {
+        $up = substr_count($this->dir, '/') + 1;
+        mkdir($this->dir . '/dev');
+        mkdir($this->dir . '/deep' . str_repeat('/d', $up - 1), recursive: true);
+        symlink('deep' . str_repeat('/d', $up - 1), $this->dir . '/folder');
+        $path = 'folder/' . str_repeat('../', $up) . 'dev/stdout';
+
+        self::assertSame([0, ''], array_slice($this->pipe('render in.crv -o ' . $path), 0, 2));
+        self::assertStringEqualsFile($this->dir . '/dev/stdout', self::PRODUCT);
+    }
+
+    public function testAParentSegmentBehindALinkLeadsToAStream(): void
+    {
+        symlink('/proc/self', $this->dir . '/process');
+
+        self::assertSame([0, self::PRODUCT], array_slice($this->pipe('render in.crv -o process/../self/fd/1'), 0, 2));
     }
 
     /**
