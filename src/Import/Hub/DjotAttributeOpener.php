@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 /**
- * Block attribute runs read with the djot.js attribute state machine. A line whose run is still open opens a block
- * in djot.js, so it is no lazy continuation of a paragraph.
+ * Block attribute runs read with the djot.js attribute state machine.
  *
  * @internal
  */
@@ -23,15 +22,6 @@ final class DjotAttributeOpener
      */
     private const NOT_ID = '][~!@#$%^&*(){}`,.<>\\|=+/?';
 
-    public static function opens(string $line): bool
-    {
-        if (!str_starts_with($line, '{') || str_starts_with(ltrim(substr($line, 1), " \t"), '%')) {
-            return false;
-        }
-
-        return self::feed([$line]) === null;
-    }
-
     /**
      * Whether the run over these lines, later lines without their indentation, closes on the last character.
      *
@@ -40,27 +30,6 @@ final class DjotAttributeOpener
     public static function closes(array $lines): bool
     {
         return preg_match('/\A' . self::RUN . '\z/s', rtrim(implode("\n", $lines))) === 1;
-    }
-
-    /**
-     * The byte offset of the closing brace, -1 on a failure, null while the run is open. djot.js feeds each line
-     * ending too, which ends a class or id and fails a key without a value.
-     *
-     * @param array<string> $lines
-     */
-    private static function feed(array $lines): ?int
-    {
-        $text = implode("\n", array_map(static fn (string $line): string => rtrim($line, "\r\n"), $lines));
-        if (!str_starts_with($text, '{')) {
-            return -1;
-        }
-        [$state, $at] = self::advance('scan', $text . "\n", 1);
-
-        return match ($state) {
-            'done' => $at,
-            'fail' => -1,
-            default => null,
-        };
     }
 
     /**

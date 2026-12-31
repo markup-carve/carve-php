@@ -1,8 +1,8 @@
 {
     "source": {
-        "mixed": 2134,
-        "undocumented_array": 481,
-        "static_methods": 2560,
+        "mixed": 2127,
+        "undocumented_array": 480,
+        "static_methods": 2554,
         "static_properties": 41,
         "kind_compares": 788,
         "files_over_800_lines": 8

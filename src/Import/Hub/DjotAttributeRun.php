@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Closure;
+
 /**
  * A block attribute group over one or more lines, read as djot.js reads it: every line after the first is indented.
  *
@@ -24,15 +26,16 @@ final readonly class DjotAttributeRun
     /**
      * @param array<string> $lines
      * @param int $start
+     * @param \Closure(int): int $column The source column of the text of a line.
      */
-    public static function at(array $lines, int $start): self
+    public static function at(array $lines, int $start, Closure $column): self
     {
         $state = 'scan';
         $source = '';
         $count = count($lines);
         for ($at = $start; $at < $count; $at++) {
-            $line = $at === $start ? $lines[$at] : ltrim($lines[$at], " \t");
-            if ($at > $start && ($line === $lines[$at] || trim($line) === '')) {
+            $line = ltrim(DjotAttributeLines::untag($lines[$at]), " \t");
+            if ($at > $start && (trim($line) === '' || $column($at) <= $column($start))) {
                 return new self(false, $at - $start, $source, trim($line) !== '');
             }
             $line = rtrim($line, "\r\n") . "\n";
