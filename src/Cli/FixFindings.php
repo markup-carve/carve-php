@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Options as TypedOptions;
@@ -56,12 +57,16 @@ final class FixFindings
     }
 
     /**
-     * Whether a finding of the rule stands outside the text that no fix may touch.
+     * Whether a finding of the rule that has a fix stands outside the text that no fix may touch.
      */
     public function hasOutside(string $code, FixKeptText $kept): bool
     {
+        $marks = new FixBareMarks();
         foreach ($this->has($code) ? $this->entries : [] as $entry) {
-            if ($entry->code->value === $code && ($entry->range === null || !$kept->meets($code, $entry->range))) {
+            if (
+                $entry->code->value === $code && !$marks->isBesideWord($this->source, $entry)
+                && ($entry->range === null || !$kept->meets($code, $entry->range))
+            ) {
                 return true;
             }
         }
@@ -69,12 +74,17 @@ final class FixFindings
         return false;
     }
 
+    public function document(): Document
+    {
+        return $this->prepared->document();
+    }
+
     public function references(): FixReferences
     {
         return $this->references ??= new FixReferences(
             $this->includes->includes !== null && str_contains($this->source, '{{ ')
                 ? Carve::parse($this->source, $this->includes)
-                : $this->prepared->document(),
+                : $this->document(),
             $this->source,
         );
     }

@@ -44,6 +44,13 @@ final class Fixer
     private const MAX_BULLET_ROUNDS = 10;
 
     /**
+     * Attempts of one pass that each leave out the bare marks that made no span. After them it leaves out all of them.
+     *
+     * @var int
+     */
+    private const MAX_MARK_ROUNDS = 10;
+
+    /**
      * Rules that may leave a finding beside a fixed one: their edits do not depend on each other, or
      * are judged together, as those of `+` marks.
      *
@@ -114,6 +121,8 @@ final class Fixer
 
     private bool $fixesBullets = true;
 
+    private readonly FixBareMarks $marks;
+
     private readonly TypedOptions $typed;
 
     private readonly TypedOptions $includes;
@@ -127,6 +136,7 @@ final class Fixer
         $parse = array_intersect_key($options, ['includes' => true, 'extensions' => true, 'headingIds' => true]);
         $this->includes = (new CliOptions($parse, CliOptions::PARSE))->options;
         $this->kept = new FixKeptText();
+        $this->marks = new FixBareMarks();
         $this->readCatalog();
     }
 
@@ -260,6 +270,7 @@ final class Fixer
     private function run(FixFindings $findings): FixRun
     {
         $applied = $maps = [];
+        $rounds = 0;
         $bullets = $this->fixedBullets;
         $kept = $this->kept;
         while (true) {
@@ -271,12 +282,19 @@ final class Fixer
             if (count($maps) === self::MAX_PASSES || $kept === null || $next === $findings->source) {
                 return new FixRun($findings, $applied, $maps, $kept, bullets: $bullets);
             }
-            array_push($applied, ...$selected);
             $map = new FixMap($findings->source, $selected);
+            $fixed = new FixFindings($next, $this->typed, $this->includes);
+            $spanless = $this->marks->withoutSpan($fixed, $selected, $map);
+            if ($spanless !== []) {
+                $kept = $kept->with($rounds++ < self::MAX_MARK_ROUNDS ? $spanless : $this->marks->starts($selected));
+
+                continue;
+            }
+            array_push($applied, ...$selected);
             $maps[] = $map;
             $kept = $kept->moved($map);
             $bullets = $this->movedBullets($bullets, $selected, $map);
-            $findings = new FixFindings($next, $this->typed, $this->includes);
+            $findings = $fixed;
         }
     }
 
@@ -333,8 +351,9 @@ final class Fixer
     private function excludeIncomplete(FixRun $run): bool
     {
         $before = count($this->excluded);
+        $reports = [];
         foreach ($run->applied as $edit) {
-            if (!isset(self::PARTIAL_RULES[$edit->code]) && $this->reports($run, $edit->code)) {
+            if (!isset(self::PARTIAL_RULES[$edit->code]) && ($reports[$edit->code] ??= $this->reports($run, $edit->code))) {
                 $this->excluded[$edit->site->key] = true;
             }
         }
@@ -412,7 +431,7 @@ final class Fixer
             $group = $code . ':' . $findings->site($entry->range->startOffset)->line;
             $ordinals[$group] = ($ordinals[$group] ?? -1) + 1;
             $site = $findings->site($entry->range->startOffset, $group . ':' . $ordinals[$group]);
-            if (isset($this->excluded[$site->key]) || !$this->mayFix($entry, $kept)) {
+            if (isset($this->excluded[$site->key]) || !$this->mayFix($findings->source, $entry, $kept)) {
                 continue;
             }
             if ($edit === null) {
@@ -433,10 +452,10 @@ final class Fixer
         return $edits === [] && $headings !== [] ? $this->headingEdits($findings->source, $headings) : $edits;
     }
 
-    private function mayFix(Diagnostic $entry, FixKeptText $kept): bool
+    private function mayFix(string $source, Diagnostic $entry, FixKeptText $kept): bool
     {
         $rule = $entry->code->value;
-        if (!$this->applies($rule)) {
+        if (!$this->applies($rule) || $this->marks->isBesideWord($source, $entry)) {
             return false;
         }
 
