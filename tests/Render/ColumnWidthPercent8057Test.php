@@ -46,5 +46,23 @@ final class ColumnWidthPercent8057Test extends TestCase
         $this->assertSame('33.33333333333333', Decimal::percent(1 / 3));
         $this->assertSame('0.000000000001', Decimal::percent(1e-14));
         $this->assertSame('30.000000000001', Decimal::percent(0.30000000000001));
+        // Not 50.00000000000003, which reads back too: carve-js 0.2.5 rounds the product, and the engines write the same.
+        $this->assertSame('50.000000000000036', Decimal::percent(50.00000000000003 / 100));
+    }
+
+    public function testTheIniSettingForFloatsChangesNoWidth(): void
+    {
+        $setting = (string)ini_get('serialize_precision');
+        try {
+            foreach (['17', '5'] as $precision) {
+                ini_set('serialize_precision', $precision);
+                $this->assertStringContainsString('<col style="width: 0.1%;">', Carve::render("{widths=0.1}\n| a |\n"));
+                $this->assertSame('7', Decimal::percent(0.07));
+                $this->assertSame('33.33333333333333', Decimal::percent(1 / 3));
+                $this->assertSame('0.000000000001', Decimal::percent(1e-14));
+            }
+        } finally {
+            ini_set('serialize_precision', $setting);
+        }
     }
 }

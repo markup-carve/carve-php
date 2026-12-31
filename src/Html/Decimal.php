@@ -19,7 +19,7 @@ final class Decimal
     private const EXACT_LENGTH = 14;
 
     /**
-     * C2-H-152: a column width times 100, as the shortest decimal that divided by 100 gives the width again.
+     * C2-H-152: a column width times 100, rounded to the fewest digits that divided by 100 give the width again.
      */
     public static function percent(float $width): string
     {
@@ -40,7 +40,8 @@ final class Decimal
 
     public static function of(float $value): string
     {
-        $raw = json_encode($value, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
+        // The precision -1 gives the shortest digits that read back, whatever the ini setting `serialize_precision` is.
+        $raw = sprintf('%.*H', -1, $value);
         $parts = preg_split('/[eE]/', $raw);
         if ($parts === false || count($parts) === 1) {
             return str_contains($raw, '.') ? rtrim(rtrim($raw, '0'), '.') : $raw;
