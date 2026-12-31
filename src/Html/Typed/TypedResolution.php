@@ -43,6 +43,14 @@ final class TypedResolution
     public bool $bothViews = false;
 
     /**
+     * The destinations of references resolved against the headings of the expanded view (TypedHeadingIds), false for
+     * one that no heading resolves; they stand before the results the parse wrote into the nodes.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, string|false>|null
+     */
+    public ?WeakMap $headingReferences = null;
+
+    /**
      * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, int|string|\MarkupCarve\Carve\Html\Typed\TypedReference>|null $results
      *   The results of a changed view; null reads those the parse wrote into the nodes.
      * @param bool $parseIds The `parseIds` option keeps the parse's heading ids.
@@ -137,6 +145,9 @@ final class TypedResolution
         if ($this->references !== null && isset($this->references[$original])) {
             $this->references[$copy] = $this->references[$original];
         }
+        if ($this->headingReferences !== null && isset($this->headingReferences[$original])) {
+            $this->headingReferences[$copy] = $this->headingReferences[$original];
+        }
         if ($this->visited !== null && isset($this->visited[$original])) {
             $this->visited[$copy] = true;
         }
@@ -221,6 +232,11 @@ final class TypedResolution
      */
     public function destination(Link|Image $node): ?string
     {
+        if ($this->headingReferences !== null && isset($this->headingReferences[$node])) {
+            $destination = $this->headingReferences[$node];
+
+            return $destination === false ? null : $destination;
+        }
         $own = $node instanceof Link ? $node->href : $node->src;
         if ($this->held($node) || !$this->isReferenceUse($node)) {
             return $own;

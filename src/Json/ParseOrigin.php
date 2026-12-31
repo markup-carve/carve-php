@@ -40,6 +40,8 @@ final readonly class ParseOrigin
      *   positions.
      * @param \MarkupCarve\Carve\Ast\Node\Document|null $unclaimed The tree before the claim pass changed it, of a lint
      *   parse whose source can hold a colon container or a lint control comment.
+     * @param array<string, string> $keyTexts The text of each reference key the parse looked up among the headings of a
+     *   document with a snippet use, so a render that resolves them again parses no key.
      */
     public function __construct(
         public ?string $source,
@@ -52,6 +54,7 @@ final readonly class ParseOrigin
         public ?array $quotes = null,
         public ?JoinedText $joinedText = null,
         public ?Document $unclaimed = null,
+        public array $keyTexts = [],
     ) {
         $this->labelAnswers = new LabelAnswers();
     }

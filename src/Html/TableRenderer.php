@@ -112,7 +112,7 @@ final class TableRenderer
         foreach ($columns as $column) {
             $w = $column->f['width'] ?? null;
             if (is_int($w) || is_float($w)) {
-                $pct = Decimal::of($w * 100);
+                $pct = (new ColumnWidth())->percent((float)$w);
                 $out .= "\n" . $pad . '  <col style="width: ' . $pct . '%;"' . ($this->r->o->xhtml ? ' />' : '>');
             } else {
                 $out .= "\n" . $pad . '  <col' . ($this->r->o->xhtml ? ' />' : '>');

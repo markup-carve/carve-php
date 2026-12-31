@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Slug;
 use WeakMap;
@@ -19,7 +24,7 @@ use WeakMap;
 /**
  * The generated heading ids of one render. The engine resolves the ids again on the expanded copies of snippet uses
  * (C2-H-022 to C2-H-024, C2-N-090), so where a heading holds a use, it and any later heading whose slug that takes or
- * frees get an id other than the one the parse gave.
+ * frees get an id other than the one the parse gave, and the references to headings resolve against these (C2-I-084).
  *
  * @internal
  */
@@ -40,11 +45,25 @@ final class TypedHeadingIds
     private array $headings = [];
 
     /**
+     * The expanded text of each heading that holds a use, by its place in `$headings`.
+     *
+     * @var array<int, string>
+     */
+    private array $texts = [];
+
+    /**
      * The authored ids of the document.
      *
      * @var array<string, true>
      */
     private array $taken = [];
+
+    /**
+     * The references the parse resolved to no target, or to one that may be a heading's id.
+     *
+     * @var list<\MarkupCarve\Carve\Ast\Node\Link>
+     */
+    private array $references = [];
 
     /**
      * A cross-reference or a note definition: their targets and order come from the ids of the parse.
@@ -71,38 +90,67 @@ final class TypedHeadingIds
     }
 
     /**
-     * Derives the ids again in document order when a heading holds a use.
+     * Derives the ids again in document order when a heading holds a use, then the references to headings.
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $doc
-     * @param \MarkupCarve\Carve\Option\HeadingIds $mode The `headingIds` option.
+     * @param \MarkupCarve\Carve\EngineOptions $o
      * @param \MarkupCarve\Carve\Html\Typed\TypedSnippets $snippets
-     * @param \MarkupCarve\Carve\Html\Typed\TypedPlainText $plain Reads a use as the text of its copy.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedFileScopes $files
+     * @param \MarkupCarve\Carve\Html\Typed\TypedResolution $resolution Takes what the references resolve to.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function derive(Document $doc, HeadingIds $mode, TypedSnippets $snippets, TypedPlainText $plain): void
-    {
+    public function derive(
+        Document $doc,
+        Options $o,
+        TypedSnippets $snippets,
+        TypedFileScopes $files,
+        TypedResolution $resolution,
+    ): void {
         if (!$snippets->retitles()) {
             return;
         }
-        if ($mode === HeadingIds::Off) {
+        if ($o->headingIds === HeadingIds::Off) {
             // No id is derived; the uses still write their copies in the heading.
             $snippets->admitHeadings();
 
             return;
         }
-        $this->scan($doc->children);
-        if ($this->refused) {
-            throw new UnsupportedNode();
+        // Ids and keys are made of the glyphs, also where the render writes the source of a mark.
+        $text = new TypedPlainText(false, $o->textQuotes(), resolution: $resolution);
+        $text->useText = static fn (SnippetUse $use): string => $snippets->text($use, $text->of(...));
+        try {
+            $this->scan($doc->children);
+            if ($this->refused) {
+                throw new UnsupportedNode();
+            }
+            $snippets->admitHeadings();
+            $this->generate($o->headingIds, $snippets, $text);
+            $this->resolveReferences($doc, $o, $snippets, $text, $files, $resolution);
+        } finally {
+            // The closure holds `$text` itself, a cycle that would keep the document.
+            $text->useText = null;
+            // The renderer stands in cycles, which would keep these after the render.
+            $this->headings = [];
+            $this->references = [];
+            $this->texts = [];
         }
+    }
+
+    private function generate(HeadingIds $mode, TypedSnippets $snippets, TypedPlainText $text): void
+    {
         $this->ids = new WeakMap();
         $suffix = [];
-        foreach ($this->headings as $heading) {
-            $snippets->admitIn($heading);
+        foreach ($this->headings as $at => $heading) {
             if ($heading->attrs?->id !== null) {
                 continue;
             }
-            $slug = Slug::of($plain->of($heading->children), $mode);
+            if ($snippets->retitled($heading)) {
+                $this->texts[$at] = $text->of($heading->children);
+                $slug = Slug::of($this->texts[$at], $mode);
+            } else {
+                $slug = $this->parsedSlug($heading) ?? Slug::of($text->of($heading->children), $mode);
+            }
             $next = $suffix[$slug] ?? 2;
             $id = $slug;
             while (isset($this->taken[$id])) {
@@ -115,13 +163,67 @@ final class TypedHeadingIds
     }
 
     /**
-     * Collects the headings in document order and the authored ids of every node, as the parse reserved them.
+     * The slug the parse gave the id of a heading without a use, or null where the id may end in the number of a
+     * duplicate (C2-H-024).
+     */
+    private function parsedSlug(Heading $heading): ?string
+    {
+        $id = $heading->generatedId;
+
+        return $id === null || ctype_digit(substr($id, -1)) ? null : $id;
+    }
+
+    /**
+     * Resolves the references that no definition resolves.
+     */
+    private function resolveReferences(
+        Document $doc,
+        Options $o,
+        TypedSnippets $snippets,
+        TypedPlainText $text,
+        TypedFileScopes $files,
+        TypedResolution $resolution,
+    ): void {
+        $references = array_filter(
+            $this->references,
+            static fn (Link $link): bool => $link->href === null || $files->of($link)->link((string)$link->key) === null,
+        );
+        if ($references === []) {
+            return;
+        }
+        $ids = [];
+        foreach ($this->headings as $at => $heading) {
+            $ids[$at] = $heading->attrs->id ?? $this->ids[$heading] ?? null;
+            if ($ids[$at] !== null && $snippets->retitled($heading)) {
+                $this->texts[$at] ??= $text->of($heading->children);
+            }
+        }
+        $keyTexts = TypedSources::origin($doc)->keyTexts ?? [];
+        $targets = new TypedHeadingReferences($this->headings, $ids, $this->texts, $text, $keyTexts, $o->textQuotes());
+        $resolution->headingReferences = $targets->changed($references);
+    }
+
+    /**
+     * Whether a link reference may resolve to a heading, or did so in the parse: a definition's destination may be a
+     * fragment too, which resolveReferences() tells apart.
+     */
+    private function mayNameHeading(Link $link): bool
+    {
+        return $link->key !== null && $link->namespace === TypedReference::NAMESPACE && $link->refForm !== RefForm::Shortcut
+            && ($link->href === null || str_starts_with($link->href, '#'));
+    }
+
+    /**
+     * Collects the headings and the references to them in document order and the authored ids of every node, as the parse reserved them.
      *
      * @param array<object> $nodes
      */
     private function scan(array $nodes): void
     {
         foreach ($nodes as $node) {
+            if ($node instanceof Text && $node->attrs === null) {
+                continue;
+            }
             if ($node instanceof SnippetUse || $node instanceof SnippetDefinition) {
                 // C2-N-092: a copy carries no authored id, and the render resolves no id in a definition.
                 continue;
@@ -133,6 +235,10 @@ final class TypedHeadingIds
             }
             if ($node instanceof Heading) {
                 $this->headings[] = $node;
+            } elseif ($node instanceof Link) {
+                if ($this->mayNameHeading($node)) {
+                    $this->references[] = $node;
+                }
             } elseif ($node instanceof Xref || $node instanceof Footnote) {
                 $this->refused = true;
             }
@@ -142,7 +248,9 @@ final class TypedHeadingIds
             if ($node instanceof Table) {
                 $this->scan($node->columns);
             }
-            $this->scan($children);
+            if ($children !== []) {
+                $this->scan($children);
+            }
         }
     }
 }

@@ -124,16 +124,6 @@ final class ListTable
         return [new Element('p', [new Attribute('class', 'div-label')], [new TextOut($label)]), new TextOut("\n" . $pad)];
     }
 
-    private static function headerCount(?Attributes $attrs, string $key): int
-    {
-        $value = AuthorAttrs::value($attrs, $key);
-        if ($value === null) {
-            return 0;
-        }
-
-        return preg_match('/^\d+$/', $value) === 1 && (int)$value <= self::MAX_ROWS ? (int)$value : 0;
-    }
-
     private static function marker(ListItem $item): ?string
     {
         $blocks = $item->children;
@@ -161,9 +151,9 @@ final class ListTable
         }
         $attrs = $node->attrs;
         $count = count($rows);
-        $head = min(self::headerCount($attrs, 'header-rows'), $count);
-        $foot = min(self::headerCount($attrs, 'footer-rows'), $count - $head);
-        $headCols = self::headerCount($attrs, 'header-cols');
+        $head = min(AuthorAttrs::headerCount($attrs, 'header-rows'), $count);
+        $foot = min(AuthorAttrs::headerCount($attrs, 'footer-rows'), $count - $head);
+        $headCols = AuthorAttrs::headerCount($attrs, 'header-cols');
         $width = max(0, ...array_map('count', $rows));
         $bodyEnd = $count - $foot;
         $boundaries = self::bodyBoundaries($rowHeads, $head, $bodyEnd);

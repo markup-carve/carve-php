@@ -13,12 +13,14 @@ final class Decimal
 {
     public static function of(float $value): string
     {
-        $raw = json_encode($value, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
-        $parts = preg_split('/[eE]/', $raw);
-        if ($parts === false || count($parts) === 1) {
+        // The precision -1 gives the shortest digits that read back, whatever the ini setting `serialize_precision` is.
+        $raw = sprintf('%.*H', -1, $value);
+        $at = strpos($raw, 'E');
+        if ($at === false) {
             return str_contains($raw, '.') ? rtrim(rtrim($raw, '0'), '.') : $raw;
         }
-        [$mantissa, $exponent] = $parts;
+        $mantissa = substr($raw, 0, $at);
+        $exponent = substr($raw, $at + 1);
         $negative = str_starts_with($mantissa, '-');
         $unsigned = $negative ? substr($mantissa, 1) : $mantissa;
         $dot = strpos($unsigned, '.');

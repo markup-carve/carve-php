@@ -233,6 +233,7 @@ final class MarkdownHtml
         if (str_contains($input, '`')) {
             $environment->addInlineParser(new CodeSpanParser($assessments), self::CODE_PRIORITY);
         }
+        (new ImageAltText())->register($environment, $gfm, $input);
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {
             $environment->addExtension(new AutolinkExtension());
@@ -249,8 +250,6 @@ final class MarkdownHtml
             $environment->addInlineParser(new TaskMarkerParser(), self::TASK_PRIORITY);
             $environment->addRenderer(TaskListItemMarker::class, new TaskListItemMarkerRenderer());
             $environment->addExtension(new GfmFootnoteExtension($footnoteLabels));
-            // After the orphan pass and before the numbering.
-            $environment->addEventListener(DocumentParsedEvent::class, [ImageAltText::class, 'onDocumentParsed'], 25);
             self::addAbbreviationParser($environment, $abbreviations);
             $environment->addBlockStartParser(new FootnoteStartParser(), self::PRIORITY);
             if (str_contains($input, '[!')) {

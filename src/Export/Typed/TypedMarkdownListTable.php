@@ -25,10 +25,12 @@ use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Extension\AuthorAttrs;
 use SplObjectStorage;
 
 /**
@@ -39,11 +41,6 @@ use SplObjectStorage;
  */
 final class TypedMarkdownListTable
 {
-    /**
-     * @var int
-     */
-    private const MAX_HEADER_COUNT = 10000;
-
     /**
      * @var string
      */
@@ -226,7 +223,7 @@ final class TypedMarkdownListTable
             return null;
         }
         [$rows, $width] = $grid;
-        $aligns = explode(',', $this->value($attrs, 'aligns') ?? '');
+        $aligns = explode(',', AuthorAttrs::value($attrs, 'aligns') ?? '');
         $columns = [];
         for ($at = 0; $at < $width; $at++) {
             $align = strtolower(trim($aligns[$at] ?? ''));
@@ -235,13 +232,22 @@ final class TypedMarkdownListTable
         $inlines = array_values(array_filter($title, static fn (object $node): bool => $node instanceof InlineContent));
         $caption = $inlines === [] ? null : new Caption([new Paragraph($inlines)]);
 
-        return new Table([new TableBody($rows)], $columns, $caption);
+        // C2-X-076: the rows `header-rows` counts are the head, so a row of joining span marks there is a header row.
+        $headRows = AuthorAttrs::headerCount($attrs, 'header-rows');
+        $head = array_slice($rows, 0, $headRows);
+        $body = array_slice($rows, $headRows);
+        $sections = [
+            ...($head === [] ? [] : [new TableHead($head)]),
+            ...($body === [] ? [] : [new TableBody($body)]),
+        ];
+
+        return new Table($sections, $columns, $caption);
     }
 
     /**
      * Every list in a row gives cells; any other block joins the cell before it (0.1.17).
      *
-     * @return array<array{0: \MarkupCarve\Carve\Ast\Node\ListItem, 1: array<int, \MarkupCarve\Carve\Ast\Node>}>|null
+     * @return array<int, array{0: \MarkupCarve\Carve\Ast\Node\ListItem, 1: array<int, \MarkupCarve\Carve\Ast\Node>}>|null
      */
     private function rowEntries(ListItem $row): ?array
     {
@@ -287,21 +293,30 @@ final class TypedMarkdownListTable
         if ($outer->children === []) {
             return null;
         }
-        $headRows = $this->count($attrs, 'header-rows');
-        $headCols = $this->count($attrs, 'header-cols');
-        $rows = [];
-        $width = 0;
-        foreach ($outer->children as $index => $row) {
+        $grid = [];
+        $rowHeads = [];
+        foreach ($outer->children as $row) {
             $entries = $row instanceof ListItem ? $this->rowEntries($row) : null;
             if ($entries === null) {
                 return null;
             }
+            $grid[] = $entries;
+            $rowHeads[] = AuthorAttrs::value($entries[0][0]->attrs, 'header-row') !== null;
+        }
+        $headRows = AuthorAttrs::headerCount($attrs, 'header-rows');
+        $headCols = AuthorAttrs::headerCount($attrs, 'header-cols');
+        $starts = $this->groupStarts($rowHeads, $attrs);
+        $rows = [];
+        $width = 0;
+        $above = [];
+        foreach ($grid as $index => $entries) {
             $width = max($width, count($entries));
-            $rowHead = $index < $headRows || $this->value($entries[0][0]->attrs, 'header-row') !== null;
+            [$marks, $above] = $this->joiningMarks($entries, $above, $starts[$index]);
+            $rowHead = $index < $headRows || $rowHeads[$index];
             $cells = [];
             foreach ($entries as $column => [$item, $blocks]) {
-                $header = $rowHead || $column < $headCols || $this->value($item->attrs, 'header') !== null;
-                $cells[] = $this->cell($item, $blocks, $header);
+                $header = $rowHead || $column < $headCols || AuthorAttrs::value($item->attrs, 'header') !== null;
+                $cells[] = $this->cell($item, $blocks, $header, $marks[$column]);
             }
             $rows[] = new TableRow($cells);
         }
@@ -309,33 +324,70 @@ final class TypedMarkdownListTable
         return [$rows, $width];
     }
 
-    private function value(?Attributes $attrs, string $key): ?string
+    /**
+     * Whether each row starts a group: the head, a body or the foot, as the HTML renderer of the extension splits them.
+     *
+     * @param array<int, bool> $rowHeads
+     * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
+     *
+     * @return array<int, bool>
+     */
+    private function groupStarts(array $rowHeads, ?Attributes $attrs): array
     {
-        foreach ($attrs->keyValues ?? [] as [$name, $value]) {
-            if ($name === $key) {
-                return $value;
+        $count = count($rowHeads);
+        $head = min(AuthorAttrs::headerCount($attrs, 'header-rows'), $count);
+        $foot = $count - min(AuthorAttrs::headerCount($attrs, 'footer-rows'), $count - $head);
+        $hasData = false;
+        $starts = [];
+        foreach ($rowHeads as $index => $rowHead) {
+            $startsBody = $index > $head && $index < $foot && $rowHead && $hasData;
+            if ($index >= $head) {
+                $hasData = !$rowHead || ($hasData && !$startsBody);
             }
+            $starts[] = $index === 0 || $index === $head || $index === $foot || $startsBody;
         }
 
-        return null;
+        return $starts;
     }
 
-    private function count(?Attributes $attrs, string $key): int
+    /**
+     * C2-X-076: the span mark of each cell of a row that joins another cell; a mark that joins nothing is text. The
+     * second list tells for each slot of the row whether the cell that covers it is one column wide.
+     *
+     * @param array<int, array{0: \MarkupCarve\Carve\Ast\Node\ListItem, 1: array<int, \MarkupCarve\Carve\Ast\Node>}> $entries
+     * @param array<int, bool> $above The second list of the row above.
+     * @param bool $startsGroup
+     *
+     * @return array{0: array<int, string|null>, 1: array<int, bool>}
+     */
+    private function joiningMarks(array $entries, array $above, bool $startsGroup): array
     {
-        $written = $this->value($attrs, $key);
+        $marks = [];
+        $single = [];
+        foreach ($entries as $column => [$item, $blocks]) {
+            $mark = $this->span($item, $blocks);
+            $joins = $mark === 'rowspan'
+                ? !$startsGroup && ($above[$column] ?? false)
+                : $mark === 'colspan' && $column > 0 && $marks[$column - 1] !== 'rowspan';
+            $widens = $joins && $mark === 'colspan';
+            if ($widens) {
+                $single[$column - 1] = false;
+            }
+            $single[$column] = !$widens;
+            $marks[$column] = $joins ? $mark : null;
+        }
 
-        return $written !== null && preg_match('/^[0-9]+$/D', $written) === 1
-            ? (int)min((float)$written, self::MAX_HEADER_COUNT) : 0;
+        return [$marks, $single];
     }
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\ListItem $item
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
      * @param bool $header
+     * @param string|null $mark The span mark, where it joins another cell.
      */
-    private function cell(ListItem $item, array $blocks, bool $header): TableCell
+    private function cell(ListItem $item, array $blocks, bool $header, ?string $mark): TableCell
     {
-        $mark = $this->span($item, $blocks);
         if ($mark !== null) {
             $cell = new TableCell([], false, TableCellSpan::from($mark));
             $this->losses->copied($cell, $item);

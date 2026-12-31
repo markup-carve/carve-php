@@ -41,11 +41,7 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
  */
 final class TypedSnippetCost
 {
-    /**
-     * @param \MarkupCarve\Carve\Html\Typed\TypedPlainText $plain
-     * @param \Closure(): bool $retitles Whether a heading holds a use, so a reference copy resolves against other ids.
-     */
-    public function __construct(private readonly TypedPlainText $plain, private readonly Closure $retitles)
+    public function __construct(private readonly TypedPlainText $plain)
     {
     }
 
@@ -53,9 +49,13 @@ final class TypedSnippetCost
      * C2-N-094: the node count and the bytes of the copy of a definition's content, at least what the engine counts:
      * each node, its kind and its strings.
      *
+     * @param \MarkupCarve\Carve\Ast\Node\SnippetDefinition $def
+     * @param \Closure(): bool $retitles Whether a heading holds a use, so a reference copy resolves against other ids.
+     *   Not kept: it holds the TypedSnippets that holds this object, a cycle that would keep the document.
+     *
      * @return array{0: int, 1: int}
      */
-    public function of(SnippetDefinition $def): array
+    public function of(SnippetDefinition $def, Closure $retitles): array
     {
         $count = 0;
         $bytes = 0;
@@ -63,7 +63,7 @@ final class TypedSnippetCost
         while ($pending !== []) {
             $node = array_pop($pending);
             $count++;
-            $bytes += strlen($node->type()->value) + $this->strings($node) + $this->common($node);
+            $bytes += strlen($node->type()->value) + $this->strings($node, $retitles) + $this->common($node);
             array_push($pending, ...$this->plain->children($node));
         }
 
@@ -73,14 +73,17 @@ final class TypedSnippetCost
     /**
      * The string fields of a node a copy may hold.
      *
+     * @param \MarkupCarve\Carve\Ast\InlineContent $node
+     * @param \Closure(): bool $retitles
+     *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private function strings(InlineContent $node): int
+    private function strings(InlineContent $node, Closure $retitles): int
     {
         if ($node instanceof Link) {
             // C2-N-092: a copy of a reference use drops its target and resolves again, against the expanded headings
             // too, which differ from the parse's where a heading holds a use: the engine path's.
-            if ($node->key !== null && ($this->retitles)()) {
+            if ($node->key !== null && $retitles()) {
                 throw new UnsupportedNode();
             }
             $target = $node->key === null ? strlen($node->href ?? '') + strlen($node->tooltip ?? '') : strlen($node->key);

@@ -158,6 +158,7 @@ final readonly class TypedParse
                 $origin->includeSources,
                 $origin->rendered,
                 quotes: $origin->quotes,
+                keyTexts: $origin->keyTexts,
             );
         }
 
@@ -262,6 +263,7 @@ final readonly class TypedParse
             $this->renderQuotes,
             $sink->positions?->joinedText,
             $unclaimed,
+            $snippets ? $sink->keyTexts : [],
         );
     }
 

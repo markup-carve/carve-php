@@ -176,6 +176,18 @@ final class TypedMarkdownLeaves implements TypedXrefText
     }
 
     /**
+     * A written destination and its title. CommonMark reads a title without a destination as the destination.
+     */
+    public function target(string $destination, ?string $title): string
+    {
+        if ($title === null) {
+            return $destination;
+        }
+
+        return ($destination === '' ? '<>' : $destination) . ' "' . MarkdownSyntax::escapeTitle($title) . '"';
+    }
+
+    /**
      * Exporter::referenceLabel(): the label of an unresolved reference with its attributes as text.
      */
     public function referenceLabel(?RefForm $refForm, string $key, ?Attributes $attrs, ?string $lang): string
@@ -200,7 +212,7 @@ final class TypedMarkdownLeaves implements TypedXrefText
         $src = MarkdownSyntax::destinationText($this->allowed(ExportText::stripBidi(MarkdownSyntax::clean($node->src ?? '')), $node));
         $title = $this->linkTitle($node->tooltip, $node->attrs, $node->key);
 
-        return '![' . $alt . '](' . $src . ($title === null ? '' : ' "' . MarkdownSyntax::escapeTitle($title) . '"') . ')';
+        return '![' . $alt . '](' . $this->target($src, $title) . ')';
     }
 
     public function autolink(Autolink $node): string
@@ -212,8 +224,8 @@ final class TypedMarkdownLeaves implements TypedXrefText
         $allowed = $this->allowed(ExportText::stripBidi(MarkdownSyntax::clean($node->href)), $node);
         $title = $this->run->nodes->attrs($node->attrs)?->exact('title');
         if ($title !== null) {
-            return '[' . $this->linkText(MarkdownSyntax::escapeText($label)) . '](' . MarkdownSyntax::destinationText($allowed)
-                . ' "' . MarkdownSyntax::escapeTitle($title) . '")';
+            return '[' . $this->linkText(MarkdownSyntax::escapeText($label)) . ']('
+                . $this->target(MarkdownSyntax::destinationText($allowed), $title) . ')';
         }
         if ($allowed === $label && preg_match('/^[A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s\\\\]+$/u', $label) === 1) {
             return '<' . $label . '>';

@@ -187,6 +187,7 @@ final class TypedHtmlRenderer
         $this->inline->document = null;
         $this->inline->files = null;
         $this->inline->snippets = null;
+        $this->inline->notes = null;
         $this->inline->plain->useText = null;
     }
 
@@ -374,7 +375,13 @@ final class TypedHtmlRenderer
                 $this->inline->snippets->admitHeadings();
             }
         } elseif ($this->snippetDefinitions && !$this->o->parseIds) {
-            $this->headingIds->derive($doc, $this->o->headingIds, $this->inline->snippets, $this->inline->plain);
+            $this->headingIds->derive(
+                $doc,
+                $this->o,
+                $this->inline->snippets,
+                $this->inline->files ?? new TypedFileScopes($doc),
+                $this->resolution,
+            );
         }
 
         return (new TypedDocumentWriter($this, $this->inline, $this->aw, $this->carriers, $this->log))->write($doc);
@@ -483,53 +490,6 @@ final class TypedHtmlRenderer
             $node instanceof SnippetDefinition, $node instanceof SnippetUse => $this->snippet($node, $depth),
             default => throw new UnsupportedNode(),
         };
-    }
-
-    /**
-     * C2-H-018 to C2-H-020: a paragraph of only line breaks writes nothing.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
-    private function paragraphOf(Paragraph $node, int $depth, bool $bare): ?string
-    {
-        if (!$this->visible($node)) {
-            if ($this->log->tracking) {
-                $this->inline->profile?->reportSilentComments($node, $this->log);
-            }
-
-            return null;
-        }
-        $image = $node->role === ParagraphRole::Image ? $this->figures->blockImage($node) : null;
-        if ($image !== null) {
-            return $this->pad($depth) . $this->figures->imageParagraph($image, $node);
-        }
-        $content = ($this->inline->snippetNodes ? $this->inline->snippets?->copyContent($node) : null)
-            ?? $this->inline->inlines($node->children);
-        if ($content === '' && $this->inline->profile !== null) {
-            // C2-H-019: a paragraph a profile has emptied writes nothing, which the engine decides beside its siblings.
-            return $node === $this->documentParagraph ? null : throw new UnsupportedNode();
-        }
-        $carriers = $this->copyCarriers($node);
-        if ($node->attrs === null && $node->lang === null && $node->dir === null && $carriers === '' && ($bare || !$this->lines)) {
-            return $bare ? $this->pad($depth) . $content : $this->pad($depth) . '<p>' . $content . '</p>';
-        }
-
-        return $this->pad($depth) . '<p' . $this->paragraphAttrs($node, $carriers) . '>' . $content . '</p>';
-    }
-
-    /**
-     * C2-H-215: the roundtrip carriers of a copy paragraph, or ''.
-     */
-    private function copyCarriers(Paragraph $node): string
-    {
-        if (!$this->o->roundtrip) {
-            return '';
-        }
-        if ($this->inline->copyCarriers !== null) {
-            return $this->inline->copyCarriers->of($node);
-        }
-
-        return $this->inline->snippetNodes ? $this->inline->snippets?->paragraphCarriers($node) ?? '' : '';
     }
 
     /**

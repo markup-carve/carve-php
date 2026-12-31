@@ -65,6 +65,16 @@ final class ReferenceTargets
         return $this->plainKeys[$key] = Resolver::nfc(Chars::fold($plain));
     }
 
+    /**
+     * The folded plain text of each key read so far.
+     *
+     * @return array<string, string>
+     */
+    public function plainKeys(): array
+    {
+        return $this->plainKeys;
+    }
+
     public function headingHref(string $plain): ?string
     {
         $id = $this->headings[$plain] ?? null;

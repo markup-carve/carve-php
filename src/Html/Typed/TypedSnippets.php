@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\Admonition;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
@@ -29,6 +30,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Snippet\Expander;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -144,9 +146,9 @@ final class TypedSnippets
     private bool $retitled = false;
 
     /**
-     * The headings that hold a use, in document order.
+     * The headings that hold a use, in document order, by object id.
      *
-     * @var list<\MarkupCarve\Carve\Ast\Node\Heading>
+     * @var array<int, \MarkupCarve\Carve\Ast\Node\Heading>
      */
     private array $retitledHeadings = [];
 
@@ -300,7 +302,7 @@ final class TypedSnippets
 
             return;
         }
-        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def);
+        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def, $this->retitles(...));
         // At least what admitted() charges: a wrapper per use, its kind and its attributes.
         $this->walkNodes += $count + 1;
         $wrapper = strlen('paragraph') + $this->cost()->attrsBytes($this->attributes($def));
@@ -367,7 +369,7 @@ final class TypedSnippets
                 $block instanceof Paragraph => $block->caption === null ? $this->proseInlines($block->children) : null,
                 $block instanceof ListNode, $block instanceof ListItem, $block instanceof DefinitionDescription,
                 $block instanceof Div, $block instanceof Admonition, $block instanceof Footnote => $this->prose($block->children),
-                $block instanceof BlockQuote => $block->caption === null ? $this->prose($block->children) : null,
+                $block instanceof BlockQuote && $block->caption === null => $this->prose($block->children),
                 $block instanceof DefinitionList => $this->prose(array_filter(
                     $block->children,
                     static fn (object $child): bool => $child instanceof DefinitionDescription,
@@ -375,8 +377,33 @@ final class TypedSnippets
                 $block instanceof Heading => $this->heading($block),
                 $block instanceof IncludeNode => $this->prose($block->children ?? []),
                 $block instanceof SnippetUse => $this->blockUses[spl_object_id($block)] = true,
-                default => null,
+                $this->r->o->headingIds === HeadingIds::Off => null,
+                default => $this->headingsIn($block),
             };
+        }
+    }
+
+    /**
+     * Collects the headings that hold a use in a container whose other uses are the engine path's. Without heading ids
+     * those headings are the engine path's too, which resolves the references to them.
+     */
+    private function headingsIn(object $block): void
+    {
+        if ($block instanceof Heading) {
+            $this->heading($block);
+
+            return;
+        }
+        if ($block instanceof Paragraph || $block instanceof InlineContent || $block instanceof SnippetDefinition) {
+            return;
+        }
+        try {
+            $children = $this->childrenOf($block)[1];
+        } catch (UnsupportedNode) {
+            $children = $block instanceof BlockExtension ? $block->fallback ?? [] : [];
+        }
+        foreach ($children as $child) {
+            $this->headingsIn($child);
         }
     }
 
@@ -408,7 +435,7 @@ final class TypedSnippets
     private function retitle(Heading $heading): void
     {
         $this->retitled = true;
-        $this->retitledHeadings[] = $heading;
+        $this->retitledHeadings[spl_object_id($heading)] = $heading;
     }
 
     /**
@@ -473,6 +500,11 @@ final class TypedSnippets
         return false;
     }
 
+    public function retitled(Heading $heading): bool
+    {
+        return isset($this->retitledHeadings[spl_object_id($heading)]);
+    }
+
     /**
      * Whether a heading holds a use whose copy the engine resolves its id from.
      */
@@ -506,7 +538,7 @@ final class TypedSnippets
 
             return Syntax::spelling($use->name);
         }
-        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def);
+        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def, $this->retitles(...));
         $this->textNodes += $count;
         $this->textCost += Expander::NODE_COST * $count + $bytes;
         if ($this->textNodes > Expander::NODES || $this->textCost > $this->inline->spans->derivedRemaining) {
@@ -712,7 +744,7 @@ final class TypedSnippets
 
             return null;
         }
-        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def);
+        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def, $this->retitles(...));
         // C2-H-214: a block use, or a definition with attributes, wraps its copy; each use pays for its own wrapper.
         $inline = $use->mode !== SnippetMode::Block;
         if (!$inline || $def->attrs !== null || ($this->r->o->roundtrip && $this->single($def) === null)) {
@@ -736,7 +768,7 @@ final class TypedSnippets
 
     private function cost(): TypedSnippetCost
     {
-        return $this->cost ??= new TypedSnippetCost($this->inline->plain, $this->retitles(...));
+        return $this->cost ??= new TypedSnippetCost($this->inline->plain);
     }
 
     private function attributes(SnippetDefinition $def): ?Attributes

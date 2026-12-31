@@ -14,7 +14,7 @@ use MarkupCarve\Carve\Ast\Node\TableFoot;
 use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Html\AttrWriter;
-use MarkupCarve\Carve\Html\Decimal;
+use MarkupCarve\Carve\Html\ColumnWidth;
 use MarkupCarve\Carve\Html\RenderLog;
 
 /**
@@ -102,7 +102,7 @@ final class TypedTableRenderer
         $out = $pad . '<colgroup>';
         foreach ($columns as $column) {
             $out .= "\n" . $pad . '  <col'
-                . ($column->width !== null ? ' style="width: ' . Decimal::of($column->width * 100) . '%;"' : '')
+                . ($column->width !== null ? ' style="width: ' . (new ColumnWidth())->percent($column->width) . '%;"' : '')
                 . $close;
         }
 
