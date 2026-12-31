@@ -220,6 +220,50 @@ final class OutputIdentityTest extends TestCase
     }
 
     /**
+     * A refused name reaches no wrapper: a `stat()` of `http://` or `ftp://` would ask the server.
+     */
+    #[TestWith([['render', '--report-losses', 'spy://x', 'ok.crv']])]
+    #[TestWith([['render', '--report-losses', 'report', '-o', 'spy://x', 'ok.crv']])]
+    #[TestWith([['render', '--report-losses', 'report', '--report-includes', 'spy://x', 'ok.crv']])]
+    #[TestWith([['render', '--report-losses', 'report', 'spy://x']])]
+    #[TestWith([['import', '--from', 'html', '--report-losses', 'spy://x', 'ok.crv']])]
+    #[TestWith([['import', '--from', 'html', '--report-losses', 'report', '-o', 'spy://x', 'ok.crv']])]
+    #[TestWith([['import', '--from', 'html', '--report-losses', 'report', 'ok.crv', 'spy://x']])]
+    #[TestWith([['import', '--from', 'gfm', '--report-losses', 'report', '--directory', 'spy://x', '-o', 'new']])]
+    public function testARefusedWrapperIsNotAsked(array $args): void
+    {
+        $spy = new class {
+            /**
+             * @var resource|null
+             */
+            public $context;
+
+            public static int $calls = 0;
+
+            /**
+             * @param string $name
+             * @param array<mixed> $arguments
+             */
+            public function __call(string $name, array $arguments): bool
+            {
+                self::$calls++;
+
+                return false;
+            }
+        };
+        $spy::$calls = 0;
+        stream_wrapper_register('spy', $spy::class);
+        try {
+            [$status, , $err] = $this->carve($args);
+        } finally {
+            stream_wrapper_unregister('spy');
+        }
+
+        self::assertSame([2, "carve[usage]: spy://x: a stream wrapper is not a file path\n"], [$status, $err]);
+        self::assertSame(0, $spy::$calls);
+    }
+
+    /**
      * The standard streams stand only where they can be read or written.
      */
     public function testAStandardStreamIsRefusedInTheWrongPlace(): void

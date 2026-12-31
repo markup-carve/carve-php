@@ -327,22 +327,25 @@ trait CommandOutput
         ) {
             throw new UsageError('--output conflicts with fmt write, check or diff');
         }
-        $reports = array_filter(array_intersect_key($v, ['report-losses' => true, 'report-includes' => true]), is_string(...));
+        $flags = ['report-losses' => true, 'report-includes' => true, 'output' => true];
+        $given = array_filter(array_intersect_key(array_replace($flags, $v), $flags), is_string(...));
+        // A stream wrapper is refused here, before `ReportPaths` asks for the files behind the paths.
+        $files = array_map(
+            static fn (string $path): FilePath => new FilePath($path, 'php://stdout'),
+            array_filter($given, static fn (string $path): bool => $path !== '-'),
+        );
+        $reports = array_diff_key($given, ['output' => true]);
         if ($reports !== []) {
-            (new ReportPaths())->check($reports, is_string($v['output'] ?? null) ? $v['output'] : null, $parsed['files']);
+            (new ReportPaths())->check($reports, $given['output'] ?? null, $parsed['files']);
         }
         $paths = [];
-        foreach (['report-losses', 'report-includes', 'output'] as $flag) {
-            $path = $v[$flag] ?? null;
-            if (is_string($path) && $path !== '-') {
-                $file = new FilePath($path, 'php://stdout');
-                foreach ($paths as $other => $taken) {
-                    if ($file->collidesWith($taken)) {
-                        throw new UsageError('--' . $flag . ' shares a path with --' . $other);
-                    }
+        foreach ($files as $flag => $file) {
+            foreach ($paths as $other => $taken) {
+                if ($file->collidesWith($taken)) {
+                    throw new UsageError('--' . $flag . ' shares a path with --' . $other);
                 }
-                $paths[$flag] = $file;
             }
+            $paths[$flag] = $file;
         }
     }
 

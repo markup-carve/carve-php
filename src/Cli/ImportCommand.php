@@ -116,8 +116,9 @@ final class ImportCommand
         try {
             try {
                 [$from, $options, $files, $output, $directory, $report] = self::parse($args);
-                self::validatePaths($output, $report, $directory, $files);
+                // First, as `validatePaths()` asks for the files behind the paths, and a stream wrapper is refused before that.
                 $inputs = array_map(static fn (string $file): InputFile => new InputFile($file), $files === [] ? ['-'] : $files);
+                self::validatePaths($output, $report, $directory, $files);
             } catch (CarveOptionError|UsageError $e) {
                 return self::fail($log, 'usage', $e->getMessage(), 2);
             }
