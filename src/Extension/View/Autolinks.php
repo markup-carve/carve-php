@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use function strlen;
+use function strncasecmp;
 
 /**
  * `Navigation::autolink()`: bare URLs and email addresses in the text of the view become autolinks, except inside
@@ -63,7 +64,7 @@ final readonly class Autolinks implements ViewTransform
             if ($at > $last) {
                 $out[] = $this->edit->text(substr($text, $last, $at - $last));
             }
-            $bare = !str_contains($found, '://') && !str_starts_with($found, 'mailto:');
+            $bare = !str_contains($found, '://') && strncasecmp($found, 'mailto:', 7) !== 0;
             $out[] = $bare ? new Autolink('mailto:' . $found, $found) : new Autolink($found);
             $last = $at + strlen($found);
         }
