@@ -9,8 +9,8 @@ use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Content;
+use MarkupCarve\Carve\Html\BlankedDestinations;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 use Throwable;
@@ -33,6 +33,7 @@ final class TypedRenderHelpers implements HostServices
      * @param \Closure(array<\MarkupCarve\Carve\Node>): string $writtenText
      * @param \Closure(string, \MarkupCarve\Carve\Node, string): void $report
      * @param \MarkupCarve\Carve\Json\TypedNodeMap $map
+     * @param \MarkupCarve\Carve\Html\BlankedDestinations $blanked
      */
     public function __construct(
         private readonly Closure $blocks,
@@ -43,6 +44,7 @@ final class TypedRenderHelpers implements HostServices
         private readonly Closure $writtenText,
         private readonly Closure $report,
         private readonly TypedNodeMap $map,
+        public readonly BlankedDestinations $blanked,
     ) {
     }
 
@@ -54,12 +56,7 @@ final class TypedRenderHelpers implements HostServices
         $engine = $this->map->mapped($node) ?? $this->overlay($node) ?? $this->map->engineNode($this->shell($node));
         $pairs = ($this->attributes)($engine, $block, $bare, $style);
 
-        $attributes = [];
-        foreach ($pairs as [$name, $value]) {
-            $attributes[] = new Attribute($name, $value ?? true);
-        }
-
-        return $attributes;
+        return $this->blanked->attributes($pairs, $engine->attrs());
     }
 
     /**

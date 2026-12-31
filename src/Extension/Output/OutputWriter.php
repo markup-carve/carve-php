@@ -12,6 +12,7 @@ use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttrValuePolicy;
 use MarkupCarve\Carve\Html\AttrWriter;
+use MarkupCarve\Carve\Html\BlankedDestinations;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\IdPrefix;
 use MarkupCarve\Carve\Html\RenderLog;
@@ -84,7 +85,7 @@ final class OutputWriter
      *
      * @var array<string, true>
      */
-    private const URL_SINKS = [
+    public const URL_SINKS = [
         'href' => true,
         'xlink:href' => true,
         'src' => true,
@@ -101,12 +102,14 @@ final class OutputWriter
      * @param \MarkupCarve\Carve\EngineOptions $o
      * @param \MarkupCarve\Carve\Html\RenderLog $log
      * @param \Closure(\MarkupCarve\Carve\Extension\Output\Content): string $content The core HTML of a content node.
+     * @param \MarkupCarve\Carve\Html\BlankedDestinations $blanked
      * @param bool $oldOnly C2-H-222: an old-only region of a diff omits ids and names and escapes raw HTML.
      */
     public function __construct(
         private readonly Options $o,
         private readonly RenderLog $log,
         private readonly Closure $content,
+        private readonly BlankedDestinations $blanked,
         private readonly bool $oldOnly = false,
     ) {
         $this->policy = new AttrValuePolicy();
@@ -269,7 +272,9 @@ final class OutputWriter
         if ($value === true) {
             return ' ' . $attribute->name . ($this->o->xhtml ? '=""' : '');
         }
-        if (isset(self::URL_SINKS[$lower]) || isset(Tables::URL_LIST_ATTRIBUTES[$lower])) {
+        if ($value === '' && $this->blanked->has($attribute)) {
+            $this->log->loss('destination-denied', 'error', at: $this->at);
+        } elseif (isset(self::URL_SINKS[$lower]) || isset(Tables::URL_LIST_ATTRIBUTES[$lower])) {
             $value = $this->destination($lower, $value, $svgImage && $element === 'img' && $lower === 'src');
         } elseif ($lower === 'style' && AttrWriter::styleFails($value)) {
             $value = '';

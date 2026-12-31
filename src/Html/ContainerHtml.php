@@ -295,7 +295,7 @@ trait ContainerHtml
         $pad = $block ? $this->state->pad($depth) : '';
 
         // C2-X-084: the whole output is checked before any of it is written.
-        return (new OutputWriter($this->o, $this->log, $services->content(...)))
+        return (new OutputWriter($this->o, $this->log, $services->content(...), $services->blanked))
             ->write($output, $renderer instanceof TrustedRawRenderer, $svgImage, pad: $pad);
     }
 
@@ -310,6 +310,7 @@ trait ContainerHtml
             $this->hostWrittenText(...),
             $this->hostReport(...),
             $map,
+            new BlankedDestinations($this->o),
         );
     }
 
