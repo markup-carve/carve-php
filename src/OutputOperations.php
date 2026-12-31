@@ -376,7 +376,8 @@ trait OutputOperations
      * @param \MarkupCarve\Carve\Option\PhpImport|null $host PHP-only import switches.
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
-     * @throws \MarkupCarve\Carve\CarveRenderError ! An HTML or BBCode import with an unallowed loss under `strictLosses`.
+     * @throws \MarkupCarve\Carve\CarveRenderError ! An HTML or BBCode import with an unallowed loss under `strictLosses`,
+     *   or a GFM import with an unallowed loss of excess table cells (C2-T-085).
      * @throws \MarkupCarve\Carve\Import\ImportInputError ! An input the library or the HTML importer refuses, a missing
      *   library, or a Markdown inline block past 16,384 inline candidate positions.
      *
@@ -439,9 +440,9 @@ trait OutputOperations
         $inlineFootnotes = self::hubFlag($options, 'inlineFootnotes', $format);
         $abbreviations = self::hubFlag($options, 'abbreviations', $format, $format === ImportFormat::Gfm);
         $options = self::normalize($options);
-        EngineOptions::from($options);
+        $strict = EngineOptions::from($options)->strictLosses;
 
-        return HubImporter::import(
+        $imported = HubImporter::import(
             $input,
             $format,
             $options,
@@ -454,5 +455,7 @@ trait OutputOperations
             inlineFootnotes: $inlineFootnotes,
             abbreviations: $abbreviations,
         );
+
+        return HtmlImporter::lossFlags($imported)->refuseExcessCells($imported, $strict);
     }
 }
