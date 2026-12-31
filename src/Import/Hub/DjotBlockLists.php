@@ -336,7 +336,7 @@ trait DjotBlockLists
     }
 
     /**
-     * @var array<string> The document lines with the tabs of their container markers.
+     * @var array<int, string> The document lines with the tabs of their container markers.
      */
     private array $codeLines = [];
 
@@ -345,7 +345,7 @@ trait DjotBlockLists
      */
     protected function splitLines(string $input): array
     {
-        $lines = parent::splitLines($input);
+        $lines = array_values(parent::splitLines($input));
         $this->openGroups = DjotAttributeLines::open($lines);
         $this->blockMark = $this->newBlockMark($input, $lines);
         $this->djotTables->marked = [];
