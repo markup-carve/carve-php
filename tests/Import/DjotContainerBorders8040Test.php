@@ -117,6 +117,24 @@ final class DjotContainerBorders8040Test extends TestCase
         );
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function tabsInTerms(): iterable
+    {
+        yield 'a later term' => [": a\n: b `c\n  -\td`\n", ":: a\n: %%\n:: b `c\n   -\td`\n: %%\n"];
+        yield 'blanks behind the closing backtick' => [": a `c\n  -\td`  \n", ":: a `c\n   -\td`\n: %%\n"];
+        yield 'a term in an item' => ["- : a\n  : b `c\n    -\td` \n", "- :: a\n  : %%\n  :: b `c\n     -\td`\n  : %%\n"];
+        yield 'a term below a bare marker' => [": a\n:\n  b `c\n  -\td`\n", ":: a\n: %%\n:: b `c\n   -\td`\n: %%\n"];
+        yield 'a tab at the end of the line' => [": a `c\n  -\t\n  d`\n", ":: a `c\n   -\t d`\n: %%\n"];
+    }
+
+    #[DataProvider('tabsInTerms')]
+    public function testTabInCodeSpanOfTerm(string $input, string $expected): void
+    {
+        self::assertSame($expected, self::import($input)->source);
+    }
+
     private static function import(string $input): ImportResult
     {
         return Carve::importDocument($input, ...Opts::import(['from' => 'djot']));

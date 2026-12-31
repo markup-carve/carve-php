@@ -66,6 +66,8 @@ trait DjotBlockDefinitions
      */
     protected function tryParseDjotDefinitionList(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
     {
+        // Without a map the library names the first line of the list for each term.
+        $lineMap ??= $this->documentMap;
         // The items of this list can hold lists of their own.
         $before = $this->definitionsEnd;
         $open = $this->openDefinitions ?? [];
