@@ -35,7 +35,7 @@ final class MergeCommand
         }
         $operands = array_filter(array_slice($args, 1), static fn (string $arg): bool => !str_starts_with($arg, '-'));
 
-        return !is_file('merge') || count($operands) >= 3;
+        return !@is_file('merge') || count($operands) >= 3;
     }
 
     /**

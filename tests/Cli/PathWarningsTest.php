@@ -38,6 +38,11 @@ final class PathWarningsTest extends TestCase
         $unwritable = 'carve[output-unwritable]: ' . $outside . ': cannot be written';
         $runs['render output'] = [['render', $good, '-o', $outside], $unwritable];
         $runs['import output'] = [['import', '--from', 'html', '-o', $outside, '--report-losses', $outside . '.json'], $unwritable];
+        // A file as the parent refuses the folder for every user, root included.
+        $runs['directory import'] = [
+            ['import', '--from', 'gfm', '--directory', $root . '/docs', '--output', $good . '/x/y'],
+            'carve[input-invalid]: cannot create output parent: ' . $good . '/x',
+        ];
 
         return $runs;
     }
