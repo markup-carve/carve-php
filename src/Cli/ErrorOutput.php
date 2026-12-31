@@ -26,6 +26,9 @@ final class ErrorOutput
 
     private bool $hasProduct = false;
 
+    /**
+     * Whether some of the text was lost, on disk or on the stream.
+     */
     private bool $isShort = false;
 
     /**
@@ -39,6 +42,8 @@ final class ErrorOutput
      * @var resource|null
      */
     private $disk;
+
+    private int $diskSize = 0;
 
     /**
      * @var resource
@@ -65,7 +70,9 @@ final class ErrorOutput
             return;
         }
         $this->disk ??= @tmpfile() ?: null;
-        $this->waiting = substr($this->waiting, $this->disk === null ? 0 : (int)@fwrite($this->disk, $this->waiting));
+        $stored = $this->disk === null ? 0 : (int)@fwrite($this->disk, $this->waiting);
+        $this->diskSize += $stored;
+        $this->waiting = substr($this->waiting, $stored);
         if ($this->waiting !== '') {
             // Without room on disk the order gives way: no line is lost.
             $this->flush();
@@ -139,9 +146,11 @@ final class ErrorOutput
         if ($this->disk !== null) {
             rewind($this->disk);
             // stream_copy_to_stream() writes nothing from a file to one opened for appending, as `2>>log` does.
-            while (is_string($text = fread($this->disk, 65536)) && $text !== '') {
+            while (is_string($text = @fread($this->disk, 65536)) && $text !== '') {
                 $this->put($text);
+                $this->diskSize -= strlen($text);
             }
+            $this->isShort = $this->diskSize !== 0 || $this->isShort;
             $this->disk = null;
         }
         $this->put($this->waiting);
@@ -151,13 +160,14 @@ final class ErrorOutput
     /**
      * Writes the last text of the run.
      *
-     * @return bool Whether all of it was written.
+     * @return bool Whether all of it was written, and all text before it.
      */
     public function end(string $text): bool
     {
         $this->flush();
+        $this->put($text);
 
-        return @fwrite($this->stream, $text) === strlen($text);
+        return !$this->isShort;
     }
 
     private function put(string $text): void

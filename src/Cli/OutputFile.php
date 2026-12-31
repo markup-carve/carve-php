@@ -83,17 +83,30 @@ final class OutputFile
         }
         $size = ftell($this->products);
         rewind($this->products);
-        if ($this->target->isStandardError()) {
-            while (is_string($text = fread($this->products, 65536)) && $text !== '') {
-                $this->err->product($text);
-            }
-
-            return;
-        }
-        $stream = $this->target->open();
-        if ($stream === false || @stream_copy_to_stream($this->products, $stream) !== $size) {
+        if ($this->copy($this->products) !== $size) {
             throw $this->unwritable();
         }
+    }
+
+    /**
+     * @param resource $products
+     *
+     * @return int|false The count of the bytes read and passed on.
+     */
+    private function copy($products): int|false
+    {
+        if (!$this->target->isStandardError()) {
+            $stream = $this->target->open();
+
+            return $stream === false ? false : @stream_copy_to_stream($products, $stream);
+        }
+        $size = 0;
+        while (is_string($text = @fread($products, 65536)) && $text !== '') {
+            $this->err->product($text);
+            $size += strlen($text);
+        }
+
+        return $size;
     }
 
     private function unwritable(): InputError
