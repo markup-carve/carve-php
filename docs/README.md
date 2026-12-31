@@ -330,10 +330,11 @@ assert(Carve::render('{style="color:red" data-ok="1"}' . "\n" . ':::' . "\n" . '
 The CLI spelling is `carve render --strip-authored-style`.
 
 The losses are `render-loss` entries with the pointer of their node: `markdown-container-flattened`,
-`markdown-caption-flattened`, `markdown-attributes-dropped`, `markdown-abbreviation-dropped`, `fence-title-dropped`,
-`raw-html-escaped`, `table-header-row-demoted`, `table-header-cell-demoted` and `list-style-dropped` (Markdown);
-`ruby-flattened` and `editorial-comment-flattened` (plain, ANSI); and `table-span-flattened`, `raw-format-dropped`,
-`destination-denied`, `include-unresolved` and `derived-text-budget` (all three). The command line writes them with
+`markdown-caption-flattened`, `markdown-attributes-dropped`, `markdown-abbreviation-dropped`, `markdown-metadata-dropped`,
+`fence-title-dropped`, `raw-html-escaped`, `table-header-row-demoted`, `table-header-cell-demoted` and
+`list-style-dropped` (Markdown); `ruby-flattened` and `editorial-comment-flattened` (plain, ANSI); and
+`table-span-flattened`, `raw-format-dropped`, `destination-denied`, `include-unresolved` and `derived-text-budget` (all
+three). Under `strictLosses` their severity is `error`. The command line writes them with
 `carve render --to markdown|plain|ansi`.
 
 Markdown has no abbreviation definitions, so its export writes none (C2-T-084). Each use carries the expansion instead:
@@ -341,6 +342,10 @@ Markdown has no abbreviation definitions, so its export writes none (C2-T-084). 
 definition that no `<abbr>` carries is reported as `markdown-abbreviation-dropped`, and `strictLosses` fails on it. The
 cost: Markdown that is read back into Carve no longer has the definition, so a later use of the word that is added to the
 Markdown file gets no expansion.
+
+A leading frontmatter, the first child of the document, becomes the frontmatter of the Markdown file. Every other
+metadata block, those of an included file too, is left out and reported as `markdown-metadata-dropped` (C2-T-086), and
+`strictLosses` fails on it.
 
 ## Table preservation
 

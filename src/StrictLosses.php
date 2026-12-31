@@ -89,7 +89,7 @@ final readonly class StrictLosses
      *
      * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private function asErrors(array $entries): array
+    public function asErrors(array $entries): array
     {
         $out = [];
         foreach ($entries as $entry) {
