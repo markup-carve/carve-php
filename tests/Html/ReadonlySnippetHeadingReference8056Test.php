@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Html;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
+use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C2-I-084, C2-H-022 to C2-H-024, C2-N-090: a reference resolves against the headings of the expanded tree on every
+ * render route.
+ */
+final class ReadonlySnippetHeadingReference8056Test extends TestCase
+{
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function routedSources(): array
+    {
+        return [
+            'the expanded text' => ["{\$v}: 1.2\n\n[t][Version 1.2]\n\n= Version {{ \$v }}", '<p><a href="#Version-1-2">t</a></p>'],
+            'the text without the snippet' => ["{\$w}: B\n\n[u][A]\n\n= A{{ \$w }}", '<p>[u][A]</p>'],
+        ];
+    }
+
+    #[DataProvider('routedSources')]
+    public function testEveryRouteGivesTheSameLink(string $source, string $paragraph): void
+    {
+        $tree = Carve::parse($source);
+        $routes = [
+            'engine source' => Engine::toHtml($source),
+            'render' => Carve::render($source),
+            'render with options' => Carve::render($source, Options::defaults()),
+            'render of a parse' => Carve::render($tree),
+            'render of a decoded tree' => Carve::render(Carve::decodeTree(Carve::encodeTree($tree))),
+            'diagnostics' => Carve::renderWithDiagnostics($source)->html,
+            'diagnostics of a parse' => Carve::renderWithDiagnostics($tree)->html,
+            'document transforms' => Carve::renderWithDocumentTransforms($source, [])->html,
+        ];
+        foreach ($routes as $route => $html) {
+            $this->assertStringStartsWith($paragraph . "\n<section", $html, $route);
+        }
+        $this->assertCount(1, array_unique($routes));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string, 2?: array<string, mixed>, 3?: array<string, array<string, string>>}>
+     */
+    public static function references(): array
+    {
+        return [
+            'collapsed' => ["{\$v}: 1\n\n[A 1][]\n\n= A {{ \$v }}\n", '<a href="#A-1">A 1</a>'],
+            'a shortcut names no heading' => ["{\$v}: 1\n\n[A 1]\n\n= A {{ \$v }}\n", '<p>[A 1]</p>'],
+            'a definition comes first' => [
+                "{\$v}: 1\n\n[t][A 1]\n\n= A {{ \$v }}\n\n[A 1]: #other\n", '<a href="#other">t</a>',
+            ],
+            'the first heading of the expanded text' => [
+                "{\$v}: 1\n\n= A {{ \$v }}\n\n= A 1\n\n[t][A 1]\n", '<a href="#A-1">t</a>',
+            ],
+            'a later heading moved to a suffix' => [
+                "{\$v}: B\n\n= {{ \$v }} C\n\n= B\\  C\n\n= D\n\n[t][D]\n", '<a href="#D">t</a>',
+            ],
+            'an authored id' => ["{\$v}: 1\n\n{#own}\n= A {{ \$v }}\n\n[t][A 1]\n", '<a href="#own">t</a>'],
+            'heading ids off' => [
+                "{\$v}: 1\n\n{#own}\n= A {{ \$v }}\n\n= B {{ \$v }}\n\n[t][A 1] [u][B 1]\n",
+                '<a href="#own">t</a> [u][B 1]',
+                ['headingIds' => 'off'],
+            ],
+            'typography off' => [
+                "{\$v}: 1\n\n= A--B \"{{ \$v }}\"\n\n[t][A--B \"1\"]\n", '<a href="#A-B-1">t</a>', ['smartTypography' => false],
+            ],
+            'inside a table and a list' => [
+                "{\$v}: 1\n\n= A {{ \$v }}\n\n| [t][A 1] |\n\n- [u][A 1]\n", '<li><a href="#A-1">u</a></li>',
+            ],
+            'a definition of an included file' => [
+                "{\$v}: 1\n\n= A {{ \$v }}\n\n[t][A 1]\n\n{{ part.crv }}\n",
+                '<a href="#in">i</a>',
+                [],
+                ['part.crv' => ['text' => "[i][A 1]\n\n[A 1]: #in\n"]],
+            ],
+        ];
+    }
+
+    /**
+     * @param string $source
+     * @param string $expected
+     * @param array<string, mixed> $options
+     * @param array<string, array<string, string>>|null $files
+     */
+    #[DataProvider('references')]
+    public function testReferencesResolveFromReadonlyNodesAsTheEngineResolvesThem(
+        string $source,
+        string $expected,
+        array $options = [],
+        ?array $files = null,
+    ): void {
+        $case = ['options' => $options] + ($files === null ? [] : ['files' => $files]);
+        [$opts, $host] = Opts::render(Corpus::caseOptions($case));
+        $html = (new ReadonlyHtml())->ofSource($source, $opts, false, $host)?->html;
+
+        $this->assertNotNull($html);
+        $this->assertStringContainsString($expected, $html);
+        $this->assertSame(Engine::render($source, $opts ?? [], $host), $html);
+    }
+}
