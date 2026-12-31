@@ -79,7 +79,64 @@ final class ImportFixturesTest extends TestCase
      *
      * @var array<string, array<string, mixed>>
      */
-    public const CORRECTED = [];
+    public const CORRECTED = [
+        // C2-M-022: a `<br>` in a code span is one space.
+        'test-html-8484e8b355' => [
+            'tree' => [
+                'type' => 'document',
+                'astVersion' => '3.0',
+                'children' => [[
+                    'type' => 'table',
+                    'columns' => [['type' => 'table_column']],
+                    'children' => [[
+                        'type' => 'table_body',
+                        'children' => [[
+                            'type' => 'table_row',
+                            'children' => [[
+                                'type' => 'table_cell',
+                                'header' => false,
+                                'children' => [[
+                                    'type' => 'cell_paragraph',
+                                    'children' => [
+                                        ['type' => 'text', 'value' => 'a'],
+                                        ['type' => 'hard_break', 'attrs' => ['keyValues' => [['title', 'x']]]],
+                                        ['type' => 'code', 'value' => 'c d'],
+                                        ['type' => 'text', 'value' => 'b'],
+                                    ],
+                                ]],
+                            ]],
+                        ]],
+                    ]],
+                ]],
+            ],
+            'carve' => "| a\\ |\n+ `c d`b |\n",
+            'losses' => [
+                [
+                    'code' => 'field-unspellable',
+                    'path' => '/children/0/children/0/children/0/children/0/children/0/children/1/attrs',
+                ],
+            ],
+            'lossesComplete' => true,
+        ],
+        'test-html-a3482dcc8f' => [
+            'tree' => [
+                'type' => 'document',
+                'astVersion' => '3.0',
+                'children' => [
+                    [
+                        'type' => 'line_block',
+                        'children' => [
+                            ['type' => 'line', 'children' => [['type' => 'text', 'value' => 'z']]],
+                            ['type' => 'line', 'children' => [['type' => 'code', 'value' => ' ']]],
+                        ],
+                    ],
+                ],
+            ],
+            'carve' => "::: |\nz\n` `\n:::\n",
+            'losses' => [],
+            'lossesComplete' => true,
+        ],
+    ];
 
     /**
      * @return array<string, array{0: array<string, JsonValue>, 1: string}>

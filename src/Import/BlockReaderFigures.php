@@ -32,7 +32,7 @@ trait BlockReaderFigures
         }
         $value = '';
         foreach ($node->children as $child) {
-            $text = Elements::codeValue($child, $this->context);
+            $text = Elements::codeValue($child, $this->context, "\n");
             if ($code === null || $child === $code) {
                 $value .= $text;
             }
