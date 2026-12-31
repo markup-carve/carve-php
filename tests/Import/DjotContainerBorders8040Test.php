@@ -50,6 +50,27 @@ final class DjotContainerBorders8040Test extends TestCase
         self::assertSame('import-attribute-dropped', $result->diagnostics[0]->code->value);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function markerDefinitions(): iterable
+    {
+        yield 'a reference' => ["> :\n  > [x]: u\n\n[see][x]\n", "> :: %%\n> : %%\n\n[see](u)\n"];
+        yield 'a reference in an item' => ["- > :\n    > [x]: u\n\n[see][x]\n", "- > :: %%\n  > : %%\n\n[see](u)\n"];
+        yield 'a reference below a later marker' => ["> : a\n> :\n  > [x]: u\n\n[see][x]\n", "> :: a\n> : %%\n> :: %%\n> : %%\n\n[see](u)\n"];
+        yield 'a reference above a term' => ["> :\n  > [x]: u\n  > b\n\n[see][x]\n", "> :: b\n> : %%\n\n[see](u)\n"];
+        yield 'a note' => ["> :\n  > [^n]: u\n\nsee[^n]\n", "> :: %%\n> : %%\n\n[^n]: u\n\nsee[^n]\n"];
+    }
+
+    /**
+     * The white space in front of a quote marker indents the line below a bare definition marker.
+     */
+    #[DataProvider('markerDefinitions')]
+    public function testDefinitionBelowBareMarker(string $input, string $expected): void
+    {
+        self::assertSame($expected, self::import($input)->source);
+    }
+
     private static function import(string $input): ImportResult
     {
         return Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
