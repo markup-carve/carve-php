@@ -5020,7 +5020,7 @@
         "suppressedDiagnostics": 0
     },
     "testOutputAndLossesMatchTheEnginePath comment profile ansi": {
-        "output": "A strong title Body raw and {>>a comment<<} here.\n\na | \n— | —\nwide | \n\n{{missing.crv}}\n\n\u001b[4m\u001b[34mx\u001b[0m\u001b[2m ()\u001b[0m and \u001b[4m\u001b[34my\u001b[0m\u001b[2m (https://e.com)\u001b[0m The HTML spec and HTML again.\n\nA SQL term.\n",
+        "output": "A strong title Body raw and {>>a comment<<} here.\n\na | \n— | —\nwide | \n\n{{missing.crv}}\n\nx and \u001b[4m\u001b[34my\u001b[0m\u001b[2m (https://e.com)\u001b[0m The HTML spec and HTML again.\n\nA SQL term.\n",
         "diagnostics": [
             {
                 "code": "profile-construct-degraded",

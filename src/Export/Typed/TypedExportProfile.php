@@ -40,6 +40,7 @@ use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\LeafExtension;
 use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\LineBlock;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\ListNode;
@@ -71,6 +72,7 @@ use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedIncludeText;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
+use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Option\RenderProfile;
 
 /**
@@ -255,6 +257,14 @@ final class TypedExportProfile
         }
 
         return $allowed && !isset($this->deniedInline[$type]) && !$this->tooDeep($node);
+    }
+
+    /**
+     * C2-H-163: whether a link outside any other is written as its text because its destination is denied.
+     */
+    public function refuses(Link $node): bool
+    {
+        return $this->name === RenderProfile::Comment && !UrlPolicy::passes($node->href ?? '', $this->o);
     }
 
     /**
