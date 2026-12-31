@@ -133,7 +133,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.0', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['40a7f9d1d4aa0555'] = function (stdClass $record) : mixed {
+    $functions['b6bcbfd2736e76a9'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -151,7 +151,7 @@ return function (): array {
   array (
     'f' => 'ancestor_ids.0',
   ),
-  'field' => 'layout.contentColumn',
+  'field' => 'layout.markerRaw',
 );
         $site ??= self::lookupSite($expr, $this->vars);
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.0', $itemRecord);

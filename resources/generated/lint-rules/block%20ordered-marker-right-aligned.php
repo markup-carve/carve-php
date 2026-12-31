@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['68eec7cd2288de78'] = function (stdClass $record) : mixed {
+    $functions['07fb58553bd95387'] = function (stdClass $record) : mixed {
         if (self::truthy(self::compareValue('ge', $record->index ?? null, 1)) === false) {
             return false;
         }
@@ -20,7 +20,7 @@ return function (): array {
         if (self::truthy(self::compareValue('gt', $this->variable('first_marker', $record), $this->field('layout.markerColumn', $record))) === false) {
             return false;
         }
-        if (self::truthy((($this->variable('first_content', $record)) === ($this->field('layout.contentColumn', $record)))) === false) {
+        if (self::truthy((((self::integer($this->variable('first_marker', $record)) - self::integer($this->field('layout.markerColumn', $record)))) === ((self::integer($this->fieldLength('layout.markerRaw', $record)) - self::integer(self::lengthValue($this->variable('first_raw', $record))))))) === false) {
             return false;
         }
         return true;
@@ -79,7 +79,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.0', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['40a7f9d1d4aa0555'] = function (stdClass $record) : mixed {
+    $functions['b6bcbfd2736e76a9'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -97,7 +97,7 @@ return function (): array {
   array (
     'f' => 'ancestor_ids.0',
   ),
-  'field' => 'layout.contentColumn',
+  'field' => 'layout.markerRaw',
 );
         $site ??= self::lookupSite($expr, $this->vars);
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.0', $itemRecord);

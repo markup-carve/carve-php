@@ -1,3 +1,371 @@
 {
-  "rules": []
+  "rules": [
+    {
+      "id": "ordered-marker-right-aligned",
+      "over": "block",
+      "types": [
+        "list_item"
+      ],
+      "let": {
+        "kind": {
+          "lookup": {
+            "over": "block",
+            "types": [
+              "list"
+            ],
+            "key": {
+              "f": "item.identity"
+            },
+            "value": {
+              "f": "ancestor_ids.0"
+            },
+            "field": "node.marker.kind"
+          }
+        },
+        "first_marker": {
+          "lookup": {
+            "over": "block",
+            "types": [
+              "list_item"
+            ],
+            "key": {
+              "f": "item.ancestor_ids.0"
+            },
+            "value": {
+              "f": "ancestor_ids.0"
+            },
+            "field": "layout.markerColumn"
+          }
+        },
+        "first_raw": {
+          "lookup": {
+            "over": "block",
+            "types": [
+              "list_item"
+            ],
+            "key": {
+              "f": "item.ancestor_ids.0"
+            },
+            "value": {
+              "f": "ancestor_ids.0"
+            },
+            "field": "layout.markerRaw"
+          }
+        }
+      },
+      "when": {
+        "all": [
+          {
+            "ge": [
+              {
+                "f": "index"
+              },
+              1
+            ]
+          },
+          {
+            "eq": [
+              {
+                "v": "kind"
+              },
+              "ordered"
+            ]
+          },
+          {
+            "gt": [
+              {
+                "v": "first_marker"
+              },
+              {
+                "f": "layout.markerColumn"
+              }
+            ]
+          },
+          {
+            "eq": [
+              {
+                "sub": [
+                  {
+                    "v": "first_marker"
+                  },
+                  {
+                    "f": "layout.markerColumn"
+                  }
+                ]
+              },
+              {
+                "sub": [
+                  {
+                    "len": {
+                      "f": "layout.markerRaw"
+                    }
+                  },
+                  {
+                    "len": {
+                      "v": "first_raw"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "report": [
+        {
+          "start": {
+            "f": "start"
+          },
+          "end": {
+            "f": "end"
+          }
+        }
+      ],
+      "clauses": [
+        "C2-B-030",
+        "C2-L-009",
+        "C2-W-150"
+      ]
+    },
+    {
+      "id": "uneven-list-indent",
+      "over": "block",
+      "types": [
+        "list_item"
+      ],
+      "let": {
+        "previous": {
+          "lookup": {
+            "over": "block",
+            "types": [
+              "list_item"
+            ],
+            "key": {
+              "f": "item.ancestor_ids.0"
+            },
+            "value": {
+              "f": "ancestor_ids.0"
+            },
+            "before": true,
+            "field": "layout.markerColumn"
+          }
+        },
+        "outer": {
+          "lookup": {
+            "over": "block",
+            "types": [
+              "list_item"
+            ],
+            "key": {
+              "f": "item.identity"
+            },
+            "value": {
+              "f": "ancestor_ids.1"
+            },
+            "field": "layout.markerColumn"
+          }
+        },
+        "footnote": {
+          "if": [
+            {
+              "contains": [
+                {
+                  "f": "ancestors"
+                },
+                "footnote"
+              ]
+            },
+            {
+              "lookup": {
+                "over": "block",
+                "types": [
+                  "footnote"
+                ],
+                "before": true,
+                "field": "layout.contentColumn"
+              }
+            },
+            0
+          ]
+        },
+        "kind": {
+          "lookup": {
+            "over": "block",
+            "types": [
+              "list"
+            ],
+            "key": {
+              "f": "item.identity"
+            },
+            "value": {
+              "f": "ancestor_ids.0"
+            },
+            "field": "node.marker.kind"
+          }
+        },
+        "first_marker": {
+          "lookup": {
+            "over": "block",
+            "types": [
+              "list_item"
+            ],
+            "key": {
+              "f": "item.ancestor_ids.0"
+            },
+            "value": {
+              "f": "ancestor_ids.0"
+            },
+            "field": "layout.markerColumn"
+          }
+        },
+        "first_raw": {
+          "lookup": {
+            "over": "block",
+            "types": [
+              "list_item"
+            ],
+            "key": {
+              "f": "item.ancestor_ids.0"
+            },
+            "value": {
+              "f": "ancestor_ids.0"
+            },
+            "field": "layout.markerRaw"
+          }
+        }
+      },
+      "when": {
+        "all": [
+          {
+            "ge": [
+              {
+                "f": "index"
+              },
+              1
+            ]
+          },
+          {
+            "lt": [
+              {
+                "f": "layout.markerColumn"
+              },
+              {
+                "v": "previous"
+              }
+            ]
+          },
+          {
+            "gt": [
+              {
+                "v": "previous"
+              },
+              {
+                "v": "footnote"
+              }
+            ]
+          },
+          {
+            "any": [
+              {
+                "not": {
+                  "ge": [
+                    {
+                      "v": "outer"
+                    },
+                    0
+                  ]
+                }
+              },
+              {
+                "le": [
+                  {
+                    "f": "layout.markerColumn"
+                  },
+                  {
+                    "v": "outer"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "not": {
+              "all": [
+                {
+                  "ge": [
+                    {
+                      "f": "index"
+                    },
+                    1
+                  ]
+                },
+                {
+                  "eq": [
+                    {
+                      "v": "kind"
+                    },
+                    "ordered"
+                  ]
+                },
+                {
+                  "gt": [
+                    {
+                      "v": "first_marker"
+                    },
+                    {
+                      "f": "layout.markerColumn"
+                    }
+                  ]
+                },
+                {
+                  "eq": [
+                    {
+                      "sub": [
+                        {
+                          "v": "first_marker"
+                        },
+                        {
+                          "f": "layout.markerColumn"
+                        }
+                      ]
+                    },
+                    {
+                      "sub": [
+                        {
+                          "len": {
+                            "f": "layout.markerRaw"
+                          }
+                        },
+                        {
+                          "len": {
+                            "v": "first_raw"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "report": [
+        {
+          "start": {
+            "f": "start"
+          },
+          "end": {
+            "f": "end"
+          }
+        }
+      ],
+      "clauses": [
+        "C2-B-030",
+        "C2-B-054",
+        "C2-L-009",
+        "C2-W-150"
+      ]
+    }
+  ]
 }
