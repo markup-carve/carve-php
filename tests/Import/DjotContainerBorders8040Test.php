@@ -98,6 +98,25 @@ final class DjotContainerBorders8040Test extends TestCase
         self::assertSame($expected, self::import($input)->source);
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function siblingFences(): iterable
+    {
+        yield 'right of the marker' => ["- [ ] : first\n  :\n    ~~~\n    code\n    ~~~\n"];
+        yield 'one column left of the first marker' => ["- [ ] : first\n :\n     ~~~\n    code\n    ~~~\n"];
+        yield 'in the column of the first marker' => ["- [ ] : first\n :\n      ~~~\n    code\n    ~~~\n"];
+    }
+
+    #[DataProvider('siblingFences')]
+    public function testFenceBelowBareMarkerInTaskItemIsASibling(string $input): void
+    {
+        self::assertSame(
+            "- [ ] :: first\n      : %%\n      :: %%\n      : %%\n\n  ```\n  code\n  ```\n",
+            self::import($input)->source,
+        );
+    }
+
     private static function import(string $input): ImportResult
     {
         return Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
