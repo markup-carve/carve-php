@@ -114,10 +114,11 @@ final class ParseSession
      * @param string $source
      * @param bool $fileStart
      * @param int $depth The containers around the source that count toward the depth cap (C2-B-190).
+     * @param bool $skipMark Whether a byte-order mark at the start is skipped; an included text comes without its own.
      *
      * @return \MarkupCarve\Carve\Block\Frame The document frame.
      */
-    public function parse(string $source, bool $fileStart = true, int $depth = 0): Frame
+    public function parse(string $source, bool $fileStart = true, int $depth = 0, bool $skipMark = true): Frame
     {
         $this->source = $source;
         $len = strlen($source);
@@ -132,7 +133,7 @@ final class ParseSession
         $this->resetPlus();
         $this->sink->enter($doc, $doc);
         // C2-B-165: a byte-order mark is skipped before line 1 is read.
-        $pos = str_starts_with($source, "\u{FEFF}") ? 3 : 0;
+        $pos = $skipMark && str_starts_with($source, "\u{FEFF}") ? 3 : 0;
         $first = $fileStart;
         while ($pos < $len) {
             $nl = strpos($source, "\n", $pos);
