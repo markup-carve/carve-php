@@ -43,7 +43,7 @@ trait CommandOutput
      * @param bool $hasParseEntries
      * @param \MarkupCarve\Carve\Export\ExportResult $export
      * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @return array<mixed>
      */
@@ -56,7 +56,7 @@ trait CommandOutput
         bool $hasParseEntries,
         ExportResult $export,
         $out,
-        $err,
+        ErrorOutput $err,
     ): array {
         $allowed = $options['allowLosses'] ?? [];
         $losses = array_values(array_filter(
@@ -68,7 +68,7 @@ trait CommandOutput
         $suppressed = max(0, count($losses) - (is_int($limit) ? $limit : 100));
         $retained = array_slice($losses, 0, is_int($limit) ? $limit : 100);
         if ($strictLoss) {
-            fwrite($err, "carve[render-loss]: rendering lost content\n");
+            $err->fail('render-loss', (new StrictLossGate($options))->message($display, count($losses)));
         } else {
             self::product($export->output, $out);
         }
@@ -94,7 +94,7 @@ trait CommandOutput
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
      * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @return array<mixed>
      */
@@ -106,7 +106,7 @@ trait CommandOutput
         array $options,
         Document|string $input,
         $out,
-        $err,
+        ErrorOutput $err,
     ): array {
         $transforms = [];
         $extensions = $options['extensions'] ?? [];
@@ -116,6 +116,8 @@ trait CommandOutput
             }
         }
         $strict = (bool)($parsed['values']['strict'] ?? false);
+        $gate = new StrictLossGate($options);
+        $options = $gate->renderOptions();
         $result = null;
         if (
             is_string($input) && (new SourceRoute())->cliAllowed(
@@ -138,17 +140,17 @@ trait CommandOutput
                 : Carve::renderWithDocumentTransforms($input, $transforms, $typed->options, $typed->host);
         }
         $losses = array_values(array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss));
-        $strictLoss = ($options['strictLosses'] ?? false)
-            && ($losses !== [] || ($result->suppressedDiagnostics > 0 && $result->html === ''));
+        $strictLoss = $gate->refuses($losses);
         if ($strictLoss) {
-            fwrite($err, "carve[render-loss]: rendering lost content\n");
+            $err->fail('render-loss', $gate->message($display, count($losses)));
         } else {
             self::product($result->html . "\n", $out);
         }
-        self::report([$display, $source, self::root($parsed, $file)], $losses, false, $err);
-        $record = self::report([$display, $source, self::root($parsed, $file)], $losses, true, $err)
+        $kept = $gate->kept($losses);
+        self::report([$display, $source, self::root($parsed, $file)], $kept, false, $err);
+        $record = self::report([$display, $source, self::root($parsed, $file)], $kept, true, $err)
             ?? ['file' => $display, 'diagnostics' => [], 'suppressed' => 0];
-        $record['suppressed'] = $result->suppressedDiagnostics;
+        $record['suppressed'] = $result->suppressedDiagnostics + count($losses) - count($kept);
 
         return [
             $strictLoss || ($strict && $result->diagnostics !== []) ? 1 : 0, $record,
@@ -162,14 +164,21 @@ trait CommandOutput
      * @param string $source
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      *
      * @return array{0: int, 1: array<string, mixed>|null}
      */
-    private static function lintFile(array $parsed, string $file, string $display, string $source, array $options, $out, $err): array
-    {
+    private static function lintFile(
+        array $parsed,
+        string $file,
+        string $display,
+        string $source,
+        array $options,
+        $out,
+        ErrorOutput $err,
+    ): array {
         $fix = $parsed['values']['fix'] ?? false;
         if ($fix) {
             $counts = [];
@@ -177,7 +186,7 @@ trait CommandOutput
             $fixed = Utf8::repair($fixed);
             if ($parsed['values']['write'] ?? false) {
                 if ($fixed !== $source && @file_put_contents($file, $fixed) === false) {
-                    throw new InputError($file . ': cannot be written', 'output-unwritable');
+                    throw new InputError($display . ': cannot be written', 'output-unwritable');
                 }
             } else {
                 self::product($fixed, $out);
@@ -210,12 +219,12 @@ trait CommandOutput
     /**
      * @param array<string, int> $counts
      * @param string $display
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      */
-    private static function writeFixedCounts(array $counts, string $display, $err): void
+    private static function writeFixedCounts(array $counts, string $display, ErrorOutput $err): void
     {
         foreach ($counts as $code => $count) {
-            fwrite($err, $display . ': fixed ' . $code . ' ' . $count . "\n");
+            $err->write($display . ': fixed ' . $code . ' ' . $count . "\n");
         }
     }
 
@@ -250,7 +259,7 @@ trait CommandOutput
             self::product(self::unified($display, $source, $output), $out);
         }
         if ($write && $changed && @file_put_contents($file, $output) === false) {
-            throw new InputError($file . ': cannot be written');
+            throw new InputError($display . ': cannot be written');
         }
         if (!$check && !$diff && !$write) {
             self::product($output, $out);
@@ -312,38 +321,41 @@ trait CommandOutput
     private static function validateOutputCombination(array $parsed): void
     {
         $v = $parsed['values'];
-        $destinations = [];
-        foreach (['output', 'report-losses', 'report-includes'] as $flag) {
-            $path = $v[$flag] ?? null;
-            if (!is_string($path) || $path === '-') {
-                continue;
-            }
-            $parent = realpath(dirname($path));
-            $destination = ($parent === false ? dirname($path) : $parent) . '/' . basename($path);
-            if (isset($destinations[$destination])) {
-                throw new UsageError('output and report paths must differ');
-            }
-            $destinations[$destination] = true;
-        }
         if (
             isset($v['output']) && $parsed['command'] === 'fmt'
             && (($v['write'] ?? false) || ($v['check'] ?? false) || ($v['diff'] ?? false))
         ) {
             throw new UsageError('--output conflicts with fmt write, check or diff');
         }
-        $reports = array_filter(array_intersect_key($v, ['report-losses' => true, 'report-includes' => true]), is_string(...));
+        $flags = ['report-losses' => true, 'report-includes' => true, 'output' => true];
+        $given = array_filter(array_intersect_key(array_replace($flags, $v), $flags), is_string(...));
+        // A stream wrapper is refused here, before `ReportPaths` asks for the files behind the paths.
+        $files = array_map(
+            static fn (string $path): FilePath => new FilePath($path, 'php://stdout'),
+            array_filter($given, static fn (string $path): bool => $path !== '-'),
+        );
+        $reports = array_diff_key($given, ['output' => true]);
         if ($reports !== []) {
-            (new ReportPaths())->check($reports, is_string($v['output'] ?? null) ? $v['output'] : null, $parsed['files']);
+            (new ReportPaths())->check($reports, $given['output'] ?? null, $parsed['files']);
+        }
+        $paths = [];
+        foreach ($files as $flag => $file) {
+            foreach ($paths as $other => $taken) {
+                if ($file->collidesWith($taken)) {
+                    throw new UsageError('--' . $flag . ' shares a path with --' . $other);
+                }
+            }
+            $paths[$flag] = $file;
         }
     }
 
     /**
      * @param string $source
-     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|\MarkupCarve\Carve\Cli\ErrorOutput|resource $out
      */
     private static function product(string $source, $out): void
     {
-        if ($out instanceof OutputFile) {
+        if ($out instanceof OutputFile || $out instanceof ErrorOutput) {
             $out->write($source);
         } else {
             fwrite($out, $source);
@@ -354,11 +366,11 @@ trait CommandOutput
      * @param array<string, mixed> $options
      * @param string $source
      * @param string $display
-     * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @param string|null $root The include root.
      * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      */
-    private static function flatten(string $source, array $options, string $display, array $parsed, $out, $err): int
+    private static function flatten(string $source, array $options, string $display, ?string $root, $out, ErrorOutput $err): int
     {
         $parseOptions = (new CliOptions($options, CliOptions::PARSE))->options;
         $result = Carve::parseWithDiagnostics($source, $parseOptions);
@@ -367,15 +379,15 @@ trait CommandOutput
             static fn (Diagnostic $d): bool => str_starts_with($d->code->value, 'include-'),
         ));
         if ($unresolved !== []) {
-            fwrite($err, "carve[include-unresolved]: {$display}: include did not expand\n");
-            self::report([$display, $source, null], $unresolved, false, $err);
+            $err->fail('include-unresolved', "{$display}: include did not expand");
+            self::report([$display, $source, $root], $unresolved, false, $err);
 
             return 1;
         }
         $sources = TypedSources::origin($result->tree)->includeSources ?? [];
         $flat = Carve::write((new IncludeSplice($sources))->document($result->tree));
         if (Carve::render($flat) !== Carve::render($source, (new CliOptions($options, CliOptions::RENDER))->options)) {
-            fwrite($err, "carve[flatten-changed]: {$display}: flattened source renders differently\n");
+            $err->fail('flatten-changed', "{$display}: flattened source renders differently");
 
             return 1;
         }
@@ -509,7 +521,7 @@ trait CommandOutput
         if (($parsed['values']['includes'] ?? true) === false || ($root === null && $input === null)) {
             return null;
         }
-        $canonical = realpath(is_string($root) ? $root : dirname((string)$input));
+        $canonical = realpath(is_string($root) ? (new FilePath($root))->path : dirname((string)$input));
         if ($canonical === false) {
             throw new UsageError('include root is unavailable');
         }
@@ -524,7 +536,7 @@ trait CommandOutput
      * @param array{0: string, 1: string, 2: string|null} $entry The display name, the source and the include root.
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param bool $json
-     * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
+     * @param \MarkupCarve\Carve\Cli\OutputFile|\MarkupCarve\Carve\Cli\ErrorOutput|resource $out
      * @param int $suppressed The entries a cap held back (C2-T-021).
      *
      * @return array<string, mixed>|null

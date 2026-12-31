@@ -12,7 +12,7 @@ require $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__) . '/vendor/autol
 
 $args = array_slice($argv, 1);
 // Import skips the general command class, which it does not need and which costs a cold call more to compile.
-if (($args[0] ?? null) === 'import' && !in_array('--version', $args, true) && !in_array('--help', $args, true)) {
+if (($args[0] ?? null) === 'import' && array_intersect(['--version', '-V', '--help', '-h'], $args) === []) {
     exit(ImportCommand::main(array_slice($args, 1), STDIN, STDOUT, STDERR));
 }
 
@@ -21,7 +21,8 @@ if (
     count($args) === 1
     && !in_array($args[0], ['render', 'ast', 'diagnostics', 'lint', 'fix', 'flatten', 'fmt', 'migrate-ast', 'merge', 'import', 'git'], true)
     && ($args[0][0] ?? '-') !== '-'
-    && is_file($args[0])
+    && !str_contains($args[0], '://')
+    && @is_file($args[0])
 ) {
     $source = @file_get_contents($args[0]);
     // Keep source with both includes and complex inline or continuation syntax on the general command's typed path.

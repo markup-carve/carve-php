@@ -32,13 +32,13 @@ final class DirectoryImport
      */
     public static function run(string $source, string $output, ?ImportLossReport $losses = null): array
     {
-        $root = realpath($source);
+        $root = @realpath((new FilePath($source))->path);
         if ($root === false || !is_dir($root)) {
             throw new RuntimeException("source is not a directory: $source");
         }
         HubImporter::requireLibrary(ImportFormat::Gfm);
-        $final = self::futurePath($output);
-        if (file_exists($final) || is_link($final)) {
+        $final = self::futurePath((new FilePath($output))->path);
+        if (@file_exists($final) || @is_link($final)) {
             throw new RuntimeException("output already exists: $final");
         }
         if ($final === $root || str_starts_with($final, $root . DIRECTORY_SEPARATOR)) {
@@ -49,11 +49,11 @@ final class DirectoryImport
             throw new RuntimeException('source contains no Markdown files');
         }
         $parent = dirname($final);
-        if (!is_dir($parent) && !mkdir($parent, 0777, true)) {
+        if (!@is_dir($parent) && !@mkdir($parent, 0777, true)) {
             throw new RuntimeException("cannot create output parent: $parent");
         }
         $shell = $parent . '/.' . basename($final) . '-' . bin2hex(random_bytes(8));
-        if (!mkdir($shell, 0700) || !mkdir($shell . '/out')) {
+        if (!@mkdir($shell, 0700) || !@mkdir($shell . '/out')) {
             throw new RuntimeException('cannot create temporary directory');
         }
         $stage = $shell . '/out';
@@ -68,7 +68,7 @@ final class DirectoryImport
                 'skipped' => $skipped,
                 'review' => $review,
             ];
-            $reportJson = json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            $reportJson = (new ReportJson())->encode($report, pretty: true);
             if (file_put_contents($stage . '/migration-report.json', $reportJson . "\n") === false) {
                 throw new RuntimeException('cannot write migration report');
             }
@@ -103,9 +103,9 @@ final class DirectoryImport
 
     private static function futurePath(string $path): string
     {
-        $candidate = str_starts_with($path, '/') ? $path : getcwd() . '/' . $path;
+        $candidate = (new PathSyntax())->isAbsolute($path) ? $path : getcwd() . '/' . $path;
         $missing = [];
-        while (!file_exists($candidate) && !is_link($candidate)) {
+        while (!@file_exists($candidate) && !@is_link($candidate)) {
             $parent = dirname($candidate);
             if ($parent === $candidate) {
                 throw new RuntimeException("cannot resolve output path: $path");
@@ -117,12 +117,12 @@ final class DirectoryImport
             array_unshift($missing, $name);
             $candidate = $parent;
         }
-        $ancestor = realpath($candidate);
+        $ancestor = @realpath($candidate);
         if ($ancestor === false) {
             throw new RuntimeException("cannot resolve output path: $path");
         }
 
-        return $ancestor . ($missing === [] ? '' : '/' . implode('/', $missing));
+        return implode(DIRECTORY_SEPARATOR, [$ancestor, ...$missing]);
     }
 
     /**
@@ -179,7 +179,9 @@ final class DirectoryImport
             if (!function_exists('mb_strtolower') && preg_match('/[^\x00-\x7F]/', $dest) === 1) {
                 throw new RuntimeException('non-ASCII output names require mbstring');
             }
-            $key = function_exists('mb_strtolower') ? mb_strtolower($dest, 'UTF-8') : strtolower($dest);
+            // mb_strtolower() writes every invalid byte as `?`.
+            $isText = function_exists('mb_strtolower') && mb_check_encoding($dest, 'UTF-8');
+            $key = $isText ? mb_strtolower($dest, 'UTF-8') : strtolower($dest);
             if (isset($used[$key])) {
                 throw new RuntimeException("two inputs map to the same output: $dest");
             }

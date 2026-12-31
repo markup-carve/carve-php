@@ -42,7 +42,10 @@ final class GitCommand
 
                 return 0;
             }
-            if (!$args && in_array($command, ['--help', '-h'], true)) {
+            $request = in_array($command, ['diff', 'merge'], true) ? $args : [$command, ...$args];
+            // Git passes an unmerged path alone, and the path may be named `-h`. It sets this variable for a diff driver.
+            $isPath = $command === 'diff' && getenv('GIT_DIFF_PATH_COUNTER') !== false;
+            if (!$isPath && in_array($request, [['--help'], ['-h']], true)) {
                 fwrite($out, self::USAGE);
 
                 return 0;
@@ -71,7 +74,8 @@ final class GitCommand
 
     private function read(string $path): string
     {
-        $bytes = is_file($path) ? @file_get_contents($path) : false;
+        $file = (new FilePath($path))->path;
+        $bytes = @is_file($file) ? @file_get_contents($file) : false;
         if ($bytes === false) {
             throw new RuntimeException($path . ': cannot be read');
         }
@@ -203,6 +207,7 @@ final class GitCommand
     {
         $ancestor = Carve::parse($this->read($base), positions: false);
         $left = $this->read($ours);
+        $target = (new FilePath($ours))->path;
         $right = $this->read($theirs);
         $local = Carve::parse($left, positions: false);
         $remote = Carve::parse($right, positions: false);
@@ -212,7 +217,7 @@ final class GitCommand
                 fwrite($err, $this->quote($path) . ': ' . $conflict->reason->value . ' at ' . $this->quote($conflict->path) . "\n");
             }
             if ($markers) {
-                $this->replace($ours, "<<<<<<< ours\n" . $this->block($left) . "=======\n" . $this->block($right) . ">>>>>>> theirs\n");
+                $this->replace($target, "<<<<<<< ours\n" . $this->block($left) . "=======\n" . $this->block($right) . ">>>>>>> theirs\n");
             }
 
             return 1;
@@ -223,7 +228,7 @@ final class GitCommand
             if (Carve::diffTree($this->normalized(Carve::parse($source, positions: false)), $expected) !== []) {
                 throw new RuntimeException('merged source changed meaning on readback');
             }
-            $this->replace($ours, $source);
+            $this->replace($target, $source);
         }
 
         return 0;

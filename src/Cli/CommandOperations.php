@@ -232,26 +232,25 @@ trait CommandOperations
 
     /**
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @param string $file
+     * @param \MarkupCarve\Carve\Cli\InputFile $input
      * @param resource $in
      * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      *
      * @return array{0: int, 1: array<string, mixed>|null, 2: array<string, mixed>|null}
      */
-    private static function one(array $parsed, string $file, $in, $out, $err): array
+    private static function one(array $parsed, InputFile $input, $in, $out, ErrorOutput $err): array
     {
-        $source = $file === '-' ? StdinReader::read($in) : @file_get_contents($file);
-        $display = $file === '-' ? '<stdin>' : $file;
-        if ($source === false) {
-            throw new InputError($display . ': cannot be read');
-        }
+        $file = $input->path;
+        $source = $input->read($in);
+        $display = $input->display;
         if ((($parsed['values']['from-ast'] ?? false) || $parsed['command'] === 'migrate-ast') && !mb_check_encoding($source, 'UTF-8')) {
             throw new InputError($display . ': not UTF-8', 'input-unreadable');
         }
-        $options = $parsed['options'] + self::includes($parsed, $file);
+        // Formatting expands no includes, so it needs no include root.
+        $options = $parsed['options'] + ($parsed['command'] === 'fmt' ? [] : self::includes($parsed, $file));
         $json = (bool)($parsed['values']['json'] ?? false);
         $handler = self::ONE_HANDLERS[$parsed['command']] ?? 'oneRender';
 
@@ -279,7 +278,7 @@ trait CommandOperations
      * @param array<string, mixed> $options
      * @param bool $json
      * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @return array<mixed>
      */
@@ -291,7 +290,7 @@ trait CommandOperations
         array $options,
         bool $json,
         $out,
-        $err,
+        ErrorOutput $err,
     ): array {
         // The migration reads no option, so each one given is refused (C2-T-005).
         Options::from($parsed['options'], []);
@@ -306,7 +305,7 @@ trait CommandOperations
             : TreeEncoder::canonical($migrated['document']);
         self::product($written . "\n", $out);
         foreach ($migrated['diagnostics'] as $diagnostic) {
-            fwrite($err, 'carve[' . $diagnostic->code->value . ']: ' . $diagnostic->message . "\n");
+            $err->write('carve[' . $diagnostic->code->value . ']: ' . $diagnostic->message . "\n");
         }
 
         return [0, null];
@@ -324,7 +323,7 @@ trait CommandOperations
      * @param array<string, mixed> $options
      * @param bool $json
      * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
      *
@@ -338,7 +337,7 @@ trait CommandOperations
         array $options,
         bool $json,
         $out,
-        $err,
+        ErrorOutput $err,
     ): array {
         $view = $parsed['values']['view'] ?? 'parsed';
         if ($view !== 'parsed' && $view !== 'render') {
@@ -372,7 +371,7 @@ trait CommandOperations
      * @param array<string, mixed> $options
      * @param bool $json
      * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @return array<mixed>
      */
@@ -384,7 +383,7 @@ trait CommandOperations
         array $options,
         bool $json,
         $out,
-        $err,
+        ErrorOutput $err,
     ): array {
         $entries = array_values(array_filter(
             Carve::parseWithDiagnostics($source, (new CliOptions($options, CliOptions::PARSE))->options)->diagnostics,
@@ -408,7 +407,7 @@ trait CommandOperations
      * @param array<string, mixed> $options
      * @param bool $json
      * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @return array<mixed>
      */
@@ -420,7 +419,7 @@ trait CommandOperations
         array $options,
         bool $json,
         $out,
-        $err,
+        ErrorOutput $err,
     ): array {
         return [self::format($parsed, $file, $display, $source, $out), null];
     }
@@ -437,7 +436,7 @@ trait CommandOperations
      * @param array<string, mixed> $options
      * @param bool $json
      * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @return array<mixed>
      */
@@ -449,9 +448,9 @@ trait CommandOperations
         array $options,
         bool $json,
         $out,
-        $err,
+        ErrorOutput $err,
     ): array {
-        return [self::flatten($source, $options, $display, $parsed, $out, $err), null];
+        return [self::flatten($source, $options, $display, self::root($parsed, $file), $out, $err), null];
     }
 
     /**
@@ -466,7 +465,7 @@ trait CommandOperations
      * @param array<string, mixed> $options
      * @param bool $json
      * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @return array<mixed>
      */
@@ -478,7 +477,7 @@ trait CommandOperations
         array $options,
         bool $json,
         $out,
-        $err,
+        ErrorOutput $err,
     ): array {
         return self::lintFile($parsed, $file, $display, $source, $options, $out, $err);
     }
@@ -495,7 +494,7 @@ trait CommandOperations
      * @param array<string, mixed> $options
      * @param bool $json
      * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
      *
@@ -509,7 +508,7 @@ trait CommandOperations
         array $options,
         bool $json,
         $out,
-        $err,
+        ErrorOutput $err,
     ): array {
         $to = $parsed['values']['to'] ?? 'html';
         if (isset($parsed['values']['color']) && $to !== 'ansi') {
@@ -520,6 +519,10 @@ trait CommandOperations
         }
         if (isset($options['idPrefix']) && $to !== 'html') {
             throw new UsageError('option --id-prefix is only read by HTML rendering');
+        }
+        // The Markdown export links mentions and tags; the other exports write their text.
+        if (array_key_exists('social', $options) && in_array($to, ['plain', 'ansi'], true)) {
+            throw new UsageError('option social: not read by the ' . $to . ' export');
         }
         $input = ($parsed['values']['from-ast'] ?? false) ? self::typedTree($source, $options) : $source;
 
@@ -540,7 +543,7 @@ trait CommandOperations
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
      * @param \MarkupCarve\Carve\Cli\OutputFile|resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
      * @throws \MarkupCarve\Carve\CarveOptionError
@@ -555,7 +558,7 @@ trait CommandOperations
         array $options,
         Document|string $input,
         $out,
-        $err,
+        ErrorOutput $err,
     ): array {
         // An export's allow list also takes its own loss codes (carve-php#7425); the command applies it itself.
         $allow = $options['allowLosses'] ?? [];

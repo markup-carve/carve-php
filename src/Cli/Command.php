@@ -79,6 +79,11 @@ final class Command
     private const RENDER_TARGETS = ['html', 'markdown', 'plain', 'ansi'];
 
     /**
+     * @var array<string, true>
+     */
+    private const REPORTS = ['report-losses' => true, 'report-includes' => true];
+
+    /**
      * Flags that set one option: `softBreak` and the count `headingShift` (C2-T-010), `allowLosses` one code per instance
      * (C2-T-027) and `maxLosses` (C2-T-029).
      *
@@ -159,7 +164,7 @@ final class Command
 Carve 0.2 command line
 
 Usage: carve [command] [flags] [file ...]
-       carve import --from FORMAT [flags] [file]
+       carve import --from FORMAT [flags] [file ...]
        carve merge [--json | --keep-layout] BASE OURS THEIRS
        carve git diff|merge ... (drivers that Git calls)
 
@@ -195,33 +200,23 @@ HELP;
         if (($args[0] ?? null) === 'import') {
             return ImportCommand::main(array_slice($args, 1), $in, $out, $err);
         }
+        $log = new ErrorOutput($err);
         try {
-            return self::execute($args, $in, $out, $err);
-        } catch (CarveOptionError|UsageError $e) {
-            fwrite($err, 'carve[usage]: ' . $e->getMessage() . "\n");
-
-            return 2;
-        } catch (InputError $e) {
-            fwrite($err, 'carve[' . $e->category . ']: ' . $e->getMessage() . "\n");
-
-            return 2;
-        } catch (CarveInputError $e) {
-            fwrite($err, 'carve[input-invalid]: ' . $e->getMessage() . "\n");
-
-            return 2;
-        } catch (CarveWriteError $e) {
-            // C2-W-134
-            fwrite($err, 'carve[writer-refused]: ' . $e->getMessage() . "\n");
-
-            return 1;
+            $status = self::execute($args, $in, $out, $log);
+        } catch (CarveOptionError|UsageError|InputError|CarveInputError|CarveWriteError $e) {
+            $status = $log->failWith($e);
+        } finally {
+            $log->flush();
         }
+
+        return $log->close($status);
     }
 
     /**
      * @param array<string> $args
      * @param resource $in
      * @param resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
      * @throws \MarkupCarve\Carve\CarveOptionError ! From the options the command passes on.
@@ -231,25 +226,32 @@ HELP;
      *
      * @return int
      */
-    private static function execute(array $args, $in, $out, $err): int
+    private static function execute(array $args, $in, $out, ErrorOutput $err): int
     {
         $parsed = self::parse($args);
-        $files = $parsed['files'] === [] ? ['-'] : $parsed['files'];
+        $files = array_map(
+            static fn (string $file): InputFile => new InputFile($file),
+            $parsed['files'] === [] ? ['-'] : $parsed['files'],
+        );
         self::validateCombination($parsed);
-        if (($parsed['values']['write'] ?? false) && in_array('-', $files, true)) {
+        if (($parsed['values']['write'] ?? false) && in_array('-', array_column($files, 'path'), true)) {
             throw new UsageError('cannot write standard input in place');
         }
+        $reports = array_map(
+            static fn (string $path): ?WriteTarget => $path === '-' ? null : (new WriteTarget($path))->orStandardError(),
+            array_filter(array_intersect_key($parsed['values'], self::REPORTS), is_string(...)),
+        );
         [$status, $records, $includeRecords] = self::runFiles($parsed, $files, $in, $out, $err);
         if (($parsed['values']['llms'] ?? false) === true) {
             fwrite($out, (new LintSummary())->ofRecords($records, count($files)) . "\n");
         }
         if ($parsed['values']['json'] ?? false) {
-            $json = (string)json_encode(['files' => $records], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $json = (new ReportJson())->encode(['files' => $records], pretty: true);
             // The carve-js command line indents by two spaces.
             $halve = static fn (array $m): string => substr($m[0], 0, intdiv(strlen($m[0]), 2));
             fwrite($out, (string)preg_replace_callback('/^ +/m', $halve, $json) . "\n");
         }
-        self::writeReports($parsed, $records, $includeRecords, $err);
+        self::writeReports($reports, $records, $includeRecords, $err);
 
         return $status;
     }
@@ -300,45 +302,42 @@ HELP;
     }
 
     /**
-     * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     * @param array<string, \MarkupCarve\Carve\Cli\WriteTarget|null> $targets By flag in the order of the command line, null
+     *   for standard error.
      * @param array<array<string, mixed>> $records
      * @param array<array<string, mixed>> $includeRecords
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      */
-    private static function writeReports(array $parsed, array $records, array $includeRecords, $err): void
+    private static function writeReports(array $targets, array $records, array $includeRecords, ErrorOutput $err): void
     {
-        foreach (['report-losses', 'report-includes'] as $flag) {
-            $path = $parsed['values'][$flag] ?? null;
-            if (!is_string($path)) {
-                continue;
-            }
+        foreach ($targets as $flag => $target) {
             $entries = $flag === 'report-includes' ? $includeRecords : $records;
-            $report = json_encode(['files' => $entries], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
-            if ($path === '-') {
-                fwrite($err, $report);
-            } elseif (@file_put_contents($path, $report) === false) {
-                throw new InputError($path . ': cannot be written', 'output-unwritable');
+            $report = (new ReportJson())->encode(['files' => $entries]) . "\n";
+            if ($target === null) {
+                $err->product($report);
+            } elseif (!$target->write($report)) {
+                throw new InputError($target->given . ': cannot be written', 'output-unwritable');
             }
         }
     }
 
     /**
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
-     * @param array<string> $files
+     * @param array<\MarkupCarve\Carve\Cli\InputFile> $files
      * @param resource $in
      * @param resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      *
      * @return array{int, array<array<string, mixed>>, array<array<string, mixed>>}
      */
-    private static function runFiles(array $parsed, array $files, $in, $out, $err): array
+    private static function runFiles(array $parsed, array $files, $in, $out, ErrorOutput $err): array
     {
         $path = $parsed['values']['output'] ?? null;
-        $target = is_string($path) ? new OutputFile($path, $files) : null;
+        $target = is_string($path) ? new OutputFile($path, $files, $in, $err) : null;
         $status = 0;
         $records = [];
         $includeRecords = [];
@@ -591,6 +590,8 @@ HELP;
             return;
         }
         if (in_array($name, ['report-losses', 'report-includes', 'extensions', 'extension-options', 'view'], true)) {
+            // The reports keep the order of the flags, and only the last of two equal flags counts (C2-T-009, C2-T-015).
+            unset($parsed['values'][$name]);
             $parsed['values'][$name] = $value;
 
             return;

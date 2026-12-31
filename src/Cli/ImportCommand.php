@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use Closure;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\Bbcode\BbcodeImporter;
@@ -18,7 +19,7 @@ use MarkupCarve\Carve\Option\ImportFormat;
 use RuntimeException;
 
 /**
- * `carve import --from=html [--raw-html] [FILE]`, as the `import` command of the carve-js 0.2 command line: the canonical
+ * `carve import --from=html [--raw-html] [FILE...]`, as the `import` command of the carve-js 0.2 command line: the canonical
  * source on standard output, each diagnostic as `carve[CODE]: MESSAGE` on standard error. Exit 0, 1 when the writer
  * reports a refusing loss (C2-T-034), 2 on usage or input errors (C2-M-006, C2-W-101). Unlike the library, the command
  * line does not read the imported tree back (carve-php#5965).
@@ -111,51 +112,141 @@ final class ImportCommand
      */
     public static function main(array $args, $in, $out, $err): int
     {
+        $log = new ErrorOutput($err);
+        try {
+            $status = self::run($args, $in, $out, $log);
+        } finally {
+            $log->flush();
+        }
+
+        return $log->close($status);
+    }
+
+    /**
+     * @param array<string> $args
+     * @param resource $in
+     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $log
+     *
+     * @return int
+     */
+    private static function run(array $args, $in, $out, ErrorOutput $log): int
+    {
         try {
             [$from, $options, $files, $output, $directory, $report] = self::parse($args);
-            self::validatePaths($output, $report, $directory === null ? $files : [...$files, $directory]);
-            if ($directory !== null && $report !== null) {
-                (new ReportPaths())->checkFolder($report, $directory);
-            }
+            // First, as `validatePaths()` asks for the files behind the paths, and a stream wrapper is refused before that.
+            $inputs = array_map(static fn (string $file): InputFile => new InputFile($file), $files === [] ? ['-'] : $files);
+            self::validatePaths($output, $report, $directory, $files);
         } catch (CarveOptionError|UsageError $e) {
-            return self::fail($err, 'usage', $e->getMessage(), 2);
+            return self::fail($log, 'usage', $e->getMessage(), 2);
         }
-        if ($from === null || count($files) > 1) {
-            return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html and at most one file', 2);
-        }
-        $format = ImportFormat::tryFrom($from);
+        $format = ImportFormat::tryFrom($from ?? '');
         if ($format === null) {
-            return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html and at most one file', 2);
+            return self::fail($log, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html', 2);
         }
         if ($directory !== null) {
             if (
                 $format !== ImportFormat::Gfm || $output === null || $files !== []
                 || $options !== ['rawHtml' => false]
             ) {
-                return self::fail($err, 'usage', 'directory import requires --from gfm --directory SOURCE --output TARGET', 2);
+                return self::fail($log, 'usage', 'directory import requires --from gfm --directory SOURCE --output TARGET', 2);
             }
 
-            return self::importDirectory($directory, $output, $report, $out, $err);
+            return self::importDirectory($directory, $output, $report, $out, $log);
         }
-        $file = $files[0] ?? '-';
-        $html = $file === '-' ? StdinReader::read($in) : @file_get_contents($file);
-        $display = $file === '-' ? '<stdin>' : $file;
-        if ($html === false) {
-            return self::fail($err, 'input-unreadable', $display . ': cannot be read', 2);
+        $losses = $report === null ? null : new ImportLossReport($report, $log);
+        $import = static fn (InputFile $file) => self::importFile($file, $format, $options, $losses, $in, $log);
+
+        return self::importFiles($inputs, $import, $output, $losses, $in, $out, $log);
+    }
+
+    /**
+     * C2-T-011, C2-T-017: the files in order, up to one that fails with status 2.
+     *
+     * @param array<\MarkupCarve\Carve\Cli\InputFile> $files
+     * @param \Closure(\MarkupCarve\Carve\Cli\InputFile): array{int, string|null} $import `importFile()` with the options of the run.
+     * @param string|null $output
+     * @param \MarkupCarve\Carve\Cli\ImportLossReport|null $losses
+     * @param resource $in
+     * @param resource $out
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
+     */
+    private static function importFiles(
+        array $files,
+        Closure $import,
+        ?string $output,
+        ?ImportLossReport $losses,
+        $in,
+        $out,
+        ErrorOutput $err,
+    ): int {
+        $target = $output === null ? null : new OutputFile($output, $files, $in, $err);
+        $status = 0;
+        try {
+            foreach (array_values($files) as $index => $file) {
+                $target?->begin($index);
+                [$code, $source] = $import($file);
+                $status = max($status, $code);
+                if ($source !== null) {
+                    $target === null ? fwrite($out, $source) : $target->write($source);
+                }
+                if ($code === 2) {
+                    // As the other commands: a stopped run writes no report.
+                    $losses = null;
+
+                    break;
+                }
+            }
+            $target?->finish();
+            $losses?->write();
+        } catch (InputError $e) {
+            return self::fail($err, $e->category, $e->getMessage(), 2);
+        } catch (OutputError $e) {
+            return self::fail($err, 'output-unwritable', $e->getMessage(), 2);
+        }
+
+        return $status;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Cli\InputFile $file
+     * @param \MarkupCarve\Carve\Option\ImportFormat $format
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Cli\ImportLossReport|null $losses
+     * @param resource $in
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
+     *
+     * @return array{int, string|null} The status, and the source unless the file failed.
+     */
+    private static function importFile(
+        InputFile $file,
+        ImportFormat $format,
+        array $options,
+        ?ImportLossReport $losses,
+        $in,
+        ErrorOutput $err,
+    ): array {
+        $display = $file->display;
+        try {
+            $input = $file->read($in);
+        } catch (InputError $e) {
+            return [self::fail($err, $e->category, $e->getMessage(), 2), null];
         }
         try {
             // carve-php#5965: the command line writes only the source, so it skips the tree check the library keeps.
-            $result = self::importInput($html, $format, $options);
+            $result = self::importInput($input, $format, $options);
         } catch (CarveOptionError|UsageError $e) {
-            return self::fail($err, 'usage', $e->getMessage(), 2);
+            return [self::fail($err, 'usage', $e->getMessage(), 2), null];
         } catch (ImportInputError|ImportLimitError $e) {
-            return self::fail($err, 'import-input-invalid', $display . ': ' . $e->getMessage(), 2);
+            return [self::fail($err, 'import-input-invalid', $display . ': ' . $e->getMessage(), 2), null];
         } catch (CarveTreeError $e) {
             // An engine defect: the importer built a tree the reader refuses (C2-M-001).
-            return self::fail($err, 'import-tree-invalid', $display . ': ' . $e->getMessage(), 1);
+            return [self::fail($err, 'import-tree-invalid', $display . ': ' . $e->getMessage(), 1), null];
         }
+        $imported = new ImportedFile($display, $result, $format, $input);
+        $losses?->add($imported);
 
-        return self::finish(new ImportedFile($display, $result, $format, $html), $options, $output, $report, $out, $err);
+        return self::finish($imported, (bool)($options['strictLosses'] ?? false), $err);
     }
 
     /**
@@ -163,9 +254,9 @@ final class ImportCommand
      * @param string $output
      * @param string|null $report
      * @param resource $out
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      */
-    private static function importDirectory(string $source, string $output, ?string $report, $out, $err): int
+    private static function importDirectory(string $source, string $output, ?string $report, $out, ErrorOutput $err): int
     {
         $losses = $report === null ? null : new ImportLossReport($report, $err);
         try {
@@ -253,122 +344,67 @@ final class ImportCommand
     /**
      * @param string|null $output
      * @param string|null $report
-     * @param array<string> $inputs
+     * @param string|null $directory
+     * @param array<string> $files
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
      */
-    private static function validatePaths(?string $output, ?string $report, array $inputs): void
+    private static function validatePaths(?string $output, ?string $report, ?string $directory, array $files): void
     {
-        if ($report === null || $report === '-') {
-            return;
+        if ($directory !== null) {
+            // Folders: no standard stream can stand for them.
+            array_map(static fn (string $path): FilePath => new FilePath($path), array_filter([$directory, $output], is_string(...)));
         }
-        (new ReportPaths())->check(['report-losses' => $report], $output, $inputs);
-        if ($output === null || $output === '-') {
-            return;
+        $file = static fn (?string $path): ?FilePath => $path === null || $path === '-' ? null : new FilePath($path, 'php://stdout');
+        $product = $file($output);
+        $losses = $file($report);
+        if ($report !== null) {
+            $folder = $directory === null ? null : (new FilePath($directory))->path;
+            (new ReportPaths())->check(['report-losses' => $report], $output, $folder === null ? $files : [...$files, $folder]);
+            if ($folder !== null) {
+                (new ReportPaths())->checkFolder($report, $folder);
+            }
         }
-        $outputParent = realpath(dirname($output));
-        $reportParent = realpath(dirname($report));
-        if (
-            $outputParent !== false && $reportParent !== false
-            && $outputParent . '/' . basename($output) === $reportParent . '/' . basename($report)
-        ) {
+        if ($product !== null && $losses !== null && $product->collidesWith($losses)) {
             throw new UsageError('--output shares a path with --report-losses');
         }
     }
 
     /**
      * @param \MarkupCarve\Carve\Cli\ImportedFile $file
-     * @param array<string, mixed> $options
-     * @param string|null $output
-     * @param string|null $report
-     * @param resource $out
-     * @param resource $err
+     * @param bool $strict
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      *
-     * @return int
+     * @return array{int, string|null} The status, and the source unless the losses refuse it.
      */
-    private static function finish(
-        ImportedFile $file,
-        array $options,
-        ?string $output,
-        ?string $report,
-        $out,
-        $err,
-    ): int {
+    private static function finish(ImportedFile $file, bool $strict, ErrorOutput $err): array
+    {
         $result = $file->result;
         $losses = HtmlImporter::sourceRefusals($result->diagnostics);
-        if (($options['strictLosses'] ?? false) && HtmlImporter::lossFlags($result)->unallowed) {
+        if ($strict && HtmlImporter::lossFlags($result)->unallowed) {
             self::fail($err, 'render-loss', $file->name . ': import reported a loss', 1);
-            self::writeDiagnostics($file, $err);
+            $file->writeDiagnostics($err);
 
-            return max(1, self::writeReport($file, $report, $err));
+            return [1, null];
         }
         if ($losses !== [] || HtmlImporter::lossFlags($result)->refusesSource) {
             $named = array_map(static fn (Diagnostic $d): string => $d->code->value . ' at ' . ($d->path ?: '/'), $losses);
             $reason = $named === [] ? 'a writer-refused loss was suppressed' : implode(', ', $named);
             self::fail($err, 'writer-refused', $file->name . ': ' . $reason, 1);
-            self::writeDiagnostics($file, $err);
+            $file->writeDiagnostics($err);
 
-            return max(1, self::writeReport($file, $report, $err));
+            return [1, null];
         }
         // C2-T-019: a diagnostic line, so `carve[...]:` stays the failure line of C2-T-039.
-        self::writeDiagnostics($file, $err);
-        $status = self::writeProduct($result->source, $output, $out, $err);
+        $file->writeDiagnostics($err);
 
-        return max($status, self::writeReport($file, $report, $err));
+        return [0, $result->source];
     }
 
     /**
      * @param \MarkupCarve\Carve\Cli\ImportedFile $file
-     * @param string|null $report
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      */
-    private static function writeReport(ImportedFile $file, ?string $report, $err): int
-    {
-        if ($report === null) {
-            return 0;
-        }
-        $losses = new ImportLossReport($report, $err);
-        $losses->add($file);
-        try {
-            $losses->write();
-        } catch (OutputError $e) {
-            return self::fail($err, 'output-unwritable', $e->getMessage(), 2);
-        }
-
-        return 0;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Cli\ImportedFile $file
-     * @param resource $err
-     */
-    private static function writeDiagnostics(ImportedFile $file, $err): void
-    {
-        foreach ($file->losses() as [$entry, $at]) {
-            $where = $file->name . ($at === null ? '' : ':' . $at[0] . ':' . $at[1]);
-            fwrite($err, $where . ': ' . $entry->severity->value . ' ' . $entry->code->value . ' ' . $entry->message . "\n");
-        }
-    }
-
-    /**
-     * @param string $source
-     * @param string|null $path
-     * @param resource $out
-     * @param resource $err
-     */
-    private static function writeProduct(string $source, ?string $path, $out, $err): int
-    {
-        if ($path === null) {
-            fwrite($out, $source);
-
-            return 0;
-        }
-        if (@file_put_contents($path, $source) === false) {
-            return self::fail($err, 'output-unwritable', $path . ': cannot be written', 2);
-        }
-
-        return 0;
-    }
 
     /**
      * @param array<string> $args
@@ -388,6 +424,11 @@ final class ImportCommand
         ];
         $count = count($args);
         for ($i = 0; $i < $count; $i++) {
+            if ($args[$i] === '--') {
+                array_push($state['files'], ...array_slice($args, $i + 1));
+
+                break;
+            }
             if (!self::parseArgument($args, $i, $state)) {
                 return [null, [], [], null, null, null];
             }
@@ -395,11 +436,6 @@ final class ImportCommand
 
         return [$state['from'], $state['options'], $state['files'], $state['output'], $state['directory'], $state['report']];
     }
-
-    /**
-     * @phpstan-param array<mixed> $args
-     * @phpstan-param array<mixed> $state
-     */
 
     /**
      * @phpstan-param array<string> $args
@@ -432,11 +468,6 @@ final class ImportCommand
     }
 
     /**
-     * @phpstan-param array<mixed> $args
-     * @phpstan-param array<mixed> $state
-     */
-
-    /**
      * @phpstan-param array<string> $args
      * @phpstan-param ImportState $state
      */
@@ -444,11 +475,6 @@ final class ImportCommand
     {
         $state['from'] = self::valueFlag($name, $embedded ?? ($args[++$i] ?? null), $state['from'], $state['options']);
     }
-
-    /**
-     * @phpstan-param array<mixed> $args
-     * @phpstan-param array<mixed> $state
-     */
 
     /**
      * @phpstan-param array<string> $args
@@ -465,11 +491,6 @@ final class ImportCommand
         }
         $state['options'][$option] = !isset(self::NEGATED_SWITCHES[$name]);
     }
-
-    /**
-     * @phpstan-param array<mixed> $args
-     * @phpstan-param array<mixed> $state
-     */
 
     /**
      * @phpstan-param array<string> $args
@@ -514,16 +535,16 @@ final class ImportCommand
     }
 
     /**
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      * @param string $category
      * @param string $message
      * @param int $status
      *
      * @return int
      */
-    private static function fail($err, string $category, string $message, int $status): int
+    private static function fail(ErrorOutput $err, string $category, string $message, int $status): int
     {
-        fwrite($err, 'carve[' . $category . ']: ' . $message . "\n");
+        $err->fail($category, $message);
 
         return $status;
     }

@@ -35,7 +35,7 @@ final class MergeCommand
         }
         $operands = array_filter(array_slice($args, 1), static fn (string $arg): bool => !str_starts_with($arg, '-'));
 
-        return !is_file('merge') || count($operands) >= 3;
+        return !@is_file('merge') || count($operands) >= 3;
     }
 
     /**
@@ -74,6 +74,8 @@ final class MergeCommand
             }
 
             return 0;
+        } catch (UsageError $e) {
+            return $this->fail($err, 'usage', $e->getMessage(), 2);
         } catch (InputError $e) {
             return $this->fail($err, $e->category, $e->getMessage(), 2);
         } catch (CarveMergeError $e) {
@@ -118,6 +120,7 @@ final class MergeCommand
         if (!$help && count($files) !== 3) {
             throw new InputError('merge takes three file paths', 'usage');
         }
+        array_map(static fn (string $file): FilePath => new FilePath($file), $files);
         if ($json && $keepLayout) {
             throw new InputError('--keep-layout cannot be combined with --json', 'usage');
         }
@@ -166,17 +169,15 @@ final class MergeCommand
         return Carve::parse($this->bytes($path));
     }
 
-    /**
-     * @throws \MarkupCarve\Carve\Cli\InputError
-     */
     private function bytes(string $path): string
     {
-        $bytes = is_file($path) ? @file_get_contents($path) : false;
-        if ($bytes === false) {
+        $file = (new FilePath($path))->path;
+        // A merge takes regular files only: no stream, and no pipe that would block.
+        if (!@is_file($file) && !@is_dir($file)) {
             throw new InputError($path . ': cannot be read');
         }
 
-        return $bytes;
+        return (new InputFile($path))->readPath();
     }
 
     private function json(JsonSerializable $result): string

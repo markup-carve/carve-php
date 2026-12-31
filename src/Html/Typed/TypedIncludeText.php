@@ -110,7 +110,6 @@ final class TypedIncludeText
      */
     public function shownPath(IncludeNode $node): string
     {
-        return str_starts_with($node->path, '/') ? '[absolute path]'
-            : (preg_match('~^[A-Za-z][A-Za-z0-9+.-]*:~', $node->path) === 1 ? '[URI]' : $node->path);
+        return $node->path;
     }
 }

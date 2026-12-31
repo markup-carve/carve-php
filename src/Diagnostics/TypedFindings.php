@@ -207,11 +207,6 @@ final class TypedFindings
     public function includeWithoutResolver(Frame $frame, IncludeNode $node): void
     {
         $path = $node->path;
-        if (str_starts_with($path, '/')) {
-            $path = '[absolute path]';
-        } elseif (preg_match('~^[A-Za-z][A-Za-z0-9+.-]*:~', $path) === 1) {
-            $path = '[URI]';
-        }
         $code = DiagnosticCode::IncludeNoResolver;
         $this->note($frame, $code, message: Message::fill($code->value, ['path' => $path]));
     }

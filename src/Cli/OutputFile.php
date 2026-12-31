@@ -5,23 +5,20 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 /**
- * The file `--output` names (C2-T-053). It is opened for the first product of the run, so a run that fails before it has
- * one leaves the file as it was. Written in place, it keeps a link, the permissions and a device such as `/dev/stdout`.
- * Where it is an input too, the products wait in a temporary file, as the run still has to read it.
+ * The file `--output` names (C2-T-053). It is opened once, after the run has read its inputs: any of them, or a file one
+ * includes, may be this file under a name that does not show it. A run without a product leaves it as it was. Written in
+ * place, it keeps a link, the permissions and a device such as `/dev/stdout`.
  *
  * @internal
  */
 final class OutputFile
 {
     /**
+     * The products, on disk where they are large.
+     *
      * @var resource|null
      */
-    private $stream;
-
-    /**
-     * @var resource|null
-     */
-    private $held;
+    private $products;
 
     /**
      * The inputs that are this file and have no product yet, by index.
@@ -32,20 +29,22 @@ final class OutputFile
 
     private int $current = 0;
 
+    private readonly WriteTarget $target;
+
     /**
      * @param string $path
-     * @param array<string> $inputs
+     * @param array<\MarkupCarve\Carve\Cli\InputFile> $inputs
+     * @param resource $in Standard input.
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      */
-    public function __construct(private readonly string $path, array $inputs)
+    public function __construct(private readonly string $path, array $inputs, $in, private readonly ErrorOutput $err)
     {
-        $own = $this->identity($path);
+        $this->target = new WriteTarget($path);
+        $file = new FilePath($path, 'php://stdout');
         foreach (array_values($inputs) as $index => $input) {
-            if ($input !== '-' && $this->identity($input) === $own) {
+            if ($input->isFileOf($file, $in)) {
                 $this->withoutProduct[$index] = true;
             }
-        }
-        if ($this->withoutProduct !== []) {
-            $this->held = $this->open('php://temp', 'w+b');
         }
     }
 
@@ -57,12 +56,15 @@ final class OutputFile
         $this->current = $index;
     }
 
+    /**
+     * @throws \MarkupCarve\Carve\Cli\InputError
+     */
     public function write(string $product): void
     {
-        $this->stream ??= $this->held ?? $this->open($this->path, 'wb');
-        if (@fwrite($this->stream, $product) !== strlen($product)) {
-            // An incomplete copy must not replace the input.
-            $this->held = null;
+        $this->products ??= @fopen('php://temp', 'w+b') ?: throw $this->unwritable();
+        if (@fwrite($this->products, $product) !== strlen($product)) {
+            // Incomplete products must not replace a file.
+            $this->products = null;
 
             throw $this->unwritable();
         }
@@ -70,47 +72,45 @@ final class OutputFile
     }
 
     /**
-     * Writes the held products, unless the run has none for an input that is this file.
+     * Writes the products, unless the run has none for an input that is this file.
+     *
+     * @throws \MarkupCarve\Carve\Cli\InputError
      */
     public function finish(): void
     {
-        if ($this->held === null || $this->stream === null || $this->withoutProduct !== []) {
+        if ($this->products === null || $this->withoutProduct !== []) {
             return;
         }
-        $size = ftell($this->held);
-        rewind($this->held);
-        if (@stream_copy_to_stream($this->held, $this->open($this->path, 'wb')) !== $size) {
+        $size = ftell($this->products);
+        rewind($this->products);
+        if ($this->copy($this->products) !== $size) {
             throw $this->unwritable();
         }
     }
 
     /**
-     * @throws \MarkupCarve\Carve\Cli\InputError
+     * @param resource $products
      *
-     * @return resource
+     * @return int|false The count of the bytes read and passed on.
      */
-    private function open(string $path, string $mode)
+    private function copy($products): int|false
     {
-        $stream = @fopen($path, $mode);
+        if (!$this->target->isStandardError()) {
+            $stream = $this->target->open();
 
-        return $stream === false ? throw $this->unwritable() : $stream;
+            return $stream === false ? false : @stream_copy_to_stream($products, $stream);
+        }
+        $size = 0;
+        while (is_string($text = @fread($products, 65536)) && $text !== '') {
+            $this->err->product($text);
+            $size += strlen($text);
+        }
+
+        return $size;
     }
 
     private function unwritable(): InputError
     {
         return new InputError($this->path . ': cannot be written', 'output-unwritable');
-    }
-
-    /**
-     * The file past its links, or the place of one that does not exist. Windows has no inode for every file system.
-     */
-    private function identity(string $path): string
-    {
-        $stat = @stat($path);
-        if ($stat === false) {
-            return (realpath(dirname($path)) ?: dirname($path)) . '/' . basename($path);
-        }
-
-        return $stat['ino'] === 0 ? (string)realpath($path) : $stat['dev'] . ':' . $stat['ino'];
     }
 }

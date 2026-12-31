@@ -17,17 +17,17 @@ final class ImportLossReport
     private array $files = [];
 
     /**
-     * @var resource
+     * Null for standard error, by `-` or by its path.
      */
-    private $err;
+    private readonly ?WriteTarget $target;
 
     /**
      * @param string $path A file, or `-` for standard error.
-     * @param resource $err
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      */
-    public function __construct(private readonly string $path, $err)
+    public function __construct(private readonly string $path, private readonly ErrorOutput $err)
     {
-        $this->err = $err;
+        $this->target = $path === '-' ? null : (new WriteTarget($path))->orStandardError();
     }
 
     public function add(ImportedFile $file): void
@@ -41,7 +41,7 @@ final class ImportLossReport
             $entries[] = $data;
         }
         $record = ['file' => $file->name, 'diagnostics' => $entries, 'suppressed' => $file->result->suppressedDiagnostics];
-        $this->files[] = json_encode($record, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $this->files[] = (new ReportJson())->encode($record);
     }
 
     /**
@@ -50,12 +50,7 @@ final class ImportLossReport
     public function write(): void
     {
         $json = '{"files":[' . implode(',', $this->files) . "]}\n";
-        $written = match ($this->path) {
-            '' => false,
-            '-' => @fwrite($this->err, $json),
-            default => @file_put_contents($this->path, $json),
-        };
-        if ($written !== strlen($json)) {
+        if (!($this->target === null ? $this->err->end($json) : $this->target->write($json))) {
             throw new OutputError($this->path . ': cannot be written');
         }
     }
