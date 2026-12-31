@@ -6305,6 +6305,7 @@
             "case EditorialCommentFlattened = \"editorial-comment-flattened\"",
             "case FenceTitleDropped = \"fence-title-dropped\"",
             "case ListStyleDropped = \"list-style-dropped\"",
+            "case MarkdownAbbreviationDropped = \"markdown-abbreviation-dropped\"",
             "case MarkdownAttributesDropped = \"markdown-attributes-dropped\"",
             "case MarkdownCaptionFlattened = \"markdown-caption-flattened\"",
             "case MarkdownContainerFlattened = \"markdown-container-flattened\"",

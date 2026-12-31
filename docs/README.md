@@ -326,11 +326,17 @@ assert(Carve::render('{style="color:red" data-ok="1"}' . "\n" . ':::' . "\n" . '
 The CLI spelling is `carve render --strip-authored-style`.
 
 The losses are `render-loss` entries with the pointer of their node: `markdown-container-flattened`,
-`markdown-caption-flattened`, `markdown-attributes-dropped`, `fence-title-dropped`, `raw-html-escaped`,
-`table-header-row-demoted`, `table-header-cell-demoted` and `list-style-dropped` (Markdown); `ruby-flattened` and
-`editorial-comment-flattened` (plain, ANSI); and `table-span-flattened`, `raw-format-dropped`, `destination-denied`,
-`include-unresolved` and `derived-text-budget` (all three). The command line writes them with
+`markdown-caption-flattened`, `markdown-attributes-dropped`, `markdown-abbreviation-dropped`, `fence-title-dropped`,
+`raw-html-escaped`, `table-header-row-demoted`, `table-header-cell-demoted` and `list-style-dropped` (Markdown);
+`ruby-flattened` and `editorial-comment-flattened` (plain, ANSI); and `table-span-flattened`, `raw-format-dropped`,
+`destination-denied`, `include-unresolved` and `derived-text-budget` (all three). The command line writes them with
 `carve render --to markdown|plain|ansi`.
+
+Markdown has no abbreviation definitions, so its export writes none (C2-T-084). Each use carries the expansion instead:
+`*[CPU]: central processing unit` with the text `CPU` gives `<abbr title="central processing unit">CPU</abbr>`. A
+definition that no `<abbr>` carries is reported as `markdown-abbreviation-dropped`, and `strictLosses` fails on it. The
+cost: Markdown that is read back into Carve no longer has the definition, so a later use of the word that is added to the
+Markdown file gets no expansion.
 
 ## Table preservation
 

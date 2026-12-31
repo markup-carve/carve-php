@@ -61,6 +61,13 @@ final class TypedMarkdownRun
      */
     public array $rowCaptionNumbers = [];
 
+    /**
+     * The expansions the written `<abbr>` elements carry, by the key of their abbreviation.
+     *
+     * @var array<array<string, true>>
+     */
+    public array $expansions = [];
+
     public readonly TypedMarkdownNodes $nodes;
 
     public readonly TypedExportLosses $losses;

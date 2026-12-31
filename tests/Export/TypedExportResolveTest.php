@@ -98,15 +98,15 @@ final class TypedExportResolveTest extends TestCase
         return [
             'definition outside, use inside' => [
                 "{\$s}: out [k] HTML ![i][k]\n\n{{ inner.crv }}\n\n[k]: /top\n\n*[HTML]: Top\n",
-                "out [k](/top) <abbr title=\"Top\">HTML</abbr> ![i](/top) in inner.\n\n*[HTML]: Inner\n\n*[HTML]: Top\n",
+                "out [k](/top) <abbr title=\"Top\">HTML</abbr> ![i](/top) in inner.\n",
             ],
             'definition inside, use outside' => [
                 "{{ def.crv }}\n\n{{ \$s }} top.\n\n[k]: /top\n\n*[HTML]: Top\n",
-                "*[HTML]: Def\n\nin [k](/def) <abbr title=\"Def\">HTML</abbr> top.\n\n*[HTML]: Top\n",
+                "in [k](/def) <abbr title=\"Def\">HTML</abbr> top.\n",
             ],
             'definition in one include, use in a sibling include' => [
                 "{{ def.crv }}\n\n{{ inner.crv }}\n\n[k]: /top\n",
-                "*[HTML]: Def\n\nin [k](/def) <abbr title=\"Def\">HTML</abbr> in inner.\n\n*[HTML]: Inner\n",
+                "in [k](/def) <abbr title=\"Def\">HTML</abbr> in inner.\n",
             ],
         ];
     }
