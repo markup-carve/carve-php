@@ -52,14 +52,18 @@ final class OutlineSink implements Sink
     /**
      * The block outline of a source and the plus forms its block pass recognized.
      *
+     * @param string $source
+     * @param bool $fileStart
+     * @param int $depth The containers around the source that count toward the depth cap (C2-B-190).
+     *
      * @return array{0: \MarkupCarve\Carve\Block\BlockOutline, 1: array<int, \MarkupCarve\Carve\Block\PlusEvent>, 2: bool}
      *   The outline, the plus events and whether the source holds an include.
      */
-    public static function read(string $source, bool $fileStart = true): array
+    public static function read(string $source, bool $fileStart = true, int $depth = 0): array
     {
         $sink = new self();
         $parser = new BlockParser($sink);
-        $parser->parse($source, $fileStart);
+        $parser->parse($source, $fileStart, $depth);
         assert($sink->root !== null);
 
         return [$sink->root, $parser->plusEvents, $sink->hasInclude];
