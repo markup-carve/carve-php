@@ -103,7 +103,8 @@ final class CanonicalJson
         if ($value === 0.0) {
             return '0';
         }
-        $text = (string)json_encode($value);
+        // The precision -1 gives the shortest digits that read back, whatever the ini setting `serialize_precision` is.
+        $text = sprintf('%.*h', -1, $value);
         if (!str_contains($text, 'e')) {
             return $text;
         }

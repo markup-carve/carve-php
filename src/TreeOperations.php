@@ -236,7 +236,7 @@ trait TreeOperations
         }
         unset($options['fingerprint']);
         $reader = self::readerOptions($options);
-        $json = json_encode($patch, JSON_PRESERVE_ZERO_FRACTION, DeepJson::DEPTH);
+        $json = DeepJson::encode($patch, JSON_PRESERVE_ZERO_FRACTION);
         $entries = $json === false ? null : DeepJson::decode($json);
 
         return TreePatch::apply(
@@ -566,7 +566,7 @@ trait TreeOperations
             return TreeReader::readNode($tree, $options);
         }
         $json = $tree instanceof Node ? TreeEncoder::json($tree, self::sourceOf($tree))
-            : json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE, DeepJson::DEPTH);
+            : DeepJson::encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 
         return TreeReader::read($json === false ? '' : $json, $options, $depth);
     }

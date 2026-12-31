@@ -364,7 +364,7 @@ final class TreeReader
      */
     private function documentViaJson(array &$tree, array $options): Document
     {
-        $json = json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR, DeepJson::DEPTH);
+        $json = (string)DeepJson::encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
         $tree = [];
 
         return self::document($json, $options);

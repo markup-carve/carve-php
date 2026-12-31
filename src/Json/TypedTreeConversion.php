@@ -85,7 +85,7 @@ trait TypedTreeConversion
      */
     public static function json(TypedNode $root): string
     {
-        return json_encode((new self())->encodeNode($root), self::JSON_FLAGS, DeepJson::DEPTH);
+        return (string)DeepJson::encode((new self())->encodeNode($root), self::JSON_FLAGS);
     }
 
     private function encodeNode(TypedNode $node): stdClass
@@ -246,7 +246,7 @@ trait TypedTreeConversion
             $canonical = (new CanonicalNul())->replaced($canonical);
         }
 
-        return json_encode(DeepJson::decode($canonical), self::JSON_FLAGS, DeepJson::DEPTH);
+        return (string)DeepJson::encode(DeepJson::decode($canonical), self::JSON_FLAGS);
     }
 
     /**
