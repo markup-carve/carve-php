@@ -374,7 +374,14 @@ final class TypedHtmlRenderer
                 $this->inline->snippets->admitHeadings();
             }
         } elseif ($this->snippetDefinitions && !$this->o->parseIds) {
-            $this->headingIds->derive($doc, $this->o->headingIds, $this->inline->snippets, $this->inline->plain);
+            $this->headingIds->derive(
+                $doc,
+                $this->o,
+                $this->inline->snippets,
+                $this->inline->plain,
+                $this->inline->files ?? new TypedFileScopes($doc),
+                $this->resolution,
+            );
         }
 
         return (new TypedDocumentWriter($this, $this->inline, $this->aw, $this->carriers, $this->log))->write($doc);
