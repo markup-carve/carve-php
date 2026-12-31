@@ -24,6 +24,10 @@ final class ErrorOutput
 
     private bool $open = false;
 
+    private bool $hasProduct = false;
+
+    private bool $isShort = false;
+
     /**
      * The lines that wait, without those on disk.
      */
@@ -52,7 +56,7 @@ final class ErrorOutput
     public function write(string $text): void
     {
         if ($this->open) {
-            fwrite($this->stream, $text);
+            $this->put($text);
 
             return;
         }
@@ -68,9 +72,31 @@ final class ErrorOutput
         }
     }
 
+    /**
+     * Text that the run was asked for: a product or a report. `finish()` fails where it was lost.
+     */
+    public function product(string $text): void
+    {
+        $this->hasProduct = true;
+        $this->write($text);
+    }
+
+    /**
+     * Ends a run that has not failed.
+     *
+     * @throws \MarkupCarve\Carve\Cli\InputError
+     */
+    public function finish(): void
+    {
+        $this->flush();
+        if ($this->hasProduct && $this->isShort) {
+            throw new InputError('standard error: cannot be written', 'output-unwritable');
+        }
+    }
+
     public function fail(string $category, string $message): void
     {
-        fwrite($this->stream, 'carve[' . $category . ']: ' . $message . "\n");
+        $this->put('carve[' . $category . ']: ' . $message . "\n");
         $this->flush();
     }
 
@@ -111,11 +137,11 @@ final class ErrorOutput
             rewind($this->disk);
             // stream_copy_to_stream() writes nothing from a file to one opened for appending, as `2>>log` does.
             while (is_string($text = fread($this->disk, 65536)) && $text !== '') {
-                fwrite($this->stream, $text);
+                $this->put($text);
             }
             $this->disk = null;
         }
-        fwrite($this->stream, $this->waiting);
+        $this->put($this->waiting);
         $this->waiting = '';
     }
 
@@ -129,5 +155,10 @@ final class ErrorOutput
         $this->flush();
 
         return @fwrite($this->stream, $text) === strlen($text);
+    }
+
+    private function put(string $text): void
+    {
+        $this->isShort = @fwrite($this->stream, $text) !== strlen($text) || $this->isShort;
     }
 }

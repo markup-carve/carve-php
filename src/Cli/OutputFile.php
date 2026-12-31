@@ -35,8 +35,9 @@ final class OutputFile
      * @param string $path
      * @param array<\MarkupCarve\Carve\Cli\InputFile> $inputs
      * @param resource $in Standard input.
+     * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      */
-    public function __construct(private readonly string $path, array $inputs, $in)
+    public function __construct(private readonly string $path, array $inputs, $in, private readonly ErrorOutput $err)
     {
         $this->target = new WriteTarget($path);
         $file = new FilePath($path, 'php://stdout');
@@ -82,6 +83,13 @@ final class OutputFile
         }
         $size = ftell($this->products);
         rewind($this->products);
+        if ($this->target->isStandardError()) {
+            while (is_string($text = fread($this->products, 65536)) && $text !== '') {
+                $this->err->product($text);
+            }
+
+            return;
+        }
         $stream = $this->target->open();
         if ($stream === false || @stream_copy_to_stream($this->products, $stream) !== $size) {
             throw $this->unwritable();

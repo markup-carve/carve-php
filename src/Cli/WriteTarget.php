@@ -25,6 +25,24 @@ final readonly class WriteTarget
     }
 
     /**
+     * @return self|null Null where the path names standard error.
+     */
+    public static function orStandardError(string $given): ?self
+    {
+        $target = new self($given);
+
+        return $target->isStandardError() ? null : $target;
+    }
+
+    /**
+     * The text goes through `ErrorOutput` then, which keeps the failure line first (C2-T-039).
+     */
+    public function isStandardError(): bool
+    {
+        return $this->path === 'php://fd/2';
+    }
+
+    /**
      * @return resource|false
      */
     public function open()

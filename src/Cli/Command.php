@@ -236,7 +236,7 @@ HELP;
             throw new UsageError('cannot write standard input in place');
         }
         $reports = array_map(
-            static fn (string $path): ?WriteTarget => $path === '-' ? null : new WriteTarget($path),
+            static fn (string $path): ?WriteTarget => $path === '-' ? null : WriteTarget::orStandardError($path),
             array_filter(array_intersect_key($parsed['values'], self::REPORTS), is_string(...)),
         );
         [$status, $records, $includeRecords] = self::runFiles($parsed, $files, $in, $out, $err);
@@ -250,6 +250,7 @@ HELP;
             fwrite($out, (string)preg_replace_callback('/^ +/m', $halve, $json) . "\n");
         }
         self::writeReports($reports, $records, $includeRecords, $err);
+        $err->finish();
 
         return $status;
     }
@@ -314,7 +315,7 @@ HELP;
             $entries = $flag === 'report-includes' ? $includeRecords : $records;
             $report = (new ReportJson())->encode(['files' => $entries]) . "\n";
             if ($target === null) {
-                $err->write($report);
+                $err->product($report);
             } elseif (!$target->write($report)) {
                 throw new InputError($target->given . ': cannot be written', 'output-unwritable');
             }
@@ -335,7 +336,7 @@ HELP;
     private static function runFiles(array $parsed, array $files, $in, $out, ErrorOutput $err): array
     {
         $path = $parsed['values']['output'] ?? null;
-        $target = is_string($path) ? new OutputFile($path, $files, $in) : null;
+        $target = is_string($path) ? new OutputFile($path, $files, $in, $err) : null;
         $status = 0;
         $records = [];
         $includeRecords = [];

@@ -17,7 +17,7 @@ final class ImportLossReport
     private array $files = [];
 
     /**
-     * Null for standard error.
+     * Null for standard error, by `-` or by its path.
      */
     private readonly ?WriteTarget $target;
 
@@ -27,7 +27,7 @@ final class ImportLossReport
      */
     public function __construct(private readonly string $path, private readonly ErrorOutput $err)
     {
-        $this->target = $path === '-' ? null : new WriteTarget($path);
+        $this->target = $path === '-' ? null : WriteTarget::orStandardError($path);
     }
 
     public function add(ImportedFile $file): void

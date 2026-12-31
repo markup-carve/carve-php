@@ -162,6 +162,49 @@ final class OpenStreamPathTest extends TestCase
     }
 
     /**
+     * C2-T-039: what the run writes to standard error under a path waits for the failure line, as with `-`.
+     */
+    #[TestWith(['render in.crv --report-losses %s --report-includes no/report', 'no/report', '{"files":'])]
+    #[TestWith(['render in.crv none -o %s', 'none', '<p>'])]
+    #[TestWith(['render in.crv -o %s --report-losses no/report', 'no/report', '<p>'])]
+    #[TestWith(['import --from html in.html none -o %s', 'none', '*b*'])]
+    #[TestWith(['import --from html in.html -o %s --report-losses no/report', 'no/report', '*b*'])]
+    public function testTheFailureLineComesBeforeTextForStandardError(string $command, string $failed, string $text): void
+    {
+        symlink('/dev/stderr', $this->dir . '/error');
+        foreach (['/dev/stderr', '/dev/fd/2', '/proc/self/fd/2', 'error'] as $path) {
+            [$status, , $err] = $this->pipe(sprintf($command, $path), 2);
+
+            self::assertSame(2, $status);
+            self::assertMatchesRegularExpression('~^carve\[[a-z-]+\]: ' . $failed . ': [^{<*]*' . preg_quote($text) . '~', $err);
+        }
+    }
+
+    #[TestWith(['render in.crv --report-losses'])]
+    #[TestWith(['import --from html losses.html --report-losses'])]
+    public function testAReportToStandardErrorFollowsTheDiagnostics(string $command): void
+    {
+        file_put_contents($this->dir . '/losses.html', '<p>a<script>x</script></p>');
+
+        self::assertStringContainsString("\n{\"files\":", $this->pipe($command . ' -', 2)[2]);
+        self::assertSame($this->pipe($command . ' -', 2), $this->pipe($command . ' /dev/stderr', 2));
+    }
+
+    #[TestWith(['render in.crv --report-losses /dev/stderr'])]
+    #[TestWith(['render in.crv --report-losses -'])]
+    #[TestWith(['render in.crv -o /dev/stderr'])]
+    #[TestWith(['import --from html in.html --report-losses /dev/stderr'])]
+    #[TestWith(['import --from html in.html -o /dev/stderr'])]
+    public function testTextLostOnStandardErrorFailsTheRun(string $command): void
+    {
+        if (!is_writable('/dev/full')) {
+            self::markTestSkipped('needs /dev/full');
+        }
+
+        self::assertSame(2, $this->pipe($command . ' 2>/dev/full')[0]);
+    }
+
+    /**
      * @param string $command
      * @param int $piped The stream that is a pipe, 1 or 2. The other one is a file.
      *

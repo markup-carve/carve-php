@@ -165,7 +165,7 @@ final class ImportCommand
         $out,
         ErrorOutput $err,
     ): int {
-        $target = $output === null ? null : new OutputFile($output, $files, $in);
+        $target = $output === null ? null : new OutputFile($output, $files, $in, $err);
         $status = 0;
         try {
             foreach (array_values($files) as $index => $file) {
@@ -184,6 +184,7 @@ final class ImportCommand
             }
             $target?->finish();
             $losses?->write();
+            $err->finish();
         } catch (InputError $e) {
             return self::fail($err, $e->category, $e->getMessage(), 2);
         } catch (OutputError $e) {
