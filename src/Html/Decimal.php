@@ -25,9 +25,20 @@ final class Decimal
                 return self::plain($text);
             }
         }
-        $candidate = (float)sprintf('%.16H', $percent);
+        $candidate = self::ofSixteenDigits($percent);
 
         return self::of($candidate / 100 === $width ? $candidate : $percent);
+    }
+
+    /**
+     * A positive float rounded to 16 digits, a tie upwards as JavaScript's toPrecision() does; sprintf() rounds it to even.
+     */
+    private static function ofSixteenDigits(float $value): float
+    {
+        $exact = sprintf('%.50E', $value);
+        $digits = (int)($exact[0] . substr($exact, 2, 15)) + ($exact[17] >= '5' ? 1 : 0);
+
+        return (float)($digits . 'E' . ((int)substr($exact, 53) - 15));
     }
 
     public static function of(float $value): string

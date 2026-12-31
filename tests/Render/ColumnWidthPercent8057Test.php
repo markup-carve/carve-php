@@ -50,6 +50,19 @@ final class ColumnWidthPercent8057Test extends TestCase
         $this->assertSame('50.000000000000036', Decimal::percent(50.00000000000003 / 100));
     }
 
+    /**
+     * The 17th digit of the product is an exact 5, which toPrecision(16) of JavaScript rounds up.
+     */
+    public function testAPercentHalfwayBetweenTwoDecimalsRoundsUp(): void
+    {
+        $this->assertSame('50.00039672851563', Decimal::percent(0.50000396728515625));
+        $this->assertSame('50.000152587890625', Decimal::percent(0.50000152587890625));
+        $this->assertStringContainsString(
+            '<col style="width: 50.00039672851563%;">',
+            Carve::render("{widths=50.000396728515625}\n| a |\n"),
+        );
+    }
+
     public function testAWidthBelowTheNormalFloatsKeepsItsFewDigits(): void
     {
         $this->assertSame('0.' . str_repeat('0', 321) . '5', Decimal::percent(5e-324));
