@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -18,6 +19,11 @@ final class RenderLoss
      * Set when the loss was held back until a later node reported.
      */
     public bool $released = false;
+
+    /**
+     * The definition that the reference `$at` with a denied destination resolved to.
+     */
+    public ?LinkReferenceDefinition $definition = null;
 
     /**
      * @param string $code
@@ -46,8 +52,13 @@ final class RenderLoss
      */
     public function locatedAt(TypedNode $at): self
     {
-        return $at === $this->at
-            ? $this
-            : new self($this->code, $this->severity, $this->message, $this->file, $this->node, $this->slots, $this->field, $at);
+        if ($at === $this->at) {
+            return $this;
+        }
+
+        $loss = new self($this->code, $this->severity, $this->message, $this->file, $this->node, $this->slots, $this->field, $at);
+        $loss->definition = $this->definition;
+
+        return $loss;
     }
 }
