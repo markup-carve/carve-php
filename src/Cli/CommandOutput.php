@@ -68,7 +68,7 @@ trait CommandOutput
         $suppressed = max(0, count($losses) - (is_int($limit) ? $limit : 100));
         $retained = array_slice($losses, 0, is_int($limit) ? $limit : 100);
         if ($strictLoss) {
-            fwrite($err, "carve[render-loss]: rendering lost content\n");
+            fwrite($err, (new StrictLossGate($options))->message($display, count($losses)));
         } else {
             self::product($export->output, $out);
         }
@@ -116,6 +116,8 @@ trait CommandOutput
             }
         }
         $strict = (bool)($parsed['values']['strict'] ?? false);
+        $gate = new StrictLossGate($options);
+        $options = $gate->renderOptions();
         $result = null;
         if (
             is_string($input) && (new SourceRoute())->cliAllowed(
@@ -138,17 +140,17 @@ trait CommandOutput
                 : Carve::renderWithDocumentTransforms($input, $transforms, $typed->options, $typed->host);
         }
         $losses = array_values(array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss));
-        $strictLoss = ($options['strictLosses'] ?? false)
-            && ($losses !== [] || ($result->suppressedDiagnostics > 0 && $result->html === ''));
+        $strictLoss = $gate->refuses($losses);
         if ($strictLoss) {
-            fwrite($err, "carve[render-loss]: rendering lost content\n");
+            fwrite($err, $gate->message($display, count($losses)));
         } else {
             self::product($result->html . "\n", $out);
         }
-        self::report([$display, $source, self::root($parsed, $file)], $losses, false, $err);
-        $record = self::report([$display, $source, self::root($parsed, $file)], $losses, true, $err)
+        $kept = $gate->kept($losses);
+        self::report([$display, $source, self::root($parsed, $file)], $kept, false, $err);
+        $record = self::report([$display, $source, self::root($parsed, $file)], $kept, true, $err)
             ?? ['file' => $display, 'diagnostics' => [], 'suppressed' => 0];
-        $record['suppressed'] = $result->suppressedDiagnostics;
+        $record['suppressed'] = $result->suppressedDiagnostics + count($losses) - count($kept);
 
         return [
             $strictLoss || ($strict && $result->diagnostics !== []) ? 1 : 0, $record,
