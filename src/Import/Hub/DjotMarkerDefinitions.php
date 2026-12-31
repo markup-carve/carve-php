@@ -146,9 +146,9 @@ trait DjotMarkerDefinitions
      * Spaces for the tabs between the container markers of the lines that have a quote or list marker. A tab is one
      * column, but the library counts the columns of such a line from its innermost container only.
      *
-     * @param array<string> $lines
+     * @param array<int, string> $lines
      *
-     * @return array<string>
+     * @return array<int, string>
      */
     private function spaceQuotes(array $lines): array
     {

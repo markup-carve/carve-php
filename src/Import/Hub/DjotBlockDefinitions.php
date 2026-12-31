@@ -94,7 +94,7 @@ trait DjotBlockDefinitions
      * an item that is not right of the first item; `joinDefinitions()` puts the list that starts there in its place.
      *
      * @param array<string> $lines
-     * @param array<int, int> $lineMap
+     * @param array<int> $lineMap
      *
      * @return array<string>
      */
