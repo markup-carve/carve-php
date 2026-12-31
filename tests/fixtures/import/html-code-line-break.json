@@ -1,0 +1,380 @@
+[
+  {
+    "id": "ticket-carve-9018",
+    "input": "<pre>a<br>b</pre>",
+    "options": {},
+    "expected": {
+      "tree": {
+        "type": "document",
+        "astVersion": "3.0",
+        "children": [
+          {
+            "type": "code_block",
+            "value": "a\nb\n"
+          }
+        ]
+      },
+      "carve": "```\na\nb\n```\n",
+      "losses": [],
+      "lossesComplete": true
+    },
+    "clauses": [
+      "C2-M-030",
+      "C2-M-022"
+    ]
+  },
+  {
+    "id": "ticket-carve-9018-code",
+    "input": "<pre><code>a<br>b</code></pre>",
+    "options": {},
+    "expected": {
+      "tree": {
+        "type": "document",
+        "astVersion": "3.0",
+        "children": [
+          {
+            "type": "code_block",
+            "value": "a\nb\n"
+          }
+        ]
+      },
+      "carve": "```\na\nb\n```\n",
+      "losses": [],
+      "lossesComplete": true
+    },
+    "clauses": [
+      "C2-M-030",
+      "C2-M-022"
+    ]
+  },
+  {
+    "id": "ticket-carve-9018-nested",
+    "input": "<pre><code class=\"language-js\"><span>a<br></span>b</code></pre>",
+    "options": {},
+    "expected": {
+      "tree": {
+        "type": "document",
+        "astVersion": "3.0",
+        "children": [
+          {
+            "type": "code_block",
+            "value": "a\nb\n",
+            "syntax": "js"
+          }
+        ]
+      },
+      "carve": "```js\na\nb\n```\n",
+      "losses": [],
+      "lossesComplete": true
+    },
+    "clauses": [
+      "C2-M-030",
+      "C2-M-022"
+    ]
+  },
+  {
+    "id": "ticket-carve-9018-end",
+    "input": "<pre>a<br>b<br></pre>",
+    "options": {},
+    "expected": {
+      "tree": {
+        "type": "document",
+        "astVersion": "3.0",
+        "children": [
+          {
+            "type": "code_block",
+            "value": "a\nb\n"
+          }
+        ]
+      },
+      "carve": "```\na\nb\n```\n",
+      "losses": [],
+      "lossesComplete": true
+    },
+    "clauses": [
+      "C2-M-030",
+      "C2-M-022",
+      "C2-M-019"
+    ]
+  },
+  {
+    "id": "ticket-carve-9018-last",
+    "input": "<pre>a<br></pre>",
+    "options": {},
+    "expected": {
+      "tree": {
+        "type": "document",
+        "astVersion": "3.0",
+        "children": [
+          {
+            "type": "code_block",
+            "value": "a\n"
+          }
+        ]
+      },
+      "carve": "```\na\n```\n",
+      "losses": [],
+      "lossesComplete": true
+    },
+    "clauses": [
+      "C2-M-030",
+      "C2-M-022",
+      "C2-M-019"
+    ]
+  },
+  {
+    "id": "ticket-carve-9018-two",
+    "input": "<pre>a<br><br>b</pre>",
+    "options": {},
+    "expected": {
+      "tree": {
+        "type": "document",
+        "astVersion": "3.0",
+        "children": [
+          {
+            "type": "code_block",
+            "value": "a\n\nb\n"
+          }
+        ]
+      },
+      "carve": "```\na\n\nb\n```\n",
+      "losses": [],
+      "lossesComplete": true
+    },
+    "clauses": [
+      "C2-M-030",
+      "C2-M-022"
+    ]
+  },
+  {
+    "id": "ticket-carve-9018-two-end",
+    "input": "<pre>a<br><br></pre>",
+    "options": {},
+    "expected": {
+      "tree": {
+        "type": "document",
+        "astVersion": "3.0",
+        "children": [
+          {
+            "type": "code_block",
+            "value": "a\n\n"
+          }
+        ]
+      },
+      "carve": "```\na\n\n```\n",
+      "losses": [],
+      "lossesComplete": true
+    },
+    "clauses": [
+      "C2-M-030",
+      "C2-M-022"
+    ]
+  },
+  {
+    "id": "ticket-carve-9018-line-feed-after",
+    "input": "<pre>a<br>\nb</pre>",
+    "options": {},
+    "expected": {
+      "tree": {
+        "type": "document",
+        "astVersion": "3.0",
+        "children": [
+          {
+            "type": "code_block",
+            "value": "a\n\nb\n"
+          }
+        ]
+      },
+      "carve": "```\na\n\nb\n```\n",
+      "losses": [],
+      "lossesComplete": true
+    },
+    "clauses": [
+      "C2-M-030",
+      "C2-M-022"
+    ]
+  },
+  {
+    "id": "ticket-carve-9018-line-feed-before",
+    "input": "<pre>a\n<br>b</pre>",
+    "options": {},
+    "expected": {
+      "tree": {
+        "type": "document",
+        "astVersion": "3.0",
+        "children": [
+          {
+            "type": "code_block",
+            "value": "a\n\nb\n"
+          }
+        ]
+      },
+      "carve": "```\na\n\nb\n```\n",
+      "losses": [],
+      "lossesComplete": true
+    },
+    "clauses": [
+      "C2-M-030",
+      "C2-M-022"
+    ]
+  },
+  {
+    "id": "ticket-carve-9018-code-span",
+    "input": "<p>x <code>a<br>b</code> y</p>",
+    "options": {},
+    "expected": {
+      "tree": {
+        "type": "document",
+        "astVersion": "3.0",
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "value": "x "
+              },
+              {
+                "type": "code",
+                "value": "a b"
+              },
+              {
+                "type": "text",
+                "value": " y"
+              }
+            ]
+          }
+        ]
+      },
+      "carve": "x `a b` y\n",
+      "losses": [],
+      "lossesComplete": false
+    },
+    "clauses": [
+      "C2-M-022",
+      "C2-M-045"
+    ]
+  },
+  {
+    "id": "test-html-8484e8b355",
+    "input": "<table><tr><td>a<br title=\"x\"><code>c<br title=\"y\">d</code>b</td></tr></table>",
+    "options": {},
+    "expected": {
+      "tree": {
+        "astVersion": "3.0",
+        "children": [
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [
+                          {
+                            "children": [
+                              {
+                                "type": "text",
+                                "value": "a"
+                              },
+                              {
+                                "attrs": {
+                                  "keyValues": [
+                                    [
+                                      "title",
+                                      "x"
+                                    ]
+                                  ]
+                                },
+                                "type": "hard_break"
+                              },
+                              {
+                                "type": "code",
+                                "value": "c d"
+                              },
+                              {
+                                "type": "text",
+                                "value": "b"
+                              }
+                            ],
+                            "type": "cell_paragraph"
+                          }
+                        ],
+                        "header": false,
+                        "type": "table_cell"
+                      }
+                    ],
+                    "type": "table_row"
+                  }
+                ],
+                "type": "table_body"
+              }
+            ],
+            "columns": [
+              {
+                "type": "table_column"
+              }
+            ],
+            "type": "table"
+          }
+        ],
+        "type": "document"
+      },
+      "carve": "| a\\ |\n+ `c d`b |\n",
+      "losses": [
+        {
+          "code": "field-unspellable",
+          "path": "/children/0/children/0/children/0/children/0/children/0/children/1/attrs"
+        }
+      ],
+      "lossesComplete": true
+    },
+    "clauses": [
+      "C2-M-001",
+      "C2-M-022"
+    ]
+  },
+  {
+    "id": "test-html-a3482dcc8f",
+    "input": "<div class=\"line-block\" data-carve-line-block=\"\"><p>z<br><code><br></code></p></div>",
+    "options": {},
+    "expected": {
+      "tree": {
+        "astVersion": "3.0",
+        "children": [
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "z"
+                  }
+                ],
+                "type": "line"
+              },
+              {
+                "children": [
+                  {
+                    "type": "code",
+                    "value": " "
+                  }
+                ],
+                "type": "line"
+              }
+            ],
+            "type": "line_block"
+          }
+        ],
+        "type": "document"
+      },
+      "carve": "::: |\nz\n` `\n:::\n",
+      "losses": [],
+      "lossesComplete": true
+    },
+    "clauses": [
+      "C2-M-001",
+      "C2-M-022"
+    ]
+  }
+]
