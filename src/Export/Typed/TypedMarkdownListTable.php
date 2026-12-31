@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
@@ -235,7 +236,16 @@ final class TypedMarkdownListTable
         $inlines = array_values(array_filter($title, static fn (object $node): bool => $node instanceof InlineContent));
         $caption = $inlines === [] ? null : new Caption([new Paragraph($inlines)]);
 
-        return new Table([new TableBody($rows)], $columns, $caption);
+        // C2-X-076: the rows `header-rows` counts are the head, so a row of joining span marks there is a header row.
+        $headRows = $this->count($attrs, 'header-rows');
+        $head = array_slice($rows, 0, $headRows);
+        $body = array_slice($rows, $headRows);
+        $sections = [
+            ...($head === [] ? [] : [new TableHead($head)]),
+            ...($body === [] ? [] : [new TableBody($body)]),
+        ];
+
+        return new Table($sections, $columns, $caption);
     }
 
     /**

@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Export\MarkdownExporter;
+use MarkupCarve\Carve\Extension\ListTable;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -54,6 +56,66 @@ final class MarkdownDemotedHeaderRow8930Test extends TestCase
         foreach ($result->diagnostics as $diagnostic) {
             self::assertSame(Severity::Warning, $diagnostic->severity);
         }
+    }
+
+    /**
+     * @return array<string, array{string, string, array<string>}>
+     */
+    public static function listTables(): array
+    {
+        $span = 'table-span-flattened';
+        $demoted = 'table-header-row-demoted';
+
+        return [
+            'span mark in the head' => [
+                "{header-rows=2}\n::: list-table\n- - a\n- - ^\n- - b\n:::\n",
+                "|= a |\n|= ^ |\n| b |\n",
+                [$demoted, $span],
+            ],
+            'head without a body' => [
+                "{header-rows=2}\n::: list-table\n- - a\n- - ^\n:::\n",
+                "|= a |\n|= ^ |\n",
+                [$demoted, $span],
+            ],
+            'two header rows' => [
+                "{header-rows=2}\n::: list-table\n- - a\n- - b\n- - c\n:::\n",
+                "|= a |\n|= b |\n| c |\n",
+                [$demoted],
+            ],
+            'span mark in the body' => [
+                "{header-rows=1}\n::: list-table\n- - a\n- - b\n- - ^\n:::\n",
+                "|= a |\n| b |\n| ^ |\n",
+                [$span],
+            ],
+            'no header row' => [
+                "::: list-table\n- - a\n- - ^\n:::\n",
+                "| a |\n| ^ |\n",
+                [$span],
+            ],
+        ];
+    }
+
+    /**
+     * @param string $list
+     * @param string $native
+     * @param array<string> $codes
+     */
+    #[DataProvider('listTables')]
+    public function testAListTableReportsWhatItsNativeTableReports(string $list, string $native, array $codes): void
+    {
+        $exporter = new MarkdownExporter();
+        $table = $exporter->export(Carve::parse($native));
+        $trees = [
+            'div' => Carve::parse($list),
+            'extension' => Carve::parse($list, Opts::of(['extensions' => [ListTable::bundle()]])),
+        ];
+        foreach ($trees as $kind => $tree) {
+            $result = $exporter->export($tree);
+            self::assertSame($table->output, $result->output, $kind);
+            // A native span is reported at the cell that covers it, a list-table span at its mark, so the order differs.
+            self::assertEqualsCanonicalizing($codes, $result->codes(), $kind);
+        }
+        self::assertEqualsCanonicalizing($codes, $table->codes());
     }
 
     public function testStrictLossesAcceptsTheAllowedSpan(): void
