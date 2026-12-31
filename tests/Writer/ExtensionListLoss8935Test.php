@@ -35,6 +35,7 @@ final class ExtensionListLoss8935Test extends TestCase
         yield 'no list' => ['', self::HI, []];
         yield 'an empty list' => ['"extensions":[],', self::HI, []];
         yield 'standard names' => ['"extensions":[' . self::item('carve.source') . ',' . self::item('carve.style') . '],', self::HI, []];
+        yield 'annotation ranges' => ['"extensions":[' . self::item('carve.range') . '],', self::HI, []];
         yield 'a standard name and another' => [
             '"extensions":[' . self::item('carve.source') . ',' . self::item('org.example.notes') . '],',
             self::HI,

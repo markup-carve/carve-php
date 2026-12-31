@@ -29,7 +29,7 @@ final class DeclaredExtensions
      *
      * @var list<string>
      */
-    private const STANDARD = ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity'];
+    private const STANDARD = ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity', 'carve.range'];
 
     /**
      * `$written` with the loss of the list, where `$tree` has one.
