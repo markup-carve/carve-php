@@ -59,12 +59,6 @@ trait DjotBlockDefinitions
     }
 
     /**
-     * djot.js starts an empty term for a description marker holding only a list marker or reference definition.
-     * The PHP library instead makes the marker a term, and gives `: +` a separate continuation meaning. Feed its
-     * definition reader the equivalent empty-term block with a nested list; keep a map back to the original lines.
-     * A bare marker opens the item's blocks on the next line; the library would read an indented line there as more
-     * term text, so the view puts a blank line between them.
-     *
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
      * @param int $start
@@ -73,16 +67,51 @@ trait DjotBlockDefinitions
     protected function tryParseDjotDefinitionList(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
     {
         $view = $lines;
-        $blocks = $this->takeMarkerBlocks($view, $start);
+        $marked = $this->markItemBlocks($view, $start);
         $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $view, $start, $lineMap));
         $end = $this->dropDescriptionAttributes($parent, $lines, $start, $consumed);
-        $this->parseMarkerBlocks($parent, $lines, $blocks);
+        foreach ($marked as $at) {
+            $this->unmarkSource($this->sourceIndex($at));
+        }
 
-        return $end === null ? null : $end + $this->takeMarkerFence($parent, $lines, $start + $end);
+        if ($end === null) {
+            return null;
+        }
+        $end += $this->takeMarkerFence($parent, $lines, $start + $end);
+        if ($this->definitionsEnd[0] === $parent && $this->definitionsEnd[1] === $start) {
+            $this->joinDefinitions($parent);
+        }
+        $this->definitionsEnd = [$parent, $start + $end];
+
+        return $end;
     }
 
     /**
-     * A bare marker in a list item owns the fence on the next line, also where the fence is not indented past it.
+     * @var array{\Djot\Node\Node|null, int} The container of the last definition list, and the line after the list.
+     */
+    private array $definitionsEnd = [null, 0];
+
+    /**
+     * On the marker line of a task item the library ends a definition list at a `:` that is left of the first one but
+     * past the task marker, and opens another list for it.
+     */
+    private function joinDefinitions(Node $parent): void
+    {
+        $children = $parent->getChildren();
+        $last = array_pop($children);
+        $before = array_pop($children);
+        if (!$last instanceof DefinitionList || !$before instanceof DefinitionList) {
+            return;
+        }
+        foreach ($last->getChildren() as $item) {
+            $before->appendChild($item);
+        }
+        $parent->removeChild($last);
+    }
+
+    /**
+     * A bare marker in a list item owns a fence indented past it on the next line, also where the fence is not indented
+     * past the first marker of the definition list.
      *
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
@@ -95,11 +124,16 @@ trait DjotBlockDefinitions
         if (!$parent instanceof ListItem || !isset($lines[$at]) || trim($lines[$at - 1]) !== ':') {
             return 0;
         }
+        if ($this->textColumnOf($lines, $at) <= $this->textColumnOf($lines, $at - 1)) {
+            return 0;
+        }
         $children = $parent->getChildren();
         $items = ($children[array_key_last($children)] ?? null)?->getChildren() ?? [];
         $last = $items[array_key_last($items)] ?? null;
 
-        return $last instanceof DefinitionDescription ? $this->tryParseCodeBlock($last, $lines, $at) ?? 0 : 0;
+        return $last instanceof DefinitionDescription
+            ? $this->tryParseRawBlock($last, $lines, $at) ?? $this->tryParseCodeBlock($last, $lines, $at) ?? 0
+            : 0;
     }
 
     /**
