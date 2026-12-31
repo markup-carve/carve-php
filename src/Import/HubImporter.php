@@ -8,6 +8,7 @@ use Error;
 use Exception;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Import\Hub\ByteOrderMark;
 use MarkupCarve\Carve\Import\Hub\DjotHtml;
 use MarkupCarve\Carve\Import\Hub\FenceMetaLosses;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviationResolution;
@@ -118,6 +119,8 @@ final class HubImporter
         if ($format === ImportFormat::Djot && str_contains($input, "\r")) {
             $input = (string)preg_replace('/\r(?!\n)/', "\n", $input);
         }
+        $mark = new ByteOrderMark($input, $format !== ImportFormat::Djot);
+        $input = $mark->text;
         $sink = new Sink($input);
         $fixups = [];
         $assessments = [];
@@ -183,17 +186,17 @@ final class HubImporter
 
                     return NoteKeys::respell(HeadingFragmentFixup::apply($finished, $format, $fixups));
                 },
-                report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink, $format, $input): array {
+                report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink, $format, $input, $mark): array {
                     $fences = (new FenceMetaLosses($sink))->losses($input);
 
-                    return array_merge(
+                    return $mark->placed(array_merge(
                         $assessments,
                         $fixups,
                         $sink->losses,
                         $fences,
                         $sink->excessCells->losses($input),
                         self::withoutHtmlRanges($diagnostics, $format),
-                    );
+                    ));
                 },
                 checksTree: $checksTree,
                 gfmAbbreviationWords: $hasAbbreviations,

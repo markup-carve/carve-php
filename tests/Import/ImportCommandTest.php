@@ -88,6 +88,17 @@ final class ImportCommandTest extends TestCase
         $this->assertStringStartsWith('carve[render-loss]: ', $err);
     }
 
+    /**
+     * The mark takes no column, so the line reads as for the file without it.
+     */
+    public function testAByteOrderMarkMovesNoReportedColumn(): void
+    {
+        $gfm = "```js title\nx\n```\n\n| ü |\n|---|\n| 1 | 2 |\n";
+        $plain = self::call(['import', '--from', 'gfm'], $gfm);
+        $this->assertStringStartsWith('<stdin>:1:7: warning import-attribute-dropped ', $plain[2]);
+        $this->assertSame($plain, self::call(['import', '--from', 'gfm'], "\u{FEFF}" . $gfm));
+    }
+
     public function testRawHtmlFlagKeepsComments(): void
     {
         [$status, $out] = self::call(['import', '--from', 'html', '--raw-html', '-'], '<!--c-->');
