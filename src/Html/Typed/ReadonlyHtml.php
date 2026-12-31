@@ -34,14 +34,15 @@ use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\EngineReplay;
 use MarkupCarve\Carve\Extension\ClaimLog;
-use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLoss;
 use MarkupCarve\Carve\Html\SimpleParagraph;
+use MarkupCarve\Carve\Include\IncludeReplay;
 use MarkupCarve\Carve\Json\ParseOrigin;
 use MarkupCarve\Carve\Json\TypedDepth;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -62,7 +63,7 @@ use WeakMap;
  */
 final class ReadonlyHtml
 {
-    private ?ClaimReplay $claimReplay = null;
+    private ?EngineReplay $replay = null;
 
     /**
      * @var (\Closure(\MarkupCarve\Carve\Ast\Node\Document): void)|null
@@ -344,6 +345,11 @@ final class ReadonlyHtml
         if ($direct !== null) {
             return new RenderResult($direct, []);
         }
+        $includes = null;
+        if ($opts->includeResolver !== null) {
+            $includes = new IncludeReplay($opts->includeResolver);
+            $opts->includeResolver = $includes->resolve(...);
+        }
         $renderer = new TypedHtmlRenderer($opts);
         $claims = new ClaimLog();
         $parse = $this->sourceParse($opts, $source, claimLog: $claims);
@@ -364,8 +370,8 @@ final class ReadonlyHtml
             [$parsed, $doc, $out] = $this->sourceCopies($parse, $parsed, $source, $opts, $lossless, $positions);
         }
         if ($out === null) {
-            // The engine path parses again: the claims this parse made are replayed, not called twice.
-            $this->claimReplay = $claims->replay;
+            // The engine path parses again: the claims and includes this parse made are replayed, not asked twice.
+            $this->replay = new EngineReplay($claims->replay, $includes);
 
             return null;
         }
@@ -514,11 +520,12 @@ final class ReadonlyHtml
     }
 
     /**
-     * The transform calls of the last `ofSource()` that took the engine path after its claims ran, for that path.
+     * The transform calls and include answers of the last `ofSource()` that took the engine path after its parse, for
+     * that path.
      */
-    public function claimReplay(): ?ClaimReplay
+    public function replay(): EngineReplay
     {
-        return $this->claimReplay;
+        return $this->replay ?? new EngineReplay();
     }
 
     /**

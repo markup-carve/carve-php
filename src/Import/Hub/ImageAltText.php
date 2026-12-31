@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use League\CommonMark\Environment\Environment;
 use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
@@ -22,6 +23,14 @@ use MarkupCarve\Carve\Import\HtmlParser;
  */
 final class ImageAltText
 {
+    public function register(Environment $environment, bool $gfm, string $input): void
+    {
+        if (str_contains($input, '![') && ($gfm || str_contains($input, '<'))) {
+            // After the orphan pass and before the numbering.
+            $environment->addEventListener(DocumentParsedEvent::class, [self::class, 'onDocumentParsed'], 25);
+        }
+    }
+
     public static function onDialectParsed(DocumentParsedEvent $event): void
     {
         $found = [];

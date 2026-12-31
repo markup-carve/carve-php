@@ -493,53 +493,6 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * C2-H-018 to C2-H-020: a paragraph of only line breaks writes nothing.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
-    private function paragraphOf(Paragraph $node, int $depth, bool $bare): ?string
-    {
-        if (!$this->visible($node)) {
-            if ($this->log->tracking) {
-                $this->inline->profile?->reportSilentComments($node, $this->log);
-            }
-
-            return null;
-        }
-        $image = $node->role === ParagraphRole::Image ? $this->figures->blockImage($node) : null;
-        if ($image !== null) {
-            return $this->pad($depth) . $this->figures->imageParagraph($image, $node);
-        }
-        $content = ($this->inline->snippetNodes ? $this->inline->snippets?->copyContent($node) : null)
-            ?? $this->inline->inlines($node->children);
-        if ($content === '' && $this->inline->profile !== null) {
-            // C2-H-019: a paragraph a profile has emptied writes nothing, which the engine decides beside its siblings.
-            return $node === $this->documentParagraph ? null : throw new UnsupportedNode();
-        }
-        $carriers = $this->copyCarriers($node);
-        if ($node->attrs === null && $node->lang === null && $node->dir === null && $carriers === '' && ($bare || !$this->lines)) {
-            return $bare ? $this->pad($depth) . $content : $this->pad($depth) . '<p>' . $content . '</p>';
-        }
-
-        return $this->pad($depth) . '<p' . $this->paragraphAttrs($node, $carriers) . '>' . $content . '</p>';
-    }
-
-    /**
-     * C2-H-215: the roundtrip carriers of a copy paragraph, or ''.
-     */
-    private function copyCarriers(Paragraph $node): string
-    {
-        if (!$this->o->roundtrip) {
-            return '';
-        }
-        if ($this->inline->copyCarriers !== null) {
-            return $this->inline->copyCarriers->of($node);
-        }
-
-        return $this->inline->snippetNodes ? $this->inline->snippets?->paragraphCarriers($node) ?? '' : '';
-    }
-
-    /**
      * The blocks of a container that write something. Under a profile a degraded block that writes nothing is reported
      * when it is found, ahead of its earlier siblings, so its report is held until a loss of a later node is logged
      * (HtmlRenderer::visibleOf()).

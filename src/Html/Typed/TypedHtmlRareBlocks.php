@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
@@ -132,6 +133,53 @@ trait TypedHtmlRareBlocks
         }
 
         return $html;
+    }
+
+    /**
+     * C2-H-018 to C2-H-020: a paragraph of only line breaks writes nothing.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function paragraphOf(Paragraph $node, int $depth, bool $bare): ?string
+    {
+        if (!$this->visible($node)) {
+            if ($this->log->tracking) {
+                $this->inline->profile?->reportSilentComments($node, $this->log);
+            }
+
+            return null;
+        }
+        $image = $node->role === ParagraphRole::Image ? $this->figures->blockImage($node) : null;
+        if ($image !== null) {
+            return $this->pad($depth) . $this->figures->imageParagraph($image, $node);
+        }
+        $content = ($this->inline->snippetNodes ? $this->inline->snippets?->copyContent($node) : null)
+            ?? $this->inline->inlines($node->children);
+        if ($content === '' && $this->inline->profile !== null) {
+            // C2-H-019: a paragraph a profile has emptied writes nothing, which the engine decides beside its siblings.
+            return $node === $this->documentParagraph ? null : throw new UnsupportedNode();
+        }
+        $carriers = $this->copyCarriers($node);
+        if ($node->attrs === null && $node->lang === null && $node->dir === null && $carriers === '' && ($bare || !$this->lines)) {
+            return $bare ? $this->pad($depth) . $content : $this->pad($depth) . '<p>' . $content . '</p>';
+        }
+
+        return $this->pad($depth) . '<p' . $this->paragraphAttrs($node, $carriers) . '>' . $content . '</p>';
+    }
+
+    /**
+     * C2-H-215: the roundtrip carriers of a copy paragraph, or ''.
+     */
+    private function copyCarriers(Paragraph $node): string
+    {
+        if (!$this->o->roundtrip) {
+            return '';
+        }
+        if ($this->inline->copyCarriers !== null) {
+            return $this->inline->copyCarriers->of($node);
+        }
+
+        return $this->inline->snippetNodes ? $this->inline->snippets?->paragraphCarriers($node) ?? '' : '';
     }
 
     /**

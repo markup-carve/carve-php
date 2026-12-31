@@ -137,7 +137,7 @@ final class TablePreservation
      */
     private function htmlOfSource(string $source): TablePreservationOutput
     {
-        $replay = null;
+        $replay = new EngineReplay();
         if (!(new RegisteredTransforms())->apply($this->typed)) {
             $report = null;
             $readonly = new ReadonlyHtml();
@@ -153,10 +153,10 @@ final class TablePreservation
             if ($rendered !== null && $report instanceof TablePreservationReport) {
                 return new TablePreservationOutput($rendered->html, $rendered->diagnostics, $report);
             }
-            $replay = $readonly->claimReplay();
+            $replay = $readonly->replay();
         }
 
-        return Engine::renderWithTablePreservation($source, $this, new EngineReplay($replay));
+        return Engine::renderWithTablePreservation($source, $this, $replay);
     }
 
     private function exporter(): MarkdownExporter|PlainTextExporter|AnsiExporter

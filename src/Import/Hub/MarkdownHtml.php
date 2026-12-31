@@ -233,7 +233,7 @@ final class MarkdownHtml
         if (str_contains($input, '`')) {
             $environment->addInlineParser(new CodeSpanParser($assessments), self::CODE_PRIORITY);
         }
-        self::addImageAltText($environment, $gfm, $input);
+        (new ImageAltText())->register($environment, $gfm, $input);
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {
             $environment->addExtension(new AutolinkExtension());
@@ -291,14 +291,6 @@ final class MarkdownHtml
         $environment->addRenderer(DirectiveLabel::class, $directives);
 
         return $environment;
-    }
-
-    private static function addImageAltText(Environment $environment, bool $gfm, string $input): void
-    {
-        if (str_contains($input, '![') && ($gfm || str_contains($input, '<'))) {
-            // After the orphan pass and before the numbering.
-            $environment->addEventListener(DocumentParsedEvent::class, [ImageAltText::class, 'onDocumentParsed'], 25);
-        }
     }
 
     private static function addControlUrl(Environment $environment, string $input): void
