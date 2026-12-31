@@ -130,9 +130,10 @@ final class TypedHeadingIds
         } finally {
             // The closure holds `$text` itself, a cycle that would keep the document.
             $text->useText = null;
-            // The renderer stands in cycles, which would keep these nodes after the render.
+            // The renderer stands in cycles, which would keep these after the render.
             $this->headings = [];
             $this->references = [];
+            $this->texts = [];
         }
     }
 

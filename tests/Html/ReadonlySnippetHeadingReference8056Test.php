@@ -103,6 +103,35 @@ final class ReadonlySnippetHeadingReference8056Test extends TestCase
         ];
     }
 
+    public function testWithoutHeadingIdsACaptionedContainerKeepsTheLinkToItsHeading(): void
+    {
+        foreach (["::: >\n%s\n:::\n^ Cap\n", "::: figure\n%s\n:::\n^ Cap\n"] as $container) {
+            $source = "{\$v}: 1\n\n" . sprintf($container, "{#own}\n= A {{ \$v }}") . "\n[t][A 1]\n";
+            $html = Carve::render($source, new Options(headingIds: HeadingIds::Off));
+
+            $this->assertStringContainsString('<a href="#own">t</a>', $html);
+            $this->assertSame(Engine::toHtml($source, ['headingIds' => 'off']), $html);
+        }
+    }
+
+    public function testRepeatedRendersDoNotKeepTheTextOfHeadings(): void
+    {
+        $document = Carve::parse('{$v}: ' . str_repeat('.,', 40000) . "*.*\n\n" . str_repeat("= {{ \$v }}\n\n", 6));
+        $collects = gc_enabled();
+        gc_disable();
+        Carve::render($document);
+        $before = memory_get_usage();
+        for ($i = 0; $i < 10; $i++) {
+            Carve::render($document);
+        }
+        $growth = memory_get_usage() - $before;
+        if ($collects) {
+            gc_enable();
+        }
+
+        $this->assertLessThan(1000000, $growth);
+    }
+
     #[DataProvider('heldSources')]
     public function testARenderKeepsNoNodeOfItsDocument(string $source): void
     {

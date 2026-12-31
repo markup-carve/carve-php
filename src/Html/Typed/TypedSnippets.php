@@ -30,6 +30,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Snippet\Expander;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -376,13 +377,15 @@ final class TypedSnippets
                 $block instanceof Heading => $this->heading($block),
                 $block instanceof IncludeNode => $this->prose($block->children ?? []),
                 $block instanceof SnippetUse => $this->blockUses[spl_object_id($block)] = true,
+                $this->r->o->headingIds === HeadingIds::Off => null,
                 default => $this->headingsIn($block),
             };
         }
     }
 
     /**
-     * Collects the headings that hold a use in a container whose other uses are the engine path's.
+     * Collects the headings that hold a use in a container whose other uses are the engine path's. Without heading ids
+     * those headings are the engine path's too, which resolves the references to them.
      */
     private function headingsIn(object $block): void
     {
