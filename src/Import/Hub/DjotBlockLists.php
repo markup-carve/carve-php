@@ -155,6 +155,9 @@ trait DjotBlockLists
      */
     protected function tryParseList(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
     {
+        $scanned = $this->scanned[(int)array_key_last($this->scanned)] ?? $lines;
+        // A moved line that starts a list here is no part of the list that moved it.
+        $lines = $scanned[$start] === $lines[$start] ? $scanned : $lines;
         // Djot permits a destination glued to the colon. Do this after recognizing a list opener so code and raw
         // blocks retain their literal source, but before the library decides whether its marker line is a paragraph.
         $opener = preg_replace(
@@ -350,6 +353,7 @@ trait DjotBlockLists
         $this->blockMark = $this->newBlockMark($input, $lines);
         $this->djotTables->marked = [];
 
+        $this->hasItemDefinitions = preg_match('/(?:[-+*.)]|\[[ xX]\])[ \t]++:(?:[ \t]|$)/m', $input) === 1;
         $this->spacedLines = [];
         $this->codeLines = DjotAttributeLines::tag($lines);
 
@@ -417,6 +421,7 @@ trait DjotBlockLists
         $this->lineMaps[] = $lineMap;
         $this->groupFrames[] = [];
         $this->bodyStarts[] = [];
+        $this->scanned[] = $this->hasItemDefinitions ? $this->scannedLines($lines) : null;
         try {
             parent::parseBlocks($parent, $lines, $indent, $lineMap);
         } finally {
@@ -425,6 +430,7 @@ trait DjotBlockLists
                 $this->recordItemBody($parent, $lines, $starts, $lineMap);
             }
             array_pop($this->lineMaps);
+            array_pop($this->scanned);
             $this->dropGroups(array_pop($this->groupFrames) ?? []);
         }
     }

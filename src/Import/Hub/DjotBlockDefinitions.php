@@ -109,7 +109,8 @@ trait DjotBlockDefinitions
                 continue;
             }
             $lead = strspn($line, " \t");
-            $column = max(0, strlen($this->sourceLines[$lineMap[$at] ?? -1] ?? '') - strlen($line)) + $lead;
+            $source = $this->sourceLines[$lineMap[$at] ?? -1] ?? $line;
+            $column = strlen($source) - strlen($line) + $lead;
             if (!$started) {
                 $started = true;
                 $first = $item = $column;
