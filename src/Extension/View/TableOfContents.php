@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
@@ -72,9 +73,26 @@ final readonly class TableOfContents implements BuildsFallbacks
 
     private function entryList(Document $view): ?ListNode
     {
-        $titles = new HeadingTitles(Toc::TOC);
+        return (new TocList())->of($this->entries($view->children, new HeadingTitles(Toc::TOC)), $this->ordered);
+    }
+
+    /**
+     * The entries of the headings among the blocks, those of an expanded include in its place (C2-X-077, C2-N-075).
+     *
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $blocks
+     * @param \MarkupCarve\Carve\Extension\View\HeadingTitles $titles
+     *
+     * @return list<\MarkupCarve\Carve\Extension\View\TocEntry>
+     */
+    private function entries(array $blocks, HeadingTitles $titles): array
+    {
         $entries = [];
-        foreach ($view->children as $node) {
+        foreach ($blocks as $node) {
+            if ($node instanceof IncludeNode) {
+                array_push($entries, ...$this->entries($node->children ?? [], $titles));
+
+                continue;
+            }
             if (!$node instanceof Heading || $node->level < $this->minLevel || $node->level > $this->maxLevel) {
                 continue;
             }
@@ -84,6 +102,6 @@ final readonly class TableOfContents implements BuildsFallbacks
             }
         }
 
-        return (new TocList())->of($entries, $this->ordered);
+        return $entries;
     }
 }

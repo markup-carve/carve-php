@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\Span;
 
 /**
@@ -38,7 +39,8 @@ final class ViewRewrite
     private ChildListRewriter $rewriter;
 
     /**
-     * How many nodes the walk is inside: 0 for the children of the root.
+     * How many nodes the walk is inside: 0 for the children of the root. An include counts as none, since its blocks
+     * stand in its place (C2-N-075).
      */
     private int $depth = 0;
 
@@ -175,15 +177,16 @@ final class ViewRewrite
     }
 
     /**
-     * The lists below a node rewritten by this walk, one level deeper than the node.
+     * The lists below a node rewritten by this walk, one level deeper than the node unless it is an include.
      */
     public function descend(Node $node): Node
     {
-        $this->depth++;
+        $level = $node instanceof IncludeNode ? 0 : 1;
+        $this->depth += $level;
         try {
             return $this->rewriter->rewrite($node);
         } finally {
-            $this->depth--;
+            $this->depth -= $level;
         }
     }
 }
