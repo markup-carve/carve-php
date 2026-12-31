@@ -32,12 +32,12 @@ final class DirectoryImport
      */
     public static function run(string $source, string $output, ?ImportLossReport $losses = null): array
     {
-        $root = @realpath($source);
+        $root = @realpath((new FilePath($source))->path);
         if ($root === false || !is_dir($root)) {
             throw new RuntimeException("source is not a directory: $source");
         }
         HubImporter::requireLibrary(ImportFormat::Gfm);
-        $final = self::futurePath($output);
+        $final = self::futurePath((new FilePath($output))->path);
         if (@file_exists($final) || @is_link($final)) {
             throw new RuntimeException("output already exists: $final");
         }

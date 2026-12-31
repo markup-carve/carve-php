@@ -21,7 +21,7 @@ final readonly class InputFile
      */
     public string $path;
 
-    public function __construct(string $given)
+    public function __construct(private string $given)
     {
         $file = new FilePath($given, 'php://stdin');
         $this->path = $file->isStream() ? '-' : $file->path;
@@ -59,11 +59,11 @@ final readonly class InputFile
     {
         // PHP opens a directory on Linux and reads it as an empty file.
         if (@is_dir($this->path)) {
-            throw new InputError($this->display . ': is a directory');
+            throw new InputError($this->given . ': is a directory');
         }
         $stream = $this->path === '' ? false : @fopen($this->path, 'rb');
         if ($stream === false) {
-            throw new InputError($this->display . ': cannot be read');
+            throw new InputError($this->given . ': cannot be read');
         }
 
         return $this->bytes($stream);

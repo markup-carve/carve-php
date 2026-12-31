@@ -186,7 +186,7 @@ trait CommandOutput
             $fixed = Utf8::repair($fixed);
             if ($parsed['values']['write'] ?? false) {
                 if ($fixed !== $source && @file_put_contents($file, $fixed) === false) {
-                    throw new InputError($file . ': cannot be written', 'output-unwritable');
+                    throw new InputError($display . ': cannot be written', 'output-unwritable');
                 }
             } else {
                 self::product($fixed, $out);
@@ -259,7 +259,7 @@ trait CommandOutput
             self::product(self::unified($display, $source, $output), $out);
         }
         if ($write && $changed && @file_put_contents($file, $output) === false) {
-            throw new InputError($file . ': cannot be written');
+            throw new InputError($display . ': cannot be written');
         }
         if (!$check && !$diff && !$write) {
             self::product($output, $out);
@@ -518,7 +518,7 @@ trait CommandOutput
         if (($parsed['values']['includes'] ?? true) === false || ($root === null && $input === null)) {
             return null;
         }
-        $canonical = realpath(is_string($root) ? $root : dirname((string)$input));
+        $canonical = realpath(is_string($root) ? (new FilePath($root))->path : dirname((string)$input));
         if ($canonical === false) {
             throw new UsageError('include root is unavailable');
         }
