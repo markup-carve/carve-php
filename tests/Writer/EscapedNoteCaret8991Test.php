@@ -29,6 +29,8 @@ final class EscapedNoteCaret8991Test extends TestCase
 
         yield 'before another opener' => ['^[\\^[]()[^[]]() ^[', '^[^[]()[^[]]() ^['];
 
+        yield 'behind an earlier note opener' => ['^[[^x]()[^[]]()^[\\^[[^]()]', '^[[^x]()[^[]]()^[^[[^]()]'];
+
         // `^[^[]()` holds a footnote.
         yield 'opener that needs it' => ['^[\\^[]()', '\\^[\\^[]()'];
         yield 'link behind an escaped caret' => ['\\^[\\^a](u) [^b]', '\\^[\\^a](u) [^b]'];

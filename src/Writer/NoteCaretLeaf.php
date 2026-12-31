@@ -47,15 +47,22 @@ final class NoteCaretLeaf
     private bool $open = true;
 
     /**
+     * What a bare form that read back left out; the trials behind it add only offsets in front of it.
+     *
+     * @var list<int>
+     */
+    private array $kept = [];
+
+    /**
      * @param list<int> $carets The offsets of the backslash before each leading caret.
      * @param list<int> $all Those, and the ones before the brackets.
      * @param list<int>|null $closed Where an escaped `]` closes the note itself: what C2-W-125 case eight leaves out then.
      * @param list<int>|null $bare Every backslash of a leaf with an escaped note caret, which is tried first (C2-W-166).
      */
     public function __construct(
-        private readonly array $carets,
-        private readonly array $all,
-        private readonly ?array $closed,
+        private array $carets,
+        private array $all,
+        private ?array $closed,
         private ?array $bare = null,
     ) {
         $this->trial = $bare ?? $all;
@@ -84,13 +91,16 @@ final class NoteCaretLeaf
         }
         if ($this->bare !== null) {
             $this->bare = null;
-            $this->open = !$readsBack && $this->all !== [];
-            $this->trial = $readsBack ? $this->settled : $this->all;
+            if ($readsBack) {
+                $this->keep($this->settled);
+            }
+            $this->open = $this->all !== [];
+            $this->trial = [...$this->all, ...$this->kept];
 
             return;
         }
-        if ($this->high === null && !$readsBack && $this->closed !== null && $this->trial !== $this->closed) {
-            $this->trial = $this->closed;
+        if ($this->high === null && !$readsBack && $this->closed !== null && $this->trial !== [...$this->closed, ...$this->kept]) {
+            $this->trial = [...$this->closed, ...$this->kept];
 
             return;
         }
@@ -100,7 +110,19 @@ final class NoteCaretLeaf
             default => $readsBack ? null : array_shift($this->above),
         };
         $this->open = $next !== null;
-        $this->trial = $next === null ? $this->settled : array_slice($this->carets, 0, $next);
+        $this->trial = $next === null ? $this->settled : [...array_slice($this->carets, 0, $next), ...$this->kept];
+    }
+
+    /**
+     * @param list<int> $kept
+     */
+    private function keep(array $kept): void
+    {
+        $inFront = static fn (int $offset): bool => $offset < ($kept[0] ?? 0);
+        $this->kept = $kept;
+        $this->carets = array_values(array_filter($this->carets, $inFront));
+        $this->all = array_values(array_filter($this->all, $inFront));
+        $this->closed = $this->closed === null ? null : array_values(array_filter($this->closed, $inFront));
     }
 
     private function afterAll(bool $readsBack): ?int
@@ -110,7 +132,7 @@ final class NoteCaretLeaf
         if ($readsBack || $this->closed !== null || $count === 0) {
             return null;
         }
-        if (count($this->trial) === $count) {
+        if (count($this->trial) - count($this->kept) === $count) {
             return $this->half();
         }
         $this->high = $count + 1;
@@ -120,7 +142,7 @@ final class NoteCaretLeaf
 
     private function afterHalf(bool $readsBack): ?int
     {
-        $count = count($this->trial);
+        $count = count($this->trial) - count($this->kept);
         if ($readsBack) {
             $this->low = $count;
         } else {
