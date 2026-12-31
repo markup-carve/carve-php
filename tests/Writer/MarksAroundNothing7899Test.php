@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\UnusedExtensionList;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -173,7 +174,7 @@ final class MarksAroundNothing7899Test extends TestCase
      */
     private function assertWritten(string $source, array $losses, string $blocks): void
     {
-        $this->assertSame([$source, $losses], $this->write($blocks));
+        $this->assertSame([$source, [...UnusedExtensionList::losses($blocks), ...$losses]], $this->write($blocks));
         $this->assertSame($source, Carve::format($source));
     }
 
@@ -186,7 +187,7 @@ final class MarksAroundNothing7899Test extends TestCase
             . '"children":[' . $blocks . ']}';
         $written = Carve::writeWithDiagnostics(Carve::decodeTree($tree));
         $paths = array_map(static function (Diagnostic $entry): string {
-            self::assertSame('structure-unspellable', $entry->code->value);
+            self::assertSame($entry->path === '/extensions' ? 'field-unspellable' : 'structure-unspellable', $entry->code->value);
 
             return str_replace('/children', '', (string)$entry->path);
         }, $written->diagnostics);

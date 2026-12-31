@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\UnusedExtensionList;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -36,7 +37,8 @@ final class SourcedExtensionReports7994Test extends TestCase
         ])));
 
         $this->assertSame($source, $written->source);
-        $this->assertSame($losses, array_column($written->diagnostics, 'path'));
+        $list = UnusedExtensionList::losses((string)json_encode($nodes), name: 'a.b');
+        $this->assertSame([...$list, ...$losses], array_column($written->diagnostics, 'path'));
     }
 
     /**
