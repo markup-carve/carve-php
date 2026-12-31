@@ -27,11 +27,9 @@ final readonly class WriteTarget
     /**
      * @return self|null Null where the path names standard error.
      */
-    public static function orStandardError(string $given): ?self
+    public function orStandardError(): ?self
     {
-        $target = new self($given);
-
-        return $target->isStandardError() ? null : $target;
+        return $this->isStandardError() ? null : $this;
     }
 
     /**

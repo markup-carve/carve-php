@@ -238,7 +238,7 @@ HELP;
             throw new UsageError('cannot write standard input in place');
         }
         $reports = array_map(
-            static fn (string $path): ?WriteTarget => $path === '-' ? null : WriteTarget::orStandardError($path),
+            static fn (string $path): ?WriteTarget => $path === '-' ? null : (new WriteTarget($path))->orStandardError(),
             array_filter(array_intersect_key($parsed['values'], self::REPORTS), is_string(...)),
         );
         [$status, $records, $includeRecords] = self::runFiles($parsed, $files, $in, $out, $err);

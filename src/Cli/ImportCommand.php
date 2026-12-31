@@ -383,7 +383,7 @@ final class ImportCommand
         $losses = HtmlImporter::sourceRefusals($result->diagnostics);
         if ($strict && HtmlImporter::lossFlags($result)->unallowed) {
             self::fail($err, 'render-loss', $file->name . ': import reported a loss', 1);
-            self::writeDiagnostics($file, $err);
+            $file->writeDiagnostics($err);
 
             return [1, null];
         }
@@ -391,12 +391,12 @@ final class ImportCommand
             $named = array_map(static fn (Diagnostic $d): string => $d->code->value . ' at ' . ($d->path ?: '/'), $losses);
             $reason = $named === [] ? 'a writer-refused loss was suppressed' : implode(', ', $named);
             self::fail($err, 'writer-refused', $file->name . ': ' . $reason, 1);
-            self::writeDiagnostics($file, $err);
+            $file->writeDiagnostics($err);
 
             return [1, null];
         }
         // C2-T-019: a diagnostic line, so `carve[...]:` stays the failure line of C2-T-039.
-        self::writeDiagnostics($file, $err);
+        $file->writeDiagnostics($err);
 
         return [0, $result->source];
     }
@@ -405,13 +405,6 @@ final class ImportCommand
      * @param \MarkupCarve\Carve\Cli\ImportedFile $file
      * @param \MarkupCarve\Carve\Cli\ErrorOutput $err
      */
-    private static function writeDiagnostics(ImportedFile $file, ErrorOutput $err): void
-    {
-        foreach ($file->losses() as [$entry, $at]) {
-            $where = $file->name . ($at === null ? '' : ':' . $at[0] . ':' . $at[1]);
-            $err->write($where . ': ' . $entry->severity->value . ' ' . $entry->code->value . ' ' . $entry->message . "\n");
-        }
-    }
 
     /**
      * @param array<string> $args

@@ -53,4 +53,12 @@ final readonly class ImportedFile
 
         return $placed ? $entry->range?->startOffset : null;
     }
+
+    public function writeDiagnostics(ErrorOutput $err): void
+    {
+        foreach ($this->losses() as [$entry, $at]) {
+            $where = $this->name . ($at === null ? '' : ':' . $at[0] . ':' . $at[1]);
+            $err->write($where . ': ' . $entry->severity->value . ' ' . $entry->code->value . ' ' . $entry->message . "\n");
+        }
+    }
 }

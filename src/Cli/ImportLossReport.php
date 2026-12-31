@@ -27,7 +27,7 @@ final class ImportLossReport
      */
     public function __construct(private readonly string $path, private readonly ErrorOutput $err)
     {
-        $this->target = $path === '-' ? null : WriteTarget::orStandardError($path);
+        $this->target = $path === '-' ? null : (new WriteTarget($path))->orStandardError();
     }
 
     public function add(ImportedFile $file): void
