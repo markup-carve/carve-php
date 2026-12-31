@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\Admonition;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
@@ -367,7 +368,7 @@ final class TypedSnippets
                 $block instanceof Paragraph => $block->caption === null ? $this->proseInlines($block->children) : null,
                 $block instanceof ListNode, $block instanceof ListItem, $block instanceof DefinitionDescription,
                 $block instanceof Div, $block instanceof Admonition, $block instanceof Footnote => $this->prose($block->children),
-                $block instanceof BlockQuote => $block->caption === null ? $this->prose($block->children) : null,
+                $block instanceof BlockQuote && $block->caption === null => $this->prose($block->children),
                 $block instanceof DefinitionList => $this->prose(array_filter(
                     $block->children,
                     static fn (object $child): bool => $child instanceof DefinitionDescription,
@@ -375,8 +376,31 @@ final class TypedSnippets
                 $block instanceof Heading => $this->heading($block),
                 $block instanceof IncludeNode => $this->prose($block->children ?? []),
                 $block instanceof SnippetUse => $this->blockUses[spl_object_id($block)] = true,
-                default => null,
+                default => $this->headingsIn($block),
             };
+        }
+    }
+
+    /**
+     * Collects the headings that hold a use in a container whose other uses are the engine path's.
+     */
+    private function headingsIn(object $block): void
+    {
+        if ($block instanceof Heading) {
+            $this->heading($block);
+
+            return;
+        }
+        if ($block instanceof Paragraph || $block instanceof InlineContent || $block instanceof SnippetDefinition) {
+            return;
+        }
+        try {
+            $children = $this->childrenOf($block)[1];
+        } catch (UnsupportedNode) {
+            $children = $block instanceof BlockExtension ? $block->fallback ?? [] : [];
+        }
+        foreach ($children as $child) {
+            $this->headingsIn($child);
         }
     }
 
