@@ -40,6 +40,7 @@ use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Html\RenderFacts;
 use MarkupCarve\Carve\Html\RenderLoss;
 use MarkupCarve\Carve\Html\SimpleParagraph;
 use MarkupCarve\Carve\Json\ParseOrigin;
@@ -68,6 +69,10 @@ final class ReadonlyHtml
      * @var (\Closure(\MarkupCarve\Carve\Ast\Node\Document): void)|null
      */
     private ?Closure $assess = null;
+
+    public function __construct(private readonly RenderFacts $facts = new RenderFacts())
+    {
+    }
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $input
@@ -218,7 +223,7 @@ final class ReadonlyHtml
             return $authored instanceof TypedNode ? $loss->locatedAt($authored) : $loss;
         }, $out->losses);
 
-        return [$view, new TypedRendered($out->html, $losses, $doc)];
+        return [$view, new TypedRendered($out->html, $losses, $doc, $out->escapedRaw)];
     }
 
     /**
@@ -313,6 +318,8 @@ final class ReadonlyHtml
         if ($counted !== []) {
             array_push($entries, ...$losses->diagnostics($doc, $counted, $source, $out->authored));
         }
+
+        $this->facts->escapedRawHtml = $out->escapedRaw;
 
         return $entries === [] ? new RenderResult($out->html, [], $suppressed) : $strict->record($out->html, $entries, $suppressed);
     }
