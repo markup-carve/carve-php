@@ -103,7 +103,7 @@ final class DirectoryImport
 
     private static function futurePath(string $path): string
     {
-        $candidate = str_starts_with($path, '/') ? $path : getcwd() . '/' . $path;
+        $candidate = (new PathSyntax())->isAbsolute($path) ? $path : getcwd() . '/' . $path;
         $missing = [];
         while (!@file_exists($candidate) && !@is_link($candidate)) {
             $parent = dirname($candidate);
@@ -122,7 +122,7 @@ final class DirectoryImport
             throw new RuntimeException("cannot resolve output path: $path");
         }
 
-        return $ancestor . ($missing === [] ? '' : '/' . implode('/', $missing));
+        return implode(DIRECTORY_SEPARATOR, [$ancestor, ...$missing]);
     }
 
     /**

@@ -27,12 +27,13 @@ final readonly class FilePath
     /**
      * @param string $given
      * @param string|null $stream The standard stream that may stand here, such as `php://stdout`.
+     * @param \MarkupCarve\Carve\Cli\PathSyntax $syntax
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
      */
-    public function __construct(string $given, private ?string $stream = null)
+    public function __construct(string $given, private ?string $stream = null, private PathSyntax $syntax = new PathSyntax())
     {
-        $path = (string)preg_replace('~^file://(?:localhost)?(?=/)~i', '', $given);
+        $path = $syntax->withoutFileScheme($given);
         if ($stream !== null && strcasecmp($path, $stream) === 0) {
             $path = $stream;
         } elseif ($this->hasWrapper($path)) {
@@ -93,16 +94,22 @@ final readonly class FilePath
     }
 
     /**
-     * The absolute path without `.` and `..` segments.
+     * The absolute path without `.` and `..` segments, as the platform compares names.
      */
     private function absolute(): string
     {
-        return $this->isStream() ? $this->path : $this->joined($this->segments($this->path));
+        return $this->isStream() ? $this->path : $this->syntax->key($this->syntax->resolved($this->path));
     }
 
     private function place(): string
     {
-        return $this->isStream() ? $this->path : rtrim($this->followed(dirname($this->path)), '/') . '/' . basename($this->path);
+        if ($this->isStream()) {
+            return $this->path;
+        }
+        $path = $this->syntax->absolute($this->path);
+        $name = (int)strrpos($path, '/') + 1;
+
+        return $this->syntax->key(rtrim($this->followed(substr($path, 0, $name)), '/') . '/' . substr($path, $name));
     }
 
     /**
@@ -110,53 +117,26 @@ final readonly class FilePath
      */
     private function followed(string $path, int $links = 0): string
     {
-        $folder = '/';
-        $segments = $this->segments($path);
+        $path = $this->syntax->absolute($path);
+        $folder = $this->syntax->root($path);
+        $segments = array_filter(explode('/', substr($path, strlen($folder))), static fn (string $part): bool => $part !== '');
         foreach ($segments as $at => $segment) {
             $next = rtrim($folder, '/') . '/' . $segment;
             $real = @realpath($next);
             if ($real !== false) {
-                $folder = $real;
+                $folder = $this->syntax->absolute($real);
 
                 continue;
             }
-            $rest = array_slice($segments, $at);
             $target = $links < self::MAX_LINKS && @is_link($next) ? @readlink($next) : false;
             if ($target === false) {
-                return $this->joined([...$this->segments($folder), ...$rest]);
+                return $this->syntax->resolved($folder . '/' . implode('/', array_slice($segments, $at)));
             }
-            $target = str_starts_with($target, '/') ? $target : $folder . '/' . $target;
+            $target = $this->syntax->absolute($target, $folder);
 
-            return $this->followed(implode('/', [$target, ...array_slice($rest, 1)]), $links + 1);
+            return $this->followed(implode('/', [$target, ...array_slice($segments, $at + 1)]), $links + 1);
         }
 
         return $folder;
-    }
-
-    /**
-     * @return list<string> The segments from the root, without empty ones and `.`.
-     */
-    private function segments(string $path): array
-    {
-        $absolute = str_starts_with($path, '/') ? $path : getcwd() . '/' . $path;
-
-        return array_values(array_filter(explode('/', $absolute), static fn (string $part): bool => $part !== '' && $part !== '.'));
-    }
-
-    /**
-     * @param array<string> $segments
-     */
-    private function joined(array $segments): string
-    {
-        $parts = [];
-        foreach ($segments as $segment) {
-            if ($segment === '..') {
-                array_pop($parts);
-            } else {
-                $parts[] = $segment;
-            }
-        }
-
-        return '/' . implode('/', $parts);
     }
 }
