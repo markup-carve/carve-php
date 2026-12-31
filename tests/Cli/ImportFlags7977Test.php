@@ -99,9 +99,11 @@ final class ImportFlags7977Test extends TestCase
 
     public function testABadCapIsStillRefused(): void
     {
-        [$status, $out, $err] = self::carve(['render', '--strict-losses', '--option', 'maxLosses=-1'], "a\n");
-        self::assertSame([2, ''], [$status, $out]);
-        self::assertStringStartsWith('carve[usage]: option maxLosses:', $err);
+        foreach (['-1', 'null', '"3"'] as $value) {
+            [$status, $out, $err] = self::carve(['render', '--strict-losses', '--option', 'maxLosses=' . $value], "a\n");
+            self::assertSame([2, ''], [$status, $out], $value);
+            self::assertStringStartsWith('carve[usage]: option maxLosses:', $err);
+        }
     }
 
     /**

@@ -43,7 +43,9 @@ final class GitCommand
                 return 0;
             }
             $request = in_array($command, ['diff', 'merge'], true) ? $args : [$command, ...$args];
-            if (in_array($request, [['--help'], ['-h']], true)) {
+            // Git passes an unmerged path alone, and the path may be named `-h`. It sets this variable for a diff driver.
+            $isPath = $command === 'diff' && getenv('GIT_DIFF_PATH_COUNTER') !== false;
+            if (!$isPath && in_array($request, [['--help'], ['-h']], true)) {
                 fwrite($out, self::USAGE);
 
                 return 0;

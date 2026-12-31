@@ -194,6 +194,21 @@ final class GitCommandTest extends TestCase
         self::assertSame(["Unmerged path \"notes.crv\"\n", ''], $this->driver(0, 'diff', 'notes.crv'));
     }
 
+    public function testAnUnmergedPathMayBeNamedLikeAFlag(): void
+    {
+        $this->repository();
+        file_put_contents($this->directory . '/-h', "a\n");
+        $blob = trim($this->git('hash-object', '-w', '--', '-h'));
+        $entries = $this->directory . '/entries';
+        file_put_contents($entries, "100644 {$blob} 1\t-h\n100644 {$blob} 2\t-h\n100644 {$blob} 3\t-h\n");
+        $command = 'git -C ' . escapeshellarg($this->directory) . ' update-index --index-info < ' . escapeshellarg($entries);
+        exec($command, result_code: $status);
+        self::assertSame(0, $status);
+        file_put_contents($this->directory . '/.gitattributes', "* diff=carve\n");
+
+        self::assertStringContainsString('Unmerged path "-h"', $this->git('diff', '--cached', '--ext-diff'));
+    }
+
     public function testCompetingReplacementsKeepOursUnlessMarkersAreRequested(): void
     {
         $this->repository();
