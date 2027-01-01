@@ -113,6 +113,14 @@ final class LostPartStability7806Test extends TestCase
             ],
         ];
 
+        $image = ['type' => 'image', 'src' => 'u', 'alt' => 'x'];
+
+        yield 'caption mark behind a lost blank below an image' => [
+            [['attrs' => ['id' => 'a']] + self::node('paragraph', $image, ['type' => 'soft_break'], self::text(' ^ c'))],
+            "{#a}\n![x](u)\n \\^ c\n",
+            ['field-unspellable /children/0/children/2/value'],
+        ];
+
         yield 'comments of the tree beside a loss' => [
             [self::node('paragraph', self::text("\r"), ['type' => 'soft_break'], self::text('a {% y'), $comment('b', 'braced'))],
             "\r\na \\{% y{% b %}\n",

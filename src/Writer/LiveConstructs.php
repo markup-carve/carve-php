@@ -64,7 +64,6 @@ final class LiveConstructs
         'table_row' => true,
         'table_cell' => true,
         'table_column' => true,
-        'caption' => true,
         'caption_number' => true,
         'citation' => true,
         'ruby_pair' => true,
