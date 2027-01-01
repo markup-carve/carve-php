@@ -468,7 +468,7 @@ trait InlineRules3
     }
 
     /**
-     * Whether a text node follows the node at `$at` in `$nodes`, past braced comments.
+     * Whether a text node, or the text of an abbreviation, follows the node at `$at` in `$nodes`, past braced comments.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
@@ -481,7 +481,7 @@ trait InlineRules3
         }
 
         return ($nodes[$k] ?? null) instanceof Node
-            && $nodes[$k] instanceof ReadonlyText;
+            && ($nodes[$k] instanceof ReadonlyText || $this->read->kind($nodes[$k]) === NodeType::Abbreviation);
     }
 
     /**

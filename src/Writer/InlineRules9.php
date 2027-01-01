@@ -69,7 +69,7 @@ trait InlineRules9
         // glyph, a no-break space, a line break, or what closes a quote as a letter does (`Finisher::NODE_END`).
         $before = match ($prevType) {
             null, NodeType::SoftBreak, NodeType::HardBreak, NodeType::NonBreakingSpace => -1,
-            NodeType::Text => $this->visibleLast,
+            NodeType::Text, NodeType::Abbreviation => $this->visibleLast,
             NodeType::SmartPunctuation => in_array($this->readQuote($prev), ['left_single_quote', 'left_double_quote'], true)
                 ? 0x201C : 0x110000,
             default => 0x110000,
