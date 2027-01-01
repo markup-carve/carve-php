@@ -85,7 +85,7 @@ trait DiffRendererBlocks
             return $after;
         }
 
-        return $this->pairedBlock($old, $next, $before, $after);
+        return $this->inFiles($old, $next, fn (): string => $this->pairedBlock($old, $next, $before, $after));
     }
 
     /**
@@ -110,7 +110,7 @@ trait DiffRendererBlocks
                 return $this->markup->replaced($before, $after);
             }
             if (str_starts_with($after, '<figure') || str_starts_with($after, '<img')) {
-                return self::equal($old['children'], $next['children'])
+                return self::equal($old['children'], $next['children']) && $this->markup->sameImage($before, $after)
                     ? $this->captionDiff($after, $old, $next) : $this->markup->replaced($before, $after);
             }
 
@@ -146,8 +146,8 @@ trait DiffRendererBlocks
      */
     private function quoteDiff(array $old, array $next, string $html): string
     {
-        $a = $old['children'] ?? [];
-        $b = $next['children'] ?? [];
+        $a = $this->oldDefinitions->inPlace($old['children'] ?? []);
+        $b = $this->nextDefinitions->inPlace($next['children'] ?? []);
         $text = preg_match('/^<blockquote\b[^>]*><p\b/', $html) === 1 ? $this->loneText($a, $b) : null;
         if ($text !== null) {
             return $this->markup->replaceText($html, $text);
@@ -242,7 +242,8 @@ trait DiffRendererBlocks
 
             return (new DiffWholeItem($this->markup))->mark(
                 $kind,
-                ($step[$kind === 'old' ? 'old' : 'next']['children'] ?? []),
+                $kind === 'old' ? $this->blocksOf($step['old'], $this->oldDefinitions)
+                    : $this->blocksOf($step['next'], $this->nextDefinitions),
                 $target,
                 $this->fragment(...),
             );
@@ -256,6 +257,28 @@ trait DiffRendererBlocks
     }
 
     /**
+     * The blocks of an item or description, without those before its lead that write nothing.
+     *
+     * @phpstan-param DiffNode|null $node
+     *
+     * @param array<string, Json>|null $node
+     * @param \MarkupCarve\Carve\Html\DiffDefinitions $file The definitions of the file it stands in.
+     *
+     * @return list<DiffNode>
+     */
+    private function blocksOf(?array $node, DiffDefinitions $file): array
+    {
+        $blocks = $file->inPlace($node['children'] ?? []);
+        foreach ($blocks as $at => $block) {
+            if ((new DiffWholeItem($this->markup))->writes($block)) {
+                return array_slice($blocks, $at);
+            }
+        }
+
+        return $blocks;
+    }
+
+    /**
      * @phpstan-param Step $step
      *
      * @param array<mixed> $step
@@ -263,8 +286,8 @@ trait DiffRendererBlocks
      */
     private function pairedListItem(array $step, string $after): string
     {
-        $left = $step['old']['children'] ?? [];
-        $right = $step['next']['children'] ?? [];
+        $left = $this->blocksOf($step['old'] ?? null, $this->oldDefinitions);
+        $right = $this->blocksOf($step['next'] ?? null, $this->nextDefinitions);
         $task = isset($step['next']['task']);
         $text = $this->loneText($left, $right);
 
@@ -289,7 +312,7 @@ trait DiffRendererBlocks
         $control = $task && preg_match('/^<input\b[^>]*>/', $lead, $input) ? $input[0] : '';
         $lead = ltrim(substr($lead, strlen($control)), ' ');
         $steps = self::align($a, $b);
-        $onLine = ($b[0]['type'] ?? null) === 'paragraph' && $lead !== '' && !str_starts_with($lead, "\n");
+        $onLine = (new DiffWholeItem($this->markup))->leads($b[0] ?? null) && $lead !== '' && !str_starts_with($lead, "\n");
         [$first, $rest] = $onLine ? $this->liftedLead($steps, $b[0], preg_match('/^<p[\s>]/', $lead) === 1)
             : ['', $this->itemBlocks($steps)];
         if ($control !== '') {
@@ -320,7 +343,7 @@ trait DiffRendererBlocks
             if (($step['next'] ?? null) !== $head) {
                 continue;
             }
-            if (($step['old']['type'] ?? null) === 'paragraph') {
+            if ((new DiffWholeItem($this->markup))->leads($step['old'] ?? null)) {
                 $html = $this->blockStep($step, true);
                 if (preg_match('~^(<p\b[^>]*>)(.*?)</p>~s', $html, $parts)) {
                     return [$element ? $parts[1] . $parts[2] . '</p>' : $parts[2], $this->itemBlocks($steps, $index)];
@@ -595,12 +618,22 @@ trait DiffRendererBlocks
         if ($step['kind'] === 'same' && $this->markup->inert($left) === $this->markup->inert($right)) {
             return $right;
         }
-        $oldText = $step['old']['children'][0]['children'] ?? null;
-        $newText = $step['next']['children'][0]['children'] ?? null;
+        $oldText = (new DiffWholeItem($this->markup))->cellText($step['old']);
+        $newText = (new DiffWholeItem($this->markup))->cellText($step['next']);
 
-        return $oldText !== null && $newText !== null
-            ? $this->markup->withInside($right, $this->inlineSteps($oldText, $newText))
-            : $this->markup->withInside($left, $this->markup->mark('old', $this->markup->inside($left)));
+        if ($oldText !== null && $newText !== null) {
+            return $this->markup->withInside($right, $this->inlineSteps($oldText, $newText));
+        }
+        [$old, $new] = [$this->markup->inside($left), $this->markup->inside($right)];
+        $shown = (new DiffWholeItem($this->markup))->shown(...);
+        $same = $this->markup->inert($old) === $this->markup->inert($new)
+            && self::equal(
+                $shown($this->oldDefinitions->inPlace($step['old']['children'] ?? [])),
+                $shown($this->nextDefinitions->inPlace($step['next']['children'] ?? [])),
+            );
+
+        return $same ? $right
+            : $this->markup->withInside($right, $this->markup->mark('old', $old) . $this->markup->mark('new', $new));
     }
 
     /**
@@ -649,7 +682,7 @@ trait DiffRendererBlocks
 
             return $this->descriptionLayout((new DiffWholeItem($this->markup))->mark(
                 $step['kind'],
-                ($step[$step['kind'] === 'old' ? 'old' : 'next']['children'] ?? []),
+                $step['kind'] === 'old' ? $this->blocksOf($a, $this->oldDefinitions) : $this->blocksOf($b, $this->nextDefinitions),
                 $target,
                 $this->fragment(...),
             ));
@@ -681,13 +714,15 @@ trait DiffRendererBlocks
     private function pairedDefinition(array $a, array $b, string $before, string $after): string
     {
         if ($b['type'] === 'definition_description') {
+            $left = $this->blocksOf($a, $this->oldDefinitions);
+            $right = $this->blocksOf($b, $this->nextDefinitions);
             // C2-H-221: the text of a lone paragraph stands in the description itself, and so do its marks.
-            $text = preg_match('/<p[\s>]/', $after) ? null : $this->loneText($a['children'] ?? [], $b['children'] ?? []);
+            $text = preg_match('/<p[\s>]/', $after) ? null : $this->loneText($left, $right);
             if ($text !== null) {
                 return $this->markup->withInside($after, $text);
             }
 
-            return $this->descriptionLayout($this->nestedItem($a['children'] ?? [], $b['children'] ?? [], $after, false));
+            return $this->descriptionLayout($this->nestedItem($left, $right, $after, false));
         }
         $left = $a['type'] === 'definition_term' ? ($a['children'] ?? []) : ($a['children'][0]['children'] ?? null);
         $right = $b['type'] === 'definition_term' ? ($b['children'] ?? []) : ($b['children'][0]['children'] ?? null);
@@ -715,10 +750,11 @@ trait DiffRendererBlocks
             return null;
         }
         // An image or equation alone writes no element that would hold the attributes.
-        if (($old['role'] ?? $next['role'] ?? null) !== null && ($old['attrs'] ?? $next['attrs'] ?? null) !== null) {
+        if ((new DiffWholeItem($this->markup))->losesAttributes($old + $next)) {
             return null;
         }
-        $text = $this->inlineSteps($old['children'] ?? [], $next['children'] ?? []);
+        $steps = fn (): string => $this->inlineSteps($old['children'] ?? [], $next['children'] ?? []);
+        $text = $this->inFiles($old, $next, $steps);
         $slot = ['children' => true];
 
         return $this->markup->hasMarks($text) || self::equal(array_diff_key($old, $slot), array_diff_key($next, $slot))

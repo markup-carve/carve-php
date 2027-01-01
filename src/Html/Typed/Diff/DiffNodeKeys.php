@@ -66,9 +66,15 @@ final class DiffNodeKeys
     /**
      * @param bool $contentOnly Whether attributes, language, direction and metadata make no change either.
      * @param bool $joinsTexts Whether adjacent texts read as one, as in a tree a profile rewrote.
+     * @param bool $placesIncludes Whether an expanded include reads as its blocks, as the render writes it.
+     * @param bool $keepsIncludes Whether the blocks of an expanded include read as part of that include.
      */
-    public function __construct(private readonly bool $contentOnly = false, private readonly bool $joinsTexts = false)
-    {
+    public function __construct(
+        private readonly bool $contentOnly = false,
+        private readonly bool $joinsTexts = false,
+        private readonly bool $placesIncludes = false,
+        private readonly bool $keepsIncludes = false,
+    ) {
         $this->deep = new WeakMap();
         $this->shallow = new WeakMap();
     }
@@ -194,6 +200,11 @@ final class DiffNodeKeys
         }
         if (!is_array($value)) {
             return is_scalar($value) ? $this->scalar($value) : 'n';
+        }
+        if ($this->placesIncludes && array_is_list($value)) {
+            $value = (new IncludedBlocks())->of($value);
+        } elseif ($this->keepsIncludes && array_is_list($value)) {
+            $value = (new IncludedBlocks())->apart($value);
         }
         if ($this->joinsTexts && array_is_list($value)) {
             $value = (new JoinedTexts())->of($value);

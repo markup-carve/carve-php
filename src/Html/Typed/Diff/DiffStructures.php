@@ -8,9 +8,11 @@ use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
@@ -226,6 +228,14 @@ final readonly class DiffStructures
     }
 
     /**
+     * C2-H-133: an unexpanded include without a caption is laid out as a paragraph.
+     */
+    private function leads(Node|string|null $node): bool
+    {
+        return $node instanceof Paragraph || ($node instanceof IncludeNode && $node->caption === null);
+    }
+
+    /**
      * A whole inserted or deleted item, term or description, its element kept.
      */
     private function whole(DiffStep $step, string $before, string $after): string
@@ -258,7 +268,7 @@ final readonly class DiffStructures
         $checkbox = $control === '' ? '' : $control . ' ';
         $deleted = $kind === DiffStepKind::Old;
         $head = $children[0] ?? null;
-        $found = $head instanceof Paragraph && $lead !== '' && !str_starts_with($lead, "\n")
+        $found = $this->leads($head) && $lead !== '' && !str_starts_with($lead, "\n")
             && preg_match(self::LEAD_PARAGRAPH, $this->leadHtml($children, $lead, $open[1], $deleted), $paragraph);
         $first = $this->markup->mark($kind, $checkbox);
         if ($found) {
@@ -315,7 +325,7 @@ final readonly class DiffStructures
         $control = $task && preg_match('/^<input\b[^>]*>/', substr($html, strlen($open[0])), $input) ? $input[0] : null;
         $lead = substr($html, strlen($open[0]) + strlen($control ?? ''));
         $lead = str_starts_with($lead, ' ') ? substr($lead, 1) : $lead;
-        $onLine = ($b[0] ?? null) instanceof Paragraph && $lead !== '' && !str_starts_with($lead, "\n");
+        $onLine = $this->leads($b[0] ?? null) && $lead !== '' && !str_starts_with($lead, "\n");
         [$first, $rest] = $onLine ? $this->liftedLead($a, $b, preg_match('/^<p[\s>]/', $lead) === 1)
             : ['', $this->diff->blockSteps($a, $b, true)];
         if ($control !== null) {
@@ -354,7 +364,7 @@ final readonly class DiffStructures
         if ($lead === null) {
             return ['', $this->blocks($steps)];
         }
-        if ($lead->old instanceof Paragraph) {
+        if ($this->leads($lead->old)) {
             if (!preg_match(self::LEAD_PARAGRAPH, $this->diff->blockStep($lead, true), $found)) {
                 return ['', $this->blocks($steps)];
             }
@@ -516,24 +526,43 @@ final readonly class DiffStructures
         if ($step->kind === DiffStepKind::Same && $this->markup->inert($left) === $this->markup->inert($right)) {
             return $right;
         }
-        $oldText = $this->firstChildInlines($this->diff->node($step->old));
-        $newText = $this->firstChildInlines($this->diff->node($step->next));
+        [$oldCell, $newCell] = [$this->diff->node($step->old), $this->diff->node($step->next)];
+        [$oldText, $newText] = [$this->cellText($oldCell), $this->cellText($newCell)];
+        if ($oldText !== null && $newText !== null) {
+            return $this->markup->withInside($right, $this->diff->inlineSteps($oldText, $newText));
+        }
+        [$old, $new] = [$this->markup->inside($left), $this->markup->inside($right)];
 
-        return $oldText !== null && $newText !== null
-            ? $this->markup->withInside($right, $this->diff->inlineSteps($oldText, $newText))
-            : $this->markup->withInside($left, $this->markup->mark(DiffStepKind::Old, $this->markup->inside($left)));
+        return $this->markup->inert($old) === $this->markup->inert($new)
+            && $this->diff->sameNodes($this->shown($oldCell), $this->shown($newCell)) ? $right
+            : $this->markup->withInside($right, $this->markup->mark(DiffStepKind::Old, $old)
+                . $this->markup->mark(DiffStepKind::New, $new));
     }
 
     /**
-     * The children of the first child of `$node`, as a cell's or a description's text.
+     * The blocks of a cell that the render writes.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function shown(Node $cell): array
+    {
+        return array_values(array_filter(
+            $this->diff->children($cell) ?? [],
+            fn (Node $block): bool => !$block instanceof BlockContent || ($this->visible)($block),
+        ));
+    }
+
+    /**
+     * The text of a cell that holds one paragraph of its own; null for other blocks.
      *
      * @return list<\MarkupCarve\Carve\Ast\Node>|null
      */
-    private function firstChildInlines(Node $node): ?array
+    private function cellText(Node $node): ?array
     {
-        $first = ($this->diff->children($node) ?? [])[0] ?? null;
+        $blocks = $node instanceof TableCell ? $node->children : [];
+        $first = count($blocks) === 1 ? $blocks[0] : null;
 
-        return $first === null ? null : $this->diff->children($first);
+        return $first instanceof Paragraph || $first instanceof CellParagraph ? $this->diff->children($first) : null;
     }
 
     /**

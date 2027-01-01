@@ -31,6 +31,7 @@ final class DiffProfileView
     private const BLOCK_PARENTS = [
         NodeType::ListItem->value, NodeType::DefinitionDescription->value, NodeType::BlockQuote->value,
         NodeType::Div->value, NodeType::Admonition->value, NodeType::Directive->value, NodeType::Footnote->value,
+        NodeType::IncludeNode->value,
     ];
 
     /**

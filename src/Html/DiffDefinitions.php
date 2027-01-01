@@ -32,6 +32,13 @@ final class DiffDefinitions
     ];
 
     /**
+     * The field of an included block that holds the definitions of its file.
+     *
+     * @var string
+     */
+    public const FIELD = 'diffFile';
+
+    /**
      * The definitions in tree order.
      *
      * @var list<DiffNode>
@@ -84,20 +91,26 @@ final class DiffDefinitions
     }
 
     /**
-     * Each block as the render writes them, those of an expanded include in its place (C2-N-075), with the definitions of
-     * its file.
+     * The blocks as the render writes them, those of an expanded include in its place (C2-N-075), each of which holds the
+     * definitions of its file.
      *
-     * @return list<array{DiffNode, self}>
+     * @param list<DiffNode> $blocks Blocks of this file.
+     *
+     * @return list<DiffNode>
      */
-    public function blocks(): array
+    public function inPlace(array $blocks): array
     {
         $out = [];
-        foreach ($this->doc['children'] ?? [] as $node) {
+        foreach ($blocks as $node) {
             if (NodeType::tryFrom($node['type']) === NodeType::IncludeNode && isset($node['children'])) {
-                array_push($out, ...(new self($node, $this))->blocks());
-            } else {
-                $out[] = [$node, $this];
+                array_push($out, ...(new self($node, $this))->inPlace($node['children']));
+
+                continue;
             }
+            if ($this->parent !== null) {
+                $node[self::FIELD] ??= $this;
+            }
+            $out[] = $node;
         }
 
         return $out;
@@ -120,7 +133,8 @@ final class DiffDefinitions
             return $blocks;
         }
 
-        return $this->parent->around(array_replace($this->doc, ['children' => $blocks]));
+        // A file without definitions has no scope of its own.
+        return $this->parent->around($this->definitions === [] ? $node : array_replace($this->doc, ['children' => $blocks]));
     }
 
     /**

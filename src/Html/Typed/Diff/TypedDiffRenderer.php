@@ -19,7 +19,6 @@ use MarkupCarve\Carve\Ast\Node\Emphasis;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Highlight;
-use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Insert;
 use MarkupCarve\Carve\Ast\Node\Link;
@@ -116,7 +115,7 @@ final class TypedDiffRenderer
     ) {
         $this->markup = $markup;
         $profiled = $nextHtml->o->profile !== RenderProfile::Full;
-        $this->keys = new DiffNodeKeys(joinsTexts: $profiled);
+        $this->keys = new DiffNodeKeys(joinsTexts: $profiled, placesIncludes: true);
         $keys = $this->keys;
         $this->nodes = new DiffAlignment($keys->identity(...), $keys->compatible(...));
         $this->inlines = new DiffInlineAlignment($this->nodes, $profiled);
@@ -129,7 +128,8 @@ final class TypedDiffRenderer
     public function render(): ?string
     {
         try {
-            if ($this->keys->equal($this->old, $this->next)) {
+            $files = new DiffNodeKeys(joinsTexts: $this->nextHtml->o->profile !== RenderProfile::Full, keepsIncludes: true);
+            if ($files->equal($this->old, $this->next)) {
                 return (new OpaqueHtml())->show($this->documentHtml($this->nextHtml, $this->next, $this->nextView));
             }
             $this->oldTitleIds();
@@ -222,7 +222,7 @@ final class TypedDiffRenderer
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node $node
+     * The children of a node, the blocks of an expanded include in its place.
      *
      * @return list<\MarkupCarve\Carve\Ast\Node>|null
      */
@@ -234,7 +234,7 @@ final class TypedDiffRenderer
             return null;
         }
         $out = [];
-        foreach ($children as $child) {
+        foreach ((new IncludedBlocks())->of(array_values($children)) as $child) {
             if (!$child instanceof Node) {
                 return null;
             }
@@ -297,12 +297,7 @@ final class TypedDiffRenderer
     private function nodeList(array $items): array
     {
         $out = [];
-        foreach ($items as $item) {
-            if ($item instanceof IncludeNode && $item->children !== null) {
-                array_push($out, ...$this->nodeList($item->children));
-
-                continue;
-            }
+        foreach ((new IncludedBlocks())->of($items) as $item) {
             $out[] = $item instanceof Node ? $item : throw new UnsupportedNode();
         }
 
@@ -679,7 +674,7 @@ final class TypedDiffRenderer
             }
             if (str_starts_with($after, '<figure') || str_starts_with($after, '<img')) {
                 // A lone image has no text to mark inline, so a change to its inlines replaces the block.
-                return $this->sameNodes($left, $this->children($next) ?? [])
+                return $this->sameNodes($left, $this->children($next) ?? []) && $this->markup->sameImage($before, $after)
                     ? $this->captionDiff($after, $old, $next) : $this->markup->replaced($before, $after);
             }
 
@@ -701,11 +696,12 @@ final class TypedDiffRenderer
      * The marked text of two containers that hold one paragraph each, or null where those are compared as blocks: a
      * caption stands outside the text, and so do changed attributes, which no mark in the text would show.
      *
-     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent> $a
-     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent> $b
+     * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent> $a
+     * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent> $b
      */
     public function loneText(array $a, array $b): ?string
     {
+        [$a, $b] = [$this->nodeList($a), $this->nodeList($b)];
         [$old, $next] = [$a[0] ?? null, $b[0] ?? null];
         if (count($a) !== 1 || count($b) !== 1 || !$old instanceof Paragraph || !$next instanceof Paragraph) {
             return null;
@@ -714,7 +710,8 @@ final class TypedDiffRenderer
             return null;
         }
         // An image or equation alone writes no element that would hold the attributes.
-        if (($old->role ?? $next->role) !== null && ($old->attrs ?? $next->attrs) !== null) {
+        $own = $old->attrs ?? $next->attrs ?? $old->lang ?? $next->lang ?? $old->dir ?? $next->dir;
+        if (($old->role ?? $next->role) !== null && $own !== null) {
             return null;
         }
         $text = $this->inlineSteps($old->children, $next->children);
@@ -726,7 +723,7 @@ final class TypedDiffRenderer
      * @param list<\MarkupCarve\Carve\Ast\Node> $a
      * @param list<\MarkupCarve\Carve\Ast\Node> $b
      */
-    private function sameNodes(array $a, array $b): bool
+    public function sameNodes(array $a, array $b): bool
     {
         if (count($a) !== count($b)) {
             return false;

@@ -179,6 +179,20 @@ final readonly class DiffMarkup
         return $start !== false && $end !== false && $end > $start ? substr($html, $start + 1, $end - $start - 1) : $html;
     }
 
+    /**
+     * Whether two lone images are the same beside their captions and figures: a resolved source is no field of the tree.
+     */
+    public function sameImage(string $before, string $after): bool
+    {
+        $image = fn (string $html): string => trim(preg_replace(
+            ['~<figcaption\b.*</figcaption>~s', '~</?figure\b[^>]*>~'],
+            '',
+            $this->inert($html),
+        ) ?? $html);
+
+        return $image($before) === $image($after);
+    }
+
     public function withInside(string $html, string $value): string
     {
         $start = strpos($html, '>');

@@ -64,4 +64,20 @@ final class DiffDefinitionsTest extends TestCase
             Carve::renderDiff(Carve::parse($before . $defs . $unused), Carve::parse($after . $defs . $unused)),
         );
     }
+
+    public function testAnIncludedFileWithoutDefinitionsAddsNoScope(): void
+    {
+        $link = ['type' => 'link_reference_definition', 'key' => 'k', 'href' => '/a'];
+        $text = ['type' => 'paragraph', 'children' => [['type' => 'link', 'key' => 'k', 'children' => []]]];
+        $inner = ['type' => 'include', 'path' => 'inner', 'children' => [$text]];
+        $outer = ['type' => 'include', 'path' => 'outer', 'children' => [$link, $inner]];
+        $blocks = (new DiffDefinitions(['type' => 'document', 'children' => []]))->inPlace([$outer]);
+        $file = $blocks[1][DiffDefinitions::FIELD] ?? null;
+
+        self::assertInstanceOf(DiffDefinitions::class, $file);
+        self::assertSame([['children' => [$text, $link]] + $outer], array_map(
+            static fn (array $block): array => ['children' => $block['children'] ?? []] + $block,
+            $file->around($text),
+        ));
+    }
 }

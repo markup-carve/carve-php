@@ -24,8 +24,8 @@ use UnexpectedValueException;
  * @phpstan-type DiffNode array{
  *     type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,
  *     task?:array<string, string>,key?:string,name?:string,marker?:array{kind:string,start?:int|null},
- *     href?:string,fallback?:list<DiffNode>,role?:string,attrs?:Json,pos?:array{startOffset?:int,endOffset?:int,file?:string},diffTaskName?:string,
- *     diffKey?:string,
+ *     href?:string,fallback?:list<DiffNode>,role?:string,attrs?:Json,lang?:string,dir?:string,pos?:array{startOffset?:int,endOffset?:int,file?:string},diffTaskName?:string,
+ *     diffKey?:string,diffFile?:\MarkupCarve\Carve\Html\DiffDefinitions,
  * }
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *
@@ -129,7 +129,10 @@ final class DiffRenderer
             $old = (new DiffProfileView($opts))->of($oldView);
             $next = (new DiffProfileView($opts))->of($nextView);
         }
-        if (self::equal($old, $next)) {
+        if (
+            TreeEquality::normalize(self::normalized($old, metadata: false, apart: true))
+            === TreeEquality::normalize(self::normalized($next, metadata: false, apart: true))
+        ) {
             return $nextRender->html(clone $opts);
         }
         $diff = new self($old, $next, $options, $oldView, $nextView, $opts);
@@ -198,15 +201,27 @@ final class DiffRenderer
      * @param bool $children
      * @param bool $text
      * @param bool $metadata
+     * @param bool $apart Whether the blocks of an expanded include stay part of that include.
      */
-    private static function normalized(mixed $value, bool $children = true, bool $text = true, bool $metadata = true): mixed
-    {
+    private static function normalized(
+        mixed $value,
+        bool $children = true,
+        bool $text = true,
+        bool $metadata = true,
+        bool $apart = false,
+    ): mixed {
         if (!is_array($value)) {
             return $value;
         }
+        if (array_is_list($value)) {
+            $value = (new IncludedChildren())->of($value, $apart);
+        }
         $out = [];
         foreach ($value as $key => $part) {
-            if ($key === 'diffTaskName' || ($metadata && in_array($key, ['pos', 'segments', 'srcByteLength', 'generatedId'], true))) {
+            if (in_array($key, ['diffTaskName', DiffDefinitions::FIELD], true)) {
+                continue;
+            }
+            if ($metadata && in_array($key, ['pos', 'segments', 'srcByteLength', 'generatedId'], true)) {
                 continue;
             }
             if (!$children && in_array($key, ['children', 'fallback', 'title', 'short', 'prefix', 'suffix'], true)) {
@@ -215,10 +230,32 @@ final class DiffRenderer
             if (!$text && $key === 'value' && ($value['type'] ?? null) === 'text') {
                 continue;
             }
-            $out[$key] = self::normalized($part, $children, $text, $metadata);
+            $out[$key] = self::normalized($part, $children, $text, $metadata, $apart);
         }
 
         return $out;
+    }
+
+    /**
+     * Calls `$write` while the definitions of each side are those of the file its block stands in.
+     *
+     * @phpstan-param DiffNode|null $old
+     * @phpstan-param DiffNode|null $next
+     * @phpstan-param \Closure(): string $write
+     *
+     * @param array<string, Json>|null $old
+     * @param array<string, Json>|null $next
+     * @param \Closure $write
+     */
+    private function inFiles(?array $old, ?array $next, Closure $write): string
+    {
+        $around = [$this->oldDefinitions, $this->nextDefinitions];
+        $this->oldDefinitions = $old[DiffDefinitions::FIELD] ?? $around[0];
+        $this->nextDefinitions = $next[DiffDefinitions::FIELD] ?? $around[1];
+        $html = $write();
+        [$this->oldDefinitions, $this->nextDefinitions] = $around;
+
+        return $html;
     }
 
     /**
@@ -371,7 +408,8 @@ final class DiffRenderer
         bool $places = false,
     ): string {
         $doc = $deleted || $oldLive ? $this->old : $this->next;
-        $definitions = $deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions;
+        $definitions = $node[DiffDefinitions::FIELD] ?? ($deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions);
+        unset($node[DiffDefinitions::FIELD]);
         $doc['children'] = $definitions->around($node);
         $options = $deleted ? $this->oldOptions() : $this->options;
         if ($inner) {
@@ -564,7 +602,7 @@ final class DiffRenderer
     private function blockSteps(array $a, array $b): string
     {
         $out = [];
-        foreach (self::align($a, $b) as $step) {
+        foreach (self::align($this->oldDefinitions->inPlace($a), $this->nextDefinitions->inPlace($b)) as $step) {
             $html = $this->blockStep($step, true);
             if ($html !== '') {
                 $out[] = $html;
@@ -579,21 +617,14 @@ final class DiffRenderer
      */
     private function documentSteps(): string
     {
-        $old = $this->oldDefinitions->blocks();
-        $next = $this->nextDefinitions->blocks();
-        $steps = self::align(array_column($old, 0), array_column($next, 0));
+        $steps = self::align(
+            $this->oldDefinitions->inPlace($this->old['children'] ?? []),
+            $this->nextDefinitions->inPlace($this->next['children'] ?? []),
+        );
         $templates = $this->runTemplates($steps);
         $out = [];
         $levels = [];
-        [$oldAt, $nextAt] = [0, 0];
         foreach ($steps as $at => $step) {
-            // The steps hold the blocks of each side in order.
-            if (isset($step['old'])) {
-                $this->oldDefinitions = $old[$oldAt++][1];
-            }
-            if (isset($step['next'])) {
-                $this->nextDefinitions = $next[$nextAt++][1];
-            }
             if (($this->options['sections'] ?? true) !== false && $this->appendHeadingStep($step, $levels, $out)) {
                 continue;
             }

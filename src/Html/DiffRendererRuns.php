@@ -51,6 +51,7 @@ trait DiffRendererRuns
                 $first = $at;
             }
             $kind = $type;
+            unset($step['next'][DiffDefinitions::FIELD]);
             $runs[$first][] = $step['next'];
             $html[$at] = '';
         }
