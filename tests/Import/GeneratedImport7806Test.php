@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Option\ImportFormat;
+use MarkupCarve\Carve\Option\PhpImport;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Import of shapes that generated input found.
+ */
+final class GeneratedImport7806Test extends TestCase
+{
+    /**
+     * @return iterable<string, array{\MarkupCarve\Carve\Option\ImportFormat, string, string, list<string>}>
+     */
+    public static function imports(): iterable
+    {
+        $carrier = static fn (string $attrs, string $lang): string => '<p><a href="/u" data-carve-ref="l" data-carve-ref-attrs="'
+            . $attrs . '" lang="' . $lang . '">a</a></p>';
+
+        yield 'definition language beside a lang that is no tag' => [
+            ImportFormat::Html, $carrier('{:en}', 'en_US'), "[a][l]{lang=en_US}\n\n{:en}\n[l]: /u\n", [],
+        ];
+
+        yield 'definition language that hides its own lang key' => [
+            ImportFormat::Html, $carrier('{:en lang=en_US}', 'en_US'), "[a][l]{lang=en_US}\n\n{:en lang=en_US}\n[l]: /u\n", [],
+        ];
+
+        yield 'definition with a lang key alone' => [
+            ImportFormat::Html, $carrier('{lang=en_US}', 'en_US'), "[a][l]\n\n{lang=en_US}\n[l]: /u\n", [],
+        ];
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Option\ImportFormat $format
+     * @param string $input
+     * @param string $source
+     * @param list<string> $codes
+     */
+    #[DataProvider('imports')]
+    public function testTheImport(ImportFormat $format, string $input, string $source, array $codes): void
+    {
+        $result = Carve::importDocument($input, host: new PhpImport(from: $format));
+
+        self::assertSame($source, $result->source);
+        $losses = array_filter(
+            $result->diagnostics,
+            static fn (Diagnostic $d): bool => $d->channel !== Channel::ImportAssessment,
+        );
+        self::assertSame($codes, array_values(array_map(static fn (Diagnostic $d): string => $d->code->value, $losses)));
+    }
+}
