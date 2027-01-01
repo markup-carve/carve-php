@@ -60,7 +60,7 @@ final class GfmTextEmails implements InlineParserInterface
     public function parse(InlineParserContext $context): bool
     {
         $text = Html5EntityDecoder::decode($context->getFullMatch());
-        if (strspn($text, self::LOCAL . '@:') === 0) {
+        if (strspn($text, self::LOCAL . '@:/') === 0) {
             return false;
         }
         $context->getCursor()->advanceBy($context->getFullMatchLength());
@@ -188,10 +188,10 @@ final class GfmTextEmails implements InlineParserInterface
      */
     private function schemeBefore(string $text, int $start, int $from): string
     {
-        foreach ([self::SCHEME, self::XMPP] as $scheme) {
+        foreach ([self::SCHEME => self::LOCAL, self::XMPP => self::ALNUM] as $scheme => $word) {
             $at = $start - strlen($scheme);
             if ($at >= $from && substr_compare($text, $scheme, $at, strlen($scheme)) === 0) {
-                return $at === 0 || strspn($text, self::ALNUM, $at - 1, 1) === 0 ? $scheme : '';
+                return $at === 0 || strspn($text, $word, $at - 1, 1) === 0 ? $scheme : '';
             }
         }
 
