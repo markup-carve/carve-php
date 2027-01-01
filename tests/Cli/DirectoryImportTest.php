@@ -96,6 +96,16 @@ final class DirectoryImportTest extends TestCase
         self::assertSame('gfm', $report['sourceFormat']);
     }
 
+    public function testReportsWhyADestinationIsUnresolved(): void
+    {
+        $report = $this->reportOf("[a](../x.md) [b](#%zz) [c](<>)\n");
+        self::assertSame(
+            ['outside source directory', 'invalid URL encoding'],
+            array_column($report['files'][0]['links'], 'reason'),
+        );
+        self::assertCount(2, $report['files'][0]['links']);
+    }
+
     public function testConvertsTreeRewritesLinksCopiesAssetsAndReports(): void
     {
         mkdir($this->root . '/src/sub');

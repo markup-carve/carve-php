@@ -120,21 +120,22 @@ final class DirectoryLinks
      */
     private function checkDestination(string $href, bool $reported): ?string
     {
-        if (preg_match('~^[a-z][a-z0-9+.-]*:|^//~i', $href) === 1) {
+        if ($href === '' || preg_match('~^[a-z][a-z0-9+.-]*:|^//~i', $href) === 1) {
             return null;
         }
-        if (str_starts_with($href, '/')) {
-            return $this->unresolved($href, 'site-root path needs route mapping', $reported);
-        }
         $parts = parse_url($href);
-        if ($parts === false) {
-            return $this->unresolved($href, 'invalid URL', $reported);
+        $refused = $this->refusal($href);
+        if ($refused !== null || $parts === false) {
+            return $this->unresolved($href, $refused ?? 'invalid URL', $reported);
         }
         $rawPath = $parts['path'] ?? '';
         $source = $this->source;
         $relative = $rawPath === '' ? $source : (dirname($source) === '.' ? $rawPath : dirname($source) . '/' . $rawPath);
         $normalized = self::normalizePath(rawurldecode($relative));
-        $mapped = $normalized === null ? null : preg_replace('/\.(md|markdown)$/i', '.crv', $normalized);
+        if ($normalized === null) {
+            return $this->unresolved($href, 'outside source directory', $reported);
+        }
+        $mapped = preg_replace('/\.(md|markdown)$/i', '.crv', $normalized);
         if ($mapped === null || !isset($this->outputs[$mapped])) {
             return $this->unresolved($href, 'target missing from output', $reported);
         }
@@ -156,6 +157,19 @@ final class DirectoryLinks
         }
 
         return $newHref;
+    }
+
+    /**
+     * Why a destination names no file, before the files are asked.
+     */
+    private function refusal(string $href): ?string
+    {
+        if (str_starts_with($href, '/')) {
+            return 'site-root path needs route mapping';
+        }
+        $isEncoded = preg_match('/%(?![0-9a-f]{2})/i', $href) !== 1 && preg_match('//u', rawurldecode($href)) === 1;
+
+        return $isEncoded ? null : 'invalid URL encoding';
     }
 
     private function unresolved(string $href, string $reason, bool $reported): null
