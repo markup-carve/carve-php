@@ -137,7 +137,10 @@ final class DiffRenderer
             $html .= ($html === '' ? '' : "\n") . $notes;
         }
 
-        return $diff->reconcile($html, $nextRender->html(clone $opts));
+        // The ids are matched by their order, so the render places the notes as the fragments do.
+        $opts->fragmentTargets = $diff->nextTargets;
+
+        return $diff->reconcile($html, $nextRender->html($opts));
     }
 
     /**
