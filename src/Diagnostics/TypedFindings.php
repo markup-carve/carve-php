@@ -301,6 +301,9 @@ final class TypedFindings
                 if ($frame->kind === Frame::INCLUDE || $attrs?->id === null || !$span->holds($frame->start)) {
                     continue;
                 }
+                if ($findings->inSnippetValue($frame->start)) {
+                    continue;
+                }
                 $range = $attrs->idRange;
                 if ($frame->kind === Frame::FRONTMATTER && $range !== null) {
                     // CC-1603: a metadata key is reported from the start of its block.
@@ -381,6 +384,24 @@ final class TypedFindings
         }
 
         return false;
+    }
+
+    /**
+     * C2-A-039: an id in the value of a snippet definition is no anchor. The definitions stand in source order.
+     */
+    private function inSnippetValue(int $offset): bool
+    {
+        [$low, $high] = [0, count($this->snippetFrames)];
+        while ($low < $high) {
+            $middle = intdiv($low + $high, 2);
+            if ($this->snippetFrames[$middle]->end <= $offset) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        return $offset >= 0 && isset($this->snippetFrames[$low]) && $this->snippetFrames[$low]->start <= $offset;
     }
 
     public function snippetDefinition(Frame $frame): void
