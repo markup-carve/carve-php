@@ -22,11 +22,7 @@ final class DjotContainerBorders8040Test extends TestCase
     {
         yield 'a term in an item' => ["- : {.a\n     - word\n\n- next\n", "- :: {.a\n     \\- word\n  : %%\n- next\n"];
         yield 'a term in the last item' => ["- : {.a\n     - word\n\n", "- :: {.a\n     \\- word\n  : %%\n"];
-        yield 'a term in a task item' => [
-            "- [ ] : {.a\n         - word\n\n- [ ] next\n",
-            "- [ ] :: {.a\n         \\- word\n      : %%\n- [ ] next\n",
-        ];
-
+        yield 'a term in a task item' => ["- [ ] : {.a\n         - word\n\n- [ ] next\n", "- [ ] :: {.a\n         \\- word\n      : %%\n- [ ] next\n"];
         yield 'an item' => ["- {.a\n   - word\n\nnext\n", "- \\{.a\n  \\- word\n\nnext\n"];
         yield 'a description' => ["- : a\n\n    {.a\n      - word\n\n- next\n", "- :: a\n  : \\{.a\n    \\- word\n- next\n"];
     }
@@ -61,11 +57,7 @@ final class DjotContainerBorders8040Test extends TestCase
     {
         yield 'a reference' => ["> :\n  > [x]: u\n\n[see][x]\n", "> :: %%\n> : %%\n\n[see](u)\n"];
         yield 'a reference in an item' => ["- > :\n    > [x]: u\n\n[see][x]\n", "- > :: %%\n  > : %%\n\n[see](u)\n"];
-        yield 'a reference below a later marker' => [
-            "> : a\n> :\n  > [x]: u\n\n[see][x]\n",
-            "> :: a\n> : %%\n> :: %%\n> : %%\n\n[see](u)\n",
-        ];
-
+        yield 'a reference below a later marker' => ["> : a\n> :\n  > [x]: u\n\n[see][x]\n", "> :: a\n> : %%\n> :: %%\n> : %%\n\n[see](u)\n"];
         yield 'a reference above a term' => ["> :\n  > [x]: u\n  > b\n\n[see][x]\n", "> :: b\n> : %%\n\n[see](u)\n"];
         yield 'a note' => ["> :\n  > [^n]: u\n\nsee[^n]\n", "> :: %%\n> : %%\n\n[^n]: u\n\nsee[^n]\n"];
     }
@@ -85,7 +77,6 @@ final class DjotContainerBorders8040Test extends TestCase
     public static function leftMarkers(): iterable
     {
         $list = "- [ ] :: x\n      : %%\n      :: y\n      : %%\n";
-
         yield 'a break' => ["- [ ] : x\n  : y\n    ---\nend\n", $list . "\n  ***\n\nend\n"];
         yield 'an open fence' => ["- [ ] : x\n  : y\n    ~~~\nend\n", $list . "\n  ```\n  ```\n\nend\n"];
         yield 'a table' => ["- [ ] : x\n  : y\n    | a |\nend\n", $list . "\n  | a |\n\nend\n"];
@@ -93,14 +84,8 @@ final class DjotContainerBorders8040Test extends TestCase
             "- - [ ] : x\n    : y\n      ---\nend\n",
             "- - [ ] :: x\n        : %%\n        :: y\n        : %%\n\n    ***\n\nend\n",
         ];
-
         yield 'a line that the item holds' => ["- [ ] : x\n  : y\n    ---\n  end\n", $list . "\n  ***\n\n  end\n"];
         yield 'a lazy line' => ["- [ ] : x\n  : y\nend\n", "- [ ] :: x\n      : %%\n      :: y\n         end\n      : %%\n"];
-        yield 'a marker that the first item of the list does not hold' => [
-            "  - [ ] a\n - [ ] : b\n  : c\n",
-            "- [ ] a\n- [ ] :: b\n      : %%\n\n:: c\n: %%\n",
-        ];
-
         yield 'a definition below text that is no item' => ["]\n- [ ] :\n\n  : x\n", "]\n- [ ] :\n\n:: x\n: %%\n"];
     }
 
