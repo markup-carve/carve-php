@@ -764,6 +764,7 @@ trait WriteStructuralRecovery
         $written = $this->writeOnceWithDiagnostics($tree, $layout, $options, $readsSupplied);
         if (
             $this->legacyRecovery || !$this->onlyStructuralLoss($written)
+            || ($tree instanceof Node && (new LostCellBlocks($this->nodeRead))->in($tree, $written))
             || ($tree instanceof Document && (new UnreadableShapes())->in($tree))
         ) {
             return $written;
