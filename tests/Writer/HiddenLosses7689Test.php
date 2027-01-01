@@ -38,7 +38,7 @@ final class HiddenLosses7689Test extends TestCase
             'data alone' => [
                 '{"type":"paragraph","children":[{"type":"text","value":"d"}],"data":{"carve.wiki":1}}',
                 "d\n",
-                ['field-unspellable /children/0/data'],
+                ['field-unspellable /extensions', 'field-unspellable /children/0/data'],
             ],
             'metadata beside a block without a source' => [
                 '{"type":"paragraph","children":[{"type":"text","value":"d"}],"metadata":{"title":[{"type":"text","value":"q"}]}},'
