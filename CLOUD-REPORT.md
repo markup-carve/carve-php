@@ -21,7 +21,7 @@ Branch `cloud/b13-php-shared1`, base `origin/main` at dc15492. "Comment N" is th
 | 72 (second part) | A pair that holds only an empty ruby is left out; both are reported, `- %%` in an item | 77bb0db |
 | 20 | A blank before a ruby that starts with a line break is no loss | 5ad2bee |
 
-3c0372a and 2fad8c8 only wrap long lines.
+3c0372a and 2fad8c8 only wrap long lines. 35a2600 shares the search for the `footnotes` directive and keeps the type ratchet at its baseline.
 
 One existing expectation changed: three offsets in `tests/Html/LossIncludeChain7871Test.php` (5 to 9, 14 to 18, 3 to 4). They pinned the start of the element in an included file. C2-W-138 puts the range at the attribute, and comment 66 names that result.
 
@@ -67,7 +67,7 @@ Run file by file with `-d pcov.enabled=0 -d memory_limit=3G`.
 
 | Folder | Tests | Assertions | Failures |
 |---|---|---|---|
-| tests/Writer | 11059 | 50496 | 0 |
+| tests/Writer (554 files) | 9418 | 65695 | 0 |
 | tests/Html, tests/Lint | 13472 | 68725 | 0 |
 | tests/Import, tests/Export | 5351 | 125364 | 20 |
 | tests/Conformance | 15273 | 21931 | 89 |
@@ -80,9 +80,10 @@ Run file by file with `-d pcov.enabled=0 -d memory_limit=3G`.
 - The 20 import failures are in `DjotAttributeKeys6557Test` (8), `GfmControlUrl7212Test` (5), `GfmImportBatch6PortTest` (3) and `SharedImportCauses7831Test` (4). The base fails with the same number in each file. They are about control characters and attribute keys; the cause was not looked into, the installed library versions or the PHP version are likely.
 - phpcs over the whole repository: clean.
 - phpstan over the whole repository: 43 errors, the same 43 as on the base. `tests/Html/LossIncludeChain7871Test.php:147`, analyzed alone, has one more that the base has too.
-- `check-complexity.php`: 0 functions over 15. `check-internal-types.php`, `generate-tables.php --check` and `check-ledger-refs.mjs --engine carve-php`: pass. `check-type-ratchet.php` and `api-reference.php --check` ended without an error message.
+- `check-complexity.php`: 0 functions over 15. `check-internal-types.php`, `generate-tables.php --check` and `check-ledger-refs.mjs --engine carve-php`, `check-type-ratchet.php`, `api-reference.php --check`: pass. `writer-gates.php`: no failures (last block: 2304 inputs, 0 refused, 0 losses).
+- After the last code change (35a2600) these ran again without a failure of their own: Html, Export, Lint, PublicApi, Render, Extension, Include, Cli, Conformance and Writer. The other folders ran before it.
 
-Not run: `fuzz.php`, `linearity.php`, `roundtrip.php`, `writer-gates.php`, the consumer smoke test, and the codex review.
+`roundtrip.php` did not end within 60 seconds and was stopped, so it has no result. Not run: `fuzz.php`, `linearity.php`, the consumer smoke test, and the codex review.
 
 ### Output of the spec repository
 
@@ -139,7 +140,8 @@ Output seen on the base:
 | 47 | `data-wikilink=""` |
 | 49 | `[X](#x)` |
 | 53 | `a \[a](b)` |
-| 54 | the reference is resolved as in `render` and marked as a whole |
+| 24 (second row) | `fmt` leaves the input unchanged, and the import of the last example is stable under `fmt` |
+| 54 | `<del class="carve-diff">[one][H]</del><ins class="carve-diff">[two][H]</ins>` |
 | 55 | `<p>a[^1] one</p>` |
 | 56 | `- z`, `- a`, the break reported |
 | 57 | `: \*b*` |
@@ -184,14 +186,14 @@ Reports:
 - **19**: the empty text beside the comment in a line block is not reported.
 - **21 (2)**: the outer note is reported instead of the inner one.
 - **37**: the paragraph is reported instead of the empty text; in a cell the empty text is not reported. The code says on purpose that the parent reports it, as the other engines do, so this needs one decision for all engines.
-- **62**: a code span with CR LF beside raw HTML is reported at the node and at its value, and a code span that reads back is reported in front of a math span over a blank line. The entries for the math span and for the literal span were measured but not worked on: the literal span is now written with its closing backtick escaped (``!`a⏎⏎b\`[q](u)`b` ``) and only it is reported. Whether the link and the second span are lost there was not checked.
+- **62**: a code span with CR LF beside raw HTML is reported at the node and at its value, and a code span that reads back is reported in front of a math span over a blank line. The literal span over a blank line is now written as ``!`a⏎⏎b\`[q](u)`b` ``; the link and the second code span read back, so only the literal span is lost and the single report is right. The other entries of this comment were not worked on.
+- **4**: the source is as in the comment, but the base reports more than the comment says for this engine: also `1/value` and `2/value`. The text `x` reads back, so `2/value` looks false. Found at the end, not fixed.
 
 Forms:
 
 - **7**: `\![\]*b*[^](u)`; expected `\![\]*b*\[^](u)`.
 - **18**: the collapsed ruby is written `\[^a(y)]\[]`; `[\^a(y)][]` would read back.
-- **24**: both rows as in the comment for the import; `fmt` leaves the second input unchanged on the base.
-- **4**: not checked, the tree I built was not a valid one.
+- **24** (first row): `/x/{/\{\//}`; carve-js writes `/x/{/\{//}`. Both read back.
 
 ## Cases for the spec
 
@@ -209,7 +211,7 @@ Expected outputs without a shared case that I know of. The tests named `*8736Tes
 | `{{ f.crv #T }}` with `[l]: /a` above `# T` and `[l]: /b` below it | the duplicate at 5:1 of `f.crv`; the same for a snippet, a footnote and an id | C2-N-086 |
 | a strong that holds `{"type":"ruby","pairs":[]}` behind the text `a` | `a`, `structure-unspellable` at the strong and at the ruby; `- %%` in an item | C2-W-117, C2-W-057 |
 | the text `b ` and a ruby with the base soft break, `x` | `b`, `x(r)`; only the ruby reported | C2-W-151 |
-| a row span of 3 in the third column, second row with one cell | `\| e \| f \| \|` and `field-unspellable` at the row span | C2-W-117, C2-A-093 |
+| a row span of 3 in the third column, second row with one cell | `\| e \| f \| \|` and `field-unspellable` at the row span | C2-W-117 |
 
 The cases of comments 35, 38, 50, 51 (fence) and 77 are about exports and the GFM import, which C2-T-003 leaves outside the spec.
 
