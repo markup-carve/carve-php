@@ -78,6 +78,9 @@ final class GeneratedImport7806Test extends TestCase
                 'in a later block' => ["- x\n\n  {% a\nb\n", "- x\n\n  {% a\n\nb\n"],
                 'below a text, which is no list' => ["x\n- {% a\nb\n", "x\n- {% a\nb\n"],
                 'that is the next item' => ["- {% a\n- b %}\n", "- {% a\n- b %}\n"],
+                'in the text of an item' => ["- x\n  - {% a\nb\n", "- x\n  \\- {% a\n  b\n"],
+                'in an item behind a blank line' => ["- x\n\n  - {% a\nb\n", "- x\n  - {% a\n\nb\n"],
+                'in a second item' => ["- x\n- {% a\nb\n", "- x\n- {% a\n\nb\n"],
             ] as $name => [$input, $source]
         ) {
             yield 'line below an open Djot comment of an item: ' . $name => [ImportFormat::Djot, $input, $source, []];

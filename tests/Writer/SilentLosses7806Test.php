@@ -34,6 +34,31 @@ final class SilentLosses7806Test extends TestCase
     }
 
     /**
+     * C2-W-075: of two references with one key, the text tells which one is lost.
+     */
+    public function testAnImportNamesTheLostOneOfTwoReferencesWithOneKey(): void
+    {
+        $key = static fn (string $text): array => self::paragraph(
+            ['type' => 'link', 'key' => 'c', 'namespace' => 'link', 'refForm' => 'shortcut', 'children' => [self::text($text)]],
+        );
+        $define = ['type' => 'link_reference_definition', 'key' => 'c', 'namespace' => 'link', 'href' => '/u'];
+        foreach ([['x', 'c', 0], ['c', 'x', 1]] as [$first, $second, $lost]) {
+            $tree = Carve::decodeTree((string)json_encode([
+                'type' => 'document',
+                'astVersion' => '3.0',
+                'children' => [$key($first), $key($second), $define],
+            ]));
+            $written = Writer::writeWithDiagnostics($tree, null, [], false);
+
+            $this->assertSame("[$first]\n\n[$second]\n\n[c]: /u\n", $written->source);
+            $this->assertSame(
+                ["structure-unspellable /children/$lost/children/0"],
+                array_map(static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path, $written->diagnostics),
+            );
+        }
+    }
+
+    /**
      * C2-W-075: the write of an import reads the keys back without the comparison of a supplied tree.
      */
     public function testAnImportReportsALostReferenceBesideAChangedKey(): void

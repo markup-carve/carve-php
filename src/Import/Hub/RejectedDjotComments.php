@@ -29,6 +29,7 @@ final class RejectedDjotComments
         $items = new RejectedCommentItems();
         for ($i = 0, $count = count($lines); $i < $count; $i++) {
             $line = $lines[$i];
+            $opensItem = $items->opens($line, $i === $itemEnd);
             if ($i === $itemEnd) {
                 $out[] = '';
                 $listOpen = $paragraphOpen = false;
@@ -72,6 +73,7 @@ final class RejectedDjotComments
                 if (!$marker && $listOpen && $brace === strlen($quote)) {
                     $out[] = $quote === '' ? '' : rtrim($quote);
                     $listOpen = false;
+                    $items->leave();
                     $paragraphOpen = false;
                 }
                 if ($closesQuote || self::headingBefore($lines, $i, $quote, $paragraphOpen)) {
@@ -84,7 +86,7 @@ final class RejectedDjotComments
                     self::keepQuotePrefix($lines[$refusal], $quote);
                 }
                 self::keepInnerCommentOpeners($lines, $i, $quote, $quotedParagraph);
-                $itemEnd = $items->end($lines, $refusal, $quote === '' && ($listOpen || ($marker && !$paragraphOpen)));
+                $itemEnd = $items->end($lines, $refusal, $quote === '' && (($marker && $opensItem) || (!$marker && $listOpen)));
                 $line = substr_replace($line, '\\', $brace, 0);
             }
             $out[] = $line;
