@@ -35,6 +35,20 @@ final readonly class FormRow
     }
 
     /**
+     * Whether each cell of the row is a header cell.
+     */
+    public function isHeader(): bool
+    {
+        foreach ($this->row->children as $cell) {
+            if ($cell instanceof TableCell && !$cell->header) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * The path of the content of a cell.
      */
     public function contentPath(int $cell): string

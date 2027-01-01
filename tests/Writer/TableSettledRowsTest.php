@@ -117,6 +117,18 @@ final class TableSettledRowsTest extends TestCase
     }
 
     /**
+     * A header row that is written on its own opens the table, so it has other marks than behind the rows of the source.
+     */
+    public function testAnOpenHeaderRowKeepsTheMarksAndTakesItsEscapes(): void
+    {
+        $lossy = '<tr><td><table><tr><td></td></tr></table></td></tr>';
+        $result = Carve::importDocument('<table>' . $lossy . '<tr><th>"</th><th>~a~</th></tr></table>');
+
+        self::assertSame("| |\n|= \\\" |= \\~a~ |\n", $result->source);
+        self::assertSame($result->source, Carve::format($result->source));
+    }
+
+    /**
      * An escape of the first write that the row does not need still goes, and one that lint asks for still comes.
      */
     public function testAnOpenRowStillTakesTheFormOfItsOwnWrite(): void
