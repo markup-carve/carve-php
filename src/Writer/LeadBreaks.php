@@ -150,13 +150,21 @@ final class LeadBreaks
     }
 
     /**
-     * Whether a soft break stands in front of the content of a term, which starts on the line of its marker.
+     * Whether a soft break stands in front of the content of a term, which starts on the line of its marker. No-break
+     * spaces alone have no spelling there (C2-W-022), so they are no content. An earlier pass may have put them in a text.
      */
     public function leadsTerm(Node $term): bool
     {
-        [$breaks, $hasContent] = $this->leading($this->nodeRead->childList($term));
+        $inlines = $this->nodeRead->childList($term);
+        $breaks = $this->leading($inlines)[0];
+        foreach ($breaks === [] ? [] : $inlines as $inline) {
+            $text = $inline instanceof Text ? str_replace("\u{A0}", '', $inline->value) : null;
+            if ($text !== '' && !$this->nodeRead->isAny($inline, [NodeType::SoftBreak, NodeType::NonBreakingSpace])) {
+                return true;
+            }
+        }
 
-        return $hasContent && $breaks !== [];
+        return false;
     }
 
     /**
