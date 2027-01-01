@@ -31,6 +31,13 @@ final readonly class DiffMarkup
     private const INERT_ATTRIBUTE = '/\s(?:id|name|data-carve-[\w-]+|data-source-[\w-]+)="[^"]*"/';
 
     /**
+     * Attributes that note the source of a node and say nothing of its content.
+     *
+     * @var string
+     */
+    private const ANNOTATION = '/\s(?:data-source-line|data-carve-snippet|data-carve-footnote-label)="[^"]*"/';
+
+    /**
      * C2-H-021: a heading below level six is a `div` with the heading role.
      *
      * @var string
@@ -127,10 +134,23 @@ final readonly class DiffMarkup
      */
     public function inert(string $html): string
     {
+        return $this->withoutAttributes(self::INERT_ATTRIBUTE, $html);
+    }
+
+    /**
+     * `$html` without the annotations of `roundtrip` and `sourceLines`, to compare what it shows.
+     */
+    public function unannotated(string $html): string
+    {
+        return $this->withoutAttributes(self::ANNOTATION, $html);
+    }
+
+    private function withoutAttributes(string $pattern, string $html): string
+    {
         return $this->replaceMatches(
             '/<[A-Za-z][^>]*>/',
             $html,
-            static fn (string $tag): string => preg_replace(self::INERT_ATTRIBUTE, '', $tag) ?? $tag,
+            static fn (string $tag): string => preg_replace($pattern, '', $tag) ?? $tag,
         );
     }
 
