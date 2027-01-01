@@ -476,8 +476,16 @@ trait InlineRules3
     private function textFollows(array $nodes, int $at): bool
     {
         $k = $at + 1;
-        while ($this->isBracedComment($nodes[$k] ?? null)) {
-            $k++;
+        if ($this->isBracedComment($nodes[$k] ?? null)) {
+            [$list, $start, $end] = $this->commentRun ?? [[], 0, 0];
+            if ($k < $start || $k >= $end || $nodes !== $list) {
+                $end = $k;
+                while ($this->isBracedComment($nodes[++$end] ?? null)) {
+                    continue;
+                }
+                $this->commentRun = [$nodes, $k, $end];
+            }
+            $k = $end;
         }
 
         return ($nodes[$k] ?? null) instanceof Node
