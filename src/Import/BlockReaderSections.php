@@ -233,7 +233,7 @@ trait BlockReaderSections
         $behind = false;
         while ($current->parent !== null) {
             $parent = $current->parent;
-            $behind = $behind || $this->blocksBehind($current, $parent->children);
+            $behind = $behind || $this->blocksBehind($current, $parent);
             if ($parent->kind === HtmlNode::ROOT || $parent->isElement('body')) {
                 return $behind;
             }
@@ -248,11 +248,31 @@ trait BlockReaderSections
 
     /**
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
-     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $siblings
+     * @param \MarkupCarve\Carve\Import\HtmlNode $parent
      */
-    private function blocksBehind(HtmlNode $node, array $siblings): bool
+    private function blocksBehind(HtmlNode $node, HtmlNode $parent): bool
     {
-        foreach (array_slice($siblings, (int)array_search($node, $siblings, true) + 1) as $sibling) {
+        $at = (int)array_search($node, $parent->children, true);
+        [$from, $block] = $this->nextBlocks[$parent] ?? [PHP_INT_MAX, 0];
+        if ($at < $from || $at >= $block) {
+            $block = $this->nextBlock(array_values($parent->children), $at + 1);
+            $this->nextBlocks[$parent] = [$at, $block];
+        }
+
+        return $block < count($parent->children);
+    }
+
+    /**
+     * The index of the first block from `$at` on, the number of siblings where there is none.
+     *
+     * @param list<\MarkupCarve\Carve\Import\HtmlNode> $siblings
+     * @param int $at
+     */
+    private function nextBlock(array $siblings, int $at): int
+    {
+        $count = count($siblings);
+        for (; $at < $count; $at++) {
+            $sibling = $siblings[$at];
             if ($sibling->isBlank()) {
                 continue;
             }
@@ -264,10 +284,10 @@ trait BlockReaderSections
                 }
             }
 
-            return true;
+            return $at;
         }
 
-        return false;
+        return $count;
     }
 
     /**

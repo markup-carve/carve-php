@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Tables;
+use WeakMap;
 
 /**
  * Blocks: the flow of C2-M-011 to C2-M-013, the block elements (C2-M-023 to C2-M-030), the conventions of C2-M-035 on
@@ -34,8 +35,15 @@ final class BlockReader
 
     private ImportContext $context;
 
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, array{int, int}> For a parent, an index of its children and
+     *   that of the first block behind it.
+     */
+    private WeakMap $nextBlocks;
+
     public function __construct(InlineReader $inline)
     {
+        $this->nextBlocks = new WeakMap();
         $this->inline = $inline;
         $this->context = $inline->context;
         $this->lists = new ListReader($this);
