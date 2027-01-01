@@ -80,6 +80,16 @@ final class DiffReviewEdges8736Test extends TestCase
         }
     }
 
+    public function testTextLikeAnAnnotationInAnAttributeIsAChange(): void
+    {
+        $source = "a[^1]\n\n[^1]: n\n\n  ```=html\n  <div title='text data-source-line=\"%s\"'>hi</div>\n  ```";
+        foreach ([[], [$this->transform()]] as $extensions) {
+            $options = new Options(rawHtml: true, extensions: $extensions);
+            $html = $this->assertAfterSide(sprintf($source, 'x'), sprintf($source, 'y'), $options);
+            self::assertSame(1, substr_count($html, '<del'), $html);
+        }
+    }
+
     private function assertAfterSide(string $old, string $next, Options $options): string
     {
         $html = Carve::renderDiff(Carve::parse($old), Carve::parse($next), $options);

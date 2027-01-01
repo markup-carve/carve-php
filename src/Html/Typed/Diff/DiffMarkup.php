@@ -29,14 +29,14 @@ final readonly class DiffMarkup
      *
      * @var string
      */
-    private const INERT_ATTRIBUTE = '/\s(?:id|name|data-carve-[\w-]+|data-source-[\w-]+)="[^"]*"/';
+    private const INERT_ATTRIBUTE = '\s(?:id|name|data-carve-[\w-]+|data-source-[\w-]+)';
 
     /**
      * Attributes that note the source of a node and say nothing of its content.
      *
      * @var string
      */
-    private const ANNOTATION = '/\s(?:data-source-line|data-carve-snippet(?:-mark|-scope)?|data-carve-footnote-label)="[^"]*"/';
+    private const ANNOTATION = '\s(?:data-source-line|data-carve-snippet(?:-mark|-scope)?|data-carve-footnote-label)';
 
     /**
      * C2-H-021: a heading below level six is a `div` with the heading role.
@@ -143,8 +143,11 @@ final readonly class DiffMarkup
 
     private function withoutAttributes(string $pattern, string $html): string
     {
+        // Each other attribute is skipped whole, since its value may hold text like one of `$pattern`.
+        $pattern = '/' . $pattern . '="[^"]*"|\s[^\s=>]+=(?:"[^"]*"|\'[^\']*\')(*SKIP)(*F)/';
+
         return $this->replaceMatches(
-            '/<[A-Za-z][^>]*>/',
+            self::HTML_TAG,
             $html,
             static fn (string $tag): string => preg_replace($pattern, '', $tag) ?? $tag,
         );
