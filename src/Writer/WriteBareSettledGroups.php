@@ -116,7 +116,8 @@ trait WriteBareSettledGroups
             return false;
         }
         $escapes = [];
-        foreach (array_intersect_key($byBlock, $blocks) as $own) {
+        foreach (array_keys($blocks) as $index) {
+            $own = $byBlock[$index] ?? [];
             $escapes += $own;
             $count -= array_sum(array_map(count(...), $own));
         }
