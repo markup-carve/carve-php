@@ -402,7 +402,7 @@ trait CommandOutput
         $flat = Carve::write((new IncludeSplice($sources))->document($result->tree));
         // C2-T-048: an extension may leave out what the plain render shows, and the other way round.
         $renders = [(new CliOptions($unclaimed, CliOptions::RENDER))->options];
-        if (isset($options['extensions'])) {
+        if (($options['extensions'] ?? []) !== []) {
             $renders[] = $given;
         }
         foreach ($renders as $render) {
