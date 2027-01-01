@@ -104,10 +104,7 @@ final class FragmentDefinitions
         ksort($picked);
         $out = [];
         foreach ($picked as $at => $_) {
-            // The fragment of a definition holds it already, and no other fragment writes its template.
-            if (!$this->definitions[$at] instanceof SnippetDefinition) {
-                $out[] = $this->definitions[$at];
-            }
+            $out[] = $this->definitions[$at];
         }
 
         return $out;

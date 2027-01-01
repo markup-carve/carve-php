@@ -34,7 +34,11 @@ final class PlantumlAttributesTest extends TestCase
                 "<pre class=\"uml\" title=\"T\" role=\"figure\" aria-label=\"uml\">A\n</pre>",
                 ['css_class' => 'uml'],
             ],
-            'empty name' => ["{aria-label=\"\"}\n```plantuml\nA\n```\n", "<pre class=\"plantuml\" aria-label=\"\" role=\"img\">A\n</pre>", []],
+            'empty name' => [
+                "{aria-label=\"\"}\n```plantuml\nA\n```\n",
+                "<pre class=\"plantuml\" aria-label=\"\" role=\"img\">A\n</pre>",
+                [],
+            ],
             'blank name' => [
                 "{aria-labelledby=\" \"}\n```plantuml\nA\n```\n",
                 "<pre class=\"plantuml\" aria-labelledby=\" \" role=\"img\">A\n</pre>",
