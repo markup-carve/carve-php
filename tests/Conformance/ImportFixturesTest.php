@@ -236,6 +236,10 @@ final class ImportFixturesTest extends TestCase
             'losses' => [],
             'lossesComplete' => true,
         ],
+        // C2-W-145: the marks `^` and `<` spell the row span of a cell of two columns.
+        'test-html-8495b8fdcf' => ['carve' => "| A | < | B |\n| ^ | < | C |\n", 'losses' => []],
+        'test-html-a08e375c45' => ['carve' => "| a | < | b |\n| ^ | < | c |\n| 1 | 2 | 3 |\n", 'losses' => []],
+        'test-html-daf1ab6a11' => ['carve' => "| a | < | b |\n| ^ | < | c |\n| 1 | 2 | 3 |\n", 'losses' => []],
     ];
 
     /**
@@ -316,7 +320,7 @@ final class ImportFixturesTest extends TestCase
      */
     private function mismatches(array $case, string $from): array
     {
-        $expected = self::CORRECTED[$case['id']] ?? $case['expected'];
+        $expected = (self::CORRECTED[$case['id']] ?? []) + $case['expected'];
         if (isset(self::PROVENANCE[$case['id']])) {
             unset($expected['tree']['extensions'], $expected['tree']['data']);
         }

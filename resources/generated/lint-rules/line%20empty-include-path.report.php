@@ -13,13 +13,13 @@ return function (): array {
     $functions['f47f84805dad6fe6'] = function (stdClass $record) : mixed {
         return $this->field('text', $record);
     };
-    $functions['08f1b70b6624a4e3'] = function (stdClass $record) : bool {
+    $functions['c1185761707fb0c3'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['include'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['include'][1] ?? null) - self::integer($record->start ?? null)), true);
         if (!is_string($a)) {
             return false;
         }
-        $pattern ??= self::pattern('^\\{\\{ +#[A-Za-z0-9_][A-Za-z0-9_-]* +\\}\\}$', '');
+        $pattern ??= self::pattern('^\\{\\{ +#[A-Za-z0-9_\\u{80}-\\u{10FFFF}][A-Za-z0-9_\\u{80}-\\u{10FFFF}-]* +\\}\\}$', '');
         if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
             return false;
         }
@@ -63,8 +63,8 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['2227e54c84ef5e3e'] = function (stdClass $record) : mixed {
-        return !self::truthy($this->generatedRuleCache['line empty-include-path']['08f1b70b6624a4e3']($record));
+    $functions['41c0a2ef8733fbee'] = function (stdClass $record) : mixed {
+        return !self::truthy($this->generatedRuleCache['line empty-include-path']['c1185761707fb0c3']($record));
     };
     $functions['c71dd9343f43251f'] = function (stdClass $record) : mixed {
         return $this->groups['include'][0] ?? null;

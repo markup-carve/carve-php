@@ -161,7 +161,7 @@ final class TableBuilder
      * @param int $j
      * @param array<int> $seps
      *
-     * @return array<\MarkupCarve\Carve\Block\TableCell>
+     * @return array<int, \MarkupCarve\Carve\Block\TableCell>
      */
     public static function cells(string $s, int $j, array $seps): array
     {

@@ -239,6 +239,53 @@ final class TreeMigrationTest extends TestCase
         self::assertCount(1, $groups[3]['children']);
     }
 
+    /**
+     * C2-B-172: a `^` with its run of `<` joins the wide cell above, so both marks stay. Another `^` below it joins nothing.
+     *
+     * @return array<string, array{list<string>, list<list<string|null>>}> The rows of the old tree and the marks of the new one.
+     */
+    public static function wideMarks(): array
+    {
+        return [
+            'below a wide cell' => [['A<1', '^<2'], [[null, 'colspan', null], ['rowspan', 'colspan', null]]],
+            'a lone mark below a joined run' => [
+                ['A<1', '^<2', '^34'], [[null, 'colspan', null], ['rowspan', 'colspan', null], [null, null, null]],
+            ],
+            'below a run that joins nothing' => [
+                ['A<<1', '^<23', '^456'],
+                [[null, 'colspan', 'colspan', null], [null, 'colspan', null, null], [null, null, null, null]],
+            ],
+        ];
+    }
+
+    /**
+     * @param list<string> $lines
+     * @param list<list<string|null>> $expected
+     */
+    #[DataProvider('wideMarks')]
+    public function testMarksBelowAWideCell(array $lines, array $expected): void
+    {
+        $rows = [];
+        foreach ($lines as $line) {
+            $cells = [];
+            foreach (str_split($line) as $mark) {
+                $span = ['<' => 'colspan', '^' => 'rowspan'][$mark] ?? null;
+                $cells[] = ['type' => 'table_cell', 'header' => false]
+                    + ($span === null ? ['children' => [['type' => 'text', 'value' => $mark]]] : ['span' => $span, 'children' => []])
+                    + ($mark === 'A' ? ['colspan' => (int)strspn($line, '<', 1) + 1, 'rowspan' => count($lines)] : []);
+            }
+            $rows[] = ['type' => 'table_row', 'children' => $cells];
+        }
+        $tree = ['type' => 'document', 'astVersion' => '2.0', 'srcByteLength' => 0, 'children' => [['type' => 'table', 'rows' => $rows]]];
+        $document = MigrationArrays::of(Opts::json($tree))->document;
+        $this->assertIsArray($document);
+        $spans = array_map(
+            static fn (array $row): array => array_map(static fn (array $cell): ?string => $cell['span'] ?? null, $row['children']),
+            $document['children'][0]['children'][0]['children'],
+        );
+        $this->assertSame($expected, $spans);
+    }
+
     public function testSourceLayoutDoesNotDescribeAnotherStoredTree(): void
     {
         $tree = [

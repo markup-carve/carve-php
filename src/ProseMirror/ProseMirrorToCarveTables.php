@@ -188,7 +188,7 @@ trait ProseMirrorToCarveTables
     }
 
     /**
-     * Spans stop at section boundaries, and a cell spanning both ways keeps its columns (C2-B-172 to C2-B-174).
+     * Spans stop at section boundaries (C2-B-172 to C2-B-174).
      *
      * @param array<int, PlacedRow> $placed
      * @param bool $imported

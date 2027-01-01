@@ -51,7 +51,7 @@ final class CodeLineBreak9018Test extends TestCase
     }
 
     /**
-     * @return array<string, array{string, string}>
+     * @return array<string, array{0: string, 1: string, 2?: array<string>}>
      */
     public static function blocks(): array
     {
@@ -60,18 +60,24 @@ final class CodeLineBreak9018Test extends TestCase
             'alone' => ['<pre><br></pre>', "\n"],
             'before a final line feed' => ["<pre>a<br>\n</pre>", "a\n\n"],
             'at several depths' => ['<pre>a<b>b<i>c<br>d</i><br></b>e</pre>', "abc\nd\ne\n"],
-            'beside the code element' => ['<pre>x<br><code>a<br>b</code><br>y</pre>', "a\nb\n"],
+            // C2-M-030: the text beside the code is reported.
+            'beside the code element' => ['<pre>x<br><code>a<br>b</code><br>y</pre>', "a\nb\n", ['import-structure-repaired']],
             'with an attribute' => ['<pre>a<br class="x">b</pre>', "a\nb\n"],
         ];
     }
 
+    /**
+     * @param string $html
+     * @param string $value
+     * @param array<string> $codes
+     */
     #[DataProvider('blocks')]
-    public function testABreakInACodeBlockIsALineFeed(string $html, string $value): void
+    public function testABreakInACodeBlockIsALineFeed(string $html, string $value, array $codes = []): void
     {
         $result = Carve::importDocument($html);
         $block = ImportTree::array($result)['children'][0];
         self::assertSame(['code_block', $value], [$block['type'], $block['value']]);
-        self::assertSame([], $result->codes());
+        self::assertSame($codes, $result->codes());
     }
 
     public function testABreakInRawContentKeptInCode(): void

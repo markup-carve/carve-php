@@ -65,15 +65,6 @@ trait ProseMirrorToCarveBlocks
                 json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, DeepJson::DEPTH),
             ));
         }
-        // A `^` below a cell of more than one column joins nothing (C2-B-172), so such a cell keeps only its columns.
-        if (
-            in_array($type, ['tableCell', 'tableHeader'], true)
-            && Kit::spanCount($attrs['colspan'] ?? null) > 1 && Kit::spanCount($attrs['rowspan'] ?? null) > 1
-        ) {
-            $this->ignored[] = new IgnoredAttribute($path, $type, 'rowspan', new JsonValue(
-                json_encode($attrs['rowspan'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, DeepJson::DEPTH),
-            ));
-        }
         $this->ignoredChildren($pm, 'marks', $path, true);
         $this->ignoredChildren($pm, 'content', $path);
     }

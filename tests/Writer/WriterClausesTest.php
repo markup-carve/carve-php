@@ -274,9 +274,9 @@ final class WriterClausesTest extends TestCase
                 '<table><tr><td rowspan="2">a</td><td>b</td></tr><tr><td>c</td></tr></table>',
                 [],
             ],
-            'C2-W-145 an imported cell with both counts loses its row span' => [
+            'C2-W-145 an imported cell with both counts has the marks of both' => [
                 '<table><tr><td rowspan="2" colspan="2">a</td><td>b</td></tr><tr><td>c</td></tr></table>',
-                ['field-unspellable'],
+                [],
             ],
             'C2-W-057 a row with no cell' => [
                 '<table><thead><tr><th>H</th></tr><tr></tr></thead><tbody><tr><td>a</td></tr></tbody></table>',

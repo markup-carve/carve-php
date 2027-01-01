@@ -94,7 +94,7 @@ final class TableHeadGrid
                 $c++;
             }
             if ($this->pending !== []) {
-                $c = $this->nextFree($r, $c, $cell);
+                $c = $this->nextFree($r, $c, $cells, $at);
             }
             if ($inHead) {
                 $this->head[] = [$cell, $c];
@@ -132,8 +132,13 @@ final class TableHeadGrid
     /**
      * The first free column from `$c`; a row span waiting there is spelled by a `^` that reaches it, otherwise it
      * takes its slots.
+     *
+     * @param int $r
+     * @param int $c
+     * @param array<\MarkupCarve\Carve\Ast\Node\TableCell> $cells
+     * @param int $at
      */
-    private function nextFree(int $r, int $c, TableCell $next): int
+    private function nextFree(int $r, int $c, array $cells, int $at): int
     {
         while (true) {
             while (isset($this->taken[$r][$c])) {
@@ -144,8 +149,11 @@ final class TableHeadGrid
                 return $c;
             }
             unset($this->pending[$c]);
-            if ($next->span === TableCellSpan::Rowspan) {
-                $this->take($r, $held[0] + $held[1], $c, 1, $held[2]);
+            if ($cells[$at]->span === TableCellSpan::Rowspan) {
+                // C2-B-172: the run of `<` cells behind the `^` holds the other columns itself.
+                if ($this->runBehind($cells, $at) !== $held[2] - 1) {
+                    $this->take($r, $held[0] + $held[1], $c, 1, $held[2]);
+                }
 
                 return $c;
             }
@@ -172,15 +180,26 @@ final class TableHeadGrid
         if ($cell->span !== null) {
             return [1, 1, 1];
         }
-        $marked = 0;
-        while (($cells[$at + $marked + 1] ?? null)?->span === TableCellSpan::Colspan) {
-            $marked++;
-        }
+        $marked = $this->runBehind($cells, $at);
         if ($marked > 0 || $cols === 1) {
             return [$rows, 1, $marked + 1];
         }
 
         return [$rows, $cols, $cols];
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node\TableCell> $cells
+     * @param int $at
+     */
+    private function runBehind(array $cells, int $at): int
+    {
+        $run = 0;
+        while (($cells[$at + $run + 1] ?? null)?->span === TableCellSpan::Colspan) {
+            $run++;
+        }
+
+        return $run;
     }
 
     private function count(?int $value): int

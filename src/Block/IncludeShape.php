@@ -62,15 +62,13 @@ final class IncludeShape
                 break;
             }
             if ($s[$p] === '#') {
-                if (isset($out['section'])) {
+                // C2-B-203: with every character at or above U+0080, the name can be each generated heading id.
+                $name = '/\G[A-Za-z0-9_\x80-\xFF][A-Za-z0-9_\x80-\xFF-]*/';
+                if (isset($out['section']) || preg_match($name, $s, $m, 0, $p + 1) !== 1) {
                     return null;
                 }
-                $n = self::ident($s, $p + 1, $end, true);
-                if ($n === 0) {
-                    return null;
-                }
-                $out['section'] = substr($s, $p + 1, $n);
-                $k = $p + 1 + $n;
+                $out['section'] = $m[0];
+                $k = $p + 1 + strlen($m[0]);
 
                 continue;
             }
@@ -142,17 +140,12 @@ final class IncludeShape
      * @param string $s
      * @param int $k
      * @param int $end
-     * @param bool $digitFirst
      *
      * @return int
      */
-    private static function ident(string $s, int $k, int $end, bool $digitFirst): int
+    private static function ident(string $s, int $k, int $end): int
     {
-        if ($k >= $end) {
-            return 0;
-        }
-        $first = $digitFirst ? self::IDENT_FIRST . '0123456789' : self::IDENT_FIRST;
-        if (strpos($first, $s[$k]) === false) {
+        if ($k >= $end || strpos(self::IDENT_FIRST, $s[$k]) === false) {
             return 0;
         }
 
@@ -174,7 +167,7 @@ final class IncludeShape
     private static function option(string $s, int $k, int $end, array &$options, array &$invalid, array &$seen): int
     {
         $start = $k - 1;
-        $n = self::ident($s, $k, $end, false);
+        $n = self::ident($s, $k, $end);
         if ($n === 0) {
             return -1;
         }
@@ -286,7 +279,7 @@ final class IncludeShape
             case 'rows':
                 return self::isRange($value) ? $value : null;
             case 'region':
-                return $value !== '' && self::ident($value, 0, strlen($value), false) === strlen($value) ? $value : null;
+                return $value !== '' && self::ident($value, 0, strlen($value)) === strlen($value) ? $value : null;
             case 'cols':
                 return $quoted ? self::names($value) : (self::isRange($value) ? $value : null);
             case 'shift':

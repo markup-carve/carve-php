@@ -139,7 +139,7 @@ final class SpanMarksWalk
             if ($read->span($cell) === 'colspan' && $isOpen) {
                 $this->cover($this->column);
             }
-            $isMarked = $this->takePending($cell);
+            $isMarked = $this->takePending($cells, $n);
             $changed = $isMarked || $changed;
             $isOpen = $read->span($cell) === null || ($isOpen && !$isMarked && $read->span($cell) === 'colspan');
             $at = $path . '/children/' . $keys[$n];
@@ -155,11 +155,12 @@ final class SpanMarksWalk
             }
             $rowspan = $read->rowspan($cell) ?? 1;
             if ($rowspan > 1) {
-                $this->pending[$this->column] = [$at, $rowspan - 1, $colspan, false];
+                $width = max($colspan, 1 + $this->markedColumns($cells, $n, count($cells)));
+                $this->pending[$this->column] = [$at, $rowspan - 1, $width, false];
             }
             $this->column += 1 + $missing;
         }
-        $changed = $this->takePending(null) || $changed;
+        $changed = $this->takePending($cells, count($cells)) || $changed;
         // A row span that no cell of this row reaches has no place in it.
         foreach ($this->pending as $start => $held) {
             if ($start >= $this->column && $held[1] > 0) {
@@ -232,26 +233,28 @@ final class SpanMarksWalk
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|null $next
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $cells
+     * @param int $n The next cell of the row.
      *
      * @return bool Whether a mark was added.
      */
-    private function takePending(?Node $next): bool
+    private function takePending(array $cells, int $n): bool
     {
+        $next = $cells[$n] ?? null;
         $added = false;
         // A `^` the tree holds at the column is the mark of its row, so none is added.
         while (isset($this->pending[$this->column]) && $this->pending[$this->column][1] > 0 && $this->read->span($next) !== 'rowspan') {
             [$at, , $width, $isCut] = $this->pending[$this->column];
-            // A `^` below a cell of more than one column joins nothing, so that row span stays unspelled.
-            if ($width === 1) {
-                // A `^` with no cell right above it is text, so an empty cell holds the column.
-                $this->out[] = [$isCut ? $this->read->emptyCell() : $this->read->spanMark('rowspan'), $at];
-                $added = true;
-            } else {
-                $this->addUnspelled($at);
+            // A `^` with no cell right above it is text, so an empty cell holds each column.
+            $this->out[] = [$isCut ? $this->read->emptyCell() : $this->read->spanMark('rowspan'), $at];
+            // C2-B-172: below a wider cell, the `^` joins with one `<` for each other column. The row may start with some.
+            $missing = $width - ($isCut ? 0 : $this->markedColumns($cells, $n - 1, $width));
+            for ($behind = 1; $behind < $missing; $behind++) {
+                $this->out[] = [$isCut ? $this->read->emptyCell() : $this->read->spanMark('colspan'), $at];
             }
+            $added = true;
             $this->pending[$this->column][1]--;
-            $this->column += $width;
+            $this->column += $missing;
         }
 
         return $added;

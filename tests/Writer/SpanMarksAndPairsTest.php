@@ -44,11 +44,11 @@ final class SpanMarksAndPairsTest extends TestCase
                 "| a | b | c |\n| ^ | d | ^ |\n| ^ | e | f |\n",
                 [],
             ],
-            'C2-W-145 a cell with both counts loses its row span' => [
+            'C2-W-145 a cell with both counts has the marks of both' => [
                 '<table><tr><td rowspan="2" colspan="2">a</td><td>b</td></tr><tr><td>c</td></tr>'
                 . '<tr><td>1</td><td>2</td><td>3</td></tr></table>',
-                "| a | < | b |\n| c |\n| 1 | 2 | 3 |\n",
-                ['/children/0/children/0/children/0/children/0/rowspan'],
+                "| a | < | b |\n| ^ | < | c |\n| 1 | 2 | 3 |\n",
+                [],
             ],
         ];
     }

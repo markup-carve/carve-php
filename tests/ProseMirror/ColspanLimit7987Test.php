@@ -68,9 +68,9 @@ final class ColspanLimit7987Test extends TestCase
                     '/children/0/children/0/children/1/children/0/colspan',
                 ],
             ],
-            'with a cut row span' => [
+            'with a row span' => [
                 self::editor([[self::pm('a', self::HUGE, 2), self::pm('b')], [self::pm('c')]]),
-                $wide . '|' . str_repeat(' |', 1000) . " c |\n",
+                $wide . '| ^ |' . str_repeat(' < |', 999) . " c |\n",
                 [self::COUNT],
             ],
         ];
@@ -229,7 +229,8 @@ final class ColspanLimit7987Test extends TestCase
         self::assertCount(1 + $pads, $short);
         self::assertSame($last, end($short)['attrs']['colspan'] ?? 1);
         self::assertTrue(end($short)['attrs']['carve']['$pad']);
-        self::assertStringEndsWith("| b |\n| c |\n| d |\n", (new ProseMirrorToCarve())->convertWithDiagnostics($doc)->source);
+        $marks = '| ^ |' . str_repeat(' < |', min($colspan, 1000) - 1);
+        self::assertStringEndsWith(" b |\n$marks c |\n| d |\n", (new ProseMirrorToCarve())->convertWithDiagnostics($doc)->source);
     }
 
     /**

@@ -490,9 +490,22 @@ trait TableWriterRules3
         foreach ($rows as $rowPath => $row) {
             $current = [];
             $c = 0;
-            foreach ($this->spans->rows[$rowPath] ?? $this->rowCells($row, (string)$rowPath) as [$cell, $cellPath]) {
+            $wide = null;
+            $wideEnd = 0;
+            $cells = $this->spans->rows[$rowPath] ?? iterator_to_array($this->rowCells($row, (string)$rowPath), false);
+            foreach ($cells as [$cell, $cellPath]) {
                 $span = $this->w->read->span($cell);
+                if ($wide !== null && $c < $wideEnd) {
+                    $current[$c++] = $wide;
+
+                    continue;
+                }
                 $target = self::markTarget($span, $cover, [$previous, $current], [$r, $c]);
+                if ($target !== null && $span === 'rowspan' && $cover['colspan'][$target] > 1) {
+                    // C2-B-172: below a wider cell, the run behind the `^` has to cover exactly the other columns.
+                    $wideEnd = $c + $cover['colspan'][$target];
+                    $wide = $target = $c + 1 + $this->runBehind($cells, $c) === $wideEnd ? $target : null;
+                }
                 if ($target === null) {
                     if ($span !== null) {
                         $blocked[$cellPath] = true;
@@ -550,7 +563,7 @@ trait TableWriterRules3
     }
 
     /**
-     * The covering cell a mark at row `$r` and column `$c` joins, as TableBuilder::spanTarget() reads it, or null.
+     * The covering cell a mark at row `$r` and column `$c` joins, as TypedTableSpans reads it, or null.
      *
      * @param string|null $span
      * @param array{row: array<int>, col: array<int>, colspan: array<int>, rowspan: array<int>} $cover
@@ -574,8 +587,24 @@ trait TableWriterRules3
         }
         $above = $lines[0][$c] ?? null;
 
-        return $above !== null && $cover['colspan'][$above] === 1 && $cover['row'][$above] + $cover['rowspan'][$above] === $r
+        return $above !== null && $cover['col'][$above] === $c && $cover['row'][$above] + $cover['rowspan'][$above] === $r
             ? $above : null;
+    }
+
+    /**
+     * The number of `<` cells directly behind a cell.
+     *
+     * @param array<array{0: \MarkupCarve\Carve\Ast\Node, 1: string}> $cells
+     * @param int $at
+     */
+    private function runBehind(array $cells, int $at): int
+    {
+        $run = 0;
+        while ($this->w->read->span($cells[$at + 1 + $run][0] ?? null) === 'colspan') {
+            $run++;
+        }
+
+        return $run;
     }
 
     /**
