@@ -374,12 +374,12 @@ final class SmartReadBack
         $e = $input->fields($e);
         $a = $input->fields($read);
         foreach ($e as $name => $value) {
-            if ($name !== 'type' && $name !== 'pos' && (!array_key_exists($name, $a) || $a[$name] !== $value)) {
+            if (!in_array($name, ['type', 'pos', 'segments'], true) && (!array_key_exists($name, $a) || $a[$name] !== $value)) {
                 $differing[] = (string)$name;
             }
         }
         foreach (array_keys($a) as $name) {
-            if ($name !== 'pos' && !array_key_exists($name, $e)) {
+            if (!in_array($name, ['pos', 'segments'], true) && !array_key_exists($name, $e)) {
                 $differing[] = (string)$name;
             }
         }

@@ -51,6 +51,7 @@ final class DjotNotePlacement7576Test extends TestCase
         yield 'whitespace code' => ['` `'];
         yield 'whitespace math' => ['$` `'];
         yield 'text in the delimiters of math' => ['\\\(\\\)'];
+        yield 'a span of these delimiters' => ['[\\\(\\\)]{}'];
     }
 
     #[DataProvider('survivingBlocks')]

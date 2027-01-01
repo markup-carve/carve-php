@@ -48,15 +48,58 @@ final class QuoteGlyphLoss9008Test extends TestCase
      */
     public function testAnEqualGlyphIsNoLoss(): void
     {
-        $quote = ['type' => 'smart_punctuation', 'kind' => 'right_single_quote', 'glyph' => '’', 'source' => "'"];
-        $children = [['type' => 'text', 'value' => 'a'], $quote, ['type' => 'text', 'value' => 'b']];
+        $this->assertSame(['/children/0/children/1/kind'], self::lostBetween('a', [
+            ['kind' => 'right_single_quote', 'glyph' => '’', 'source' => "'"],
+        ], 'b'));
+    }
+
+    /**
+     * The left quote reads back as a right one, and so does the apostrophe behind it: its glyph stays.
+     */
+    public function testAQuoteBehindAChangedQuoteKeepsItsGlyph(): void
+    {
+        $path = '/children/0/children/';
+        $this->assertSame([$path . '1/kind', $path . '1/glyph', $path . '2/kind'], self::lostBetween('x', [
+            ['kind' => 'left_double_quote', 'glyph' => '“', 'source' => '"'],
+            ['kind' => 'apostrophe', 'glyph' => '’', 'source' => "'"],
+        ], 'x'));
+    }
+
+    /**
+     * C2-A-188: where a sign came from is no content, so it is no lost field.
+     */
+    public function testTheSourceSegmentsOfADashAreNoLoss(): void
+    {
+        $segments = [['startLine' => 1, 'startColumn' => 2, 'endLine' => 1, 'endColumn' => 4, 'startOffset' => 1, 'endOffset' => 3]];
+        $paths = self::lostBetween('x', [
+            ['kind' => 'en_dash', 'glyph' => '–', 'source' => '--', 'segments' => $segments],
+            ['kind' => 'em_dash', 'glyph' => '—', 'source' => '---'],
+        ], 'x');
+
+        $this->assertNotSame([], $paths);
+        $this->assertSame([], preg_grep('/segments/', $paths));
+    }
+
+    /**
+     * @param string $before
+     * @param list<array<string, mixed>> $signs
+     * @param string $after
+     *
+     * @return list<string|null>
+     */
+    private static function lostBetween(string $before, array $signs, string $after): array
+    {
+        $signs = array_map(static fn (array $sign): array => ['type' => 'smart_punctuation'] + $sign, $signs);
         $tree = Carve::decodeTree(json_encode([
             'type' => 'document',
             'astVersion' => '3.0',
-            'children' => [['type' => 'paragraph', 'children' => $children]],
+            'children' => [[
+                'type' => 'paragraph',
+                'children' => [['type' => 'text', 'value' => $before], ...$signs, ['type' => 'text', 'value' => $after]],
+            ]],
         ], JSON_THROW_ON_ERROR));
 
-        $this->assertSame(['/children/0/children/1/kind'], self::paths(Carve::writeWithDiagnostics($tree)->diagnostics));
+        return self::paths(Carve::writeWithDiagnostics($tree)->diagnostics);
     }
 
     /**

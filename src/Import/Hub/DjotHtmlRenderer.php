@@ -43,9 +43,9 @@ use MarkupCarve\Carve\Import\Whitespace;
 final class DjotHtmlRenderer extends HtmlRenderer
 {
     /**
-     * @var list<string> The end of a math span without content: its delimiters are no text that holds a block.
+     * @var list<string> A math span without content: its delimiters are no text that holds a block.
      */
-    private const EMPTY_MATH = ['>\(\)</span>', '>\[\]</span>'];
+    private const EMPTY_MATH = ['class="math inline">\(\)</span>', 'class="math display">\[\]</span>'];
 
     /**
      * HTML keeps the first spelling and value of a repeated name; classes remain additive.
@@ -188,7 +188,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
         if (preg_match('/^<(?:p|h[1-6])(?:\s[^>]*)?>/i', $html) !== 1) {
             return false;
         }
-        $text = strip_tags(str_replace(self::EMPTY_MATH, '></span>', rtrim($html, "\n")));
+        $text = strip_tags(str_replace(self::EMPTY_MATH, 'class=""></span>', rtrim($html, "\n")));
         $void = preg_match('/<(?:img|br|hr|input|svg|math)\b/i', $html) === 1;
         // Whitespace alone is checked by the importer below, unless a void element holds the block.
         if ($text !== '' && ($void || trim($text) !== '')) {
