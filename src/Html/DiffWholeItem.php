@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html;
 
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Node;
 
 /**
  * Mark a whole item or description in the layout its renderer writes.
@@ -45,6 +46,35 @@ final readonly class DiffWholeItem
     public function losesAttributes(array $paragraph): bool
     {
         return isset($paragraph['role']) && (isset($paragraph['attrs']) || isset($paragraph['lang']) || isset($paragraph['dir']));
+    }
+
+    /**
+     * Whether the render writes something at the place of a block.
+     *
+     * @phpstan-param DiffNode $block
+     *
+     * @param array<string, Json> $block
+     */
+    public function writes(array $block): bool
+    {
+        $types = array_column($block['children'] ?? [], 'type');
+        $children = array_map(static fn (string $type): Node => new Node($type), $types);
+
+        return HtmlRenderer::visible(new Node($block['type'], $children));
+    }
+
+    /**
+     * The blocks of a cell that the render writes.
+     *
+     * @phpstan-param DiffNode $cell
+     *
+     * @param array<string, Json> $cell
+     *
+     * @return list<DiffNode>
+     */
+    public function shown(array $cell): array
+    {
+        return array_values(array_filter($cell['children'] ?? [], $this->writes(...)));
     }
 
     /**

@@ -723,7 +723,7 @@ final class TypedDiffRenderer
      * @param list<\MarkupCarve\Carve\Ast\Node> $a
      * @param list<\MarkupCarve\Carve\Ast\Node> $b
      */
-    private function sameNodes(array $a, array $b): bool
+    public function sameNodes(array $a, array $b): bool
     {
         if (count($a) !== count($b)) {
             return false;

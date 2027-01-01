@@ -526,17 +526,30 @@ final readonly class DiffStructures
         if ($step->kind === DiffStepKind::Same && $this->markup->inert($left) === $this->markup->inert($right)) {
             return $right;
         }
-        $oldText = $this->cellText($this->diff->node($step->old));
-        $newText = $this->cellText($this->diff->node($step->next));
-
+        [$oldCell, $newCell] = [$this->diff->node($step->old), $this->diff->node($step->next)];
+        [$oldText, $newText] = [$this->cellText($oldCell), $this->cellText($newCell)];
         if ($oldText !== null && $newText !== null) {
             return $this->markup->withInside($right, $this->diff->inlineSteps($oldText, $newText));
         }
         [$old, $new] = [$this->markup->inside($left), $this->markup->inside($right)];
 
-        return $this->markup->inert($old) === $this->markup->inert($new) ? $right
+        return $this->markup->inert($old) === $this->markup->inert($new)
+            && $this->diff->sameNodes($this->shown($oldCell), $this->shown($newCell)) ? $right
             : $this->markup->withInside($right, $this->markup->mark(DiffStepKind::Old, $old)
                 . $this->markup->mark(DiffStepKind::New, $new));
+    }
+
+    /**
+     * The blocks of a cell that the render writes.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function shown(Node $cell): array
+    {
+        return array_values(array_filter(
+            $this->diff->children($cell) ?? [],
+            fn (Node $block): bool => !$block instanceof BlockContent || ($this->visible)($block),
+        ));
     }
 
     /**

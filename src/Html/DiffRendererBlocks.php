@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Node;
 
 /**
  * Block layout and structure steps of the array-backed render diff.
@@ -271,27 +270,12 @@ trait DiffRendererBlocks
     {
         $blocks = $file->inPlace($node['children'] ?? []);
         foreach ($blocks as $at => $block) {
-            if ($this->writes($block)) {
+            if ((new DiffWholeItem($this->markup))->writes($block)) {
                 return array_slice($blocks, $at);
             }
         }
 
         return $blocks;
-    }
-
-    /**
-     * Whether the render writes something at the place of a block.
-     *
-     * @phpstan-param DiffNode $block
-     *
-     * @param array<string, Json> $block
-     */
-    private function writes(array $block): bool
-    {
-        $types = array_column($block['children'] ?? [], 'type');
-        $children = array_map(static fn (string $type): Node => new Node($type), $types);
-
-        return HtmlRenderer::visible(new Node($block['type'], $children));
     }
 
     /**
@@ -641,8 +625,11 @@ trait DiffRendererBlocks
             return $this->markup->withInside($right, $this->inlineSteps($oldText, $newText));
         }
         [$old, $new] = [$this->markup->inside($left), $this->markup->inside($right)];
+        $shown = (new DiffWholeItem($this->markup))->shown(...);
+        $same = $this->markup->inert($old) === $this->markup->inert($new)
+            && self::equal($shown($step['old']), $shown($step['next']));
 
-        return $this->markup->inert($old) === $this->markup->inert($new) ? $right
+        return $same ? $right
             : $this->markup->withInside($right, $this->markup->mark('old', $old) . $this->markup->mark('new', $new));
     }
 

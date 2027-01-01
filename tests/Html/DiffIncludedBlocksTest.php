@@ -318,6 +318,22 @@ final class DiffIncludedBlocksTest extends TestCase
         }
     }
 
+    public function testACellWithAChangedIdOrRawHtmlIsMarked(): void
+    {
+        $cell = function (string $text): Document {
+            $tree = json_decode(Carve::encodeTree($this->parse("| a |\n\n$text\n\nz", [])), true);
+            $tree['children'][0]['children'][0]['children'][0]['children'][0]['children'] = array_splice($tree['children'], 1);
+
+            return Carve::decodeTree((string)json_encode($tree));
+        };
+        foreach ([["{#old}\nx", "{#new}\nx"], ['`<b>x</b>`{=html}', '\\<b>x\\</b>']] as [$old, $new]) {
+            foreach ([false, true] as $transform) {
+                $diff = Carve::renderDiff($cell($old), $cell($new), $this->options($transform)->withRawHtml(true));
+                self::assertStringContainsString('carve-diff', $diff, $new);
+            }
+        }
+    }
+
     public function testAnImageAloneKeepsItsLanguageBehindAComment(): void
     {
         $source = "- {%% c %%}\n\n  {:fr}\n  ![alt](/%s)";
