@@ -25,11 +25,13 @@ final class HeadingFragmentRewrite
      * @param array<string, string> $definitions The local destination of each link definition by its key.
      * @param \MarkupCarve\Carve\Import\FragmentTargets $targets
      * @param array<string|null> $generated The `generatedId` of each heading in tree order, where the check resolved it.
+     * @param \MarkupCarve\Carve\Import\AuthoredFragments $authored Takes the destinations that change.
      */
     public function __construct(
         private readonly array $definitions,
         private readonly FragmentTargets $targets,
         private readonly array $generated = [],
+        private readonly AuthoredFragments $authored = new AuthoredFragments(),
     ) {
     }
 
@@ -61,6 +63,7 @@ final class HeadingFragmentRewrite
             }
             // A reference use follows its definition, which reports the destination.
             if ($replacement !== null && $own) {
+                $this->authored->destinations[$nodePath] = $href;
                 $diagnostics[] = (new RewrittenFragment())->diagnostic(substr(rawurldecode($href), 1), $target, $isAlias, $nodePath);
             }
             if (is_array($node['children'] ?? null)) {

@@ -8,11 +8,11 @@ use FilesystemIterator;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Import\AuthoredFragments;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Json\DeepJson;
 use MarkupCarve\Carve\Json\TreeNumbers;
 use MarkupCarve\Carve\Option\ImportFormat;
-use MarkupCarve\Carve\Option\PhpImport;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
@@ -57,8 +57,8 @@ final class DirectoryImport
         }
         $stage = $shell . '/out';
         try {
-            [$files, $assets, $skipped] = self::convert($root, $stage, $entries, rtrim($source, '/'), $losses);
-            $review = self::checkLinks($stage, $files, $assets);
+            [$files, $assets, $skipped, $authored] = self::convert($root, $stage, $entries, rtrim($source, '/'), $losses);
+            $review = self::checkLinks($stage, $files, $assets, $authored);
             $report = [
                 'schemaVersion' => 1,
                 'sourceFormat' => ImportFormat::Gfm->value,
@@ -158,11 +158,16 @@ final class DirectoryImport
      *
      * @throws \RuntimeException
      *
-     * @return array{0: list<array{source: string, output: string, diagnostics: array<mixed>}>, 1: list<string>, 2: list<string>}
+     * @return array{
+     *   0: list<array{source: string, output: string, diagnostics: array<mixed>}>,
+     *   1: list<string>,
+     *   2: list<string>,
+     *   3: array<string, \MarkupCarve\Carve\Import\AuthoredFragments>,
+     * } The files, the assets, the skipped entries, and the authored fragments by output.
      */
     private static function convert(string $root, string $stage, array $entries, string $display, ?ImportLossReport $losses): array
     {
-        $files = $assets = $skipped = [];
+        $files = $assets = $skipped = $authored = [];
         $used = ['migration-report.json' => true];
         foreach ($entries as $entry) {
             $path = $entry->path;
@@ -212,7 +217,8 @@ final class DirectoryImport
             if ($input === false) {
                 throw new RuntimeException("cannot read $path");
             }
-            $result = Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm));
+            $authored[$dest] = new AuthoredFragments();
+            $result = $authored[$dest]->import($input);
             if (file_put_contents($target, $result->source) === false || !chmod($target, (0666 & ~umask()) & $mode)) {
                 throw new RuntimeException("cannot write $dest");
             }
@@ -224,7 +230,7 @@ final class DirectoryImport
             ];
         }
 
-        return [$files, $assets, $skipped];
+        return [$files, $assets, $skipped, $authored];
     }
 
     /**
@@ -261,12 +267,13 @@ final class DirectoryImport
      * @param string $stage
      * @param list<array{source: string, output: string, diagnostics: array<mixed>}> $files
      * @param list<string> $assets
+     * @param array<string, \MarkupCarve\Carve\Import\AuthoredFragments> $authored By output.
      *
      * @throws \RuntimeException
      *
      * @return array<string>
      */
-    private static function checkLinks(string $stage, array &$files, array $assets): array
+    private static function checkLinks(string $stage, array &$files, array $assets, array $authored): array
     {
         $outputs = array_fill_keys(array_merge(array_column($files, 'output'), $assets), true);
         $targets = new DirectoryTargets($stage, array_column($files, 'output'));
@@ -295,7 +302,7 @@ final class DirectoryImport
             if (!is_array($tree)) {
                 throw new RuntimeException('cannot read converted tree');
             }
-            $check = new DirectoryLinks($file['source'], $outputs, $targets);
+            $check = new DirectoryLinks($file['source'], $outputs, $targets, $authored[$file['output']]);
             $check->rewrite($tree);
             $file['links'] = $check->links;
             foreach ($check->fragments as $entry) {
