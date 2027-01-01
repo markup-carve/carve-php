@@ -291,7 +291,7 @@ trait ContainerHtml
             $captioned,
         );
         try {
-            $this->log->enterRenderer();
+            $this->log->enterRenderer($node);
             $output = (new BoundRenderer($renderer, $services))->render($map->typed($node), $host);
             $svgImage = str_starts_with(PlainText::str($node->f['name'] ?? ''), 'carve.imgFence.');
             $pad = $block ? $this->state->pad($depth) : '';

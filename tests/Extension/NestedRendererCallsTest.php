@@ -64,6 +64,53 @@ final class NestedRendererCallsTest extends TestCase
         self::assertSame(256, $this->calls);
     }
 
+    /**
+     * The use that reached the limit is not called again inside its own call, so the calls do not double at every level.
+     */
+    #[TestWith([2, 257])]
+    #[TestWith([3, 513])]
+    public function testARendererThatReturnsItsNodeSeveralTimesEnds(int $times, int $fallbacks): void
+    {
+        $options = $this->options(function (Node $node, RenderHost $host) use ($times): OutputNode {
+            assert($node instanceof BlockExtension);
+
+            // Ends a render without the rule, which would take 2 ** 256 calls.
+            return $this->calls > 1000 ? new Element('hr') : $host->blocks(array_fill(0, $times, $node));
+        });
+
+        $result = Carve::renderWithDiagnostics("::: loop\nf\n:::\n", $options);
+
+        self::assertSame(256, $this->calls);
+        self::assertSame($fallbacks, substr_count($result->html, 'f'));
+
+        $this->calls = 0;
+        self::assertSame($result->html, Engine::render("::: loop\nf\n:::\n", $options));
+        self::assertSame(256, $this->calls);
+    }
+
+    public function testAnotherUseOfTheNodeOutsideItsOwnCallIsCalledAgain(): void
+    {
+        $inner = null;
+        $options = $this->options(
+            static function (Node $node, RenderHost $host) use (&$inner): OutputNode {
+                $inner ??= self::block('x.other');
+
+                return $host->blocks([$inner, $inner]);
+            },
+            static function (Node $node, RenderHost $host): OutputNode {
+                assert($node instanceof BlockExtension);
+
+                return $host->blocks([$node]);
+            },
+        );
+
+        $result = Carve::renderWithDiagnostics("::: loop\nf\n:::\n", $options);
+
+        // The first use runs into the limit. The second is called once, and its own call then stops.
+        self::assertSame(1 + 255 + 1, $this->calls);
+        self::assertSame(2, substr_count($result->html, 'f'));
+    }
+
     public function testTwoRenderersThatLeadToEachOther(): void
     {
         $other = self::block('x.other');
