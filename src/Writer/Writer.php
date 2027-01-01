@@ -90,14 +90,15 @@ final class Writer
     /**
      * @param array<DecodedValue> $blocks
      * @param array<string, DecodedValue> $options
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
-    public static function writeBlocksWithDiagnostics(array $blocks, array $options = []): WriteResult
+    public static function writeBlocksWithDiagnostics(array $blocks, array $options = [], ?Layout $layout = null): WriteResult
     {
         $session = new WriteSession();
 
-        return $session->writeBlocksWithDiagnostics($blocks, $options);
+        return $session->writeBlocksWithDiagnostics($blocks, $options, $layout);
     }
 
     /**

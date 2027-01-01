@@ -211,7 +211,7 @@ final readonly class TypedParse
             unset($parser);
             // A use reads `{{`, as an include does.
             $snippets = $sink->hasSnippetDefinition || str_contains($source, '{{');
-            $claims = $this->claims($source, $sink, $expander);
+            $claims = $this->claims($source, $sink, $expander, $scope);
             $claimed = $claims === null ? null : $this->claimed($doc, $claims);
             $entries = $findings ? $this->entries($sink, $doc, $claims, $claimed) : [];
             $parsedDoc = $doc;
@@ -282,7 +282,7 @@ final readonly class TypedParse
     /**
      * C2-X-005: the claim pass of the source, or null when no extension can claim a node of it.
      */
-    private function claims(string $source, TypedTreeSink $sink, ?TypedExpander $expander): ?TypedClaims
+    private function claims(string $source, TypedTreeSink $sink, ?TypedExpander $expander, ?ReadbackScope $scope): ?TypedClaims
     {
         $extensions = $this->options->extensions;
         if ($extensions === [] || $this->unclaimed(new ClaimScan($extensions), $source, $expander)) {
@@ -309,6 +309,7 @@ final readonly class TypedParse
             $this->slotCopies,
             $expander !== null,
             $this->options->rendered,
+            $scope,
         );
     }
 

@@ -377,7 +377,8 @@ final class ReferenceForms
     private static function readBack(array $nodes, array $defined): array
     {
         $spelled = [];
-        foreach (array_chunk($nodes, 16) as $batch) {
+        // Each batch writes every definition, so a batch holds as many references as there are definitions.
+        foreach (array_chunk($nodes, max(16, count($defined))) as $batch) {
             array_push($spelled, ...self::readBatch($batch, $defined));
         }
 
@@ -430,8 +431,8 @@ final class ReferenceForms
                 return [false];
             }
             $spelled = [];
-            foreach ($nodes as $node) {
-                $spelled[] = self::readBack([$node], $defined)[0];
+            foreach (array_chunk($nodes, max(1, intdiv(count($nodes) + 1, 2))) as $half) {
+                array_push($spelled, ...self::readBatch($half, $defined));
             }
 
             return $spelled;

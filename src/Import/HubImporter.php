@@ -88,6 +88,7 @@ final class HubImporter
      * @param bool $inlineFootnotes
      * @param bool $attributes
      * @param bool $fencedDivs
+     * @param \MarkupCarve\Carve\Import\AuthoredFragments $authored Internal: takes the destinations whose fragment changes.
      *
      * @throws \MarkupCarve\Carve\CarveOptionError An editor adapter other than `generic` (C2-M-102).
      * @throws \MarkupCarve\Carve\Import\ImportInputError
@@ -107,6 +108,7 @@ final class HubImporter
         bool $attributes = false,
         bool $inlineFootnotes = false,
         ?bool $abbreviations = null,
+        AuthoredFragments $authored = new AuthoredFragments(),
     ): ImportResult {
         // C2-M-102: an editor adapter reads HTML only.
         if (($options['adapter'] ?? Adapter::Generic->value) !== Adapter::Generic->value) {
@@ -170,6 +172,7 @@ final class HubImporter
                     &$carrierState,
                     $inlineFootnotes,
                     $attributes,
+                    $authored,
                 ): array {
                     $finished = self::finishChildren(
                         $children,
@@ -186,7 +189,7 @@ final class HubImporter
                         $finished = MarkdownDialect::restoreNotes($finished);
                     }
 
-                    return NoteKeys::respell(HeadingFragmentFixup::apply($finished, $format, $fixups));
+                    return NoteKeys::respell(HeadingFragmentFixup::apply($finished, $format, $fixups, $authored));
                 },
                 report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink, $format, $input, $mark): array {
                     $located = [...(new FenceMetaLosses($sink))->losses($input), ...$sink->excessCells->losses($input)];

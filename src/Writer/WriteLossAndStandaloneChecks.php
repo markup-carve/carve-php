@@ -53,7 +53,7 @@ trait WriteLossAndStandaloneChecks
         if ($parsed !== null || $local->diagnostics === [] || !$this->comparableShape($tree) || !$this->hasCellLineComment($tree)) {
             return null;
         }
-        $rounds = $this->passesResult($tree, $layout, $options, null);
+        $rounds = $this->passesResult($tree, $layout, $options, null, localLosses: true);
 
         return $rounds instanceof WriteResult && $rounds->source === $local->source ? $rounds : null;
     }

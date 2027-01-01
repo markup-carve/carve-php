@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Extension\ClaimedSource;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\UnclaimedOpeners;
 use MarkupCarve\Carve\Generated\OptionArrays;
@@ -112,10 +113,11 @@ trait OutputOperations
             if ($opts->extensions !== []) {
                 $linkKeys = (new LinkKeysByFile())->of($doc);
                 $openers = new UnclaimedOpeners($opts->extensions);
+                $written = new ClaimedSource($doc);
                 Extensions::apply(
                     $doc,
                     $opts->extensions,
-                    static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? [], $openers),
+                    static fn (Node $div): string => $written->ofEngineDiv($div, $linkKeys[$div->file ?? ''] ?? [], $openers),
                     source: $source,
                     replay: $opts->replay?->takeClaims(),
                     quotes: $opts->textQuotes(),

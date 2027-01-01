@@ -62,6 +62,7 @@ trait PassesJoinedSigns
      * @param int $rounds
      * @param \Closure(): void $change
      * @param bool $keepsShape Whether the form may not lose more nodes than the first one, however few fields it loses.
+     * @param bool $whole Whether the form may lose nothing at all.
      */
     private function takeFewerLosses(
         Node $document,
@@ -70,6 +71,7 @@ trait PassesJoinedSigns
         int $rounds,
         Closure $change,
         bool $keepsShape = false,
+        bool $whole = false,
     ): bool {
         $w = $this->w;
         $saved = $this->save();
@@ -77,7 +79,7 @@ trait PassesJoinedSigns
         $change();
         $written = $this->escapedForm($document, $group, $first && !$w->blankFirst, $rounds);
         if (
-            $written && $this->countedLosses($w->lossLog) < $this->countedLosses($log)
+            $written && $this->countedLosses($w->lossLog) < ($whole ? 1 : $this->countedLosses($log))
             && (!$keepsShape || $this->lostNodes($w->lossLog) <= $this->lostNodes($log))
         ) {
             return true;

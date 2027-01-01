@@ -83,7 +83,10 @@ final readonly class StrayCode
         $moved = (new MovedFields($this->read))->with($tree, $standing);
         $moved = $standing->reporting((new FrontCommentBlanks($this->read))->with($tree, $moved));
 
-        return (new StableEscapes($this->read))->in($tree, $moved);
+        // A report of a column would change which spelling `withoutSpans()` takes, so it comes last.
+        $stable = $standing->reporting((new StableEscapes($this->read))->in($tree, $moved));
+
+        return (new LostColumns($this->read))->with($tree, $stable);
     }
 
     /**

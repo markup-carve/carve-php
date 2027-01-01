@@ -35,7 +35,8 @@ trait PassesPendingNotes
 
     /**
      * For a group whose every other form lost a node: every bracket of the text around the `^[` is escaped too, but no
-     * note opener; then the closers behind it only, as a bare bracket keeps the note open past a link.
+     * note opener; then the closers behind it only, as a bare bracket keeps the note open past a link; then every mark
+     * but the brackets and carets, as the key `^` of a reference reads back only behind a bare `^[`.
      *
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
@@ -49,6 +50,15 @@ trait PassesPendingNotes
                 $this->escapeAroundNotes($group, $leaves, $brackets);
             });
         }
+        $this->spellNotes($document, $group, $first, $leaves, function () use ($group, $leaves): void {
+            $this->w->caseEightLinks = $this->caretPairs($group);
+            $labels = $this->collapsedReferenceTexts($group);
+            $this->escapePunctuation(array_filter(
+                array_merge(...$leaves),
+                static fn (Node $text): bool => !isset($labels[spl_object_id($text)]),
+            ));
+            $this->escapeAroundNotes($group, $leaves, '');
+        }, true);
     }
 
     /**
@@ -80,16 +90,23 @@ trait PassesPendingNotes
      * @param bool $first
      * @param list<list<\MarkupCarve\Carve\Writer\Check\Node>> $leaves
      * @param \Closure(): void $change
+     * @param bool $whole Whether the form counts only where it loses nothing.
      */
-    private function spellNotes(Node $document, array $group, bool $first, array $leaves, Closure $change): void
-    {
+    private function spellNotes(
+        Node $document,
+        array $group,
+        bool $first,
+        array $leaves,
+        Closure $change,
+        bool $whole = false,
+    ): void {
         $w = $this->w;
         if ($leaves === [] || $w->lost === [] || $w->refused() || !$this->roomForRetry()) {
             return;
         }
         $carets = $w->caseEightLinks;
         $w->caseEightLinks = [];
-        $this->takeFewerLosses($document, $group, $first, 1, $change, true);
+        $this->takeFewerLosses($document, $group, $first, 1, $change, true, $whole);
         $w->caseEightLinks = $carets;
     }
 
