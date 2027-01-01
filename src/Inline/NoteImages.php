@@ -17,6 +17,13 @@ use function strlen;
 final class NoteImages extends AltImages
 {
     /**
+     * Only scans that went by the wrong notes kept the `%%`.
+     *
+     * @var int
+     */
+    private const UNPROVEN = -1;
+
+    /**
      * How many of the open images opened in front of the first loose `%%`, and the first one that opened behind it.
      */
     private int $covering = 0;
@@ -60,9 +67,27 @@ final class NoteImages extends AltImages
     private ?LineRecords $records;
 
     /**
-     * @var array<int, int> How many `%%` were settled when a scan last kept the one at an offset.
+     * @var array<int, int> How many `%%` were settled when a scan last kept the one at an offset, or `UNPROVEN`.
      */
     private array $seen = [];
+
+    /**
+     * The same for the scans since the last `startPasses()`, which may turn out to read by the wrong notes.
+     *
+     * @var array<int, int>
+     */
+    private array $seenNow = [];
+
+    /**
+     * @var array<int, true> What was kept when those scans began.
+     */
+    private array $keptBefore = [];
+
+    /**
+     * Whether the scan stands for one that reads a note ahead. No pass over the content shows what only such a one keeps, so
+     * it is not noted as seen.
+     */
+    public bool $isBeside = false;
 
     /**
      * Where the part starts.
@@ -137,12 +162,45 @@ final class NoteImages extends AltImages
     {
         parent::startAhead();
         $this->seen = [];
+        $this->seenNow = [];
+        $this->keptBefore = [];
         $this->records = null;
         $this->before = [];
         $this->nextBefore = 0;
         $this->hiddenLoose = [];
         $this->formed = [];
         $this->openers = [];
+    }
+
+    /**
+     * Scans that settle the notes start, from those that the first scan has read so far.
+     */
+    public function startPasses(): void
+    {
+        $this->learnSeen();
+        $this->keptBefore = $this->kept;
+    }
+
+    /**
+     * The first scan has to read on, and may find that other notes close. What the later ones kept since `startPasses()` is
+     * no part of the read then: a code span may hold it in each scan that goes by the right notes. But the read may skip a
+     * pass that showed it, so `hidden()` still asks about it.
+     */
+    public function dropPasses(): void
+    {
+        $this->kept = $this->keptBefore;
+        foreach ($this->seenNow as $at => $_) {
+            $this->seen[$at] ??= self::UNPROVEN;
+        }
+        $this->seenNow = [];
+    }
+
+    private function learnSeen(): void
+    {
+        foreach ($this->seenNow as $at => $settled) {
+            $this->seen[$at] = $settled;
+        }
+        $this->seenNow = [];
     }
 
     public function doubt(int $to): void
@@ -168,6 +226,7 @@ final class NoteImages extends AltImages
      */
     public function finishNotes(int $end, int $peak): void
     {
+        $this->learnSeen();
         $this->records?->finishScan($end, $end === strlen($this->text), $peak, $this->formed);
     }
 
@@ -259,7 +318,9 @@ final class NoteImages extends AltImages
     protected function keep(int $at, int $brackets, int $delimiters): void
     {
         $loose = $this->loose;
-        $this->seen[$at] = count($this->comments);
+        if (!$this->isBeside) {
+            $this->seenNow[$at] = count($this->comments);
+        }
         parent::keep($at, $brackets, $delimiters);
         if ($this->loose !== $loose) {
             $this->loosen();

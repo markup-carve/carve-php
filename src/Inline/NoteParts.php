@@ -331,8 +331,11 @@ final class NoteParts
         $notes = $scan->scanner->noteStates + ($mark->first->notes ?? []);
         $end = $scan->end();
         for ($left = self::LONGER_READS; $left > 0; $left--) {
+            $this->images->startPasses();
             $last = $this->narrowNotes($mark->scan, $end, $notes);
             if ($last === null) {
+                $this->images->dropPasses();
+
                 return null;
             }
             $to = $last->end();
@@ -340,6 +343,7 @@ final class NoteParts
             if ($to < $at && $first->met >= $to) {
                 // The first scan met a `%%` behind that may yet be a comment, so the later ones go on to where it stands.
                 $end = $at;
+                $this->images->dropPasses();
 
                 continue;
             }
@@ -348,6 +352,7 @@ final class NoteParts
 
                 return $this->finish($last);
             }
+            $this->images->dropPasses();
             // It goes on to there, or to where a note that it left open and that is text closes or is known to stay open.
             $isAhead = $to > $at;
             $scan = $this->scanners->scan($first->scan, null, $isAhead ? $to : $at + 1, $isAhead ? PHP_INT_MAX : 0);

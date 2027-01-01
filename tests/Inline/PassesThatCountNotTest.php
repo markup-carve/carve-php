@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Inline;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C2-I-074 with C2-I-089: what a pass kept counts only where the pass belongs to the reading of the whole content. The
+ * expected results are those of the rule applied word for word.
+ */
+final class PassesThatCountNotTest extends TestCase
+{
+    /**
+     * In each of them a code span holds the first `%%` behind the last note in every pass that reads by the right notes.
+     */
+    #[TestWith(["^[^[^[](`)]![^[`]\n]`^[[^[``] %%``] %%]`]", '^[[^[<code>] %%</code>]'])]
+    #[TestWith(["^[^[^[](`)]![^[`]\n]`^[[^``] %%``] %%]`]", '^[[^<code>] %%</code>]'])]
+    #[TestWith(["^[^[](`)[[^[`]\n]`^[[^[``] %%``] %%]`]", '^[[^[<code>] %%</code>]'])]
+    #[TestWith(["^[^[^[](`)]^[`]\n]`^[[^[``] %%``] %%]`]", '^[[^[<code>] %%</code>]'])]
+    public function testACodeSpanKeepsItsPercent(string $end, string $expected): void
+    {
+        $html = Carve::render(self::front() . $end . "\n");
+
+        self::assertStringContainsString($expected, $html);
+    }
+
+    /**
+     * Text so long and with so many comments that the first reading would have to guess.
+     */
+    private static function front(): string
+    {
+        return str_repeat('x ', 1050) . "^[x ^[a]\n![q %% ]\n" . str_repeat("x %% ]\n", 30) . "]]\n";
+    }
+}
