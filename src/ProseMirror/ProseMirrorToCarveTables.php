@@ -208,10 +208,11 @@ trait ProseMirrorToCarveTables
             }
         }
         $spans = new TableSpans();
-        $marked = $this->markedRows($spans, $placed, $cellsOf, $imported, $carve);
+        $same = $spans->sameRows($placed, $carve);
+        $marked = $this->markedRows($spans, $placed, $cellsOf, $imported, $same);
         if (!$this->agree($placed, $marked)) {
             $spans = new TableSpans(true);
-            $marked = $this->markedRows($spans, $placed, $cellsOf, $imported, $carve);
+            $marked = $this->markedRows($spans, $placed, $cellsOf, $imported, $same);
         }
         foreach ($placed as $index => $row) {
             foreach (Kit::nodes($row['carve']['$before'] ?? null) as $comment) {
@@ -229,13 +230,13 @@ trait ProseMirrorToCarveTables
      * @param array<int, PlacedRow> $placed
      * @param array<int, EditorNodes> $cellsOf
      * @param bool $imported
-     * @param array<string, mixed> $carve
+     * @param bool $same Whether the editor left the rows as Carve gave them.
      *
      * @return array<int, EditorNodes> The cells of each row with the marks of its spans.
      */
-    private function markedRows(TableSpans $spans, array $placed, array $cellsOf, bool $imported, array $carve): array
+    private function markedRows(TableSpans $spans, array $placed, array $cellsOf, bool $imported, bool $same): array
     {
-        $same = $spans->limit($placed, $spans->sameRows($placed, $carve));
+        $same = $spans->limit($placed, $same);
         $end = 0;
         $out = [];
         foreach ($placed as $index => $row) {

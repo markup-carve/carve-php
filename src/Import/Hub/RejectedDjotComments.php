@@ -26,6 +26,7 @@ final class RejectedDjotComments
         $fence = null;
         $validComment = false;
         $itemEnd = null;
+        $items = new RejectedCommentItems();
         for ($i = 0, $count = count($lines); $i < $count; $i++) {
             $line = $lines[$i];
             if ($i === $itemEnd) {
@@ -50,7 +51,7 @@ final class RejectedDjotComments
 
                 continue;
             }
-            $listOpen = $listOpen && !($listBlank && self::leavesList($line));
+            $listOpen = $listOpen && !($listBlank && $items->leaves($line));
             $listBlank = $listOpen && trim($line) === '';
             $opening = self::opening($line);
             $quotedParagraph = $opening !== null && self::quotedParagraphRefusal($lines, $i, $opening, $paragraphOpen);
@@ -83,7 +84,7 @@ final class RejectedDjotComments
                     self::keepQuotePrefix($lines[$refusal], $quote);
                 }
                 self::keepInnerCommentOpeners($lines, $i, $quote, $quotedParagraph);
-                $itemEnd = self::itemEnd($lines, $refusal, $quote === '' && ($listOpen || ($marker && !$paragraphOpen)));
+                $itemEnd = $items->end($lines, $refusal, $quote === '' && ($listOpen || ($marker && !$paragraphOpen)));
                 $line = substr_replace($line, '\\', $brace, 0);
             }
             $out[] = $line;
@@ -279,26 +280,6 @@ final class RejectedDjotComments
 
         return substr_count($prefix, '>') === substr_count($quote, '>')
             && preg_match('/\A#{1,6}[ \t]/', $content) === 1;
-    }
-
-    private static function leavesList(string $line): bool
-    {
-        return $line !== '' && $line[0] !== ' ' && $line[0] !== "\t" && !str_starts_with($line, '{%');
-    }
-
-    /**
-     * As djot.js, no lazy line continues the open comment of an item, so a line left of the item follows the list.
-     *
-     * @param array<string> $lines
-     * @param int $refusal
-     * @param bool $inItem
-     *
-     * @return int|null The line that ends the item.
-     */
-    private static function itemEnd(array $lines, int $refusal, bool $inItem): ?int
-    {
-        return $inItem && preg_match('/\A(?:[ \t>]|\r?\z|(?:[-*+:]|\(?[0-9A-Za-z]+[.)])(?:[ \t]|\r?\z))/', $lines[$refusal] ?? '') !== 1
-            ? $refusal : null;
     }
 
     private static function keepQuotePrefix(string &$line, string $openingQuote): void

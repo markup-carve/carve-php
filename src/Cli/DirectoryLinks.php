@@ -9,6 +9,7 @@ use DOMElement;
 use DOMXPath;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Import\HeadingFragmentRewrite;
+use MarkupCarve\Carve\Import\RewrittenFragment;
 
 /**
  * Checks and rewrites the links of one converted file of a directory import against the converted tree.
@@ -173,7 +174,7 @@ final class DirectoryLinks
     {
         if ($path !== null && $resolved !== $fragment) {
             $isAlias = $resolved === $this->targets->of($mapped)?->alias($fragment);
-            $this->fragments[] = HeadingFragmentRewrite::diagnostic($fragment, $resolved, $isAlias, $path);
+            $this->fragments[] = (new RewrittenFragment())->diagnostic($fragment, $resolved, $isAlias, $path);
         }
     }
 

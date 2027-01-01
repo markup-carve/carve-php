@@ -136,7 +136,7 @@ final class HtmlImporter
         ?string $djotNoteCarrier = null,
         bool $spacedCellBreaks = false,
     ): ImportResult {
-        HtmlParser::requireDom(ImportFormat::Html);
+        (new DomRequirement())->check(ImportFormat::Html);
         $maxNodes = self::nodeLimit($options);
         $maxDepth = self::depthLimit($options);
         $alignmentClasses = new HtmlAlignmentClasses();

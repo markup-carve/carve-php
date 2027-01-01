@@ -548,13 +548,13 @@ final class TypedClaims
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      */
     private function resolvedCount(array $nodes): int
     {
         $count = 0;
         foreach ($nodes as $node) {
-            foreach ((new NodeWalker($node))->walk() as $inside) {
+            foreach ($node instanceof Node ? (new NodeWalker($node))->walk() : [] as $inside) {
                 $count += (int)$this->resolvedAfter($inside);
             }
         }

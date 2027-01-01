@@ -308,7 +308,7 @@ final class CharacterRun
             $this->extension($node, $path);
         } elseif ($node instanceof CodeBlock || $node instanceof RawBlock) {
             if ($node instanceof CodeBlock && $this->inFlatCell) {
-                $this->add($node->title ?? [], $path . '/title');
+                $this->add($this->read->nodes($node, 'title') ?? [], $path . '/title');
             }
             $this->code(self::VERBATIM);
             $this->slots($node, $path);
