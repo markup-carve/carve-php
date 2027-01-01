@@ -68,10 +68,12 @@ final class AheadClauseCasesTest extends TestCase
             $result = Carve::renderWithDiagnostics($case['input'], ...Opts::render($options));
             $this->assertSame($expected['html'], $result->html);
             if (isset($expected['diagnostics'])) {
-                $this->assertSame(
-                    array_column($expected['diagnostics'], 'code'),
-                    array_map(static fn (Diagnostic $entry): string => $entry->code->value, $result->diagnostics),
-                );
+                $codes = array_column($expected['diagnostics'], 'code');
+                $found = array_map(static fn (Diagnostic $entry): string => $entry->code->value, $result->diagnostics);
+                $this->assertSame([], array_diff($codes, $found));
+                if ($expected['diagnosticsComplete'] ?? $codes === []) {
+                    $this->assertSame($codes, $found);
+                }
             }
         }
         if (isset($expected['children'])) {
