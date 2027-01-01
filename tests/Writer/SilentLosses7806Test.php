@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -30,6 +31,38 @@ final class SilentLosses7806Test extends TestCase
             static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
             $written->diagnostics,
         ));
+    }
+
+    /**
+     * C2-W-075: the write of an import reads the keys back without the comparison of a supplied tree.
+     */
+    public function testAnImportReportsALostReferenceBesideAChangedKey(): void
+    {
+        $key = static fn (string $form, string $text): array => self::paragraph(
+            ['type' => 'link', 'key' => 'c', 'namespace' => 'link', 'refForm' => $form, 'children' => [self::text($text)]],
+        );
+        $define = static fn (string $name): array => [
+            'type' => 'link_reference_definition',
+            'key' => $name,
+            'namespace' => 'link',
+            'href' => '/u',
+        ];
+        $tree = Carve::decodeTree((string)json_encode([
+
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                self::paragraph(self::text("\r")), $key('shortcut', 'x'), $key('collapsed', 'a'), $define('a'), $define('c'),
+            ],
+        ]));
+        $written = Writer::writeWithDiagnostics($tree, null, [], false);
+
+        $this->assertSame("\r\n\n[x]\n\n[a][]\n\n[a]: /u\n\n[c]: /u\n", $written->source);
+        $this->assertSame([
+            'field-unspellable /children/0/children/0/value',
+            'structure-unspellable /children/1/children/0',
+            'field-unspellable /children/2/children/0/key',
+        ], array_map(static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path, $written->diagnostics));
     }
 
     /**

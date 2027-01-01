@@ -21,14 +21,14 @@ final readonly class ReadKeys
     }
 
     /**
-     * Whether each key changed, by its path. The references between the first and the last changed key are left out where
-     * another number of them reads back.
+     * Whether each key changed, by its path, null where the reference is lost. The references between the first and the
+     * last changed key are left out where more of them read back, or fewer whose forms do not tell which are lost.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Ast\Node $readBack
      * @param array<string, bool> $lost The loss paths, true for a lost node.
      *
-     * @return array<string, bool>
+     * @return array<string, bool|null>
      */
     public function changed(Node $tree, Node $readBack, array $lost): array
     {
@@ -51,12 +51,45 @@ final readonly class ReadKeys
         for ($end = $count - 1; $end >= $at && $end + $behind >= $at && $keys[$end] === $found[$end + $behind]; $end--) {
             $changed[$paths[$end]] = false;
         }
-        for (; $behind === 0 && $at <= $end; $at++) {
+        foreach ($this->matches(array_slice($keys, $at, $end - $at + 1), array_slice($found, $at, $end - $at + 1 + $behind)) as $k => $to) {
+            $key = $keys[$at + $k];
+            $read = $to === null ? null : $found[$at + $to];
             // A reference of another form is no changed key.
-            $changed[$paths[$at]] = $keys[$at][0] === $found[$at][0] && $keys[$at][1] !== null && $keys[$at][1] !== $found[$at][1];
+            $changed[$paths[$at + $k]] = $read === null ? null : $key[0] === $read[0] && $key[1] !== null && $key[1] !== $read[1];
         }
 
         return $changed;
+    }
+
+    /**
+     * The reference in `$found` of each one in `$keys`, null for none; empty where the forms allow more than one match.
+     *
+     * @param list<array{string, string|null}> $keys
+     * @param list<array{string, string|null}> $found
+     *
+     * @return array<int, int|null>
+     */
+    private function matches(array $keys, array $found): array
+    {
+        if (count($keys) <= count($found)) {
+            return count($keys) === count($found) ? array_keys($keys) : [];
+        }
+        $matches = array_fill(0, count($keys), null);
+        $to = 0;
+        foreach ($keys as $at => $key) {
+            if ($key[0] === ($found[$to][0] ?? null)) {
+                $matches[$at] = $to++;
+            }
+        }
+        $last = count($found) - 1;
+        for ($at = count($keys) - 1, $from = $last; $at >= 0; $at--) {
+            $match = $from >= 0 && $keys[$at][0] === $found[$from][0] ? $from-- : null;
+            if ($match !== $matches[$at]) {
+                return [];
+            }
+        }
+
+        return $to > $last ? $matches : [];
     }
 
     /**
