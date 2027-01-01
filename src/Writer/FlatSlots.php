@@ -56,7 +56,7 @@ final class FlatSlots
     private array $wrapped = [];
 
     /**
-     * Whether a caption or a paragraph that it leaves in place holds a soft break that `LeadBreaks` takes out.
+     * Whether a caption, a term or a paragraph that it leaves in place holds a soft break that `LeadBreaks` takes out.
      */
     private bool $leadBreaks = false;
 
@@ -312,7 +312,8 @@ final class FlatSlots
         }
 
         $this->leadBreaks = $this->leadBreaks
-            || ($type === NodeType::Paragraph && (new LeadBreaks($this->nodeRead))->leadsParagraph($node));
+            || ($type === NodeType::Paragraph && (new LeadBreaks($this->nodeRead))->leadsParagraph($node))
+            || ($type === NodeType::DefinitionTerm && (new LeadBreaks($this->nodeRead))->leadsTerm($node));
 
         return $type === NodeType::Paragraph ? $this->withCaption($node, $path, $this->lines->paragraph($node, $path)) : null;
     }

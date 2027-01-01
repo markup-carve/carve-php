@@ -141,6 +141,22 @@ final class SharedCases8736Test extends TestCase
     }
 
     /**
+     * C2-W-117: a soft break in front of the content of a term costs the break and not the list.
+     */
+    public function testALostBreakAtTheStartOfATermKeepsTheList(): void
+    {
+        $break = ['type' => 'soft_break'];
+        $at = 'structure-unspellable /children/0/children/0/children/';
+        $list = static fn (array ...$inlines): array => self::node('definition_list', [
+            self::node('definition_term', array_values($inlines)),
+            self::node('definition_description', [self::node('paragraph', [self::text('c')])]),
+        ]);
+        $this->assertWritten([$list($break, self::text('b'))], ":: b\n: c\n", [$at . '0']);
+        $this->assertWritten([$list($break, $break, self::text('b'))], ":: b\n: c\n", [$at . '0', $at . '1']);
+        $this->assertWritten([$list(self::text('a'), $break, self::text('b'))], ":: a\n   b\n: c\n", []);
+    }
+
+    /**
      * C2-W-124: an include whose path no source holds reads back as a paragraph, so the node is the loss.
      */
     public function testAnIncludeWithoutAPathIsReportedAsANode(): void

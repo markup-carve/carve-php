@@ -118,6 +118,9 @@ final class LeadBreaks
         if ($type === null || !$this->nodeRead->holdsInlines($type)) {
             return $this->fields($node, $path);
         }
+        if ($type === NodeType::DefinitionTerm) {
+            return $this->leadsTerm($node) ? $this->paragraph($node, $path) : null;
+        }
         if ($type !== NodeType::Paragraph) {
             return null;
         }
@@ -144,6 +147,16 @@ final class LeadBreaks
             || ($first instanceof Text && ($first->value === '' || strspn($first->value, " \t") > 0));
 
         return !$keepsLine || BraceBlock::of($paragraph, [], $this->nodeRead) !== '';
+    }
+
+    /**
+     * Whether a soft break stands in front of the content of a term, which starts on the line of its marker.
+     */
+    public function leadsTerm(Node $term): bool
+    {
+        [$breaks, $hasContent] = $this->leading($this->nodeRead->childList($term));
+
+        return $hasContent && $breaks !== [];
     }
 
     /**
@@ -189,7 +202,7 @@ final class LeadBreaks
     }
 
     /**
-     * A paragraph without the soft breaks that lead it.
+     * A paragraph or a term without the soft breaks that lead it.
      */
     private function paragraph(Node $paragraph, string $path): Node
     {
