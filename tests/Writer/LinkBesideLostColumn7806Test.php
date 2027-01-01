@@ -96,5 +96,29 @@ final class LinkBesideLostColumn7806Test extends TestCase
                 "structure-unspellable {$row}/3",
             ],
         ];
+
+        yield 'a text in front of the second link stands' => [
+            [[$link([])], [$text('c`')], [$text('some'), $link([])], [$text('c`')]],
+            "| [](a`b) | c` | some[](a`b) | c` |\n",
+            [
+                $columns,
+                "field-unspellable {$row}/0/children/0/children/0/dir",
+                "structure-unspellable {$row}/1",
+                "field-unspellable {$row}/2/children/0/children/1/dir",
+                "structure-unspellable {$row}/3",
+            ],
+        ];
+
+        yield 'a last cell that starts like a lost one' => [
+            [[$link([])], [$text('X')], [$text('Y')], [$text('c`')], [$text('Yabc')]],
+            "| [](a`b) | X | Y | c` | Yabc |\n",
+            [
+                $columns,
+                "field-unspellable {$row}/0/children/0/children/0/dir",
+                "structure-unspellable {$row}/1",
+                "structure-unspellable {$row}/2",
+                "structure-unspellable {$row}/3",
+            ],
+        ];
     }
 }

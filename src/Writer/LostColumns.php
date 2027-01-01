@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Table;
@@ -18,7 +19,16 @@ use MarkupCarve\Carve\Resolve\PlainText;
  */
 final class LostColumns
 {
+    /**
+     * How far behind the first cell that can be the next one a cell with the same content is looked for.
+     *
+     * @var int
+     */
+    private const REACH = 32;
+
     private readonly LossEntry $entries;
+
+    private readonly CellPrints $prints;
 
     /**
      * @var array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic>
@@ -35,6 +45,7 @@ final class LostColumns
     public function __construct(private readonly NodeRead $read)
     {
         $this->entries = new LossEntry();
+        $this->prints = new CellPrints();
     }
 
     /**
@@ -109,6 +120,13 @@ final class LostColumns
     private function nameTaken(string $path, TableRow $row, TableRow $read): bool
     {
         $taken = $this->taken($path, $row, $read);
+        $gone = 0;
+        foreach ($taken === [] ? [] : array_keys($read->children) as $at) {
+            if ($gone > 0) {
+                $this->dropUnchanged("$path/children/" . ($at + $gone), $row->children[$at + $gone], $read->children[$at]);
+            }
+            $gone += $taken[$at + $gone] ?? 0;
+        }
         foreach ($taken as $taking => $count) {
             for ($at = $taking + 1; $at <= $taking + $count; $at++) {
                 $cell = "$path/children/$at";
@@ -162,15 +180,10 @@ final class LostColumns
             if ($shape === $cell || !str_starts_with($shape, $cell)) {
                 continue;
             }
-            $next = $back[$at + 1] ?? null;
-            for ($count = 1; $count <= $missing - $gone; $count++) {
-                $behind = $cells[$at + $gone + $count + 1] ?? null;
-                if ($next === null ? $behind === null : $behind !== null && str_starts_with($next, $behind)) {
-                    $taken[$at + $gone] = $count;
-                    $gone += $count;
-
-                    break;
-                }
+            $count = $this->countTaken($cells, $at + $gone, $back[$at + 1] ?? null, $missing - $gone);
+            if ($count > 0) {
+                $taken[$at + $gone] = $count;
+                $gone += $count;
             }
         }
         if ($gone === $missing) {
@@ -183,6 +196,54 @@ final class LostColumns
         }
 
         return [];
+    }
+
+    /**
+     * @param list<string> $cells
+     * @param int $at The cell that took in others.
+     * @param string|null $next What the cell behind it holds in the source, or null at the end of the row.
+     * @param int $most
+     */
+    private function countTaken(array $cells, int $at, ?string $next, int $most): int
+    {
+        if ($next === null) {
+            return count($cells) - $at - 1;
+        }
+        $found = 0;
+        for ($count = 1; $count <= $most && ($found === 0 || $count <= $found + self::REACH); $count++) {
+            $behind = $cells[$at + $count + 1] ?? null;
+            if ($behind === $next) {
+                return $count;
+            }
+            if ($found === 0 && $behind !== null && str_starts_with($next, $behind)) {
+                $found = $count;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Takes back the reports of the nodes that the cell in the source holds unchanged: they come from a comparison with the
+     * cell that stood at the same index.
+     */
+    private function dropUnchanged(string $path, Node $cell, Node $back): void
+    {
+        $inside = $path . '/children/0/children/';
+        $nodes = $this->read->childList($this->read->childList($cell)[0] ?? null);
+        $found = $this->read->childList($this->read->childList($back)[0] ?? null);
+        $unchanged = [];
+        foreach ($this->inCells[$path] ?? [] as $key) {
+            $entry = isset($this->reports[$key]) ? (string)$this->reports[$key]->path : '';
+            if (!str_starts_with($entry, $inside)) {
+                continue;
+            }
+            $at = (int)substr($entry, strlen($inside));
+            $unchanged[$at] ??= isset($nodes[$at], $found[$at]) && $this->prints->of($nodes[$at]) === $this->prints->of($found[$at]);
+            if ($unchanged[$at]) {
+                unset($this->reports[$key]);
+            }
+        }
     }
 
     /**
