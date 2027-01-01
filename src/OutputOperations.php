@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Html\DiffFragmentTargets;
 use MarkupCarve\Carve\Html\DiffRenderer;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Html\OpaqueHtml;
 use MarkupCarve\Carve\Import\Bbcode\BbcodeImporter;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
@@ -314,6 +315,7 @@ trait OutputOperations
         $host?->apply($opts);
         $opts->replay = $replay;
         $opts->fragmentTargets = $fragment;
+        $opts->opaque = $fragment === null ? null : new OpaqueHtml();
 
         return self::treeHtml($input, $opts);
     }

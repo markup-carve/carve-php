@@ -35,6 +35,8 @@ final class DiffRenderer
 {
     use DiffRendererBlocks;
     use DiffRendererInlines;
+    use DiffRendererNotes;
+    use DiffRendererRuns;
 
     private DiffMarkup $markup;
 
@@ -131,16 +133,14 @@ final class DiffRenderer
             return $nextRender->html(clone $opts);
         }
         $diff = new self($old, $next, $options, $oldView, $nextView, $opts);
-        $html = $diff->documentSteps($old['children'] ?? [], $next['children'] ?? []);
-        $notes = $diff->diffNotes();
+        $diff->readNotes();
+        $html = $diff->documentSteps();
+        $notes = $diff->notesBehind();
         if ($notes !== '') {
             $html .= ($html === '' ? '' : "\n") . $notes;
         }
 
-        // The ids are matched by their order, so the render places the notes as the fragments do.
-        $opts->fragmentTargets = $diff->nextTargets;
-
-        return $diff->reconcile($html, $nextRender->html($opts));
+        return $diff->reconcile((new OpaqueHtml())->show($html), $nextRender->html(clone $opts));
     }
 
     /**
@@ -360,6 +360,7 @@ final class DiffRenderer
      * @param bool $oldLive
      * @param bool $inner A block inside a quote, item or description: a heading there has no section wrapper.
      * @param bool $taskNames Keep the authored task names of an aligned list item.
+     * @param bool $places The first `footnotes` directive in it places the notes.
      */
     private function fragment(
         array $node,
@@ -367,10 +368,11 @@ final class DiffRenderer
         bool $oldLive = false,
         bool $inner = false,
         bool $taskNames = false,
+        bool $places = false,
     ): string {
         $doc = $deleted || $oldLive ? $this->old : $this->next;
         $definitions = $deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions;
-        $doc['children'] = [$node, ...$definitions->for($node)];
+        $doc['children'] = $definitions->around($node);
         $options = $deleted ? $this->oldOptions() : $this->options;
         if ($inner) {
             $options['sections'] = false;
@@ -378,7 +380,13 @@ final class DiffRenderer
         $targets = $deleted || $oldLive ? $this->oldTargets : $this->nextTargets;
         $wire = ($this->options['profile'] ?? RenderProfile::Full->value) === RenderProfile::Full->value
             ? $doc : DiffTaskLabels::strip($doc);
-        $html = $this->markup->withoutNotes(Engine::render($wire, $options, fragment: $targets));
+        $targets->isBlock = true;
+        $targets->placesNotes = $places;
+        try {
+            $html = Engine::render($wire, $options, fragment: $targets);
+        } finally {
+            $targets->isBlock = false;
+        }
         if ($taskNames || ($this->options['profile'] ?? RenderProfile::Full->value) !== RenderProfile::Full->value) {
             $html = $this->taskLabels->restore($html, $node);
         }
@@ -568,23 +576,28 @@ final class DiffRenderer
 
     /**
      * documentSteps diff rendering step.
-     *
-     * @param list<DiffNode> $a
-     * @param list<DiffNode> $b
      */
-    private function documentSteps(array $a, array $b): string
+    private function documentSteps(): string
     {
-        $steps = self::align($a, $b);
-        if (($this->options['sections'] ?? true) === false) {
-            return implode("\n", array_filter(array_map($this->blockStep(...), $steps), static fn (string $x): bool => $x !== ''));
-        }
+        $old = $this->oldDefinitions->blocks();
+        $next = $this->nextDefinitions->blocks();
+        $steps = self::align(array_column($old, 0), array_column($next, 0));
+        $templates = $this->runTemplates($steps);
         $out = [];
         $levels = [];
-        foreach ($steps as $step) {
-            if ($this->appendHeadingStep($step, $levels, $out)) {
+        [$oldAt, $nextAt] = [0, 0];
+        foreach ($steps as $at => $step) {
+            // The steps hold the blocks of each side in order.
+            if (isset($step['old'])) {
+                $this->oldDefinitions = $old[$oldAt++][1];
+            }
+            if (isset($step['next'])) {
+                $this->nextDefinitions = $next[$nextAt++][1];
+            }
+            if (($this->options['sections'] ?? true) !== false && $this->appendHeadingStep($step, $levels, $out)) {
                 continue;
             }
-            $html = $this->blockStep($step);
+            $html = $this->documentStep($step, $templates[$at] ?? null);
             if ($html !== '') {
                 $out[] = $this->markup->indent($html, count($levels));
             }
@@ -631,43 +644,6 @@ final class DiffRenderer
         $out[] = $this->markup->indent($heading, count($levels));
 
         return true;
-    }
-
-    private function diffNotes(): string
-    {
-        $before = $this->noteSection(true);
-        $after = $this->noteSection(false);
-
-        return $before === $after ? $after : $this->markup->replaced($this->markup->inert($this->noteSection(true, true)), $after);
-    }
-
-    /**
-     * noteSection diff rendering step.
-     */
-    private function noteSection(bool $old, bool $deleted = false): string
-    {
-        $doc = $old ? $this->old : $this->next;
-        $wire = ($this->options['profile'] ?? RenderProfile::Full->value) === RenderProfile::Full->value
-            ? $doc : DiffTaskLabels::strip($doc);
-        $html = Engine::render(
-            $wire,
-            $deleted ? $this->oldOptions() : $this->options,
-            fragment: $old ? $this->oldTargets : $this->nextTargets,
-        );
-        $start = strrpos($html, '<section role="doc-endnotes"');
-        if ($start === false) {
-            return '';
-        }
-        $depth = 0;
-        preg_match_all('~</?section\\b[^>]*>~', $html, $tags, PREG_OFFSET_CAPTURE, $start);
-        foreach ($tags[0] as [$tag, $at]) {
-            $depth += str_starts_with($tag, '</') ? -1 : 1;
-            if ($depth === 0) {
-                return substr($html, $start, $at + strlen($tag) - $start);
-            }
-        }
-
-        return '';
     }
 
     private function reconcile(string $html, string $canonical): string

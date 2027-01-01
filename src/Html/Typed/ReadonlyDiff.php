@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Html\OpaqueHtml;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffProfileForm;
 use MarkupCarve\Carve\Html\Typed\Diff\TypedDiffRenderer;
@@ -46,6 +47,7 @@ final class ReadonlyDiff
             return null;
         }
         $markup = new DiffMarkup();
+        $opts->opaque = new OpaqueHtml();
         $old = new TypedHtmlRenderer($this->oldOptions($opts, $markup));
         try {
             // C2-H-219: the trees are compared in the form the profile writes them (C2-H-165).

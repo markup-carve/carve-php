@@ -59,7 +59,7 @@ final class TypedMetadataTemplates
 
         if ($child instanceof Frontmatter && isset($this->own[spl_object_id($child)])) {
             $template = new FrontmatterTemplate($this->log, $this->r->o->xhtml);
-            $out[] = $this->r->pad($depth) . $template->render($child, $this->own[spl_object_id($child)] === 0);
+            $out[] = $this->r->pad($depth) . $template->render($child, $this->r->startsTree && $this->own[spl_object_id($child)] === 0);
 
             return true;
         }

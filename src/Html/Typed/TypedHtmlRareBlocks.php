@@ -170,7 +170,7 @@ trait TypedHtmlRareBlocks
     /**
      * C2-H-215: the roundtrip carriers of a copy paragraph, or ''.
      */
-    private function copyCarriers(Paragraph $node): string
+    public function copyCarriers(Paragraph $node): string
     {
         if (!$this->o->roundtrip) {
             return '';
@@ -239,7 +239,9 @@ trait TypedHtmlRareBlocks
             return null;
         }
         if ($this->o->rawHtml) {
-            return str_ends_with($node->value, "\n") ? substr($node->value, 0, -1) : $node->value;
+            $html = str_ends_with($node->value, "\n") ? substr($node->value, 0, -1) : $node->value;
+
+            return $this->o->opaque?->hide($html, $this->isFragment) ?? $html;
         }
         $this->log->escapedRaw = true;
 

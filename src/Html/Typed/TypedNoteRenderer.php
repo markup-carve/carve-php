@@ -33,18 +33,18 @@ final class TypedNoteRenderer
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function section(TypedNotes $notes, int $depth = 0, ?Directive $titled = null): string
+    public function section(TypedNotes $notes, int $depth = 0, ?Directive $placing = null): string
     {
         $pad = $this->r->pad($depth);
-        $titleId = $titled === null ? null : $this->r->o->idPrefix . ($notes->titleId($titled) ?? throw new UnsupportedNode());
+        $titleId = $placing?->title === null ? null : $this->inline->diffTitleIds[spl_object_id($placing)]
+            ?? $notes->titleId($placing) ?? throw new UnsupportedNode();
         $lines = [
             $titleId === null
             ? $pad . '<section role="doc-endnotes" aria-label="' . Escape::attr($this->r->o->label('endnotes')) . '">'
-            : $pad . '<section role="doc-endnotes" aria-labelledby="' . Escape::attr($titleId) . '">',
+            : $pad . '<section role="doc-endnotes" aria-labelledby="' . Escape::attr($this->r->o->idPrefix . $titleId) . '">',
         ];
-        if ($titled !== null) {
-            $lines[] = $pad . '  <p class="admonition-title" id="' . Escape::attr($titleId) . '">'
-                . $this->inline->inlines($titled->title ?? []) . '</p>';
+        if ($placing !== null) {
+            array_push($lines, ...$this->r->containers->titleAndLabel($placing->title, $placing->groupLabel, $depth + 1, $titleId));
         }
         $lines[] = $pad . '  <hr' . ($this->r->o->xhtml ? ' />' : '>');
         $lines[] = $pad . '  <ol>';
@@ -54,14 +54,15 @@ final class TypedNoteRenderer
         $lines[] = $pad . '  </ol>';
         $lines[] = $pad . '</section>';
 
-        return implode("\n", $lines);
+        $html = implode("\n", $lines);
+        $this->r->notesSection = [$html, $depth];
+
+        return $html;
     }
 
     /**
      * The blocks of the placing directive, then the notes section in its place, titled by the directive's title, which
-     * is numbered among the admonitions (C2-H-156). A labeled one takes the engine path.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * is numbered among the admonitions (C2-H-156), and with its label.
      *
      * @return array<string>
      */
@@ -73,11 +74,8 @@ final class TypedNoteRenderer
             // C2-H-158: with no section to place, the directive is a plain `<div class="footnotes">`.
             return [(string)$this->r->block($directive, $depth)];
         }
-        if ($directive->groupLabel !== null) {
-            throw new UnsupportedNode();
-        }
         $out = $this->r->blocks($directive->children, $depth);
-        $out[] = $this->section($notes, $depth, $directive->title === null ? null : $directive);
+        $out[] = $this->section($notes, $depth, $directive);
 
         return $out;
     }
@@ -225,7 +223,7 @@ final class TypedNoteRenderer
             return $this->r->pad($depth) . '<p>' . $back . '</p>';
         }
 
-        $attrs = $this->r->paragraphAttrs($node, $this->inline->snippets?->paragraphCarriers($node) ?? '');
+        $attrs = $this->r->paragraphAttrs($node, $this->r->copyCarriers($node));
         $content = $this->inline->snippets?->copyContent($node) ?? $this->inline->inlines($node->children);
 
         return $this->r->pad($depth) . '<p' . $attrs . '>' . $content . $back . '</p>';

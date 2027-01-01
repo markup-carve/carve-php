@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Html\Typed\Diff\DiffLayout;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node;
@@ -70,7 +71,7 @@ trait DocumentHtml
             $assembly->out[] = $this->state->pad($assembly->depth()) . '</section>';
         }
         if (!$this->state->notesPlaced) {
-            $section = $this->notes->section(0, null);
+            $section = $this->notesSection(0, null);
             if ($section !== null) {
                 $assembly->out[] = $section;
             }
@@ -108,11 +109,25 @@ trait DocumentHtml
         foreach ($this->blocks($child->children ?? [], $depth) as $b) {
             $assembly->out[] = $b;
         }
-        $section = $this->notes->section($depth, $child);
+        $section = $this->notesSection($depth, $child);
         if ($section !== null) {
             $assembly->out[] = $section;
         }
         $this->state->notesPlaced = true;
+    }
+
+    private function notesSection(int $depth, ?Node $directive): ?string
+    {
+        $fragment = $this->o->fragmentTargets;
+        if ($fragment?->isBlock === true) {
+            return $directive === null ? null : $this->state->pad($depth) . DiffFragmentTargets::PLACE;
+        }
+        $section = $this->notes->section($depth, $directive);
+        if ($fragment !== null && $section !== null) {
+            $fragment->section = (new DiffLayout())->indent($section, -$depth);
+        }
+
+        return $section;
     }
 
     /**
@@ -188,7 +203,7 @@ trait DocumentHtml
      */
     private function templateRun(Node $child, DocumentAssembly $assembly, int $depth): bool
     {
-        if (!$this->o->roundtrip) {
+        if (!$this->o->roundtrip || $this->o->fragmentTargets?->isBlock === true) {
             return $child->type === NodeType::AbbreviationDef->value;
         }
         if ($child->type === 'snippet_definition') {
@@ -215,7 +230,7 @@ trait DocumentHtml
         }
         if ($child->type === NodeType::Frontmatter->value && $child->file === null) {
             $template = new FrontmatterTemplate($this->log, $this->o->xhtml);
-            $first = $child === ($this->doc->children[0] ?? null);
+            $first = $child === ($this->doc->children[0] ?? null) && $this->o->fragmentTargets?->startsTree !== false;
             $assembly->out[] = $this->state->pad($depth) . $template->render($child, $first);
 
             return true;

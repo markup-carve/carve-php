@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Extension\StandardChoice;
 use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\DiffFragmentTargets;
+use MarkupCarve\Carve\Html\OpaqueHtml;
 use MarkupCarve\Carve\Option\Adapter;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Option\Labels;
@@ -221,6 +222,11 @@ final class EngineOptions
      * Set while a diff renders one fragment of a view: the view's reference targets (C2-H-219).
      */
     public ?DiffFragmentTargets $fragmentTargets = null;
+
+    /**
+     * Set while a diff renders: how it writes raw HTML until its lines are in place.
+     */
+    public ?OpaqueHtml $opaque = null;
 
     /**
      * @param array<string, mixed> $options

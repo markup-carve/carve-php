@@ -26,6 +26,13 @@ final class TypedCodeBlocks
      */
     private array $hosted = [];
 
+    /**
+     * The HTML in the place of each code block, once the `codeBlockRenderer` was asked.
+     *
+     * @var array<string, string>
+     */
+    private array $written = [];
+
     public function __construct(private readonly TypedHtmlRenderer $r, private readonly AttrWriter $aw)
     {
     }
@@ -52,16 +59,15 @@ final class TypedCodeBlocks
             return $html;
         }
         $renderer = $this->r->o->typedCodeBlockRenderer;
-        $written = [];
-        foreach ($this->hosted as $at => [$node, $default]) {
+        foreach ($this->written === [] ? $this->hosted : [] as $at => [$node, $default]) {
             $host = $renderer === null ? null : $renderer($node, $default);
             if ($host !== null && !is_string($host)) {
                 throw new CarveOptionError('codeBlockRenderer', 'returned a value that is neither text nor nothing');
             }
-            $written["\0" . $at . "\0"] = $host ?? $default;
+            $this->written["\0" . $at . "\0"] = $host ?? $default;
         }
 
-        return strtr($html, $written);
+        return strtr($html, $this->written);
     }
 
     /**
