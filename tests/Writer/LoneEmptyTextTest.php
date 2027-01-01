@@ -44,11 +44,11 @@ final class LoneEmptyTextTest extends TestCase
                 $at('/children/0/children/1'),
             ],
             'after code' => [[['type' => 'code', 'value' => 'x'], $text('')], "`x`\n", ['structure-unspellable /children/0']],
-            'at the end of the paragraph its parent is lost' => [[$em, $text('')], "/a/\n", ['structure-unspellable /children/0']],
+            'at the end of the paragraph' => [[$em, $text('')], "/a/\n", ['structure-unspellable /children/0/children/1']],
             'at the end of emphasis' => [
                 [['type' => 'emphasis', 'children' => [$strong, $text('')]], $text(' c')],
                 "/*b*/ c\n",
-                ['structure-unspellable /children/0/children/0'],
+                ['structure-unspellable /children/0/children/0/children/1'],
             ],
             'before a soft break' => [
                 [$em, $text(''), ['type' => 'soft_break'], $text('b')],
@@ -81,7 +81,7 @@ final class LoneEmptyTextTest extends TestCase
     /**
      * @return void
      */
-    public function testACellEndingInALoneEmptyTextLosesItsParagraph(): void
+    public function testACellEndingInALoneEmptyTextKeepsItsParagraph(): void
     {
         $content = [['type' => 'strong', 'children' => [['type' => 'text', 'value' => 'a']]], ['type' => 'text', 'value' => '']];
         $cell = ['type' => 'table_cell', 'header' => false, 'children' => [['type' => 'cell_paragraph', 'children' => $content]]];
@@ -93,7 +93,7 @@ final class LoneEmptyTextTest extends TestCase
         $result = Writer::writeBlocksWithDiagnostics([$table]);
 
         $this->assertSame(
-            ['structure-unspellable /children/0/children/0/children/0/children/0/children/0'],
+            ['structure-unspellable /children/0/children/0/children/0/children/0/children/0/children/1'],
             array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics),
         );
     }

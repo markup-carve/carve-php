@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -38,6 +39,21 @@ use WeakMap;
  */
 final class OmittedNodes
 {
+    /**
+     * The nodes that an empty text behind them joins or keeps apart from what follows.
+     *
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const JOINING = [
+        NodeType::Text,
+        NodeType::NonBreakingSpace,
+        NodeType::SmallCaps,
+        NodeType::InlineExtension,
+        NodeType::Code,
+        NodeType::Math,
+        NodeType::RawInline,
+    ];
+
     /**
      * @var array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic|null> The loss of each such node by path, null for an
      *   empty text beside another text, which is none.
@@ -259,11 +275,12 @@ final class OmittedNodes
             if (is_array($node)) {
                 $this->nodes($node, $below, false);
             } elseif ($node instanceof Node) {
-                $omits = $this->isNothing($node) ? $canOmit && (!$node instanceof Text || isset($joined[$at]))
+                $omits = $this->isNothing($node)
+                    ? $canOmit && (!$node instanceof Text || isset($joined[$at]) || $this->standsAlone($nodes, $at))
                     : ($node instanceof SmallCaps ? $splicesContent
                         : $this->isWrittenAsFallback($node, $holdsLines && $at === $last));
                 if ($omits) {
-                    $this->found[$below] = $node instanceof Text ? null : $this->loss($node, $below);
+                    $this->found[$below] = isset($joined[$at]) ? null : $this->loss($node, $below);
                     if ($node instanceof SmallCaps && $this->holdsNodes($node) && ($takesNests ??= $this->takesNests($nodes))) {
                         $this->nested($node, $below);
                     }
@@ -386,7 +403,7 @@ final class OmittedNodes
 
     /**
      * C2-A-040: the empty texts of a run that holds other text, which are no loss, since they are read back as part of it.
-     * One that stands alone is a loss, which the write reports, as it does for one with `metadata`. The text at the edge
+     * One that stands alone is a loss, and the write reports one with `metadata`. The text at the edge
      * of small caps joins the run (C2-A-175).
      *
      * @param array<DecodedValue> $nodes
@@ -414,6 +431,33 @@ final class OmittedNodes
         }
 
         return $joined;
+    }
+
+    /**
+     * Whether the empty text at `$at` leaves the tree as a loss of its own: it stands between two breaks, or it is the last
+     * node, where it would hide how the nodes in front of it read back. A node that it can join or keep apart needs it.
+     *
+     * @param array<DecodedValue> $nodes
+     * @param string|int $at
+     */
+    private function standsAlone(array $nodes, string|int $at): bool
+    {
+        $text = $nodes[$at];
+        $before = $nodes[(int)$at - 1] ?? null;
+        $behind = $nodes[(int)$at + 1] ?? null;
+        if (!$text instanceof Text || $text->metadata !== null || !$before instanceof Node) {
+            return false;
+        }
+        if ($behind !== null) {
+            return $this->isBreak($before) && $this->isBreak($behind);
+        }
+
+        return !$this->isBreak($before) && !in_array($before->type(), self::JOINING, true);
+    }
+
+    private function isBreak(mixed $node): bool
+    {
+        return $node instanceof SoftBreak || $node instanceof HardBreak;
     }
 
     /**
