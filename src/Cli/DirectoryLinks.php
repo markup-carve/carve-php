@@ -152,7 +152,7 @@ final class DirectoryLinks
         if ($rawPath !== '' && $mapped !== $normalized && $newPath === $rawPath) {
             return $this->unresolved($href, 'encoded extension needs manual rewrite', $reported);
         }
-        $newHref = self::rewrittenHref($newPath, $parts, $fragment, $resolved);
+        $newHref = $this->rewrittenHref($newPath, $parts, $fragment, $resolved);
         if ($reported) {
             $this->links[] = ['target' => $href, 'status' => $newHref === $href ? 'valid' : 'rewritten'];
         }
@@ -198,7 +198,7 @@ final class DirectoryLinks
      * @param string $fragment
      * @param string $resolved
      */
-    private static function rewrittenHref(string $path, array $parts, string $fragment, string $resolved): string
+    private function rewrittenHref(string $path, array $parts, string $fragment, string $resolved): string
     {
         $rawQuery = $parts['query'] ?? null;
         $rawFragment = $parts['fragment'] ?? null;

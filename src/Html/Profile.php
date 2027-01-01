@@ -91,8 +91,7 @@ final class Profile
     private const NESTING_CONTAINERS = ['list' => true, 'block_quote' => true, 'div' => true, 'admonition' => true];
 
     /**
-     * Nodes that write nothing at their place but are still reported outside the profile (C2-H-129, C2-H-165).
-     * C2-H-178 exempts `abbreviation_def`.
+     * Nodes that write nothing at their place but are reported outside the profile (C2-H-129, C2-H-165, not C2-H-178).
      *
      * @var array<string, true>
      */
