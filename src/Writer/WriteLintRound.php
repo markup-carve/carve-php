@@ -211,7 +211,10 @@ trait WriteLintRound
             return new LintRoundRequests(true, true, true, $pairs, $requests->blocks($tree, $written->source));
         }
         if (!$this->provenReadback($tree, $written)) {
-            return new LintRoundRequests(true, false, false, $pairs);
+            // An import is written without a read-back. A text only a misread would show is no text to escape.
+            $silent = $written->diagnostics === [] && $requests->blocks($tree, null) === [];
+
+            return new LintRoundRequests(true, false, false, $pairs, $silent ? [] : null);
         }
         [$local, $groups] = $this->localRanges ?? [null, null];
         $groups = $local === $written->source ? $groups : null;

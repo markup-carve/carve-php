@@ -236,6 +236,7 @@ trait WriteLossAndStandaloneChecks
      * @param array<int, array{int, int, int, int, bool}>|null $groups
      * @param string|null $parsed
      * @param bool $risk
+     * @param array<string, array<int, true>> $escapes The escapes of the local write.
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult|null
      */
@@ -247,6 +248,7 @@ trait WriteLossAndStandaloneChecks
         ?array $groups,
         ?string $parsed,
         bool $risk,
+        array $escapes,
     ): ?WriteResult {
         if ($result->diagnostics !== [] && ($this->lossTarget === null || $this->lossTarget[0] !== $tree)) {
             if ($layout?->source === null || !$this->recoverableLoss($result)) {
@@ -269,7 +271,7 @@ trait WriteLossAndStandaloneChecks
         if (!$risk || $groups === null) {
             return null;
         }
-        $risks = $this->groupRisks($tree, $groups, $result->source);
+        $risks = $this->groupRisks($tree, $groups, $result->source, $escapes);
         $risky = $this->aloneRisky(array_values($this->nodeRead->childList($tree)), $groups, $risks);
         $alone = $risky === null ? null : $this->checkedAlone($tree, $layout, $options, $result->source, $groups, $risky);
         if ($alone !== null && ($alone === $parsed || $this->readsBack($alone, $this->trimmedPrint($tree, $layout, $options), $options))) {
@@ -601,17 +603,19 @@ trait WriteLossAndStandaloneChecks
     }
 
     /**
-     * The risky groups where there are at least two and every other block is plain, else null.
+     * The groups to write alone where there are at least two and every other block is plain, else null.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param array<int, GroupRange> $groups
-     * @param array{array<int, true>, array<int, true>} $risks `groupRisks()`
+     * @param array{array<int, true>, array<int, true>, array<int, true>} $risks `groupRisks()`
      *
      * @return array<int, true>|null
      */
     private function aloneRisky(array $children, array $groups, array $risks): ?array
     {
-        [$risky, $fed] = $risks;
+        [$risky, $fed, $escaped] = $risks;
+        // A heading with an escape is written alone too, since a pass over the others would read it again each time.
+        $risky += $risky === [] ? [] : $escaped;
         if (count($risky) < 2 || array_diff_key($fed, $risky) !== []) {
             return null;
         }
