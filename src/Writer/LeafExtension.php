@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -108,6 +109,10 @@ final class LeafExtension
     private function label(array $children, string $path): string
     {
         $label = $this->inline->content($children, $path, ($this->context)($children), Atom::CLOSE_CODE);
+        // C2-I-102, C2-W-160: no line ending stands behind a hard break that ends the label.
+        if (end($children) instanceof HardBreak && str_ends_with($label, "\\\n")) {
+            $label = substr($label, 0, -1) . ' ';
+        }
 
         return $label . $this->w->closerGap($label);
     }
