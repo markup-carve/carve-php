@@ -58,6 +58,19 @@ final class ExtensionExportTest extends TestCase
         );
     }
 
+    public function testAnExporterThatReplacesTheTermUsesNoDefinition(): void
+    {
+        $tree = Carve::parse("*[A]: x\n\n[:embed[A]]{abbr=x}\n", Opts::of(['extensions' => [self::inline()]]));
+        $plain = (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [self::inline()]]));
+        $definition = self::inline()->withExporter(ExportTarget::Markdown, static fn (): string => 'replaced');
+        $replaced = (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [$definition]]));
+
+        $this->assertSame("<abbr title=\"x\">A</abbr>\n", $plain->output);
+        $this->assertSame([], $plain->codes());
+        $this->assertSame("<abbr title=\"x\">replaced</abbr>\n", $replaced->output);
+        $this->assertSame(['markdown-abbreviation-dropped'], $replaced->codes());
+    }
+
     public function testTargetSpecificInlineExportAndCoreFallback(): void
     {
         $url = '//www.youtube.com/embed/dQw4w9WgXcQ?wmode=transparent';

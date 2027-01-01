@@ -106,10 +106,12 @@ final class TypedMarkdownNodes
 
     /**
      * The key of the abbreviation that is all of `$nodes`, also inside marks and links, whose content stays in place.
+     * An extension with its own exporter may write anything.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param \MarkupCarve\Carve\Export\Typed\TypedExporters $exporters
      */
-    public function soleAbbreviation(array $nodes): ?string
+    public function soleAbbreviation(array $nodes, TypedExporters $exporters): ?string
     {
         while (isset($nodes[0]) && !isset($nodes[1])) {
             $node = $nodes[0];
@@ -117,7 +119,10 @@ final class TypedMarkdownNodes
                 return $node->key;
             }
             // A note is written elsewhere, and a missing reference keeps its label as text.
-            if ($node instanceof InlineFootnote || ($node instanceof Link && $node->key !== null && $node->href === null)) {
+            if (
+                $node instanceof InlineFootnote || ($node instanceof Link && $node->key !== null && $node->href === null)
+                || ($node instanceof InlineExtension && $exporters->has($node))
+            ) {
                 return null;
             }
             $nodes = $this->extensions && $node instanceof InlineExtension

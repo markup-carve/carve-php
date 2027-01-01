@@ -763,7 +763,7 @@ final class TypedMarkdownInlines
         if ($abbr === '' || !$this->run->derive($node, $abbr)) {
             return $inner;
         }
-        $term = $this->nodes->soleAbbreviation($node->children);
+        $term = $this->nodes->soleAbbreviation($node->children, $this->exporters);
         if ($term !== null) {
             $this->run->expansions[$term][$abbr] = true;
         }
