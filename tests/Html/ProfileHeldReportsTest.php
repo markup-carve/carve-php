@@ -57,7 +57,7 @@ final class ProfileHeldReportsTest extends TestCase
                 '<p>x y and javascript:b</p>',
                 [
                     ['destination-denied', '/children/0/children/0/href'],
-                    ['destination-denied', '/children/0/children/2/href'],
+                    ['destination-denied', '/children/0/children/2'],
                 ],
             ],
         ];
