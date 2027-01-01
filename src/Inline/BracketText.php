@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Inline;
 use MarkupCarve\Carve\AttributeMemo;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Tables;
 use function count;
 use function strlen;
 
@@ -30,24 +31,19 @@ final class BracketText
     private const PLACES = "[]`%<{\n";
 
     /**
-     * The bits of a place behind its offset, which hold how many brackets open there, shifted by a half to be positive.
-     *
-     * @var int
-     */
-    private const STEP_BITS = 32;
-
-    /**
-     * @var int
-     */
-    private const HALF = 1 << 31;
-
-    /**
-     * One number per place, as a span of many brackets has as many places: a line start, a backtick or the first of some
-     * brackets, in source order.
+     * The offset of each place, in source order: a line start, a backtick or the first of some brackets.
      *
      * @var array<int>
      */
-    private array $places = [];
+    private array $offsets = [];
+
+    /**
+     * How many brackets open at a place, by its number, where the text there alone does not tell. A code span of many
+     * brackets has as many places, so the others are not kept.
+     *
+     * @var array<int, int>
+     */
+    private array $steps = [];
 
     /**
      * @var array<int, true> The numbers of the places where a line starts.
@@ -114,7 +110,7 @@ final class BracketText
             $char = $text[$at];
             if ($char === "\n") {
                 $at++;
-                $this->add($at, $at < $length ? $this->stepOf($text, $at) : 0, true);
+                $this->add($at, $at < $length ? $this->stepOf($at) : 0, true);
                 // The character behind the line end is read with it.
                 $at += strspn($text, '[]`', $at, 1);
                 $joins = false;
@@ -131,7 +127,7 @@ final class BracketText
                 $joins = !$this->addAtom($at) && $joins;
                 $at++;
             } else {
-                $joins = $this->addStep($at, $this->stepOf($text, $at), $joins);
+                $joins = $this->addStep($at, $this->stepOf($at), $joins);
                 $at++;
                 if ($char === ']' && $this->addTail($at)) {
                     $joins = false;
@@ -148,12 +144,12 @@ final class BracketText
      */
     private function addStep(int $at, int $step, bool $joins): bool
     {
-        $last = count($this->places) - 1;
+        $last = count($this->offsets) - 1;
         if ($step === 0) {
             return $joins;
         }
         if ($joins && ($this->step($last) < 0) === ($step < 0)) {
-            $this->places[$last] += $step;
+            $this->steps[$last] = $this->step($last) + $step;
         } else {
             $this->add($at, $step, false);
         }
@@ -169,7 +165,7 @@ final class BracketText
     {
         if ($at < $this->unsureTo && ($this->text[$at] ?? '') === '{') {
             // Attributes in such a tail may share its end, so they count without a read.
-            return !$this->endsReference($at) && $this->addUnsure($at, self::ANY);
+            return $this->mayStartAttributes($at) && !$this->endsReference($at) && $this->addUnsure($at, self::ANY);
         }
         $length = $this->tailEnd($at) - $at;
         if ($length <= 1 || $this->endsReference($at)) {
@@ -192,9 +188,17 @@ final class BracketText
         return $this->addUnsure($at, $hidesMore ? self::ANY : $opens + $closes);
     }
 
+    private function mayStartAttributes(int $at): bool
+    {
+        $at++;
+        $at += strspn($this->text, ' ', $at);
+
+        return strspn($this->text, '#.:}' . Tables::ATTR_KEY_FIRST, $at, 1) === 1;
+    }
+
     private function addUnsure(int $at, int $brackets): bool
     {
-        $this->unsure[count($this->places)] = $brackets;
+        $this->unsure[count($this->offsets)] = $brackets;
         $this->lastUnsure = $at;
         $this->add($at, 0, false);
 
@@ -236,7 +240,7 @@ final class BracketText
         // Nested ones are not worth counting each.
         $opens = $at < $this->hiddenTo ? self::ANY : substr_count($this->text, '[', $at, max(0, $end - $at));
         $this->hiddenTo = max($this->hiddenTo, $end);
-        $number = count($this->places) - 1;
+        $number = count($this->offsets) - 1;
         $this->hidden[$number] = ($this->hidden[$number] ?? 0) + max($least, $opens);
     }
 
@@ -307,14 +311,17 @@ final class BracketText
     private function add(int $at, int $step, bool $startsLine): void
     {
         if ($startsLine) {
-            $this->starts[count($this->places)] = true;
+            $this->starts[count($this->offsets)] = true;
         }
-        $this->places[] = ($at << self::STEP_BITS) + $step + self::HALF;
+        if ($step !== $this->stepAt($at)) {
+            $this->steps[count($this->offsets)] = $step;
+        }
+        $this->offsets[] = $at;
     }
 
     public function offset(int $number): int
     {
-        return $this->places[$number] >> self::STEP_BITS;
+        return $this->offsets[$number];
     }
 
     /**
@@ -322,7 +329,7 @@ final class BracketText
      */
     public function step(int $number): int
     {
-        return ($this->places[$number] & 2 * self::HALF - 1) - self::HALF;
+        return $this->steps[$number] ?? $this->stepAt($this->offsets[$number]);
     }
 
     /**
@@ -331,10 +338,10 @@ final class BracketText
     public function firstFrom(int $at): int
     {
         $low = 0;
-        $high = count($this->places);
+        $high = count($this->offsets);
         while ($low < $high) {
             $middle = ($low + $high) >> 1;
-            if ($this->offset($middle) < $at) {
+            if ($this->offsets[$middle] < $at) {
                 $low = $middle + 1;
             } else {
                 $high = $middle;
@@ -344,16 +351,21 @@ final class BracketText
         return $low;
     }
 
-    private function stepOf(string $text, int $at): int
+    private function stepOf(int $at): int
     {
-        if ($text[$at] === '[') {
+        if ($this->text[$at] === '[') {
             $this->lastOpener = $at;
         }
 
-        return match ($text[$at]) {
+        return $this->stepAt($at);
+    }
+
+    private function stepAt(int $at): int
+    {
+        return match ($this->text[$at] ?? '') {
             '`' => -self::ANY,
             ']' => -1,
-            '[' => $at > 0 && $text[$at - 1] === '\\' ? 0 : 1,
+            '[' => $at > 0 && $this->text[$at - 1] === '\\' ? 0 : 1,
             default => 0,
         };
     }
