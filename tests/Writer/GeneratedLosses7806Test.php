@@ -105,6 +105,21 @@ final class GeneratedLosses7806Test extends TestCase
             ],
         ];
 
+        yield 'metadata of an empty text in a heading' => [
+            [
+                [
+                    'type' => 'heading',
+                    'level' => 2,
+                    'children' => [
+                        ['type' => 'text', 'value' => '', 'metadata' => ['title' => [['type' => 'text', 'value' => 'q']]]],
+                        ['type' => 'text', 'value' => 'a'],
+                    ],
+                ],
+            ],
+            "== a\n",
+            ['field-unspellable /children/0/children/0/metadata'],
+        ];
+
         yield 'paragraph behind a lost extension and a line comment' => [
             [
                 [

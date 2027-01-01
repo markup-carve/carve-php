@@ -58,7 +58,7 @@ final class HiddenLosses7689Test extends TestCase
                 '{"type":"paragraph","children":[{"type":"text","value":"x"},'
                     . '{"type":"text","value":"","metadata":{"title":[{"type":"text","value":"q"}]}}]}',
                 "x\n",
-                ['structure-unspellable /children/0'],
+                ['field-unspellable /children/0/children/1/metadata'],
             ],
             'field of a text in a paragraph that lacks its role' => [
                 '{"type":"paragraph","children":[{"type":"text","value":" ","lang":"de"},{"type":"strong","children":[]},'
