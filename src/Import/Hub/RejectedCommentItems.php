@@ -12,6 +12,25 @@ namespace MarkupCarve\Carve\Import\Hub;
 final class RejectedCommentItems
 {
     /**
+     * @var string
+     */
+    private const STYLES = '[-*+:]|\(?(?:[0-9]++|[A-Za-z]|[ivxlcdm]++|[IVXLCDM]++)[.)]';
+
+    /**
+     * A marker in the styles of Djot, with its task box.
+     *
+     * @var string
+     */
+    private const MARKER = '/\G[ \t]*+(?<marker>' . self::STYLES . ')(?:[ \t]++|\r?\z)(?:\[[ xX]\](?:[ \t]++|\r?\z))?/';
+
+    /**
+     * A rest that opens no paragraph: nothing, a heading, a thematic break or a comment on one line.
+     *
+     * @var string
+     */
+    private const NO_TEXT = '/\G[ \t]*+(?:#{1,6}(?:[ \t]|\r?\z)|(?:[*-][ \t]*+){3,}\r?\z|\{%[^%]*+%}[ \t]*+\r?\z|\r?\z)/';
+
+    /**
      * The columns of the open item markers, outermost first.
      *
      * @var list<int>
@@ -24,25 +43,23 @@ final class RejectedCommentItems
      * As djot.js, a marker behind the text of an item is text too, unless it stands no deeper than an open marker.
      *
      * @param string $line
-     * @param bool $apart Whether the line follows the list that was open.
      *
      * @return bool Whether the line opens an item.
      */
-    public function opens(string $line, bool $apart): bool
+    public function opens(string $line): bool
     {
         if (trim($line) === '') {
             $this->text = false;
 
             return false;
         }
-        if ($apart || (!$this->text && $this->leaves($line))) {
-            $this->items = [];
-            $this->text = false;
+        while (!$this->text && $this->innermost() >= strspn($line, " \t")) {
+            array_pop($this->items);
         }
         $at = 0;
         $opens = false;
         while (
-            preg_match('/\G[ \t]*+(?<marker>[-*+:]|\(?[0-9A-Za-z]++[.)])(?:[ \t]++|\r?\z)/', $line, $match, PREG_OFFSET_CAPTURE, $at) === 1
+            preg_match(self::MARKER, $line, $match, PREG_OFFSET_CAPTURE, $at) === 1
             && (!$this->text || $match['marker'][1] <= $this->innermost())
         ) {
             while ($this->innermost() >= $match['marker'][1]) {
@@ -53,9 +70,23 @@ final class RejectedCommentItems
             $opens = true;
             $at = $match[0][1] + strlen($match[0][0]);
         }
-        $this->text = $this->text || trim(substr($line, $at)) !== '';
+        $this->text = $this->text || preg_match(self::NO_TEXT, $line, offset: $at) !== 1;
 
         return $opens;
+    }
+
+    /**
+     * A line of a fence, or of a comment that stays one, ends the text in front.
+     *
+     * @param string $line
+     * @param bool $text Whether the line is text after all.
+     */
+    public function block(string $line, bool $text = false): void
+    {
+        if ($text) {
+            $this->opens($line);
+        }
+        $this->text = $this->text && $text;
     }
 
     private function innermost(): int
@@ -64,12 +95,14 @@ final class RejectedCommentItems
     }
 
     /**
-     * The list ends, and the line at hand is text behind it.
+     * The list ends.
+     *
+     * @param bool $text Whether the line at hand is text behind it.
      */
-    public function leave(): void
+    public function leave(bool $text): void
     {
         $this->items = [];
-        $this->text = true;
+        $this->text = $text;
     }
 
     public function leaves(string $line): bool
@@ -88,7 +121,7 @@ final class RejectedCommentItems
      */
     public function end(array $lines, int $refusal, bool $inItem): ?int
     {
-        return $inItem && preg_match('/\A(?:[ \t>]|\r?\z|(?:[-*+:]|\(?[0-9A-Za-z]+[.)])(?:[ \t]|\r?\z))/', $lines[$refusal] ?? '') !== 1
+        return $inItem && preg_match('/\A(?:[ \t>]|\r?\z|(?:' . self::STYLES . ')(?:[ \t]|\r?\z))/', $lines[$refusal] ?? '') !== 1
             ? $refusal : null;
     }
 }

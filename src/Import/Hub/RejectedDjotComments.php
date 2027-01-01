@@ -29,16 +29,17 @@ final class RejectedDjotComments
         $items = new RejectedCommentItems();
         for ($i = 0, $count = count($lines); $i < $count; $i++) {
             $line = $lines[$i];
-            $opensItem = $items->opens($line, $i === $itemEnd);
             if ($i === $itemEnd) {
                 $out[] = '';
                 $listOpen = $paragraphOpen = false;
+                $items->leave(false);
             }
             [$lineQuote] = self::quoteParts($line);
             $depth = substr_count($lineQuote, '>');
             $lazyQuoteExit = $quoteDepth > 0 && $depth === 0 && trim($line) !== '';
             if ($validComment) {
                 $out[] = $line;
+                $items->block($line);
                 $validComment = !str_contains($line, '%}');
 
                 continue;
@@ -47,12 +48,14 @@ final class RejectedDjotComments
             if ($early !== null) {
                 [$written, $listOpen, $paragraphOpen] = $early;
                 $out[] = $written;
+                $items->block($written, $listOpen || $paragraphOpen);
                 $quoteDepth = $depth;
                 $lazyQuoteEnded = false;
 
                 continue;
             }
             $listOpen = $listOpen && !($listBlank && $items->leaves($line));
+            $opensItem = $items->opens($line);
             $listBlank = $listOpen && trim($line) === '';
             $opening = self::opening($line);
             $quotedParagraph = $opening !== null && self::quotedParagraphRefusal($lines, $i, $opening, $paragraphOpen);
@@ -73,7 +76,7 @@ final class RejectedDjotComments
                 if (!$marker && $listOpen && $brace === strlen($quote)) {
                     $out[] = $quote === '' ? '' : rtrim($quote);
                     $listOpen = false;
-                    $items->leave();
+                    $items->leave(true);
                     $paragraphOpen = false;
                 }
                 if ($closesQuote || self::headingBefore($lines, $i, $quote, $paragraphOpen)) {

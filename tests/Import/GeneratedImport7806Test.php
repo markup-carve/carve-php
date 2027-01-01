@@ -80,6 +80,9 @@ final class GeneratedImport7806Test extends TestCase
                 'that is the next item' => ["- {% a\n- b %}\n", "- {% a\n- b %}\n"],
                 'in the text of an item' => ["- x\n  - {% a\nb\n", "- x\n  \\- {% a\n  b\n"],
                 'in an item behind a blank line' => ["- x\n\n  - {% a\nb\n", "- x\n  - {% a\n\nb\n"],
+                'behind a heading' => ["# h\n- {% a\nb\n", "= h\n\n- {% a\n\nb\n"],
+                'behind a word with a dot' => ["Hello. text\n- {% a\nb\n", "Hello. text\n- {% a\nb\n"],
+                'in an item below a task' => ["- [x]\n  - {% a\nb\n", "- [x] - {% a\n\nb\n"],
                 'in a second item' => ["- x\n- {% a\nb\n", "- x\n- {% a\n\nb\n"],
             ] as $name => [$input, $source]
         ) {

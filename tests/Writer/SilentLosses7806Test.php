@@ -38,19 +38,27 @@ final class SilentLosses7806Test extends TestCase
      */
     public function testAnImportNamesTheLostOneOfTwoReferencesWithOneKey(): void
     {
-        $key = static fn (string $text): array => self::paragraph(
-            ['type' => 'link', 'key' => 'c', 'namespace' => 'link', 'refForm' => 'shortcut', 'children' => [self::text($text)]],
-        );
-        $define = ['type' => 'link_reference_definition', 'key' => 'c', 'namespace' => 'link', 'href' => '/u'];
-        foreach ([['x', 'c', 0], ['c', 'x', 1]] as [$first, $second, $lost]) {
+        $broken = [self::text('a'), ['type' => 'soft_break'], self::text('b')];
+        foreach (
+            [
+                ['c', [self::text('x')], [self::text('c')], "[x]\n\n[c]\n\n[c]: /u\n", 0],
+                ['c', [self::text('c')], [self::text('x')], "[c]\n\n[x]\n\n[c]: /u\n", 1],
+                ['a b', $broken, [self::text('ab')], "[a\nb]\n\n[ab]\n\n[a b]: /u\n", 1],
+            ] as [$key, $first, $second, $source, $lost]
+        ) {
+            $link = ['type' => 'link', 'key' => $key, 'namespace' => 'link', 'refForm' => 'shortcut'];
             $tree = Carve::decodeTree((string)json_encode([
                 'type' => 'document',
                 'astVersion' => '3.0',
-                'children' => [$key($first), $key($second), $define],
+                'children' => [
+                    self::paragraph([...$link, 'children' => $first]),
+                    self::paragraph([...$link, 'children' => $second]),
+                    ['type' => 'link_reference_definition', 'key' => $key, 'namespace' => 'link', 'href' => '/u'],
+                ],
             ]));
             $written = Writer::writeWithDiagnostics($tree, null, [], false);
 
-            $this->assertSame("[$first]\n\n[$second]\n\n[c]: /u\n", $written->source);
+            $this->assertSame($source, $written->source);
             $this->assertSame(
                 ["structure-unspellable /children/$lost/children/0"],
                 array_map(static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path, $written->diagnostics),

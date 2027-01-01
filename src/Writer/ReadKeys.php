@@ -94,7 +94,8 @@ final readonly class ReadKeys
 
     private function text(Node $node): string
     {
-        $text = $this->read->string($node, 'value') ?? '';
+        $text = $this->read->string($node, 'value')
+            ?? ($this->read->is($node, NodeType::SoftBreak) || $this->read->is($node, NodeType::HardBreak) ? "\n" : '');
         foreach ($this->read->childList($node) as $child) {
             $text .= $this->text($child);
         }
