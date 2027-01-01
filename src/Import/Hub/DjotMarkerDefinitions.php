@@ -15,6 +15,8 @@ use Djot\Parser\Utility\IndentationHelper;
  */
 trait DjotMarkerDefinitions
 {
+    private string $blockMark = '';
+
     /**
      * @param array<string> $lines
      * @param int $start
@@ -88,11 +90,11 @@ trait DjotMarkerDefinitions
      */
     private function markBlock(array &$lines, int $at): void
     {
-        $lines[$at] .= DjotAttributeLines::BLOCK;
+        $lines[$at] .= $this->blockMark;
         // The line has to stay the end of its source line.
         $source = $this->sourceIndex($at);
         if (isset($this->sourceLines[$source])) {
-            $this->sourceLines[$source] .= DjotAttributeLines::BLOCK;
+            $this->sourceLines[$source] .= $this->blockMark;
         }
     }
 
@@ -101,8 +103,8 @@ trait DjotMarkerDefinitions
      */
     private function unmarkSource(int $source): void
     {
-        if (str_ends_with($this->sourceLines[$source] ?? '', DjotAttributeLines::BLOCK)) {
-            $this->sourceLines[$source] = substr($this->sourceLines[$source], 0, -strlen(DjotAttributeLines::BLOCK));
+        if (str_ends_with($this->sourceLines[$source] ?? '', $this->blockMark)) {
+            $this->sourceLines[$source] = substr($this->sourceLines[$source], 0, -strlen($this->blockMark));
         }
     }
 }
