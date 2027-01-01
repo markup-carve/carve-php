@@ -88,8 +88,9 @@ final class DjotCodeLines
      * @param int $start
      * @param int $last
      * @param \Closure(int): int $source
+     * @param bool $nested Whether the container of the block is inside another one.
      */
-    public function keepOwned(CodeBlock $block, array $lines, int $start, int $last, Closure $source): void
+    public function keepOwned(CodeBlock $block, array $lines, int $start, int $last, Closure $source, bool $nested): void
     {
         $at = $source($last);
         $prefix = $this->contentColumn($lines, $last, $source);
@@ -110,11 +111,12 @@ final class DjotCodeLines
         }
         $content = $block->getContent();
         // The library adds one empty payload line for a whitespace-only final source line.
-        // That line already supplies the separator before the synthetic closer.
+        // That line already supplies the separator before the synthetic closer. djot.js keeps the line, and the import
+        // tests expect it otherwise only for a container of the document itself.
         $lastSource = $source($last);
         $final = $this->sourceLines[$lastSource] ?? null;
         $opener = $this->sourceLines[$source($start)] ?? '';
-        $container = preg_match('/\A[ \t]*(?:>[ \t]*|[-+*][ \t]+|[0-9]+[.)][ \t]+)+[`~]{3}/', $opener) === 1;
+        $container = !$nested && preg_match('/\A[ \t]*(?:>[ \t]*|[-+*][ \t]+|[0-9]+[.)][ \t]+)+[`~]{3}/', $opener) === 1;
         if (
             $container && $tail === '' && $final !== null && $lastSource >= count($this->sourceLines) - 2
             && preg_match($blank, $final) === 1 && str_ends_with($content, "\n\n")
