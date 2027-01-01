@@ -192,7 +192,7 @@ final class SuppliedScan
             || (($node instanceof InlineExtension || $node instanceof BlockExtension) && $node->source !== null);
         $this->hasUnhosted = $this->hasUnhosted || isset($node->data) || isset($node->metadata)
             || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null))
-            || UnhostedFields::isBreakWithFields($node);
+            || $this->read->isBreakWithFields($node);
         if ($node instanceof TableCell) {
             $this->hasSpans = $this->hasSpans || $node->colspan > 1 || $node->rowspan > 1;
             $this->hasWideSpans = $this->hasWideSpans || $node->colspan > NodeRead::WRITTEN_COLSPAN;

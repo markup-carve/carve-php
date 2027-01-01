@@ -29,9 +29,9 @@ final class SlotRefusals
         return $this->count;
     }
 
-    public function enterFallback(int $place): void
+    public function enterFallback(int $place, bool $inFallback): void
     {
-        $this->from = $place;
+        $this->from = $inFallback ? $this->from : $place;
     }
 
     /**

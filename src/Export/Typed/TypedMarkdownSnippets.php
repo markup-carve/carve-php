@@ -65,7 +65,6 @@ use MarkupCarve\Carve\Html\Typed\TypedCopyCarriers;
 use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
 use MarkupCarve\Carve\Html\Typed\TypedViewOrigins;
 use MarkupCarve\Carve\Snippet\Expander;
-use MarkupCarve\Carve\Snippet\SlotRefusals;
 use MarkupCarve\Carve\Snippet\Syntax;
 
 /**
@@ -106,8 +105,6 @@ final class TypedMarkdownSnippets
     private TypedMarkdownCopy $copier;
 
     private TypedStandIns $standIns;
-
-    private SlotRefusals $slotRefusals;
 
     private bool $strip = false;
 
@@ -152,7 +149,6 @@ final class TypedMarkdownSnippets
         $this->budget = new TypedSnippetBudget($limits['snippetNodes'] ?? Expander::NODES, Expander::budgetFor($doc->srcByteLength ?? 0));
         $this->captions = new TypedCaptionUses();
         $this->standIns = new TypedStandIns();
-        $this->slotRefusals = new SlotRefusals();
         $this->copyFiles = new TypedCopyFiles($doc);
         $this->copier = new TypedMarkdownCopy($refs, $this->standIns, $this->copyFiles);
         $this->register($doc->children, []);
@@ -441,12 +437,10 @@ final class TypedMarkdownSnippets
         if ($this->strip) {
             return $this->claimedFence($node) ?? new Div($this->blocks($node->fallback));
         }
-        $place = $this->slotRefusals->place();
+        $place = $this->standIns->slots->place();
         $children = $this->blocks($node->children);
         $slots = $this->slots($node->slots);
-        if (!$this->copier->isInFallback()) {
-            $this->slotRefusals->enterFallback($place);
-        }
+        $this->standIns->slots->enterFallback($place, $this->copier->isInFallback());
         $fallback = $this->copier->inFallback(fn () => $this->blocks($node->fallback));
         $node = $children === $node->children ? $node : $node->withChildren($children);
         $node = $slots === $node->slots ? $node : $node->withSlots($slots);
@@ -684,11 +678,8 @@ final class TypedMarkdownSnippets
     private function refuse(Node $placed, SnippetUse $source, SnippetUse $use): void
     {
         $message = $this->budget->message($this->refusal, $use->name, $this->depth);
-        $pos = $use->pos;
-        $inFallback = $this->copier->isInFallback();
-        if (!$this->slotRefusals->repeats($pos->startOffset ?? -1, $pos->endOffset ?? -1, $message ?? '', $inFallback)) {
-            $this->standIns->refusals[] = new TypedSnippetRefusal($this->refusal, $placed, $source, $this->authoredUse($use), $message);
-        }
+        $refusal = new TypedSnippetRefusal($this->refusal, $placed, $source, $this->authoredUse($use), $message);
+        $this->standIns->refuse($refusal, $use->pos, $message ?? '', $this->copier->isInFallback());
     }
 
     /**

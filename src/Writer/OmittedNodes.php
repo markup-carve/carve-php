@@ -469,13 +469,13 @@ final class OmittedNodes
             return false;
         }
         if ($behind !== null) {
-            return $this->isBreak($before) && $this->isBreak($behind);
+            return $behind instanceof Node && $this->isBreak($before) && $this->isBreak($behind);
         }
 
         return !$this->isBreak($before) && !in_array($before->type(), self::JOINING, true);
     }
 
-    private function isBreak(mixed $node): bool
+    private function isBreak(Node $node): bool
     {
         return $node instanceof SoftBreak || $node instanceof HardBreak;
     }

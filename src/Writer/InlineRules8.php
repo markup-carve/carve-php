@@ -352,21 +352,6 @@ trait InlineRules8
     }
 
     /**
-     * C2-W-124: with a format that no marker spells, the node reads back as a code span and a text. The read-back finds
-     * that, but not beside the report of a field of the node.
-     */
-    private function rawInline(Node $node, string $path, Context $c): string
-    {
-        $format = $this->read->str($node, 'format');
-        $hasField = $this->read->hasAny($node, UnhostedFields::TEXT_FIELDS);
-        if ($hasField && preg_match('/^[' . Tables::RAW_NAME_FIRST . '][' . Tables::RAW_NAME_REST . ']*+$/D', $format) !== 1) {
-            $this->w->lose($path, 'raw_inline', null);
-        }
-
-        return $this->spanValue($node, $path, $c, '') . Position::RAW_SUFFIX . $format . '}';
-    }
-
-    /**
      * C2-W-077, C2-W-117: a value that starts with a space and a backtick, or ends with a backtick and a space, has no
      * spelling.
      *

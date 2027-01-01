@@ -162,7 +162,7 @@ trait BlockReaderSections
             $this->context->footnotes[] = $note + ['children' => $this->blocks($item)];
         }
         $parts = $this->titled($node);
-        [$visible, $behind] = self::besideNotes($ordered, $parts['rest']);
+        [$visible, $behind] = $this->besideNotes($ordered, $parts['rest']);
 
         return array_merge(
             $this->flow($visible, $node),
@@ -179,7 +179,7 @@ trait BlockReaderSections
      *
      * @return array{array<\MarkupCarve\Carve\Import\HtmlNode>, array<\MarkupCarve\Carve\Import\HtmlNode>}
      */
-    private static function besideNotes(HtmlNode $ordered, array $rest): array
+    private function besideNotes(HtmlNode $ordered, array $rest): array
     {
         $index = (int)array_search($ordered, $rest, true);
         $before = array_slice($rest, 0, $index);
@@ -259,7 +259,7 @@ trait BlockReaderSections
             // A later untitled note section contributes definitions, not a block after this placement point.
             if (Notes::isSection($sibling)) {
                 $later = $this->titled($sibling);
-                if (!isset($later['title']) && !isset($later['groupLabel']) && !self::holdsText($sibling, $later['rest'])) {
+                if (!isset($later['title']) && !isset($later['groupLabel']) && !$this->holdsText($sibling, $later['rest'])) {
                     continue;
                 }
             }
@@ -274,13 +274,13 @@ trait BlockReaderSections
      * @param \MarkupCarve\Carve\Import\HtmlNode $section
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $rest
      */
-    private static function holdsText(HtmlNode $section, array $rest): bool
+    private function holdsText(HtmlNode $section, array $rest): bool
     {
         $ordered = $section->firstElement('ol');
         if ($ordered === null) {
             return false;
         }
-        foreach (array_merge(...self::besideNotes($ordered, $rest)) as $node) {
+        foreach (array_merge(...$this->besideNotes($ordered, $rest)) as $node) {
             if (!$node->isBlank()) {
                 return true;
             }

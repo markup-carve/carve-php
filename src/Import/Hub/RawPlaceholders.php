@@ -8,6 +8,8 @@ namespace MarkupCarve\Carve\Import\Hub;
  * The raw blocks a hub import sets aside, each behind a placeholder comment (C2-M-065) it swaps back after the import.
  * carve#7764: the comment spells a mark the input does not hold, so no authored comment is taken for a placeholder.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class RawPlaceholders
@@ -135,5 +137,29 @@ final class RawPlaceholders
         }
 
         return $this->fromCommentData(substr($text, 4, -3));
+    }
+
+    /**
+     * The raw block with attributes that a code block with `$value` stands for, or `$node` itself.
+     *
+     * @param array<DecodedValue> $node
+     * @param string $value
+     *
+     * @return array<DecodedValue>
+     */
+    public function attributed(array $node, string $value): array
+    {
+        $kept = $this->fromComment($value, true);
+        if ($kept === null) {
+            return $node;
+        }
+        if (isset($kept['title'])) {
+            $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
+            $keyValues = is_array($attrs['keyValues'] ?? null) ? $attrs['keyValues'] : [];
+            $node['attrs'] = ['keyValues' => [...$keyValues, ['title', $kept['title']]]] + $attrs;
+        }
+        $value = str_ends_with($kept['value'], "\n") ? $kept['value'] : $kept['value'] . "\n";
+
+        return ['type' => 'raw_block', 'format' => $kept['format'], 'value' => $value] + $node;
     }
 }
