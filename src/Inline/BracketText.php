@@ -26,6 +26,18 @@ final class BracketText
     private const PLACES = "[]`%\n";
 
     /**
+     * What may hide the brackets behind it.
+     *
+     * @var string
+     */
+    private const ATOMS = '`%<{\\';
+
+    /**
+     * @var string
+     */
+    private const UNSURE = '[]' . self::ATOMS;
+
+    /**
      * @var array<int> The offset of each place, in source order: a line start, a backtick or the first of some brackets.
      */
     public array $offsets = [];
@@ -40,8 +52,22 @@ final class BracketText
      */
     public array $starts = [];
 
-    public function __construct(string $text)
+    /**
+     * @var array<int, int> How many brackets may count or not at a place, by its number: those of a destination, which are
+     *   text behind the closer of a link and count behind that of a note (C2-I-066).
+     */
+    public array $unsure = [];
+
+    /**
+     * Where the last of these destinations starts, or -1.
+     */
+    public int $lastUnsure = -1;
+
+    private readonly LinkTail $tails;
+
+    public function __construct(private readonly string $text)
     {
+        $this->tails = new LinkTail($text, strlen($text));
         $length = strlen($text);
         $joins = false;
         for ($at = strcspn($text, self::PLACES); $at < $length; $at += strcspn($text, self::PLACES, $at)) {
@@ -52,12 +78,18 @@ final class BracketText
                 // The character behind the line end is read with it.
                 $at += strspn($text, '[]`', $at, 1);
                 $joins = false;
+                if ($text[$at - 1] === ']') {
+                    $this->addTail($at);
+                }
             } elseif ($char === '%') {
                 $joins = false;
                 $at++;
             } else {
                 $joins = $this->addStep($at, $this->stepOf($text, $at), $joins);
                 $at++;
+                if ($char === ']' && $this->addTail($at)) {
+                    $joins = false;
+                }
             }
         }
     }
@@ -79,6 +111,31 @@ final class BracketText
         }
 
         return $step !== -self::ANY;
+    }
+
+    /**
+     * Adds the destination behind a closing bracket where it is not text in every reading, and returns whether it did.
+     */
+    private function addTail(int $at): bool
+    {
+        if (($this->text[$at] ?? '') !== '(') {
+            return false;
+        }
+        $tail = $this->tails->read($at);
+        if ($tail === null) {
+            return false;
+        }
+        $length = $tail[2] - $at;
+        if (strcspn($this->text, self::UNSURE, $at, $length) === $length) {
+            return false;
+        }
+        $isAtom = strcspn($this->text, self::ATOMS, $at, $length) < $length;
+        $this->unsure[count($this->offsets)] = $isAtom ? self::ANY
+            : substr_count($this->text, '[', $at, $length) + substr_count($this->text, ']', $at, $length);
+        $this->lastUnsure = $at;
+        $this->add($at, 0, false);
+
+        return true;
     }
 
     private function add(int $at, int $step, bool $startsLine): void

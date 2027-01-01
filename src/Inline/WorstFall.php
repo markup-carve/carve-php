@@ -113,6 +113,9 @@ final class WorstFall
         if ($isPercent) {
             $this->hideLine();
         }
+        if ($text !== null && isset($this->text->unsure[$text])) {
+            $this->addUnsure($this->text->unsure[$text]);
+        }
         if ($text !== null && $this->text->starts[$text]) {
             if (isset($lines[$at])) {
                 $this->textBelow = $this->below;
@@ -121,6 +124,17 @@ final class WorstFall
             $this->lineBelow = $this->textBelow;
             $this->lineFall = $this->textFall;
         }
+    }
+
+    /**
+     * That many brackets behind count in one reading and not in another.
+     */
+    private function addUnsure(int $brackets): void
+    {
+        $this->below += $brackets;
+        $this->fall = max($this->fall, $this->below);
+        $this->textBelow += $brackets;
+        $this->textFall = max($this->textFall, $this->textBelow);
     }
 
     private function keepState(int $at): void

@@ -107,7 +107,7 @@ final class NoteRecord
      */
     public function openedStandsAt(int $at, int $depth): bool
     {
-        return $this->opened?->meetsAt($at) === true && $this->opened->isPlain() && $this->opened->depthAt($at) === $depth;
+        return $this->openedTellsFrom($at) && $this->opened?->isPlain() === true && $this->opened->depthAt($at) === $depth;
     }
 
     /**
@@ -116,12 +116,21 @@ final class NoteRecord
      */
     public function openedStays(int $at, int $depth, int $above, int $room): bool
     {
-        if ($this->opened?->meetsAt($at) !== true) {
+        if ($this->opened === null || !$this->openedTellsFrom($at)) {
             return false;
         }
 
         return ($this->opened->isPlain() && $depth >= $this->opened->depthAt($at))
             || $this->opened->fallsWithin($at, $above, $room);
+    }
+
+    /**
+     * Whether that scan tells the brackets behind an offset, where another entry than in it may close now: a destination
+     * there may hide brackets that it read.
+     */
+    private function openedTellsFrom(int $at): bool
+    {
+        return $this->openedMeets($at) && $at > $this->text()->lastUnsure;
     }
 
     public function isEmpty(): bool

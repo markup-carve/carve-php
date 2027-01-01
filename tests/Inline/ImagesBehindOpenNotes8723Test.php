@@ -142,6 +142,23 @@ final class ImagesBehindOpenNotes8723Test extends TestCase
     }
 
     /**
+     * A destination holds no opener behind a link or an image, but its brackets count behind a note (C2-I-066, C2-I-089). So
+     * an earlier read does not tell of the brackets behind it where the closer may end another entry now.
+     */
+    #[TestWith([self::TEXT_NOTE, 20, 9, 20])]
+    #[TestWith([self::TEXT_NOTE, 40, 9, 40])]
+    #[TestWith([self::OPEN_NOTE, 20, 9, 20])]
+    #[TestWith([self::OPEN_NOTE, 40, 9, 40])]
+    #[TestWith(["![^[ %% ]\n![[^x][[ %% ]](u)]*x\n", 36, 9, 36])]
+    public function testADestinationWithAnOpenerFormsNoImageTooMany(string $front, int $groups, int $behind, int $images): void
+    {
+        $group = "y^[![^[![ %%]\n%%[^](^[)\n^[[]\n%%[^[]]]\n";
+        $html = Carve::render(str_repeat($front, $groups) . str_repeat($group, $behind));
+
+        self::assertSame($images, substr_count($html, '<img '));
+    }
+
+    /**
      * Brackets in a code span take no memory of their own.
      */
     public function testManyBracketsInACodeSpanTakeLittleMemory(): void
