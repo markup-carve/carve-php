@@ -17,6 +17,13 @@ use function strlen;
 final class NoteImages extends AltImages
 {
     /**
+     * So many hidden `%%` of a part may be asked about, which bounds the memory.
+     *
+     * @var int
+     */
+    private const MAX_HIDDEN = 1 << 14;
+
+    /**
      * How many of the open images opened in front of the first loose `%%`, and the first one that opened behind it.
      */
     private int $covering = 0;
@@ -349,17 +356,20 @@ final class NoteImages extends AltImages
 
     /**
      * The `%%` in front of the first misread one that no scan of the read kept and no image of the last one holds, where one
-     * that reads by other notes may keep it.
+     * that reads by other notes may keep it. Only those behind an offset, or null where they are too many.
      *
-     * @return array<int>
+     * @return list<int>|null
      */
-    public function hidden(Scanner $last): array
+    public function hidden(Scanner $last, int $behind): ?array
     {
         $end = $this->misread($last)[0] ?? $last->end;
         $hidden = [];
-        for ($at = $this->percentFrom($this->partStart); $at < $end; $at = $this->percentFrom($at + 2)) {
+        for ($at = $this->percentFrom(max($this->partStart, min($behind, $end) + 1)); $at < $end; $at = $this->percentFrom($at + 2)) {
             if (!isset($this->kept[$at]) && !isset($this->comments[$at]) && $this->inBounds($at)) {
                 $hidden[$at] = true;
+                if (count($hidden) > self::MAX_HIDDEN) {
+                    return null;
+                }
             }
         }
 

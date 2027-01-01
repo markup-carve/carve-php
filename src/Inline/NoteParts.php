@@ -48,6 +48,18 @@ final class NoteParts
     private const READS_OWN = 8;
 
     /**
+     * What may be read to settle `%%` that the scans of a part hide, one at a time.
+     *
+     * @var int
+     */
+    private const FREE_HIDDEN = 1 << 16;
+
+    /**
+     * @var int
+     */
+    private const READS_HIDDEN = 16;
+
+    /**
      * So many parts may be tried once more in vain.
      *
      * @var int
@@ -75,6 +87,8 @@ final class NoteParts
     private readonly NoteRecord $record;
 
     private readonly ReadBudget $ownReads;
+
+    private readonly ReadBudget $hiddenReads;
 
     private int $retriesLeft = self::VAIN_RETRIES;
 
@@ -104,6 +118,7 @@ final class NoteParts
         $this->images = $scanners->images;
         $this->record = $scanners->record;
         $this->ownReads = new ReadBudget(self::FREE_OWN, self::READS_OWN, $this->length);
+        $this->hiddenReads = new ReadBudget(self::FREE_HIDDEN, self::READS_HIDDEN, $this->length);
     }
 
     /**
@@ -181,11 +196,19 @@ final class NoteParts
     private function settlePart(PartMark $mark, int $goal): ?NoteScan
     {
         for (;;) {
+            $before = $this->scanners->read;
             $last = $this->readPart($mark, $goal);
             if ($last === null) {
                 return null;
             }
-            if ($this->settleHidden($mark, $last)) {
+            $hasSettled = $this->settleHidden($mark, $last);
+            if ($hasSettled) {
+                $this->hiddenReads->spend($this->scanners->read - $before);
+            }
+            if ($hasSettled === null || $this->hiddenReads->isSpent()) {
+                return null;
+            }
+            if ($hasSettled) {
                 continue;
             }
             if (!$this->images->isUnsettled() || !$this->images->settle($last->scanner)) {
@@ -198,14 +221,14 @@ final class NoteParts
     /**
      * A read of the whole content that knows no note keeps the first open one open, and then each caret pair behind it is an
      * ordinary bracket (C2-I-089). So it may read a `%%` that an atom hides from these scans. One that stands in no image
-     * then is a comment (C2-I-074). Returns whether there was one.
+     * then is a comment (C2-I-074). Returns whether there was one, or null where there are too many to ask about.
      */
-    private function settleHidden(PartMark $mark, NoteScan $last): bool
+    private function settleHidden(PartMark $mark, NoteScan $last): ?bool
     {
         $note = min([PHP_INT_MAX, ...array_keys($this->endedIn), ...($last->notes?->texts->starts() ?? [])]);
-        $hidden = array_filter($this->images->hidden($last->scanner), static fn (int $at): bool => $at > $note);
-        if ($hidden === []) {
-            return false;
+        $hidden = $this->images->hidden($last->scanner, $note);
+        if ($hidden === null || $hidden === []) {
+            return $hidden === null ? null : false;
         }
         $images = $this->readInNote($mark, $last, $note, max($hidden));
         foreach ($hidden as $at) {

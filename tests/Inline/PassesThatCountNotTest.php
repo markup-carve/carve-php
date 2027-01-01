@@ -52,6 +52,31 @@ final class PassesThatCountNotTest extends TestCase
         self::assertSame(1, substr_count($html, '<img '));
     }
 
+    public function testManyHiddenPercentSignsAreNotEachReadForOnTheirOwn(): void
+    {
+        $seconds = static function (int $count): float {
+            $source = self::front() . "^[[^]\n[![^[[^[][[``] %%`[[\n" . str_repeat("x %%\n", $count) . "[]] %%[`[\n``] %%]()[[\n]]\n";
+            $start = hrtime(true);
+            Carve::render($source);
+
+            return (hrtime(true) - $start) / 1e9;
+        };
+        $seconds(50);
+
+        // A read for each of them took 14 seconds.
+        self::assertLessThan(5.0, $seconds(800));
+    }
+
+    public function testPercentSignsInALongCodeSpanTakeLittleMemory(): void
+    {
+        $source = self::front() . '`' . str_repeat(' %%', 300_000) . '`]';
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        Carve::render($source);
+
+        self::assertLessThan(40_000_000, memory_get_peak_usage() - $before);
+    }
+
     /**
      * Text so long and with so many comments that the first reading would have to guess.
      */
