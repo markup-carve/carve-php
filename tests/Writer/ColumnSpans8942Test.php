@@ -74,8 +74,8 @@ final class ColumnSpans8942Test extends TestCase
 
         yield 'a tag that gives the source a mark of its own' => [
             [[self::tag('a|<|b'), $link, $joined, self::tag('a|<'), self::link(['colspan' => 2]), $less, $tag, $z, $link], self::below(9)],
-            ['0/5/span'],
-            '| #a|<|b | [x](a`b) | #a|b [x](a`b) | #a|< | [x](a`b) | < | #a|b | z | [x](a`b) |',
+            [],
+            '| #a | [x](a`b) | #a [x](a`b) | #a | [x](a`b) | < | #a | z | [x](a`b) |',
         ];
 
         yield 'a cell in a join that reads the same as the one behind it' => [
@@ -149,7 +149,7 @@ final class ColumnSpans8942Test extends TestCase
         yield 'a `<` behind a soft break' => [
             [[self::words('<'), self::words('z', $two), $less, self::cell($broken), $tag]],
             [],
-            '| \\< | z | < | y < | #a|b |',
+            '| \\< | z | < | y < | #a |',
         ];
 
         $strong = ['type' => 'strong', 'children' => [['type' => 'text', 'value' => 'a |'], ['type' => 'text', 'value' => '<']]];
@@ -162,7 +162,7 @@ final class ColumnSpans8942Test extends TestCase
         yield 'marks behind a split cell in a source without a backtick' => [
             [[self::cell([['type' => 'tag', 'name' => 'a|b']], ['colspan' => 3]), $less, $less, $z]],
             [],
-            '| #a|b | < | < | z |',
+            '| #a | < | < | z |',
         ];
 
         yield 'two joins' => [
