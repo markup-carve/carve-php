@@ -54,7 +54,7 @@ final readonly class LiveText
     /**
      * `$reading`, where a citation took a backslash before it, or the one without that. Where not all beside the citation reads
      * back in `$reading`, its closing bracket or a text can take part, and `KeptNodes` writes what is lost. A loss that has
-     * a report leaves the backslash if nothing else takes one: no other escape keeps the link then.
+     * a report leaves the backslash if nothing else takes one, or if what does splits the citation or loses a node.
      */
     private function besideCitations(Document $tree, LiveReading $reading, WriteResult $written): LiveReading
     {
@@ -62,8 +62,13 @@ final readonly class LiveText
         if ($cited->isWhole($tree, $reading->read)) {
             return $reading;
         }
-        $bare = $this->safest(new LiveTree($tree, $written->diagnostics, false), $written->source);
-        $isKept = $bare->source === $written->source && $cited->holdsNodes($tree, $reading->read, $written->diagnostics);
+        $live = new LiveTree($tree, $written->diagnostics, false);
+        $bare = $this->safest($live, $written->source);
+        $holds = static fn (LiveReading $of): bool => $cited->holdsNodes($tree, $of->read, $written->diagnostics);
+        // C2-W-117: a backslash in a copied citation changes what the tree holds; one in front of it does not.
+        $isWorse = !$bare->isSaferThan($reading)
+            && ($live->wholeCitations($bare->source) < $live->wholeCitations($reading->source) || !$holds($bare));
+        $isKept = ($isWorse || $bare->source === $written->source) && $holds($reading);
 
         return $isKept ? $reading : $bare;
     }

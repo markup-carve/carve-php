@@ -326,6 +326,14 @@ final class LiveTree
     }
 
     /**
+     * How many citations of the tree stand in `$source` as the tree holds them.
+     */
+    public function wholeCitations(string $source): int
+    {
+        return $this->citations->whole($source);
+    }
+
+    /**
      * Whether a copied source ends with the brackets `$tail`.
      */
     public function isCopiedTail(string $tail): bool

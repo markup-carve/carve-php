@@ -130,10 +130,17 @@ final class CopiedCitation7996Test extends TestCase
             [$loss, $second],
         ];
 
+        // C2-W-117: the copied raw stays as the tree holds it, so the backslash goes in front of it.
         yield 'link of the tree right behind the citation, which only a backslash keeps' => [
             [self::paragraph($text, self::citation(), self::link(), $tail)],
-            "a\n\nb \\[OK](ka) [@k, \\[OK](ka)][OK](ka) z\n",
+            "a\n\nb \\[OK](ka) \\[@k, [OK](ka)][OK](ka) z\n",
             [$loss, $second],
+        ];
+
+        yield 'text in brackets between the citation and another one before the link' => [
+            [self::paragraph($split, self::citation(), self::text('[x]'), self::citation('[@m]'), self::link())],
+            "a\n\nb [@k, [OK](ka)]\\[x]\\[@m][OK](ka)\n",
+            [$loss, $second, '/children/0/children/3'],
         ];
 
         yield 'texts around the citation that would take in the link' => [
