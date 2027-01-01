@@ -363,17 +363,46 @@ final class NoteImages extends AltImages
     public function hidden(Scanner $last, int $behind): ?array
     {
         $end = $this->misread($last)[0] ?? $last->end;
+        $images = $this->outermost();
         $hidden = [];
         for ($at = $this->percentFrom(max($this->partStart, min($behind, $end) + 1)); $at < $end; $at = $this->percentFrom($at + 2)) {
+            while ($images !== [] && end($images) <= $at) {
+                array_pop($images);
+            }
+            if ($images !== [] && key($images) < $at) {
+                $at = end($images) - 2;
+
+                continue;
+            }
             if (!isset($this->kept[$at]) && !isset($this->comments[$at]) && $this->inBounds($at)) {
-                $hidden[$at] = true;
+                $hidden[] = $at;
                 if (count($hidden) > self::MAX_HIDDEN) {
                     return null;
                 }
             }
         }
 
-        return $hidden === [] ? [] : $this->outsideOf(array_reverse($hidden, true), $this->formed);
+        return $hidden;
+    }
+
+    /**
+     * The images of the last scan that stand in no other one, from the last to the first: the closing bracket by the `!`.
+     *
+     * @return array<int, int>
+     */
+    private function outermost(): array
+    {
+        $outermost = [];
+        $open = PHP_INT_MAX;
+        for ($close = end($this->formed); $close !== false; $close = prev($this->formed)) {
+            $at = (int)key($this->formed);
+            if ($at < $open) {
+                $outermost[$at] = $close;
+                $open = $at;
+            }
+        }
+
+        return $outermost;
     }
 
     /**

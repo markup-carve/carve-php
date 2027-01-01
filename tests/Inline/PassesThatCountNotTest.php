@@ -67,6 +67,14 @@ final class PassesThatCountNotTest extends TestCase
         self::assertLessThan(5.0, $seconds(800));
     }
 
+    public function testManyPercentSignsInAnImageHideNoOther(): void
+    {
+        $open = "^[![a %% ]\nx %% [^\n![b %% [[]](u)\n";
+        $source = str_repeat($open, 35) . '![a `' . str_repeat(' %%', 16_385) . '`](v)';
+
+        self::assertSame(36, substr_count(Carve::render($source), '<img '));
+    }
+
     public function testPercentSignsInALongCodeSpanTakeLittleMemory(): void
     {
         $source = self::front() . '`' . str_repeat(' %%', 300_000) . '`]';
