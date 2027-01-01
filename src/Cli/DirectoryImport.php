@@ -63,7 +63,7 @@ final class DirectoryImport
             $review = self::checkLinks($stage, $files, $assets);
             $report = [
                 'schemaVersion' => 1,
-                'sourceFormat' => 'markdown',
+                'sourceFormat' => ImportFormat::Gfm->value,
                 'files' => $files,
                 'assets' => $assets,
                 'skipped' => $skipped,
