@@ -71,6 +71,11 @@ use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 trait TypedMarkdownBlocks
 {
     /**
+     * The width of the quote and item markers in front of the block being written.
+     */
+    private int $column = 0;
+
+    /**
      * Markdown::attributesLoss(): Markdown drops the attributes of a block.
      */
     private function attributesLoss(Node $node, ?Attributes $attrs): void
@@ -224,12 +229,30 @@ trait TypedMarkdownBlocks
         }
     }
 
+    /**
+     * `$content` with the tab that leads a line as the spaces it is wide behind the markers of the quotes and items around
+     * the block: a narrow one leaves a line of backticks close enough to close the fence.
+     */
+    private function expandedTabs(string $content): string
+    {
+        if ($this->column % 4 === 0 || !str_contains($content, "\t")) {
+            return $content;
+        }
+
+        for ($lead = 0; $lead <= 2; $lead++) {
+            $width = $lead + 4 - ($this->column + $lead) % 4;
+            $content = preg_replace('/^ {' . $lead . '}\t/m', str_repeat(' ', $width), $content) ?? $content;
+        }
+
+        return $content;
+    }
+
     private function codeBlock(CodeBlock $node): string
     {
         $this->attributesLoss($node, $node->attrs);
         $content = MarkdownSyntax::clean($node->value);
         $info = $this->fenceInfo($node);
-        $delimiter = CodeFence::safe($content, str_contains($info, '`') ? '~' : '`');
+        $delimiter = CodeFence::safe($this->expandedTabs($content), str_contains($info, '`') ? '~' : '`');
         $body = $content === '' || str_ends_with($content, "\n") ? $content : $content . "\n";
         $separator = $delimiter[0] === '~' && str_starts_with($info, '~') ? ' ' : '';
 
@@ -267,10 +290,12 @@ trait TypedMarkdownBlocks
     {
         $this->attributesLoss($node, $node->attrs);
         $this->flattened->quoteDepth++;
+        $this->column += 2;
         try {
             $quoted = MarkdownSyntax::quote($this->blocks($node->children));
         } finally {
             $this->flattened->quoteDepth--;
+            $this->column -= 2;
         }
 
         return $this->flattened->captioned($node, $quoted, $node->caption, "\n\n");
@@ -375,7 +400,13 @@ trait TypedMarkdownBlocks
             if ($item->task !== null) {
                 $prefix .= $item->task->mark === TaskMark::X ? '[x] ' : '[ ] ';
             }
-            $out .= MarkdownSyntax::withMarker($prefix, $this->itemContent($item->children, $tight, $mark), $pad);
+            $this->column += $pad;
+            try {
+                $content = $this->itemContent($item->children, $tight, $mark);
+            } finally {
+                $this->column -= $pad;
+            }
+            $out .= MarkdownSyntax::withMarker($prefix, $content, $pad);
         }
 
         return $out . "\n";

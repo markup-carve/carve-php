@@ -49,7 +49,7 @@ trait DocumentHtml
                 continue;
             }
             $depth = $assembly->depth();
-            if ($child === $this->state->placingDirective && $child->type === 'directive') {
+            if ($child === $this->state->placingDirective) {
                 $this->placeNotes($child, $depth, $assembly);
 
                 continue;

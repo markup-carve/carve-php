@@ -218,6 +218,11 @@ trait NodeReadEdit
         return new TableCell([], false, TableCellSpan::from($span));
     }
 
+    public function emptyCell(): TableCell
+    {
+        return new TableCell([new CellParagraph([])], false);
+    }
+
     /**
      * `$each` applied to a node, or to the nodes in a list or a map at any depth.
      *

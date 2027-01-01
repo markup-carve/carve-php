@@ -45,12 +45,12 @@ final class LossIncludeChain7871Test extends TestCase
 
         yield 'raw block' => ['raw-format-dropped', "x\n\n```=latex\nq\n```\n", 3, []];
         yield 'raw inline' => ['raw-format-dropped', "x\n\ny `q`{=latex}\n", 5, []];
-        yield 'attribute' => ['carrier-attribute-dropped', "x\n\ny {$drop}\n", 5, []];
-        yield 'attribute in a container' => ['carrier-attribute-dropped', "::: details\ny {$drop}\n:::\n", 14, $details];
+        yield 'attribute' => ['carrier-attribute-dropped', "x\n\ny {$drop}\n", 9, []];
+        yield 'attribute in a container' => ['carrier-attribute-dropped', "::: details\ny {$drop}\n:::\n", 18, $details];
         yield 'attribute of a container under a profile' => [
             'carrier-attribute-dropped',
             "x\n\n{data-carve-raw=x}\n::: details\ny\n:::\n",
-            3,
+            4,
             $details + ['profile' => 'article'],
         ];
 
@@ -272,5 +272,25 @@ final class LossIncludeChain7871Test extends TestCase
             static fn (IncludeSite $site): array => [$site->file, $site->range?->startOffset, $site->range?->endOffset],
             array_values($entry->includedBy ?? []),
         );
+    }
+
+    public function testAnAttributeOfADefinitionInAnotherFileIsLocatedAtTheReference(): void
+    {
+        $file = "p [data-carve-raw][k]\n";
+        [$given, $host] = Opts::render(['includes' => ['resolver' => static fn (): array => ['text' => $file, 'id' => 'f.crv']]]);
+        $source = "{data-carve-raw=longvalue}\n[k]: /u\n\n{{ f.crv }}\n";
+        $results = [
+            'readonly' => Carve::renderWithDiagnostics($source, $given, $host),
+            'engine' => Engine::renderWithDiagnostics($source, $given ?? [], $host),
+        ];
+        foreach ($results as $way => $result) {
+            $found = [];
+            foreach ($result->diagnostics as $loss) {
+                if ($loss->code->value === 'carrier-attribute-dropped' && $loss->file === 'f.crv') {
+                    $found[] = [$loss->range?->startOffset, $loss->range?->endOffset];
+                }
+            }
+            self::assertSame([[2, 21]], $found, $way);
+        }
     }
 }

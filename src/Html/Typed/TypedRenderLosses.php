@@ -212,8 +212,8 @@ final class TypedRenderLosses
         $text = $pos->file === null ? $source : $this->files[$pos->file] ?? null;
 
         return match (DiagnosticCode::tryFrom($loss->code)) {
-            DiagnosticCode::CarrierAttributeDropped => $pos->file === null
-                ? $this->droppedRange($source, $loss, $start, $end, $ranges, $denied) : [$start, $end],
+            DiagnosticCode::CarrierAttributeDropped => $text === null
+                ? [$start, $end] : $this->droppedRange($text, $loss, $pos, $ranges, $denied),
             DiagnosticCode::DestinationDenied => $text === null
                 ? [$start, $end] : $this->deniedRange($text, $loss, $pos, $ranges->in($pos->file), $denied),
             default => [$start, $end],
@@ -252,21 +252,35 @@ final class TypedRenderLosses
     private function droppedRange(
         string $source,
         RenderLoss $loss,
-        int $start,
-        int $end,
+        Position $pos,
         RenderLossRange $ranges,
         DeniedRanges $denied,
     ): array {
         $node = $loss->at;
         // C2-H-010: a reference takes the attributes it does not have itself from its definition.
-        if (($node instanceof Link || $node instanceof Image) && !$this->holds($node->attrs, (string)($loss->slots['key'] ?? ''))) {
+        if (
+            ($node instanceof Link || $node instanceof Image)
+            && $node->key !== null
+            && !$this->holds($node->attrs, (string)($loss->slots['key'] ?? ''))
+        ) {
+            if ($pos->file !== null) {
+                // The definition may stand in another file, so the reference is the place.
+                return [$pos->startOffset, $pos->endOffset];
+            }
             $definition = $denied->definition($node->key);
             if ($definition !== null) {
                 return $ranges->droppedRange($source, $loss->slots, $definition->startOffset, $definition->endOffset, [], false);
             }
         }
 
-        return $ranges->droppedRange($source, $loss->slots, $start, $end, $this->childPlaces($node), $this->literal($node));
+        return $ranges->droppedRange(
+            $source,
+            $loss->slots,
+            $pos->startOffset,
+            $pos->endOffset,
+            $this->childPlaces($node, $pos->file),
+            $this->literal($node),
+        );
     }
 
     private function holds(?Attributes $attributes, string $name): bool
@@ -286,20 +300,23 @@ final class TypedRenderLosses
     }
 
     /**
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
+     * @param string|null $file The file of `$node`, whose offsets the places are in.
+     *
      * @return list<array{int, int}>
      */
-    private function childPlaces(?Node $node): array
+    private function childPlaces(?Node $node, ?string $file): array
     {
         $places = [];
         $owner = $node instanceof BlockExtension ? $this->position($node)?->endOffset : null;
         foreach ($node === null ? [] : (new NodeWalker($node))->children($node) as $child) {
             $pos = $this->position($child);
-            if ($pos === null || $pos->file !== null) {
+            if ($pos === null || $pos->file !== $file) {
                 continue;
             }
             // The code block in the fallback of a claimed fence is the node itself.
             if ($child instanceof CodeBlock && $pos->endOffset === $owner) {
-                return $this->childPlaces($child);
+                return $this->childPlaces($child, $file);
             }
             $places[] = [$pos->startOffset, $pos->endOffset];
         }

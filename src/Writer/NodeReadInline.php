@@ -144,7 +144,7 @@ trait NodeReadInline
     }
 
     /**
-     * Whether every node is an empty text, or small caps, a pair or a written fallback around nothing else.
+     * Whether every node is an empty text or ruby, or small caps, a pair or a written fallback around nothing else.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      */
@@ -154,6 +154,7 @@ trait NodeReadInline
             $isEmpty = match (true) {
                 $node instanceof Text => $node->value === '',
                 $node instanceof InlineExtension => !$this->spellsExtension($node) && $this->holdNothing($this->writtenFallback($node)),
+                $node instanceof Ruby => $node->pairs === [],
                 default => ($node instanceof SmallCaps || $this->isPair($node)) && $this->holdNothing($this->childList($node)),
             };
             if (!$isEmpty) {

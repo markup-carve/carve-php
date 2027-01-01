@@ -179,7 +179,8 @@ final class TypedMarkdownFlattened
             return '';
         }
         $this->run->losses->record($node, 'raw-html-escaped', 'Escaped raw HTML in Markdown');
-        $text = MarkdownSyntax::rawParagraphs(MarkdownSyntax::escapeRawHtml($node->value));
+        $value = preg_replace('/^(?:[ \t]*\n)+/', '', $node->value) ?? $node->value;
+        $text = MarkdownSyntax::rawParagraphs(MarkdownSyntax::escapeRawHtml($value));
         if ($this->quoteDepth > 0) {
             $text = str_ends_with($text, "\n") ? substr($text, 0, -1) : $text;
         } else {

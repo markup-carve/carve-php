@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
@@ -233,11 +234,12 @@ final class LineEndBlanks
             if ($list === null) {
                 continue;
             }
-            $this->isInSnippet = $node instanceof SnippetDefinition;
+            $outer = $this->isInSnippet;
+            $this->isInSnippet = $outer || $node instanceof SnippetDefinition;
             $changed = $type === NodeType::Table && $key === 'children'
                 ? $this->cells($node, $list, $slot, $path, $formats, $removed)
                 : $this->list($list, $slot, $holder && $key === 'children', $formats, $removed);
-            $this->isInSnippet = false;
+            $this->isInSnippet = $outer;
             if ($changed === [] && $node instanceof SnippetDefinition) {
                 // The node takes no empty value, and the writer reports it as it stands (C2-B-236).
                 unset($removed[$slot]);
@@ -366,6 +368,16 @@ final class LineEndBlanks
     }
 
     /**
+     * Whether the source of `$node` starts with a line ending. A ruby is written as its base and annotation (C2-A-175).
+     */
+    private function opensWithBreak(Node $node): bool
+    {
+        $base = $node instanceof Ruby ? $node->pairs[0]->base ?? [] : [];
+
+        return $node instanceof SoftBreak || (!$this->isInSnippet && !$this->isInCell && ($base[0] ?? null) instanceof SoftBreak);
+    }
+
+    /**
      * Right to left, so a text before a dropped text sees what follows it then.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
@@ -390,7 +402,7 @@ final class LineEndBlanks
         for ($i = $end - 1; $i >= 0; $i--) {
             $child = $nodes[$i];
             if (!$child instanceof ReadonlyText) {
-                $behind = $child instanceof SoftBreak ? self::LINE : self::CONTENT;
+                $behind = $this->opensWithBreak($child) ? self::LINE : self::CONTENT;
                 $changed = $this->node($child, $slot . '/' . $i, $formats, $removed);
                 if ($changed !== null) {
                     $nodes[$i] = $changed;

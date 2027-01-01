@@ -31,9 +31,9 @@ final class SpanMarksWalk
 
     /**
      * The row span from above that holds each column of the group: the path of its cell, the rows it still takes,
-     * its width.
+     * its width, whether a shorter row cut it.
      *
-     * @var array<int, array{0: string, 1: int, 2: int}>
+     * @var array<int, array{0: string, 1: int, 2: int, 3: bool}>
      */
     private array $pending = [];
 
@@ -155,7 +155,7 @@ final class SpanMarksWalk
             }
             $rowspan = $read->rowspan($cell) ?? 1;
             if ($rowspan > 1) {
-                $this->pending[$this->column] = [$at, $rowspan - 1, $colspan];
+                $this->pending[$this->column] = [$at, $rowspan - 1, $colspan, false];
             }
             $this->column += 1 + $missing;
         }
@@ -164,6 +164,7 @@ final class SpanMarksWalk
         foreach ($this->pending as $start => $held) {
             if ($start >= $this->column && $held[1] > 0) {
                 $this->pending[$start][1]--;
+                $this->pending[$start][3] = true;
                 $this->addUnspelled($held[0]);
             }
         }
@@ -240,10 +241,11 @@ final class SpanMarksWalk
         $added = false;
         // A `^` the tree holds at the column is the mark of its row, so none is added.
         while (isset($this->pending[$this->column]) && $this->pending[$this->column][1] > 0 && $this->read->span($next) !== 'rowspan') {
-            [$at, , $width] = $this->pending[$this->column];
+            [$at, , $width, $isCut] = $this->pending[$this->column];
             // A `^` below a cell of more than one column joins nothing, so that row span stays unspelled.
             if ($width === 1) {
-                $this->out[] = [$this->read->spanMark('rowspan'), $at];
+                // A `^` with no cell right above it is text, so an empty cell holds the column.
+                $this->out[] = [$isCut ? $this->read->emptyCell() : $this->read->spanMark('rowspan'), $at];
                 $added = true;
             } else {
                 $this->addUnspelled($at);

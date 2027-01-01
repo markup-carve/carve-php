@@ -601,7 +601,8 @@ final class DataModel
                 $this->walkIds($item, $seenIds, $numberedPanels, $fragments);
             }
             if ($this->textRuns) {
-                if ($type === 'text' || $type === 'soft_break') {
+                // The source of an abbreviation is the text of its key.
+                if ($type === 'text' || $type === 'soft_break' || $item->node instanceof Abbreviation) {
                     $this->walkTextRuns($item, $parentHolder, $titled, $runs, $openRuns, $pendingRuns);
                 } else {
                     unset($openRuns[$item->parent], $pendingRuns[$item->parent]);

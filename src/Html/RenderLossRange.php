@@ -74,6 +74,11 @@ final class RenderLossRange
         if ($text !== null && $node->start >= 0 && $entry['code'] === 'destination-denied') {
             return $this->in($node->file)->denied($text, $entry['slots'], $node, $ranges);
         }
+        if ($text !== null && $node->start >= 0 && $entry['code'] === 'carrier-attribute-dropped') {
+            // The definition may stand in another file, so the reference is the place.
+            return $this->inherits($node, (string)($entry['slots']['key'] ?? ''))
+                ? [$node->start, $node->end] : $this->ownAttribute($text, $entry['slots'], $node);
+        }
         // C2-N-063: a node of an included file is ranged in that file, by its own position, not by a search of the source.
         if ($source === null || $node === null || $node->start < 0 || $node->file !== null) {
             return [-1, -1];
@@ -85,9 +90,8 @@ final class RenderLossRange
             if ($definition !== null) {
                 return $this->droppedRange($source, $entry['slots'], $definition->startOffset, $definition->endOffset, [], false);
             }
-            $literal = in_array($node->kind, [NodeType::CodeBlock, NodeType::RawBlock, NodeType::BlockExtension], true);
 
-            return $this->droppedRange($source, $entry['slots'], $start, $end, $this->childPlaces($node), $literal);
+            return $this->ownAttribute($source, $entry['slots'], $node);
         }
         if ($entry['code'] === 'destination-denied') {
             return $this->denied($source, $entry['slots'], $node, $ranges);
@@ -123,21 +127,41 @@ final class RenderLossRange
     }
 
     /**
+     * @param string $source The text of the node's file.
+     * @param array<string, string|int> $slots
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array{int, int}
+     */
+    private function ownAttribute(string $source, array $slots, Node $node): array
+    {
+        $literal = in_array($node->kind, [NodeType::CodeBlock, NodeType::RawBlock, NodeType::BlockExtension], true);
+
+        return $this->droppedRange($source, $slots, $node->start, $node->end, $this->childPlaces($node), $literal);
+    }
+
+    /**
      * C2-H-010: a reference takes the attributes it does not have itself from its definition.
      */
     private function attributeDefinition(Node $node, string $name, DeniedRanges $ranges): ?ByteRange
     {
         $key = $node->f['key'] ?? null;
-        if (!is_string($key) || !in_array($node->kind, [NodeType::Link, NodeType::Image], true)) {
-            return null;
+
+        return is_string($key) && $this->inherits($node, $name) ? $ranges->definition($key) : null;
+    }
+
+    private function inherits(Node $node, string $name): bool
+    {
+        if (!is_string($node->f['key'] ?? null) || !in_array($node->kind, [NodeType::Link, NodeType::Image], true)) {
+            return false;
         }
         foreach ($node->attrs()->pairs ?? [] as [$own]) {
             if (strcasecmp($own, $name) === 0) {
-                return null;
+                return false;
             }
         }
 
-        return $ranges->definition($key);
+        return true;
     }
 
     /**
@@ -171,7 +195,7 @@ final class RenderLossRange
     {
         $places = [];
         foreach (Walk::allKids($node) as $child) {
-            if ($child->start < 0 || $child->file !== null) {
+            if ($child->start < 0 || $child->file !== $node->file) {
                 continue;
             }
             // The code block in the fallback of a claimed fence is the node itself.

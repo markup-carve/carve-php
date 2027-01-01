@@ -354,7 +354,7 @@ final class RenderState
     }
 
     /**
-     * The first link definition, footnote definition and placing directive of each key (C2-B-085).
+     * The first link definition and footnote definition of each key (C2-B-085), and the placing directive.
      *
      * @return void
      */
@@ -366,10 +366,31 @@ final class RenderState
                 $this->linkDefs[$key] ??= $child;
             } elseif ($child->type === 'footnote' && is_string($key)) {
                 $this->footnoteDefs[$key] ??= $child;
-            } elseif ($child->type === 'directive' && ($child->f['kind'] ?? null) === 'footnotes') {
-                $this->placingDirective ??= $child;
             }
         }
+        $this->placingDirective = $this->firstNotesDirective($this->doc->children ?? []);
+    }
+
+    /**
+     * C2-H-158, C2-N-075: the first footnotes directive among `$blocks`, those of an expanded include in its place.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $blocks
+     */
+    private function firstNotesDirective(array $blocks): ?Node
+    {
+        foreach ($blocks as $block) {
+            // A diff takes the notes out of each fragment, and with them the title of a directive it does not know to place.
+            $found = $block->type === 'include' && $this->o->fragmentTargets === null
+                ? $this->firstNotesDirective($block->children ?? []) : null;
+            if ($block->type === 'directive' && ($block->f['kind'] ?? null) === 'footnotes') {
+                $found = $block;
+            }
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        return null;
     }
 
     /**

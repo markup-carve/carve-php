@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
@@ -66,6 +67,13 @@ final class TypedHeadingIds
     private array $references = [];
 
     /**
+     * The headings of each note definition, by its object id: the notes come after the body, in number order (C2-H-087).
+     *
+     * @var array<int, list<\MarkupCarve\Carve\Ast\Node\Heading>>
+     */
+    private array $noteHeadings = [];
+
+    /**
      * A cross-reference or a note definition: their targets and order come from the ids of the parse.
      */
     private bool $refused = false;
@@ -97,6 +105,7 @@ final class TypedHeadingIds
      * @param \MarkupCarve\Carve\Html\Typed\TypedSnippets $snippets
      * @param \MarkupCarve\Carve\Html\Typed\TypedFileScopes $files
      * @param \MarkupCarve\Carve\Html\Typed\TypedResolution $resolution Takes what the references resolve to.
+     * @param \Closure(): \MarkupCarve\Carve\Html\Typed\TypedNotes $notes
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
@@ -106,32 +115,36 @@ final class TypedHeadingIds
         TypedSnippets $snippets,
         TypedFileScopes $files,
         TypedResolution $resolution,
+        Closure $notes,
     ): void {
         if (!$snippets->retitles()) {
             return;
         }
-        if ($o->headingIds === HeadingIds::Off) {
-            // No id is derived; the uses still write their copies in the heading.
-            $snippets->admitHeadings();
-
-            return;
-        }
+        $generates = $o->headingIds !== HeadingIds::Off;
         // Ids and keys are made of the glyphs, also where the render writes the source of a mark.
         $text = new TypedPlainText(false, $o->textQuotes(), resolution: $resolution);
         $text->useText = static fn (SnippetUse $use): string => $snippets->text($use, $text->of(...));
         try {
             $this->scan($doc->children);
-            if ($this->refused) {
+            // Without generated ids the targets of cross-references and the numbers of notes stay those of the parse.
+            if ($this->refused && $generates) {
                 throw new UnsupportedNode();
             }
             $snippets->admitHeadings();
-            $this->generate($o->headingIds, $snippets, $text);
+            if ($generates) {
+                $this->generate($o->headingIds, $snippets, $text);
+            } elseif ($this->noteHeadings !== [] && $this->references !== []) {
+                foreach ($notes()->notes as $note) {
+                    array_push($this->headings, ...$this->noteHeadings[spl_object_id($note)] ?? []);
+                }
+            }
             $this->resolveReferences($doc, $o, $snippets, $text, $files, $resolution);
         } finally {
             // The closure holds `$text` itself, a cycle that would keep the document.
             $text->useText = null;
             // The renderer stands in cycles, which would keep these after the render.
             $this->headings = [];
+            $this->noteHeadings = [];
             $this->references = [];
             $this->texts = [];
         }
@@ -248,7 +261,15 @@ final class TypedHeadingIds
             if ($node instanceof Table) {
                 $this->scan($node->columns);
             }
-            if ($children !== []) {
+            if ($node instanceof Footnote) {
+                $outer = $this->headings;
+                $this->headings = [];
+                $this->scan($children);
+                if ($this->headings !== []) {
+                    $this->noteHeadings[spl_object_id($node)] = $this->headings;
+                }
+                $this->headings = $outer;
+            } elseif ($children !== []) {
                 $this->scan($children);
             }
         }
