@@ -240,8 +240,8 @@ final class TypedHtmlRenderer
         gc_disable();
         try {
             $this->codeBlocks = new TypedCodeBlocks($this, $this->aw);
-            $html = $this->document($doc);
             $this->shiftLoss($doc);
+            $html = $this->document($doc);
             $losses = $this->inline->withDefinitions($this->log->losses());
 
             return new TypedRendered($this->codeBlocks->withHostedCode($html), $losses, escapedRaw: $this->log->escapedRaw);
@@ -256,7 +256,7 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * C2-H-208: the first heading the shift raises above level 6 is reported once, after the document.
+     * C2-H-208: the first heading the shift raises above level 6 is reported once, in front of what the render reports.
      */
     private function shiftLoss(Document $doc): void
     {

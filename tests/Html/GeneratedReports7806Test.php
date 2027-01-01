@@ -67,5 +67,10 @@ final class GeneratedReports7806Test extends TestCase
             ['roundtrip' => true],
             ['include-expanded-roundtrip /children/0', 'include-expanded-roundtrip /children/1'],
         ];
+        yield 'heading above level 6 behind another loss' => [
+            "x `q`{=latex}\n\n====== h\n",
+            ['headingShift' => 2],
+            ['heading-shift-above-6 /children/1', 'raw-format-dropped /children/0/children/1'],
+        ];
     }
 }
