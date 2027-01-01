@@ -20,7 +20,7 @@ final class RawPlaceholders
     private string $mark;
 
     /**
-     * @var array<int, array{format: string, value: string}>
+     * @var array<int, array{format: string, value: string, title?: string}>
      */
     private array $entries = [];
 
@@ -69,9 +69,9 @@ final class RawPlaceholders
     /**
      * Sets the content aside and returns the comment that stands for it.
      */
-    public function add(string $format, string $value): string
+    public function add(string $format, string $value, ?string $title = null): string
     {
-        $this->entries[] = ['format' => $format, 'value' => $value];
+        $this->entries[] = ['format' => $format, 'value' => $value] + ($title === null ? [] : ['title' => $title]);
 
         return '<!--' . $this->mark . '-' . (count($this->entries) - 1) . '-->';
     }
@@ -104,7 +104,7 @@ final class RawPlaceholders
     /**
      * The content behind a comment's text, such as a parsed comment node's data.
      *
-     * @return array{format: string, value: string}|null
+     * @return array{format: string, value: string, title?: string}|null
      */
     public function fromCommentData(string $data): ?array
     {
@@ -120,7 +120,7 @@ final class RawPlaceholders
     /**
      * The content behind a whole comment, `<!--...-->`, followed by a line feed when `$lineEnd` is set.
      *
-     * @return array{format: string, value: string}|null
+     * @return array{format: string, value: string, title?: string}|null
      */
     public function fromComment(string $text, bool $lineEnd): ?array
     {

@@ -134,9 +134,9 @@ final class Sink
     /**
      * C2-M-065: a raw block is a placeholder comment the hub swaps back for the block after the import.
      */
-    public function rawBlock(string $format, string $value): string
+    public function rawBlock(string $format, string $value, ?string $title = null): string
     {
-        return $this->raw->add($format, $value);
+        return $this->raw->add($format, $value, $title);
     }
 
     /**
