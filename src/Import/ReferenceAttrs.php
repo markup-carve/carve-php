@@ -305,7 +305,7 @@ final class ReferenceAttrs
 
         // C2-M-052: a `lang` that is no language tag is held as a key.
         return $read->lang === null || isset($mapped['lang'])
-            || in_array('lang', array_map(static fn (array $pair): string => strtolower($pair[0]), J::pairs($attrs)), true);
+            || in_array('lang', array_map(strtolower(...), array_column(J::pairs($attrs), 0)), true);
     }
 
     /**

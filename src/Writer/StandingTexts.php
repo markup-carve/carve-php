@@ -88,10 +88,10 @@ final class StandingTexts
             return $written;
         }
         $read = $spelled->source();
-        $types = static fn (Document $of): array => array_map(Kinds::name(...), $of->children);
+        $types = array_map(Kinds::name(...), $tree->children);
         $supplied = $this->itemsOf($tree);
         $found = $this->itemsOf($read, false);
-        if ($types($tree) !== $types($read) || count($supplied) !== count($found)) {
+        if ($types !== array_map(Kinds::name(...), $read->children) || count($supplied) !== count($found)) {
             return $written;
         }
         $reported = [];
