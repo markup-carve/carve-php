@@ -61,10 +61,10 @@ final class IncludedAttributeRange8736Test extends TestCase
      */
     private function ranges(string $file, array $entries): array
     {
-        return array_map(static function (Diagnostic $entry) use ($file): string {
+        return array_values(array_map(static function (Diagnostic $entry) use ($file): string {
             $start = $entry->range->startOffset ?? 0;
 
             return substr($file, $start, ($entry->range->endOffset ?? 0) - $start) . ' ' . $start;
-        }, $entries);
+        }, $entries));
     }
 }

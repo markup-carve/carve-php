@@ -23,7 +23,11 @@ final class SectionDuplicates8736Test extends TestCase
     public static function files(): iterable
     {
         yield 'a link definition' => ["[l]: /a\n\n# T\n\n[l]: /b\n\npara\n", ['duplicate-link 5 /children/0/children/1']];
-        yield 'a link definition in the section alone' => ["# T\n\n[l]: /a\n\n[l]: /b\n\npara\n", ['duplicate-link 5 /children/0/children/2']];
+        yield 'a link definition in the section alone' => [
+            "# T\n\n[l]: /a\n\n[l]: /b\n\npara\n",
+            ['duplicate-link 5 /children/0/children/2'],
+        ];
+
         yield 'a link definition outside the section alone' => ["[l]: /a\n\n[l]: /b\n\n# T\n\npara\n", []];
         yield 'a snippet' => ["{\$s}: a\n\n# T\n\n{\$s}: b\n\npara\n", ['duplicate-snippet 5 /children/0/children/1']];
         yield 'an id' => ["{#r}\npara\n\n# T\n\n{#r}\npara\n", ['duplicate-id 6 /children/0/children/1']];
@@ -43,7 +47,8 @@ final class SectionDuplicates8736Test extends TestCase
             if (str_starts_with($entry->code->value, 'duplicate-')) {
                 self::assertSame('f.crv', $entry->file);
                 self::assertCount(1, $entry->includedBy ?? []);
-                $found[] = str_replace('-reference-definition', '', $entry->code->value) . ' ' . $this->line($file, $entry) . ' ' . $entry->path;
+                $code = str_replace('-reference-definition', '', $entry->code->value);
+                $found[] = $code . ' ' . $this->line($file, $entry) . ' ' . $entry->path;
             }
         }
 
