@@ -305,8 +305,8 @@ final class NoteParts
         if ($mark->first === null) {
             $scan = $this->scanners->scan($mark->scan, null, $goal);
         } else {
-            // The later scans may stand in an image that this one closed, and the other way round.
-            $this->images->doubtNotes($start);
+            // The later scans may stand in an image that this one closed, and the other way round. A `%%` may start the part.
+            $this->images->doubtNotes($start - 1);
             $scan = $this->scanners->scan($mark->first->scan, null, $goal, 0);
         }
         if ($mark->first === null && !$scan->scanner->caretInNote) {

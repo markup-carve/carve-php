@@ -62,6 +62,15 @@ final class NotePartsTest extends TestCase
         self::assertSame(0, self::countImages("x^[![ %%]\n[^\ny %%[]]()[\ny %%[^\n!] %%^[[^]]"));
     }
 
+    /**
+     * The second part starts at the first `%%`. The scan with every caret pair open has no image open there, and the other
+     * scans do. So it is text in each of them.
+     */
+    public function testAPartThatStartsAtAPercentKeepsIt(): void
+    {
+        self::assertSame(2, self::countImages("![^[[^](u)] %% [``]] %%[[[\n^[]``] %%]()\n![^[[^[][[``]] %%[[\n``] %%]()"));
+    }
+
     private static function countImages(string $text): int
     {
         $spans = [];
