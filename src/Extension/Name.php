@@ -452,7 +452,7 @@ enum Name: string
             renderer: new ClosureRenderer(static function (TypedNode $node, RenderHost $host) use ($class): OutputNode {
                 $body = $node instanceof BlockExtension ? (new Props($node->props))->string('body') : null;
 
-                return new Element('pre', FenceAttributes::of($node, $host, $class, ''), [new Text($body ?? '')]);
+                return new Element('pre', FenceAttributes::of($node, $host, $class, $class), [new Text($body ?? '')]);
             }),
         );
     }
