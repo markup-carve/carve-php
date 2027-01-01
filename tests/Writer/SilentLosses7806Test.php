@@ -93,6 +93,29 @@ final class SilentLosses7806Test extends TestCase
             "{table header-rows=0}\n```csv\n\"b\r\nc\"\n```\n",
             ['structure-unspellable ' . $cell, 'field-unspellable ' . $cell . '/children/0/children/0/value'],
         ];
+
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'c'];
+        $row = self::cell([self::node('cell_paragraph', [self::text('a')])]);
+        $short = self::table(2, $row);
+        $short['columns'][0]['valign'] = 'baseline';
+
+        yield 'column that no row has beside a lost alignment' => [
+            [$short],
+            "| a |\n",
+            ['field-unspellable /children/0/columns', 'field-unspellable /children/0/columns/0/valign'],
+        ];
+
+        $short['children'][0]['children'] = [$comment, ...$short['children'][0]['children']];
+
+        yield 'column that no row has below a comment' => [
+            [$short],
+            "%% c\n| a |\n",
+            [
+                'structure-unspellable /children/0',
+                'field-unspellable /children/0/columns',
+                'field-unspellable /children/0/columns/0/valign',
+            ],
+        ];
     }
 
     /**

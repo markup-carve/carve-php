@@ -132,22 +132,22 @@ final class TableFrontComment7959Test extends TestCase
             ['structure-unspellable /children/0', 'field-unspellable /children/2/value'],
         ];
 
-        // The report of the table is the only one of the lost column.
+        // The lost column has a report of its own.
         yield 'with a column that no row has' => [
             [$c, new TableBody([$lossy])],
             "%% c\n" . $line,
-            ['structure-unspellable ', 'field-unspellable /children/1' . $attrs],
+            ['field-unspellable /columns', 'structure-unspellable /children/0', 'field-unspellable /children/1' . $attrs],
             2,
         ];
     }
 
     /**
      * @param int $columns
-     * @param string $path The report that names the comment or stands for it.
+     * @param list<string> $expected The reports in front of the one of the column.
      */
-    #[TestWith([1, '/children/0/children/0'])]
-    #[TestWith([2, '/children/0'])]
-    public function testAReportInOneColumnHidesNoLostColumn(int $columns, string $path): void
+    #[TestWith([1, ['/children/0/children/0']])]
+    #[TestWith([2, ['/children/0/columns', '/children/0/children/0']])]
+    public function testAReportInOneColumnHidesNoLostColumn(int $columns, array $expected): void
     {
         $lossy = new TableColumn(attrs: new Attributes(classes: ['a b']));
         $table = new Table(
@@ -159,7 +159,7 @@ final class TableFrontComment7959Test extends TestCase
             Carve::writeWithDiagnostics(new Document([$table]))->diagnostics,
         );
 
-        self::assertSame([$path, '/children/0/columns/0/attrs'], $paths);
+        self::assertSame([...$expected, '/children/0/columns/0/attrs'], $paths);
     }
 
     private static function row(string $text, ?Attributes $attrs = null, bool $header = false): TableRow
