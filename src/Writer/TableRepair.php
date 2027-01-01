@@ -61,11 +61,15 @@ final class TableRepair
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written The write of `$tree`.
-     * @param bool $onlyBlocks Whether the write lost only the blocks of cells, so a row that reads back hides no loss.
+     * @param bool $onlyBlocks Whether the write lost only the blocks of cells, so each row reads back as it was written.
      */
     public function with(Document $tree, WriteResult $written, bool $onlyBlocks = false): WriteResult
     {
         if ($written->diagnostics === []) {
+            return $written;
+        }
+        // Without one of these a row that reads back has no other form (`withEveryEscape()`).
+        if ($onlyBlocks && !$this->aligned && strpbrk($written->source, '\\_') === false) {
             return $written;
         }
         $list = new TableList($this->read, $tree, $written->diagnostics);
@@ -76,10 +80,7 @@ final class TableRepair
         if (count($read) !== count($list->tables)) {
             return $written;
         }
-        if (
-            $onlyBlocks && !$this->aligned
-            && $this->differing((new FlatTables($this->read, $list->tables, $written->diagnostics))->tables, $read) === []
-        ) {
+        if ($onlyBlocks && !$this->aligned) {
             return new WriteResult($this->withEveryEscape($written, null), $written->diagnostics);
         }
         $frames = new TableFrames($this->read, $this->prints, array_values($list->tables), array_keys($list->tables));
