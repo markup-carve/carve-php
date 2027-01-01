@@ -39,7 +39,7 @@ final class RejectedDjotComments
             $lazyQuoteExit = $quoteDepth > 0 && $depth === 0 && trim($line) !== '';
             if ($validComment) {
                 $out[] = $line;
-                $items->block($line);
+                $items->comment();
                 $validComment = !str_contains($line, '%}');
 
                 continue;
@@ -48,7 +48,7 @@ final class RejectedDjotComments
             if ($early !== null) {
                 [$written, $listOpen, $paragraphOpen] = $early;
                 $out[] = $written;
-                $items->block($written, $listOpen || $paragraphOpen);
+                $items->early($line, $written);
                 $quoteDepth = $depth;
                 $lazyQuoteEnded = false;
 

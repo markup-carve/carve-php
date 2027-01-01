@@ -21,14 +21,14 @@ final class RejectedCommentItems
      *
      * @var string
      */
-    private const MARKER = '/\G[ \t]*+(?<marker>' . self::STYLES . ')(?:[ \t]++|\r?\z)(?:\[[ xX]\](?:[ \t]++|\r?\z))?/';
+    private const MARKER = '/\G[ \t]*+(?<marker>' . self::STYLES . ')(?:(?<=[-*+]) \[[ xX]\])?(?:[ \t]++|\r?\z)/';
 
     /**
      * A rest that opens no paragraph: nothing, a heading, a thematic break or a comment on one line.
      *
      * @var string
      */
-    private const NO_TEXT = '/\G[ \t]*+(?:#{1,6}(?:[ \t]|\r?\z)|(?:[*-][ \t]*+){3,}\r?\z|\{%[^%]*+%}[ \t]*+\r?\z|\r?\z)/';
+    private const NO_TEXT = '/\G[ \t]*+(?:#{1,6}(?:[ \t]|\r?\z)|(?:[*-][ \t]*+){3,}\r?\z|\{%[^%}]*+%}[ \t]*+\r?\z|\r?\z)/';
 
     /**
      * The columns of the open item markers, outermost first.
@@ -76,17 +76,21 @@ final class RejectedCommentItems
     }
 
     /**
-     * A line of a fence, or of a comment that stays one, ends the text in front.
-     *
-     * @param string $line
-     * @param bool $text Whether the line is text after all.
+     * A line of a fence stays as it is, and a fence interrupts no text. Any other line that is settled early is text.
      */
-    public function block(string $line, bool $text = false): void
+    public function early(string $line, string $written): void
     {
-        if ($text) {
-            $this->opens($line);
+        if ($written !== $line) {
+            $this->opens($written);
         }
-        $this->text = $this->text && $text;
+    }
+
+    /**
+     * A line of a comment that stays one ends the text in front.
+     */
+    public function comment(): void
+    {
+        $this->text = false;
     }
 
     private function innermost(): int

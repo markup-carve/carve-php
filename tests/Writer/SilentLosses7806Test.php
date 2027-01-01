@@ -44,6 +44,7 @@ final class SilentLosses7806Test extends TestCase
                 ['c', [self::text('x')], [self::text('c')], "[x]\n\n[c]\n\n[c]: /u\n", 0],
                 ['c', [self::text('c')], [self::text('x')], "[c]\n\n[x]\n\n[c]: /u\n", 1],
                 ['a b', $broken, [self::text('ab')], "[a\nb]\n\n[ab]\n\n[a b]: /u\n", 1],
+                ['a b', [self::text('ab')], $broken, "[ab]\n\n[a\nb]\n\n[a b]: /u\n", 0],
             ] as [$key, $first, $second, $source, $lost]
         ) {
             $link = ['type' => 'link', 'key' => $key, 'namespace' => 'link', 'refForm' => 'shortcut'];
