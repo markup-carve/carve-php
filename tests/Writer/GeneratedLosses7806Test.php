@@ -105,6 +105,22 @@ final class GeneratedLosses7806Test extends TestCase
             ],
         ];
 
+        yield 'break that ends its block behind one that reads as nothing' => [
+            [
+                ['type' => 'paragraph', 'children' => [['type' => 'soft_break']]],
+                [
+                    'type' => 'paragraph',
+                    'children' => [['type' => 'text', 'value' => "[z](u)\r"], ['type' => 'soft_break']],
+                ],
+            ],
+            "\n\n\n\\[z](u)\r\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'field-unspellable /children/1/children/0/value',
+                'structure-unspellable /children/1/children/1',
+            ],
+        ];
+
         yield 'metadata of an empty text in a heading' => [
             [
                 [

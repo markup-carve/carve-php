@@ -125,8 +125,7 @@ trait WriteLineEndLosses
     }
 
     /**
-     * The paths of the lost soft breaks that end their block. None where a block holds only breaks and CRs: it reads back as
-     * no block, and a structural loss would then compare each block behind it with the wrong one.
+     * The paths of the lost soft breaks that end their block, all of them where a block holds only breaks and CRs.
      *
      * @return array<string, true>
      */
@@ -142,9 +141,6 @@ trait WriteLineEndLosses
             $slash = (int)strrpos($path, '/');
             $block = substr($path, 0, (int)strrpos(substr($path, 0, $slash), '/'));
             $ends[$block] ??= $this->behindContent($this->nodeRead->childList($this->nodeAt($tree, $block)));
-            if ($ends[$block] === 0) {
-                return [];
-            }
             if ((int)substr($path, $slash + 1) >= $ends[$block]) {
                 $paths[$path] = true;
             }
