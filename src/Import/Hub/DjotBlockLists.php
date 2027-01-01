@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\Node\Block\Comment;
+use Djot\Node\Block\DefinitionDescription;
 use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\ListItem;
+use Djot\Node\Block\Paragraph;
 use Djot\Node\Block\Table;
 use Djot\Node\Document;
 use Djot\Node\Node;
@@ -118,9 +120,10 @@ trait DjotBlockLists
         if (str_starts_with($line, '%%%')) {
             return false;
         }
-        // The library needs a space after the colon of a definition, and reads a row with an open cell as text.
+        // The library needs a space after the colon of a definition, and reads a row with an open cell as text. It passes
+        // no lines for a line that its container no longer holds; inside a paragraph both are text.
         if (
-            !$this->readingParagraph && !$this->readingCaption
+            $lines === null && !$this->readingParagraph && !$this->readingCaption
             && preg_match('/\A[ \t]*(?:\[[^\]]*\]:[^ \t]+|\|.*\|)[ \t]*\z/', $line) === 1
         ) {
             return true;
@@ -170,11 +173,19 @@ trait DjotBlockLists
             $list = $children[array_key_last($children)] ?? null;
             $this->tightenList($list);
             if ($list instanceof ListBlock && $list->getListType() === ListBlock::TYPE_TASK) {
-                DjotTaskQuoteParagraphs::join($list);
+                DjotTaskQuoteParagraphs::join($list, $this->endsMarkerFence(...));
             }
         }
 
         return $consumed;
+    }
+
+    private function endsMarkerFence(ListItem $item, Paragraph $paragraph): bool
+    {
+        $line = $this->itemBody($item)['line'] ?? -1;
+
+        return $this->djotInline->firstLine($paragraph) === $line + 1
+            && preg_match('/[-*+] \[[ xX]\][ \t]+>/', $this->sourceLines[$line] ?? '') === 1;
     }
 
     /**
@@ -357,6 +368,10 @@ trait DjotBlockLists
     {
         if ($parent instanceof Document) {
             $this->document = $parent;
+        }
+        if ($parent instanceof DefinitionDescription && str_ends_with($lines[0] ?? '', DjotAttributeLines::BLOCK)) {
+            $lines[0] = substr($lines[0], 0, -strlen(DjotAttributeLines::BLOCK));
+            $this->unmarkSource($lineMap[0] ?? -1);
         }
         // The library writes containers past its limit as text, which the tree limit (C2-A-171) would never see.
         if (count($this->lineMaps) >= Tables::BLOCK_DEPTH && trim(implode('', $lines)) !== '') {

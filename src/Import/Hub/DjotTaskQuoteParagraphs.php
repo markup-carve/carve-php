@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Closure;
 use Djot\Node\Block\BlockQuote;
 use Djot\Node\Block\CodeBlock;
 use Djot\Node\Block\ListBlock;
@@ -12,23 +13,27 @@ use Djot\Node\Block\Paragraph;
 use Djot\Node\Inline\SoftBreak;
 
 /**
- * Djot task quotes keep paragraph text after a nested fenced item together across quote-only lines.
+ * The text of a quote on the marker line of a task item stays one paragraph when its first line ends a fence that the
+ * marker line opens.
  *
  * @internal
  */
 final class DjotTaskQuoteParagraphs
 {
     /**
-     * Join the quote paragraphs of the items of a task list.
+     * @param \Djot\Node\Block\ListBlock $list
+     * @param \Closure(\Djot\Node\Block\ListItem, \Djot\Node\Block\Paragraph): bool $endsFence Whether the paragraph starts on the line
+     *     below the marker line of the item, which opens a quote.
      */
-    public static function join(ListBlock $list): void
+    public static function join(ListBlock $list, Closure $endsFence): void
     {
         foreach ($list->getChildren() as $item) {
             if (!$item instanceof ListItem || $item->getTaskMarker() === null) {
                 continue;
             }
             foreach ($item->getChildren() as $block) {
-                if ($block instanceof BlockQuote) {
+                $first = $block->getChildren()[1] ?? null;
+                if ($block instanceof BlockQuote && $first instanceof Paragraph && $endsFence($item, $first)) {
                     self::joinQuote($block);
                 }
             }
