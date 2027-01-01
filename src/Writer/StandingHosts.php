@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -62,9 +64,9 @@ final class StandingHosts
         $source = $spelled->source();
         // The fallback of a lost extension stands in the source.
         $gone = array_fill_keys(array_keys($this->lost, true, true), true);
-        $places = (new CaptionPlaces($this->read, $gone))->in($tree);
+        $places = (new CaptionPlaces($this->read, $gone, true))->in($tree);
         $standing = [];
-        foreach ((new CaptionPlaces($this->read))->in($source) as $type => $hosts) {
+        foreach ((new CaptionPlaces($this->read, [], true))->in($source) as $type => $hosts) {
             // The blocks of a type are matched by their number.
             if (count($hosts) !== count($places[$type] ?? [])) {
                 continue;
@@ -111,7 +113,8 @@ final class StandingHosts
 
     private function canStand(?Node $node): bool
     {
-        return $node instanceof Table || $node instanceof CodeBlock || $this->read->node($node, 'caption') !== null;
+        return $node instanceof Table || $node instanceof CodeBlock || $node instanceof Paragraph || $node instanceof Heading
+            || $this->read->node($node, 'caption') !== null;
     }
 
     /**
