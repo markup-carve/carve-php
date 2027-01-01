@@ -74,6 +74,8 @@ final class UnwritableClaim7806Test extends TestCase
         yield 'an abbreviation' => ["*[API]: exp\n\n:foo[API]\n"];
         yield 'an abbreviation beside other text' => ["*[API]: exp\n\n*[B]: other\n\n:foo[an API or `B` and *API*]\n"];
         yield 'an abbreviation as link text' => ["*[API]: exp\n\n[API]: /u\n\n:foo[[API]]\n"];
+        yield 'a reference to the first of two headings with one id' => [":foo[[x][First]]\n\n{#hello}\n= First\n\n{#hello}\n= Second\n"];
+        yield 'a reference to the second of two headings with one id' => [":foo[[x][Second]]\n\n{#hello}\n= First\n\n{#hello}\n= Second\n"];
         yield 'a reference without a target' => [":foo[[a][none]]\n"];
     }
 

@@ -84,5 +84,17 @@ final class LinkBesideLostColumn7806Test extends TestCase
             "| w | [](a`b) | `z` |\n",
             [$columns, "field-unspellable {$row}/1/children/0/children/0/dir", "structure-unspellable {$row}/2"],
         ];
+
+        yield 'two links that each take in a cell' => [
+            [[$link([])], [$text('c`')], [$link([])], [$text('c`')]],
+            "| [](a`b) | c` | [](a`b) | c` |\n",
+            [
+                $columns,
+                "field-unspellable {$row}/0/children/0/children/0/dir",
+                "structure-unspellable {$row}/1",
+                "field-unspellable {$row}/2/children/0/children/0/dir",
+                "structure-unspellable {$row}/3",
+            ],
+        ];
     }
 }

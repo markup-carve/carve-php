@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableRow;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
  * C2-W-117, C2-W-124: the columns that a table of the source lacks since a cell took in the next one. A write that stops at
@@ -24,6 +25,13 @@ final class LostColumns
      */
     private array $reports = [];
 
+    /**
+     * The keys of the reports below each cell.
+     *
+     * @var array<string, list<string>>
+     */
+    private array $inCells = [];
+
     public function __construct(private readonly NodeRead $read)
     {
         $this->entries = new LossEntry();
@@ -39,9 +47,11 @@ final class LostColumns
         if ($tables === []) {
             return $result;
         }
-        $this->reports = [];
+        $this->reports = $this->inCells = [];
         foreach ($result->diagnostics as $entry) {
-            $this->reports[$entry->code->value . ' ' . $entry->path] = $entry;
+            $key = $entry->code->value . ' ' . $entry->path;
+            $this->reports[$key] = $entry;
+            $this->noteCell($key, (string)$entry->path, $tables);
         }
         $before = $this->reports;
         $read = array_values((new TableList($this->read, $written->source()))->tables);
@@ -65,7 +75,7 @@ final class LostColumns
         }
         $isNamed = false;
         foreach (array_keys($rows) as $at => $row) {
-            $isNamed = $this->nameTaken((string)$row, $rows[$row], count($rows[$row]->children) - count($after[$at]->children)) || $isNamed;
+            $isNamed = $this->nameTaken((string)$row, $rows[$row], $after[$at]) || $isNamed;
         }
         if ($isNamed) {
             $entry = $this->entries->field($table, $path, 'columns');
@@ -74,45 +84,125 @@ final class LostColumns
     }
 
     /**
-     * Names the `$count` cells of `$row` behind the one that took them in, and no longer that one where a loss in it is named.
-     *
-     * @return bool Whether the row shows which cells are gone.
+     * @param string $key
+     * @param string $path
+     * @param array<string, \MarkupCarve\Carve\Ast\Node\Table> $tables
      */
-    private function nameTaken(string $path, TableRow $row, int $count): bool
+    private function noteCell(string $key, string $path, array $tables): void
     {
-        $taking = null;
-        foreach ($count > 0 ? array_keys($row->children) : [] as $at) {
-            if (isset($this->reports["structure-unspellable $path/children/$at/children/0"])) {
-                $taking = $at;
-
-                break;
+        $steps = explode('/', $path);
+        $prefix = '';
+        foreach ($steps as $at => $step) {
+            $prefix .= $at === 0 ? '' : '/' . $step;
+            if (isset($tables[$prefix], $steps[$at + 7]) && $steps[$at + 1] === 'children') {
+                $this->inCells[$prefix . '/' . implode('/', array_slice($steps, $at + 1, 6))][] = $key;
             }
         }
-        if ($taking === null || !isset($row->children[$taking + $count])) {
-            return false;
-        }
-        for ($at = $taking + 1; $at <= $taking + $count; $at++) {
-            $cell = "$path/children/$at";
-            $this->reports = array_diff_key($this->reports, $this->inside($cell));
-            $this->reports["structure-unspellable $cell"] ??= $this->entries->node($row->children[$at], $cell);
-        }
-        $content = "$path/children/$taking/children/0";
-        if ($this->inside($content) !== []) {
-            unset($this->reports["structure-unspellable $content"]);
-        }
-
-        return true;
     }
 
     /**
-     * @return array<string, \MarkupCarve\Carve\Diagnostics\Diagnostic> The reports of what stands below `$path`.
+     * Names the cells of `$row` that `$read` lacks behind those that took them in, and no longer a taking one where a loss
+     * in it is named.
+     *
+     * @return bool Whether the row shows which cells are gone.
      */
-    private function inside(string $path): array
+    private function nameTaken(string $path, TableRow $row, TableRow $read): bool
     {
-        return array_filter(
-            $this->reports,
-            static fn (Diagnostic $entry): bool => str_starts_with((string)$entry->path, $path . '/'),
-        );
+        $taken = $this->taken($path, $row, $read);
+        foreach ($taken as $taking => $count) {
+            for ($at = $taking + 1; $at <= $taking + $count; $at++) {
+                $cell = "$path/children/$at";
+                foreach ($this->inCells[$cell] ?? [] as $key) {
+                    unset($this->reports[$key]);
+                }
+                $this->reports["structure-unspellable $cell"] ??= $this->entries->node($row->children[$at], $cell);
+            }
+            $this->keepFields("$path/children/$taking");
+        }
+
+        return $taken !== [];
+    }
+
+    /**
+     * The nodes of a cell that stands are in the source where a loss inside them is named.
+     */
+    private function keepFields(string $cell): void
+    {
+        $outer = [];
+        foreach ($this->inCells[$cell] ?? [] as $key) {
+            $path = isset($this->reports[$key]) ? (string)$this->reports[$key]->path : '';
+            $path = substr($path, 0, (int)strrpos($path, '/'));
+            while (str_starts_with($path, $cell . '/')) {
+                $outer[$path] = true;
+                $path = substr($path, 0, (int)strrpos($path, '/'));
+            }
+        }
+        foreach (array_keys($outer) as $path) {
+            unset($this->reports["structure-unspellable $path"]);
+        }
+    }
+
+    /**
+     * @return array<int, int> How many cells each taking cell took in, or none where the row does not show it.
+     */
+    private function taken(string $path, TableRow $row, TableRow $read): array
+    {
+        $size = count($row->children);
+        $missing = $size - count($read->children);
+        if ($missing < 1) {
+            return [];
+        }
+        $cells = $this->shapes($row);
+        $back = $this->shapes($read);
+        $taken = [];
+        $gone = 0;
+        foreach ($back as $at => $shape) {
+            $cell = $cells[$at + $gone];
+            // The cell that took in others holds them behind its own content.
+            if ($shape === $cell || !str_starts_with($shape, $cell)) {
+                continue;
+            }
+            $next = $back[$at + 1] ?? null;
+            for ($count = 1; $count <= $missing - $gone; $count++) {
+                $behind = $cells[$at + $gone + $count + 1] ?? null;
+                if ($next === null ? $behind === null : $behind !== null && str_starts_with($next, $behind)) {
+                    $taken[$at + $gone] = $count;
+                    $gone += $count;
+
+                    break;
+                }
+            }
+        }
+        if ($gone === $missing) {
+            return $taken;
+        }
+        foreach (array_keys($row->children) as $at) {
+            if (isset($this->reports["structure-unspellable $path/children/$at/children/0"])) {
+                return $at + $missing < $size ? [$at => $missing] : [];
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * @return list<string> What each cell holds, without the fields that can be lost.
+     */
+    private function shapes(TableRow $row): array
+    {
+        $shapes = [];
+        foreach ($row->children as $cell) {
+            $shape = '';
+            foreach ($this->read->childList($cell) as $child) {
+                $shape .= "\n" . $child::class;
+                foreach ($child instanceof CellParagraph ? $child->children : [] as $node) {
+                    $shape .= "\n" . $node::class . ' ' . PlainText::of([$node]);
+                }
+            }
+            $shapes[] = $shape;
+        }
+
+        return $shapes;
     }
 
     /**
