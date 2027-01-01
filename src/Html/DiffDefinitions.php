@@ -133,7 +133,8 @@ final class DiffDefinitions
             return $blocks;
         }
 
-        return $this->parent->around(array_replace($this->doc, ['children' => $blocks]));
+        // A file without definitions has no scope of its own.
+        return $this->parent->around($this->definitions === [] ? $node : array_replace($this->doc, ['children' => $blocks]));
     }
 
     /**
