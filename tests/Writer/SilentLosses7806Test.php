@@ -1,0 +1,134 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C2-W-117: what the source of a tree does not hold has a report, also beside another loss.
+ */
+final class SilentLosses7806Test extends TestCase
+{
+    /**
+     * @param array<array<string, mixed>> $blocks
+     * @param string $source
+     * @param array<string> $losses
+     */
+    #[DataProvider('trees')]
+    public function testEachLossHasAReport(array $blocks, string $source, array $losses): void
+    {
+        $tree = Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $blocks]));
+        $written = Carve::writeWithDiagnostics($tree);
+
+        $this->assertSame($source, $written->source);
+        $this->assertSame($losses, array_map(
+            static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+            $written->diagnostics,
+        ));
+    }
+
+    /**
+     * @return iterable<string, array{array<array<string, mixed>>, string, array<string>}>
+     */
+    public static function trees(): iterable
+    {
+        $break = ['type' => 'soft_break'];
+        $caption = 'structure-unspellable /children/0/caption';
+
+        yield 'run of breaks in a line of a caption' => [
+            [self::captioned(self::node('line_block', [self::node('line', [self::text('c'), $break, $break])]))],
+            "> a\n^ c\n",
+            [
+                $caption . '/children/0',
+                $caption . '/children/0/children/0',
+                $caption . '/children/0/children/0/children/1',
+                $caption . '/children/0/children/0/children/2',
+            ],
+        ];
+
+        yield 'run of breaks in a description of a caption' => [
+            [
+                self::captioned(self::node('definition_list', [
+                    self::node('definition_term', [self::text('c')]),
+                    self::node('definition_description', [self::paragraph(self::text('d'), $break, $break)]),
+                ])),
+            ],
+            "> a\n^ c d\n",
+            [
+                $caption . '/children/0',
+                $caption . '/children/0/children/0',
+                $caption . '/children/0/children/1',
+                $caption . '/children/0/children/1/children/0',
+                $caption . '/children/0/children/1/children/0/children/1',
+                $caption . '/children/0/children/1/children/0/children/2',
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function text(string $value): array
+    {
+        return ['type' => 'text', 'value' => $value];
+    }
+
+    /**
+     * @param string $type
+     * @param array<array<string, mixed>> $children
+     *
+     * @return array<string, mixed>
+     */
+    private static function node(string $type, array $children): array
+    {
+        return ['type' => $type, 'children' => $children];
+    }
+
+    /**
+     * @param array<string, mixed> ...$children
+     *
+     * @return array<string, mixed>
+     */
+    private static function paragraph(array ...$children): array
+    {
+        return self::node('paragraph', $children);
+    }
+
+    /**
+     * @param array<string, mixed> ...$blocks
+     *
+     * @return array<string, mixed>
+     */
+    private static function captioned(array ...$blocks): array
+    {
+        return self::node('block_quote', [self::paragraph(self::text('a'))]) + ['caption' => self::node('caption', $blocks)];
+    }
+
+    /**
+     * @param array<array<string, mixed>> $blocks
+     * @param array<string, string> $fields
+     *
+     * @return array<string, mixed>
+     */
+    private static function cell(array $blocks, array $fields = []): array
+    {
+        return self::node('table_cell', $blocks) + ['header' => false] + $fields;
+    }
+
+    /**
+     * @param int $columns
+     * @param array<string, mixed> ...$cells
+     *
+     * @return array<string, mixed>
+     */
+    private static function table(int $columns, array ...$cells): array
+    {
+        return self::node('table', [self::node('table_body', [self::node('table_row', $cells)])])
+            + ['columns' => array_fill(0, $columns, ['type' => 'table_column'])];
+    }
+}
