@@ -11,6 +11,8 @@ use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Parser\Inline\InlineParserInterface;
 use League\CommonMark\Parser\Inline\InlineParserMatch;
 use League\CommonMark\Parser\InlineParserContext;
+use MarkupCarve\Carve\EngineOptions;
+use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Inline\Scanner;
 
 /**
@@ -55,7 +57,9 @@ final class AngleAutolinkParser implements InlineParserInterface
             $url,
         ) ?? $url, $text);
         $link->data->set(self::ANGLE, true);
-        if ($text === $raw && !str_contains($text, '](') && (Scanner::isUrl($text) || Scanner::isEmail($text))) {
+        // A denied destination is no link, and only a link without a carrier falls back to its text (C2-M-051).
+        $allowed = UrlPolicy::passes($url, EngineOptions::from([]));
+        if ($allowed && $text === $raw && !str_contains($text, '](') && (Scanner::isUrl($text) || Scanner::isEmail($text))) {
             $link->data->set('attributes/data-carve-autolink', '');
         }
         $context->getCursor()->advanceBy($context->getFullMatchLength());
