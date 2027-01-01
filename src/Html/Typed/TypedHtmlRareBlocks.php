@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -338,6 +339,9 @@ trait TypedHtmlRareBlocks
                 continue;
             }
             $children = get_object_vars($node)['children'] ?? null;
+            if ($node instanceof BlockExtension && $children === []) {
+                $children = $node->fallback;
+            }
             foreach (is_array($children) ? array_reverse($children) : [] as $child) {
                 if ($child instanceof Node) {
                     $stack[] = $child;

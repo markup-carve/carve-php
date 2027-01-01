@@ -152,7 +152,7 @@ trait DocumentHtml
 
                 continue;
             }
-            foreach (array_reverse($node->children ?? []) as $child) {
+            foreach (array_reverse($node->children ?: $node->fallbackNodes()) as $child) {
                 $stack[] = $child;
             }
         }
