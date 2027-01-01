@@ -373,7 +373,7 @@ final class Whitespace
                     }
                 }
             }
-            $context->report($source ?? $node, 'import-whitespace-normalized', 'Whitespace at the edge of a block removed');
+            $context->report($source ?? $node, 'import-whitespace-normalized', 'Whitespace at the edge of a block removed', $node);
             foreach ($dropped as $break) {
                 Breaks::reportDropped($break, $node, $context);
             }
