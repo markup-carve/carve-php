@@ -25,23 +25,27 @@ final class DiffRoundtrip8736Test extends TestCase
             "<template data-carve-snippets>{\$v}: [k](/w)</template>\n"
             . '<p><ins class="carve-diff">n </ins>a <a href="/w" data-carve-snippet="1:inline:$v">k</a></p>',
         ];
+
         yield 'a use in the text of a changed link' => [
             "{\$v}: [k](/w)\n\n[a {{ \$v }}](/x)",
             "{\$v}: [k](/w)\n\n[n a {{ \$v }}](/x)",
             "<template data-carve-snippets>{\$v}: [k](/w)</template>\n"
             . '<p><a href="/x"><ins class="carve-diff">n </ins>a <span data-carve-snippet="1:inline:$v">k</span></a></p>',
         ];
+
         yield 'an abbreviation' => [
             "*[HT]: Hyper\n\na HT",
             "*[HT]: Hyper\n\nn a HT",
             "<template data-carve-abbreviations>*[HT]: Hyper</template>\n"
             . '<p><ins class="carve-diff">n </ins>a <abbr title="Hyper">HT</abbr></p>',
         ];
+
         yield 'a run that grows is one template' => [
             "*[A]: a\n\nA",
             "*[A]: a\n\n*[B]: b\n\nA",
             "<template data-carve-abbreviations>*[A]: a\n\n*[B]: b</template>\n" . '<p><abbr title="a">A</abbr></p>',
         ];
+
         yield 'an inserted run' => [
             'x',
             "{\$v}: k\n\n{\$w}: {{ \$v }}\n\nx",

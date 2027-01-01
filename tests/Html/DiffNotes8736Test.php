@@ -26,6 +26,7 @@ final class DiffNotes8736Test extends TestCase
             ' data-carve-footnote-label="1"',
             '<p data-carve-snippet="2:block:$v">k',
         ];
+
         yield 'a source line' => [
             "a[^1]\n\n[^1]: n",
             "new\n\na[^1]\n\n[^1]: n",
@@ -33,6 +34,7 @@ final class DiffNotes8736Test extends TestCase
             '',
             '<p data-source-line="5">n',
         ];
+
         yield 'a label' => [
             "x a[^a]\n\n[^a]: n",
             "n x a[^b]\n\n[^b]: n",
@@ -71,7 +73,10 @@ final class DiffNotes8736Test extends TestCase
     {
         $html = $this->diff("a[^1]\n\n::: footnotes\n:::\n\nb\n\n[^1]: n", "a[^1]\n\nb\n\n[^1]: n", null);
 
-        self::assertMatchesRegularExpression('~<del class="carve-diff">\s*<section.*</del>\s*<p>b</p>\s*<ins class="carve-diff">\s*<section~s', $html);
+        self::assertMatchesRegularExpression(
+            '~<del class="carve-diff">\s*<section.*</del>\s*<p>b</p>\s*<ins class="carve-diff">\s*<section~s',
+            $html,
+        );
         self::assertSame(1, substr_count($html, 'id="fn1"'));
         self::assertStringNotContainsString('class="footnotes"', $html);
     }

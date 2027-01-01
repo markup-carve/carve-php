@@ -19,17 +19,20 @@ final class DiffLead8736Test extends TestCase
     public static function leads(): iterable
     {
         $change = '<del class="carve-diff">x</del><ins class="carve-diff">y</ins>';
+
         yield 'an item' => ["- {% c %}\n\n  x", "- {% c %}\n\n  y", "<ul>\n  <li>" . $change . "</li>\n</ul>"];
         yield 'an item with a later block' => [
             "- {% c %}\n\n  x\n  - s",
             "- {% c %}\n\n  y\n  - s",
             "<ul>\n  <li>" . $change . "\n    <ul>\n      <li>s</li>\n    </ul>\n  </li>\n</ul>",
         ];
+
         yield 'a description' => [
             ":: t\n: {% c %}\n\n  x",
             ":: t\n: {% c %}\n\n  y",
             "<dl>\n  <dt>t</dt>\n  <dd>" . $change . "</dd>\n</dl>",
         ];
+
         yield 'an inserted item' => [
             '- a',
             "- a\n- {% c %}\n\n  y",
