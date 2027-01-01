@@ -637,10 +637,13 @@ trait DiffRendererBlocks
         $oldText = (new DiffWholeItem($this->markup))->cellText($step['old']);
         $newText = (new DiffWholeItem($this->markup))->cellText($step['next']);
 
-        return $oldText !== null && $newText !== null
-            ? $this->markup->withInside($right, $this->inlineSteps($oldText, $newText))
-            : $this->markup->withInside($right, $this->markup->mark('old', $this->markup->inside($left))
-                . $this->markup->mark('new', $this->markup->inside($right)));
+        if ($oldText !== null && $newText !== null) {
+            return $this->markup->withInside($right, $this->inlineSteps($oldText, $newText));
+        }
+        [$old, $new] = [$this->markup->inside($left), $this->markup->inside($right)];
+
+        return $this->markup->inert($old) === $this->markup->inert($new) ? $right
+            : $this->markup->withInside($right, $this->markup->mark('old', $old) . $this->markup->mark('new', $new));
     }
 
     /**
@@ -757,7 +760,7 @@ trait DiffRendererBlocks
             return null;
         }
         // An image or equation alone writes no element that would hold the attributes.
-        if (($old['role'] ?? $next['role'] ?? null) !== null && ($old['attrs'] ?? $next['attrs'] ?? null) !== null) {
+        if ((new DiffWholeItem($this->markup))->losesAttributes($old + $next)) {
             return null;
         }
         $steps = fn (): string => $this->inlineSteps($old['children'] ?? [], $next['children'] ?? []);

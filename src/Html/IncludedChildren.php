@@ -29,6 +29,7 @@ final readonly class IncludedChildren
         foreach ($items as $item) {
             $blocks = is_array($item) && ($item['type'] ?? null) === NodeType::IncludeNode->value ? $item['children'] ?? null : null;
             if (is_array($blocks) && $apart) {
+                unset($item['children']);
                 $out[] = ['include' => $item, 'blocks' => array_values($blocks)];
             } elseif (is_array($blocks)) {
                 array_push($out, ...$this->of(array_values($blocks)));

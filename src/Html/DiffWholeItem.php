@@ -36,6 +36,18 @@ final readonly class DiffWholeItem
     }
 
     /**
+     * Whether a paragraph of an image or equation alone has attributes, which its text has no element for.
+     *
+     * @phpstan-param DiffNode $paragraph
+     *
+     * @param array<string, Json> $paragraph
+     */
+    public function losesAttributes(array $paragraph): bool
+    {
+        return isset($paragraph['role']) && (isset($paragraph['attrs']) || isset($paragraph['lang']) || isset($paragraph['dir']));
+    }
+
+    /**
      * The text of a cell that holds one paragraph of its own; null for other blocks.
      *
      * @phpstan-param DiffNode $cell

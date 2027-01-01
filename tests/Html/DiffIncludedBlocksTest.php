@@ -303,6 +303,51 @@ final class DiffIncludedBlocksTest extends TestCase
         }
     }
 
+    public function testACellThatRendersTheSameHasNoMark(): void
+    {
+        $cell = function (string $comment): Document {
+            $tree = json_decode(Carve::encodeTree($this->parse("| a |\n\nhello\n\n{% $comment %}", [])), true);
+            $tree['children'][0]['children'][0]['children'][0]['children'][0]['children'] = array_splice($tree['children'], 1);
+
+            return Carve::decodeTree((string)json_encode($tree));
+        };
+        foreach ([false, true] as $transform) {
+            $diff = Carve::renderDiff($cell('old'), $cell('new'), $this->options($transform));
+            self::assertStringContainsString('<p>hello</p>', $diff);
+            self::assertStringNotContainsString('carve-diff', $diff);
+        }
+    }
+
+    public function testAnImageAloneKeepsItsLanguageBehindAComment(): void
+    {
+        $source = "- {%% c %%}\n\n  {:fr}\n  ![alt](/%s)";
+        foreach ([false, true] as $transform) {
+            $diff = Carve::renderDiff(
+                $this->parse(sprintf($source, 'old'), []),
+                $this->parse(sprintf($source, 'new'), []),
+                $this->options($transform),
+            );
+            self::assertSame(2, substr_count($diff, 'lang="fr"'), $diff);
+        }
+    }
+
+    public function testNestedIncludesAreComparedOnce(): void
+    {
+        $files = static function (string $word): array {
+            $out = ['f15' => $word . "\n"];
+            for ($at = 0; $at < 15; $at++) {
+                $out['f' . $at] = '{{ f' . ($at + 1) . " }}\n";
+            }
+
+            return $out;
+        };
+        $this->assertDiff(
+            '<p>' . self::TEXT . '</p>',
+            $this->parse('{{ f0 }}', $files('old text')),
+            $this->parse('{{ f0 }}', $files('new text')),
+        );
+    }
+
     public function testDeepIncludesAreCompared(): void
     {
         foreach ([198, 199, 200] as $depth) {

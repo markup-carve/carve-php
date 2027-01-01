@@ -529,10 +529,14 @@ final readonly class DiffStructures
         $oldText = $this->cellText($this->diff->node($step->old));
         $newText = $this->cellText($this->diff->node($step->next));
 
-        return $oldText !== null && $newText !== null
-            ? $this->markup->withInside($right, $this->diff->inlineSteps($oldText, $newText))
-            : $this->markup->withInside($right, $this->markup->mark(DiffStepKind::Old, $this->markup->inside($left))
-                . $this->markup->mark(DiffStepKind::New, $this->markup->inside($right)));
+        if ($oldText !== null && $newText !== null) {
+            return $this->markup->withInside($right, $this->diff->inlineSteps($oldText, $newText));
+        }
+        [$old, $new] = [$this->markup->inside($left), $this->markup->inside($right)];
+
+        return $this->markup->inert($old) === $this->markup->inert($new) ? $right
+            : $this->markup->withInside($right, $this->markup->mark(DiffStepKind::Old, $old)
+                . $this->markup->mark(DiffStepKind::New, $new));
     }
 
     /**

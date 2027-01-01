@@ -710,7 +710,8 @@ final class TypedDiffRenderer
             return null;
         }
         // An image or equation alone writes no element that would hold the attributes.
-        if (($old->role ?? $next->role) !== null && ($old->attrs ?? $next->attrs) !== null) {
+        $own = $old->attrs ?? $next->attrs ?? $old->lang ?? $next->lang ?? $old->dir ?? $next->dir;
+        if (($old->role ?? $next->role) !== null && $own !== null) {
             return null;
         }
         $text = $this->inlineSteps($old->children, $next->children);
