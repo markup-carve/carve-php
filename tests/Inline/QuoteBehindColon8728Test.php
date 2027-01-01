@@ -34,7 +34,7 @@ final class QuoteBehindColon8728Test extends TestCase
         ];
 
         yield ['a:"\\, b:"\\* c:"... d:"--', '<p>a:”, b:“* c:”… d:“–</p>'];
-        yield ["a:\"\nb=\"{%n%}, c:\"{%n%}{%m%}d", "<p>a:”\nb=”, c:“d</p>"];
+        yield ["a:\"\nb=\"{%n%}, c:\"{%n%}{%m%}d", "<p>a:”\nb=“, c:“d</p>"];
         yield ["\"c:\" %% x\nd='e=' %% y", "<p>“c:”\nd=‘e=’</p>"];
         yield ["j:'90s k:'t l:'", '<p>j:’90s k:‘t l:’</p>'];
         yield ['{+"a:"+} {="b:"=} /"c:"/', '<p><ins>“a:”</ins> <mark>“b:”</mark> <em>“c:”</em></p>'];

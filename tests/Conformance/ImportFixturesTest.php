@@ -80,6 +80,96 @@ final class ImportFixturesTest extends TestCase
      * @var array<string, array<string, mixed>>
      */
     public const CORRECTED = [
+        // carve#8832: the GitHub anchor of a heading wins over an equal id that no author wrote.
+        'test-gfm-581639aa77' => [
+            'tree' => [
+                'type' => 'document',
+                'astVersion' => '3.0',
+                'children' => [
+                    ['type' => 'heading', 'level' => 1, 'generatedId' => 'Fn1', 'children' => [['type' => 'text', 'value' => 'Fn1']]],
+                    [
+                        'type' => 'paragraph',
+                        'children' => [
+                            ['type' => 'text', 'value' => 'note'],
+                            ['type' => 'footnote_ref', 'namespace' => 'footnote', 'key' => '1', 'number' => 1],
+                            ['type' => 'text', 'value' => ' '],
+                            ['type' => 'link', 'href' => '#Fn1', 'children' => [['type' => 'text', 'value' => 'note']]],
+                        ],
+                    ],
+                    [
+                        'type' => 'footnote',
+                        'namespace' => 'footnote',
+                        'key' => '1',
+                        'children' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'body']]]],
+                    ],
+                ],
+            ],
+            'carve' => "= Fn1\n\nnote[^1] [note](#Fn1)\n\n[^1]: body\n",
+            'losses' => [],
+        ],
+        'test-gfm-b965d7c558' => [
+            'tree' => [
+                'type' => 'document',
+                'astVersion' => '3.0',
+                'children' => [
+                    ['type' => 'heading', 'level' => 1, 'generatedId' => 'Fn1', 'children' => [['type' => 'text', 'value' => 'Fn1']]],
+                    [
+                        'type' => 'paragraph',
+                        'children' => [
+                            ['type' => 'text', 'value' => 'note'],
+                            ['type' => 'footnote_ref', 'namespace' => 'footnote', 'key' => '1', 'number' => 1],
+                            ['type' => 'text', 'value' => ' '],
+                            ['type' => 'link', 'href' => '#Fn1', 'children' => [['type' => 'text', 'value' => 'note']]],
+                        ],
+                    ],
+                    [
+                        'type' => 'footnote',
+                        'namespace' => 'footnote',
+                        'key' => '1',
+                        'children' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'body']]]],
+                    ],
+                ],
+            ],
+            'carve' => "= Fn1\n\nnote[^1] [note](#Fn1)\n\n[^1]: body\n",
+            'losses' => [],
+        ],
+        'test-gfm-87b18e89ef' => [
+            'tree' => [
+                'type' => 'document',
+                'astVersion' => '3.0',
+                'children' => [
+                    ['type' => 'heading', 'level' => 1, 'generatedId' => 'Foo', 'children' => [['type' => 'text', 'value' => 'Foo']]],
+                    ['type' => 'heading', 'level' => 1, 'generatedId' => 'FOO', 'children' => [['type' => 'text', 'value' => 'FOO']]],
+                    [
+                        'type' => 'paragraph',
+                        'children' => [
+                            ['type' => 'link', 'href' => '#Foo', 'children' => [['type' => 'text', 'value' => 'a']]],
+                        ],
+                    ],
+                ],
+            ],
+            'carve' => "= Foo\n\n= FOO\n\n[a](#Foo)\n",
+            'losses' => [],
+        ],
+        'ticket-carve-8811-own-id' => [
+            'tree' => [
+                'type' => 'document',
+                'astVersion' => '3.0',
+                'children' => [
+                    ['type' => 'heading', 'level' => 1, 'generatedId' => 'x', 'children' => [['type' => 'text', 'value' => 'x']]],
+                    ['type' => 'heading', 'level' => 1, 'generatedId' => 'x-2', 'children' => [['type' => 'text', 'value' => 'x']]],
+                    ['type' => 'heading', 'level' => 1, 'generatedId' => 'x-3', 'children' => [['type' => 'text', 'value' => 'x']]],
+                    [
+                        'type' => 'paragraph',
+                        'children' => [
+                            ['type' => 'link', 'href' => '#x-3', 'children' => [['type' => 'text', 'value' => 'a']]],
+                        ],
+                    ],
+                ],
+            ],
+            'carve' => "= x\n\n= x\n\n= x\n\n[a](#x-3)\n",
+            'losses' => [],
+        ],
         // C2-M-022: a `<br>` in a code span is one space.
         'test-html-8484e8b355' => [
             'tree' => [

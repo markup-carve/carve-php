@@ -8,7 +8,6 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\Resolve\GfmAnchors;
 
 /**
  * Rewrites local fragments to the id of the heading they name by its GitHub anchor or in another case, and sets each
@@ -29,17 +28,12 @@ final class HeadingFragmentRewrite
 
     /**
      * @param array<string, string> $definitions The local destination of each link definition by its key.
-     * @param array<string, true> $ids
-     * @param array<string, string|null> $aliases The one id by its lower case; null where several differ in case only,
-     *     which stay as written (carve#3323).
-     * @param array<string, string> $anchors The heading ids by GitHub anchor (carve#8811).
+     * @param \MarkupCarve\Carve\Import\FragmentTargets $targets
      * @param array<string|null> $generated The `generatedId` of each heading in tree order, where the check resolved it.
      */
     public function __construct(
         private readonly array $definitions,
-        private readonly array $ids,
-        private readonly array $aliases,
-        private readonly array $anchors,
+        private readonly FragmentTargets $targets,
         private readonly array $generated = [],
     ) {
     }
@@ -117,20 +111,13 @@ final class HeadingFragmentRewrite
             return null;
         }
         $fragment = rawurldecode($raw);
-        if (preg_match('//u', $fragment) !== 1 || isset($this->ids[$fragment])) {
-            return null;
-        }
-        $key = function_exists('mb_strtolower') ? mb_strtolower($fragment, 'UTF-8') : strtolower($fragment);
-        $alias = $this->aliases[$key] ?? null;
-        if ($alias === null && array_key_exists($key, $this->aliases)) {
-            return null;
-        }
-        $id = $this->anchors[(new GfmAnchors())->normal($fragment)] ?? $alias;
+        $id = preg_match('//u', $fragment) === 1 ? $this->targets->resolve($fragment) : null;
         if ($id === null || $id === $fragment) {
             return null;
         }
 
-        $reason = $id === $alias ? 'the one heading id it matches without regard to case' : 'the id of the heading with that GitHub anchor';
+        $isAlias = $id === $this->targets->alias($fragment);
+        $reason = $isAlias ? 'the one heading id it matches without regard to case' : 'the id of the heading with that GitHub anchor';
 
         return [self::encoded($id), $reason];
     }
