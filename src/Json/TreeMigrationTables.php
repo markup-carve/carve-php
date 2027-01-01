@@ -224,10 +224,10 @@ trait TreeMigrationTables
             $widths = [];
             foreach ($rows as $rowAt => $row) {
                 $cells = $this->nodeList($row['children'] ?? null);
-                $widths = $this->cellWidths($cells, $widths);
-                $above = $this->nodeList($rows[$rowAt - 1]['children'] ?? null);
                 $footRow = $rowAt === 0 && ($group['type'] ?? null) === 'table_foot';
-                $rows[$rowAt]['children'] = $this->normalizeRow($cells, $above, $widths, $footRow);
+                $cells = $this->normalizeRow($cells, $widths, $footRow);
+                $widths = $this->cellWidths($cells, $widths);
+                $rows[$rowAt]['children'] = $cells;
             }
             $this->recountRowspans($rows);
             $groups[$groupAt]['children'] = $rows;
@@ -236,38 +236,34 @@ trait TreeMigrationTables
 
     /**
      * @param array<int, MigratedCell> $cells
-     * @param array<int, MigratedCell> $above
-     * @param array<int, int> $widths
+     * @param array<int, int> $above The widths of the row above.
      * @param bool $footRow
      *
      * @return array<int, MigratedCell>
      */
-    private function normalizeRow(array $cells, array $above, array $widths, bool $footRow): array
+    private function normalizeRow(array $cells, array $above, bool $footRow): array
     {
         $wideEnd = 0;
-        foreach ($cells as $columnAt => $cell) {
+        foreach ($cells as $at => $cell) {
             $span = $cell['span'] ?? null;
-            if ($span === 'rowspan' && ($widths[$columnAt] ?? 1) > 1) {
-                $wideEnd = $columnAt + $widths[$columnAt];
+            if (!$footRow && $span === 'rowspan' && ($above[$at] ?? 1) > 1 && $this->markedWidth($cells, $at) === $above[$at]) {
+                $wideEnd = $at + $above[$at];
             }
-            if (
-                $columnAt < $wideEnd
-                || !$this->spanJoinsNothing($cell, $cells[$columnAt - 1] ?? null, $above[$columnAt] ?? null, $footRow)
-            ) {
+            if ($at < $wideEnd || !$this->spanJoinsNothing($span, $cells[$at - 1] ?? null, $above[$at] ?? null, $footRow)) {
                 continue;
             }
             $mark = $footRow && $span === 'rowspan' ? [['type' => 'text', 'value' => '^']] : [];
             unset($cell['span']);
             $cell['children'] = [['type' => 'cell_paragraph', 'children' => $mark]];
-            $cells[$columnAt] = $cell;
+            $cells[$at] = $cell;
         }
 
         return $cells;
     }
 
     /**
-     * The width of each cell at its column. A `^` with a run of `<` that covers the wider cell above exactly has the
-     * width of that cell (C2-B-172).
+     * The width of each cell at its column, where no mark is left that joins nothing. A `^` has the width of the cell it
+     * joins (C2-B-172), and a `<` has none.
      *
      * @param array<int, MigratedCell> $cells
      * @param array<int, int> $above The widths of the row above.
@@ -277,25 +273,12 @@ trait TreeMigrationTables
     private function cellWidths(array $cells, array $above): array
     {
         $widths = [];
-        $start = null;
         foreach ($cells as $at => $cell) {
             $span = $cell['span'] ?? null;
-            if ($span === 'colspan') {
-                if ($start !== null) {
-                    $widths[$start]++;
-                }
-
-                continue;
-            }
-            $start = $at;
-            $widths[$at] = 1;
-        }
-        foreach ($cells as $at => $cell) {
-            $span = $cell['span'] ?? null;
-            if ($span === null && is_int($cell['colspan'] ?? null)) {
-                $widths[$at] = max($widths[$at], $cell['colspan']);
-            } elseif ($span === 'rowspan' && $widths[$at] !== ($above[$at] ?? 1)) {
-                $widths[$at] = 1;
+            if ($span === 'rowspan') {
+                $widths[$at] = $above[$at] ?? 1;
+            } elseif ($span === null) {
+                $widths[$at] = max($this->markedWidth($cells, $at), is_int($cell['colspan'] ?? null) ? $cell['colspan'] : 1);
             }
         }
 
@@ -303,23 +286,34 @@ trait TreeMigrationTables
     }
 
     /**
-     * @param array<string, mixed> $cell
+     * The columns of a cell and of the run of `<` behind it.
+     *
+     * @param array<int, MigratedCell> $cells
+     * @param int $at
+     */
+    private function markedWidth(array $cells, int $at): int
+    {
+        $width = 1;
+        while (($cells[$at + $width]['span'] ?? null) === 'colspan') {
+            $width++;
+        }
+
+        return $width;
+    }
+
+    /**
+     * @param mixed $span
      * @param array<string, mixed>|null $left
-     * @param array<string, mixed>|null $above
+     * @param int|null $above The width of the cell above, null without one.
      * @param bool $footRow
      */
-    private function spanJoinsNothing(array $cell, ?array $left, ?array $above, bool $footRow): bool
+    private function spanJoinsNothing(mixed $span, ?array $left, ?int $above, bool $footRow): bool
     {
-        $span = $cell['span'] ?? null;
-        if ($footRow && $span === 'rowspan') {
-            return true;
-        }
         if ($span === 'colspan') {
             return $left === null || ($left['span'] ?? null) === 'rowspan';
         }
 
-        return $span === 'rowspan' && ($above === null || ($above['span'] ?? null) === 'colspan'
-            || ($above['colspan'] ?? 1) > 1);
+        return $span === 'rowspan' && ($footRow || $above !== 1);
     }
 
     /**

@@ -383,9 +383,7 @@ final class TableGrid
                     $o = $this->cellBeside($r, $owner[$r][$c - 1] ?? null, $ends, $at < $wideEnd);
                 } elseif ($span === 'rowspan') {
                     $o = $this->cellAbove($r, $c, $owner[$r - 1][$c] ?? null);
-                    $width = $o === null ? 1 : $this->width($cells[$o], $ends[$o][1]);
-                    $o = self::covers($line, $at, $width) ? $o : null;
-                    $wideEnd = $o === null ? 0 : $at + $width;
+                    [$o, $wideEnd] = $o === null ? [null, 0] : $this->joinedRun($line, $at, $o, $this->width($cells[$o], $ends[$o][1]));
                 }
                 if ($o === null) {
                     $o = $id;
@@ -393,7 +391,7 @@ final class TableGrid
                     $ends[$id] = [$r, $c];
                 } else {
                     $ends[$o] = $this->reach($ends[$o], $r, $c);
-                    $joined[$o][(string)$span] = true;
+                    $joined[$o][$this->axis((string)$span, $at < $wideEnd)] = true;
                     $joined[$id] = ['colspan' => true, 'rowspan' => true];
                 }
                 $owner[$r][$c] = $o;
@@ -421,11 +419,22 @@ final class TableGrid
      *
      * @param array<int, \MarkupCarve\Carve\Node> $line
      * @param int $at
+     * @param int $o The cell above.
      * @param int $width
+     *
+     * @return array{0: int|null, 1: int} The cell that the `^` joins and the end of its run.
      */
-    private static function covers(array $line, int $at, int $width): bool
+    private function joinedRun(array $line, int $at, int $o, int $width): array
     {
-        return $width === 1 || self::runBehind($line, $at) === $width - 1;
+        return $width === 1 || self::runBehind($line, $at) === $width - 1 ? [$o, $at + $width] : [null, 0];
+    }
+
+    /**
+     * A `<` behind a `^` continues the mark of the rows, so it says nothing of the columns of the cell above.
+     */
+    private function axis(string $span, bool $inRun): string
+    {
+        return $inRun ? 'rowspan' : $span;
     }
 
     private function width(Node $cell, int $lastColumn): int

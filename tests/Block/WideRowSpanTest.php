@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\Linearity;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -65,6 +66,70 @@ final class WideRowSpanTest extends TestCase
     {
         $html = Carve::render("| North | < | 1 |\n" . $row . "\n");
         $this->assertStringContainsString($expected, (string)preg_replace('~\n *~', '', $html));
+    }
+
+    /**
+     * The `<` behind a `^` belongs to the row span, so a count of columns without a mark of its own still counts.
+     */
+    public function testAColumnCountWithoutItsOwnMarkIsNotSpelled(): void
+    {
+        $cell = ['type' => 'table_cell', 'header' => false, 'children' => []];
+        $tree = static fn (array $first): array => [
+
+            'type' => 'table',
+            'children' => [
+                [
+
+                    'type' => 'table_body',
+                    'children' => [
+                        ['type' => 'table_row', 'children' => [$first + $cell, $cell]],
+                        ['type' => 'table_row', 'children' => [['span' => 'rowspan'] + $cell, ['span' => 'colspan'] + $cell, $cell]],
+                    ],
+                ],
+            ],
+        ];
+        $with = $tree(['colspan' => 2, 'rowspan' => 2]);
+        $without = $tree(['rowspan' => 2]);
+        $this->assertFalse(TreeEquality::equal($with, $without));
+        $this->assertFalse(TreeEquality::same($with, $without));
+    }
+
+    public function testTheWidthOfARowSpanComesFromTheMarksOfItsRow(): void
+    {
+        $cell = static fn (string $text): array => [
+
+            'type' => 'table_cell',
+            'header' => false,
+            'children' => [
+                ['type' => 'cell_paragraph', 'children' => [['type' => 'text', 'value' => $text]]],
+            ],
+        ];
+        $mark = ['type' => 'table_cell', 'header' => false, 'span' => 'colspan', 'children' => []];
+        $json = json_encode([
+
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                [
+
+                    'type' => 'table',
+                    'columns' => array_fill(0, 3, ['type' => 'table_column']),
+                    'children' => [
+                        [
+
+                            'type' => 'table_body',
+                            'children' => [
+                                ['type' => 'table_row', 'children' => [['rowspan' => 2] + $cell('A'), $mark, $cell('B')]],
+                                ['type' => 'table_row', 'children' => [$cell('C')]],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR);
+        $result = Carve::writeWithDiagnostics(Carve::decodeTree($json));
+        $this->assertSame("| A | < | B |\n| ^ | < | C |\n", $result->source);
+        $this->assertSame([], $result->diagnostics);
     }
 
     public function testManyMarkedRowsStayLinear(): void

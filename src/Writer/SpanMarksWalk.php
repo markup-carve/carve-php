@@ -155,7 +155,8 @@ final class SpanMarksWalk
             }
             $rowspan = $read->rowspan($cell) ?? 1;
             if ($rowspan > 1) {
-                $this->pending[$this->column] = [$at, $rowspan - 1, $colspan, false];
+                $width = max($colspan, 1 + $this->markedColumns($cells, $n, count($cells)));
+                $this->pending[$this->column] = [$at, $rowspan - 1, $width, false];
             }
             $this->column += 1 + $missing;
         }
