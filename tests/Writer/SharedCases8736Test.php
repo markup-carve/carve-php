@@ -103,6 +103,24 @@ final class SharedCases8736Test extends TestCase
     }
 
     /**
+     * C2-W-057, C2-W-117: the line ending takes the CR, so the heading around the small caps is lost as well.
+     */
+    public function testAHeadingOfACarriageReturnInSmallCapsIsReported(): void
+    {
+        $caps = self::node('small_caps', [self::text("\r")]);
+        $this->assertWritten([self::node('heading', [$caps], ['level' => 2])], "== \r\n", [
+            'structure-unspellable /children/0',
+            'structure-unspellable /children/0/children/0',
+            'field-unspellable /children/0/children/0/children/0/value',
+        ]);
+        $caps = self::node('small_caps', [self::text("a\r")]);
+        $this->assertWritten([self::node('heading', [$caps], ['level' => 2])], "== a\r\n", [
+            'structure-unspellable /children/0/children/0',
+            'field-unspellable /children/0/children/0/children/0/value',
+        ]);
+    }
+
+    /**
      * C2-I-025, C2-I-047, C2-W-069: the comment ends at the first closer, and no bare mark opens in front of the blank
      * that its source leaves behind it.
      */
