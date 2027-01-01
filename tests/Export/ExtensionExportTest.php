@@ -70,8 +70,11 @@ final class ExtensionExportTest extends TestCase
         return [
             'no exporter' => [null, 'A', []],
             'passes the fallback on' => [static fn (TypedNode $node, ExportHost $host): string => $host->fallback(), 'A', []],
-            'writes around the fallback' => [
-                static fn (TypedNode $node, ExportHost $host): string => '[' . $host->fallback() . '](/u)', '[A](/u)', [],
+            'writes the term into a destination only' => [
+                static fn (TypedNode $node, ExportHost $host): string => '[B](/' . $host->fallback() . ')', '[B](/A)', $dropped,
+            ],
+            'writes more than the term' => [
+                static fn (TypedNode $node, ExportHost $host): string => 'the ' . $host->fallback(), 'the A', $dropped,
             ],
             'replaces the term' => [static fn (): string => 'replaced', 'replaced', $dropped],
             'reads the fallback and replaces it' => [
@@ -86,7 +89,7 @@ final class ExtensionExportTest extends TestCase
      * @param list<string> $codes
      */
     #[DataProvider('termExporters')]
-    public function testASpanUsesADefinitionWhereTheExporterKeepsTheTerm(?Closure $exporter, string $term, array $codes): void
+    public function testASpanUsesADefinitionWhereTheExporterReturnsTheTerm(?Closure $exporter, string $term, array $codes): void
     {
         $definition = $exporter === null ? self::inline() : self::inline()->withExporter(ExportTarget::Markdown, $exporter);
         $options = Opts::of(['extensions' => [$definition]]);

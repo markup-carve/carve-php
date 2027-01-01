@@ -26,7 +26,7 @@ final class TypedExporters
     private array $definitions = [];
 
     /**
-     * The nodes whose exporter wrote the fallback into its output.
+     * Whether the exporter of a node returned the fallback unchanged.
      *
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\BlockExtension|\MarkupCarve\Carve\Ast\Node\InlineExtension, bool>
      */
@@ -61,13 +61,13 @@ final class TypedExporters
             return $written = $fallback();
         });
         $output = $this->definitions[$node->name]->exporters[$this->target->value]->export($node, $host);
-        $this->kept[$node] = $written !== null && str_contains($output, $written);
+        $this->kept[$node] = $output === $written;
 
         return $output;
     }
 
     /**
-     * Whether the last output of the node holds its fallback: no exporter is registered for it, or the exporter wrote it.
+     * Whether the last output of the node is its fallback: no exporter is registered for it, or the exporter returned it.
      */
     public function keepsFallback(BlockExtension|InlineExtension $node): bool
     {
