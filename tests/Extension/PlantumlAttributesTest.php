@@ -51,7 +51,8 @@ final class PlantumlAttributesTest extends TestCase
             ],
             'captioned' => [
                 "{#id .class}\n```plantuml\nA\n```\n^ Cap\n",
-                "<figure id=\"id\" class=\"class\">\n  <pre class=\"plantuml\" role=\"img\" aria-label=\"plantuml\">A\n</pre>\n  <figcaption>Cap</figcaption>\n</figure>",
+                "<figure id=\"id\" class=\"class\">\n  <pre class=\"plantuml\" role=\"img\" aria-label=\"plantuml\">A\n"
+                    . "</pre>\n  <figcaption>Cap</figcaption>\n</figure>",
                 [],
             ],
         ];

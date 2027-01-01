@@ -36,7 +36,7 @@ use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Ast\NodeWalker;
-use MarkupCarve\Carve\Ast\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
