@@ -47,7 +47,8 @@ final class BracketText
     private array $offsets = [];
 
     /**
-     * How many brackets open at each place, one byte each, as a code span of many brackets has as many places.
+     * How many brackets open at each place, one byte each, as a code span of many brackets has as many places. A zero byte
+     * is a backtick.
      */
     private string $steps = '';
 
@@ -331,7 +332,9 @@ final class BracketText
 
     private function setStep(int $number, int $step): void
     {
-        if ($step > -self::LONG && $step < self::LONG) {
+        if ($step === -self::ANY) {
+            $this->steps[$number] = "\0";
+        } elseif ($step > -self::LONG && $step < self::LONG) {
             $this->steps[$number] = chr($step + self::LONG);
         } else {
             $this->longSteps[$number] = $step;
@@ -348,7 +351,9 @@ final class BracketText
      */
     public function step(int $number): int
     {
-        return $this->longSteps[$number] ?? ord($this->steps[$number]) - self::LONG;
+        $byte = ord($this->steps[$number]);
+
+        return $this->longSteps[$number] ?? ($byte === 0 ? -self::ANY : $byte - self::LONG);
     }
 
     /**

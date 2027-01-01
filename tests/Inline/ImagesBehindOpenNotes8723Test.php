@@ -178,9 +178,10 @@ final class ImagesBehindOpenNotes8723Test extends TestCase
     #[TestWith([']', 200_000])]
     #[TestWith(['[]', 300_000])]
     #[TestWith(['[]]', 300_000])]
-    public function testManyBracketsInACodeSpanTakeLittleMemory(string $brackets, int $count): void
+    #[TestWith(['``', 300_000, 'a', 'b'])]
+    public function testManyBracketsInACodeSpanTakeLittleMemory(string $brackets, int $count, string $front = '', string $end = ''): void
     {
-        $source = str_repeat(self::OPEN_NOTE, 40) . 'x `' . str_repeat($brackets, $count) . "`\n";
+        $source = str_repeat(self::OPEN_NOTE, 40) . 'x `' . $front . str_repeat($brackets, $count) . $end . "`\n";
         $before = memory_get_usage();
         memory_reset_peak_usage();
         $html = Carve::render($source);
