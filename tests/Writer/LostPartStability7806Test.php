@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C2-W-003, C2-W-117, C2-W-166: beside a loss a text keeps its escapes, in the form that a second write leaves as it is.
+ */
+final class LostPartStability7806Test extends TestCase
+{
+    /**
+     * @param array<array<string, mixed>> $blocks
+     * @param string $source
+     * @param array<string> $losses
+     */
+    #[DataProvider('stable')]
+    public function testASecondWriteChangesNothing(array $blocks, string $source, array $losses): void
+    {
+        $this->writesTheText($blocks, $source, $losses);
+        $this->assertSame($source, Carve::format($source));
+    }
+
+    /**
+     * @param array<array<string, mixed>> $blocks
+     * @param string $source
+     * @param array<string> $losses
+     */
+    private function writesTheText(array $blocks, string $source, array $losses): void
+    {
+        $tree = Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $blocks]));
+        $written = Carve::writeWithDiagnostics($tree);
+
+        $this->assertSame($source, $written->source);
+        $this->assertSame($losses, array_map(
+            static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+            $written->diagnostics,
+        ));
+    }
+
+    /**
+     * @return iterable<string, array{array<array<string, mixed>>, string, array<string>}>
+     */
+    public static function stable(): iterable
+    {
+        $break = ['type' => 'soft_break'];
+        $quote = ['type' => 'code', 'value' => '"'];
+        $span = static fn (array $child, string $value): array => self::node(
+            'paragraph',
+            ['attrs' => ['keyValues' => [['k', $value]]]] + self::node('span', $child),
+        );
+
+        yield 'text in a superscript below joined code' => [
+            [self::node('paragraph', $quote, $quote), $span(self::node('superscript', self::text(']{k=1}')), 'ab')],
+            "`\"\"`\n\n[{^\\]\\{k=1}^}]{k=ab}\n",
+            ['structure-unspellable /children/0/children/1'],
+        ];
+
+        yield 'line below a lost break' => [
+            [self::node('line_block', self::node('line', $break), self::node('line', self::text('[^[a]')))],
+            "::: |\n\n\\[^\\[a]\n:::\n",
+            ['structure-unspellable /children/0/children/0/children/0'],
+        ];
+
+        yield 'span below a line block with a lost break' => [
+            [self::node('line_block', self::node('line', $break)), $span(self::text('^[a]'), 'v')],
+            "::: |\n\n:::\n\n[\\^[a]]{k=v}\n",
+            ['structure-unspellable /children/0/children/0/children/0'],
+        ];
+    }
+
+    /**
+     * @return array{type: string, children: array<array<string, mixed>>}
+     */
+    private static function node(string $type, array ...$children): array
+    {
+        return ['type' => $type, 'children' => $children];
+    }
+
+    /**
+     * @return array{type: string, value: string}
+     */
+    private static function text(string $value): array
+    {
+        return ['type' => 'text', 'value' => $value];
+    }
+}
