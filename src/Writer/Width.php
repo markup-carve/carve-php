@@ -9,8 +9,8 @@ use MarkupCarve\Carve\Inline\Chars;
 
 /**
  * C2-W-119: the display width of a table segment, the sum of the widths of its grapheme clusters, 2 for a cluster with a
- * wide or fullwidth code point and 1 otherwise. Clusters and widths come from ICU where `ext-intl` is loaded, so they
- * follow the Unicode version of the host's ICU; without it a cluster is a code point and the marks glued to it.
+ * wide or fullwidth code point and 1 otherwise. The widths come from ICU where `ext-intl` is loaded, so they follow the
+ * Unicode version of the host's ICU.
  *
  * @internal
  */
@@ -22,39 +22,11 @@ final class Width
             return strlen($text);
         }
         $width = 0;
-        foreach (self::clusters($text) as $cluster) {
+        foreach ((new TextClusters())->of($text) as $cluster) {
             $width += self::wide($cluster) ? 2 : 1;
         }
 
         return $width;
-    }
-
-    /**
-     * @param string $text
-     *
-     * @return array<string>
-     */
-    private static function clusters(string $text): array
-    {
-        if (function_exists('grapheme_str_split')) {
-            $parts = grapheme_str_split($text);
-            if (is_array($parts)) {
-                return $parts;
-            }
-        }
-        $out = [];
-        $n = strlen($text);
-        for ($i = 0; $i < $n; $i += Chars::len($text, $i)) {
-            $cp = Chars::at($text, $i);
-            $char = substr($text, $i, Chars::len($text, $i));
-            if ($out !== [] && Chars::isGlue($cp)) {
-                $out[count($out) - 1] .= $char;
-            } else {
-                $out[] = $char;
-            }
-        }
-
-        return $out;
     }
 
     private static function wide(string $cluster): bool
