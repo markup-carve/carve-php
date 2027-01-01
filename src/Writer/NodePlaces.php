@@ -76,7 +76,7 @@ final class NodePlaces
             foreach ($held as $path) {
                 $places[$heldText->around($path, $before, $behind)][] = $path;
             }
-            $places = array_map(array_reverse(...), $places);
+            $places = array_map($this->outermostLast(...), $places);
             foreach ($back as $at => $path) {
                 $beside = $backText->around($path, $before, $behind);
                 if (($places[$beside] ?? []) !== []) {
@@ -92,6 +92,26 @@ final class NodePlaces
         $count = min(count($held), count($back));
 
         return $pairs + array_combine(array_slice($held, 0, $count), array_slice($back, 0, $count));
+    }
+
+    /**
+     * C2-W-124: nodes inside each other have the same text beside them. A lost one around another leaves its marks there,
+     * so where that text reads back as it is, the outer one stands.
+     *
+     * @param list<string> $paths In the order of their ends.
+     *
+     * @return array<string>
+     */
+    private function outermostLast(array $paths): array
+    {
+        $order = static fn (int $a, int $b): int => match (true) {
+            str_starts_with($paths[$a], $paths[$b] . '/') => -1,
+            str_starts_with($paths[$b], $paths[$a] . '/') => 1,
+            default => $b <=> $a,
+        };
+        uksort($paths, $order);
+
+        return $paths;
     }
 
     private function held(): LeafText

@@ -88,6 +88,55 @@ final class ReportOncePerLossTest extends TestCase
     }
 
     /**
+     * C2-I-089: an inline note in another one is text, so the inner one is lost and the outer one stands.
+     *
+     * @return array<string, array{string, string, list<string>}>
+     */
+    public static function notes(): array
+    {
+        $ruby = '{"type":"ruby","pairs":[{"type":"ruby_pair","base":[{"type":"text","value":"c"}],'
+            . '"annotation":[{"type":"text","value":"r"}]}]}';
+        $blank = self::note(self::note('{"type":"text","value":" "}'));
+        $lost = 'structure-unspellable /children/0/children/';
+
+        return [
+            'behind a lost node' => [$ruby . ',' . $blank, "c(r)^[^[ ]]\n", [$lost . '0', $lost . '1/children/0']],
+            'in front of a lost node' => [$blank . ',' . $ruby, "^[^[ ]]c(r)\n", [$lost . '0/children/0', $lost . '1']],
+            'with a letter' => [
+                $ruby . ',' . self::note(self::note('{"type":"text","value":"a"}')),
+                "c(r)^[^[a]]\n",
+                [$lost . '0', $lost . '1/children/0'],
+            ],
+            'in an emphasis' => [
+                $ruby . ',{"type":"emphasis","children":[' . $blank . ']}',
+                "c(r)/^[^[ ]]/\n",
+                [$lost . '0', $lost . '1/children/0/children/0'],
+            ],
+            'behind a text' => [
+                $ruby . ',{"type":"text","value":" z "},' . $blank,
+                "c(r) z ^[^[ ]]\n",
+                [$lost . '0', $lost . '2/children/0'],
+            ],
+            'three notes' => [
+                self::note(self::note(self::note('{"type":"text","value":"."}'))) . ',' . $ruby,
+                "^[^[^[.]]]c(r)\n",
+                [$lost . '0/children/0', $lost . '0/children/0/children/0', $lost . '1'],
+            ],
+        ];
+    }
+
+    /**
+     * @param string $inlines
+     * @param string $source
+     * @param list<string> $reports
+     */
+    #[DataProvider('notes')]
+    public function testNoteInNote(string $inlines, string $source, array $reports): void
+    {
+        self::assertWrites('{"type":"paragraph","children":[' . $inlines . ']}', $source, $reports);
+    }
+
+    /**
      * @param string $block
      * @param string $source
      * @param list<string> $reports
@@ -114,5 +163,10 @@ final class ReportOncePerLossTest extends TestCase
     private static function cell(string $inlines): string
     {
         return '{"type":"table_cell","header":false,"children":[{"type":"cell_paragraph","children":[' . $inlines . ']}]}';
+    }
+
+    private static function note(string $inline): string
+    {
+        return '{"type":"inline_footnote","children":[' . $inline . ']}';
     }
 }
