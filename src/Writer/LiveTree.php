@@ -536,7 +536,7 @@ final class LiveTree
         }
 
         $isNamed = !str_contains($path, '/') || preg_match('~/(?:value|\d+)$~', $path) === 1;
-        $keeps = $host instanceof Text && is_string($at) && (str_contains($at, "\n") || trim($at) === $at);
+        $keeps = $host instanceof Text;
 
         return is_string($at) && !$keeps && $isNamed ? $this->unescaped($at) : '';
     }
