@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
@@ -167,7 +168,8 @@ trait BlocksRules5
     }
 
     /**
-     * The longest colon run among the fenced containers below `node`, or 0 (C2-W-039).
+     * The longest colon run among the fenced containers below `node`, or 0 (C2-W-039). The blocks of an expanded
+     * include have none: the writer writes the directive (C2-N-080).
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
@@ -182,6 +184,9 @@ trait BlocksRules5
         $read = $this->w->read;
         $longest = 0;
         foreach ($read->childList($node) as $at => $child) {
+            if ($child instanceof IncludeNode) {
+                continue;
+            }
             if ($child instanceof BlockExtension) {
                 $longest = max($longest, $this->extensionRun($child));
 

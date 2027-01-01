@@ -384,8 +384,10 @@ trait CommandOutput
      */
     private static function flatten(string $source, array $options, string $display, ?string $root, $out, ErrorOutput $err): int
     {
-        $parseOptions = (new CliOptions($options, CliOptions::PARSE))->options;
-        $result = Carve::parseWithDiagnostics($source, $parseOptions);
+        $given = (new CliOptions($options, CliOptions::RENDER))->options;
+        // A claimed block records its source with the directive, so the blocks are written as the source has them.
+        $unclaimed = ['extensions' => []] + $options;
+        $result = Carve::parseWithDiagnostics($source, (new CliOptions($unclaimed, CliOptions::PARSE))->options);
         $unresolved = array_values(array_filter(
             $result->diagnostics,
             static fn (Diagnostic $d): bool => str_starts_with($d->code->value, 'include-'),
@@ -398,10 +400,17 @@ trait CommandOutput
         }
         $sources = TypedSources::origin($result->tree)->includeSources ?? [];
         $flat = Carve::write((new IncludeSplice($sources))->document($result->tree));
-        if (Carve::render($flat) !== Carve::render($source, (new CliOptions($options, CliOptions::RENDER))->options)) {
-            $err->fail('flatten-changed', "{$display}: flattened source renders differently");
+        // C2-T-048: an extension may leave out what the plain render shows, and the other way round.
+        $renders = [(new CliOptions($unclaimed, CliOptions::RENDER))->options];
+        if (($options['extensions'] ?? []) !== []) {
+            $renders[] = $given;
+        }
+        foreach ($renders as $render) {
+            if (Carve::render($flat, $render) !== Carve::render($source, $render)) {
+                $err->fail('flatten-changed', "{$display}: flattened source renders differently");
 
-            return 1;
+                return 1;
+            }
         }
         self::product($flat, $out);
 
