@@ -304,17 +304,19 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseBlockQuote(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
     {
-        $at = $this->openGroups === [] ? null : $this->lazyGroup($lines, $start, $lineMap);
+        [$at, $isText] = $this->openGroups === [] ? [null, false] : $this->lazyGroup($lines, $start, $lineMap);
         if ($at === null) {
             return parent::tryParseBlockQuote($parent, $lines, $start, $lineMap);
         }
         // A quote ends before a blank line, so a change of its own lines alone does not copy the whole body.
-        $end = $at + 1;
-        while (isset($lines[$end]) && !IndentationHelper::isBlankLine($lines[$end])) {
+        $end = $at;
+        while ($isText && isset($lines[$end]) && !IndentationHelper::isBlankLine($lines[$end])) {
             $end++;
         }
         $quote = array_slice($lines, $start, $end - $start);
-        $quote[$at - $start] = "\0" . $lines[$at];
+        if ($isText) {
+            $quote[$at - $start] = "\0" . $lines[$at];
+        }
         $map = [];
         for ($line = $start; $line < $end; $line++) {
             $map[] = $lineMap === null ? $line : ($lineMap[$line] ?? -1);
@@ -324,27 +326,35 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
+     * The line that opens such a group, and whether it is text of the quote or ends it.
+     *
      * @param array<string> $lines
      * @param int $start
      * @param array<int, int>|null $lineMap
+     *
+     * @return array{int|null, bool}
      */
-    private function lazyGroup(array $lines, int $start, ?array $lineMap): ?int
+    private function lazyGroup(array $lines, int $start, ?array $lineMap): array
     {
         if (!str_starts_with(ltrim($lines[$start], " \t"), '>')) {
-            return null;
+            return [null, false];
         }
         for ($at = $start + 1; isset($lines[$at]) && !IndentationHelper::isBlankLine($lines[$at]); $at++) {
             $text = ltrim($lines[$at], " \t");
             if (isset($this->openGroups[$lineMap === null ? $at : ($lineMap[$at] ?? -1)]) && $text[0] === '{') {
                 // Below the line of a list item the group is a block after the list.
-                return $this->isBlockElementStart(ltrim($lines[$at - 1], " \t>")) ? null : $at;
+                if (!$this->isBlockElementStart(ltrim($lines[$at - 1], " \t>"))) {
+                    return [$at, true];
+                }
+
+                return $this->opensIndentedGroup($text) ? [$at, false] : [null, false];
             }
             if ($text[0] !== '>' && ($this->isBlockElementStart($text) || preg_match('/^\[[^\]]*\]:/', $text) === 1)) {
-                return null;
+                return [null, false];
             }
         }
 
-        return null;
+        return [null, false];
     }
 
     /**
