@@ -87,6 +87,12 @@ final class SilentLosses7806Test extends TestCase
             "{table header-rows=0}\n```csv\n\"a\nb x\"\n```\n",
             ['structure-unspellable ' . $cell],
         ];
+
+        yield 'CR LF in a paragraph of a quoted field' => [
+            [self::table(1, self::cell([self::paragraph(self::text("b\r\nc"))]))],
+            "{table header-rows=0}\n```csv\n\"b\r\nc\"\n```\n",
+            ['structure-unspellable ' . $cell, 'field-unspellable ' . $cell . '/children/0/children/0/value'],
+        ];
     }
 
     /**
