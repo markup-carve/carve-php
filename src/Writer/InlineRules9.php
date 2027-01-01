@@ -149,13 +149,21 @@ trait InlineRules9
      */
     private function rawInline(Node $node, string $path, Context $c): string
     {
-        $format = $this->read->str($node, 'format');
-        $hasField = $this->read->hasAny($node, UnhostedFields::TEXT_FIELDS);
-        if ($hasField && preg_match('/^[' . Tables::RAW_NAME_FIRST . '][' . Tables::RAW_NAME_REST . ']*+$/D', $format) !== 1) {
+        if ($this->read->hasAny($node, UnhostedFields::TEXT_FIELDS) && !$this->spellsRawFormat($node)) {
             $this->w->lose($path, 'raw_inline', null);
         }
 
-        return $this->spanValue($node, $path, $c, '') . Position::RAW_SUFFIX . $format . '}';
+        return $this->spanValue($node, $path, $c, '') . Position::RAW_SUFFIX . $this->read->str($node, 'format') . '}';
+    }
+
+    /**
+     * C2-B-225: whether a marker spells the format of the raw span.
+     */
+    private function spellsRawFormat(Node $node): bool
+    {
+        $name = '/^[' . Tables::RAW_NAME_FIRST . '][' . Tables::RAW_NAME_REST . ']*+$/D';
+
+        return preg_match($name, $this->read->str($node, 'format')) === 1;
     }
 
     /**

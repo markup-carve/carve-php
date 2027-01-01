@@ -186,11 +186,11 @@ final class Elements
     }
 
     /**
-     * C2-M-065: a comment, a raw element or a raw span stands among blocks on its own or in a run of inline content.
+     * C2-M-065: a comment or a raw element, which a run of nothing else reads as a raw block. A raw span is inline (C2-H-186).
      */
     public static function isRaw(HtmlNode $node): bool
     {
-        return $node->isComment() || ($node->isElement() && (self::treatment($node) === 'raw' || self::isRawSpan($node)));
+        return $node->isComment() || ($node->isElement() && self::treatment($node) === 'raw');
     }
 
     /**
@@ -228,7 +228,7 @@ final class Elements
             } elseif ($next->isElement('br')) {
                 $value .= $lineBreak;
             } elseif ($next->isElement() || $next->isComment()) {
-                $raw = !$kept && ($next->name === 'input' || self::isRaw($next));
+                $raw = !$kept && ($next->name === 'input' || self::isRaw($next) || self::isRawSpan($next));
                 if ($raw && !self::keepsRaw($next, $context)) {
                     continue;
                 }

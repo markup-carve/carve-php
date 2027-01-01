@@ -416,7 +416,10 @@ trait InlineRules4
     private function attributeBlock(Node $node, ?NodeType $type, string $path, Context $c): string
     {
         if (isset(self::NO_HOSTS[$type->value ?? ''])) {
-            $this->loseAtomAttributes($this->w, $node, $path);
+            // C2-W-124: a raw span with a format that no marker spells is lost whole, so it has no report for a field.
+            if ($type !== NodeType::RawInline || $this->spellsRawFormat($node)) {
+                $this->loseAtomAttributes($this->w, $node, $path);
+            }
 
             return '';
         }

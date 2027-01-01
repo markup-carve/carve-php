@@ -48,6 +48,13 @@ trait WriteNamedLosses
         if (!$aligned && $this->fieldsOnly->covers($tree, $written)) {
             return $written;
         }
+        // C2-X-023: a cell reads back with the core form of an extension source, which is no loss. One that was refused is
+        // written as its fallback, which only the supplied tree holds.
+        $core = $tree;
+        if ((new SplicedFallbacks($this->nodeRead, $tree))->without($written->diagnostics) === null) {
+            $core = $this->withCoreSources($tree, $options);
+            $this->coreSources = null;
+        }
 
         return (new TableRepair(
             $this->nodeRead,
@@ -55,6 +62,6 @@ trait WriteNamedLosses
             $parse,
             $aligned,
             fn (Document $tables, Layout $layout): string => $this->bareSource($tables, $layout, $options, []),
-        ))->with($tree, $written, $onlyBlocks);
+        ))->with($core, $written, $onlyBlocks);
     }
 }

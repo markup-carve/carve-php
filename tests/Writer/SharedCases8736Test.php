@@ -193,9 +193,9 @@ final class SharedCases8736Test extends TestCase
     }
 
     /**
-     * C2-W-117, C2-W-124: raw HTML with a format that no marker spells is lost beside its attributes too.
+     * C2-W-124: raw HTML with a format that no marker spells is lost whole, so its attributes have no report of their own.
      */
-    public function testARawInlineThatReadsBackAsCodeIsReportedBesideItsAttributes(): void
+    public function testARawInlineThatReadsBackAsCodeIsReportedOnce(): void
     {
         $raw = ['type' => 'raw_inline', 'format' => '=1', 'value' => '<b>'];
         $lost = 'structure-unspellable /children/0/children/0';
@@ -204,7 +204,7 @@ final class SharedCases8736Test extends TestCase
         $this->assertWritten(
             [self::node('paragraph', [$raw])],
             "`<b>`{==1}\n",
-            [$lost, 'field-unspellable /children/0/children/0/attrs'],
+            [$lost],
         );
         $raw['format'] = 'html';
         $this->assertWritten(

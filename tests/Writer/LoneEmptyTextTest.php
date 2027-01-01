@@ -10,8 +10,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * C2-W-117, C2-A-040: no parse gives an empty text. In a run with other text it joins that; a run of only empty texts
- * reads back as none and is reported at its first node, or at its parent when it ends the content, as carve-js and
- * carve-rs `next2` do.
+ * reads back as none and is reported at its first node, or at its parent when it ends the content. Between two nodes the
+ * text is a node that is left out, as CC-8157 and CC-9539 have it. In front of the first one its value is reported (CC-9524).
  */
 final class LoneEmptyTextTest extends TestCase
 {
@@ -24,10 +24,15 @@ final class LoneEmptyTextTest extends TestCase
         $em = ['type' => 'emphasis', 'children' => [$text('a')]];
         $strong = ['type' => 'strong', 'children' => [$text('b')]];
         $at = static fn (string $path): array => ["field-unspellable $path/value"];
+        $gone = ['structure-unspellable /children/0/children/1'];
+        $span = ['type' => 'span', 'attrs' => ['classes' => ['c']], 'children' => [$text('^{t="^["}^[a]')]];
+        $spelled = '[\\^\\{t\\=\\"\\^\\[\\"\\}\\^\\[a\\]]{.c}';
 
         return [
             'before emphasis' => [[$text(''), $em], "/a/\n", $at('/children/0/children/0')],
-            'between spans' => [[$em, $text(''), $strong], "/a/*b*\n", $at('/children/0/children/1')],
+            'between spans' => [[$em, $text(''), $strong], "/a/*b*\n", $gone],
+            'between spans that take escapes' => [[$span, $text(''), $span], $spelled . $spelled . "\n", $gone],
+            'a run of two between spans' => [[$em, $text(''), $text(''), $strong], "/a/*b*\n", $gone],
             'inside emphasis before strong' => [
                 [['type' => 'emphasis', 'children' => [$text(''), $strong]]],
                 "/*b*/\n",
@@ -41,7 +46,7 @@ final class LoneEmptyTextTest extends TestCase
             'between code and emphasis' => [
                 [['type' => 'code', 'value' => 'x'], $text(''), $em],
                 "`x`/a/\n",
-                $at('/children/0/children/1'),
+                $gone,
             ],
             'after code' => [[['type' => 'code', 'value' => 'x'], $text('')], "`x`\n", ['structure-unspellable /children/0']],
             'at the end of the paragraph' => [[$em, $text('')], "/a/\n", ['structure-unspellable /children/0/children/1']],
@@ -53,7 +58,7 @@ final class LoneEmptyTextTest extends TestCase
             'before a soft break' => [
                 [$em, $text(''), ['type' => 'soft_break'], $text('b')],
                 "/a/\nb\n",
-                $at('/children/0/children/1'),
+                $gone,
             ],
             'beside text joins it' => [[$text(''), $text('a')], "a\n", []],
             'after text joins it' => [[$text('a'), $text(''), $strong], "a{*b*}\n", []],
