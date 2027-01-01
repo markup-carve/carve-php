@@ -11,7 +11,6 @@ use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
-use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Line;
@@ -176,8 +175,8 @@ final class SuppliedScan
         $this->mayHoldBlankBody = $this->mayHoldBlankBody || ($this->isBody($node) && $this->bodies->mayChange($node))
             || (($node instanceof InlineExtension || $node instanceof BlockExtension) && $node->source !== null);
         $this->hasUnhosted = $this->hasUnhosted || isset($node->data) || isset($node->metadata)
-            || (($node instanceof NonBreakingSpace || $node instanceof HardBreak || $node instanceof SoftBreak)
-                && ($node->attrs !== null || $node->lang !== null || $node->dir !== null));
+            || ($node instanceof NonBreakingSpace && ($node->attrs !== null || $node->lang !== null || $node->dir !== null))
+            || UnhostedFields::isBreakWithFields($node);
         if ($node instanceof TableCell) {
             $this->hasSpans = $this->hasSpans || $node->colspan > 1 || $node->rowspan > 1;
             $this->hasWideSpans = $this->hasWideSpans || $node->colspan > NodeRead::WRITTEN_COLSPAN;

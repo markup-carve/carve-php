@@ -45,6 +45,7 @@ final class OmittedNodes
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const JOINING = [
+        NodeType::Comment,
         NodeType::Text,
         NodeType::NonBreakingSpace,
         NodeType::SmallCaps,
