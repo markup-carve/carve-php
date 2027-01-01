@@ -36,7 +36,7 @@ final readonly class FrontCommentBlanks
                 $value = rtrim($comment->value, " \t");
                 if (
                     $value !== $comment->value && !isset($reported[$at]) && !isset($reported[$at . '/value'])
-                    && str_contains($written->source, '%% ' . $value . "\n")
+                    && str_contains($written->source, rtrim('%% ' . $value, " \t") . "\n")
                 ) {
                     $entries[] = $loss->field($comment, $at, 'value');
                 }

@@ -231,6 +231,26 @@ final class GeneratedLosses7806Test extends TestCase
             ['structure-unspellable /children/0', 'field-unspellable /children/0/children/0/children/0/value'],
         ];
 
+        yield 'comment in front of the rows of a table that holds only a blank' => [
+            [
+                [
+                    'type' => 'table',
+                    'columns' => [['type' => 'table_column']],
+                    'children' => [
+                        [
+                            'type' => 'table_body',
+                            'children' => [
+                                ['type' => 'comment', 'form' => 'line', 'value' => ' '],
+                                ['type' => 'table_row', 'children' => [$cell]],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            "%%\n| a |\n",
+            ['structure-unspellable /children/0', 'field-unspellable /children/0/children/0/children/0/value'],
+        ];
+
         $break = ['type' => 'soft_break'];
 
         yield 'breaks of a lost heading behind the content of a caption' => [

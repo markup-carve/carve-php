@@ -339,7 +339,7 @@ final class Resolver
             $r->keepGrids = $keep;
             $r->references();
             $r->taken = $r->ids->all();
-            $doc->f['stages'] = ($doc->f['stages'] ?? null) === ['includeExpansion']
+            $doc->f['stages'] = in_array('includeExpansion', (array)($doc->f['stages'] ?? []), true)
                 ? array_merge(['includeExpansion'], self::STAGES) : self::STAGES;
             if ($keep) {
                 $r->facts = new Facts(
