@@ -6,12 +6,14 @@ namespace MarkupCarve\Carve\Writer;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Autolink;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
 use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Image;
@@ -70,6 +72,11 @@ final class LiveConstructs
         'small_caps' => true,
         'ruby' => true,
     ];
+
+    /**
+     * @var string
+     */
+    public const BRACED_COMMENT = 'braced comment';
 
     /**
      * Types that act on the page or take content over.
@@ -299,6 +306,9 @@ final class LiveConstructs
         }
         if ($node instanceof RawInline || $node instanceof RawBlock) {
             $found[] = $make($this->keys->verbatim('raw ' . $node->format, $node->value), LivePart::Raw);
+        }
+        if ($node instanceof Comment && $node->form === CommentForm::Braced) {
+            $found[] = $make(self::BRACED_COMMENT, LivePart::Node, false);
         }
         if ($node instanceof Code) {
             $found[] = $make($this->keys->verbatim('code', $node->value), LivePart::Code, false);
