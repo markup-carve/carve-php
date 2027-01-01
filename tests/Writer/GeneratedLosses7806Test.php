@@ -57,6 +57,58 @@ final class GeneratedLosses7806Test extends TestCase
             [$value],
         ];
 
+        $cell = '/children/0/children/0/children/0/children/0/children/0/children/1';
+        $row = static fn (string $before, array $node): array => [
+            [
+                'type' => 'table',
+                'columns' => [['type' => 'table_column'], ['type' => 'table_column']],
+                'children' => [
+                    [
+
+                        'type' => 'table_body',
+                        'children' => [
+                            [
+
+                                'type' => 'table_row',
+                                'children' => array_map(
+                                    static fn (array $content): array => [
+                                        'type' => 'table_cell',
+                                        'header' => false,
+                                        'children' => [['type' => 'cell_paragraph', 'children' => $content]],
+                                    ],
+                                    [
+                                        [['type' => 'text', 'value' => $before], $node, ['type' => 'text', 'value' => ' y']],
+                                        [['type' => 'text', 'value' => 'w']],
+                                    ],
+                                ),
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'a tag with a pipe keeps its row and the name in front of the pipe' => [
+            $row('x ', ['type' => 'tag', 'name' => 'a|b']), "| x #a y | w |\n", ['field-unspellable ' . $cell . '/name'],
+        ];
+
+        yield 'a mention with a pipe behind a hyphen' => [
+            $row('x ', ['type' => 'mention', 'kind' => 'user', 'target' => 'a-|b']),
+            "| x @a y | w |\n", ['field-unspellable ' . $cell . '/target'],
+        ];
+
+        yield 'a tag that starts with a pipe stays as text' => [
+            $row('x ', ['type' => 'tag', 'name' => '|b']), "| x #\\|b y | w |\n", ['structure-unspellable ' . $cell],
+        ];
+
+        yield 'a tag with a pipe behind a letter stays as text' => [
+            $row('x', ['type' => 'tag', 'name' => 'a|b']), "| x#a\\|b y | w |\n", ['structure-unspellable ' . $cell],
+        ];
+
+        yield 'a symbol with a pipe keeps its row' => [
+            $row('x ', ['type' => 'symbol', 'name' => 'a|b']), "| x :a\\|b: y | w |\n", ['structure-unspellable ' . $cell],
+        ];
+
         yield 'text behind a comment that ends early, with a line feed of its own' => [
             [['type' => 'paragraph', 'children' => [$comment, ['type' => 'text', 'value' => "x\ny"]]]],
             "{% %} %}x\ny\n",
