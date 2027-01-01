@@ -59,7 +59,7 @@ final readonly class StableEscapes
         foreach ($read->children as $index => $block) {
             $path = '/children/' . $index;
             $isOpen = isset($open[$path]) || ($block instanceof LineBlock && $this->holdsPlace($open, $path, $block));
-            if ($isOpen || $this->isDefinition($block)) {
+            if ($block instanceof Node && ($isOpen || $this->isDefinition($block))) {
                 $at['/children/' . count($chosen)] = $path;
                 $chosen[] = $block;
             }
@@ -145,7 +145,7 @@ final readonly class StableEscapes
         foreach ($read->children as $at => $block) {
             $path = '/children/' . $at;
             $start = $end + strspn($source, "\n", $end);
-            $end = max($start, $this->read->offsets($block)[1] ?? $start);
+            $end = max($start, ($block instanceof Node ? $this->read->offsets($block) : null)[1] ?? $start);
             if (!$block instanceof LineBlock) {
                 $places[$path] = [$start, substr($source, $start, $end - $start)];
 
