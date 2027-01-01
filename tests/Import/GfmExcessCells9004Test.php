@@ -115,6 +115,35 @@ final class GfmExcessCells9004Test extends TestCase
         $this->assertSame($losses, $this->losses($input, $result->diagnostics));
     }
 
+    /**
+     * The row keeps its first cells, so the entry says that the import degraded it.
+     */
+    public function testTheStructuredEntryOfARow(): void
+    {
+        $input = "| a | b |\n|---|---|\n| 1 | `x | y` |\n";
+        $found = [];
+        foreach (Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->diagnostics as $diagnostic) {
+            if ($diagnostic->code->value === 'import-structure-repaired') {
+                $found[] = json_decode((string)json_encode($diagnostic), true);
+            }
+        }
+        $this->assertCount(1, $found);
+        $this->assertSame(
+            [
+                'code' => 'import-structure-repaired',
+                'severity' => 'warning',
+                'channel' => 'render-loss',
+                'message' => 'Table row 2 has more cells than its header; dropped: y`',
+                'range' => ['startOffset' => 20, 'endOffset' => 35],
+                'foreignType' => 'tableRow',
+                'sourceLine' => 3,
+                'fidelity' => 'degraded',
+                'confidence' => 'exact',
+            ],
+            $found[0],
+        );
+    }
+
     public function testReportsInSourceOrderWithLostFenceMeta(): void
     {
         $input = "| a |\n|---|\n| 1 | 2 |\n\n```js x=1\nb\n```\n\n| a |\n|---|\n| 1 | 3 |\n";

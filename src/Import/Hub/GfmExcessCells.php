@@ -115,7 +115,7 @@ final class GfmExcessCells
                 range: new ByteRange($start + $from, $start + $from + strlen($source)),
                 foreignType: self::FOREIGN_TYPE,
                 sourceLine: $line,
-                fidelity: Fidelity::Dropped,
+                fidelity: Fidelity::Degraded,
                 confidence: Confidence::Exact,
             );
         }

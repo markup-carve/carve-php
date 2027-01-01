@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
@@ -101,6 +102,34 @@ final class TypedMarkdownNodes
     public function extensionContent(InlineExtension $node): array
     {
         return str_contains($node->name, '.') && $node->fallback !== null ? $node->fallback : $node->children;
+    }
+
+    /**
+     * The key of the abbreviation that is all of `$nodes`, also inside marks and links, whose content stays in place.
+     * Call it after they are written: an exporter may replace the content of its extension.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param \MarkupCarve\Carve\Export\Typed\TypedExporters $exporters
+     */
+    public function soleAbbreviation(array $nodes, TypedExporters $exporters): ?string
+    {
+        while (isset($nodes[0]) && !isset($nodes[1])) {
+            $node = $nodes[0];
+            if ($node instanceof Abbreviation) {
+                return $node->key;
+            }
+            // A note is written elsewhere, and a missing reference keeps its label as text.
+            if (
+                $node instanceof InlineFootnote || ($node instanceof Link && $node->key !== null && $node->href === null)
+                || ($node instanceof InlineExtension && !$exporters->keepsFallback($node))
+            ) {
+                return null;
+            }
+            $nodes = $this->extensions && $node instanceof InlineExtension
+                ? $this->extensionContent($node) : $this->children($node) ?? [];
+        }
+
+        return null;
     }
 
     /**
