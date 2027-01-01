@@ -255,8 +255,10 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
         $heading = '<' . $tag . $this->renderAttributesExcluding($node, $emptyId ? ['id'] : []) . '>' . $content;
 
-        // Empty spans may leave no content; the section keeps the heading in the tree, as above.
-        return (trim(strip_tags($body)) === '' ? '<section>' . $heading . '</section>' : $heading) . "\n";
+        // Empty spans, of math too, may leave no content; the section keeps the heading in the tree, as above.
+        $text = strip_tags(str_replace(self::MAYBE_EMPTY_MATH, '></span>', $body));
+
+        return (trim($text) === '' ? '<section>' . $heading . '</section>' : $heading) . "\n";
     }
 
     /**
