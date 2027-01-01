@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Content;
 use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\InlineContext;
+use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Utf8;
 
@@ -140,8 +141,9 @@ final class AltSource
         $context->linkKeys[$key] = true;
         // C2-B-218: the record keeps the source bytes, and the node holds their repaired values.
         $source = '!' . Utf8::repairIfNeeded($raw);
-        $read = (new Scanner(new Content($source, [0, strlen($source)]), $context, 0))->scan();
-        $image = $read[0][1] ?? null;
+        // The scan alone leaves an image open whose label holds a note opener that never closes.
+        $read = InlineRunner::builders($source, [0, strlen($source)], $context);
+        $image = $read[0] ?? null;
 
         return count($read) === 1 && $image instanceof InlineBuilder && $image->type === 'image'
             && $image->alt === $alt && $image->key === $key && $image->refForm === $form;

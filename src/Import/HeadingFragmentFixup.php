@@ -30,11 +30,16 @@ final class HeadingFragmentFixup
      * @param array<mixed> $children
      * @param \MarkupCarve\Carve\Option\ImportFormat $format
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     * @param \MarkupCarve\Carve\Import\AuthoredFragments $authored Takes the destinations that change.
      *
      * @return array<mixed>
      */
-    public static function apply(array $children, ImportFormat $format, array &$diagnostics): array
-    {
+    public static function apply(
+        array $children,
+        ImportFormat $format,
+        array &$diagnostics,
+        AuthoredFragments $authored = new AuthoredFragments(),
+    ): array {
         if ($format !== ImportFormat::Gfm) {
             return $children;
         }
@@ -55,7 +60,7 @@ final class HeadingFragmentFixup
             $anchor = $github->normal($github->of($simple));
             $anchors = $anchor === '' ? [] : [$anchor => $id];
             $targets = new FragmentTargets([$id => true], [self::lower($id) => $id], $anchors);
-            $rewrite = new HeadingFragmentRewrite($definitions, $targets);
+            $rewrite = new HeadingFragmentRewrite($definitions, $targets, authored: $authored);
         } else {
             $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children];
             $read = $document;
@@ -83,7 +88,7 @@ final class HeadingFragmentFixup
             }
             $anchors = (new HeadingAnchors($typed, $generated))->ids();
             $targets = new FragmentTargets($ids, $aliases, $anchors, $plainTargets === null ? static fn (): Document => $typed : null);
-            $rewrite = new HeadingFragmentRewrite($definitions, $targets, $generated);
+            $rewrite = new HeadingFragmentRewrite($definitions, $targets, $generated, $authored);
         }
         $rewrite->walk($children, '/children', $diagnostics);
 

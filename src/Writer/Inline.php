@@ -149,6 +149,13 @@ final class Inline
     private ?array $blankRun = null;
 
     /**
+     * The last run of braced comments in a list, its first index and the one behind it.
+     *
+     * @var array{array<int, \MarkupCarve\Carve\Ast\Node>, int, int}|null
+     */
+    private ?array $commentRun = null;
+
+    /**
      * The first character written behind the node being written past braced comments.
      */
     private int $visibleNext = -1;

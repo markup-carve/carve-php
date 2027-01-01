@@ -314,9 +314,11 @@ final class ListReader
             return array_values($item->children);
         }
 
+        $ids = array_flip(array_map(spl_object_id(...), $boxes));
+
         return array_values(array_filter(
             $item->children,
-            static fn (HtmlNode $child): bool => !in_array($child, $boxes, true) && $child !== $label,
+            static fn (HtmlNode $child): bool => !isset($ids[spl_object_id($child)]) && $child !== $label,
         ));
     }
 

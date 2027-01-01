@@ -337,6 +337,27 @@ final class DirectoryImportTest extends TestCase
         self::assertSame([], $report['files'][0]['links']);
     }
 
+    /**
+     * C2-T-003 leaves the folder import open; the entries are those of carve-js.
+     */
+    public function testReportsAFragmentInsideTheFileAsItsSourceHasIt(): void
+    {
+        $source = "# Intro\n\n# Intro\n\n[a](#intro) **[b](#intro-1)** [c](#INTR%4f) [d](#Intro) [e][r]\n\n[r]: #intro-1\n";
+        $report = $this->reportOf($source);
+
+        self::assertSame(
+            "= Intro\n\n= Intro\n\n[a](#Intro) *[b](#Intro-2)* [c](#Intro) [d](#Intro) [e][r]\n\n[r]: #Intro-2\n",
+            file_get_contents($this->root . '/dst/a.crv'),
+        );
+        self::assertSame([
+            ['target' => '#intro', 'status' => 'rewritten'],
+            ['target' => '#intro-1', 'status' => 'rewritten'],
+            ['target' => '#INTR%4f', 'status' => 'rewritten'],
+            ['target' => '#Intro', 'status' => 'valid'],
+            ['target' => '#intro-1', 'status' => 'rewritten'],
+        ], $report['files'][0]['links']);
+    }
+
     public function testReportsTheFragmentOfAnotherFileInAnotherCase(): void
     {
         file_put_contents($this->root . '/src/a.md', "x\n\n[a](b.md#INTRO) [b](b.md#Intro) ![c](b.md#intro-1)\n\n[d](#own)\n\n# Own\n");

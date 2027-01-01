@@ -51,11 +51,10 @@ use MarkupCarve\Carve\Resolve\TypedPlainText;
 use MarkupCarve\Carve\Writer\ClaimedDivSpelling;
 use MarkupCarve\Carve\Writer\ExtensionSource;
 use MarkupCarve\Carve\Writer\NodeRead;
+use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
-use MarkupCarve\Carve\Writer\Writer;
 use WeakMap;
 use function count;
-use function is_array;
 use function strlen;
 
 /**
@@ -116,6 +115,8 @@ final class TypedClaims
 
     private readonly UnclaimedOpeners $openers;
 
+    private ClaimedSource $claimedSource;
+
     /**
      * The core nodes refused in the innermost result, as found and as kept, which the rewriter does not enter again.
      *
@@ -170,6 +171,7 @@ final class TypedClaims
      * @param bool $includes Whether the tree holds expanded includes.
      * @param array<string, \MarkupCarve\Carve\Extension\NodeRenderer> $rendered The registered renderers by name and version:
      *   resolution visits the slots of their extension nodes instead of the fallback (C2-X-032).
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
      */
     public function __construct(
         private readonly array $definitions,
@@ -179,6 +181,7 @@ final class TypedClaims
         private readonly SlotCopies $slotCopies = SlotCopies::Refused,
         private readonly bool $includes = false,
         private readonly array $rendered = [],
+        private readonly ?ReadbackScope $scope = null,
     ) {
         $this->headed = new WeakMap();
         $this->moves = new ClaimMoves();
@@ -247,6 +250,7 @@ final class TypedClaims
         if ($this->claimants === []) {
             return $doc;
         }
+        $this->claimedSource = new ClaimedSource($doc, $this->scope);
         $copied = $this->includes ? (new CopiedCaptions())->of($doc) : null;
         $this->enter = function (Node $node) use ($copied): bool|Node {
             if ($node instanceof BlockExtension || $node instanceof InlineExtension) {
@@ -332,7 +336,11 @@ final class TypedClaims
             if ($matcher === null || $transform === null || !$this->matches($node, $matcher->form->value, $matcher->name)) {
                 continue;
             }
-            $source = $this->source($node, $matcher->form, $matcher->name);
+            try {
+                $source = $this->source($node, $matcher->form, $matcher->name);
+            } catch (UnwritableClaim $thrown) {
+                return $this->refuse($node, $definition->name, $thrown->getMessage());
+            }
             $unresolved = new UnresolvedClaim($node);
             $unresolved->nameCopies($this->sourceNames);
             $site = new TypedClaimSite($unresolved, $this);
@@ -608,6 +616,7 @@ final class TypedClaims
      * C2-X-024, C2-X-026: the source record of a claimed node.
      *
      * @throws \LogicException
+     * @throws \MarkupCarve\Carve\Extension\UnwritableClaim !
      */
     private function source(
         Node $node,
@@ -716,13 +725,9 @@ final class TypedClaims
      */
     private function writtenChildren(Node $node): string
     {
-        $children = (new ReadonlyInput(positions: false))->subtree($node)['children'] ?? [];
+        $decoded = (new ReadonlyInput(positions: false))->subtree($node);
 
-        return Writer::writeBlocks(
-            is_array($children) ? $children : [],
-            ['linkKeys' => $this->linkKeys],
-            $this->openers->layout((new NodeRead())->childList($node)),
-        );
+        return $this->claimedSource->of($decoded, $this->linkKeys, $this->openers->layout((new NodeRead())->childList($node)));
     }
 
     /**
@@ -756,13 +761,8 @@ final class TypedClaims
     {
         // The writer reads no positions, which a render parse gives the nodes a claim is handed (`ClaimScope`).
         $tree = (new ReadonlyInput(positions: false))->tree(new Document(array_values($blocks), AstVersion::CURRENT));
-        $children = $tree['children'] ?? [];
 
-        return Writer::writeBlocks(
-            is_array($children) ? $children : [],
-            ['linkKeys' => $this->linkKeys],
-            $this->openers->layout($blocks),
-        );
+        return $this->claimedSource->of($tree, $this->linkKeys, $this->openers->layout($blocks));
     }
 
     /**

@@ -8,6 +8,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Import\AuthoredFragments;
 use MarkupCarve\Carve\Import\HeadingFragmentRewrite;
 use MarkupCarve\Carve\Import\RewrittenFragment;
 
@@ -41,11 +42,13 @@ final class DirectoryLinks
      * @param string $source The path of the file in the source tree.
      * @param array<string, true> $outputs The paths of the converted tree.
      * @param \MarkupCarve\Carve\Cli\DirectoryTargets $targets
+     * @param \MarkupCarve\Carve\Import\AuthoredFragments $authored The links that the import of the file rewrote already.
      */
     public function __construct(
         private readonly string $source,
         private readonly array $outputs,
         private readonly DirectoryTargets $targets,
+        private readonly AuthoredFragments $authored = new AuthoredFragments(),
     ) {
     }
 
@@ -163,11 +166,16 @@ final class DirectoryLinks
         }
         $newHref = $this->rewrittenHref($newPath, $parts, $fragment, $resolved);
         if ($reported) {
-            $this->links[] = ['target' => $href, 'status' => $newHref === $href ? 'valid' : 'rewritten'];
+            $this->noteLink($this->authored->of($path, $href), $newHref);
             $this->noteFragment($fragment, $resolved, $mapped, $path);
         }
 
         return $newHref;
+    }
+
+    private function noteLink(string $target, string $destination): void
+    {
+        $this->links[] = ['target' => $target, 'status' => $destination === $target ? 'valid' : 'rewritten'];
     }
 
     private function noteFragment(string $fragment, string $resolved, string $mapped, ?string $path): void

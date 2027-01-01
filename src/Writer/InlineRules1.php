@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation as ReadonlySmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
@@ -439,6 +440,12 @@ trait InlineRules1
         $out = '';
         foreach ($nodes as $node) {
             $fields = $node->f;
+            $attrs = $fields['attrs'] ?? null;
+            if ($attrs instanceof Attrs) {
+                // As `treeShape()` spells the attributes of a tree node, which leave out what is not set.
+                $set = ['id' => $attrs->id, 'classes' => $attrs->classes ?: null, 'keyValues' => $attrs->pairs ?: null];
+                $fields['attrs'] = array_filter($set, static fn ($value): bool => $value !== null);
+            }
             ksort($fields);
             $out .= '(' . $node->type . (string)json_encode($fields, JSON_PARTIAL_OUTPUT_ON_ERROR, DeepJson::DEPTH)
                 . self::shape($node->children ?? []) . ')';

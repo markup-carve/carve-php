@@ -364,19 +364,22 @@ final class Extensions
         foreach ($this->claimants[$node->type] ?? [] as $definition) {
             $transform = $definition->transform;
             $site ??= new EngineClaimSite($node, $this->texts, $this->encoder ??= new TreeEncoder(), $this->divSource(...));
-            $claim = $transform === null ? null : $this->claim($node, $definition, $site);
+            try {
+                $claim = $this->claim($node, $definition, $site);
+            } catch (UnwritableClaim $thrown) {
+                $this->noteFailed($node, $definition->name, $thrown->getMessage());
+
+                break;
+            }
             if ($transform === null || $claim === null) {
                 continue;
             }
             if ($this->chain->repeats($claim)) {
                 break;
             }
-            if ($this->placed($definition, $parent) && $this->chain->failed($definition->name, $claim)) {
-                $this->noteFailed($node, $definition->name, EndlessClaim::FAILURE);
-
-                break;
-            }
-            $call = $this->called($transform, $claim, $site);
+            $isEndless = $this->placed($definition, $parent) && $this->chain->failed($definition->name, $claim);
+            $call = $isEndless ? new ClaimRecord($transform, $claim, failure: EndlessClaim::FAILURE)
+                : $this->called($transform, $claim, $site);
             if ($call->failure !== null) {
                 $this->noteFailed($node, $definition->name, $call->failure);
 
