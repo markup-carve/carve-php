@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Export;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Export\MarkdownExporter;
+use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The cells of a list table with and without `carve.listTable`, and refused autolinks (carve#8736).
+ */
+final class SharedCases8736Test extends TestCase
+{
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function tables(): array
+    {
+        return [
+            'a list table in a cell' => [
+                "::: list-table\n- - ::: list-table\n    - - a\n      - b\n    :::\n:::\n",
+                "|  |\n| --- |\n| a b |\n",
+            ],
+            'the caption of a list table in a cell' => [
+                "::: list-table\n- - ::: list-table \"Cap\"\n    - - a\n      - b\n    :::\n:::\n",
+                "|  |\n| --- |\n| a b Cap |\n",
+            ],
+        ];
+    }
+
+    #[DataProvider('tables')]
+    public function testAListTableIsTheSameWithAndWithoutTheExtension(string $source, string $expected): void
+    {
+        foreach ([[], ['extensions' => Opts::standard('carve.listTable')]] as $options) {
+            $tree = Carve::parse($source, Opts::of($options));
+            self::assertSame($expected, Carve::writeTo('markdown', $tree, Opts::of($options)));
+        }
+    }
+
+    public function testACaptionInACellIsReportedAsFlattened(): void
+    {
+        $tree = Carve::parse("::: list-table\n- - ::: list-table \"Cap\"\n    - - a\n    :::\n:::\n");
+        self::assertSame(['markdown-caption-flattened'], (new MarkdownExporter())->export($tree)->codes());
+    }
+}

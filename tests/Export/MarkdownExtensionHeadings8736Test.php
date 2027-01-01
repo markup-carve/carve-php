@@ -30,7 +30,7 @@ final class MarkdownExtensionHeadings8736Test extends TestCase
             ],
             [
                 "> ::: list-table\n> - - ::: list-table\n>     - - {#a}\n>         = X\n>     :::\n> :::\n\n{#a}\n= Y\n\n</#a>\n",
-                "> |  |\n> | --- |\n> | \\|  \\| \\| --- \\| \\| X \\| |\n\n# Y\n\nX\n",
+                "> |  |\n> | --- |\n> | X |\n\n# Y\n\nX\n",
             ],
             [
                 "::: details\n{#a}\n= X\n:::\n\n{#a}\n= Y\n\n</#a>\n",
