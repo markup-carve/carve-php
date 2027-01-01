@@ -9,9 +9,11 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Citation;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\CitationLocator;
 use MarkupCarve\Carve\Ast\Value\NodeData;
@@ -171,7 +173,7 @@ final class UnhostedFields
      */
     private function strip(Node $node, string $path, array $needed, ?string $keeper): ?Node
     {
-        if ($node instanceof Text || $node instanceof NonBreakingSpace) {
+        if ($node instanceof Text || $node instanceof NonBreakingSpace || $node instanceof HardBreak || $node instanceof SoftBreak) {
             $changes = $this->stripped($node, $this->fieldsOf($node), $path, $needed, $keeper);
 
             return $changes === [] ? null : $this->read->with($node, $changes);
@@ -228,7 +230,10 @@ final class UnhostedFields
         return match (true) {
             $node instanceof Document => [],
             $node instanceof Text => [...self::TEXT_FIELDS, 'data'],
-            $node instanceof NonBreakingSpace => [...self::TEXT_FIELDS, ...self::NODE_FIELDS],
+            $node instanceof NonBreakingSpace, $node instanceof HardBreak, $node instanceof SoftBreak => [
+                ...self::TEXT_FIELDS,
+                ...self::NODE_FIELDS,
+            ],
             default => self::NODE_FIELDS,
         };
     }
