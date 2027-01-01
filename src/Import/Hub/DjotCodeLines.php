@@ -68,7 +68,10 @@ final class DjotCodeLines
     {
         $text = ltrim($text, " \t");
         // Only a blank line of the source, under any quote markers.
-        if (!str_ends_with($source, $text) || ($text === '' && strspn($source, " \t>") !== strlen($source))) {
+        $holds = $text === ''
+            ? strspn($source, " \t>") === strlen($source)
+            : str_ends_with(strtr($source, "\t", ' '), strtr($text, "\t", ' '));
+        if (!$holds) {
             return null;
         }
 

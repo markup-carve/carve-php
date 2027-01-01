@@ -18,6 +18,11 @@ trait DjotMarkerDefinitions
     private string $blockMark = '';
 
     /**
+     * @var array<int, true> The lines that `spaceQuotes()` changed.
+     */
+    private array $spacedLines = [];
+
+    /**
      * @param array<string> $lines
      * @param int $start
      *
@@ -61,6 +66,7 @@ trait DjotMarkerDefinitions
      */
     private function itemBlockLine(array &$lines, int $at, int $marker): ?int
     {
+        $item = $this->textColumnOf($lines, $at);
         $column = $marker + 1 + strspn($lines[$at], " \t", $marker + 1);
         if ($column === strlen($lines[$at])) {
             $at++;
@@ -78,10 +84,11 @@ trait DjotMarkerDefinitions
             return $opens ? $at : null;
         }
         $lines[$at] = $text;
-        $taken = DjotAttributeRun::at($lines, $at, fn (int $line): int => $this->textColumnOf($lines, $line))->taken;
+        $run = DjotAttributeRun::at($lines, $at, fn (int $line): int => $this->textColumnOf($lines, $line));
         $lines[$at] = $line;
 
-        return $taken ? $at : null;
+        // A group left open by a line outside the item is a paragraph that takes no lazy line.
+        return $run->taken || ($run->dedented && $this->textColumnOf($lines, $at + $run->lines) <= $item) ? $at : null;
     }
 
     /**
@@ -91,6 +98,7 @@ trait DjotMarkerDefinitions
     private function markBlock(array &$lines, int $at): void
     {
         $lines[$at] .= $this->blockMark;
+        $this->djotTables->marked[(string)preg_replace('/\A[ \t]*+(?::[ \t]++)?/', '', $lines[$at])] = true;
         // The line has to stay the end of its source line.
         $source = $this->sourceIndex($at);
         if (isset($this->sourceLines[$source])) {
@@ -106,5 +114,79 @@ trait DjotMarkerDefinitions
         if (str_ends_with($this->sourceLines[$source] ?? '', $this->blockMark)) {
             $this->sourceLines[$source] = substr($this->sourceLines[$source], 0, -strlen($this->blockMark));
         }
+    }
+
+    /**
+     * The suffix that marks a line which opens the body of a definition: white space, so that the line reads as without
+     * it, and no line ends with it. Of n + 1 different suffixes at most n end one of n lines.
+     *
+     * @param string $input
+     * @param array<string> $lines
+     */
+    private function newBlockMark(string $input, array $lines): string
+    {
+        $mark = "\t \t \t ";
+        if (!str_contains($input, $mark)) {
+            return $mark;
+        }
+        $width = strlen(decbin(count($lines)));
+        $ends = [];
+        foreach ($lines as $line) {
+            $ends[substr($line, -$width - 1)] = true;
+        }
+        $number = 0;
+        do {
+            $mark = strtr(sprintf('%0' . $width . 'b', $number++), '01', " \t") . "\t";
+        } while (isset($ends[$mark]));
+
+        return $mark;
+    }
+
+    /**
+     * Spaces for the tabs between the container markers of the lines that have a quote or list marker. A tab is one
+     * column, but the library counts the columns of such a line from its innermost container only.
+     *
+     * @param array<string> $lines
+     *
+     * @return array<string>
+     */
+    private function spaceQuotes(array $lines): array
+    {
+        foreach ($lines as $index => $line) {
+            // A tab before a task box makes the box text.
+            if (
+                str_contains($line, "\t") && preg_match(DjotAttributeLines::MARKERS, $line, $markers) === 1
+                && preg_match('/[-+*]\t\[[ xX]\]/', $line) !== 1
+            ) {
+                $lines[$index] = strtr($markers[0], "\t", ' ') . substr($line, strlen($markers[0]));
+                $this->spacedLines[$index] = true;
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Inline text with the tabs that `spaceQuotes()` replaced: what looks like a marker can be text.
+     *
+     * @param string $text
+     * @param int $line
+     * @param array<int, int>|null $lineMap
+     */
+    public function authoredTabs(string $text, int $line, ?array $lineMap): string
+    {
+        if ($this->spacedLines === []) {
+            return $text;
+        }
+        $parts = explode("\n", $text);
+        foreach ($parts as $index => $part) {
+            $source = $lineMap[$index] ?? $line + $index;
+            $authored = isset($this->spacedLines[$source]) ? substr($this->codeLines[$source], -strlen($part)) : '';
+            if ($part !== '' && strtr($authored, "\t", ' ') === strtr($part, "\t", ' ')) {
+                $parts[$index] = $authored;
+            }
+        }
+
+        return implode("\n", $parts);
     }
 }
