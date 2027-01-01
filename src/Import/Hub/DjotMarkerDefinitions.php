@@ -16,12 +16,6 @@ use Djot\Parser\Utility\IndentationHelper;
 trait DjotMarkerDefinitions
 {
     /**
-     * @var string List markers in front of a definition marker, those before the innermost one in the first group.
-     */
-    private const ITEM_DEFINITION = '/\A((?:(?:[-+*]|\(?+(?:[0-9]+|[A-Za-z]+)[.)])[ \t]++(?:\[[ xX]\][ \t]++)?+)*)'
-        . '(?:[-+*]|\(?+(?:[0-9]+|[A-Za-z]+)[.)])[ \t]++(?:\[[ xX]\][ \t]++)?+:(?=[ \t]|\z)/';
-
-    /**
      * @var string White space and the marks of `DjotAttributeLines`.
      */
     private const LINE_END = " \t\0\x01";
@@ -30,13 +24,6 @@ trait DjotMarkerDefinitions
      * @var list<int>|null The line of each document line, where a line has other tabs than its source.
      */
     private ?array $documentMap = null;
-
-    private bool $hasItemDefinitions = false;
-
-    /**
-     * @var array<array<string>|null> The result of `scannedLines()` for each open body.
-     */
-    private array $scanned = [];
 
     private string $blockMark = '';
 
@@ -137,45 +124,6 @@ trait DjotMarkerDefinitions
         if (str_ends_with($this->sourceLines[$source] ?? '', $this->blockMark)) {
             $this->sourceLines[$source] = substr($this->sourceLines[$source], 0, -strlen($this->blockMark));
         }
-    }
-
-    /**
-     * The lines as the library has to scan them for the end of a list item: a `:` left of the first one of its list is
-     * moved into the column of that one. djot.js compares the lines below a `:` with the first item of the list as
-     * well, the library with that `:` alone, so a block that ended the definitions was open text to it.
-     *
-     * @param array<string> $lines
-     *
-     * @return array<string>|null Null where no line moves.
-     */
-    private function scannedLines(array $lines): ?array
-    {
-        $moved = false;
-        $first = $item = PHP_INT_MAX;
-        $blank = false;
-        foreach ($lines as $at => $line) {
-            $text = ltrim($line, " \t");
-            if ($text === '') {
-                $blank = true;
-
-                continue;
-            }
-            $column = $this->textColumnOf($lines, $at);
-            if (preg_match(self::ITEM_DEFINITION, $text, $match) === 1) {
-                $item = $column + strlen($match[1]);
-                $first = $column + strlen($match[0]) - 1;
-            } elseif (preg_match('/\A:(?:[ \t]|\z)/', $text) === 1 && $column > $item) {
-                if ($column < $first) {
-                    $lines[$at] = str_repeat(' ', $first - $column) . $line;
-                    $moved = true;
-                }
-            } elseif ($column <= $first && ($blank || $this->isBlockElementStart($text))) {
-                $first = $item = PHP_INT_MAX;
-            }
-            $blank = false;
-        }
-
-        return $moved ? $lines : null;
     }
 
     /**

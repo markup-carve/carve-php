@@ -111,8 +111,7 @@ trait DjotBlockDefinitions
                 continue;
             }
             $lead = strspn($line, " \t");
-            $source = $this->sourceLines[$lineMap[$at] ?? -1] ?? $line;
-            $column = strlen($source) - strlen($line) + $lead;
+            $column = max(0, strlen($this->sourceLines[$lineMap[$at] ?? -1] ?? '') - strlen($line)) + $lead;
             if (!$started) {
                 $started = true;
                 $first = $item = $column;
@@ -178,7 +177,7 @@ trait DjotBlockDefinitions
     private function joinDefinitions(array $end, array $open, Node $parent, array $lines, int $start, int $consumed): void
     {
         $children = $parent->getChildren();
-        $list = $children[array_key_last($children)] ?? null;
+        $list = $children[(int)array_key_last($children)] ?? null;
         if (!$list instanceof DefinitionList) {
             $this->openDefinitions = null;
 
@@ -195,12 +194,12 @@ trait DjotBlockDefinitions
         }
         do {
             [$before, $column] = array_pop($open) ?? [null, 0];
-            $outer = $open[array_key_last($open)][1] ?? null;
+            $outer = $open[(int)array_key_last($open)][1] ?? null;
         } while ($outer !== null && $first <= $outer);
         if ($before !== null) {
             $parent->removeChild($list);
             $items = $before->getChildren();
-            $description = $items[array_key_last($items)] ?? null;
+            $description = $items[(int)array_key_last($items)] ?? null;
             if ($first <= $column || !$description instanceof DefinitionDescription) {
                 foreach ($list->getChildren() as $item) {
                     $before->appendChild($item);
@@ -235,8 +234,8 @@ trait DjotBlockDefinitions
             return 0;
         }
         $children = $parent->getChildren();
-        $items = ($children[array_key_last($children)] ?? null)?->getChildren() ?? [];
-        $last = $items[array_key_last($items)] ?? null;
+        $items = ($children[(int)array_key_last($children)] ?? null)?->getChildren() ?? [];
+        $last = $items[(int)array_key_last($items)] ?? null;
 
         return $last instanceof DefinitionDescription
             ? $this->tryParseRawBlock($last, $lines, $at) ?? $this->tryParseCodeBlock($last, $lines, $at) ?? 0
@@ -259,7 +258,7 @@ trait DjotBlockDefinitions
             return null;
         }
         $children = $parent->getChildren();
-        $list = $children[array_key_last($children)] ?? null;
+        $list = $children[(int)array_key_last($children)] ?? null;
         if (!$list instanceof DefinitionList) {
             return $consumed;
         }
@@ -330,7 +329,7 @@ trait DjotBlockDefinitions
             return null;
         }
         $children = $parent->getChildren();
-        $list = $children[array_key_last($children)] ?? null;
+        $list = $children[(int)array_key_last($children)] ?? null;
         if (!$list instanceof DefinitionList) {
             return $consumed;
         }
