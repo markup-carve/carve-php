@@ -32,6 +32,8 @@ use MarkupCarve\Carve\Export\ExportText;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
+use MarkupCarve\Carve\Import\Hub\ByteOrderMark;
+use MarkupCarve\Carve\Import\Hub\MarkdownFrontmatter;
 use MarkupCarve\Carve\Json\ParseOrigin;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -159,7 +161,27 @@ final class TypedMarkdownExport
             return $head === '' ? '' : rtrim($head) . "\n";
         }
 
-        return ExportText::stripBidi($head . $body . "\n");
+        $text = ExportText::stripBidi($head . $body . "\n");
+
+        return $head === '' ? $this->guardStart($text) : $text;
+    }
+
+    /**
+     * C2-T-084, C2-T-086: a file without frontmatter keeps its first block where an import would read its start as
+     * frontmatter: a thematic break is written as `***`, any other line behind a backslash.
+     */
+    private function guardStart(string $text): string
+    {
+        $mark = new ByteOrderMark($text);
+        if ((new MarkdownFrontmatter($mark->text))->format === null) {
+            return $text;
+        }
+        if (str_starts_with($text, "---\n")) {
+            return '***' . substr($text, 3);
+        }
+
+        // A reader takes the mark off, so the backslash stands behind it.
+        return substr($text, 0, strlen($text) - strlen($mark->text)) . '\\' . $mark->text;
     }
 
     /**

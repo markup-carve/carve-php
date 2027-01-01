@@ -630,67 +630,17 @@ final class MarkdownHtml
     }
 
     /**
-     * YAML (`---`) or TOML (`+++`) frontmatter as `micromark-extension-frontmatter` reads it: fenced at the very start.
-     * Its text is not HTML; the hub adds it to the tree after the import.
+     * Leading frontmatter is not HTML; the hub adds it to the tree after the import.
      */
     private static function frontmatter(string $input, Sink $sink): string
     {
-        $typed = self::typedFrontmatter($input, $sink);
-        if ($typed !== null) {
-            return substr($input, $typed);
-        }
-        if (preg_match('/\A(---|\+\+\+)[ \t]*(?:\r\n|\r|\n)/', $input, $open) !== 1) {
+        $found = new MarkdownFrontmatter($input);
+        if ($found->format === null) {
             return $input;
         }
-        $fence = preg_quote($open[1], '/');
-        $start = strlen($open[0]);
-        if (preg_match('/(?:\A|\r\n|\r|\n)' . $fence . '[ \t]*(?:\r\n|\r|\n|\z)/', $input, $close, PREG_OFFSET_CAPTURE, $start - 1) !== 1) {
-            return $input;
-        }
-        $at = (int)$close[0][1];
-        $lines = $at < $start ? [] : (preg_split('/\r\n|\r|\n/', substr($input, $start, $at - $start)) ?: []);
-        // A bare `---` also starts a CommonMark thematic break. Only a mapping-shaped body makes it metadata (#2799).
-        if ($open[1] === '---' && !self::bareFrontmatterIsMapping($lines)) {
-            return $input;
-        }
-        $sink->frontmatterFormat = $open[1] === '---' ? 'yaml' : 'toml';
-        $sink->frontmatter = $lines === [] ? '' : implode("\n", $lines) . "\n";
+        $sink->frontmatterFormat = $found->format;
+        $sink->frontmatter = $found->value;
 
-        return substr($input, $at + strlen($close[0][0]));
-    }
-
-    /**
-     * The three typed openers supported by 0.1 Markdown import, closed by a bare `---`.
-     */
-    private static function typedFrontmatter(string $input, Sink $sink): ?int
-    {
-        $typed = '/\A--- ?(yaml|toml|json)[ \t]*(?:\r\n|\r|\n)((?:[^\r\n]*(?:\r\n|\r|\n))*?)---[ \t]*(?:\r\n|\r|\n|\z)/';
-        if (preg_match($typed, $input, $match) !== 1) {
-            return null;
-        }
-        $lines = preg_split('/\r\n|\r|\n/', $match[2]) ?: [];
-        array_pop($lines);
-        $sink->frontmatterFormat = $match[1];
-        $sink->frontmatter = $lines === [] ? '' : implode("\n", $lines) . "\n";
-
-        return strlen($match[0]);
-    }
-
-    /**
-     * The #2799 shape test: the first nonblank, noncomment line needs a YAML key at column zero.
-     *
-     * @param array<int, string> $lines
-     */
-    private static function bareFrontmatterIsMapping(array $lines): bool
-    {
-        foreach ($lines as $line) {
-            if (trim($line) === '' || preg_match('/^[ \t]*#/', $line) === 1) {
-                continue;
-            }
-
-            return preg_match('/^(?:"(?:[^"\\\\]|\\\\.)*+"|\'(?:[^\']|\'\')*+\'|[^\s\-\[\{"\'#:][^:]*):(?:[ \t]|$)/', $line) === 1;
-        }
-
-        return false;
+        return substr($input, $found->length);
     }
 }
