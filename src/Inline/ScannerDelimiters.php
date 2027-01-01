@@ -73,9 +73,7 @@ trait ScannerDelimiters
      */
     private function escapedColonBefore(int $i): bool
     {
-        while (isset($this->commentStart[$i])) {
-            $i = $this->commentStart[$i];
-        }
+        $i = $this->commentStart[$i] ?? $i;
         if (($this->t[$i - 1] ?? '') !== ':') {
             return false;
         }

@@ -29,7 +29,7 @@ final class ScanMark
      * @param array<array{0: string, 1: int, 2: int, 3: int}> $capDelims
      * @param array<string, int> $capPoison
      * @param array<string, true> $bareSeen
-     * @param array<int, int> $commentStart The braced comments that end at the mark.
+     * @param array<int, int> $commentStart The run of braced comments that ends at the mark.
      * @param int $textStart
      * @param int $openImages
      * @param int $lastKept The last `%%` read as text, or -1.

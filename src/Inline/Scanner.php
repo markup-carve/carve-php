@@ -213,7 +213,7 @@ final class Scanner
     private int $textStart = 0;
 
     /**
-     * End offset of a braced comment to its start, for the neighbor tests of C2-I-026.
+     * End offset of a braced comment to the start of the run of them that it ends, for the neighbor tests of C2-I-026.
      *
      * @var array<int, int>
      */
@@ -594,18 +594,13 @@ final class Scanner
 
     private function markAt(int $at): ScanMark
     {
-        $comments = [];
-        for ($end = $at; isset($this->commentStart[$end]); $end = $this->commentStart[$end]) {
-            $comments[$end] = $this->commentStart[$end];
-        }
-
         return new ScanMark(
             $at,
             $this->frames,
             $this->capDelims,
             $this->capPoison,
             $this->bareSeen,
-            $comments,
+            isset($this->commentStart[$at]) ? [$at => $this->commentStart[$at]] : [],
             $this->textStart,
             $this->altImages?->openImages() ?? 0,
             $this->altImages?->lastKept() ?? -1,

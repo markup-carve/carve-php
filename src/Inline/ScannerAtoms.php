@@ -71,8 +71,10 @@ trait ScannerAtoms
      */
     private function flush(int $ts): void
     {
-        if ($ts > $this->textStart) {
-            $this->tok[] = [self::TEXT, substr($this->t, $this->textStart, $ts - $this->textStart), $this->textStart, $ts, false];
+        // The text in front of a part is not built again at the end of each: a last read of the whole content builds it.
+        $start = $this->textStart < $this->from ? $this->from : $this->textStart;
+        if ($ts > $start) {
+            $this->tok[] = [self::TEXT, substr($this->t, $start, $ts - $start), $start, $ts, false];
         }
     }
 
@@ -154,11 +156,7 @@ trait ScannerAtoms
      */
     public function prevCp(int $i): int
     {
-        while (isset($this->commentStart[$i])) {
-            $i = $this->commentStart[$i];
-        }
-
-        return Chars::before($this->t, $i);
+        return Chars::before($this->t, $this->commentStart[$i] ?? $i);
     }
 
     /**

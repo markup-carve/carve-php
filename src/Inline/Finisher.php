@@ -411,10 +411,7 @@ final class Finisher
         $first = $run[0][2];
         assert(is_int($first));
         // C2-I-026: a braced comment right after a replacement leaves its context in place.
-        $pc = $first;
-        while (isset($this->sc->commentStart[$pc])) {
-            $pc = $this->sc->commentStart[$pc];
-        }
+        $pc = $this->sc->commentStart[$first] ?? $first;
         $this->smartEnd = $pc !== $first && $pc === $this->smartEnd ? $first : -2;
         $count = count($run);
         [, $value, $ts, $te, $lit] = $run[0];
