@@ -29,6 +29,10 @@ final class SharedCases8736Test extends TestCase
                 "::: list-table\n- - ::: list-table \"Cap\"\n    - - a\n      - b\n    :::\n:::\n",
                 "|  |\n| --- |\n| a b Cap |\n",
             ],
+            'the notes of the cells before those of the caption' => [
+                "::: list-table \"C ^[one]\"\n- - ^[two]\n:::\n",
+                "|  |\n| --- |\n| [^1] |\n\nC [^2]\n\n[^1]: two\n[^2]: one\n",
+            ],
         ];
     }
 
