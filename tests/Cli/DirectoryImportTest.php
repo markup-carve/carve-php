@@ -337,6 +337,34 @@ final class DirectoryImportTest extends TestCase
         self::assertSame([], $report['files'][0]['links']);
     }
 
+    public function testReportsTheFragmentOfAnotherFileInAnotherCase(): void
+    {
+        file_put_contents($this->root . '/src/a.md', "x\n\n[a](b.md#INTRO) [b](b.md#Intro) ![c](b.md#intro-1)\n\n[d](#own)\n\n# Own\n");
+        file_put_contents($this->root . '/src/b.md', "# Intro\n\n# Intro\n");
+        self::assertSame(0, self::call([
+            '--from', 'gfm', '--directory', $this->root . '/src', '--output', $this->root . '/dst',
+        ])[0]);
+
+        $report = json_decode((string)file_get_contents($this->root . '/dst/migration-report.json'), true);
+        $entries = [];
+        foreach ($report['files'][0]['diagnostics'] as $entry) {
+            if ($entry['channel'] === 'parse') {
+                $entries[] = [$entry['code'], $entry['severity'], $entry['path'], $entry['message']];
+            }
+        }
+        $code = 'link-fragment-case-rewritten';
+        $reason = ', the one heading id it matches without regard to case.';
+        self::assertSame([
+            [$code, 'hint', '/children/2/children/0', 'Rewrote link fragment #own to #Own' . $reason],
+            [$code, 'hint', '/children/1/children/0', 'Rewrote link fragment #INTRO to #Intro' . $reason],
+            [
+                $code, 'hint', '/children/1/children/4',
+                'Rewrote link fragment #intro-1 to #Intro-2, the id of the heading with that GitHub anchor.',
+            ],
+        ], $entries);
+        self::assertSame([], $report['review'], 'A fragment that still names its heading needs no review.');
+    }
+
     public function testRefusesNestedTargetAndCaseCollision(): void
     {
         file_put_contents($this->root . '/src/A.md', 'one');

@@ -61,20 +61,12 @@ final class HeadingFragmentRewrite
             $own = $type === 'link_reference_definition' || ($key === null && $field === 'href');
             $replacement = is_string($href) && ($own || is_string($key) && $this->follows($key, $href)) ? $this->replacement($href) : null;
             if ($replacement !== null) {
-                [$target, $reason] = $replacement;
-                $node[$field] = '#' . $target;
+                [$target, $isAlias] = $replacement;
+                $node[$field] = '#' . self::encoded($target);
             }
             // A reference use follows its definition, which reports the destination.
             if ($replacement !== null && $own) {
-                $diagnostics[] = new Diagnostic(
-                    new RecordCode(
-                        'link-fragment-case-rewritten',
-                    ),
-                    Severity::Hint,
-                    Channel::Parse,
-                    'Rewrote link fragment ' . rawurldecode($href) . ' to #' . $target . ', ' . $reason . '.',
-                    $nodePath,
-                );
+                $diagnostics[] = self::diagnostic(substr(rawurldecode($href), 1), $target, $isAlias, $nodePath);
             }
             if (is_array($node['children'] ?? null)) {
                 $this->walk($node['children'], $nodePath . '/children', $diagnostics);
@@ -97,9 +89,10 @@ final class HeadingFragmentRewrite
     }
 
     /**
-     * The id of the heading a destination names without being its id, and why; null where it stays.
+     * The id of the heading a destination names without being its id, and whether it matches in another case; null where
+     * it stays.
      *
-     * @return array{string, string}|null
+     * @return array{string, bool}|null
      */
     private function replacement(string $href): ?array
     {
@@ -116,10 +109,26 @@ final class HeadingFragmentRewrite
             return null;
         }
 
-        $isAlias = $id === $this->targets->alias($fragment);
+        return [$id, $id === $this->targets->alias($fragment)];
+    }
+
+    /**
+     * @param string $fragment The decoded fragment.
+     * @param string $id
+     * @param bool $isAlias Whether the id matches the fragment in another case.
+     * @param string $path
+     */
+    public static function diagnostic(string $fragment, string $id, bool $isAlias, string $path): Diagnostic
+    {
         $reason = $isAlias ? 'the one heading id it matches without regard to case' : 'the id of the heading with that GitHub anchor';
 
-        return [self::encoded($id), $reason];
+        return new Diagnostic(
+            new RecordCode('link-fragment-case-rewritten'),
+            Severity::Hint,
+            Channel::Parse,
+            'Rewrote link fragment #' . $fragment . ' to #' . self::encoded($id) . ', ' . $reason . '.',
+            $path,
+        );
     }
 
     /**
