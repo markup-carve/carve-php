@@ -128,6 +128,17 @@ trait ScannerParts
     }
 
     /**
+     * An opener found no room. Where the note around it turns out to be text, it may find some, and then an image may be
+     * open over a `%%` that stands in none now. So that is text in each scan of the read (C2-I-074, C2-I-118).
+     */
+    private function refuseInNote(int $at): void
+    {
+        if ($this->notesOpen > 0) {
+            $this->noteImages?->doubtNotes($at);
+        }
+    }
+
+    /**
      * The scan reads the note at a caret as text.
      */
     private function readTextNote(int $start): void

@@ -173,6 +173,7 @@ trait ScannerDelimiters
     {
         if ($this->atDepthCap()) {
             $this->reading?->refuseDelimiter();
+            $this->refuseInNote($end);
 
             return false;
         }
