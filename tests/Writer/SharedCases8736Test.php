@@ -65,6 +65,28 @@ final class SharedCases8736Test extends TestCase
     }
 
     /**
+     * C2-W-088, C2-W-124: an empty text at the end or between breaks is the only loss. The nodes in front of it keep the
+     * escapes that they take without it.
+     */
+    public function testALoneEmptyTextHidesNoOtherNode(): void
+    {
+        $span = self::node('span', [self::text('^{t="^["}^[a]')], ['attrs' => ['classes' => ['c']]]);
+        $source = 'x[\\^\\{t\\=\\"\\^\\[\\"\\}\\^\\[a\\]]{.c}' . "\n";
+        $this->assertWritten([self::node('paragraph', [self::text('x'), $span])], $source, []);
+        $this->assertWritten(
+            [self::node('paragraph', [self::text('x'), $span, self::text('')])],
+            $source,
+            ['structure-unspellable /children/0/children/2'],
+        );
+        $break = ['type' => 'soft_break'];
+        $this->assertWritten(
+            [self::node('paragraph', [self::text('a'), $break, self::text(''), $break, self::text('b')])],
+            "a\n\nb\n",
+            ['structure-unspellable /children/0/children/2', 'structure-unspellable /children/0/children/3'],
+        );
+    }
+
+    /**
      * C2-I-025, C2-I-047, C2-W-069: the comment ends at the first closer, and no bare mark opens in front of the blank
      * that its source leaves behind it.
      */
