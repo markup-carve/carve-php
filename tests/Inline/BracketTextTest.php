@@ -44,6 +44,32 @@ final class BracketTextTest extends TestCase
     }
 
     /**
+     * Closers in a destination with a brace behind that starts no attributes share a place.
+     */
+    public function testBracesThatStartNoAttributesTakeNoPlace(): void
+    {
+        $text = '](' . str_repeat(']{', 1000) . ')';
+
+        self::assertLessThan(10, (new BracketText($text))->firstFrom(strlen($text)));
+    }
+
+    /**
+     * Each run of equal brackets counts as one place, however many they are.
+     */
+    #[TestWith([1])]
+    #[TestWith([126])]
+    #[TestWith([127])]
+    #[TestWith([128])]
+    #[TestWith([70_000])]
+    public function testARunOfBracketsIsOneStep(int $count): void
+    {
+        $brackets = new BracketText('a' . str_repeat('[', $count) . 'b ' . str_repeat(']', $count) . '[');
+
+        self::assertSame([$count, -$count, 1], [$brackets->step(0), $brackets->step(1), $brackets->step(2)]);
+        self::assertSame([1, $count + 3], [$brackets->offset(0), $brackets->offset(1)]);
+    }
+
+    /**
      * A reference hides the openers in its own label, or else its own, and one behind an escaped bracket is in the label.
      */
     public function testALabelEndsAtItsOwnBracket(): void

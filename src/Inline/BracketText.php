@@ -8,7 +8,9 @@ use MarkupCarve\Carve\AttributeMemo;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use function chr;
 use function count;
+use function ord;
 use function strlen;
 
 /**
@@ -26,6 +28,13 @@ final class BracketText
     private const ANY = 1 << 29;
 
     /**
+     * The first step that does not fit in a byte.
+     *
+     * @var int
+     */
+    private const LONG = 127;
+
+    /**
      * @var string
      */
     private const PLACES = "[]`%<{\n";
@@ -38,12 +47,14 @@ final class BracketText
     private array $offsets = [];
 
     /**
-     * How many brackets open at a place, by its number, where the text there alone does not tell. A code span of many
-     * brackets has as many places, so the others are not kept.
-     *
-     * @var array<int, int>
+     * How many brackets open at each place, one byte each, as a code span of many brackets has as many places.
      */
-    private array $steps = [];
+    private string $steps = '';
+
+    /**
+     * @var array<int, int> The steps that do not fit in a byte, by the number of the place.
+     */
+    private array $longSteps = [];
 
     /**
      * @var array<int, true> The numbers of the places where a line starts.
@@ -149,7 +160,7 @@ final class BracketText
             return $joins;
         }
         if ($joins && ($this->step($last) < 0) === ($step < 0)) {
-            $this->steps[$last] = $this->step($last) + $step;
+            $this->setStep($last, $this->step($last) + $step);
         } else {
             $this->add($at, $step, false);
         }
@@ -313,10 +324,18 @@ final class BracketText
         if ($startsLine) {
             $this->starts[count($this->offsets)] = true;
         }
-        if ($step !== $this->stepAt($at)) {
-            $this->steps[count($this->offsets)] = $step;
-        }
         $this->offsets[] = $at;
+        $this->steps .= ' ';
+        $this->setStep(count($this->offsets) - 1, $step);
+    }
+
+    private function setStep(int $number, int $step): void
+    {
+        if ($step > -self::LONG && $step < self::LONG) {
+            $this->steps[$number] = chr($step + self::LONG);
+        } else {
+            $this->longSteps[$number] = $step;
+        }
     }
 
     public function offset(int $number): int
@@ -329,7 +348,7 @@ final class BracketText
      */
     public function step(int $number): int
     {
-        return $this->steps[$number] ?? $this->stepAt($this->offsets[$number]);
+        return $this->longSteps[$number] ?? ord($this->steps[$number]) - self::LONG;
     }
 
     /**
@@ -357,12 +376,7 @@ final class BracketText
             $this->lastOpener = $at;
         }
 
-        return $this->stepAt($at);
-    }
-
-    private function stepAt(int $at): int
-    {
-        return match ($this->text[$at] ?? '') {
+        return match ($this->text[$at]) {
             '`' => -self::ANY,
             ']' => -1,
             '[' => $at > 0 && $this->text[$at - 1] === '\\' ? 0 : 1,
