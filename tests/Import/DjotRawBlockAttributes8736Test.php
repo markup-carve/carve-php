@@ -32,6 +32,10 @@ final class DjotRawBlockAttributes8736Test extends TestCase
                 "- a\n\n  {.b}\n  ``` =html\n  x\n  ```\n",
                 "- a\n\n  {.b}\n  ```=html\n  x\n  ```\n",
             ],
+            'a label for a code block' => [
+                "{data-carve-label=foo .b}\n``` =html\nx\n```\n",
+                "{.b}\n```=html\nx\n```\n",
+            ],
             'no attributes' => [
                 "``` =html\nx\n```\n",
                 "```=html\nx\n```\n",

@@ -36,6 +36,10 @@ final class BacklinkSpace8736Test extends TestCase
                 '<section class=footnotes><ol><li id=x>a <a data-footnote-backref></a> b</ol></section>',
                 "[^x]: a b\n",
             ],
+            'in code' => [
+                '<section class=footnotes><ol><li id=x><code>a <a data-footnote-backref>r</a>b</code></ol></section>',
+                "[^x]: `a rb`\n",
+            ],
             'at the end' => [
                 '<section class=footnotes><ol><li id=x><p>a <a data-footnote-backref></a></p></ol></section>',
                 "[^x]: a\n",

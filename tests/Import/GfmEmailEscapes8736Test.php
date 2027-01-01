@@ -32,6 +32,14 @@ final class GfmEmailEscapes8736Test extends TestCase
                 "a@b.c. x\n",
                 "[a@b.c](mailto:a@b.c). x\n",
             ],
+            'an xmpp address with a resource' => [
+                "a xmpp:a@b.c/d b\n",
+                "a [xmpp:a@b.c/d](xmpp:a@b.c/d) b\n",
+            ],
+            'an xmpp address in emphasis' => [
+                "_xmpp:a@b.c_ xmpp:a@b.c_d\n",
+                "/[xmpp:a@b.c](xmpp:a@b.c)/ [xmpp:a@b.c_d](xmpp:a@b.c_d)\n",
+            ],
             'a URL beside it' => [
                 "http://a.b a@b.c\\.d\n",
                 "[http://a.b](http://a.b) [a@b.c.d](mailto:a@b.c.d)\n",

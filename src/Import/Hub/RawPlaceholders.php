@@ -158,6 +158,8 @@ final class RawPlaceholders
             $keyValues = is_array($attrs['keyValues'] ?? null) ? $attrs['keyValues'] : [];
             $node['attrs'] = ['keyValues' => [...$keyValues, ['title', $kept['title']]]] + $attrs;
         }
+        // `data-carve-label` names a code block; a raw block has no label.
+        unset($node['groupLabel']);
         $value = str_ends_with($kept['value'], "\n") ? $kept['value'] : $kept['value'] . "\n";
 
         return ['type' => 'raw_block', 'format' => $kept['format'], 'value' => $value] + $node;

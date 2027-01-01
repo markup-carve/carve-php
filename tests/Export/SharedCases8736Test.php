@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -63,9 +64,12 @@ final class SharedCases8736Test extends TestCase
         self::assertSame(['markdown-caption-flattened'], (new MarkdownExporter())->export($tree)->codes());
     }
 
-    public function testAnUnresolvedSnippetInAListTableIsReportedOnce(): void
+    #[TestWith(['gone'])]
+    #[TestWith(['nested'])]
+    public function testAnUnresolvedSnippetInAListTableIsReportedOnce(string $name): void
     {
-        $source = "::: list-table\n- - {{ \$gone }}\n  - {{ \$gone }}\n:::\n\n{{ \$gone }}\n";
+        $use = '{{ $' . $name . ' }}';
+        $source = '{$nested}: {{ $gone }}' . "\n\n::: list-table\n- - $use\n  - $use\n:::\n\n$use\n";
         $options = Opts::of(['extensions' => Opts::standard('carve.listTable')]);
         $tree = Carve::parse($source, $options);
         $expected = array_fill(0, 3, 'snippet-unresolved');

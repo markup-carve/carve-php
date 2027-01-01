@@ -679,7 +679,7 @@ final class TypedMarkdownSnippets
     {
         $message = $this->budget->message($this->refusal, $use->name, $this->depth);
         $refusal = new TypedSnippetRefusal($this->refusal, $placed, $source, $this->authoredUse($use), $message);
-        $this->standIns->refuse($refusal, $use->pos, $message ?? '', $this->copier->isInFallback());
+        $this->standIns->refuse($refusal, $use->pos, $this->copier->isInFallback());
     }
 
     /**

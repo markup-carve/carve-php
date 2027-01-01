@@ -40,11 +40,13 @@ final class TypedStandIns
     }
 
     /**
-     * Records a refused use, once for the slots and the fallback of an extension.
+     * Records a refused use, once for the slots and the fallback of an extension. A use in the value of a snippet has
+     * the position of the use that brought it in.
      */
-    public function refuse(TypedSnippetRefusal $refusal, ?Position $pos, string $message, bool $inFallback): void
+    public function refuse(TypedSnippetRefusal $refusal, ?Position $pos, bool $inFallback): void
     {
-        if (!$this->slots->repeats($pos->startOffset ?? -1, $pos->endOffset ?? -1, $message, $inFallback)) {
+        $pos = $refusal->authored->pos ?? $pos;
+        if (!$this->slots->repeats($pos->startOffset ?? -1, $pos->endOffset ?? -1, $refusal->message ?? '', $inFallback)) {
             $this->refusals[] = $refusal;
         }
     }
