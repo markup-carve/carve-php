@@ -36,6 +36,7 @@ use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\SnippetDefinition;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
@@ -183,6 +184,8 @@ final class TypedDiffRenderer
         $doc = $deleted || $oldLive ? $this->old : $this->next;
         $view = $deleted || $oldLive ? $this->oldView : $this->nextView;
         $definitions = ($deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions)->for($node);
+        // Only the fragment of a snippet definition writes its template, and that one holds it already.
+        $definitions = array_filter($definitions, static fn (BlockContent $one): bool => !$one instanceof SnippetDefinition);
         $html = $this->markup->withoutNotes(
             $this->documentHtml($this->renderer($deleted, $inner), $doc->withChildren([$node, ...$definitions]), $view),
         );
