@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CaptionNumber;
+use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
@@ -264,13 +265,17 @@ final class TypedMarkdownScan
 
     /**
      * The nodes below a node. Those of a list table are in its slots: the nodes of its fallback are other objects.
+     * Its caption is written behind its rows, also where the extension is off.
      *
      * @return array<object>
      */
     private function writtenKids(object $node, NodeWalker $walker, TypedMarkdownListTable $listTables): array
     {
-        return $node instanceof BlockExtension && $listTables->rows($node) !== null
-            ? $listTables->slots($node) : $this->kids($node, $walker);
+        if ((!$node instanceof BlockExtension && !$node instanceof Div) || $listTables->rows($node) === null) {
+            return $this->kids($node, $walker);
+        }
+
+        return $node instanceof Div ? [...$node->children, ...$node->title ?? []] : $listTables->slots($node);
     }
 
     /**
