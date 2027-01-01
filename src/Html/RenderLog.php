@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
+use MarkupCarve\Carve\Extension\Output\InvalidOutput;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Snippet\Placement;
@@ -46,7 +47,19 @@ final class RenderLog
      */
     public array $losses = [];
 
+    /**
+     * C2-X-092: how many host renderer calls may run inside each other.
+     *
+     * @var int
+     */
+    private const MAX_RENDERERS = 256;
+
     public ?Node $currentNode = null;
+
+    /**
+     * The host renderer calls that run inside each other now, through the `content` nodes of their output.
+     */
+    private int $renderers = 0;
 
     /**
      * The readonly node being written, in a render of readonly nodes that reports or counts its losses.
@@ -341,6 +354,23 @@ final class RenderLog
         while ($heap !== null && !$heap->isEmpty() && $heap->top()[0] < $node->start) {
             $this->release($heap->extract()[2]);
         }
+    }
+
+    /**
+     * Counts a host renderer call; `leaveRenderer()` follows it, also where this throws.
+     *
+     * @throws \MarkupCarve\Carve\Extension\Output\InvalidOutput
+     */
+    public function enterRenderer(): void
+    {
+        if (++$this->renderers > self::MAX_RENDERERS) {
+            throw new InvalidOutput('renderer calls nested deeper than ' . self::MAX_RENDERERS);
+        }
+    }
+
+    public function leaveRenderer(): void
+    {
+        $this->renderers--;
     }
 
     public function rendererFailed(Node $node, Throwable $error): void

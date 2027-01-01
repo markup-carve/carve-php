@@ -1,0 +1,161 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Extension;
+
+use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Strong;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\RenderHost;
+use MarkupCarve\Carve\Options;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+/**
+ * C2-X-092: at most 256 renderer calls run inside each other. The next one fails, so its node writes its fallback.
+ */
+final class NestedRendererCallsTest extends TestCase
+{
+    private int $calls = 0;
+
+    /**
+     * @param string $form
+     * @param int $quotes
+     */
+    #[TestWith(['bare', 0])]
+    #[TestWith(['quote', 256])]
+    #[TestWith(['inline', 256])]
+    public function testARendererThatReturnsItsNodeEndsAtTheLimit(string $form, int $quotes): void
+    {
+        $options = $this->options(static fn (Node $node, RenderHost $host): OutputNode => match (true) {
+            $node instanceof InlineExtension => $host->inlines([new Strong([$node])]),
+            $node instanceof BlockExtension => $host->blocks([$form === 'bare' ? $node : new BlockQuote([$node])]),
+            default => $host->blocks([]),
+        });
+        $source = $form === 'inline' ? ":loop[f]\n" : "::: loop\nf\n:::\n";
+
+        $result = Carve::renderWithDiagnostics($source, $options);
+
+        self::assertSame(256, $this->calls);
+        self::assertSame($quotes, substr_count($result->html, $form === 'inline' ? '<strong>' : '<blockquote>'));
+        self::assertSame(1, substr_count($result->html, 'f'));
+        self::assertCount(1, $result->diagnostics);
+        self::assertSame('extension-renderer-failed', $result->diagnostics[0]->code->value);
+        self::assertStringContainsString('renderer calls nested deeper than 256', $result->diagnostics[0]->message);
+
+        $this->calls = 0;
+        self::assertSame($result->html, Engine::render($source, $options));
+        self::assertSame(256, $this->calls);
+    }
+
+    public function testTwoRenderersThatLeadToEachOther(): void
+    {
+        $other = self::block('x.other');
+        $first = null;
+        $options = $this->options(
+            static function (Node $node, RenderHost $host) use ($other, &$first): OutputNode {
+                assert($node instanceof BlockExtension);
+                $first ??= $node;
+
+                return $host->blocks([$other]);
+            },
+            static function (Node $node, RenderHost $host) use (&$first): OutputNode {
+                assert($first instanceof BlockExtension);
+
+                return $host->blocks([$first]);
+            },
+        );
+
+        $result = Carve::renderWithDiagnostics("::: loop\nf\n:::\n", $options);
+
+        self::assertSame(256, $this->calls);
+        self::assertCount(1, $result->diagnostics);
+        self::assertSame('extension-renderer-failed', $result->diagnostics[0]->code->value);
+    }
+
+    public function testTheLimitItselfIsNoFailure(): void
+    {
+        $depth = 0;
+        $options = $this->options(static function (Node $node, RenderHost $host) use (&$depth): OutputNode {
+            assert($node instanceof BlockExtension);
+
+            return ++$depth < 256 ? $host->blocks([$node]) : new Element('hr');
+        });
+
+        $result = Carve::renderWithDiagnostics("::: loop\nf\n:::\n", $options);
+
+        self::assertSame(['<hr>', []], [$result->html, $result->diagnostics]);
+    }
+
+    public function testSiblingsAndFailedCallsDoNotCount(): void
+    {
+        $options = $this->options(static function (Node $node, RenderHost $host): OutputNode {
+            static $call = 0;
+            assert($node instanceof BlockExtension);
+
+            return ++$call % 2 === 0 ? throw new RuntimeException('x') : $host->blocks($node->fallback);
+        });
+
+        $result = Carve::renderWithDiagnostics(str_repeat("::: loop\nf\n:::\n\n", 600), $options);
+
+        self::assertSame(600, $this->calls);
+        foreach ($result->diagnostics as $diagnostic) {
+            self::assertStringContainsString('renderer failed: x', $diagnostic->message);
+        }
+    }
+
+    /**
+     * @param \Closure $note A renderer of both forms of `loop`, in the shape of `NodeRenderer::render()`.
+     * @param \Closure|null $other The renderer of `x.other`.
+     */
+    private function options(Closure $note, ?Closure $other = null): Options
+    {
+        $counted = fn (Closure $call): Closure => function (Node $node, RenderHost $host) use ($call): OutputNode {
+            $this->calls++;
+
+            return $call($node, $host);
+        };
+        $definitions = [
+            new ExtensionDefinition(
+                'x.loop',
+                '1',
+                matcher: new Matcher(BlockExtensionForm::Div, 'loop'),
+                transform: static fn (Claim $claim): BlockExtension => self::block('x.loop'),
+                renderer: $counted($note),
+            ),
+            new ExtensionDefinition(
+                'x.inline',
+                '1',
+                matcher: new Matcher(InlineExtensionForm::Inline, 'loop'),
+                transform: static fn (Claim $claim): InlineExtension => new InlineExtension([], 'x.inline', '1', fallback: [new Text('f')]),
+                renderer: $counted($note),
+            ),
+        ];
+        if ($other !== null) {
+            $definitions[] = new ExtensionDefinition('x.other', '1', renderer: $counted($other));
+        }
+
+        return new Options(extensions: $definitions);
+    }
+
+    private static function block(string $name): BlockExtension
+    {
+        return new BlockExtension([], $name, [new Paragraph([new Text('f')])], '1');
+    }
+}
