@@ -474,6 +474,7 @@ final class TypedDiffRenderer
         if ($wraps) {
             $around = $node->withChildren([new Text('x')]);
             $this->nextView->resolution->standIn($around, $node);
+            $this->nextView->carriers?->carry($node, $around);
             $html = $this->inlineHtml($around)->html;
             if (str_starts_with($html, $node instanceof Link ? '<a ' : '<')) {
                 return $html;

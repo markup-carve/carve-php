@@ -18,6 +18,23 @@ use PHPUnit\Framework\TestCase;
 final class DiffReviewEdges8736Test extends TestCase
 {
     /**
+     * @return \Generator<string, array{string}>
+     */
+    public static function copies(): Generator
+    {
+        yield 'text' => ['a {{ $v }}' . "\n\n" . '{$v}: %s'];
+        yield 'formatting' => ['a {{ $v }}' . "\n\n" . '{$v}: /%s/'];
+        yield 'a link' => ['a {{ $v }}' . "\n\n" . '{$v}: [%s](/u)'];
+        yield 'inside formatting' => ['a *b {{ $v }}*' . "\n\n" . '{$v}: [c /%s/]{.x}'];
+    }
+
+    #[DataProvider('copies')]
+    public function testAChangedCopyKeepsItsCarrier(string $source): void
+    {
+        $this->assertAfterSide(sprintf($source, 'old'), sprintf($source, 'new'), new Options(roundtrip: true));
+    }
+
+    /**
      * @return \Generator<string, array{string, string, int}>
      */
     public static function rawNotes(): Generator
