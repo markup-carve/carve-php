@@ -106,6 +106,13 @@ final class DirectoryImportTest extends TestCase
         self::assertCount(2, $report['files'][0]['links']);
     }
 
+    public function testARespelledFragmentKeepsItsLetters(): void
+    {
+        $report = $this->reportOf("[d](b.md#\u{FC}ber-uns)\n");
+        self::assertSame('rewritten', $report['files'][0]['links'][0]['status']);
+        self::assertStringContainsString("[d](b.crv#\u{DC}ber-uns)", (string)file_get_contents($this->root . '/dst/a.crv'));
+    }
+
     public function testConvertsTreeRewritesLinksCopiesAssetsAndReports(): void
     {
         mkdir($this->root . '/src/sub');
