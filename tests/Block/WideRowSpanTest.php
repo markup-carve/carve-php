@@ -94,7 +94,16 @@ final class WideRowSpanTest extends TestCase
         $this->assertFalse(TreeEquality::same($with, $without));
     }
 
-    public function testTheWidthOfARowSpanComesFromTheMarksOfItsRow(): void
+    /**
+     * @return array<string, array{0: bool}>
+     */
+    public static function rowsBelow(): array
+    {
+        return ['a row without marks' => [false], 'a row that starts with a column mark' => [true]];
+    }
+
+    #[DataProvider('rowsBelow')]
+    public function testTheWidthOfARowSpanComesFromTheMarksOfItsRow(bool $marked): void
     {
         $cell = static fn (string $text): array => [
 
@@ -120,7 +129,7 @@ final class WideRowSpanTest extends TestCase
                             'type' => 'table_body',
                             'children' => [
                                 ['type' => 'table_row', 'children' => [['rowspan' => 2] + $cell('A'), $mark, $cell('B')]],
-                                ['type' => 'table_row', 'children' => [$cell('C')]],
+                                ['type' => 'table_row', 'children' => $marked ? [$mark, $cell('C')] : [$cell('C')]],
                             ],
                         ],
                     ],
