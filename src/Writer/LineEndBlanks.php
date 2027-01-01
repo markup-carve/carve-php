@@ -234,11 +234,12 @@ final class LineEndBlanks
             if ($list === null) {
                 continue;
             }
-            $this->isInSnippet = $node instanceof SnippetDefinition;
+            $outer = $this->isInSnippet;
+            $this->isInSnippet = $outer || $node instanceof SnippetDefinition;
             $changed = $type === NodeType::Table && $key === 'children'
                 ? $this->cells($node, $list, $slot, $path, $formats, $removed)
                 : $this->list($list, $slot, $holder && $key === 'children', $formats, $removed);
-            $this->isInSnippet = false;
+            $this->isInSnippet = $outer;
             if ($changed === [] && $node instanceof SnippetDefinition) {
                 // The node takes no empty value, and the writer reports it as it stands (C2-B-236).
                 unset($removed[$slot]);
@@ -373,7 +374,7 @@ final class LineEndBlanks
     {
         $base = $node instanceof Ruby ? $node->pairs[0]->base ?? [] : [];
 
-        return $node instanceof SoftBreak || (!$this->isInSnippet && ($base[0] ?? null) instanceof SoftBreak);
+        return $node instanceof SoftBreak || (!$this->isInSnippet && !$this->isInCell && ($base[0] ?? null) instanceof SoftBreak);
     }
 
     /**
