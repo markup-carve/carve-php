@@ -48,6 +48,19 @@ final class DiffLoneParagraph8833Test extends TestCase
         }
     }
 
+    public function testFindsTheEndOfATableCaptionBehindOneInItsOwnRawHtml(): void
+    {
+        $raw = '`</caption>`{=html}';
+        foreach (self::diffs("| a |\n^ y", "| a |\n^ x $raw w", rawHtml: true) as $path => $html) {
+            self::assertStringContainsString('</caption></ins><ins class="carve-diff"> w</ins></caption>' . "\n  <tbody>", $html, $path);
+        }
+        // A tag in a cell ends no caption.
+        foreach (self::diffs("| $raw |\n^ y", "| $raw |\n^ x", rawHtml: true) as $path => $html) {
+            self::assertStringContainsString('<caption>' . self::changed('y', 'x') . "</caption>\n  <tbody>", $html, $path);
+            self::assertStringContainsString('<td></caption></td>', $html, $path);
+        }
+    }
+
     public function testFindsTheCaptionAroundAFigcaptionInItsOwnRawHtml(): void
     {
         $quote = static fn (string $word): string => "> q\n^ $word `<figure><figcaption>`{=html}in`</figcaption></figure>`{=html}";

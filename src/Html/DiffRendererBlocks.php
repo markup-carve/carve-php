@@ -38,7 +38,8 @@ trait DiffRendererBlocks
         // The caption of a table stands before its cells, any other last in its figure, on a line of its own.
         $open = $table ? strpos($html, '<caption') : strrpos($html, "\n  <figcaption");
         $start = $open === false ? false : strpos($html, '>', $open);
-        $end = $table ? strpos($html, '</caption>') : strrpos($html, '</figcaption>');
+        $inlines = fn (): string => implode('', array_map($this->inlineFragment(...), $b));
+        $end = $table ? TableCaptionEnd::find($html, $inlines) : strrpos($html, '</figcaption>');
         if ($start === false || $end === false || $end < $start) {
             return $html;
         }

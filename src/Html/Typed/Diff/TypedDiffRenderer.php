@@ -38,6 +38,7 @@ use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Html\TableCaptionEnd;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Html\Typed\TypedNotes;
 use MarkupCarve\Carve\Html\Typed\TypedRenderLosses;
@@ -707,12 +708,20 @@ final class TypedDiffRenderer
         // The caption of a table stands before its cells, any other last in its figure, on a line of its own.
         $open = $table ? strpos($html, '<caption') : strrpos($html, "\n  <figcaption");
         $start = $open === false ? false : strpos($html, '>', $open);
-        $end = $table ? strpos($html, '</caption>') : strrpos($html, '</figcaption>');
+        $end = $table ? TableCaptionEnd::find($html, fn (): string => $this->captionHtml($b)) : strrpos($html, '</figcaption>');
         if ($start === false || $end === false || $end < $start) {
             return $html;
         }
 
         return substr($html, 0, $start + 1) . $this->inlineSteps($a, $b) . substr($html, $end);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $inlines
+     */
+    private function captionHtml(array $inlines): string
+    {
+        return implode('', array_map(fn (Node $node): string => $this->inlineHtml($node)->html, $inlines));
     }
 
     /**
