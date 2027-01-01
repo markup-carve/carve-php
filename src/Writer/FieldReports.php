@@ -7,7 +7,9 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
@@ -52,7 +54,7 @@ final readonly class FieldReports
         }
         $entries = $written->diagnostics;
         foreach ($fields as $path => $ranks) {
-            if (isset($lost[$path]) && $this->isExtension($tree, $path)) {
+            if (isset($lost[$path]) && $this->coversFields($tree, $path)) {
                 foreach ($ranks as $at => $rank) {
                     unset($entries[$at]);
                 }
@@ -68,7 +70,10 @@ final readonly class FieldReports
         return $entries === $written->diagnostics ? $written : new WriteResult($written->source, array_values($entries));
     }
 
-    private function isExtension(Document $tree, string $path): bool
+    /**
+     * Whether the report of the lost node at `$path` stands for its fields too: an extension and a break (C2-W-124).
+     */
+    private function coversFields(Document $tree, string $path): bool
     {
         $node = $tree;
         foreach (array_slice(explode('/', $path), 1) as $step) {
@@ -79,7 +84,7 @@ final readonly class FieldReports
             }
         }
 
-        return $node instanceof BlockExtension
+        return $node instanceof BlockExtension || $node instanceof SoftBreak || $node instanceof HardBreak
             || ($node instanceof InlineExtension && str_contains($node->name, Position::QUALIFIED_NAME_SEPARATOR));
     }
 }
