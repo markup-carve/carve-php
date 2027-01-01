@@ -9,6 +9,7 @@ use DOMElement;
 use DOMXPath;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Import\HeadingFragmentRewrite;
+use MarkupCarve\Carve\Import\RewrittenFragment;
 
 /**
  * Checks and rewrites the links of one converted file of a directory import against the converted tree.
@@ -23,6 +24,13 @@ final class DirectoryLinks
      * @var list<array<string, string>>
      */
     public array $links = [];
+
+    /**
+     * The fragments rewritten to the id of a heading, which the import of the file could not see.
+     *
+     * @var list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    public array $fragments = [];
 
     /**
      * Whether a destination of the tree was rewritten.
@@ -43,8 +51,9 @@ final class DirectoryLinks
 
     /**
      * @param array<mixed> $node A node of the encoded tree, rewritten in place.
+     * @param string $path
      */
-    public function rewrite(array &$node): void
+    public function rewrite(array &$node, string $path = ''): void
     {
         $this->checkRawNode($node);
         $type = $node['type'] ?? null;
@@ -56,25 +65,25 @@ final class DirectoryLinks
         if ($key !== null && isset($node[$key]) && is_string($node[$key])) {
             // A reference use follows its definition's destination, which the definition reports.
             $use = $type !== NodeType::LinkReferenceDefinition->value && is_string($node['key'] ?? null);
-            $replacement = $this->checkDestination($node[$key], !$use, str_starts_with($node[$key], '#'));
+            $replacement = $this->checkDestination($node[$key], !$use, str_starts_with($node[$key], '#'), $path);
             if ($replacement !== null && $replacement !== $node[$key]) {
                 $node[$key] = $replacement;
                 $this->changed = true;
             }
         }
-        foreach ($node as &$value) {
+        foreach ($node as $field => &$value) {
             if (!is_array($value)) {
                 continue;
             }
             if (array_is_list($value)) {
-                foreach ($value as &$child) {
+                foreach ($value as $index => &$child) {
                     if (is_array($child)) {
-                        $this->rewrite($child);
+                        $this->rewrite($child, $path . '/' . $field . '/' . $index);
                     }
                 }
                 unset($child);
             } else {
-                $this->rewrite($value);
+                $this->rewrite($value, $path . '/' . $field);
             }
         }
         unset($value);
@@ -117,8 +126,9 @@ final class DirectoryLinks
      * @param string $href
      * @param bool $reported Whether the destination's outcome is recorded in `$links`.
      * @param bool $translated Whether the import of the file already gave the fragment its Carve id.
+     * @param string|null $path The node whose destination takes the rewritten fragment.
      */
-    private function checkDestination(string $href, bool $reported, bool $translated): ?string
+    private function checkDestination(string $href, bool $reported, bool $translated, ?string $path = null): ?string
     {
         if ($href === '' || preg_match('~^[a-z][a-z0-9+.-]*:|^//~i', $href) === 1) {
             return null;
@@ -154,9 +164,18 @@ final class DirectoryLinks
         $newHref = $this->rewrittenHref($newPath, $parts, $fragment, $resolved);
         if ($reported) {
             $this->links[] = ['target' => $href, 'status' => $newHref === $href ? 'valid' : 'rewritten'];
+            $this->noteFragment($fragment, $resolved, $mapped, $path);
         }
 
         return $newHref;
+    }
+
+    private function noteFragment(string $fragment, string $resolved, string $mapped, ?string $path): void
+    {
+        if ($path !== null && $resolved !== $fragment) {
+            $isAlias = $resolved === $this->targets->of($mapped)?->alias($fragment);
+            $this->fragments[] = (new RewrittenFragment())->diagnostic($fragment, $resolved, $isAlias, $path);
+        }
     }
 
     /**

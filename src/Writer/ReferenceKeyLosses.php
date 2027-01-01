@@ -43,18 +43,19 @@ final readonly class ReferenceKeyLosses
     /**
      * @param \MarkupCarve\Carve\Ast\Node $expected
      * @param \MarkupCarve\Carve\Ast\Node $read
-     * @param array<string, bool> $changed What `ReadKeys` gives.
+     * @param array<string, bool|null> $changed What `ReadKeys` gives.
      * @param array<string, bool> $lost
      * @param \MarkupCarve\Carve\Writer\State $w
      */
     public function report(Node $expected, Node $read, array $changed, array $lost, State $w): void
     {
         foreach ($changed as $path => $hasChanged) {
-            if ($hasChanged && !isset($lost[$path])) {
-                $w->lose(substr($path, 0, -strlen('/key')), 'link', 'key');
+            if ($hasChanged !== false && !isset($lost[$path])) {
+                $w->lose(substr($path, 0, -strlen('/key')), 'link', $hasChanged === null ? null : 'key');
             }
+            $lost[$path] ??= true;
         }
-        $this->compare($expected, $read, '', $lost + $changed, $w);
+        $this->compare($expected, $read, '', $lost, $w);
     }
 
     /**

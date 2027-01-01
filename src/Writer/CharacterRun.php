@@ -27,6 +27,7 @@ use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text;
 
 /**
@@ -166,6 +167,11 @@ final class CharacterRun
     private bool $inSource = false;
 
     /**
+     * Whether the run stands in a lost cell, whose blocks are written as their text.
+     */
+    private bool $inFlatCell = false;
+
+    /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param array<string, true> $lost The paths of the nodes with a structural loss.
      * @param array<string, true> $omitted The paths of the fields the writer left out.
@@ -301,6 +307,9 @@ final class CharacterRun
         } elseif ($node instanceof InlineExtension || $node instanceof BlockExtension) {
             $this->extension($node, $path);
         } elseif ($node instanceof CodeBlock || $node instanceof RawBlock) {
+            if ($node instanceof CodeBlock && $this->inFlatCell) {
+                $this->add($this->read->nodes($node, 'title') ?? [], $path . '/title');
+            }
             $this->code(self::VERBATIM);
             $this->slots($node, $path);
         } else {
@@ -399,7 +408,10 @@ final class CharacterRun
                 // A definition with a break written as a space is reported too, but reads back (C2-W-159).
                 $this->inLostHolder = $lost && !isset($this->readSnippets[$node->name]);
             }
+            $inFlatCell = $this->inFlatCell;
+            $this->inFlatCell = $inFlatCell || ($lost && $node instanceof TableCell);
             $this->wrapped($lost, fn (): self => $this->content($node, $path, false));
+            $this->inFlatCell = $inFlatCell;
             $this->inLostHolder = $outer;
 
             return;

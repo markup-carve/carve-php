@@ -27,11 +27,10 @@ final class TableSpanCheck
         $rows = [];
         foreach ($this->children($group) as $r => $row) {
             if ($row !== null && ($row->type ?? null) === 'table_row') {
-                $rows[] = [$row, $r];
+                $rows[] = [$this->children($row), $r];
             }
         }
-        foreach ($rows as $offset => [$row, $r]) {
-            $cells = $this->children($row);
+        foreach ($rows as $offset => [$cells, $r]) {
             foreach ($cells as $c => $cell) {
                 if ($cell === null || isset($cell->span)) {
                     continue;
@@ -101,7 +100,7 @@ final class TableSpanCheck
     /**
      * The rows below with a mark that counts. Below a cell of several columns it has the same run of marks behind it.
      *
-     * @param array<int, array{0: \stdClass, 1: int}> $rows
+     * @param array<int, array{0: array<int, \stdClass|null>, 1: int}> $rows
      * @param int $offset
      * @param int $at
      * @param int $run
@@ -111,7 +110,7 @@ final class TableSpanCheck
         $count = 0;
         $total = count($rows);
         for ($next = $offset + 1; $next < $total; $next++) {
-            $cells = $this->children($rows[$next][0]);
+            $cells = $rows[$next][0];
             if ($this->spanOf($cells[$at] ?? null) !== 'rowspan' || ($run > 0 && $this->markRun($cells, $at) !== $run)) {
                 break;
             }

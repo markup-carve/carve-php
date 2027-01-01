@@ -105,7 +105,7 @@ final class MovedTextLosses
             }
             if (
                 $supplied->fields[$owner][1] instanceof Comment || $kind === CharacterRun::COMMENT
-                || ($kind === null && isset(self::LINE_CODES[$code]))
+                || ($kind === null && (isset(self::LINE_CODES[$code]) || $this->isInLineEnd($supplied, $at)))
             ) {
                 $moved[$owner] = ($moved[$owner] ?? false) || $code === CharacterRun::COMMENT_START;
             } elseif ($code === 10) {
@@ -120,6 +120,14 @@ final class MovedTextLosses
         }
 
         return $found;
+    }
+
+    /**
+     * Whether the code is a CR in front of a line feed of the same field, which reads as a part of that line end (C2-B-010).
+     */
+    private function isInLineEnd(CharacterRun $run, int $at): bool
+    {
+        return $run->codes[$at] === 13 && ($run->codes[$at + 1] ?? null) === 10 && $run->owners[$at + 1] === $run->owners[$at];
     }
 
     /**

@@ -496,7 +496,9 @@ final class TypedClaims
             $this->resolveAgain = true;
         }
         $extension = ($this->lowering ??= new FallbackLowering($this->moves))->of($claimed->resolved($extension, $this->slotCopies));
-        $this->resolveAgain = $this->resolveAgain || $claimed->built;
+        // C2-H-087: a part the fallback leaves out, such as a title with a note, was numbered by the parse.
+        $this->resolveAgain = $this->resolveAgain || $claimed->built
+            || $this->resolvedCount([$claimed->view]) !== $this->resolvedCount($extension->fallback ?? []);
         if ($this->resolveAgain) {
             return $extension;
         }
@@ -543,6 +545,21 @@ final class TypedClaims
         }
 
         return false;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    private function resolvedCount(array $nodes): int
+    {
+        $count = 0;
+        foreach ($nodes as $node) {
+            foreach ($node instanceof Node ? (new NodeWalker($node))->walk() : [] as $inside) {
+                $count += (int)$this->resolvedAfter($inside);
+            }
+        }
+
+        return $count;
     }
 
     /**

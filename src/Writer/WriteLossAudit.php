@@ -314,7 +314,8 @@ trait WriteLossAudit
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $expected = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options));
         $expected = $expected instanceof Document ? $this->asRead($expected, $read, $written->diagnostics) : $expected;
-        $changedKeys = (new ReadKeys($this->nodeRead))->changed($expected, $read, $lost);
+        // A lost reference is found by the comparison of the blocks.
+        $changedKeys = array_filter((new ReadKeys($this->nodeRead))->changed($expected, $read, $lost), is_bool(...));
         $below = $this->withAncestors([...array_keys($lost), ...array_keys($changedKeys, true, true)]);
         $this->unreadBlocks($expected, $read, '', $lost, $below, $w, $multilineCode && !$structure);
         (new ReferenceKeyLosses($this->nodeRead))->report($expected, $read, $changedKeys, $lost, $w);

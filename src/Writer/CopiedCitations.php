@@ -74,6 +74,14 @@ final class CopiedCitations
     }
 
     /**
+     * How many citations of the tree stand in `$source` as the tree holds them.
+     */
+    public function whole(string $source): int
+    {
+        return array_sum(array_map(count(...), $this->ranges($source)));
+    }
+
+    /**
      * The citations that stand in `$source`. Where it holds more of a spelling than the copied sources, a text can have
      * given one, and none of them counts. Nor does one that reads as the label of a link with a target.
      *

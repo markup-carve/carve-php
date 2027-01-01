@@ -83,11 +83,8 @@ final class Findings
             $includedBy = null;
             if ($file !== null && $node !== null) {
                 $chains ??= $sites->of($doc);
-                $includedBy = $chains[$node] ?? null;
-                // C2-T-020: a loss keeps its include sites where a transform rebuilt its node or took it out of the view.
-                if ($includedBy === null && $channel === Channel::RenderLoss->value) {
-                    $includedBy = $sites->kept($doc, $node);
-                }
+                // C2-T-020: an entry keeps its include sites where a transform rebuilt its node or took it out of the view.
+                $includedBy = $chains[$node] ?? $sites->kept($doc, $node);
             }
             $out[] = new Diagnostic(
                 new RecordCode(

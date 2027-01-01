@@ -272,10 +272,11 @@ final class DirectoryImport
         $targets = new DirectoryTargets($stage, array_column($files, 'output'));
         $review = [];
         foreach ($files as &$file) {
-            // An assessment of a kept construct (carve#7059) needs no review.
+            // An assessment of a kept construct (carve#7059) or a fragment that still names its heading needs no review.
             $losses = array_filter(
                 $file['diagnostics'],
-                static fn (mixed $d): bool => is_array($d) && $d['channel'] !== Channel::ImportAssessment->value,
+                static fn (mixed $d): bool => is_array($d) && $d['channel'] !== Channel::ImportAssessment->value
+                    && $d['code'] !== 'link-fragment-case-rewritten',
             );
             if ($losses !== []) {
                 $review[] = $file['source'];
@@ -297,6 +298,9 @@ final class DirectoryImport
             $check = new DirectoryLinks($file['source'], $outputs, $targets);
             $check->rewrite($tree);
             $file['links'] = $check->links;
+            foreach ($check->fragments as $entry) {
+                $file['diagnostics'][] = $entry->jsonSerialize();
+            }
             foreach ($check->links as $link) {
                 if ($link['status'] === 'unresolved') {
                     $review[] = $file['source'];

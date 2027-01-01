@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\QuoteRule;
+use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Writer\Check\PlacedLines;
 
 /**
@@ -69,7 +70,7 @@ trait InlineRules9
         // glyph, a no-break space, a line break, or what closes a quote as a letter does (`Finisher::NODE_END`).
         $before = match ($prevType) {
             null, NodeType::SoftBreak, NodeType::HardBreak, NodeType::NonBreakingSpace => -1,
-            NodeType::Text => $this->visibleLast,
+            NodeType::Text, NodeType::Abbreviation => $this->visibleLast,
             NodeType::SmartPunctuation => in_array($this->readQuote($prev), ['left_single_quote', 'left_double_quote'], true)
                 ? 0x201C : 0x110000,
             default => 0x110000,
@@ -174,11 +175,14 @@ trait InlineRules9
             return '<' . $href . '>';
         }
         $text = $this->read->str($node, 'text');
+        $isMail = str_starts_with($href, 'mailto:');
         if ($supplied !== 'mailto:' . $text) {
-            $this->w->lose($path, 'autolink', 'text');
+            // C2-W-124: a destination that no autolink spells loses the node, not the text in it alone.
+            $isSpelled = $isMail ? Scanner::isEmail(substr($supplied, 7)) : Scanner::isUrl($supplied);
+            $this->w->lose($path, 'autolink', $isSpelled ? 'text' : null);
         }
 
-        return str_starts_with($href, 'mailto:') ? '<' . substr($href, 7) . '>' : '<' . $href . '>';
+        return '<' . ($isMail ? substr($href, 7) : $href) . '>';
     }
 
     /**

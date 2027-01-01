@@ -136,13 +136,7 @@ final class HtmlImporter
         ?string $djotNoteCarrier = null,
         bool $spacedCellBreaks = false,
     ): ImportResult {
-        if (!HtmlParser::available()) {
-            throw new ImportInputError(
-                ImportFormat::Html,
-                ImportInputReason::InvalidInput,
-                'HTML import requires the PHP DOM extension (ext-dom)',
-            );
-        }
+        (new DomRequirement())->check(ImportFormat::Html);
         $maxNodes = self::nodeLimit($options);
         $maxDepth = self::depthLimit($options);
         $alignmentClasses = new HtmlAlignmentClasses();

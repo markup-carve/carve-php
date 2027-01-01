@@ -4,11 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use MarkupCarve\Carve\Diagnostics\Channel;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Diagnostics\RecordCode;
-use MarkupCarve\Carve\Diagnostics\Severity;
-
 /**
  * Rewrites local fragments to the id of the heading they name by its GitHub anchor or in another case, and sets each
  * heading's `generatedId` when the check resolved the tree.
@@ -61,20 +56,12 @@ final class HeadingFragmentRewrite
             $own = $type === 'link_reference_definition' || ($key === null && $field === 'href');
             $replacement = is_string($href) && ($own || is_string($key) && $this->follows($key, $href)) ? $this->replacement($href) : null;
             if ($replacement !== null) {
-                [$target, $reason] = $replacement;
-                $node[$field] = '#' . $target;
+                [$target, $isAlias] = $replacement;
+                $node[$field] = '#' . self::encoded($target);
             }
             // A reference use follows its definition, which reports the destination.
             if ($replacement !== null && $own) {
-                $diagnostics[] = new Diagnostic(
-                    new RecordCode(
-                        'link-fragment-case-rewritten',
-                    ),
-                    Severity::Hint,
-                    Channel::Parse,
-                    'Rewrote link fragment ' . rawurldecode($href) . ' to #' . $target . ', ' . $reason . '.',
-                    $nodePath,
-                );
+                $diagnostics[] = (new RewrittenFragment())->diagnostic(substr(rawurldecode($href), 1), $target, $isAlias, $nodePath);
             }
             if (is_array($node['children'] ?? null)) {
                 $this->walk($node['children'], $nodePath . '/children', $diagnostics);
@@ -97,9 +84,10 @@ final class HeadingFragmentRewrite
     }
 
     /**
-     * The id of the heading a destination names without being its id, and why; null where it stays.
+     * The id of the heading a destination names without being its id, and whether it matches in another case; null where
+     * it stays.
      *
-     * @return array{string, string}|null
+     * @return array{string, bool}|null
      */
     private function replacement(string $href): ?array
     {
@@ -116,10 +104,7 @@ final class HeadingFragmentRewrite
             return null;
         }
 
-        $isAlias = $id === $this->targets->alias($fragment);
-        $reason = $isAlias ? 'the one heading id it matches without regard to case' : 'the id of the heading with that GitHub anchor';
-
-        return [self::encoded($id), $reason];
+        return [$id, $id === $this->targets->alias($fragment)];
     }
 
     /**

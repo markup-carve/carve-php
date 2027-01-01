@@ -57,6 +57,41 @@ final class GeneratedImport7806Test extends TestCase
             ['link-fragment-case-rewritten'],
         ];
 
+        foreach (
+            [
+                'a link' => ['<a href="v"><u>[</u><del>](u)</del></a>', '[{_\\[_}{-\\](u)-}](v)'],
+                'the outer text' => ['<a href="v">[<u>x</u>](u)</a>', '[\\[{_x_}\\](u)](v)'],
+                'a full reference' => ['<a href="v"><u>[a</u><b>][b]</b></a>', '[{_\\[a_}*\\]\\[b\\]*](v)'],
+                'an attribute block' => ['<a href="v"><u>[a</u><b>]{.b}</b></a>', '[{_\\[a_}*\\]{.b}*](v)'],
+                'a note' => ['<a href="v"><u>^[</u>]</a>', '[{_^\\[_}\\]](v)'],
+                'a span' => ['<span class="c"><u>[</u><b>](u)</b></span>', '[{_\\[_}*\\](u)*]{.c}'],
+                'a pair that forms nothing' => ['<a href="v"><u>[</u>]</a>', '[{_[_}]](v)'],
+            ] as $name => [$html, $source]
+        ) {
+            yield 'bracket pair across marks: ' . $name => [ImportFormat::Html, $html, $source . "\n", []];
+        }
+
+        foreach (
+            [
+                'closed by it' => ["- {% a\nb %}\n", "- {% a\n\nb %}\n"],
+                'behind an indented line' => ["1. {% a\n   c\nb %}\nd\n", ". \\{% a\n  c\n  b %}\n  d\n"],
+                'in a later block' => ["- x\n\n  {% a\nb\n", "- x\n\n  {% a\n\nb\n"],
+                'below a text, which is no list' => ["x\n- {% a\nb\n", "x\n- {% a\nb\n"],
+                'that is the next item' => ["- {% a\n- b %}\n", "- {% a\n- b %}\n"],
+                'in the text of an item' => ["- x\n  - {% a\nb\n", "- x\n  \\- {% a\n  b\n"],
+                'in an item behind a blank line' => ["- x\n\n  - {% a\nb\n", "- x\n  - {% a\n\nb\n"],
+                'behind a heading' => ["# h\n- {% a\nb\n", "= h\n\n- {% a\n\nb\n"],
+                'below a number with a box' => ["1. [x]\n  - {% a\nb\n", ". [x]\n  \\- {% a\n  b\n"],
+                'behind a fence that is text' => ["x\n~~~\n~~~\n- {% a\nb\n", "x\n~~~\n~~~\n- {% a\nb\n"],
+                'behind a comment with text' => ["{% a } tail %}\n- {% a\nb\n", "{%%} tail %}\n- {% a\nb\n"],
+                'behind a word with a dot' => ["Hello. text\n- {% a\nb\n", "Hello. text\n- {% a\nb\n"],
+                'in an item below a task' => ["- [x]\n  - {% a\nb\n", "- [x] - {% a\n\nb\n"],
+                'in a second item' => ["- x\n- {% a\nb\n", "- x\n- {% a\n\nb\n"],
+            ] as $name => [$input, $source]
+        ) {
+            yield 'line below an open Djot comment of an item: ' . $name => [ImportFormat::Djot, $input, $source, []];
+        }
+
         yield 'empty Djot heading with a tab' => [ImportFormat::Djot, "#\t\n", "\n", ['structure-unspellable']];
         yield 'Djot heading with a tab' => [ImportFormat::Djot, "#\ta\n#\tb\n", "= a\n  b\n", []];
         yield 'Djot heading of another level behind a tab' => [ImportFormat::Djot, "# a\n##\tb\n", "= a\n\n== b\n", []];

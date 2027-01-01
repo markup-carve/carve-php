@@ -309,6 +309,12 @@ final class Scanner
     public bool $caretInNote = false;
 
     /**
+     * Whether such a caret pair would leave another source to read behind it if it opened. Not asked where a `%%` may
+     * stand in alt text: the reads of such a content are bounded (C2-I-074).
+     */
+    public bool $caretPairDiffers = false;
+
+    /**
      * The passes that settle the notes, or null in the first scan and in the one that opens every caret pair.
      */
     private ?NotePasses $notes = null;

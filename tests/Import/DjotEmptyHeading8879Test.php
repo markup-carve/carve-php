@@ -58,6 +58,8 @@ final class DjotEmptyHeading8879Test extends TestCase
         yield 'root with two empty spans' => ["# []{} []{}\n", "\n", [self::ROOT]];
         yield 'root with nested empty spans' => ["# [[]{}]{}\n", "\n", [self::ROOT]];
         yield 'root with an attributed empty span' => ["{#x .k}\n# []{}\n", "\n", [self::SECTION_CLASS, self::ROOT]];
+        yield 'root with empty math' => ["# $``\n", "\n", [self::ROOT]];
+        yield 'root with empty display math' => ["# $$``\n", "\n", [self::ROOT]];
         yield 'root with an image' => ["# ![](x)\n", "= ![](x)\n", []];
         yield 'root with an attributed image' => [
             "{#x .k}\n# ![](x)\n",

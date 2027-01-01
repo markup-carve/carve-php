@@ -8,7 +8,10 @@ use Generator;
 use MarkupCarve\Carve\Ast\BlockNode;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Ruby;
@@ -71,7 +74,7 @@ final readonly class CaptionEndBreaks
     }
 
     /**
-     * The blocks below `$parent`, by path, with those in a block that holds only blocks or list items in its place. A block with
+     * The blocks below `$parent`, by path, with those in a block that holds only blocks, items or lines in its place. A block with
      * a caption stays whole, since its caption is written behind its content.
      *
      * @return \Generator<string, \MarkupCarve\Carve\Ast\Node>
@@ -80,7 +83,7 @@ final readonly class CaptionEndBreaks
     {
         foreach ($this->read->childList($parent) as $at => $block) {
             $first = $this->read->childList($block)[0] ?? null;
-            if (($first instanceof BlockNode || $first instanceof ListItem) && $this->read->node($block, 'caption') === null) {
+            if ($first !== null && $this->isPart($first) && $this->read->node($block, 'caption') === null) {
                 yield from $this->blocks($block, $path . '/children/' . $at);
             } else {
                 yield $path . '/children/' . $at => $block;
@@ -88,12 +91,18 @@ final readonly class CaptionEndBreaks
         }
     }
 
+    private function isPart(Node $node): bool
+    {
+        return $node instanceof BlockNode || $node instanceof ListItem || $node instanceof Line || $node instanceof DefinitionTerm
+            || $node instanceof DefinitionDescription;
+    }
+
     /**
      * @param array<string, \MarkupCarve\Carve\Ast\Node> $blocks By path.
      * @param string $blanks The characters of a text that writes nothing.
      *
      * @return array{string, int}|null The path of the last block that writes something, and the number of its nodes up to the
-     *   last one that does. Of a block that is no heading or plain paragraph, all nodes count. Null where no block writes
+     *   last one that does. Of a block that is no heading, line, term or plain paragraph, all nodes count. Null where no block writes
      *   anything.
      */
     private function contentEnd(array $blocks, string $blanks): ?array
@@ -101,7 +110,8 @@ final readonly class CaptionEndBreaks
         foreach (array_reverse($blocks) as $path => $block) {
             $nodes = $this->read->childList($block);
             $end = count($nodes);
-            if (!$block instanceof Heading && (!$block instanceof Paragraph || $block->caption !== null)) {
+            $isText = $block instanceof Heading || $block instanceof Line || $block instanceof DefinitionTerm;
+            if (!$isText && (!$block instanceof Paragraph || $block->caption !== null)) {
                 return [$path, $end];
             }
             while ($end > 0 && $this->isBlank($nodes[$end - 1], $blanks)) {
