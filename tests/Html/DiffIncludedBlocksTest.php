@@ -219,6 +219,40 @@ final class DiffIncludedBlocksTest extends TestCase
         }
     }
 
+    /**
+     * C2-H-133: an unexpanded include is laid out as a paragraph, so it is the lead of an item.
+     *
+     * @return \Generator<string, array{string, string, string}>
+     */
+    public static function leads(): Generator
+    {
+        yield 'kept' => [
+            "- {{ f }}\n\n  old", "- {{ f }}\n\n  new",
+            "<ul>\n  <li>{{ f }}\n    <p><del class=\"carve-diff\">old</del><ins class=\"carve-diff\">new</ins></p>\n  </li>\n</ul>",
+        ];
+
+        yield 'another path' => [
+            "- {{ f }}\n\n  a", "- {{ g }}\n\n  a",
+            "<ul>\n  <li><ins class=\"carve-diff\">{{ g }}</ins>\n    <del class=\"carve-diff\">\n      <p>{{ f }}</p>\n    </del>\n"
+                . "    <p>a</p>\n  </li>\n</ul>",
+        ];
+
+        yield 'in a new item' => [
+            '- x', "- x\n- {{ f }}", "<ul>\n  <li>x</li>\n  <li><ins class=\"carve-diff\">{{ f }}</ins></li>\n</ul>",
+        ];
+    }
+
+    #[DataProvider('leads')]
+    public function testAnUnexpandedIncludeLeadsAnItem(string $before, string $after, string $expected): void
+    {
+        foreach ([false, true] as $transform) {
+            self::assertSame(
+                $expected,
+                Carve::renderDiff($this->parse($before, []), $this->parse($after, []), $this->options($transform)),
+            );
+        }
+    }
+
     public function testTreeEqualityStillSkipsTheIncludedBlocks(): void
     {
         $old = $this->parse('{{ f }}', ['f' => "old\n"]);

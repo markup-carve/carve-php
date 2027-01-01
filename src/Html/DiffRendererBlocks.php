@@ -310,7 +310,7 @@ trait DiffRendererBlocks
         $control = $task && preg_match('/^<input\b[^>]*>/', $lead, $input) ? $input[0] : '';
         $lead = ltrim(substr($lead, strlen($control)), ' ');
         $steps = self::align($a, $b);
-        $onLine = ($b[0]['type'] ?? null) === 'paragraph' && $lead !== '' && !str_starts_with($lead, "\n");
+        $onLine = DiffWholeItem::leads($b[0] ?? null) && $lead !== '' && !str_starts_with($lead, "\n");
         [$first, $rest] = $onLine ? $this->liftedLead($steps, $b[0], preg_match('/^<p[\s>]/', $lead) === 1)
             : ['', $this->itemBlocks($steps)];
         if ($control !== '') {
@@ -341,7 +341,7 @@ trait DiffRendererBlocks
             if (($step['next'] ?? null) !== $head) {
                 continue;
             }
-            if (($step['old']['type'] ?? null) === 'paragraph') {
+            if (DiffWholeItem::leads($step['old'] ?? null)) {
                 $html = $this->blockStep($step, true);
                 if (preg_match('~^(<p\b[^>]*>)(.*?)</p>~s', $html, $parts)) {
                     return [$element ? $parts[1] . $parts[2] . '</p>' : $parts[2], $this->itemBlocks($steps, $index)];
