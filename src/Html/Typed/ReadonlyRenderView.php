@@ -6,11 +6,11 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
+use MarkupCarve\Carve\Ast\Enum\DocumentStage;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CaptionNumber;
 use MarkupCarve\Carve\Ast\Node\CitationGroup;
-use MarkupCarve\Carve\Ast\Enum\DocumentStage;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Heading;
