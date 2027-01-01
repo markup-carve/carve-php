@@ -144,6 +144,7 @@ final class Notes
                 continue;
             }
             self::dropBacklinks($item);
+            self::trimBeforeBacklinks($item);
             $id = $item->attr('id');
             if ($id !== null && $id !== '') {
                 $context->notes[$id] = self::entry($item, $referenced[$id] ?? null, $context);
@@ -183,6 +184,32 @@ final class Notes
             $tail->name = rtrim($tail->name, " \t");
         }
         $last->children = $kept;
+    }
+
+    /**
+     * C2-M-063: the spaces before a backlink that other content follows.
+     */
+    private static function trimBeforeBacklinks(HtmlNode $item): void
+    {
+        $pending = [$item];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            $before = null;
+            // From the end, so a blank between two backlinks does not hide the text before the first.
+            foreach (array_reverse($node->children) as $child) {
+                if ($before !== null && $child->isText()) {
+                    $child->name = rtrim($child->name, " \t");
+                }
+                if (InlineCarriers::isBacklink($child)) {
+                    $before = $child;
+                } elseif (!$child->isText() || $child->name !== '') {
+                    $before = null;
+                }
+                if ($child->isElement() && !$child->isElement('pre') && !self::isSection($child) && !Elements::isRawSpan($child)) {
+                    $pending[] = $child;
+                }
+            }
+        }
     }
 
     /**
