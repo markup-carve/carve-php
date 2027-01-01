@@ -109,6 +109,40 @@ final class GeneratedLosses7806Test extends TestCase
             $row('x ', ['type' => 'symbol', 'name' => 'a|b']), "| x :a\\|b: y | w |\n", ['structure-unspellable ' . $cell],
         ];
 
+        $lost = ['type' => 'symbol', 'name' => 'a b'];
+        $other = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'a'], $lost]];
+        $beside = 'structure-unspellable /children/1/children/1';
+
+        yield 'a child that reads as text, beside a loss in another block' => [
+            [
+                [
+                    'type' => 'paragraph',
+                    'children' => [['type' => 'text', 'value' => 'x '], $lost, ['type' => 'text', 'value' => 'c']],
+                ],
+                $other,
+            ],
+            "x :a b:c\n\na:a b:\n",
+            ['structure-unspellable /children/0/children/1', $beside],
+        ];
+
+        yield 'a child that reads as text behind a lost blank of a heading' => [
+            [
+                ['type' => 'heading', 'level' => 1, 'children' => [['type' => 'text', 'value' => ' '], $lost]],
+                $other,
+            ],
+            "=  :a b:\n\na:a b:\n",
+            [$value, 'structure-unspellable /children/0/children/1', $beside],
+        ];
+
+        yield 'two children that read as text stay the loss of their block' => [
+            [
+                ['type' => 'paragraph', 'children' => [$lost, ['type' => 'text', 'value' => ' '], $lost]],
+                $other,
+            ],
+            ":a b: :a b:\n\na:a b:\n",
+            ['structure-unspellable /children/0', $beside],
+        ];
+
         yield 'text behind a comment that ends early, with a line feed of its own' => [
             [['type' => 'paragraph', 'children' => [$comment, ['type' => 'text', 'value' => "x\ny"]]]],
             "{% %} %}x\ny\n",

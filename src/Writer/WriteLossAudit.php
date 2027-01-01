@@ -474,7 +474,7 @@ trait WriteLossAudit
         if ($read === null || !isset(self::UNREAD_CONTAINERS[$name]) || $this->nodeRead->kind($read) !== $type) {
             // A leaf that holds a loss differs by that loss alone.
             if ($read === null || isset(self::UNREAD_CONTAINERS[$name]) || !isset($below[$path])) {
-                $w->lose($path, $name, null);
+                $this->loseBlockOrChild($expected, $read, $path, $w);
             }
 
             return;
@@ -500,6 +500,18 @@ trait WriteLossAudit
         }
         $below += (new ReadForms())->markedParagraphs($expected, $path, $lost);
         $this->unreadChildren($kept, $readChildren, $lost, $below, $w, $detectExtra);
+    }
+
+    private function loseBlockOrChild(Node $expected, ?Node $read, string $path, State $w): void
+    {
+        $at = $read !== null && $this->nodeRead->kind($read) === Kinds::of($expected)
+            ? (new ChildReadAsText($this->nodeRead, $this->readEqual(...)))->in($expected, $read) : null;
+        $child = $at === null ? null : $this->nodeRead->childList($expected)[$at] ?? null;
+        if ($child === null) {
+            $w->lose($path, Kinds::name($expected), null);
+        } else {
+            $w->lose($path . '/children/' . $at, Kinds::name($child), null);
+        }
     }
 
     /**
