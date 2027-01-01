@@ -33,6 +33,10 @@ final class SharedCases8736Test extends TestCase
                 "::: list-table \"C ^[one]\"\n- - ^[two]\n:::\n",
                 "|  |\n| --- |\n| [^1] |\n\nC [^2]\n\n[^1]: two\n[^2]: one\n",
             ],
+            'a line block in a cell' => [
+                "::: list-table\n- - ::: |\n    a\n    b\n    :::\n:::\n",
+                "|  |\n| --- |\n| a<br>b |\n",
+            ],
         ];
     }
 
@@ -43,6 +47,11 @@ final class SharedCases8736Test extends TestCase
             $tree = Carve::parse($source, Opts::of($options));
             self::assertSame($expected, Carve::writeTo('markdown', $tree, Opts::of($options)));
         }
+    }
+
+    public function testALineBlockOutsideACellKeepsItsLines(): void
+    {
+        self::assertSame("a\\\nb\n", Carve::writeTo('markdown', Carve::parse("::: |\na\nb\n:::\n")));
     }
 
     public function testACaptionInACellIsReportedAsFlattened(): void
