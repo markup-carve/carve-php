@@ -52,7 +52,7 @@ final class StandingTexts
                 $this->lost[(string)$entry->path] = true;
             }
         }
-        $written = $this->withoutNamedValues($tree, $written);
+        $written = $this->withoutNamedValues($tree, $this->withoutRoot($tree, $spelled));
         foreach ($written->diagnostics as $at => $entry) {
             $path = (string)$entry->path;
             if (str_ends_with($path, self::VALUE)) {
@@ -75,6 +75,41 @@ final class StandingTexts
 
         // The last report of a write says that it lost something.
         return $kept === [] ? $written : new WriteResult($written->source, $kept);
+    }
+
+    /**
+     * C2-W-124: the document is no loss where each of its blocks reads back as its type, and where only content that has a
+     * report of its own reads otherwise.
+     */
+    private function withoutRoot(Document $tree, ReadWrite $spelled): WriteResult
+    {
+        $written = $spelled->result;
+        if (!isset($this->lost['']) || count($written->diagnostics) < 2) {
+            return $written;
+        }
+        $read = $spelled->source();
+        $types = static fn (Document $of): array => array_map(Kinds::name(...), $of->children);
+        $supplied = $this->itemsOf($tree);
+        $found = $this->itemsOf($read, false);
+        if ($types($tree) !== $types($read) || count($supplied) !== count($found)) {
+            return $written;
+        }
+        $reported = [];
+        foreach ($written->diagnostics as $entry) {
+            $reported[(string)$entry->path] = true;
+        }
+        foreach ($supplied as $at => [$form, $paths]) {
+            $isNamed = array_filter($paths, static fn (string $path): bool => isset($reported[$path . self::VALUE])) !== [];
+            if ($form !== $found[$at][0] && !$isNamed) {
+                return $written;
+            }
+        }
+        unset($this->lost['']);
+
+        return new WriteResult(
+            $written->source,
+            array_values(array_filter($written->diagnostics, static fn (Diagnostic $entry): bool => $entry->path !== '')),
+        );
     }
 
     /**
@@ -175,7 +210,7 @@ final class StandingTexts
                     $this->items[] = [$marks . "\0" . $child->value, [$here]];
                 }
             } elseif ($this->read->childList($child) === []) {
-                $this->items[] = [$marks . '/' . $name . "\0" . ($this->read->string($child, 'value') ?? ''), []];
+                $this->items[] = [$marks . '/' . $name . "\0" . ($this->read->string($child, 'value') ?? ''), [$here]];
             } else {
                 $this->add($child, $here, $child instanceof InlineContent ? $marks . '/' . $name : $marks, $isSupplied);
             }
