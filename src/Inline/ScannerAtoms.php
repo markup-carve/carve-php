@@ -283,7 +283,9 @@ trait ScannerAtoms
         $node = isset($this->breakStart[$start])
             ? $this->ctx->node($type, $this->breakStart[$start], $this->c->src($end)) : $this->node($type, $start, $end);
 
-        if ($this->altImages?->inParts && $this->notesOpen === 0 && $this->capDelims === []) {
+        if ($this->noteImages !== null) {
+            $this->startLine($this->noteImages, $nl + 1, $end);
+        } elseif ($this->altImages?->inParts && $this->notesOpen === 0 && $this->capDelims === []) {
             $this->altImages->startLine($end, count($this->frames), $this->openEntries());
         }
 

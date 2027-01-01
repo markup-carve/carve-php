@@ -33,7 +33,9 @@ trait ScannerNotes
             return -1;
         }
         if ($this->notes?->texts->has($i)) {
-            if ($this->notes->texts->neverClosed($i)) {
+            $isUnclosed = $this->notes->texts->neverClosed($i);
+            $this->readTextNote($i);
+            if ($isUnclosed) {
                 // C2-I-118: an unclosed note read as text still bounds what was read inside it while it was pushed.
                 $this->depthTextNotes++;
                 $this->textNoteFloors[] = [count($this->frames), count($this->capDelims)];
@@ -72,7 +74,7 @@ trait ScannerNotes
         $this->notesOpen++;
         $this->noteStates[$start] = -1;
         if ($this->notes?->mayClose($start)) {
-            $this->reading = new BracketReading($start + 1);
+            $this->reading = new BracketReading($start, $start + 1, 0, Tables::INLINE_DEPTH - $this->openEntries() - 1);
         }
     }
 
@@ -104,15 +106,15 @@ trait ScannerNotes
         $open = count($ahead->frames);
         while ($ahead->reading !== null) {
             $i += strcspn($this->t, self::SPECIALS, $i);
-            if ($i >= $this->n) {
-                return [$ahead->reading, $this->n, null];
-            }
-            $rest = $whole ? null : $record->meeting($ahead->reading, $i, count($ahead->frames) - $open);
-            if ($rest !== null) {
-                return [$ahead->reading, $i, $rest];
+            $rest = $whole || $i >= $this->n ? null : $record->meeting($ahead->reading, $i, count($ahead->frames) - $open);
+            if ($i >= $this->n || $rest !== null) {
+                $this->learnFrom($ahead);
+
+                return [$ahead->reading, min($i, $this->n), $rest];
             }
             $i = $ahead->step($i);
         }
+        $this->learnFrom($ahead);
 
         return [null, $i, null];
     }
@@ -129,12 +131,23 @@ trait ScannerNotes
         while ($ahead->noteStates[$start] < 0) {
             $i += strcspn($this->t, self::SPECIALS, $i);
             if ($i >= $this->n) {
-                return -1;
+                break;
             }
             $i = $ahead->step($i);
         }
+        $this->learnFrom($ahead);
 
         return $ahead->noteStates[$start];
+    }
+
+    /**
+     * What a copy that read ahead was not sure of, this scan is not sure of either.
+     */
+    private function learnFrom(self $ahead): void
+    {
+        if ($ahead->altImages instanceof NoteImages) {
+            $this->noteImages?->doubt($ahead->altImages->unsureTo);
+        }
     }
 
     /**
@@ -143,6 +156,7 @@ trait ScannerNotes
     private function forgetOutput(int $start): void
     {
         $this->altImages = $this->altImages?->ahead();
+        $this->noteImages = null;
         $this->closer = null;
         $this->attributeMemo = null;
         $this->tok = [];
@@ -187,6 +201,7 @@ trait ScannerNotes
     {
         if ($this->notesOpen > 0 && $this->notes === null) {
             $this->altImages?->caretInNote($i);
+            $this->caretInNote = $this->caretInNote || $this->noteImages !== null;
         }
         if (!$this->caretsOrdinary($i)) {
             return false;

@@ -10,8 +10,6 @@ use MarkupCarve\Carve\Attrs;
 use function array_slice;
 use function count;
 use function is_int;
-use function ord;
-use function strlen;
 
 /**
  * Internal scanner stage.
@@ -31,6 +29,9 @@ trait ScannerClosures
     {
         $this->altImages?->closeBracket(count($this->frames) - 1);
         if ($this->frames === []) {
+            // It may close a bracket that a later scan leaves open.
+            $this->reading?->close($i, -1);
+
             return -1;
         }
         $frame = new BracketFrame(...array_pop($this->frames));
@@ -338,21 +339,12 @@ trait ScannerClosures
         return substr($this->t, $frame->contentStart, $close - $frame->contentStart);
     }
 
+    /**
+     * The source without the backslashes that escape ASCII punctuation. Many scans may form an image around a long text.
+     */
     private function altText(string $source): string
     {
-        $out = '';
-        $length = strlen($source);
-        for ($i = 0; $i < $length; $i++) {
-            if ($source[$i] === '\\' && $i + 1 < $length) {
-                $ch = ord($source[$i + 1]);
-                if (($ch >= 33 && $ch <= 47) || ($ch >= 58 && $ch <= 64) || ($ch >= 91 && $ch <= 96) || ($ch >= 123 && $ch <= 126)) {
-                    $i++;
-                }
-            }
-            $out .= $source[$i];
-        }
-
-        return $out;
+        return str_contains($source, '\\') ? preg_replace('/\\\\([!-\/:-@\[-`{-~])/', '$1', $source) ?? $source : $source;
     }
 
     /**

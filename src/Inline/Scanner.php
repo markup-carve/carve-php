@@ -27,6 +27,7 @@ final class Scanner
     use ScannerDelimiters;
     use ScannerFrames;
     use ScannerNotes;
+    use ScannerParts;
     use ScannerClosures;
 
     /**
@@ -167,12 +168,12 @@ final class Scanner
     /**
      * @var int
      */
-    private const F_IMAGE = 1;
+    public const F_IMAGE = 1;
 
     /**
      * @var int
      */
-    private const F_FOOTNOTE = 2;
+    public const F_FOOTNOTE = 2;
 
     /**
      * @var int
@@ -487,23 +488,22 @@ final class Scanner
      */
     public function scan(): array
     {
-        $t = $this->t;
         $n = $this->n;
-        $this->altImages?->startScan($this->front);
+        $this->begin();
         $i = $this->from;
-        $this->textStart = $i;
-        if ($this->front !== null) {
-            $this->resume($this->front);
-        }
         while ($i < $n) {
             if ($i >= $this->goal && $this->endsPart($i)) {
                 $n = $i;
 
                 break;
             }
-            $i += strcspn($t, self::SPECIALS, $i);
+            $text = strcspn($this->t, self::SPECIALS, $i);
+            $i += $text;
             if ($i >= $n) {
                 break;
+            }
+            if ($text > 0 && $this->noteImages !== null && $i >= $this->goal) {
+                continue;
             }
             $i = $this->step($i);
         }
@@ -515,6 +515,7 @@ final class Scanner
         }
         if ($this->front !== null) {
             $this->mark = $this->markAt($n);
+            $this->roomAtEnd = $this->roomLeft();
         }
         $this->frames = [];
         $this->notesOpen = 0;
@@ -523,6 +524,16 @@ final class Scanner
         $this->tok = [];
 
         return $tokens;
+    }
+
+    private function begin(): void
+    {
+        $this->altImages?->startScan($this->front);
+        $this->textStart = $this->from;
+        if ($this->front !== null) {
+            $this->resume($this->front);
+        }
+        $this->startReading();
     }
 
     /**
@@ -545,6 +556,9 @@ final class Scanner
      */
     private function endsPart(int $i): bool
     {
+        if ($this->noteImages !== null) {
+            return $this->endsPass($this->noteImages, $i);
+        }
         if ($this->notesOpen > 0 || $this->notes?->texts->isEmpty() === false || $this->altImages === null) {
             return false;
         }
@@ -572,12 +586,10 @@ final class Scanner
         $this->bareSeen = $mark->bareSeen;
         $this->commentStart = $mark->commentStart;
         $this->textStart = $mark->textStart;
-        foreach ($mark->frames as $number => $frame) {
-            $frame[1] = $number;
-            $this->frames[] = $frame;
-            // Stands for the opener and all behind it up to the mark.
-            $this->tok[] = [self::TEXT, '', $frame[2], $frame[3], false];
-        }
+        $this->textNoteFloors = $mark->textNoteFloors;
+        $this->depthTextNotes = $mark->textNotes;
+        $this->notesOpen = $mark->openNotes;
+        [$this->frames, $this->tok] = $mark->opened();
     }
 
     private function markAt(int $at): ScanMark
@@ -597,6 +609,9 @@ final class Scanner
             $this->textStart,
             $this->altImages?->openImages() ?? 0,
             $this->altImages?->lastKept() ?? -1,
+            $this->textNoteFloors,
+            $this->depthTextNotes,
+            $this->notesOpen,
         );
     }
 }
