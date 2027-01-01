@@ -162,8 +162,27 @@ trait BlockReaderSections
             $this->context->footnotes[] = $note + ['children' => $this->blocks($item)];
         }
         $parts = $this->titled($node);
-        $index = (int)array_search($ordered, $parts['rest'], true);
-        $before = array_slice($parts['rest'], 0, $index);
+        [$visible, $behind] = self::besideNotes($ordered, $parts['rest']);
+
+        return array_merge(
+            $this->flow($visible, $node),
+            $this->notesDirective($node, $parts),
+            $this->flow($behind, $node),
+        );
+    }
+
+    /**
+     * The nodes of a footnote section that are written at its place: those before its list and those behind it.
+     *
+     * @param \MarkupCarve\Carve\Import\HtmlNode $ordered
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $rest
+     *
+     * @return array{array<\MarkupCarve\Carve\Import\HtmlNode>, array<\MarkupCarve\Carve\Import\HtmlNode>}
+     */
+    private static function besideNotes(HtmlNode $ordered, array $rest): array
+    {
+        $index = (int)array_search($ordered, $rest, true);
+        $before = array_slice($rest, 0, $index);
         // The renderer's rule immediately before the list is structural. Check the original order before discarding
         // pre-list headings, so a break separated from the list by a heading remains ordinary content.
         $separator = count($before) - 1;
@@ -178,11 +197,7 @@ trait BlockReaderSections
             static fn (HtmlNode $child): bool => !$child->isElement() || self::headingLevel($child) === null,
         ));
 
-        return array_merge(
-            $this->flow($visible, $node),
-            $this->notesDirective($node, $parts),
-            $this->flow(array_slice($parts['rest'], $index + 1), $node),
-        );
+        return [$visible, array_slice($rest, $index + 1)];
     }
 
     /**
@@ -244,12 +259,31 @@ trait BlockReaderSections
             // A later untitled note section contributes definitions, not a block after this placement point.
             if (Notes::isSection($sibling)) {
                 $later = $this->titled($sibling);
-                if (!isset($later['title']) && !isset($later['groupLabel'])) {
+                if (!isset($later['title']) && !isset($later['groupLabel']) && !self::holdsText($sibling, $later['rest'])) {
                     continue;
                 }
             }
 
             return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Import\HtmlNode $section
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $rest
+     */
+    private static function holdsText(HtmlNode $section, array $rest): bool
+    {
+        $ordered = $section->firstElement('ol');
+        if ($ordered === null) {
+            return false;
+        }
+        foreach (array_merge(...self::besideNotes($ordered, $rest)) as $node) {
+            if (!$node->isBlank()) {
+                return true;
+            }
         }
 
         return false;
