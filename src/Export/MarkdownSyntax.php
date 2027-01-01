@@ -619,7 +619,9 @@ final class MarkdownSyntax
             if (str_starts_with($written, '|') && isset($lines[$at + 1]) && self::isDelimiterRow($lines[$at + 1], $line)) {
                 $written = '\\' . $written;
             }
-            if ($at > 0 && !str_starts_with($written, '\\') && self::isDelimiterRow($line, $lines[$at - 1])) {
+            // Without a line above, such as behind a dropped one, there is no table for the row to make.
+            $above = $lines[$at - 1] ?? '';
+            if ($above !== '' && !str_starts_with($written, '\\') && self::isDelimiterRow($line, $above)) {
                 $pipe = strpos($written, '|');
                 $written = $pipe === false ? '\\' . $written : substr_replace($written, '\\|', $pipe, 1);
             }
