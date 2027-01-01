@@ -162,19 +162,31 @@ final class StandingTexts
         $paths = [];
         $shorter = min(count($supplied), count($read));
         for ($head = 0; $head < $shorter && $supplied[$head][0] === $read[$head][0]; $head++) {
-            array_push($paths, ...$supplied[$head][1]);
+            array_push($paths, ...$this->texts($supplied[$head]));
         }
         // C2-A-040: what a lost node is written as joins the text in front of it.
         if ($head < $shorter && isset($this->open[$head]) && str_starts_with($read[$head][0], $supplied[$head][0])) {
-            array_push($paths, ...$supplied[$head][1]);
+            array_push($paths, ...$this->texts($supplied[$head]));
         }
         $supplied = array_reverse(array_slice($supplied, $head));
         $read = array_reverse(array_slice($read, $head));
         for ($tail = 0; $tail < $shorter - $head && $supplied[$tail][0] === $read[$tail][0]; $tail++) {
-            array_push($paths, ...$supplied[$tail][1]);
+            array_push($paths, ...$this->texts($supplied[$tail]));
         }
 
         return array_fill_keys($paths, true);
+    }
+
+    /**
+     * The paths of an item. A text of blanks alone has none: it can be the blank that the value beside it lost.
+     *
+     * @param array{string, array<string>} $item
+     *
+     * @return array<string>
+     */
+    private function texts(array $item): array
+    {
+        return trim(strstr($item[0], "\0") ?: '', "\0 \t") === '' ? [] : $item[1];
     }
 
     /**

@@ -46,6 +46,10 @@ trait BlocksRules4
             return;
         }
         $lines = $this->valueLines($node, $path);
+        // C2-B-116: the format name ends at the first blank.
+        if ($node instanceof RawBlock && strpbrk($node->format, " \t") !== false) {
+            $this->w->lose($path, 'raw_block', 'format');
+        }
         $info = $this->fenceInfo($node, $path);
         $run = $this->codeRun($info, $lines);
         $inner = $this->bodyPrefix($prefix, $lines);
@@ -100,12 +104,7 @@ trait BlocksRules4
     {
         $read = $this->w->read;
         if ($node instanceof RawBlock) {
-            // C2-B-116: the format name ends at the first blank.
-            if (strpbrk($node->format, " \t\r\n") !== false) {
-                $this->w->lose($path, 'raw_block', 'format');
-            }
-
-            return Shape::RAW_FORMAT . $node->format;
+            return Shape::RAW_FORMAT . ($read->string($node, 'format') ?? '');
         }
         $syntax = $read->string($node, 'syntax') ?? '';
         // C2-B-122: the parser reads only a run of language-word characters as the syntax.
