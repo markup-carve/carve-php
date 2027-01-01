@@ -73,7 +73,9 @@ final readonly class StrayCode
 
         $hosts = $settled->reporting((new StandingHosts($this->read))->settled($tree, $settled));
 
-        return (new StandingTexts($this->read))->settled($tree, $hosts);
+        $standing = $hosts->reporting((new StandingTexts($this->read))->settled($tree, $hosts));
+
+        return (new StableEscapes($this->read))->in($tree, $standing, static fn (Document $read): WriteResult => $write($read, null));
     }
 
     /**
