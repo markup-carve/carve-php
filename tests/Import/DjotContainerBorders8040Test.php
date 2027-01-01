@@ -23,7 +23,10 @@ final class DjotContainerBorders8040Test extends TestCase
     {
         yield 'a term in an item' => ["- : {.a\n     - word\n\n- next\n", "- :: {.a\n     \\- word\n  : %%\n- next\n"];
         yield 'a term in the last item' => ["- : {.a\n     - word\n\n", "- :: {.a\n     \\- word\n  : %%\n"];
-        yield 'a term in a task item' => ["- [ ] : {.a\n         - word\n\n- [ ] next\n", "- [ ] :: {.a\n         \\- word\n      : %%\n- [ ] next\n"];
+        yield 'a term in a task item' => [
+            "- [ ] : {.a\n         - word\n\n- [ ] next\n",
+            "- [ ] :: {.a\n         \\- word\n      : %%\n- [ ] next\n",
+        ];
         yield 'an item' => ["- {.a\n   - word\n\nnext\n", "- \\{.a\n  \\- word\n\nnext\n"];
         yield 'a description' => ["- : a\n\n    {.a\n      - word\n\n- next\n", "- :: a\n  : \\{.a\n    \\- word\n- next\n"];
     }
@@ -102,7 +105,10 @@ final class DjotContainerBorders8040Test extends TestCase
     {
         yield 'a reference' => ["> :\n  > [x]: u\n\n[see][x]\n", "> :: %%\n> : %%\n\n[see](u)\n"];
         yield 'a reference in an item' => ["- > :\n    > [x]: u\n\n[see][x]\n", "- > :: %%\n  > : %%\n\n[see](u)\n"];
-        yield 'a reference below a later marker' => ["> : a\n> :\n  > [x]: u\n\n[see][x]\n", "> :: a\n> : %%\n> :: %%\n> : %%\n\n[see](u)\n"];
+        yield 'a reference below a later marker' => [
+            "> : a\n> :\n  > [x]: u\n\n[see][x]\n",
+            "> :: a\n> : %%\n> :: %%\n> : %%\n\n[see](u)\n",
+        ];
         yield 'a reference above a term' => ["> :\n  > [x]: u\n  > b\n\n[see][x]\n", "> :: b\n> : %%\n\n[see](u)\n"];
         yield 'a note' => ["> :\n  > [^n]: u\n\nsee[^n]\n", "> :: %%\n> : %%\n\n[^n]: u\n\nsee[^n]\n"];
     }
