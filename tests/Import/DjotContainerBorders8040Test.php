@@ -167,6 +167,9 @@ final class DjotContainerBorders8040Test extends TestCase
         yield 'a blank line below a group that failed before it' => ["1. {.a\n    b\n\n1. c\n", ". \\{.a\n  b\n\n. c\n"];
         yield 'a blank line below a group that ended before it' => ["- {\n   } tail\n\n- b\n", "- {\n  } tail\n\n- b\n"];
         yield 'a blank line below a class that ended before it' => ["* {.a\n   .b} c\n    \n* d\n", "- \\{.a\n  .b} c\n\n- d\n"];
+        yield 'a list below more than one line of text' => ["- b\n\n- x\n  y\n\n  - z\n", "- b\n\n- x\n  y\n\n  - z\n"];
+        yield 'the same below an empty item' => ["-\n\n- x\n  y\n\n  - z\n", "- %%\n\n- x\n  y\n\n  - z\n"];
+        yield 'the same in a tight list' => ["- b\n- x\n  y\n\n  - z\n", "- b\n- x\n  y\n  - z\n"];
         yield 'a plain list stays tight' => ["- a\n\n- - x\n", "- a\n- - x\n"];
         yield 'a list above the blank line takes it' => ["- [ ] - x\n\n- [ ] a\n", "- [ ] - x\n- [ ] a\n"];
     }

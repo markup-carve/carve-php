@@ -70,6 +70,12 @@ trait DjotListTightness
         $body = ['line' => $lineMap[0] ?? -1, 'loose' => false, 'list' => false, 'endsInList' => false];
         $blank = false;
         $first = true;
+        // The library reads the text of an item without its blocks, so the lines start below it.
+        $text = $this->djotInline->firstLine($item->getChildren()[0] ?? $item);
+        if ($text !== null && $text < $body['line']) {
+            $body['line'] = $text;
+            $first = false;
+        }
         foreach ($lines as $at => $line) {
             if (IndentationHelper::isBlankLine($line)) {
                 $source = $lineMap[$at] ?? -1;
