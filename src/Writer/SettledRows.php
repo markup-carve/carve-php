@@ -144,7 +144,8 @@ final readonly class SettledRows
             // A pipe behind a backslash splits no cell, and one in code leaves the code open in the part before it.
             $cells = (array)preg_split('/(?<!\\\\)\|/', $source);
             foreach ($cells as $at => $cell) {
-                if (str_contains((string)preg_replace(self::CODE, '', (string)$cell), '`')) {
+                // A cell too long for the pattern stays open.
+                if (str_contains(preg_replace(self::CODE, '', (string)$cell) ?? '`', '`')) {
                     return null;
                 }
                 $cells[$at] = (string)preg_replace($escaped, $run, (string)$cell, -1, $count);

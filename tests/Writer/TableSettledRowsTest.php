@@ -79,24 +79,41 @@ final class TableSettledRowsTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string, string}> The HTML of a row and its source.
+     * @return array<string, array{string, string, string}> The HTML of a row, its source, and that source without an escape.
      */
     public static function open(): array
     {
+        $long = str_repeat('a', 1500);
+
         return [
-            'a dot behind code with a pipe' => ['<tr><td>... <code>x|y</code> 3.5</td><td>b</td></tr>', '| \\... `x|y` 3\.5 | b |'],
-            'a text like an autolink' => ['<tr><td>x &lt; y &lt;a:b&gt;</td><td>b</td></tr>', '| x \< y \<a:b> | b |'],
+            'a dot behind code with a pipe' => [
+                '<tr><td>... <code>x|y</code> 3.5</td><td>b</td></tr>', '| \\... `x|y` 3\\.5 | b |', '| \\... `x|y` 3.5 | b |',
+            ],
+            'a dot behind long code with a pipe' => [
+                "<tr><td>... <code>{$long}|y</code> {$long} 3.5</td><td>b</td></tr>",
+                "| \\... `{$long}|y` {$long} 3\\.5 | b |",
+                "| \\... `{$long}|y` {$long} 3.5 | b |",
+            ],
+            'a text like an autolink' => [
+                '<tr><td>x &lt; y &lt;a:b&gt;</td><td>b</td></tr>', '| x \\< y \\<a:b> | b |', '| x < y \\<a:b> | b |',
+            ],
         ];
     }
 
     #[DataProvider('open')]
-    public function testARowWhoseEscapesDependOnEachOtherIsWrittenAgain(string $row, string $source): void
+    public function testARowWhoseEscapesDependOnEachOtherIsWrittenAgain(string $row, string $source, string $open): void
     {
-        $result = Carve::importDocument('<table>' . self::LOSSY . $row . '</table>');
+        $limit = (string)ini_set('pcre.backtrack_limit', '1000');
+        $jit = (string)ini_set('pcre.jit', '0');
+        try {
+            $tree = Carve::importDocument('<table>' . self::LOSSY . $row . '</table>')->tree;
 
-        self::assertSame("| a b | x |\n" . $source . "\n", $result->source);
-        self::assertSame($result->source, Carve::format($result->source));
-        self::assertSame(1, self::rowsWrittenAgain($result->tree, $result->source));
+            self::assertSame("| a b | x |\n" . $source . "\n", self::repaired($tree, "| a b | x |\n" . $open . "\n", $rows)->source);
+            self::assertSame(1, $rows);
+        } finally {
+            ini_set('pcre.backtrack_limit', $limit);
+            ini_set('pcre.jit', $jit);
+        }
     }
 
     /**
