@@ -6,6 +6,17 @@
                 "code": "profile-construct-degraded",
                 "severity": "warning",
                 "channel": "render-loss",
+                "message": "Degraded a construct the profile \"comment\" does not allow: snippet_definition.",
+                "path": "/children/0",
+                "range": {
+                    "startOffset": 0,
+                    "endOffset": 10
+                }
+            },
+            {
+                "code": "profile-construct-degraded",
+                "severity": "warning",
+                "channel": "render-loss",
                 "message": "Degraded a construct the profile \"comment\" does not allow: footnote_ref.",
                 "path": "/children/0/children/0",
                 "range": {
@@ -41,6 +52,17 @@
     "{$s}: x[^n] y\n\n{{ $s }} [^m] {{ $s }}.\n\n[^n]: Note\n": {
         "html": "<p>x[^n] y [^m] x[^n] y.</p>",
         "diagnostics": [
+            {
+                "code": "profile-construct-degraded",
+                "severity": "warning",
+                "channel": "render-loss",
+                "message": "Degraded a construct the profile \"comment\" does not allow: snippet_definition.",
+                "path": "/children/0",
+                "range": {
+                    "startOffset": 0,
+                    "endOffset": 13
+                }
+            },
             {
                 "code": "profile-construct-degraded",
                 "severity": "warning",
