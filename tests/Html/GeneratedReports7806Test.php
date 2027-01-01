@@ -6,6 +6,12 @@ namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Extension\Name;
+use MarkupCarve\Carve\Include\IncludeRequest;
+use MarkupCarve\Carve\Include\IncludeResolver;
+use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -29,6 +35,24 @@ final class GeneratedReports7806Test extends TestCase
 
         $this->assertSame($expected, array_map(
             static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+            $rendered->diagnostics,
+        ));
+    }
+
+    public function testAnIncludeInAContainerWithARendererIsReportedOnce(): void
+    {
+        $resolver = new class implements IncludeResolver {
+            public function resolve(IncludeRequest $request): IncludeResponse
+            {
+                return new IncludeResponse("x\n", 'mem:x');
+            }
+        };
+        $options = new Options(roundtrip: true, extensions: [Name::Details], includes: new Includes($resolver));
+        $rendered = Carve::renderWithDiagnostics("::: details \"S\"\n{{ b.crv }}\n:::\n", $options);
+
+        $this->assertStringContainsString('<details>', $rendered->html);
+        $this->assertSame(['include-expanded-roundtrip'], array_map(
+            static fn (Diagnostic $entry): string => $entry->code->value,
             $rendered->diagnostics,
         ));
     }
