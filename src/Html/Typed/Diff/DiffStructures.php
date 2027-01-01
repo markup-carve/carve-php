@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed\Diff;
 
+use Closure;
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
-use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
@@ -62,9 +63,14 @@ final readonly class DiffStructures
      * @param \MarkupCarve\Carve\Html\Typed\Diff\TypedDiffRenderer $diff
      * @param \MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup $markup
      * @param \MarkupCarve\Carve\Html\Typed\Diff\DiffAlignment<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param \Closure(\MarkupCarve\Carve\Ast\BlockContent): bool $visible Whether the render writes a block.
      */
-    public function __construct(private TypedDiffRenderer $diff, private DiffMarkup $markup, private DiffAlignment $nodes)
-    {
+    public function __construct(
+        private TypedDiffRenderer $diff,
+        private DiffMarkup $markup,
+        private DiffAlignment $nodes,
+        private Closure $visible,
+    ) {
     }
 
     public function quote(BlockQuote $old, BlockQuote $next, string $html): string
@@ -205,24 +211,18 @@ final readonly class DiffStructures
     }
 
     /**
-     * The blocks of an item or description from the first that writes more than comments, which render lays out as the lead.
+     * The blocks of an item or description from the first that writes something, which render lays out as the lead.
      *
      * @return list<\MarkupCarve\Carve\Ast\Node>
      */
     private function blocksOf(Node $node): array
     {
         $blocks = $this->diff->children($node) ?? [];
-        while ($blocks !== [] && $this->isComment($blocks[0])) {
+        while ($blocks !== [] && $blocks[0] instanceof BlockContent && !($this->visible)($blocks[0])) {
             array_shift($blocks);
         }
 
         return $blocks;
-    }
-
-    private function isComment(Node $node): bool
-    {
-        return $node instanceof Comment || ($node instanceof Paragraph && $node->children !== [] && $node->caption === null
-            && array_filter($node->children, static fn (object $child): bool => !$child instanceof Comment) === []);
     }
 
     /**

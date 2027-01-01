@@ -34,6 +34,16 @@ final class DiffReviewEdges8736Test extends TestCase
         $this->assertAfterSide(sprintf($source, 'old'), sprintf($source, 'new'), new Options(roundtrip: true));
     }
 
+    public function testCommentLinesInFrontOfAnItemAreNoBlockOfIt(): void
+    {
+        foreach (["- %%%% x%s\n\n  same %s", ":: t\n: %%%% x%s\n\n  same %s"] as $item) {
+            $old = sprintf($item, "\n  %% y", 'old');
+            $next = sprintf($item, '', 'new');
+            self::assertStringContainsString('same <del', $this->assertAfterSide($old, $next, new Options()));
+            self::assertStringContainsString('same <del', $this->assertAfterSide($next, $old, new Options()));
+        }
+    }
+
     /**
      * @return \Generator<string, array{string, string, int}>
      */

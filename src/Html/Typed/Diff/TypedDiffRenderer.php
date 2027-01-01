@@ -121,7 +121,7 @@ final class TypedDiffRenderer
         $this->nodes = new DiffAlignment($keys->identity(...), $keys->compatible(...));
         $this->inlines = new DiffInlineAlignment($this->nodes, $profiled);
         $this->tokens = new DiffAlignment(static fn (string $token): string => $token);
-        $this->structures = new DiffStructures($this, $markup, $this->nodes);
+        $this->structures = new DiffStructures($this, $markup, $this->nodes, $this->nextHtml->visible(...));
         $this->oldDefinitions = new FragmentDefinitions($old);
         $this->nextDefinitions = new FragmentDefinitions($next);
     }
