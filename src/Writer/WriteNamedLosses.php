@@ -48,6 +48,9 @@ trait WriteNamedLosses
         if (!$aligned && $this->fieldsOnly->covers($tree, $written)) {
             return $written;
         }
+        // C2-X-023: a cell reads back with the core form of an extension source, which is no loss.
+        $core = $this->withCoreSources($tree, $options);
+        $this->coreSources = null;
 
         return (new TableRepair(
             $this->nodeRead,
@@ -55,6 +58,6 @@ trait WriteNamedLosses
             $parse,
             $aligned,
             fn (Document $tables, Layout $layout): string => $this->bareSource($tables, $layout, $options, []),
-        ))->with($tree, $written, $onlyBlocks);
+        ))->with($core, $written, $onlyBlocks);
     }
 }

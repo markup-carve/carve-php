@@ -44,6 +44,50 @@ final class ReportOncePerLossTest extends TestCase
     }
 
     /**
+     * C2-X-023: a written extension source is no loss, also in a table that is repaired for another cell.
+     *
+     * @return array<string, array{string, string, list<string>}>
+     */
+    public static function rows(): array
+    {
+        $wiki = '{"type":"inline_extension","name":"a.b","version":"1","children":[],'
+            . '"fallback":[{"type":"text","value":"q"}],"source":{"form":"inline","name":"wiki","body":"m"}}';
+        $blank = '{"type":"text","value":"a\\n\\nb"}';
+        $cell = '/children/0/children/0/children/0/children/';
+
+        return [
+            'text that holds a blank line' => [
+                self::cell($wiki) . ',' . self::cell($blank),
+                "| :wiki[m] | a  b |\n",
+                ["field-unspellable {$cell}1/children/0/children/0/value"],
+            ],
+            'source behind a letter' => [
+                self::cell('{"type":"text","value":"A"},' . $wiki) . ',' . self::cell($blank),
+                "{table header-rows=0}\n```csv\nAq,\"a\n\nb\"\n```\n",
+                ["structure-unspellable {$cell}0/children/0/children/1"],
+            ],
+            'no other loss' => [self::cell($wiki) . ',' . self::cell('{"type":"text","value":"a"}'), "| :wiki[m] | a |\n", []],
+        ];
+    }
+
+    /**
+     * @param string $cells
+     * @param string $source
+     * @param list<string> $reports
+     */
+    #[DataProvider('rows')]
+    public function testExtensionSourceInRow(string $cells, string $source, array $reports): void
+    {
+        self::assertWrites(
+            '{"type":"table","columns":[{"type":"table_column"},{"type":"table_column"}],"children":[{"type":"table_body",'
+                . '"children":[{"type":"table_row","children":[' . $cells . ']}]}]}',
+            $source,
+            $reports,
+            '{"name":"a.b","version":"1","required":false,"slots":[]}',
+        );
+    }
+
+    /**
      * @param string $block
      * @param string $source
      * @param list<string> $reports
@@ -65,5 +109,10 @@ final class ReportOncePerLossTest extends TestCase
     private static function raw(string $format, string $attrs): string
     {
         return '{"type":"raw_inline","format":"' . $format . '","value":"<b>"' . $attrs . '}';
+    }
+
+    private static function cell(string $inlines): string
+    {
+        return '{"type":"table_cell","header":false,"children":[{"type":"cell_paragraph","children":[' . $inlines . ']}]}';
     }
 }
