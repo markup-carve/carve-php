@@ -30,17 +30,27 @@ final class BracketText
     private const PLACES = "[]`%<{\n";
 
     /**
-     * @var array<int> The offset of each place, in source order: a line start, a backtick or the first of some brackets.
+     * The bits of a place behind its offset, which hold how many brackets open there, shifted by a half to be positive.
+     *
+     * @var int
      */
-    public array $offsets = [];
+    private const STEP_BITS = 32;
 
     /**
-     * @var array<int> How many brackets open at each place, or close where that is negative.
+     * @var int
      */
-    public array $steps = [];
+    private const HALF = 1 << 31;
 
     /**
-     * @var array<bool> Whether a line starts there.
+     * One number per place, as a span of many brackets has as many places: a line start, a backtick or the first of some
+     * brackets, in source order.
+     *
+     * @var array<int>
+     */
+    private array $places = [];
+
+    /**
+     * @var array<int, true> The numbers of the places where a line starts.
      */
     public array $starts = [];
 
@@ -138,12 +148,12 @@ final class BracketText
      */
     private function addStep(int $at, int $step, bool $joins): bool
     {
-        $last = count($this->steps) - 1;
+        $last = count($this->places) - 1;
         if ($step === 0) {
             return $joins;
         }
-        if ($joins && ($this->steps[$last] < 0) === ($step < 0)) {
-            $this->steps[$last] += $step;
+        if ($joins && ($this->step($last) < 0) === ($step < 0)) {
+            $this->places[$last] += $step;
         } else {
             $this->add($at, $step, false);
         }
@@ -157,6 +167,10 @@ final class BracketText
      */
     private function addTail(int $at): bool
     {
+        if ($at < $this->unsureTo && ($this->text[$at] ?? '') === '{') {
+            // Attributes in such a tail may share its end, so they count without a read.
+            return !$this->endsReference($at) && $this->addUnsure($at, self::ANY);
+        }
         $length = $this->tailEnd($at) - $at;
         if ($length <= 1 || $this->endsReference($at)) {
             return false;
@@ -180,7 +194,7 @@ final class BracketText
 
     private function addUnsure(int $at, int $brackets): bool
     {
-        $this->unsure[count($this->offsets)] = $brackets;
+        $this->unsure[count($this->places)] = $brackets;
         $this->lastUnsure = $at;
         $this->add($at, 0, false);
 
@@ -222,7 +236,7 @@ final class BracketText
         // Nested ones are not worth counting each.
         $opens = $at < $this->hiddenTo ? self::ANY : substr_count($this->text, '[', $at, max(0, $end - $at));
         $this->hiddenTo = max($this->hiddenTo, $end);
-        $number = count($this->offsets) - 1;
+        $number = count($this->places) - 1;
         $this->hidden[$number] = ($this->hidden[$number] ?? 0) + max($least, $opens);
     }
 
@@ -292,9 +306,42 @@ final class BracketText
 
     private function add(int $at, int $step, bool $startsLine): void
     {
-        $this->offsets[] = $at;
-        $this->steps[] = $step;
-        $this->starts[] = $startsLine;
+        if ($startsLine) {
+            $this->starts[count($this->places)] = true;
+        }
+        $this->places[] = ($at << self::STEP_BITS) + $step + self::HALF;
+    }
+
+    public function offset(int $number): int
+    {
+        return $this->places[$number] >> self::STEP_BITS;
+    }
+
+    /**
+     * How many brackets open at a place, or close where that is negative.
+     */
+    public function step(int $number): int
+    {
+        return ($this->places[$number] & 2 * self::HALF - 1) - self::HALF;
+    }
+
+    /**
+     * The number of the first place from an offset on.
+     */
+    public function firstFrom(int $at): int
+    {
+        $low = 0;
+        $high = count($this->places);
+        while ($low < $high) {
+            $middle = ($low + $high) >> 1;
+            if ($this->offset($middle) < $at) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        return $low;
     }
 
     private function stepOf(string $text, int $at): int

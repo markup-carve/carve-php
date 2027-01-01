@@ -31,6 +31,7 @@ final class BracketTextTest extends TestCase
      */
     #[TestWith(['](\\\\\\\\', ')', ''])]
     #[TestWith(['](a)', '', '[^'])]
+    #[TestWith([']{a=', 'a}', ''])]
     public function testTailsTakeLinearTime(string $tail, string $end, string $front): void
     {
         $text = static fn (int $count): string => $front . ($front === '' ? '' : str_repeat('a', 8 * $count))

@@ -67,20 +67,20 @@ final class WorstFall
      */
     public function read(int $from, array $steps, array $percents, array $lines): void
     {
-        $next = $this->firstFrom($this->text->offsets, $this->end) - 1;
+        $next = $this->text->firstFrom($this->end) - 1;
         $places = array_keys($steps + $percents);
         sort($places);
         for ($number = count($places) - 1; $number >= 0; $number--) {
             $at = $places[$number];
-            for (; $next >= 0 && $this->text->offsets[$next] > $at; $next--) {
-                $this->back($this->text->offsets[$next], 0, $next, false, $lines);
+            for (; $next >= 0 && $this->text->offset($next) > $at; $next--) {
+                $this->back($this->text->offset($next), 0, $next, false, $lines);
             }
-            $isText = $next >= 0 && $this->text->offsets[$next] === $at;
+            $isText = $next >= 0 && $this->text->offset($next) === $at;
             $this->back($at, $steps[$at] ?? 0, $isText ? $next-- : null, isset($percents[$at]), $lines);
             $this->keepState($at);
         }
-        for (; $next >= 0 && $this->text->offsets[$next] >= $from; $next--) {
-            $this->back($this->text->offsets[$next], 0, $next, false, $lines);
+        for (; $next >= 0 && $this->text->offset($next) >= $from; $next--) {
+            $this->back($this->text->offset($next), 0, $next, false, $lines);
         }
     }
 
@@ -109,7 +109,7 @@ final class WorstFall
         $this->fall = max($this->fall, $this->below);
         $this->below = max(0, $this->below - $step);
         $this->textFall = max($this->textFall, $this->textBelow);
-        $this->textBelow = max(0, $this->textBelow - ($text === null ? 0 : $this->text->steps[$text]));
+        $this->textBelow = max(0, $this->textBelow - ($text === null ? 0 : $this->text->step($text)));
         if ($text !== null && isset($this->text->hidden[$text])) {
             $this->textBelow += $this->text->hidden[$text];
             $this->textFall = max($this->textFall, $this->textBelow);
@@ -120,7 +120,7 @@ final class WorstFall
         if ($text !== null && isset($this->text->unsure[$text])) {
             $this->addUnsure($this->text->unsure[$text]);
         }
-        if ($text !== null && $this->text->starts[$text]) {
+        if ($text !== null && isset($this->text->starts[$text])) {
             if (isset($lines[$at])) {
                 $this->textBelow = $this->below;
                 $this->textFall = $this->fall;
@@ -183,27 +183,5 @@ final class WorstFall
         }
 
         return $low - 1;
-    }
-
-    /**
-     * The number of the first of the ascending offsets that is not in front of another one.
-     *
-     * @param array<int> $offsets
-     * @param int $at
-     */
-    private function firstFrom(array $offsets, int $at): int
-    {
-        $low = 0;
-        $high = count($offsets);
-        while ($low < $high) {
-            $middle = ($low + $high) >> 1;
-            if ($offsets[$middle] < $at) {
-                $low = $middle + 1;
-            } else {
-                $high = $middle;
-            }
-        }
-
-        return $low;
     }
 }

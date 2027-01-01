@@ -175,9 +175,11 @@ final class ImagesBehindOpenNotes8723Test extends TestCase
     /**
      * Brackets in a code span take no memory of their own.
      */
-    public function testManyBracketsInACodeSpanTakeLittleMemory(): void
+    #[TestWith([']', 200_000])]
+    #[TestWith(['[]', 300_000])]
+    public function testManyBracketsInACodeSpanTakeLittleMemory(string $brackets, int $count): void
     {
-        $source = str_repeat(self::OPEN_NOTE, 40) . 'x `' . str_repeat(']', 200_000) . "`\n";
+        $source = str_repeat(self::OPEN_NOTE, 40) . 'x `' . str_repeat($brackets, $count) . "`\n";
         $before = memory_get_usage();
         memory_reset_peak_usage();
         $html = Carve::render($source);
