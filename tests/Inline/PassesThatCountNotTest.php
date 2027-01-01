@@ -52,6 +52,13 @@ final class PassesThatCountNotTest extends TestCase
         self::assertSame(1, substr_count($html, '<img '));
     }
 
+    public function testAPercentBetweenTwoThatOneReadWouldSettleIsReadInItsTurn(): void
+    {
+        $html = Carve::render(self::front() . "![^[ %%\n^[[^]\n[![^[[^[][[``]] %%[[\n``] %%]()");
+
+        self::assertSame(1, substr_count($html, '<img '));
+    }
+
     public function testManyHiddenPercentSignsAreNotEachReadForOnTheirOwn(): void
     {
         $seconds = static function (int $count): float {
