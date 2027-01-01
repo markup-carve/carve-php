@@ -77,6 +77,13 @@ final class BracketText
     private int $lastOpener = -1;
 
     /**
+     * The opener whose label was read last as a footnote reference, and the end of that, or -1: many closers may follow it.
+     */
+    private int $labelOpener = -1;
+
+    private int $referenceEnd = -1;
+
+    /**
      * Where the last label that was read starts, and its end, or one behind the text: many openers may share one.
      */
     private int $labelFrom = 0;
@@ -234,7 +241,7 @@ final class BracketText
     {
         $next = $this->text[$at] ?? '';
         if ($next === '(') {
-            return $this->tails->read($at)[2] ?? -1;
+            return $this->tails->end($at);
         }
         if ($next === '[') {
             return strspn($this->text, '^@', $at + 1, 1) === 1 ? -1 : $this->labelEnd($at + 1);
@@ -273,10 +280,14 @@ final class BracketText
      */
     private function endsReference(int $at): bool
     {
-        $label = $this->lastOpener + 2;
+        if ($this->lastOpener !== $this->labelOpener) {
+            $label = $this->lastOpener + 2;
+            $this->labelOpener = $this->lastOpener;
+            $this->referenceEnd = ($this->text[$label - 1] ?? '') === '^'
+                && preg_match('/\G[\w-]++\]/', $this->text, $match, offset: $label) === 1 ? $label + strlen($match[0]) : -1;
+        }
 
-        return $this->lastOpener >= 0 && ($this->text[$label - 1] ?? '') === '^' && $label < $at - 1
-            && preg_match('/\G[\w-]++\]/', $this->text, $match, offset: $label) === 1 && $label + strlen($match[0]) === $at;
+        return $this->referenceEnd === $at;
     }
 
     private function add(int $at, int $step, bool $startsLine): void

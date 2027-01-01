@@ -26,6 +26,23 @@ final class BracketTextTest extends TestCase
     }
 
     /**
+     * Nested destinations share their text, and only the end of each counts (C2-I-066). So do the closers behind one long
+     * label.
+     */
+    #[TestWith(['](\\\\\\\\', ')', ''])]
+    #[TestWith(['](a)', '', '[^'])]
+    public function testTailsTakeLinearTime(string $tail, string $end, string $front): void
+    {
+        $text = static fn (int $count): string => $front . ($front === '' ? '' : str_repeat('a', 8 * $count))
+            . str_repeat($tail, $count) . str_repeat($end, $count);
+        $small = $text(1000);
+        $large = $text(8000);
+        $excess = Linearity::excess(static fn () => new BracketText($small), static fn () => new BracketText($large), 8);
+
+        self::assertLessThanOrEqual(Linearity::LIMIT, $excess);
+    }
+
+    /**
      * A reference hides the openers in its own label, or else its own, and one behind an escaped bracket is in the label.
      */
     public function testALabelEndsAtItsOwnBracket(): void
