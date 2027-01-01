@@ -68,4 +68,20 @@ final class TableCell
     public function __construct(public int $start, public int $end)
     {
     }
+
+    /**
+     * The number of `<` cells directly behind a cell (C2-B-172).
+     *
+     * @param array<int, self> $cells
+     * @param int $column
+     */
+    public static function runBehind(array $cells, int $column): int
+    {
+        $run = 0;
+        while (($cells[$column + 1 + $run]->mark ?? '') === '<') {
+            $run++;
+        }
+
+        return $run;
+    }
 }

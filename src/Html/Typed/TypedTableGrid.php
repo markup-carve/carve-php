@@ -179,6 +179,62 @@ final class TypedTableGrid
     }
 
     /**
+     * The number of `<` cells directly behind a cell.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $line
+     * @param int $at
+     */
+    private function runBehind(array $line, int $at): int
+    {
+        $run = 0;
+        while (($line[$at + 1 + $run] ?? null) instanceof TableCell && $line[$at + 1 + $run]->span === TableCellSpan::Colspan) {
+            $run++;
+        }
+
+        return $run;
+    }
+
+    /**
+     * C2-B-172: the cell a mark touches. A mark beside a cell of several rows, below another column than the first one
+     * or in another group joins nothing.
+     *
+     * @param \MarkupCarve\Carve\Ast\Enum\TableCellSpan|null $span
+     * @param int $r
+     * @param int $c
+     * @param array<array<int, int>> $owner
+     * @param array<int, array{0: int, 1: int}> $start
+     * @param array<int, array{0: int, 1: int}> $end
+     */
+    private function target(?TableCellSpan $span, int $r, int $c, array $owner, array $start, array $end): ?int
+    {
+        $o = match ($span) {
+            TableCellSpan::Colspan => $owner[$r][$c - 1] ?? null,
+            TableCellSpan::Rowspan => $owner[$r - 1][$c] ?? null,
+            default => null,
+        };
+        if ($o === null) {
+            return null;
+        }
+        $joins = $span === TableCellSpan::Colspan
+            ? $start[$o][0] === $r && $end[$o][0] === $r
+            : $start[$o][1] === $c && $this->rows[$r - 1]->group === $this->rows[$r]->group;
+
+        return $joins ? $o : null;
+    }
+
+    /**
+     * @param array{0: int, 1: int} $end
+     * @param int $r
+     * @param int $c
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function reach(array $end, int $r, int $c): array
+    {
+        return [max($end[0], $r), max($end[1], $c)];
+    }
+
+    /**
      * TableGrid::deriveSpans(): a mark extends the cell to its left or above; the owner spans to its farthest mark.
      */
     private function derive(): void
@@ -187,32 +243,32 @@ final class TypedTableGrid
         $start = [];
         $end = [];
         foreach ($this->rows as $r => $entry) {
-            $row = $entry->row;
-            foreach ($row->children as $cell) {
+            $line = $entry->row->children;
+            $wide = null;
+            $wideEnd = 0;
+            foreach ($line as $at => $cell) {
                 if (!$cell instanceof TableCell) {
                     continue;
                 }
                 $id = spl_object_id($cell);
                 $c = $this->column[$id];
-                $o = match ($cell->span) {
-                    TableCellSpan::Colspan => $owner[$r][$c - 1] ?? null,
-                    TableCellSpan::Rowspan => $owner[$r - 1][$c] ?? null,
-                    default => null,
-                };
-                // C2-B-172: a mark beside a cell of several rows, below one of several columns or in another group joins nothing.
-                if (
-                    $o !== null && ($cell->span === TableCellSpan::Colspan
-                    ? $start[$o][0] !== $r || $end[$o][0] !== $r
-                    : $start[$o][1] !== $c || $end[$o][1] !== $c || $this->rows[$r - 1]->group !== $entry->group)
-                ) {
-                    $o = null;
+                if ($wide !== null && $at < $wideEnd) {
+                    $owner[$r][$c] = $wide;
+
+                    continue;
+                }
+                $o = $this->target($cell->span, $r, $c, $owner, $start, $end);
+                if ($o !== null && $cell->span === TableCellSpan::Rowspan && $end[$o][1] > $c) {
+                    // C2-B-172: below a wider cell, the run behind the `^` has to cover exactly the other columns.
+                    $wide = $o = $this->runBehind($line, $at) === $end[$o][1] - $c ? $o : null;
+                    $wideEnd = $at + 1 + ($o === null ? 0 : $end[$o][1] - $c);
                 }
                 if ($o === null) {
                     $o = $id;
                     $start[$id] = [$r, $c];
                     $end[$id] = [$r, $c];
                 } else {
-                    $end[$o] = [max($end[$o][0], $r), max($end[$o][1], $c)];
+                    $end[$o] = $this->reach($end[$o], $r, $c);
                 }
                 $owner[$r][$c] = $o;
             }

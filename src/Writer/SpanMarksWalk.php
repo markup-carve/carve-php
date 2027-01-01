@@ -242,14 +242,13 @@ final class SpanMarksWalk
         // A `^` the tree holds at the column is the mark of its row, so none is added.
         while (isset($this->pending[$this->column]) && $this->pending[$this->column][1] > 0 && $this->read->span($next) !== 'rowspan') {
             [$at, , $width, $isCut] = $this->pending[$this->column];
-            // A `^` below a cell of more than one column joins nothing, so that row span stays unspelled.
-            if ($width === 1) {
-                // A `^` with no cell right above it is text, so an empty cell holds the column.
-                $this->out[] = [$isCut ? $this->read->emptyCell() : $this->read->spanMark('rowspan'), $at];
-                $added = true;
-            } else {
-                $this->addUnspelled($at);
+            // A `^` with no cell right above it is text, so an empty cell holds each column.
+            $this->out[] = [$isCut ? $this->read->emptyCell() : $this->read->spanMark('rowspan'), $at];
+            // C2-B-172: below a wider cell, the `^` joins with one `<` for each other column behind it.
+            for ($behind = 1; $behind < $width; $behind++) {
+                $this->out[] = [$isCut ? $this->read->emptyCell() : $this->read->spanMark('colspan'), $at];
             }
+            $added = true;
             $this->pending[$this->column][1]--;
             $this->column += $width;
         }

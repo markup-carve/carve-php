@@ -20,6 +20,13 @@ final class TableSpans
     private array $below = [];
 
     /**
+     * The columns behind the first one of a cell in `$below` (C2-B-172).
+     *
+     * @var array<int, bool>
+     */
+    private array $behind = [];
+
+    /**
      * @var array<int, int>
      */
     private array $cut = [];
@@ -125,12 +132,15 @@ final class TableSpans
      */
     public function covered(array &$cells): void
     {
+        $first = $this->column;
         while (($this->below[$this->column] ?? 0) > $this->row || ($this->cut[$this->column] ?? 0) > $this->row) {
-            if (($this->below[$this->column] ?? 0) <= $this->row) {
+            $isBehind = $this->behind[$this->column] ?? false;
+            // A cell of this row over the first column of a span from above leaves the other columns without a mark.
+            if (($this->below[$this->column] ?? 0) <= $this->row || ($isBehind && $first === $this->column)) {
                 $empty = ['type' => 'cell_paragraph', 'children' => []];
                 $cells[] = ['type' => 'table_cell', 'header' => $this->header, 'children' => [$empty]];
             } elseif (!$this->bare && !$this->countsOnly) {
-                $cells[] = ['type' => 'table_cell', 'header' => false, 'span' => 'rowspan', 'children' => []];
+                $cells[] = ['type' => 'table_cell', 'header' => false, 'span' => $isBehind ? 'colspan' : 'rowspan', 'children' => []];
             }
             $this->column++;
         }
@@ -168,7 +178,7 @@ final class TableSpans
         $this->cell++;
         $marks = !$this->bare && !$this->countsOnly;
         $full = Kit::spanCount($attrs['rowspan'] ?? null);
-        $rowspan = $colspan > 1 && !$this->bare ? 1 : min($full, $left);
+        $rowspan = min($full, $left);
         if ($colspan > 1) {
             $cell['colspan'] = $count;
         }
@@ -182,6 +192,7 @@ final class TableSpans
             }
             if ($rowspan > 1) {
                 $this->below[$this->column] = $this->row + $rowspan;
+                $this->behind[$this->column] = $offset > 0;
             }
             if (!$this->bare && $full > $rowspan) {
                 $this->cut[$this->column] = $this->row + $full;

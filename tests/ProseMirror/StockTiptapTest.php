@@ -95,7 +95,7 @@ final class StockTiptapTest extends TestCase
         $this->assertSame("|= h |= i |\n| | a | b |\n", $this->assertSavesAsItsSourceParses($doc));
     }
 
-    public function testACellSpanningBothWaysKeepsItsColumnsAndReportsItsRows(): void
+    public function testACellSpanningBothWaysKeepsItsRowsAndColumns(): void
     {
         $doc = self::table([
             [self::cell('tableCell', 'a', ['colspan' => 2, 'rowspan' => 2])],
@@ -103,11 +103,8 @@ final class StockTiptapTest extends TestCase
         ]);
         $bridge = new ProseMirrorToCarve();
 
-        $this->assertSame("| a | < |\n| | | b | c |\n", $bridge->convert($doc));
-        $this->assertSame(
-            [['path' => '/content/0/content/0/content/0', 'type' => 'tableCell', 'attribute' => 'rowspan', 'value' => 2]],
-            IgnoredReport::rows($bridge),
-        );
+        $this->assertSame("| a | < |\n| ^ | < | b | c |\n", $bridge->convert($doc));
+        $this->assertSame([], IgnoredReport::rows($bridge));
     }
 
     public function testSpansLoadAsTheEditorAttributesWithoutMarkCells(): void

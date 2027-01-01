@@ -31,6 +31,7 @@ final class ImportClauseCasesTest extends TestCase
      * @var array<string, string>
      */
     public const KNOWN_FAIL = [
+        'CC-1456' => 'carve#8906: the pin states the old C2-B-172, AheadClauseCasesTest holds the corrected case',
         'CC-2846' => '0cutpin-php: stanza element copy exceeds the shared import budget',
         'CC-2847' => '0cutpin-php: nested stanza element copies consume the shared import budget first',
         'CC-2848' => '0cutpin-php: later stanzas share the import copy budget',
@@ -184,7 +185,7 @@ final class ImportClauseCasesTest extends TestCase
      *
      * @return array<string> What differs from `expected`; empty when the case holds.
      */
-    private static function mismatches(array $case, bool $legacy): array
+    public static function mismatches(array $case, bool $legacy): array
     {
         $expected = $case['expected'];
         try {

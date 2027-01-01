@@ -17,6 +17,13 @@ final class ColumnCover
     private array $rows = [];
 
     /**
+     * The first column of the cell that last covered each column.
+     *
+     * @var array<int, int>
+     */
+    private array $starts = [];
+
+    /**
      * The first column from `$column` on that no span covers; each covered column passed gives up one row.
      */
     public function nextFree(int $column): int
@@ -34,6 +41,14 @@ final class ColumnCover
         return ($this->rows[$column] ?? 0) > 0;
     }
 
+    /**
+     * Whether one cell from above covers the column and the one before it.
+     */
+    public function continues(int $column): bool
+    {
+        return $this->covers($column) && ($this->starts[$column] ?? $column) < $column;
+    }
+
     public function release(int $column): void
     {
         $this->rows[$column] = ($this->rows[$column] ?? 0) - 1;
@@ -46,6 +61,7 @@ final class ColumnCover
     {
         for ($at = $column; $at < $column + $width; $at++) {
             $this->rows[$at] = $rows;
+            $this->starts[$at] = $column;
         }
     }
 }

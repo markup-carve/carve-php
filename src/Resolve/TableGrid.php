@@ -213,7 +213,7 @@ final class TableGrid
                 }
                 $c = $taken->free($c, $r);
                 if ($pending !== []) {
-                    $c = $this->nextFree($taken, $pending, $r, $c, $cell);
+                    $c = $this->nextFree($taken, $pending, $r, $c, $cells, $at);
                 }
                 $id = spl_object_id($cell);
                 $this->column[$id] = $c;
@@ -264,9 +264,10 @@ final class TableGrid
      * @param array<int, array{0: int, 1: int, 2: int, 3: \MarkupCarve\Carve\Node}> $pending
      * @param int $r
      * @param int $c
-     * @param \MarkupCarve\Carve\Node $next
+     * @param array<int, \MarkupCarve\Carve\Node> $cells
+     * @param int $at
      */
-    private function nextFree(TakenColumns $taken, array &$pending, int $r, int $c, Node $next): int
+    private function nextFree(TakenColumns $taken, array &$pending, int $r, int $c, array $cells, int $at): int
     {
         while (true) {
             $c = $taken->free($c, $r);
@@ -275,9 +276,10 @@ final class TableGrid
                 return $c;
             }
             unset($pending[$c]);
-            if (($next->f['span'] ?? null) === 'rowspan') {
-                // The `^` cells hold the first column; the cell's other columns stay taken in the rows it spans.
-                if ($held[2] > 1) {
+            if (($cells[$at]->f['span'] ?? null) === 'rowspan') {
+                // The `^` cells hold the first column; the cell's other columns stay taken in the rows it spans, unless
+                // the run of `<` cells that C2-B-172 asks for holds them.
+                if ($held[2] > 1 && self::runBehind($cells, $at) !== $held[2] - 1) {
                     $this->spanned[spl_object_id($held[3])] = [$held[1], $held[2]];
                     $taken->take($c + 1, $held[2] - 1, $held[0] + $held[1] - 1);
                 }
@@ -308,16 +310,29 @@ final class TableGrid
         if (isset($cell->f['span'])) {
             return [1, 1, 1];
         }
-        $marked = 0;
-        while (($cells[$at + $marked + 1]->f['span'] ?? null) === 'colspan') {
-            $marked++;
-        }
+        $marked = self::runBehind($cells, $at);
         if ($marked > 0 || $cols === 1) {
             return [$rows, 1, $marked + 1];
         }
         $this->spanned[spl_object_id($cell)] = [1, $cols];
 
         return [$rows, $cols, $cols];
+    }
+
+    /**
+     * The number of `<` cells directly behind a cell.
+     *
+     * @param array<int, \MarkupCarve\Carve\Node> $cells
+     * @param int $at
+     */
+    private static function runBehind(array $cells, int $at): int
+    {
+        $run = 0;
+        while (($cells[$at + $run + 1]->f['span'] ?? null) === 'colspan') {
+            $run++;
+        }
+
+        return $run;
     }
 
     private function count(Node $cell, string $field): int
@@ -354,7 +369,9 @@ final class TableGrid
         $ends = [];
         $joined = [];
         foreach ($this->rows as $r => [$row]) {
-            foreach ($row->children ?? [] as $cell) {
+            $wideEnd = 0;
+            $line = array_values($row->children ?? []);
+            foreach ($line as $at => $cell) {
                 if ($cell->kind !== NodeType::TableCell) {
                     continue;
                 }
@@ -363,26 +380,19 @@ final class TableGrid
                 $span = $cell->f['span'] ?? null;
                 $o = null;
                 if ($span === 'colspan') {
-                    $o = $owner[$r][$c - 1] ?? null;
-                    if ($o !== null && ($this->rowIndex[$o] !== $r || $ends[$o][0] !== $r)) {
-                        $o = null;
-                    }
+                    $o = $this->cellBeside($r, $owner[$r][$c - 1] ?? null, $ends, $at < $wideEnd);
                 } elseif ($span === 'rowspan') {
-                    $o = $owner[$r - 1][$c] ?? null;
-                    if (
-                        $o !== null && ($r === 0 || $this->rows[$r - 1][1] !== $this->rows[$r][1]
-                        || $this->column[$o] !== $c || $ends[$o][1] !== $c
-                        || self::written($cells[$o], 'colspan') > 1)
-                    ) {
-                        $o = null;
-                    }
+                    $o = $this->cellAbove($r, $c, $owner[$r - 1][$c] ?? null);
+                    $width = $o === null ? 1 : $this->width($cells[$o], $ends[$o][1]);
+                    $o = self::covers($line, $at, $width) ? $o : null;
+                    $wideEnd = $o === null ? 0 : $at + $width;
                 }
                 if ($o === null) {
                     $o = $id;
                     $cells[$id] = $cell;
                     $ends[$id] = [$r, $c];
                 } else {
-                    $ends[$o] = [max($ends[$o][0], $r), max($ends[$o][1], $c)];
+                    $ends[$o] = $this->reach($ends[$o], $r, $c);
                     $joined[$o][(string)$span] = true;
                     $joined[$id] = ['colspan' => true, 'rowspan' => true];
                 }
@@ -392,6 +402,56 @@ final class TableGrid
         $this->writeCounts($cells, $ends, $joined, $keepImported);
 
         return $joined;
+    }
+
+    /**
+     * @param array{0: int, 1: int} $end
+     * @param int $r
+     * @param int $c
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function reach(array $end, int $r, int $c): array
+    {
+        return [max($end[0], $r), max($end[1], $c)];
+    }
+
+    /**
+     * C2-B-172: below a wider cell, the run behind the `^` has to cover exactly the other columns.
+     *
+     * @param array<int, \MarkupCarve\Carve\Node> $line
+     * @param int $at
+     * @param int $width
+     */
+    private static function covers(array $line, int $at, int $width): bool
+    {
+        return $width === 1 || self::runBehind($line, $at) === $width - 1;
+    }
+
+    private function width(Node $cell, int $lastColumn): int
+    {
+        return max($lastColumn - $this->column[spl_object_id($cell)] + 1, self::written($cell, 'colspan'));
+    }
+
+    /**
+     * @param int $r
+     * @param int|null $o The cell that covers the column before the mark.
+     * @param array<int, array{0: int, 1: int}> $ends
+     * @param bool $inRun Whether the mark belongs to the run of a `^` that joined.
+     */
+    private function cellBeside(int $r, ?int $o, array $ends, bool $inRun): ?int
+    {
+        return $inRun || ($o !== null && $this->rowIndex[$o] === $r && $ends[$o][0] === $r) ? $o : null;
+    }
+
+    /**
+     * @param int $r
+     * @param int $c
+     * @param int|null $o The cell that covers the column of the mark in the row above.
+     */
+    private function cellAbove(int $r, int $c, ?int $o): ?int
+    {
+        return $o !== null && $this->rows[$r - 1][1] === $this->rows[$r][1] && $this->column[$o] === $c ? $o : null;
     }
 
     /**
