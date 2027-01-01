@@ -27,6 +27,8 @@ final class MarkdownDroppedFirstLine8789Test extends TestCase
             ["a\n`x`{=latex}\nb\n", "a\nb\n"],
             ["`y`{=latex}\n:-:\n", ":-:\n"],
             ["a\n:-:\n", "a\n\\:-:\n"],
+            ["a\n\n```=html\n\n\n<b>\n```\n\nb\n", "a\n\n&lt;b&gt;\n\nb\n"],
+            ["> ```=html\n>\n> <b>\n> ```\n", "> &lt;b&gt;\n"],
         ];
     }
 
