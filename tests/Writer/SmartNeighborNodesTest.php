@@ -38,6 +38,10 @@ final class SmartNeighborNodesTest extends TestCase
         $greaterEqual = $smart('greater_than_or_equal', "\u{2265}", '>=');
         $plusMinus = $smart('plus_minus', "\u{00B1}", '+-');
         $p = static fn (array ...$children): array => ['type' => 'paragraph', 'children' => $children];
+        $sign = static fn (string $path): array => array_map(
+            static fn (string $field): string => 'field-unspellable ' . $field,
+            self::signFields($path),
+        );
         $structure = 'structure-unspellable /children/0/children/1';
 
         return [
@@ -54,12 +58,12 @@ final class SmartNeighborNodesTest extends TestCase
             'a leftwards arrow before greater than or equal' => [
                 $p($t('x'), $left, $greaterEqual, $t('y')),
                 "x<-->=y\n",
-                ['field-unspellable /children/0/children/1/kind', 'structure-unspellable /children/0/children/2'],
+                [...$sign('/children/0/children/1'), 'structure-unspellable /children/0/children/2'],
             ],
             'an en dash before an em dash' => [
                 $p($t('x'), $en, $em, $t('y')),
                 "x-----y\n",
-                ['field-unspellable /children/0/children/1/kind', 'field-unspellable /children/0/children/2/kind'],
+                [...$sign('/children/0/children/1'), ...$sign('/children/0/children/2')],
             ],
             'plus-minus behind a hyphen' => [$p($t('x-'), $plusMinus, $t('y')), "x-+-y\n", [$structure]],
             'plus-minus behind a plus' => [$p($t('x+'), $plusMinus, $t('y')), "x++-y\n", [$structure]],
@@ -71,7 +75,7 @@ final class SmartNeighborNodesTest extends TestCase
             'in emphasis' => [
                 $p(['type' => 'emphasis', 'children' => [$t('x'), $en, $em, $t('y')]]),
                 "/x-----y/\n",
-                ['field-unspellable /children/0/children/0/children/1/kind', 'field-unspellable /children/0/children/0/children/2/kind'],
+                [...$sign('/children/0/children/0/children/1'), ...$sign('/children/0/children/0/children/2')],
             ],
             'two en dashes read back' => [$p($t('x'), $en, $en, $t('y')), "x----y\n", []],
             'an em dash before an en dash reads back' => [$p($t('x'), $em, $en, $t('y')), "x-----y\n", []],
@@ -79,7 +83,7 @@ final class SmartNeighborNodesTest extends TestCase
             'an ordered marker split over text nodes before a run' => [
                 $p($t('x'), $t('. b'), $left, $greaterEqual),
                 "x\\. b<-->=\n",
-                ['field-unspellable /children/0/children/2/kind', 'structure-unspellable /children/0/children/3'],
+                [...$sign('/children/0/children/2'), 'structure-unspellable /children/0/children/3'],
             ],
         ];
     }
@@ -134,7 +138,7 @@ final class SmartNeighborNodesTest extends TestCase
         $path = "/children/$block/children/";
         $this->assertSame($source, $result->source);
         $paths = array_map(static fn ($d): string => $d->path, $result->diagnostics);
-        $this->assertSame([$path . $at . '/kind', $path . ($at + 1) . '/kind'], $paths);
+        $this->assertSame([...self::signFields($path . $at), ...self::signFields($path . ($at + 1))], $paths);
     }
 
     /**
@@ -142,7 +146,10 @@ final class SmartNeighborNodesTest extends TestCase
      */
     public static function leafCases(): array
     {
-        $kinds = static fn (string $leaf, int $at): array => ["$leaf/children/$at/kind", "$leaf/children/" . ($at + 1) . '/kind'];
+        $kinds = static fn (string $leaf, int $at): array => [
+            ...self::signFields("$leaf/children/$at"),
+            ...self::signFields("$leaf/children/" . ($at + 1)),
+        ];
 
         return [
             'a caption' => ["![a](i.png)\n^ x-----y\n", $kinds('/children/0/caption/children/0', 1)],
@@ -152,7 +159,10 @@ final class SmartNeighborNodesTest extends TestCase
             'a numbered caption' => ["![a](i.png)\n^ # x-----y\n", $kinds('/children/0/caption/children/0', 2)],
             'a caption with a number mark as text' => ["![a](i.png)\n^ \\# x-----y\n", $kinds('/children/0/caption/children/0', 1)],
             'a table cell' => ["| a | x-----y |\n", $kinds('/children/0/children/0/children/0/children/1/children/0', 1)],
-            'a block opener title' => ["::: note \"x-----y\"\nb\n:::\n", ['/children/0/title/1/kind', '/children/0/title/2/kind']],
+            'a block opener title' => [
+                "::: note \"x-----y\"\nb\n:::\n",
+                [...self::signFields('/children/0/title/1'), ...self::signFields('/children/0/title/2')],
+            ],
             'a cell like a heading' => ["| # x-----y |\n", $kinds('/children/0/children/0/children/0/children/0/children/0', 1)],
         ];
     }
@@ -191,7 +201,7 @@ final class SmartNeighborNodesTest extends TestCase
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
         $paths = array_map(static fn ($d): string => $d->path, $result->diagnostics);
-        $this->assertSame(['/children/0/children/2/kind', '/children/0/children/3/kind'], $paths);
+        $this->assertSame([...self::signFields('/children/0/children/2'), ...self::signFields('/children/0/children/3')], $paths);
     }
 
     /**
@@ -208,7 +218,7 @@ final class SmartNeighborNodesTest extends TestCase
         self::swapDashes($tree);
         $result = Writer::writeWithDiagnostics($tree, $read->layout);
         $this->assertSame($source, $result->source);
-        $this->assertCount(2, $result->diagnostics);
+        $this->assertCount(6, $result->diagnostics);
     }
 
     /**
@@ -313,5 +323,15 @@ final class SmartNeighborNodesTest extends TestCase
             }
             $node[$key] = $children;
         }
+    }
+
+    /**
+     * C2-W-117, C2-A-098: a sign of another kind has another source and glyph, and each field is reported.
+     *
+     * @return list<string>
+     */
+    private static function signFields(string $path): array
+    {
+        return [$path . '/kind', $path . '/source', $path . '/glyph'];
     }
 }

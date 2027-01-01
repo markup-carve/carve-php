@@ -110,7 +110,9 @@ trait PassesJoinedSigns
     {
         $count = 0;
         foreach ($log as [$node, $field]) {
-            $count += $field === 'value' && str_ends_with($node->value ?? '', "\r") ? 0 : 1;
+            // The glyph and the source of a sign are lost with its kind.
+            $ofSign = $field === 'glyph' || $field === 'source';
+            $count += $ofSign || ($field === 'value' && str_ends_with($node->value ?? '', "\r")) ? 0 : 1;
         }
 
         return $count;
