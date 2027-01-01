@@ -58,6 +58,7 @@ trait WritePassesResult
      *   whether it recorded every backslash it wrote.
      * @param array{string, array<int, GroupRange>, array<int, true>}|null $localSourceForm Proven groups in that write.
      * @param bool|null $verified Whether the returned source is the exact source Stage B verified for its group.
+     * @param bool $localLosses Whether the local write of a supplied tree reported losses.
      */
     private function passesResult(
         AstNode $tree,
@@ -69,6 +70,7 @@ trait WritePassesResult
         ?array $localForm = null,
         ?array $localSourceForm = null,
         ?bool &$verified = null,
+        bool $localLosses = false,
     ): WriteResult|string {
         $losses = [];
         $form = null;
@@ -109,8 +111,10 @@ trait WritePassesResult
             return $authored;
         }
         // C2-W-117: a node or field of a supplied tree that the compare of the rounds found unspellable is reported
-        // where it is. With an authored source the refusal below keeps the authored fallback.
-        if (!$refused && $parsed === null && $layout?->source === null && $this->comparableShape($tree)) {
+        // where it is. With an authored source the refusal below keeps the authored fallback, except where the local
+        // write lost content already: the tree was changed there, so its source is no fallback.
+        $named = $layout?->source === null || ($localLosses && $losses !== []);
+        if (!$refused && $parsed === null && $named && $this->comparableShape($tree)) {
             return new WriteResult($repaired, $this->lossDiagnostics($losses));
         }
 
