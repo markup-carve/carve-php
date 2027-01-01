@@ -678,7 +678,8 @@ final class DataModel
         $attrs = self::field($item->node, 'attrs');
         $authored = $attrs instanceof Attributes ? $attrs->id : null;
         $generated = $item->node instanceof Heading ? $item->node->generatedId : null;
-        if (is_string($authored) || is_string($generated)) {
+        // C2-A-039: an id in the value of a snippet definition is no anchor, as a copy drops it.
+        if ((is_string($authored) || is_string($generated)) && !$this->inSnippetValue($item->path)) {
             $xref = $type === 'heading' || self::numberedCaption($item->node) || isset($numberedPanels[$item->path]);
             foreach ([$authored, $generated] as $id) {
                 if (!is_string($id)) {
@@ -710,6 +711,17 @@ final class DataModel
             }
         }
         $this->trackFragmentOrPanels($item, $numberedPanels, $fragments);
+    }
+
+    private function inSnippetValue(string $path): bool
+    {
+        for ($at = strpos($path, '/', 1); $at !== false; $at = strpos($path, '/', $at + 1)) {
+            if (($this->context->nodeTypes[substr($path, 0, $at)] ?? '') === 'snippet_definition') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

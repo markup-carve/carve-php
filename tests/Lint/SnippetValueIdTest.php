@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-A-039: an id in the value of a snippet definition is no anchor and no duplicate.
+ * C2-A-039: an id in the value of a snippet definition is no anchor, so it is no duplicate and no link reaches it.
  */
 final class SnippetValueIdTest extends TestCase
 {
@@ -40,5 +40,36 @@ final class SnippetValueIdTest extends TestCase
             $found[] = substr_count($source, "\n", 0, $finding->range->startOffset ?? 0) + 1;
         }
         self::assertSame($lines, $found);
+    }
+
+    /**
+     * @return array<string, array{string, string, list<string>}> The value of the snippet, the text below it, the codes.
+     */
+    public static function links(): array
+    {
+        return [
+            'an unused snippet' => ['[x]{#A}', '[y](#A)', ['unused-snippet', 'broken-fragment-link']],
+            'a used snippet' => ['[x]{#A}', '{{ $v }} [y](#A)', ['broken-fragment-link']],
+            'inside other marks' => ['*[x]{#A}*', '{{ $v }} [y](#A)', ['broken-fragment-link']],
+            'a link in the value' => ['[x]{#A} [y](#A)', '{{ $v }}', ['broken-fragment-link']],
+            'the id in the document too' => ['[x]{#A}', '{{ $v }} [z]{#A} [y](#A)', []],
+            'a heading reference' => ['[x]{#A}', '{{ $v }} </#A>', ['broken-crossref']],
+        ];
+    }
+
+    /**
+     * @param string $value
+     * @param string $text
+     * @param list<string> $codes
+     */
+    #[DataProvider('links')]
+    public function testIsNoTarget(string $value, string $text, array $codes): void
+    {
+        $found = Carve::lint('{$v}: ' . $value . "\n\n" . $text . "\n");
+
+        self::assertSame($codes, array_map(static fn (object $finding): string => $finding->code->value, $found));
+        foreach ($found as $finding) {
+            self::assertStringNotContainsString('names the id', $finding->message);
+        }
     }
 }
