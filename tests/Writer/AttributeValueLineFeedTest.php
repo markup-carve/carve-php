@@ -98,8 +98,10 @@ final class AttributeValueLineFeedTest extends TestCase
         ];
 
         $result = Writer::writeWithDiagnostics($tree);
-        self::assertSame(['field-unspellable'], $result->codes());
-        self::assertSame('/children/0/children/0/attrs', $result->diagnostics[0]->path);
+        self::assertSame(['field-unspellable', 'field-unspellable'], $result->codes());
+        // C2-W-117: no row holds the column, so it is lost beside the attributes.
+        self::assertSame('/children/0/columns', $result->diagnostics[0]->path);
+        self::assertSame('/children/0/children/0/attrs', $result->diagnostics[1]->path);
         self::assertStringNotContainsString("a\nb", $result->source);
     }
 
