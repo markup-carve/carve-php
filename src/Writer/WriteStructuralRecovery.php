@@ -147,12 +147,8 @@ trait WriteStructuralRecovery
     private function withNamedLosses(Document $tree, WriteResult $written, array $options, bool $readsSupplied): WriteResult
     {
         $parse = fn (string $source): Document => $this->compare->positioned($source, $options);
-        $written = (new IndependentLosses($this->nodeRead))->with(
-            $tree,
-            $written,
-            fn (Document $spelled): WriteResult => $this->writeHosted($spelled, null, $options, $readsSupplied),
-            $parse,
-        );
+        $write = fn (Document $part, ?Layout $layout = null): WriteResult => $this->writeHosted($part, $layout, $options, $readsSupplied);
+        $written = (new IndependentLosses($this->nodeRead))->with($tree, $written, $write, $parse);
         $aligned = ($options['alignTables'] ?? false) === true;
         if (!$aligned && $this->fieldsOnly->covers($tree, $written)) {
             return $written;
@@ -160,9 +156,10 @@ trait WriteStructuralRecovery
 
         return (new TableRepair(
             $this->nodeRead,
-            fn (Document $tables, Layout $layout): WriteResult => $this->writeHosted($tables, $layout, $options, $readsSupplied),
+            $write,
             $parse,
             $aligned,
+            fn (Document $tables, Layout $layout): string => $this->bareSource($tables, $layout, $options, []),
         ))->with($tree, $written);
     }
 
