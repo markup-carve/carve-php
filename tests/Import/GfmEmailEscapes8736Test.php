@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * GFM 6.9: an escape belongs to an address, as cmark-gfm reads it (carve#8736).
+ */
+final class GfmEmailEscapes8736Test extends TestCase
+{
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function inputs(): array
+    {
+        return [
+            'a dot' => [
+                "a@b.c\\.d\n",
+                "[a@b.c.d](mailto:a@b.c.d)\n",
+            ],
+            'a hyphen' => [
+                "a@b.c\\-d x\n",
+                "[a@b.c-d](mailto:a@b.c-d) x\n",
+            ],
+            'no escape' => [
+                "a@b.c. x\n",
+                "[a@b.c](mailto:a@b.c). x\n",
+            ],
+            'a URL beside it' => [
+                "http://a.b a@b.c\\.d\n",
+                "[http://a.b](http://a.b) [a@b.c.d](mailto:a@b.c.d)\n",
+            ],
+        ];
+    }
+
+    #[DataProvider('inputs')]
+    public function testTheAddressIsReadWhole(string $input, string $expected): void
+    {
+        self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source);
+    }
+}
