@@ -32,7 +32,6 @@ final class WriterClauseCasesTest extends TestCase
      * @var array<string, string>
      */
     private const KNOWN_FAIL = [
-        'CC-8692' => 'carve-php#7806: the key of a collapsed image behind an open note is lost before a lost CR',
         'CC-9390' => 'carve#8736: a lost comment in a span also reports the span',
         'CC-9491' => 'carve#8906: the pin states the old C2-W-145, AheadClauseCasesTest holds the corrected case',
         'CC-9530' => 'carve-php#7806: a reference without a definition stays live in front of a link after a loss',
