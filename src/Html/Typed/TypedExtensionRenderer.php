@@ -184,7 +184,7 @@ final class TypedExtensionRenderer implements HostServices
             return null;
         }
         try {
-            $this->log->enterRenderer();
+            $this->log->enterRenderer($node);
             // C2-X-034, C2-X-084: the host checks the whole output before it writes any of it.
             $output = (new BoundRenderer($renderer, $this))->render($node, $this->host($depth, $captioned));
 

@@ -57,9 +57,14 @@ final class RenderLog
     public ?Node $currentNode = null;
 
     /**
-     * The host renderer calls that run inside each other now, through the `content` nodes of their output.
+     * @var list<object> The nodes whose host renderer calls run inside each other now, through the `content` nodes of their output.
      */
-    private int $renderers = 0;
+    private array $renderers = [];
+
+    /**
+     * @var \WeakMap<object, true>|null The nodes that reached the limit in the outermost call that runs now.
+     */
+    private ?WeakMap $exhausted = null;
 
     /**
      * The readonly node being written, in a render of readonly nodes that reports or counts its losses.
@@ -357,20 +362,32 @@ final class RenderLog
     }
 
     /**
-     * Counts a host renderer call; `leaveRenderer()` follows it, also where this throws.
+     * Counts a host renderer call; `leaveRenderer()` follows it, also where this throws. A node that reached the limit is not
+     * called again inside its own call: a renderer that returns it twice would double the calls at every level.
+     *
+     * @param object $node
      *
      * @throws \MarkupCarve\Carve\Extension\Output\InvalidOutput
      */
-    public function enterRenderer(): void
+    public function enterRenderer(object $node): void
     {
-        if (++$this->renderers > self::MAX_RENDERERS) {
+        $refused = count($this->renderers) >= self::MAX_RENDERERS
+            || isset($this->exhausted[$node]) && in_array($node, $this->renderers, true);
+        $this->renderers[] = $node;
+        if ($refused) {
+            $this->exhausted ??= new WeakMap();
+            $this->exhausted[$node] = true;
+
             throw new InvalidOutput('renderer calls nested deeper than ' . self::MAX_RENDERERS);
         }
     }
 
     public function leaveRenderer(): void
     {
-        $this->renderers--;
+        array_pop($this->renderers);
+        if ($this->renderers === []) {
+            $this->exhausted = null;
+        }
     }
 
     public function rendererFailed(Node $node, Throwable $error): void
