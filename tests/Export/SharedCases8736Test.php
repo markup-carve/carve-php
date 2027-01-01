@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
+use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -58,5 +61,21 @@ final class SharedCases8736Test extends TestCase
     {
         $tree = Carve::parse("::: list-table\n- - ::: list-table \"Cap\"\n    - - a\n    :::\n:::\n");
         self::assertSame(['markdown-caption-flattened'], (new MarkdownExporter())->export($tree)->codes());
+    }
+
+    public function testAnUnresolvedSnippetInAListTableIsReportedOnce(): void
+    {
+        $source = "::: list-table\n- - {{ \$gone }}\n  - {{ \$gone }}\n:::\n\n{{ \$gone }}\n";
+        $options = Opts::of(['extensions' => Opts::standard('carve.listTable')]);
+        $tree = Carve::parse($source, $options);
+        $expected = array_fill(0, 3, 'snippet-unresolved');
+        foreach ([new MarkdownExporter(), new PlainTextExporter(), new AnsiExporter()] as $exporter) {
+            self::assertSame($expected, $exporter->export($tree, $options)->codes(), $exporter::class);
+        }
+        $rendered = Carve::renderWithDiagnostics($source, $options)->diagnostics;
+        self::assertSame($expected, array_values(array_filter(
+            array_map(static fn (Diagnostic $entry): string => $entry->code->value, $rendered),
+            static fn (string $code): bool => $code === 'snippet-unresolved',
+        )));
     }
 }
