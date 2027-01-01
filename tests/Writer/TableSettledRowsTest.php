@@ -142,6 +142,18 @@ final class TableSettledRowsTest extends TestCase
     }
 
     /**
+     * The header row that opens the table keeps its place when it is written on its own.
+     */
+    public function testAnOpenFirstHeaderRowIsWrittenAlone(): void
+    {
+        $row = '<tr><td>it\'s</td><td>b</td></tr>';
+        $result = Carve::importDocument('<table><tr><th>"</th><th>~a~</th></tr>' . self::LOSSY . str_repeat($row, 20) . '</table>');
+
+        self::assertSame('|= \\" |= \\~a~ |', explode("\n", $result->source)[0]);
+        self::assertSame(1, self::rowsWrittenAgain($result->tree, $result->source));
+    }
+
+    /**
      * An escape of the first write that the row does not need still goes, and one that lint asks for still comes.
      */
     public function testAnOpenRowStillTakesTheFormOfItsOwnWrite(): void

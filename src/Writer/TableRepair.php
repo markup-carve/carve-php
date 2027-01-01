@@ -167,8 +167,14 @@ final class TableRepair
         $open = $open === [] ? [] : $settled->beside($open, $indexes, ($this->bare)(...$this->document($nodes)));
         // A header row that opens its table takes other marks than one behind the rows of the source.
         foreach ($open as $at => $kept) {
-            if (array_filter($kept, static fn (FormRow $row): bool => $row->isHeader()) !== []) {
-                $open[$at] = $rows[$at];
+            ksort($kept);
+            $place = 0;
+            foreach ($kept as $index => $row) {
+                if ($index !== $place++ && $row->isHeader()) {
+                    $open[$at] = $rows[$at];
+
+                    break;
+                }
             }
         }
 

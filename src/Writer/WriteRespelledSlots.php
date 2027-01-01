@@ -35,7 +35,8 @@ trait WriteRespelledSlots
             $written = $this->writeWithDiagnostics($flatTree, $flat->layout($layout), $options, $readsSupplied);
 
             $result = new WriteResult($written->source, EntryOrder::sort($tree, $flat->losses($written->diagnostics)));
-            $this->flattened = $written->diagnostics === [] ? $result : null;
+            $keepsTexts = $written->diagnostics === [] && !(new LostCellBlocks($this->nodeRead))->takeBlanks($tree, $result);
+            $this->flattened = $keepsTexts ? $result : null;
 
             return $result;
         }

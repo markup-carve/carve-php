@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Writer\TextWriteContext;
 use MarkupCarve\Carve\Writer\WriteResult;
 use MarkupCarve\Carve\Writer\WriteSession;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -70,6 +71,36 @@ final class LostCellBlocksTest extends TestCase
         self::assertSame($onlyBlocks, $session->losesOnlyBlocks($written));
         self::assertFalse($session->losesOnlyBlocks(new WriteResult($written->source, [])));
         self::assertEquals(self::settled($tree, $write, null), self::settled($tree, $write, $session->losesOnlyBlocks(...)));
+    }
+
+    /**
+     * C2-W-117: the text of such a block loses the blank at its start, which is a loss of its own.
+     *
+     * @param array<int, array<string, string>> $before
+     * @param int $index
+     */
+    #[TestWith([[], 0])]
+    #[TestWith([[['type' => 'soft_break']], 1])]
+    public function testABlankAtTheStartOfALostBlockIsReported(array $before, int $index): void
+    {
+        $paragraph = static fn (array $inlines): array => ['type' => 'paragraph', 'children' => $inlines];
+        $first = [...$before, ['type' => 'text', 'value' => ' a']];
+        $cell = [
+
+            'type' => 'table_cell',
+            'header' => false,
+            'children' => [
+                $paragraph($first), $paragraph([['type' => 'text', 'value' => 'z']]),
+            ],
+        ];
+        $body = ['type' => 'table_body', 'children' => [['type' => 'table_row', 'children' => [$cell]]]];
+        $table = ['type' => 'table', 'columns' => [['type' => 'table_column']], 'children' => [$body]];
+        $tree = Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => [$table]]));
+        $written = Carve::writeWithDiagnostics($tree);
+        $at = '/children/0/children/0/children/0/children/0';
+
+        self::assertSame("| a z |\n", $written->source);
+        self::assertSame([$at, $at . '/children/0/children/' . $index . '/value'], array_column($written->diagnostics, 'path'));
     }
 
     /**
