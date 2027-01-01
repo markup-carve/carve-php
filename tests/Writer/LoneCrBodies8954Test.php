@@ -234,7 +234,7 @@ final class LoneCrBodies8954Test extends TestCase
     {
         $heading = '{"type":"heading","level":2,"children":[{"type":"text","value":"\n\r"},'
             . '{"type":"text","value":"","metadata":{"title":[{"type":"text","value":"q"}]}},{"type":"text","value":"a"}]}';
-        $this->assertWritten("- == \ra\n", ['/0/0/0', '/0/0/0/0/value'], self::list($heading), false);
+        $this->assertWritten("- == \ra\n", ['/0/0/0/0/value', '/0/0/0/1/metadata'], self::list($heading), false);
     }
 
     /**

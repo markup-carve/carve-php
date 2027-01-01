@@ -704,6 +704,13 @@ trait WriteTextFieldShape
         if ($expected === null || $actual === null || count($expected) === count($actual)) {
             return null;
         }
+        // Where the owner reads back without the empty text, only the field of the text is lost.
+        unset($expected[(int)substr($textPath, $index + 1)]);
+        if ($slot === 'children' && $this->nodeRead->kind($owner) === $this->nodeRead->kind($readOwner) && $expected !== []) {
+            if ($this->readEqual($this->nodeRead->withChildren($owner, array_values($expected)), $readOwner)) {
+                return null;
+            }
+        }
 
         return [$ownerPath, $owner];
     }
