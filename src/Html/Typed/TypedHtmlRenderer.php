@@ -97,6 +97,11 @@ final class TypedHtmlRenderer
      */
     public ?Paragraph $documentParagraph = null;
 
+    /**
+     * Whether the runs of definitions write their roundtrip templates (C2-H-178, C2-H-216).
+     */
+    public bool $definitionTemplates = true;
+
     private AttrWriter $aw;
 
     private RenderLog $log;

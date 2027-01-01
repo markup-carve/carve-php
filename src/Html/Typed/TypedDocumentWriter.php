@@ -136,7 +136,7 @@ final class TypedDocumentWriter
         }
         $own = [];
         foreach ($doc->children as $index => $child) {
-            if ($child instanceof AbbreviationDef || $child instanceof Frontmatter) {
+            if (($child instanceof AbbreviationDef && $this->r->definitionTemplates) || $child instanceof Frontmatter) {
                 $own[spl_object_id($child)] = $index;
             }
         }
@@ -150,7 +150,7 @@ final class TypedDocumentWriter
      */
     private function snippetTemplates(Document $doc): ?TypedSnippetTemplates
     {
-        if (!$this->r->o->roundtrip) {
+        if (!$this->r->o->roundtrip || !$this->r->definitionTemplates) {
             return null;
         }
         $own = [];

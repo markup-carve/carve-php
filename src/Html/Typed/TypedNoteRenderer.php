@@ -225,7 +225,7 @@ final class TypedNoteRenderer
             return $this->r->pad($depth) . '<p>' . $back . '</p>';
         }
 
-        $attrs = $this->r->paragraphAttrs($node, $this->inline->snippets?->paragraphCarriers($node) ?? '');
+        $attrs = $this->r->paragraphAttrs($node, $this->r->copyCarriers($node));
         $content = $this->inline->snippets?->copyContent($node) ?? $this->inline->inlines($node->children);
 
         return $this->r->pad($depth) . '<p' . $attrs . '>' . $content . $back . '</p>';

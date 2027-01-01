@@ -140,10 +140,11 @@ final class ReadonlyRenderView
             throw new CarveInputError($opts->profile, (int)Profile::maxLength($opts->profile));
         }
 
-        $view = $this->resolvedAgain($input, $opts, null);
+        $this->expansion = null;
+        $view = $this->resolvedAgain($input, $opts, null, $opts->roundtrip);
 
         return $view === null || $this->written === null
-            ? null : new TypedDiffView($view, $this->written, $origin->includes ?? true);
+            ? null : new TypedDiffView($view, $this->written, $origin->includes ?? true, $this->expansion?->carriers);
     }
 
     private function resolvedAgain(Document $doc, Options $opts, ?TypedViewOrigins $origins, bool $carriers = false): ?Document

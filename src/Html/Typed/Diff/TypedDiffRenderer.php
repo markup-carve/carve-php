@@ -80,6 +80,8 @@ final class TypedDiffRenderer
      */
     private ?LinkNoteMarks $linkNotes = null;
 
+    private ?DefinitionRuns $runs = null;
+
     /**
      * @var array<int, \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer> The renderers without heading sections, old first.
      */
@@ -128,6 +130,7 @@ final class TypedDiffRenderer
                 return $this->documentHtml($this->nextHtml, $this->next, $this->nextView);
             }
             $this->oldTitleIds();
+            $this->runs = new DefinitionRuns($this->nodeList($this->next->children));
             $html = $this->documentSteps($this->old->children, $this->next->children);
             $notes = $this->diffNotes();
             if ($notes !== '') {
@@ -183,9 +186,15 @@ final class TypedDiffRenderer
         $doc = $deleted || $oldLive ? $this->old : $this->next;
         $view = $deleted || $oldLive ? $this->oldView : $this->nextView;
         $definitions = ($deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions)->for($node);
-        $html = $this->markup->withoutNotes(
-            $this->documentHtml($this->renderer($deleted, $inner), $doc->withChildren([$node, ...$definitions]), $view),
-        );
+        $renderer = $this->renderer($deleted, $inner);
+        // A definition beside the node is there for its references; the place of its run writes its template.
+        $renderer->definitionTemplates = false;
+        try {
+            $html = $this->documentHtml($renderer, $doc->withChildren([$node, ...$definitions]), $view);
+        } finally {
+            $renderer->definitionTemplates = true;
+        }
+        $html = $this->markup->withoutNotes($html);
 
         return $deleted ? $this->markup->inert($html) : $html;
     }
@@ -308,7 +317,7 @@ final class TypedDiffRenderer
      */
     private function documentHtml(TypedHtmlRenderer $renderer, Document $doc, TypedDiffView $view): string
     {
-        $out = $renderer->renderLogged($doc, $view->includes, resolution: $view->resolution, targets: $view->document)
+        $out = $renderer->renderLogged($doc, $view->includes, resolution: $view->resolution, targets: $view->document, copyCarriers: $view->carriers)
             ?? throw new UnsupportedNode();
         if ((new TypedRenderLosses($renderer->o, []))->fail($out->losses)) {
             throw new CarveRenderError();
@@ -511,14 +520,14 @@ final class TypedDiffRenderer
     {
         $steps = $this->nodes->align($this->nodeList($a), $this->nodeList($b));
         if (!$this->nextHtml->o->sections) {
-            return implode("\n", array_filter(array_map($this->blockStep(...), $steps), static fn (string $x): bool => $x !== ''));
+            return implode("\n", array_filter(array_map($this->documentStep(...), $steps), static fn (string $x): bool => $x !== ''));
         }
         $sections = new DiffSections($this->markup);
         foreach ($steps as $step) {
             if ($this->appendHeadingStep($step, $sections)) {
                 continue;
             }
-            $html = $this->blockStep($step);
+            $html = $this->documentStep($step);
             if ($html !== '') {
                 $sections->add($html);
             }
@@ -563,6 +572,17 @@ final class TypedDiffRenderer
         $deleted = $this->markup->notes($this->documentHtml($this->oldHtml, $this->old, $this->oldView));
 
         return $this->markup->replaced($this->markup->inert($deleted), $after);
+    }
+
+    private function documentStep(DiffStep $step): string
+    {
+        $run = $this->runs?->at($step->next);
+        if ($run === null) {
+            return $this->blockStep($step);
+        }
+        $html = $run === [] ? '' : $this->documentHtml($this->nextHtml, $this->next->withChildren($run), $this->nextView);
+
+        return $step->kind === DiffStepKind::Same ? $html : $this->markup->mark(DiffStepKind::New, $html, true);
     }
 
     public function blockStep(DiffStep $step, bool $inner = false): string
