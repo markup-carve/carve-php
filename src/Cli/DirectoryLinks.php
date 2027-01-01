@@ -32,14 +32,12 @@ final class DirectoryLinks
     /**
      * @param string $source The path of the file in the source tree.
      * @param array<string, true> $outputs The paths of the converted tree.
-     * @param array<string, array<string, true>> $ids The heading ids of each converted file.
-     * @param array<string, array<string, string|null>> $aliases The folded fragments of each converted file.
+     * @param \MarkupCarve\Carve\Cli\DirectoryTargets $targets
      */
     public function __construct(
         private readonly string $source,
         private readonly array $outputs,
-        private readonly array $ids,
-        private readonly array $aliases,
+        private readonly DirectoryTargets $targets,
     ) {
     }
 
@@ -58,7 +56,7 @@ final class DirectoryLinks
         if ($key !== null && isset($node[$key]) && is_string($node[$key])) {
             // A reference use follows its definition's destination, which the definition reports.
             $use = $type !== NodeType::LinkReferenceDefinition->value && is_string($node['key'] ?? null);
-            $replacement = $this->checkDestination($node[$key], !$use);
+            $replacement = $this->checkDestination($node[$key], !$use, str_starts_with($node[$key], '#'));
             if ($replacement !== null && $replacement !== $node[$key]) {
                 $node[$key] = $replacement;
                 $this->changed = true;
@@ -101,7 +99,7 @@ final class DirectoryLinks
 
                 continue;
             }
-            $replacement = $this->checkDestination($href, true);
+            $replacement = $this->checkDestination($href, true, false);
             if ($replacement !== null && $replacement !== $href) {
                 array_pop($this->links);
                 $this->links[] = [
@@ -118,8 +116,9 @@ final class DirectoryLinks
      *
      * @param string $href
      * @param bool $reported Whether the destination's outcome is recorded in `$links`.
+     * @param bool $translated Whether the import of the file already gave the fragment its Carve id.
      */
-    private function checkDestination(string $href, bool $reported): ?string
+    private function checkDestination(string $href, bool $reported, bool $translated): ?string
     {
         if ($href === '' || preg_match('~^[a-z][a-z0-9+.-]*:|^//~i', $href) === 1) {
             return null;
@@ -141,7 +140,7 @@ final class DirectoryLinks
             return $this->unresolved($href, 'target missing from output', $reported);
         }
         $fragment = rawurldecode($parts['fragment'] ?? '');
-        $resolved = $this->resolveFragment($fragment, $mapped);
+        $resolved = $this->resolveFragment($fragment, $mapped, $translated);
         if ($resolved === null) {
             return $this->unresolved($href, 'fragment missing from target', $reported);
         }
@@ -182,14 +181,14 @@ final class DirectoryLinks
         return null;
     }
 
-    private function resolveFragment(string $fragment, string $mapped): ?string
+    private function resolveFragment(string $fragment, string $mapped, bool $translated): ?string
     {
-        if ($fragment === '' || isset($this->ids[$mapped][$fragment])) {
+        if ($fragment === '') {
             return $fragment;
         }
-        $key = function_exists('mb_strtolower') ? mb_strtolower($fragment, 'UTF-8') : strtolower($fragment);
+        $targets = $this->targets->of($mapped);
 
-        return $this->aliases[$mapped][$key] ?? null;
+        return $translated ? $targets?->resolveId($fragment) : $targets?->resolve($fragment);
     }
 
     /**

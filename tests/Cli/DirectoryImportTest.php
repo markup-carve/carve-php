@@ -169,6 +169,86 @@ final class DirectoryImportTest extends TestCase
         self::assertSame([], $report['review']);
     }
 
+    /**
+     * @return array<string, array{string, array<string, string|null>}>
+     */
+    public static function anchorTargets(): array
+    {
+        return [
+            'two equal headings' => ["# X\n\n# X\n", ['x' => 'X', 'x-1' => 'X-2']],
+            'three equal headings' => [
+                "# Intro\n\n# Intro\n\n# Intro\n",
+                ['intro' => 'Intro', 'intro-1' => 'Intro-2', 'intro-2' => 'Intro-3', 'intro-3' => null],
+            ],
+            'a heading `X-1` behind two headings `X`' => ["# X\n\n# X\n\n# X-1\n", ['x-1' => 'X-2', 'x-1-1' => 'X-1']],
+            'a heading `X-1` between two headings `X`' => ["# X\n\n# X-1\n\n# X\n", ['x-1' => 'X-1', 'x-2' => 'X-2']],
+            'headings that differ in case only' => ["# Foo\n\n# FOO\n", ['foo' => 'Foo', 'fOO' => null, 'foo-1' => 'FOO']],
+            'non-ASCII text' => ["# Über uns\n\n# Über uns\n", ['über-uns' => 'Über-uns', '%C3%BCber-uns-1' => 'Über-uns-2']],
+            'a raw HTML id' => ["# X\n\n# X\n\n<a id=\"x-1\"></a>\n", ['x-1' => 'x-1']],
+            'a raw HTML heading' => ["# X\n\n# X\n\n<h2 id=\"x-1\">Raw</h2>\n", ['x-1' => 'x-1', 'raw' => null]],
+            'an equal id of another heading' => ["# x\n\n# x\n\n# x\n", ['x' => 'x', 'x-1' => 'x-2', 'x-2' => 'x-3']],
+            'a heading in a note' => ["[^1]: # X\n\nq[^1]\n\n# X\n", ['x' => 'X', 'x-1' => 'X-2']],
+        ];
+    }
+
+    /**
+     * carve#8832: a GitHub anchor names the same heading in its own file and from another file.
+     *
+     * @param string $target
+     * @param array<string, string|null> $expected The id by fragment, or null where the link stays for review.
+     */
+    #[DataProvider('anchorTargets')]
+    public function testResolvesGithubAnchorsInTheFileAndAcrossFiles(string $target, array $expected): void
+    {
+        $links = static fn (string $path): string => implode(' ', array_map(
+            static fn (string $fragment): string => '[l](' . $path . '#' . $fragment . ')',
+            array_keys($expected),
+        )) . "\n";
+        file_put_contents($this->root . '/src/a.md', $links('') . "\n" . $target);
+        file_put_contents($this->root . '/src/b.md', $links('a.md'));
+        file_put_contents($this->root . '/src/c.md', $links('a.md') . "\n" . $target);
+        [$status, , $err] = self::call([
+            '--from', 'gfm', '--directory', $this->root . '/src', '--output', $this->root . '/dst',
+        ]);
+        self::assertSame(0, $status, $err);
+        $same = $across = [];
+        foreach ($expected as $fragment => $id) {
+            $same[] = '[l](#' . ($id ?? $fragment) . ')';
+            $across[] = '[l](' . ($id === null ? 'a.md#' . $fragment : 'a.crv#' . $id) . ')';
+        }
+        $line = fn (string $file): string => explode("\n", (string)file_get_contents($this->root . '/dst/' . $file))[0];
+        self::assertSame(implode(' ', $same), $line('a.crv'));
+        self::assertSame(implode(' ', $across), $line('b.crv'));
+        self::assertSame(implode(' ', $across), $line('c.crv'));
+        $report = json_decode((string)file_get_contents($this->root . '/dst/migration-report.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(
+            array_map(static fn (?string $id): string => $id === null ? 'unresolved' : 'rewritten', array_values($expected)),
+            array_column($report['files'][1]['links'], 'status'),
+        );
+    }
+
+    /**
+     * carve#8832: the other ways to name a GitHub anchor, each written and reported once.
+     */
+    public function testResolvesAGithubAnchorInADefinitionAndAQueryAndLeavesRawHtmlForReview(): void
+    {
+        file_put_contents($this->root . '/src/a.md', "[q](?v#x-2) [s](a.md#x-2) [l](#x-1)\n\n# x\n\n# x\n\n# x\n");
+        file_put_contents($this->root . '/src/b.md', "[d][r]\n\n[r]: a.md#x-1\n");
+        file_put_contents($this->root . '/src/c.md', "<a href=\"a.md#x-1\">d</a>\n");
+        [$status, , $err] = self::call([
+            '--from', 'gfm', '--directory', $this->root . '/src', '--output', $this->root . '/dst',
+        ]);
+        self::assertSame(0, $status, $err);
+        self::assertStringStartsWith("[q](?v#x-3) [s](a.crv#x-3) [l](#x-2)\n", (string)file_get_contents($this->root . '/dst/a.crv'));
+        self::assertSame("[d][r]\n\n[r]: a.crv#x-2\n", file_get_contents($this->root . '/dst/b.crv'));
+        $report = json_decode((string)file_get_contents($this->root . '/dst/migration-report.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame([['target' => 'a.md#x-1', 'status' => 'rewritten']], $report['files'][1]['links']);
+        self::assertSame(
+            [['target' => 'a.md#x-1', 'status' => 'unresolved', 'reason' => 'raw HTML link needs manual rewrite']],
+            $report['files'][2]['links'],
+        );
+    }
+
     public function testChecksALinkWithoutAPathAgainstItsOwnFile(): void
     {
         $source = "# Home\n\n[a](#Home) [b](?q#Home) [c](#Absent) [d](a%2Emd#Home)\n\n<a href=\"#Home\">raw</a>\n";

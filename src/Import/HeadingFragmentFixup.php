@@ -53,7 +53,8 @@ final class HeadingFragmentFixup
             $github = new GfmAnchors();
             $anchor = $github->normal($github->of($simple));
             $anchors = $anchor === '' ? [] : [$anchor => $id];
-            $rewrite = new HeadingFragmentRewrite($definitions, [$id => true], [self::lower($id) => $id], $anchors);
+            $targets = new FragmentTargets([$id => true], [self::lower($id) => $id], $anchors);
+            $rewrite = new HeadingFragmentRewrite($definitions, $targets);
         } else {
             $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children];
             $read = $document;
@@ -80,7 +81,8 @@ final class HeadingFragmentFixup
                 }
             }
             $anchors = (new HeadingAnchors($typed, $generated))->ids();
-            $rewrite = new HeadingFragmentRewrite($definitions, $ids, $aliases, $anchors, $generated);
+            $targets = new FragmentTargets($ids, $aliases, $anchors, $plainTargets === null ? $typed : null);
+            $rewrite = new HeadingFragmentRewrite($definitions, $targets, $generated);
         }
         $rewrite->walk($children, '/children', $diagnostics);
 

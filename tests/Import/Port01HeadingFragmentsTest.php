@@ -40,8 +40,8 @@ final class Port01HeadingFragmentsTest extends TestCase
 
     public function testMarkdownHeadingFragmentsAmbiguousCaseRemains(): void
     {
-        $result = Carve::importDocument("# Foo\n\n# FOO\n\n[a](#foo)", ...Opts::import(['from' => 'gfm']));
-        $this->assertStringContainsString('[a](#foo)', $result->source);
+        $result = Carve::importDocument("# Foo\n\n# FOO\n\n[a](#fOO)", ...Opts::import(['from' => 'gfm']));
+        $this->assertStringContainsString('[a](#fOO)', $result->source);
         $this->assertNotContains('link-fragment-case-rewritten', $result->codes());
     }
 
@@ -55,11 +55,12 @@ final class Port01HeadingFragmentsTest extends TestCase
         $this->assertNotContains('link-fragment-case-rewritten', $result->codes());
     }
 
-    public function testMarkdownHeadingFragmentsExactFootnoteIdRemains(): void
+    public function testMarkdownHeadingFragmentsAnchorWinsOverFootnoteId(): void
     {
         $result = Carve::importDocument("# Fn1\n\nnote[^1] [note](#fn1)\n\n[^1]: body", ...Opts::import(['from' => 'gfm']));
-        $this->assertStringContainsString('[note](#fn1)', $result->source);
-        $this->assertNotContains('link-fragment-case-rewritten', $result->codes());
+        // carve#8832: the GitHub anchor of a heading wins over an id that no author wrote.
+        $this->assertStringContainsString('[note](#Fn1)', $result->source);
+        $this->assertContains('link-fragment-case-rewritten', $result->codes());
     }
 
     public function testMarkdownHeadingFragmentsUnicodeAndNestedHeading(): void

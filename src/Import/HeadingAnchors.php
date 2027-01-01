@@ -84,9 +84,9 @@ final class HeadingAnchors
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $document The imported document, its note references numbered.
-     * @param array<string|null> $generated The generated id of each heading in tree order.
+     * @param array<string|null> $generated The generated id of each heading in tree order, where the nodes do not hold it.
      */
-    public function __construct(private readonly Document $document, private readonly array $generated)
+    public function __construct(private readonly Document $document, private readonly array $generated = [])
     {
         $this->walker = new NodeWalker($document);
     }
@@ -99,15 +99,17 @@ final class HeadingAnchors
         $this->read($this->document->children);
         $this->close();
         $anchors = new GfmAnchors();
-        $ids = [];
+        $ids = $composed = [];
         foreach ($this->headings() as ['text' => $text, 'id' => $id]) {
             $anchor = $anchors->next($anchors->of($text));
             if ($anchor !== '' && $id !== null && $id !== '') {
-                $ids[$anchors->normal($anchor)] = $id;
+                $ids[$anchor] = $id;
+                // An anchor may compose only once its punctuation is gone, and then equals that of another heading.
+                $composed[$anchors->normal($anchor)] ??= $id;
             }
         }
 
-        return $ids;
+        return $ids + $composed;
     }
 
     /**
@@ -182,7 +184,7 @@ final class HeadingAnchors
 
     private function heading(Heading $node): void
     {
-        $generated = $this->generated[$this->heading++] ?? null;
+        $generated = $this->generated[$this->heading++] ?? $node->generatedId;
         $this->open($node->attrs->id ?? $generated);
         $this->read($node->children);
         $this->close();
