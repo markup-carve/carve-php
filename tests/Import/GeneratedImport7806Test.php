@@ -49,6 +49,13 @@ final class GeneratedImport7806Test extends TestCase
                 $format, "<javascript:x> <https://a.b>\n", "javascript:x <https://a.b>\n", ['import-destination-denied'],
             ];
         }
+
+        yield 'heading behind an open comment in raw HTML' => [
+            ImportFormat::Gfm,
+            "- <h1>q</h1>\n  <!-- x\n\n# Foo\n\n[l](#FOO)\n",
+            "- ```=html\n  <h1>q</h1>\n  <!-- x\n  ```\n\n= Foo\n\n[l](#Foo)\n",
+            ['link-fragment-case-rewritten'],
+        ];
     }
 
     /**

@@ -70,6 +70,14 @@ final class HeadingFragmentFixup
                     DeepJson::DEPTH,
                 ));
                 $generated = $tree === false ? [] : (new ResolvedHeadingIds())->of($tree);
+                // Raw HTML such as an open comment can hide a heading of the tree from the rendered page.
+                foreach (array_filter($generated, static fn (?string $id): bool => $id !== null && !isset($ids[$id])) as $id) {
+                    $ids[$id] = true;
+                    if (preg_match('/-(?:[2-9]|[1-9]\d+)$/D', $id) !== 1) {
+                        $key = self::lower($id);
+                        $aliases[$key] = array_key_exists($key, $aliases) && $aliases[$key] !== $id ? null : $id;
+                    }
+                }
             }
             $anchors = (new HeadingAnchors($typed, $generated))->ids();
             $rewrite = new HeadingFragmentRewrite($definitions, $ids, $aliases, $anchors, $generated);
