@@ -411,7 +411,12 @@ final class Scanner
 
     private function attributeMemo(): AttributeMemo
     {
-        return $this->attributeMemo ??= new AttributeMemo();
+        if ($this->attributeMemo === null) {
+            $this->memo ??= new ScanMemo();
+            $this->attributeMemo = $this->memo->attributes ??= new AttributeMemo();
+        }
+
+        return $this->attributeMemo;
     }
 
     /**

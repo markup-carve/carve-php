@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\AttributeMemo;
 use MarkupCarve\Carve\Generated\Tables;
 use function count;
 
@@ -158,7 +159,7 @@ trait ScannerNotes
         $this->altImages = $this->altImages?->ahead();
         $this->noteImages = null;
         $this->closer = null;
-        $this->attributeMemo = null;
+        $this->attributeMemo = new AttributeMemo();
         $this->tok = [];
         $this->textStart = $start;
         $this->commentStart = [];

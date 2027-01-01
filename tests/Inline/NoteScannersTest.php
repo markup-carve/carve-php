@@ -83,6 +83,51 @@ final class NoteScannersTest extends TestCase
         self::assertLessThanOrEqual(Linearity::LIMIT, $excess);
     }
 
+    /**
+     * The values of the attribute blocks on one line overlap, and no part reads them all again.
+     */
+    public function testPartsReadAnAttributeValueOnce(): void
+    {
+        $read = static function (int $count): int {
+            $scanners = self::scanners(str_repeat('{a=b', $count));
+            $mark = new ScanMark();
+            while ($mark->at < 4 * $count) {
+                $scan = $scanners->scan($mark, null, $mark->at + 1, PHP_INT_MAX);
+                $mark = $scan->scanner->mark ?? new ScanMark($scan->end());
+            }
+
+            return $mark->at;
+        };
+        $excess = Linearity::excess(static fn () => $read(1000), static fn () => $read(8000), 8);
+
+        self::assertLessThanOrEqual(Linearity::LIMIT, $excess);
+    }
+
+    /**
+     * A note that is read ahead takes no copy of what the scans in front of it kept.
+     */
+    public function testANoteReadAheadCopiesNoPercents(): void
+    {
+        $read = static function (int $count): int {
+            $images = new NoteImages(str_repeat('%% ', 2 * $count), false);
+            $images->openImage(0);
+            $kept = 0;
+            for ($at = 0; $at < 3 * $count; $at += 3) {
+                $kept += (int)$images->keeps($at, 0, 0);
+            }
+            for (; $at < 6 * $count; $at += 3) {
+                $ahead = $images->ahead();
+                $kept += (int)$ahead->keeps($at, 0, 0);
+            }
+
+            return $kept;
+        };
+        self::assertSame(200, $read(100));
+        $excess = Linearity::excess(static fn () => $read(2000), static fn () => $read(16000), 8);
+
+        self::assertLessThanOrEqual(Linearity::LIMIT, $excess);
+    }
+
     private static function scanners(string $text): NoteScanners
     {
         return new NoteScanners(
