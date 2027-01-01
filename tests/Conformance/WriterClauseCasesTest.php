@@ -35,7 +35,6 @@ final class WriterClauseCasesTest extends TestCase
         'CC-8692' => 'carve-php#7806: the key of a collapsed image behind an open note is lost before a lost CR',
         'CC-9340' => 'carve#8736: the span behind a lost blank at the start of a heading keeps too few escapes',
         'CC-9341' => 'carve#8736: the span behind a lost blank at the start of a line of a term keeps too few escapes',
-        'CC-9345' => 'carve#8736: a no-break space at the end of a cell is written as an escape',
         'CC-9389' => 'carve-php#7806: a link beside a cell that a code span takes in is reported instead of the columns',
         'CC-9390' => 'carve#8736: a lost comment in a span also reports the span',
         'CC-9392' => 'carve#8736: a lost comment in the emphasis of a caption also reports the emphasis',

@@ -121,6 +121,26 @@ final class SharedCases8736Test extends TestCase
     }
 
     /**
+     * C2-W-022: a no-break space that ends a cell is written as the character, and one in front of more as an escape.
+     */
+    public function testANoBreakSpaceAtTheEndOfACellIsNoEscape(): void
+    {
+        $space = ['type' => 'non_breaking_space'];
+        $table = static function (array ...$inlines): array {
+            $cell = self::node('table_cell', [self::node('cell_paragraph', $inlines)], ['header' => false]);
+            $body = self::node('table_body', [self::node('table_row', [$cell])]);
+
+            return self::node('table', [$body], ['columns' => [['type' => 'table_column']]]);
+        };
+        $this->assertWritten(
+            [$table(self::text('x'), $space)],
+            "| x\u{00A0} |\n",
+            ['structure-unspellable /children/0/children/0/children/0/children/0/children/0/children/1'],
+        );
+        $this->assertWritten([$table(self::text('x'), $space, self::text('y'))], "| x\\ y |\n", []);
+    }
+
+    /**
      * C2-I-025, C2-I-047, C2-W-069: the comment ends at the first closer, and no bare mark opens in front of the blank
      * that its source leaves behind it.
      */
