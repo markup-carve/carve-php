@@ -40,6 +40,14 @@ final class GfmEmailEscapes8736Test extends TestCase
                 "_xmpp:a@b.c_ xmpp:a@b.c_d\n",
                 "/[xmpp:a@b.c](xmpp:a@b.c)/ [xmpp:a@b.c_d](xmpp:a@b.c_d)\n",
             ],
+            'an escape in an xmpp address' => [
+                "xmpp:a@b.c\\.d/r\n",
+                "[xmpp:a@b.c.d/r](xmpp:a@b.c.d/r)\n",
+            ],
+            'an xmpp address that ends an emphasis' => [
+                "_contact xmpp:a@b.c_ _xmpp:a@b.c/r_ xmpp:a@b.c@\n",
+                "/contact [xmpp:a@b.c](xmpp:a@b.c)/ /[xmpp:a@b.c/r](xmpp:a@b.c/r)/ xmpp:a@b.c@\n",
+            ],
             'a URL beside it' => [
                 "http://a.b a@b.c\\.d\n",
                 "[http://a.b](http://a.b) [a@b.c.d](mailto:a@b.c.d)\n",

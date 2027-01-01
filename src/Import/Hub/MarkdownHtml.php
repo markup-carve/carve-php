@@ -240,7 +240,6 @@ final class MarkdownHtml
             // Not the autolink extension: its email parser ends an address at an escape, before GfmTextEmails reads it.
             $environment->addInlineParser(new UrlAutolinkParser(['http', 'https', 'ftp'], 'http'));
             if (str_contains($input, '@')) {
-                $environment->addInlineParser(new GfmXmppParser());
                 $emails = new GfmTextEmails();
                 $environment->addInlineParser($emails, self::PRIORITY + 1);
                 $environment->addEventListener(DocumentParsedEvent::class, [$emails, 'onDocumentParsed'], self::PRIORITY - 1);
