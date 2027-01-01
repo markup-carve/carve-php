@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Node;
 
 /**
  * The definitions of one diff tree, indexed once so each fragment carries only those it names.
@@ -103,8 +102,8 @@ final class DiffDefinitions
     {
         $out = [];
         foreach ($blocks as $node) {
-            if (self::expands($node)) {
-                array_push($out, ...(new self($node, $this))->inPlace($node['children'] ?? []));
+            if (NodeType::tryFrom($node['type']) === NodeType::IncludeNode && isset($node['children'])) {
+                array_push($out, ...(new self($node, $this))->inPlace($node['children']));
 
                 continue;
             }
@@ -115,25 +114,6 @@ final class DiffDefinitions
         }
 
         return $out;
-    }
-
-    /**
-     * Whether the render writes something at the place of a block of this type.
-     *
-     * @phpstan-param DiffNode $node
-     *
-     * @param array<string, array|string|int|float|bool|null> $node
-     */
-    public static function writes(array $node): bool
-    {
-        $children = array_map(static fn (array $child): Node => new Node($child['type']), $node['children'] ?? []);
-
-        return HtmlRenderer::visible(new Node($node['type'], $children));
-    }
-
-    public static function expands(mixed $node): bool
-    {
-        return is_array($node) && ($node['type'] ?? null) === NodeType::IncludeNode->value && isset($node['children']);
     }
 
     /**

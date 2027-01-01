@@ -208,7 +208,8 @@ final class DiffIncludedBlocksTest extends TestCase
     {
         $files = static fn (string $word): array => ['f' => "```=html\n<b>$word</b>\n```\n"];
         $text = '<p>&lt;b&gt;<del class="carve-diff">old</del><ins class="carve-diff">new</ins>&lt;/b&gt;</p>';
-        foreach (["top\n\n{{ f }}" => "<p>top</p>\n" . $text, '> {{ f }}' => '<blockquote>' . $text . '</blockquote>'] as $source => $html) {
+        $documents = ["top\n\n{{ f }}" => "<p>top</p>\n" . $text, '> {{ f }}' => '<blockquote>' . $text . '</blockquote>'];
+        foreach ($documents as $source => $html) {
             foreach ([false, true] as $transform) {
                 self::assertSame($html, Carve::renderDiff(
                     $this->parse($source, $files('old')),

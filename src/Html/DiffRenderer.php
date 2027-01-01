@@ -205,7 +205,7 @@ final class DiffRenderer
             return $value;
         }
         if (array_is_list($value)) {
-            $value = self::inPlace($value);
+            $value = (new IncludedChildren())->of($value);
         }
         $out = [];
         foreach ($value as $key => $part) {
@@ -228,35 +228,14 @@ final class DiffRenderer
     }
 
     /**
-     * The items of a list, the blocks of an expanded include in its place (C2-N-075).
-     *
-     * @param list<mixed> $items
-     *
-     * @return list<mixed>
-     */
-    private static function inPlace(array $items): array
-    {
-        $out = [];
-        foreach ($items as $item) {
-            if (is_array($item) && is_array($item['children'] ?? null) && DiffDefinitions::expands($item)) {
-                array_push($out, ...self::inPlace(array_values($item['children'])));
-            } else {
-                $out[] = $item;
-            }
-        }
-
-        return $out;
-    }
-
-    /**
      * Calls `$write` while the definitions of each side are those of the file its block stands in.
      *
      * @phpstan-param DiffNode|null $old
      * @phpstan-param DiffNode|null $next
      * @phpstan-param \Closure(): string $write
      *
-     * @param array<mixed>|null $old
-     * @param array<mixed>|null $next
+     * @param array<string, Json>|null $old
+     * @param array<string, Json>|null $next
      * @param \Closure $write
      */
     private function inFiles(?array $old, ?array $next, Closure $write): string
