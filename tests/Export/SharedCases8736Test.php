@@ -78,4 +78,19 @@ final class SharedCases8736Test extends TestCase
             static fn (string $code): bool => $code === 'snippet-unresolved',
         )));
     }
+
+    /**
+     * C2-H-163: under `comment` a refused autolink is its visible text.
+     */
+    public function testARefusedAutolinkIsTextUnderTheCommentProfile(): void
+    {
+        $options = Opts::of(['profile' => 'comment']);
+        $tree = Carve::parse("a <javascript:1> b\n");
+        $markdown = (new MarkdownExporter())->export($tree, $options);
+        self::assertSame("a javascript:1 b\n", $markdown->output);
+        self::assertSame(['destination-denied'], $markdown->codes());
+        $ansi = (new AnsiExporter())->export($tree, $options);
+        self::assertSame("a javascript:1 b\n", $ansi->output);
+        self::assertSame(['destination-denied'], $ansi->codes());
+    }
 }
