@@ -21,10 +21,11 @@ final readonly class SettledRows
 {
     /**
      * The backslash of a straight quote, which always reads as a curly one, and then that of a tag, which lint always reports.
+     * A name with a colon is no such tag: `<a:b>` is an autolink, and its escape can ask for one at another `<` of the cell.
      *
      * @var array<string>
      */
-    private const ALONE = ['/(?<!\\\\)\\\\(?=[\'"])/', '%(?<![<\\\\])\\\\(?=</?[A-Za-z][A-Za-z0-9_:-]*+(?:[ \t][^<>\x60\\\\|]*+)?>)%'];
+    private const ALONE = ['/(?<!\\\\)\\\\(?=[\'"])/', '%(?<![<\\\\])\\\\(?=</?[A-Za-z][A-Za-z0-9_-]*+(?:[ \t][^<>\x60\\\\|]*+)?>)%'];
 
     /**
      * An escaped ellipsis and an escaped en dash, each with what it is without the backslash.
@@ -32,6 +33,11 @@ final readonly class SettledRows
      * @var array<array{string, string}>
      */
     private const RUNS = [['/(?<![.\\\\])\\\\\.{3}(?!\.|\\\\\.)/', '...'], ['/(?<![-\\\\])-\\\\-(?!-|\\\\-)/', '--']];
+
+    /**
+     * @var string
+     */
+    private const CODE = '/(?<![`\\\\])(`++).*?(?<!`)\1(?!`)/s';
 
     /**
      * @var array<string, true> The paths of the rows with a text that could open a pair.
@@ -128,15 +134,25 @@ final readonly class SettledRows
     {
         $source = (string)preg_replace(self::ALONE, '', implode("\n", $lines));
         foreach (self::RUNS as [$escaped, $run]) {
-            // A pipe behind a backslash splits no cell.
-            $cells = preg_match($escaped, $source) === 1 ? (array)preg_split('/(?<!\\\\)\|/', $source) : [];
+            if (preg_match($escaped, $source) !== 1) {
+                continue;
+            }
+            // A continuation line goes on in the cells above it.
+            if (str_contains($source, "\n")) {
+                return null;
+            }
+            // A pipe behind a backslash splits no cell, and one in code leaves the code open in the part before it.
+            $cells = (array)preg_split('/(?<!\\\\)\|/', $source);
             foreach ($cells as $at => $cell) {
+                if (str_contains((string)preg_replace(self::CODE, '', (string)$cell), '`')) {
+                    return null;
+                }
                 $cells[$at] = (string)preg_replace($escaped, $run, (string)$cell, -1, $count);
                 if ($count > 0 && substr_count($cells[$at], $run[0]) !== $count * strlen($run)) {
                     return null;
                 }
             }
-            $source = $cells === [] ? $source : implode('|', $cells);
+            $source = implode('|', $cells);
         }
 
         return $source;

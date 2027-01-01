@@ -79,6 +79,27 @@ final class TableSettledRowsTest extends TestCase
     }
 
     /**
+     * @return array<string, array{string, string}> The HTML of a row and its source.
+     */
+    public static function open(): array
+    {
+        return [
+            'a dot behind code with a pipe' => ['<tr><td>... <code>x|y</code> 3.5</td><td>b</td></tr>', '| \\... `x|y` 3\.5 | b |'],
+            'a text like an autolink' => ['<tr><td>x &lt; y &lt;a:b&gt;</td><td>b</td></tr>', '| x \< y \<a:b> | b |'],
+        ];
+    }
+
+    #[DataProvider('open')]
+    public function testARowWhoseEscapesDependOnEachOtherIsWrittenAgain(string $row, string $source): void
+    {
+        $result = Carve::importDocument('<table>' . self::LOSSY . $row . '</table>');
+
+        self::assertSame("| a b | x |\n" . $source . "\n", $result->source);
+        self::assertSame($result->source, Carve::format($result->source));
+        self::assertSame(1, self::rowsWrittenAgain($result->tree, $result->source));
+    }
+
+    /**
      * An escape of the first write that the row does not need still goes, and one that lint asks for still comes.
      */
     public function testAnOpenRowStillTakesTheFormOfItsOwnWrite(): void
