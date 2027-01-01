@@ -136,6 +136,7 @@ final class NoteImages extends AltImages
     protected function startAhead(): void
     {
         parent::startAhead();
+        $this->seen = [];
         $this->records = null;
         $this->before = [];
         $this->nextBefore = 0;

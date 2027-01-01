@@ -203,6 +203,9 @@ final class NoteParts
     private function settleHidden(PartMark $mark, NoteScan $last): bool
     {
         $hidden = $this->images->hidden($last->scanner);
+        if ($hidden === []) {
+            return false;
+        }
         $note = min([PHP_INT_MAX, ...array_keys($this->endedIn), ...($last->notes?->texts->starts() ?? [])]);
         $asked = array_filter(array_keys($hidden), static fn (int $at): bool => $at > $note);
         $images = in_array(false, $hidden, true) && $asked !== [] ? $this->readInNote($mark, $last, $note, max($asked)) : null;
