@@ -396,13 +396,13 @@ final class NoteImages extends AltImages
         $settled = count($this->comments);
         $unkept = [];
         for ($at = $this->percentFrom($this->partStart); $at < $end; $at = $this->percentFrom($at + 2)) {
-            if (isset($this->seen[$at]) && !isset($this->kept[$at]) && !isset($this->comments[$at])) {
+            if (!isset($this->kept[$at]) && !isset($this->comments[$at]) && $this->inBounds($at)) {
                 $unkept[$at] = true;
             }
         }
         $hidden = [];
         foreach ($unkept === [] ? [] : $this->outsideOf(array_reverse($unkept, true), $this->formed) as $at) {
-            $hidden[$at] = $this->seen[$at] === $settled;
+            $hidden[$at] = ($this->seen[$at] ?? -1) === $settled;
         }
 
         return $hidden;
