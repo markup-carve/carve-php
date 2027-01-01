@@ -29,10 +29,15 @@ final class DeniedAutolinkPathTest extends TestCase
         self::assertSame($paths, self::paths(Carve::renderWithDiagnostics($source, ...Opts::render($options))->diagnostics));
     }
 
-    public function testNamesTheFieldOnSuppliedTree(): void
+    /**
+     * A file name in a position is no source text.
+     */
+    #[TestWith([''])]
+    #[TestWith([',"pos":{"startLine":1,"startColumn":1,"endLine":1,"endColumn":5,"startOffset":0,"endOffset":4,"file":"a.crv"}'])]
+    public function testNamesTheFieldOnSuppliedTree(string $position): void
     {
         $tree = Carve::decodeTree('{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","children":['
-            . '{"type":"autolink","href":"javascript:1"}]}]}');
+            . '{"type":"autolink","href":"javascript:1"' . $position . '}]}]}');
 
         self::assertSame(['/children/0/children/0/href'], self::paths(Carve::renderWithDiagnostics($tree)->diagnostics));
     }

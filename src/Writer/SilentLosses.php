@@ -70,9 +70,8 @@ final class SilentLosses
         if ($missing === []) {
             return [];
         }
-        // One with a loss below it can read as another node does, so it chooses last. Where it stands and is equal to the
-        // lost one, their places have told them apart.
-        $above = $this->paths->aboveOther($missing, $nodes) + array_intersect_key($missing, $this->paths->above(array_keys($missing)));
+        // One with a loss below it can read as another node does, so it chooses last.
+        $above = $this->paths->above(array_keys($missing));
         $isChanged = fn (string $path): bool => isset($this->changed[$path]) || isset($above[$path]);
         $changed = array_filter($nodes, $isChanged, ARRAY_FILTER_USE_KEY);
         [$left, $missing] = $this->matched(array_diff_key($nodes, $changed), $read, $same, $places);

@@ -290,7 +290,7 @@ final class ListReader
         $out = ['type' => 'list_item', 'children' => self::body($this->blocks->flow($nodes, $node, false, $run))];
         // The text of an editor's body `<div>` stands in an element, so only a run beside it is bare.
         $beside = $body === null ? [] : array_filter($node->children, static fn (HtmlNode $c): bool => $c !== $label);
-        $bare = $bare || ($body === null ? $run : self::hasBareRun($beside));
+        $bare = $bare || ($body === null ? $run : $this->hasBareRun($beside));
         if ($box === null) {
             return $out + $mapped;
         }
@@ -374,7 +374,7 @@ final class ListReader
      *
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      */
-    private static function hasBareRun(array $nodes): bool
+    private function hasBareRun(array $nodes): bool
     {
         $solid = [];
         $text = false;
@@ -387,7 +387,7 @@ final class ListReader
                 $text = false;
             } elseif (!$node->isBlank() && !$node->isCheckbox()) {
                 $solid[] = $node;
-                $text = $text || !Elements::isRaw($node);
+                $text = $text || !(Elements::isRaw($node) || (!$this->context->rawHtml && Elements::isRawSpan($node)));
             }
         }
 

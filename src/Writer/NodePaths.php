@@ -31,37 +31,6 @@ final readonly class NodePaths
     }
 
     /**
-     * @param array<string, string> $lost Nodes by path.
-     * @param array<string, string> $nodes All nodes, those of `$lost` included.
-     *
-     * @return array<string, true> Each path above one of `$lost` that is not equal to it.
-     */
-    public function aboveOther(array $lost, array $nodes): array
-    {
-        $below = [];
-        $mixed = [];
-        foreach ($lost as $path => $node) {
-            $at = $this->parent($path);
-            // Two different nodes below a path decide for all above it, so none is passed a third time.
-            while ($at !== '' && !isset($below[$at][$node]) && !isset($mixed[$at])) {
-                if (isset($below[$at])) {
-                    $mixed[$at] = true;
-                }
-                $below[$at][$node] = true;
-                $at = $this->parent($at);
-            }
-        }
-        $above = [];
-        foreach ($below as $at => $found) {
-            if (isset($mixed[$at]) || !isset($nodes[$at], $found[$nodes[$at]])) {
-                $above[$at] = true;
-            }
-        }
-
-        return $above;
-    }
-
-    /**
      * Whether `$path` is one of `$paths` or stands below one.
      *
      * @param string $path

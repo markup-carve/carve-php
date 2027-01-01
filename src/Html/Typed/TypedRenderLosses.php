@@ -140,7 +140,7 @@ final class TypedRenderLosses
             [$start, $end] = $this->range($source, $loss, $ranges, $denied);
             $file = $loss->file ?? $this->position($node)?->file;
             // C2-W-138: on source the path names the node. The clause cases keep the field for a link and an image.
-            $isNode = $node instanceof Autolink && ($source !== null || $file !== null);
+            $isNode = $node instanceof Autolink && ($source !== null || isset($this->files[$file ?? '']));
             if ($path !== null && $loss->field !== null && !$isNode) {
                 $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $loss->field);
             }

@@ -27,7 +27,7 @@ final class BacklinkSpaces
                 } elseif (!$child->isText() || $child->name !== '') {
                     $before = null;
                 }
-                $literal = $child->isElement('pre') || $child->isElement('code') || Elements::isRawSpan($child);
+                $literal = $child->isElement('pre') || $child->isElement('code') || Elements::isRaw($child) || Elements::isRawSpan($child);
                 if ($child->isElement() && !$literal && !Notes::isSection($child)) {
                     $pending[] = $child;
                 }

@@ -64,7 +64,7 @@ final readonly class TransformedView
             $severity = $opts->strictLosses ? Severity::Error : Severity::from($entry['severity']);
             $path = $entry['code'] === HeadingShift::CODE ? $this->shiftPath : $loss->path;
             // C2-W-138: on source the path names the node. The clause cases keep the field for a link and an image.
-            $isNode = $entry['node']?->type === NodeType::Autolink->value && ($source !== null || $loss->file !== null);
+            $isNode = $entry['node']?->type === NodeType::Autolink->value && $source !== null;
             if ($path !== null && $entry['field'] !== null && !$isNode) {
                 $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $entry['field']);
             }

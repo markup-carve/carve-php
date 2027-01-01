@@ -76,4 +76,32 @@ final class RawSpanAmongBlocksTest extends TestCase
             array_map(static fn (Diagnostic $entry): string => $entry->code->value, $result->diagnostics),
         );
     }
+
+    public function testDroppedRawSpanBesideTaskBodyKeepsLooseCarrier(): void
+    {
+        $result = Carve::importDocument(
+            '<ul data-carve-loose><li><label><input type=checkbox></label><div><p>a</p></div>' . self::HTML
+                . '</li><li><div>b</div></li></ul>',
+            ...Opts::import([]),
+        );
+
+        self::assertSame("- [ ] a\n\n- :::\n  b\n  :::\n", $result->source);
+        self::assertSame(
+            ['import-element-dropped'],
+            array_map(static fn (Diagnostic $entry): string => $entry->code->value, $result->diagnostics),
+        );
+    }
+
+    /**
+     * C2-M-065: the spaces before a backlink of a note go, but raw HTML stays as it is.
+     */
+    public function testRawHtmlInNoteKeepsSpacesBeforeBacklink(): void
+    {
+        $result = Carve::importDocument(
+            '<section class=footnotes><ol><li id=x><object>a <a data-footnote-backref>r</a>b</object></ol></section>',
+            ...Opts::import(['rawHtml' => true]),
+        );
+
+        self::assertStringContainsString('<object>a <a data-footnote-backref="">', $result->source);
+    }
 }
