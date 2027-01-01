@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MarkupCarve\Carve\Tests\Writer;
+namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -46,6 +46,22 @@ final class SharedCases8736Test extends TestCase
     public function testALostBreakIsReportedOnce(array $children, ?string $source, array $losses): void
     {
         $this->assertWritten($children, $source, $losses);
+    }
+
+    public function testEveryFieldOfAWrittenBreakIsReported(): void
+    {
+        $break = ['attrs' => ['classes' => ['x']], 'lang' => 'en', 'dir' => 'rtl'];
+        foreach (['hard_break' => "q\\\nw\n", 'soft_break' => "q\nw\n"] as $type => $source) {
+            $this->assertWritten(
+                [self::node('paragraph', [self::text('q'), ['type' => $type, ...$break], self::text('w')])],
+                $source,
+                [
+                    'field-unspellable /children/0/children/1/attrs',
+                    'field-unspellable /children/0/children/1/lang',
+                    'field-unspellable /children/0/children/1/dir',
+                ],
+            );
+        }
     }
 
     /**
