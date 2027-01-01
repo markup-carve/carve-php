@@ -372,14 +372,14 @@ trait InlineRules5
 
         return match ($type) {
             NodeType::FootnoteRef => $this->footnoteRef($this->read->str($node, 'key'), $path, $c),
-            NodeType::Symbol => $this->sigil(NodeType::Symbol, $path, $next, Atom::COLON
-                . ($this->read->str($node, 'name')) . Atom::SYMBOL_END),
-            NodeType::Tag => $this->sigil(NodeType::Tag, $path, $next, Atom::TAG . ($this->read->str($node, 'name'))),
+            NodeType::Symbol => $this->sigil(NodeType::Symbol, $path, $next, $this->inRow($type, Atom::COLON
+                . ($this->read->str($node, 'name')) . Atom::SYMBOL_END, $c)),
+            NodeType::Tag => $this->sigil($type, $path, $next, $this->inRow($type, Atom::TAG . ($this->read->str($node, 'name')), $c)),
             NodeType::NonBreakingSpace => $this->noBreakSpace($path, $c, $next),
             NodeType::SmartPunctuation => $this->smart($node, $path),
             // C2-W-116: the mark of a caption number (C2-B-150); its number is a resolution result.
             NodeType::CaptionNumber => '#',
-            NodeType::Mention => $this->sigil(NodeType::Mention, $path, $next, $this->mention($node, $path)),
+            NodeType::Mention => $this->sigil($type, $path, $next, $this->inRow($type, $this->mention($node, $path), $c)),
             NodeType::Xref => $this->xref($node, $path),
             NodeType::Abbreviation => $this->abbreviation($node, $path),
             default => $this->atom($node),
