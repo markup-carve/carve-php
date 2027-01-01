@@ -8,6 +8,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Import\HeadingFragmentRewrite;
 
 /**
  * Checks and rewrites the links of one converted file of a directory import against the converted tree.
@@ -202,7 +203,7 @@ final class DirectoryLinks
         $rawQuery = $parts['query'] ?? null;
         $rawFragment = $parts['fragment'] ?? null;
         $query = is_string($rawQuery) ? '?' . $rawQuery : '';
-        $hash = is_string($rawFragment) ? '#' . ($resolved === $fragment ? $rawFragment : rawurlencode($resolved)) : '';
+        $hash = is_string($rawFragment) ? '#' . ($resolved === $fragment ? $rawFragment : HeadingFragmentRewrite::encoded($resolved)) : '';
 
         return $path . $query . $hash;
     }
