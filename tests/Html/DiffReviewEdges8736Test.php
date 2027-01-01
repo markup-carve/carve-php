@@ -83,13 +83,19 @@ final class DiffReviewEdges8736Test extends TestCase
         }
     }
 
-    public function testTextLikeAnAnnotationInAnAttributeIsAChange(): void
+    public function testTextLikeAnAnnotationInRawHtmlIsAChange(): void
     {
-        $source = "a[^1]\n\n[^1]: n\n\n  ```=html\n  <div title='text data-source-line=\"%s\"'>hi</div>\n  ```";
-        foreach ([[], [$this->transform()]] as $extensions) {
-            $options = new Options(rawHtml: true, extensions: $extensions);
-            $html = $this->assertAfterSide(sprintf($source, 'x'), sprintf($source, 'y'), $options);
-            self::assertSame(1, substr_count($html, '<del'), $html);
+        $blocks = [
+            "a[^1]\n\n[^1]: n\n\n  ```=html\n  <div title='text data-source-line=\"%s\"'>hi</div>\n  ```",
+            "a[^1]\n\n[^1]: n\n\n  ```=html\n  <div data-source-line=\"%s\">hi</div>\n  ```",
+            "a[^1]\n\n[^1]: n `<i data-source-line=\"%s\">hi</i>`{=html}",
+        ];
+        foreach ($blocks as $source) {
+            foreach ([[], [$this->transform()]] as $extensions) {
+                $options = new Options(rawHtml: true, extensions: $extensions);
+                $html = $this->assertAfterSide(sprintf($source, 'x'), sprintf($source, 'y'), $options);
+                self::assertSame(1, substr_count($html, '<del'), $html);
+            }
         }
     }
 

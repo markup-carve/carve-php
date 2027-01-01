@@ -120,7 +120,7 @@ trait HeadingAndCodeHtml
         if ($this->o->rawHtml) {
             $html = str_ends_with($value, "\n") ? substr($value, 0, -1) : $value;
 
-            return $this->o->opaque?->hide($html) ?? $html;
+            return $this->o->opaque?->hide($html, $this->o->fragmentTargets?->isBlock === true) ?? $html;
         }
         $this->log->escapedRaw = true;
 
