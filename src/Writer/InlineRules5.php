@@ -420,7 +420,7 @@ trait InlineRules5
             NodeType::Code => $this->spanValue($node, $path, $c, ''),
             NodeType::LiteralInline => $this->spanValue($node, $path, $c, Atom::LITERAL),
             NodeType::Math => $this->spanValue($node, $path, $c, $this->read->bool($node, 'display') === true ? Atom::DISPLAY : Atom::MATH),
-            NodeType::RawInline => $this->spanValue($node, $path, $c, '') . Position::RAW_SUFFIX . $this->read->str($node, 'format') . '}',
+            NodeType::RawInline => $this->rawInline($node, $path, $c),
             NodeType::Autolink => $this->autolink($node, $path, $c),
             NodeType::Comment => $this->comment($node, $path, $c, $next),
             NodeType::CriticComment => $this->criticComment($node, $path, $c),
