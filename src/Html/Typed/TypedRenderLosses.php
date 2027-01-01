@@ -258,7 +258,11 @@ final class TypedRenderLosses
     ): array {
         $node = $loss->at;
         // C2-H-010: a reference takes the attributes it does not have itself from its definition.
-        if ($pos->file === null && ($node instanceof Link || $node instanceof Image) && !$this->holds($node->attrs, (string)($loss->slots['key'] ?? ''))) {
+        if (
+            $pos->file === null
+            && ($node instanceof Link || $node instanceof Image)
+            && !$this->holds($node->attrs, (string)($loss->slots['key'] ?? ''))
+        ) {
             $definition = $denied->definition($node->key);
             if ($definition !== null) {
                 return $ranges->droppedRange($source, $loss->slots, $definition->startOffset, $definition->endOffset, [], false);

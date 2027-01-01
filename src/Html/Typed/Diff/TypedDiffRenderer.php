@@ -320,7 +320,13 @@ final class TypedDiffRenderer
      */
     private function documentHtml(TypedHtmlRenderer $renderer, Document $doc, TypedDiffView $view): string
     {
-        $out = $renderer->renderLogged($doc, $view->includes, resolution: $view->resolution, targets: $view->document, copyCarriers: $view->carriers)
+        $out = $renderer->renderLogged(
+            $doc,
+            $view->includes,
+            resolution: $view->resolution,
+            targets: $view->document,
+            copyCarriers: $view->carriers,
+        )
             ?? throw new UnsupportedNode();
         if ((new TypedRenderLosses($renderer->o, []))->fail($out->losses)) {
             throw new CarveRenderError();
