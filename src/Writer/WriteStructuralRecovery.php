@@ -338,7 +338,7 @@ trait WriteStructuralRecovery
         array $options,
         bool $readsSupplied,
     ): WriteResult {
-        $this->mayOmit = $scan->mayOmit();
+        [$this->mayOmit, $this->opensSections] = [$scan->mayOmit(), $scan->hasUncheckedSection()];
         $this->splitTexts = $scan->hasSplitTexts();
         $this->endsLineBlank = $scan->endsLineBlank();
         $this->feedsCellLine = $scan->feedsCellLine();
@@ -442,7 +442,7 @@ trait WriteStructuralRecovery
         if ($this->mayOmit || $spliced) {
             $fallbacks = new SplicedFallbacks($this->nodeRead, $tree);
             // The comments go first: what stands beside them decides whether another node is written as nothing.
-            $omitted = new OmittedNodes($this->nodeRead);
+            $omitted = new OmittedNodes($this->nodeRead, $this->opensSections);
             $comments = (new LineBlockComments($this->nodeRead))->in($tree);
             $kept = $fallbacks->omitting($comments ?: $omitted->in($tree));
             if ($kept !== null) {

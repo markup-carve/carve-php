@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Section;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Span;
@@ -63,7 +64,11 @@ final class OmittedNodes
 
     private readonly HeldExtensions $held;
 
-    public function __construct(private readonly NodeRead $read)
+    /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param bool $opensSections Whether the content of a section takes its place (`SuppliedScan::hasUncheckedSection()`).
+     */
+    public function __construct(private readonly NodeRead $read, private readonly bool $opensSections = false)
     {
         $this->lasting = new WeakMap();
         $this->slotLosses = new State([], false, false);
@@ -261,11 +266,14 @@ final class OmittedNodes
             } elseif ($node instanceof Node) {
                 $omits = $this->isNothing($node) ? $canOmit && (!$node instanceof Text || isset($joined[$at]))
                     : ($node instanceof SmallCaps ? $splicesContent
-                        : $this->isWrittenAsFallback($node, $holdsLines && $at === $last));
+                        : ($this->opensSections && $node instanceof Section) || $this->isWrittenAsFallback($node, $holdsLines && $at === $last));
                 if ($omits) {
                     $this->found[$below] = $node instanceof Text ? null : $this->loss($node, $below);
                     if ($node instanceof SmallCaps && $this->holdsNodes($node) && ($takesNests ??= $this->takesNests($nodes))) {
                         $this->nested($node, $below);
+                    }
+                    if ($node instanceof Section) {
+                        $this->node($node, $below);
                     }
                     if (!$node instanceof Text && $this->isNothing($node)) {
                         $this->held->lose($this->slotLosses, $node, $below);
