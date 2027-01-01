@@ -485,7 +485,7 @@ trait TypedMarkdownBlocks
             $lines[] = MarkdownSyntax::paragraphText($this->inline->verseLine($children));
         }
 
-        return $lines === [] ? '' : implode("\\\n", $lines) . "\n\n";
+        return $lines === [] ? '' : implode($this->inline->singleLine > 0 ? '<br>' : "\\\n", $lines) . "\n\n";
     }
 
     /**
