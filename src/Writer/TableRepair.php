@@ -30,6 +30,13 @@ final class TableRepair
     private CellDefinitions $definitions;
 
     /**
+     * The source that was read last, its tree and its tables.
+     *
+     * @var array{string, \MarkupCarve\Carve\Ast\Node\Document, array<int, \MarkupCarve\Carve\Writer\FormTable>}|null
+     */
+    private ?array $last = null;
+
+    /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param \Closure(
      *     \MarkupCarve\Carve\Ast\Node\Document,
@@ -37,12 +44,15 @@ final class TableRepair
      * ): \MarkupCarve\Carve\Writer\WriteResult $write
      * @param \Closure(string): \MarkupCarve\Carve\Ast\Node\Document $parse Reads a source with positions.
      * @param bool $aligned Whether the cells are padded to the width of their column (C2-W-118).
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Layout\Layout): string $bare The form that
+     *   the write of a tree starts from, before its escape rounds.
      */
     public function __construct(
         private readonly NodeRead $read,
         private readonly Closure $write,
         private readonly Closure $parse,
         private readonly bool $aligned,
+        private readonly Closure $bare,
     ) {
         $this->prints = new CellPrints();
         $this->definitions = new CellDefinitions($read, []);
@@ -92,8 +102,11 @@ final class TableRepair
             $kept = isset($read[$at]) ? array_diff_key($read[$at]->rows, array_flip($table->differing($read[$at], $this->prints))) : [];
             $rows[$at] = array_filter($kept, static fn (FormRow $row): bool => !$row->marksRowSpan());
         }
-        $rows = array_filter($rows);
         $places = new RowPlaces($source);
+        $rows = $this->aligned ? array_filter($rows) : $this->withoutSettled($rows, $read, $places, $source);
+        if ($rows === []) {
+            return $source;
+        }
         $escaped = [];
         foreach ($this->written($read, $rows, []) as $at => $table) {
             $lines = $places->of($read[$at]);
@@ -110,6 +123,35 @@ final class TableRepair
         }
 
         return $escaped === [] ? $source : $this->placed($source, $read, $read, [], $escaped)[0];
+    }
+
+    /**
+     * `$rows` without those that a write of their own would leave as they are (`SettledRows`).
+     *
+     * @param array<int, array<int, \MarkupCarve\Carve\Writer\FormRow>> $rows By table and index.
+     * @param array<int, \MarkupCarve\Carve\Writer\FormTable> $read The tables of `$source`.
+     * @param \MarkupCarve\Carve\Writer\RowPlaces $places
+     * @param string $source
+     *
+     * @return array<int, array<int, \MarkupCarve\Carve\Writer\FormRow>>
+     */
+    private function withoutSettled(array $rows, array $read, RowPlaces $places, string $source): array
+    {
+        $rows = array_filter($rows);
+        if ($rows === []) {
+            return [];
+        }
+        $tree = $this->last[1] ?? ($this->parse)($source);
+        $settled = new SettledRows($this->read, $source, $tree, $places, array_intersect_key($read, $rows));
+        $open = $settled->open($rows);
+        $nodes = [];
+        $indexes = [];
+        foreach ($open as $at => $kept) {
+            [$table, $indexes[$at]] = $read[$at]->only($this->read, array_keys($kept));
+            $nodes[] = $table->node($this->read, $this->prints);
+        }
+
+        return $open === [] ? [] : $settled->beside($open, $indexes, ($this->bare)(...$this->document($nodes)));
     }
 
     /**
@@ -217,11 +259,16 @@ final class TableRepair
      */
     private function tables(string $source): array
     {
+        if ($this->last !== null && $this->last[0] === $source) {
+            return $this->last[2];
+        }
         $tables = [];
         $forms = new CellForms($this->read);
-        foreach ((new TableList($this->read, ($this->parse)($source)))->tables as $path => $table) {
+        $document = ($this->parse)($source);
+        foreach ((new TableList($this->read, $document))->tables as $path => $table) {
             $tables[] = $forms->table($table, $path);
         }
+        $this->last = [$source, $document, $tables];
 
         return $tables;
     }
@@ -576,13 +623,25 @@ final class TableRepair
      */
     private function alone(array $tables): array
     {
+        $source = ($this->write)(...$this->document($tables))->source;
+
+        return [$source, $this->tables($source)];
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node\Table> $tables
+     *
+     * @return array{\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Layout\Layout} The pipe tables on their own, with
+     *   the definitions that they can meet.
+     */
+    private function document(array $tables): array
+    {
         $layout = new Layout(array_map(
             static fn (int $at): LayoutNode => new LayoutNode('/children/' . $at, sourceFormat: SourceFormat::Pipe),
             array_keys(array_values($tables)),
         ));
-        $source = ($this->write)($this->read->document(array_values([...$tables, ...$this->definitions->for($tables)])), $layout)->source;
 
-        return [$source, $this->tables($source)];
+        return [$this->read->document(array_values([...$tables, ...$this->definitions->for($tables)])), $layout];
     }
 
     /**
