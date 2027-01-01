@@ -494,7 +494,7 @@ trait DjotBlockDefinitions
             $lines,
             $start,
             fn (int $at): int => $this->textColumnOf($lines, $at),
-            fn (int $at, bool $failed): array => $this->groupBlanks($lines, $start, $at, $failed),
+            fn (int $at, bool $failed) => $this->groupBlanks($lines, $start, $at, $failed),
         );
     }
 
