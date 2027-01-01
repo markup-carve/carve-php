@@ -527,10 +527,11 @@ trait PassesStageBLosses
             return null;
         }
         $source = implode("\n", $this->w->lines);
-        $recorded = $candidate['source'];
+        $recorded = $candidate->source;
         if ($recorded !== $source && $recorded !== $source . "\n") {
             return null;
         }
+        $ranges = $candidate->candidate()['ranges'];
         $places = [];
         foreach ($caret as $escape) {
             if ($escape->at !== 0 || preg_match('~^/children/(\d+)(.*)$~', $escape->node->path, $match) !== 1) {
@@ -538,7 +539,7 @@ trait PassesStageBLosses
             }
             $index = (int)$match[1] - $this->w->groupFirst;
             $path = '/children/' . $index . $match[2];
-            $range = $candidate['ranges'][$path] ?? null;
+            $range = $ranges[$path] ?? null;
             if ($index < 0 || $range === null) {
                 return null;
             }

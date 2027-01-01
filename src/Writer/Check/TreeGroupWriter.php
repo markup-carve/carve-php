@@ -115,13 +115,13 @@ final class TreeGroupWriter implements GroupWriter
         $key = PlanSession::key([$tree, $escapes, $options, $places, $this->scope], $this->writer->text->nodeKeys);
         $this->writer->text->group->start();
         try {
-            $candidate = $plain ? null : $this->writer->rangeCandidate($tree, $layout, $options, $escapes, scope: $this->scope);
-            $source = $candidate['source'] ?? $this->bare($w, $tree, $escapes, $map, $layout, $options);
+            $candidate = $plain ? null : $this->writer->groupCandidate($tree, $layout, $options, $escapes, $this->scope);
+            $source = $candidate->source ?? $this->bare($w, $tree, $escapes, $map, $layout, $options);
         } finally {
             $glued = $this->writer->text->group->take();
         }
         $w->groupCandidate = $candidate;
-        $w->groupFragments = $candidate['fragments'] ?? null;
+        $w->groupFragments = $candidate?->fragments;
         $glued = $this->rememberGlue($key, $glued, $options);
         if ($glued !== []) {
             $w->treeGroupState()->glue($group, $glued);
@@ -150,7 +150,7 @@ final class TreeGroupWriter implements GroupWriter
         foreach ($group as $at => $node) {
             $this->paragraphs($node, "/children/{$at}", $paragraphs);
         }
-        foreach ($candidate['paragraphStarts'] ?? [] as $path => [$line, $column]) {
+        foreach ($candidate->paragraphStarts as $path => [$line, $column]) {
             $starts[$path] = $line;
             if (isset($paragraphs[$path]) && $column < WriterState::PLACE_COLUMNS) {
                 $w->starts[] = [$paragraphs[$path], $line * WriterState::PLACE_COLUMNS + $column];
@@ -210,7 +210,7 @@ final class TreeGroupWriter implements GroupWriter
     public function marked(WriterState $w, array $group): array
     {
         if ($w->groupCandidate !== null) {
-            return $w->groupCandidate;
+            return $w->groupCandidate->candidate();
         }
         [$tree, $escapes, $forms] = $this->document($w, $group);
         $map = [];

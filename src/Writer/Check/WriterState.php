@@ -8,6 +8,7 @@ use LogicException;
 use MarkupCarve\Carve\Writer\CellPairFragments;
 use MarkupCarve\Carve\Writer\CompareSession;
 use MarkupCarve\Carve\Writer\DivNames;
+use MarkupCarve\Carve\Writer\PendingRanges;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 use WeakMap;
@@ -126,20 +127,8 @@ final class WriterState
 
     /**
      * The range trace of the candidate most recently written by `groupWriter`.
-     *
-     * @var array{
-     *     source: string,
-     *     text: array<int, int>,
-     *     paths: array<int, string>,
-     *     nodes: array<int, array{string, string, int, int}>,
-     *     ranges: array<string, array{int, int}>,
-     *     compactNodes?: string,
-     *     paragraphStarts?: array<string, array{int, int}>,
-     *     fragments?: \MarkupCarve\Carve\Writer\CellPairFragments,
-     *     nodeTypes?: list<string>
-     * }|null
      */
-    public ?array $groupCandidate = null;
+    public ?PendingRanges $groupCandidate = null;
 
     public ?CellPairFragments $groupFragments = null;
 

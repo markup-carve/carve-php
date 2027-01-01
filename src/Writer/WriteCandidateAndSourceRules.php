@@ -545,23 +545,7 @@ trait WriteCandidateAndSourceRules
         array $escapes,
         ?ReadbackScope $scope = null,
     ): string {
-        $active = $this->text->group->active();
-        $write = function () use ($tree, $layout, $options, $escapes, $active, $scope): array {
-            $trace = new RepairTrace($escapes, false);
-            $source = $this->writeInternal($tree, $layout, $options, $trace, $scope)->source;
-
-            return [$active ? [$source, $this->text->group->diverged()] : $source, $trace->repaired];
-        };
-        $written = $this->remembered('bare', [$tree, $layout, $options, $escapes, $scope], $write);
-        if (!is_array($written)) {
-            return $written;
-        }
-        // A kept group write takes its branches again.
-        if ($written[1]) {
-            $this->text->group->diverge();
-        }
-
-        return $written[0];
+        return $this->bareWrite($tree, $layout, $options, $escapes, $scope)[0];
     }
 
     /**
