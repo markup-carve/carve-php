@@ -270,8 +270,10 @@ trait DiffRendererBlocks
     private function blocksOf(?array $node, DiffDefinitions $file): array
     {
         $blocks = $file->inPlace($node['children'] ?? []);
-        while ($blocks !== [] && !$this->writes($blocks[0])) {
-            array_shift($blocks);
+        foreach ($blocks as $at => $block) {
+            if ($this->writes($block)) {
+                return array_slice($blocks, $at);
+            }
         }
 
         return $blocks;
