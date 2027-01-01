@@ -1233,8 +1233,3 @@ parameters:
 			count: 1
 			path: ../../src/Writer/TableWriter.php
 
-		-
-			message: '#^Method MarkupCarve\\Carve\\Writer\\Width\:\:clusters\(\) should return array\<string\> but returns array\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Writer/Width.php
