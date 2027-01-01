@@ -128,8 +128,7 @@ final class TypedDiffRenderer
     public function render(): ?string
     {
         try {
-            $files = new DiffNodeKeys(joinsTexts: $this->nextHtml->o->profile !== RenderProfile::Full, keepsIncludes: true);
-            if ($files->equal($this->old, $this->next)) {
+            if ($this->keys->equalInFiles($this->old, $this->next)) {
                 return (new OpaqueHtml())->show($this->documentHtml($this->nextHtml, $this->next, $this->nextView));
             }
             $this->oldTitleIds();
