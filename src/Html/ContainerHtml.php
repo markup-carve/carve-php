@@ -290,13 +290,18 @@ trait ContainerHtml
             $depth,
             $captioned,
         );
-        $output = (new BoundRenderer($renderer, $services))->render($map->typed($node), $host);
-        $svgImage = str_starts_with(PlainText::str($node->f['name'] ?? ''), 'carve.imgFence.');
-        $pad = $block ? $this->state->pad($depth) : '';
+        try {
+            $this->log->enterRenderer();
+            $output = (new BoundRenderer($renderer, $services))->render($map->typed($node), $host);
+            $svgImage = str_starts_with(PlainText::str($node->f['name'] ?? ''), 'carve.imgFence.');
+            $pad = $block ? $this->state->pad($depth) : '';
 
-        // C2-X-084: the whole output is checked before any of it is written.
-        return (new OutputWriter($this->o, $this->log, $services->content(...), $services->blanked))
-            ->write($output, $renderer instanceof TrustedRawRenderer, $svgImage, pad: $pad);
+            // C2-X-084: the whole output is checked before any of it is written.
+            return (new OutputWriter($this->o, $this->log, $services->content(...), $services->blanked))
+                ->write($output, $renderer instanceof TrustedRawRenderer, $svgImage, pad: $pad);
+        } finally {
+            $this->log->leaveRenderer();
+        }
     }
 
     private function services(TypedNodeMap $map): TypedRenderHelpers
