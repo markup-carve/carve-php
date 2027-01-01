@@ -45,10 +45,23 @@ final class NotePartsTest extends TestCase
         self::assertSame(0, self::countImages("x^[![[^[[`]`] %%]` %%[[\n]]()"));
     }
 
+    /**
+     * The bracket in the label counts unless a link or a reference closes in front of it (C2-I-077), so the note may close.
+     */
+    public function testALabelWithAnOpenerTellsOfNoOpenNote(): void
+    {
+        self::assertSame(0, self::countImages("^[![ %%]\n[^\n%%[]]()[\n%%[^\n!][[ %%]]"));
+    }
+
     private static function countImages(string $text): int
     {
-        $middle = (int)strpos($text, "\n");
-        $content = new Content($text, [0, $middle, $middle + 1, strlen($text)]);
+        $spans = [];
+        $at = 0;
+        foreach (explode("\n", $text) as $line) {
+            array_push($spans, $at, $at + strlen($line));
+            $at += strlen($line) + 1;
+        }
+        $content = new Content($text, $spans);
         $context = new InlineContext();
         $scanners = new NoteScanners($content, $context, 0, 0, null, new NoteImages($content->t, false), new NoteRecord($content->t));
         $last = (new NoteParts($scanners, $content->t))->read();

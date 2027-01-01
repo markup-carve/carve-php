@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\AttributeMemo;
+use MarkupCarve\Carve\AttributeParser;
+use MarkupCarve\Carve\Attrs;
+use function count;
 use function strlen;
 
 /**
@@ -26,18 +30,6 @@ final class BracketText
     private const PLACES = "[]`%\n";
 
     /**
-     * What may hide the brackets behind it.
-     *
-     * @var string
-     */
-    private const ATOMS = '`%<{\\';
-
-    /**
-     * @var string
-     */
-    private const UNSURE = '[]' . self::ATOMS;
-
-    /**
      * @var array<int> The offset of each place, in source order: a line start, a backtick or the first of some brackets.
      */
     public array $offsets = [];
@@ -53,21 +45,33 @@ final class BracketText
     public array $starts = [];
 
     /**
-     * @var array<int, int> How many brackets may count or not at a place, by its number: those of a destination, which are
-     *   text behind the closer of a link and count behind that of a note (C2-I-066).
+     * @var array<int, int> How many brackets may count or not at a place, by its number: those of a destination,
+     *   a label or attributes, which a link takes with its closing bracket and a note does not (C2-I-066, C2-I-072).
      */
     public array $unsure = [];
 
     /**
-     * Where the last of these destinations starts, or -1.
+     * Where the last of them stand, or -1.
      */
     public int $lastUnsure = -1;
 
+    /**
+     * The end of the last of them that was counted.
+     */
+    private int $unsureTo = -1;
+
+    private int $lineEnd = -1;
+
+    private int $lastOpener = -1;
+
     private readonly LinkTail $tails;
+
+    private readonly AttributeMemo $attributes;
 
     public function __construct(private readonly string $text)
     {
         $this->tails = new LinkTail($text, strlen($text));
+        $this->attributes = new AttributeMemo();
         $length = strlen($text);
         $joins = false;
         for ($at = strcspn($text, self::PLACES); $at < $length; $at += strcspn($text, self::PLACES, $at)) {
@@ -114,28 +118,92 @@ final class BracketText
     }
 
     /**
-     * Adds the destination behind a closing bracket where it is not text in every reading, and returns whether it did.
+     * Adds the destination, label or attributes behind a closing bracket where the brackets there may count or not, and
+     * returns whether it did.
      */
     private function addTail(int $at): bool
     {
-        if (($this->text[$at] ?? '') !== '(') {
+        $length = $this->tailEnd($at) - $at;
+        if ($length <= 1 || $this->endsReference($at)) {
             return false;
         }
-        $tail = $this->tails->read($at);
-        if ($tail === null) {
+        if ($at < $this->unsureTo) {
+            // Nested ones are not worth counting each.
+            return $this->addUnsure($at, self::ANY);
+        }
+        // A `%%` in a label is known to take the rest of its line or not.
+        $atoms = $this->text[$at] === '[' ? '`<{' : '`%<{\\';
+        $opens = substr_count($this->text, '[', $at + 1, $length - 1);
+        $closes = substr_count($this->text, ']', $at + 1, $length - 1) - ($this->text[$at] === '[' ? 1 : 0);
+        $hidesMore = strcspn($this->text, $atoms, $at + 1, $length - 1) < $length - 1;
+        if ($opens + $closes === 0 && !$hidesMore) {
             return false;
         }
-        $length = $tail[2] - $at;
-        if (strcspn($this->text, self::UNSURE, $at, $length) === $length) {
-            return false;
-        }
-        $isAtom = strcspn($this->text, self::ATOMS, $at, $length) < $length;
-        $this->unsure[count($this->offsets)] = $isAtom ? self::ANY
-            : substr_count($this->text, '[', $at, $length) + substr_count($this->text, ']', $at, $length);
+        $this->unsureTo = $at + $length;
+
+        return $this->addUnsure($at, $hidesMore ? self::ANY : $opens + $closes);
+    }
+
+    private function addUnsure(int $at, int $brackets): bool
+    {
+        $this->unsure[count($this->offsets)] = $brackets;
         $this->lastUnsure = $at;
         $this->add($at, 0, false);
 
         return true;
+    }
+
+    /**
+     * The end of what a link, a reference or a span takes behind its closing bracket, or -1.
+     */
+    private function tailEnd(int $at): int
+    {
+        $next = $this->text[$at] ?? '';
+        if ($next === '(') {
+            return $this->tails->read($at)[2] ?? -1;
+        }
+        if ($next === '[') {
+            return $this->labelEnd($at);
+        }
+        if ($next !== '{') {
+            return -1;
+        }
+        if ($at > $this->lineEnd) {
+            $lineEnd = strpos($this->text, "\n", $at);
+            $this->lineEnd = $lineEnd === false ? strlen($this->text) : $lineEnd;
+        }
+
+        return AttributeParser::readRun($this->text, $at, $this->lineEnd, new Attrs(), true, $this->attributes);
+    }
+
+    /**
+     * C2-I-076, C2-I-078: the end of the label whose opening bracket stands at an offset, or -1.
+     */
+    private function labelEnd(int $at): int
+    {
+        if (strspn($this->text, '^@', $at + 1, 1) === 1) {
+            return -1;
+        }
+        $length = strlen($this->text);
+        for ($end = $at + 1; ($end += strcspn($this->text, ']\\', $end)) < $length; $end += 2) {
+            if ($this->text[$end] === ']') {
+                return $end + 1;
+            }
+        }
+
+        return -1;
+    }
+
+    /**
+     * Whether the closing bracket in front of an offset ends a `[^label]` of plain characters. That is a footnote reference
+     * in each scan that opens every caret pair, and a pair of brackets in each that reads inside a note.
+     */
+    private function endsReference(int $at): bool
+    {
+        $label = $this->lastOpener + 2;
+
+        return $this->lastOpener >= 0 && ($this->text[$label - 1] ?? '') === '^' && $label < $at - 1
+            && preg_match('/\G[\w-]++\]/', $this->text, $match, offset: $label) === 1 && $label + strlen($match[0]) === $at;
     }
 
     private function add(int $at, int $step, bool $startsLine): void
@@ -147,6 +215,10 @@ final class BracketText
 
     private function stepOf(string $text, int $at): int
     {
+        if ($text[$at] === '[') {
+            $this->lastOpener = $at;
+        }
+
         return match ($text[$at]) {
             '`' => -self::ANY,
             ']' => -1,
