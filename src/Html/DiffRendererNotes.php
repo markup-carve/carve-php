@@ -91,6 +91,17 @@ trait DiffRendererNotes
      */
     private function documentStep(array $step, ?string $template): string
     {
+        return $this->inFiles($step['old'] ?? null, $step['next'] ?? null, fn (): string => $this->stepInFile($step, $template));
+    }
+
+    /**
+     * @phpstan-param Step $step
+     *
+     * @param array<string, Json> $step
+     * @param string|null $template
+     */
+    private function stepInFile(array $step, ?string $template): string
+    {
         if ($template !== null) {
             return self::equal($step['old'] ?? null, $step['next'] ?? null) ? $template : $this->markup->mark('new', $template, true);
         }
