@@ -123,7 +123,7 @@ trait ScannerConstructs
                 $node = $this->node(NodeType::Comment, $i, $close);
                 $node->variant = 'braced';
                 $node->value = $this->trimOne(substr($t, $i + 2, $close - $i - 4));
-                $this->commentStart[$close] = $i;
+                $this->commentStart[$close] = $this->commentStart[$i] ?? $i;
 
                 return $this->emit([self::NODE, $node, $i, $close, false, null]);
             }
@@ -317,6 +317,8 @@ trait ScannerConstructs
             return -1;
         }
         if ($this->altImages?->keeps($i, count($this->frames), count($this->capDelims) + $this->depthTextNotes)) {
+            $this->reading?->keepPercent($i);
+
             return -1;
         }
         $start = $i;

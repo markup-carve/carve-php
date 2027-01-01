@@ -54,6 +54,16 @@ final class TextNotes
     }
 
     /**
+     * The carets of the notes.
+     *
+     * @return array<int>
+     */
+    public function starts(): array
+    {
+        return array_keys($this->ends);
+    }
+
+    /**
      * Adds the note at a caret, with the close it had while every caret pair opened, or -1. A pass adds in source order.
      */
     public function add(int $start, int $close): void

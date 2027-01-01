@@ -16,7 +16,7 @@ use function strlen;
  *
  * @internal
  */
-final class AltImages
+class AltImages
 {
     /**
      * A part of a content may be read this often, or as often as this many bytes allow, one leftmost `%%` at a time.
@@ -42,14 +42,14 @@ final class AltImages
     /**
      * @var array<int, true> The `%%` settled as comments, by offset.
      */
-    private array $comments = [];
+    protected array $comments = [];
 
     /**
      * Behind the last read: the `%%` that are text, by offset. All others are comments.
      *
      * @var array<int, true>|null
      */
-    private ?array $texts = null;
+    protected ?array $texts = null;
 
     private bool $textsNarrowed = false;
 
@@ -65,15 +65,15 @@ final class AltImages
     /**
      * The last comment settled in the part, or -1, and whether the scan read a settled comment of any part.
      */
-    private int $settledTo = -1;
+    protected int $settledTo = -1;
 
-    private bool $passedComment = false;
+    protected bool $passedComment = false;
 
     /**
      * The first caret pair in an open note whose brackets pair in another way where the notes make its caret text: an
      * opener in its label is open then.
      */
-    private int $caretFrom = PHP_INT_MAX;
+    protected int $caretFrom = PHP_INT_MAX;
 
     /**
      * The first `![` and the last `]` of the content.
@@ -87,54 +87,54 @@ final class AltImages
     /**
      * @var array<int, true> The `%%` that the scans of this read kept, by offset.
      */
-    private array $kept = [];
+    protected array $kept = [];
 
     /**
      * @var array<int, true> Those of them that some scan kept in a label.
      */
-    private array $inLabels = [];
+    protected array $inLabels = [];
 
     /**
      * The `%%` the current scan kept, in source order: the number of each by its offset.
      *
      * @var array<int, int>
      */
-    private array $numbers = [];
+    protected array $numbers = [];
 
     /**
      * @var array<int, true> The `%%` the current scan cut a label at.
      */
-    private array $cut = [];
+    protected array $cut = [];
 
     /**
      * The image openers whose bracket is open in the current scan.
      */
-    private int $open = 0;
+    protected int $open = 0;
 
     /**
      * Whether an image opener with a kept `%%` behind it closes now, so that its image rests on its label.
      */
-    private bool $closing = false;
+    protected bool $closing = false;
 
     /**
      * The first `%%` the current scan kept that no image covers so far, or -1, and the last one kept in front of it, or -1.
      */
-    private int $loose = -1;
+    protected int $loose = -1;
 
-    private int $keptInFront = -1;
+    protected int $keptInFront = -1;
 
     /**
      * For a note that is read ahead of a scan: the `%%` that scan cut a label at, and whether it kept or cut any.
      *
      * @var array<int, true>
      */
-    private array $cutBefore = [];
+    protected array $cutBefore = [];
 
     private bool $settledBehind = true;
 
     private bool $isAhead = false;
 
-    private ClosedLines $lines;
+    protected ClosedLines $lines;
 
     /**
      * Once the content is read in parts: the line starts of the current scan, and those of the last scan that reached
@@ -161,10 +161,18 @@ final class AltImages
     private array $hidden = [-1, false];
 
     /**
+     * Whether `%%` may be settled past the bounds, where the rule may have them in an image. Otherwise the read stops there,
+     * and `$stopped` tells.
+     */
+    public bool $mayGuess = true;
+
+    public bool $stopped = false;
+
+    /**
      * @param string $text
      * @param bool $shortcuts Whether a pair with no tail and no label may form an image (C2-I-072).
      */
-    public function __construct(private readonly string $text, private readonly bool $shortcuts)
+    public function __construct(protected readonly string $text, private readonly bool $shortcuts)
     {
         $this->lines = new ClosedLines();
     }
@@ -199,18 +207,23 @@ final class AltImages
     public function ahead(): self
     {
         $ahead = clone $this;
-        $ahead->settledBehind = $this->settlesNext();
-        $ahead->cutBefore = $this->cut;
-        $ahead->kept = [];
-        $ahead->inLabels = [];
-        $ahead->numbers = [];
-        $ahead->cut = [];
-        $ahead->keptInFront = $this->lastKept();
-        $ahead->lines = new ClosedLines();
-        $ahead->starts = null;
-        $ahead->isAhead = true;
+        $ahead->startAhead();
 
         return $ahead;
+    }
+
+    protected function startAhead(): void
+    {
+        $this->settledBehind = $this->settlesNext();
+        $this->keptInFront = $this->lastKept();
+        $this->cutBefore = $this->cut;
+        $this->kept = [];
+        $this->inLabels = [];
+        $this->numbers = [];
+        $this->cut = [];
+        $this->lines = new ClosedLines();
+        $this->starts = null;
+        $this->isAhead = true;
     }
 
     /**
@@ -364,7 +377,7 @@ final class AltImages
         $this->lines->closeNote();
     }
 
-    public function openImage(): void
+    public function openImage(int $start): void
     {
         $this->open++;
     }
@@ -444,7 +457,7 @@ final class AltImages
         $this->keep($at, 0, 0);
     }
 
-    private function keep(int $at, int $brackets, int $delimiters): void
+    protected function keep(int $at, int $brackets, int $delimiters): void
     {
         $number = $this->lines->keep($brackets, $delimiters);
         $this->numbers[$at] ??= $number;
@@ -454,7 +467,7 @@ final class AltImages
         }
     }
 
-    private function mayKeep(int $at): bool
+    protected function mayKeep(int $at): bool
     {
         if ($this->texts !== null) {
             return isset($this->texts[$at]);
@@ -502,7 +515,7 @@ final class AltImages
             : max(strrpos($this->text, '](') ?: -1, strrpos($this->text, '][') ?: -1);
     }
 
-    private function inBounds(int $at): bool
+    protected function inBounds(int $at): bool
     {
         if ($this->bounds === null) {
             $first = strpos($this->text, '![');
@@ -526,7 +539,7 @@ final class AltImages
     /**
      * The `%%` at an offset is no text here, but may be behind another front that leaves an image open.
      */
-    private function forgetStartsAt(int $at): void
+    protected function forgetStartsAt(int $at): void
     {
         if ($this->starts !== null && !isset($this->comments[$at])) {
             $this->starts = new OpenLines();
@@ -561,7 +574,7 @@ final class AltImages
      */
     public function settle(Scanner $last): bool
     {
-        $misread = $this->misread($last->formed);
+        $misread = $this->misread($last);
         if ($misread === []) {
             return false;
         }
@@ -569,6 +582,11 @@ final class AltImages
             return $this->narrowTexts($misread[0]);
         }
         $exact = $this->hasty === 0 && !$this->isLastRead($last->from, $last->end);
+        if (!$exact && !$this->mayGuess) {
+            $this->stopped = true;
+
+            return false;
+        }
         $this->reads++;
         $this->spent += $this->charge($last->from, $last->end);
         if ($exact) {
@@ -614,17 +632,39 @@ final class AltImages
     /**
      * The `%%` the read kept outside every image of its last scan, in source order.
      *
+     * @return list<int>
+     */
+    protected function misread(Scanner $last): array
+    {
+        return $this->outside($last->formed);
+    }
+
+    /**
+     * @param array<int, int> $formed
+     *
+     * @return list<int>
+     */
+    protected function outside(array $formed): array
+    {
+        krsort($this->kept);
+
+        return $this->outsideOf($this->kept, $formed);
+    }
+
+    /**
+     * Those of some `%%` that no image holds, in source order.
+     *
+     * @param array<int, true> $percents By offset, from the last one to the first.
      * @param array<int, int> $formed The closing bracket of each image, by its `!`, in the order of the brackets.
      *
      * @return list<int>
      */
-    private function misread(array $formed): array
+    protected function outsideOf(array $percents, array $formed): array
     {
-        krsort($this->kept);
         $outside = [];
         $outermost = PHP_INT_MAX;
         $close = end($formed);
-        foreach ($this->kept as $at => $_) {
+        foreach ($percents as $at => $_) {
             for (; $close !== false && $close > $at; $close = prev($formed)) {
                 $outermost = min($outermost, (int)key($formed));
             }
@@ -642,7 +682,7 @@ final class AltImages
      * @param list<int> $misread
      * @param \MarkupCarve\Carve\Inline\Scanner $last
      */
-    private function settleRun(array $misread, Scanner $last): void
+    protected function settleRun(array $misread, Scanner $last): void
     {
         $room = $last->capTracking ? Tables::INLINE_DEPTH - $last->depthPeak - 1 : PHP_INT_MAX;
         $refuses = $room < 0;
@@ -720,7 +760,7 @@ final class AltImages
         $this->settledTo = max($this->settledTo, $at);
     }
 
-    private function comment(int $at): void
+    protected function comment(int $at): void
     {
         $this->comments[$at] = true;
         $this->settledSince = max($this->settledSince, $at);

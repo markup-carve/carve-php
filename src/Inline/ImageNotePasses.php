@@ -75,6 +75,64 @@ final class ImageNotePasses
     public function scan(): array
     {
         $altImages = $this->ctx->altImages($this->content->t);
+        if ($altImages !== null) {
+            // A comment takes the rest of a cell, so there are no parts to read (C2-B-223).
+            $altImages->mayGuess = ($this->mode & Scanner::CELL) !== 0 || $this->ctx->inCell;
+        }
+        [$scanner, $tokens] = $this->scanContent($altImages);
+        if ($altImages?->stopped) {
+            $last = $this->readInNotes();
+            [$scanner, $tokens] = $last === null
+                ? $this->startOver() : [$last->scanner, $last->tokens];
+        }
+        if (!$scanner->delims && !$scanner->images) {
+            // The delimiter pass would return the list as it is.
+            return [$scanner, $tokens->list];
+        }
+
+        // Handed over whole: `Delimiters::run()` frees each token as it reads it only while no list here holds it.
+        return [$scanner, Delimiters::run($scanner, array_splice($tokens->list, 0), $this->depth)];
+    }
+
+    /**
+     * Reads the content in parts that may end in notes which stay open, or null where that would take a guess too.
+     */
+    private function readInNotes(): ?NoteScan
+    {
+        $text = $this->content->t;
+        $scanners = new NoteScanners(
+            $this->content,
+            $this->ctx,
+            $this->depth,
+            $this->mode,
+            $this->closer,
+            new NoteImages($text, $this->ctx->linkKeys !== []),
+            new NoteRecord($text),
+        );
+
+        return (new NoteParts($scanners, $text))->read();
+    }
+
+    /**
+     * Reads the content from its start on, with a guess.
+     *
+     * @return array{\MarkupCarve\Carve\Inline\Scanner, \MarkupCarve\Carve\Inline\TokenList}
+     */
+    private function startOver(): array
+    {
+        $this->ownReads = null;
+        $this->read = 0;
+
+        return $this->scanContent($this->ctx->altImages($this->content->t));
+    }
+
+    /**
+     * Reads the content in parts outside every note, and stops where it would take a guess that it may not take.
+     *
+     * @return array{\MarkupCarve\Carve\Inline\Scanner, \MarkupCarve\Carve\Inline\TokenList}
+     */
+    private function scanContent(?AltImages $altImages): array
+    {
         $parts = $altImages !== null;
         if ($parts) {
             $this->memo = new ScanMemo();
@@ -88,18 +146,16 @@ final class ImageNotePasses
                 // One last read builds the tokens with every comment of the parts in place.
                 $parts = false;
                 $this->readParts($altImages);
+                if ($altImages->stopped) {
+                    break;
+                }
                 $altImages->startPart();
             } elseif (!$altImages->settle($scanner)) {
                 break;
             }
         }
-        if (!$scanner->delims && !$scanner->images) {
-            // The delimiter pass would return the list as it is.
-            return [$scanner, $tokens->list];
-        }
 
-        // Handed over whole: `Delimiters::run()` frees each token as it reads it only while no list here holds it.
-        return [$scanner, Delimiters::run($scanner, array_splice($tokens->list, 0), $this->depth)];
+        return [$scanner, $tokens];
     }
 
     /**
@@ -128,6 +184,10 @@ final class ImageNotePasses
             $ahead->spend(max(0, $this->read - $before - self::READS_OF_PART * ($next->at - $mark->at)));
             if ($ahead->isSpent()) {
                 $goal = $n;
+                $altImages->stopped = !$altImages->mayGuess;
+            }
+            if ($altImages->stopped) {
+                return;
             }
             $mark = $next;
         }

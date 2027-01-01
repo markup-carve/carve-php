@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\AttributeMemo;
+
 /**
  * What the searches of a scan found in the text of a content. Each answer depends on the text alone, so the scans of
  * one content share it, and a part that starts behind a failed search does not search the rest again.
@@ -39,6 +41,8 @@ final class ScanMemo
     public array $xref = [-1, -1];
 
     public ?LinkTail $tails = null;
+
+    public ?AttributeMemo $attributes = null;
 
     /**
      * The brackets, braces, stars and slashes of the text, which may count toward the depth cap (C2-I-118).

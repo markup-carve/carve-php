@@ -23,13 +23,6 @@ final class NotePasses
     private const MAX_PASSES = 8;
 
     /**
-     * Notes that may close, by caret offset, with their close, or -1 while one has not closed yet.
-     *
-     * @var array<int, int>
-     */
-    private array $candidates = [];
-
-    /**
      * The notes hidden from the scan with open caret pairs that stay open while they are read as it reads.
      *
      * @var array<int, true>
@@ -43,15 +36,23 @@ final class NotePasses
 
     public TextNotes $texts;
 
-    private readonly NoteRecord $record;
+    /**
+     * How far a note reaches that closes only as the scans read ahead: what is settled up to there may open it again.
+     */
+    public int $hiddenTo = 0;
 
     /**
      * @param \MarkupCarve\Carve\Inline\ReadBudget $budget What the notes of the content may read on their own.
+     * @param \MarkupCarve\Carve\Inline\NoteRecord $record What earlier reads recorded, if they did.
+     * @param array<int, int> $candidates Notes that may close, by caret offset, with their close, or -1 while one has not
+     *   closed yet.
      */
-    public function __construct(private readonly ReadBudget $budget)
-    {
+    public function __construct(
+        private readonly ReadBudget $budget,
+        private readonly NoteRecord $record = new NoteRecord(),
+        private array $candidates = [],
+    ) {
         $this->texts = new TextNotes();
-        $this->record = new NoteRecord();
     }
 
     /**
@@ -111,7 +112,18 @@ final class NotePasses
             $this->unclosed[$start] = true;
         } else {
             $this->candidates[$start] = $close;
+            $this->hiddenTo = max($this->hiddenTo, $close + 1);
         }
+    }
+
+    /**
+     * The carets of the notes that may close.
+     *
+     * @return array<int>
+     */
+    public function starts(): array
+    {
+        return array_keys($this->candidates);
     }
 
     /**
@@ -169,7 +181,7 @@ final class NotePasses
     /**
      * Keeps the notes that closed in the last pass, and returns whether the content needs another one.
      */
-    private function narrow(Scanner $last): bool
+    public function narrow(Scanner $last): bool
     {
         $changed = false;
         foreach ($last->noteStates as $start => $close) {

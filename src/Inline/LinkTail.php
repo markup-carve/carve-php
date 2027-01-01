@@ -102,34 +102,61 @@ final class LinkTail
      */
     public function read(int $p): ?array
     {
+        $title = null;
+        $end = $this->find($p, $title);
+        if ($end < 0) {
+            return null;
+        }
+
+        return [$this->destination($p + 1, $title === null ? $end - 1 : $this->openAtEnd[$p]), $title, $end];
+    }
+
+    /**
+     * The end of the tail whose `(` stands at an offset, or -1. Nested tails share their destinations, so building each
+     * only for its end would cost the square of their length.
+     */
+    public function end(int $p): int
+    {
+        $title = null;
+
+        return $this->find($p, $title);
+    }
+
+    /**
+     * The end of the tail whose `(` stands at an offset, or -1, and its title.
+     */
+    private function find(int $p, ?string &$title): int
+    {
         if ($this->match === null) {
             $this->index();
         }
         $close = $this->match[$p] ?? -1;
         if ($close >= 0) {
-            return [$this->destination($p + 1, $close), null, $close + 1];
+            return $close + 1;
         }
         // C2-I-067: parentheses in the destination are balanced; C2-I-068: one space, then the title.
         $w = $this->openAtEnd[$p] ?? -1;
         $t = $this->t;
         if ($w < 0 || $w + 1 >= $this->n || $t[$w] !== ' ') {
-            return null;
+            return -1;
         }
         $quote = $t[$w + 1];
         if ($quote !== '"' && $quote !== "'") {
-            return null;
+            return -1;
         }
-        $title = '';
-        $r = $this->title($w + 2, $quote, $title);
+        $text = '';
+        $r = $this->title($w + 2, $quote, $text);
         if ($r < 0) {
-            return null;
+            return -1;
         }
         $r += strspn($t, ' ', $r);
         if ($r >= $this->n || $t[$r] !== ')') {
-            return null;
+            return -1;
         }
 
-        return [$this->destination($p + 1, $w), $title, $r + 1];
+        $title = $text;
+
+        return $r + 1;
     }
 
     /**

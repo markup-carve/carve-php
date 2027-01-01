@@ -30,6 +30,7 @@ trait ScannerFrames
         if ($this->atDepthCap()) {
             $this->capHit = true;
             $this->refusedFrom = min($this->refusedFrom, $ts);
+            $this->refuseInNote($ts);
             if ($kind === self::F_EXTENSION) {
                 $this->reading?->refuseExtension();
             }
@@ -39,7 +40,7 @@ trait ScannerFrames
         if ($kind === self::F_FOOTNOTE) {
             $this->openNote($ts);
         } elseif ($kind === self::F_IMAGE) {
-            $this->altImages?->openImage();
+            $this->altImages?->openImage($ts);
         } elseif ($kind === self::F_EXTENSION) {
             $this->reading?->openExtension(count($this->frames));
         }
@@ -127,6 +128,7 @@ trait ScannerFrames
             [, $close] = $this->altImages?->keepsInLabel($stop) ? $this->labelEnd($q, false) : [$stop, -1];
             if ($close >= 0) {
                 $this->altImages?->keepInLabel($stop);
+                $this->reading?->keepPercent($stop);
             }
         }
 
