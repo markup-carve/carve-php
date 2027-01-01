@@ -38,6 +38,125 @@ final class GeneratedLosses7806Test extends TestCase
      */
     public static function trees(): iterable
     {
+        yield 'row behind a soft break in front of a lost CR' => [
+            [
+                [
+                    'type' => 'paragraph',
+                    'children' => [
+                        ['type' => 'text', 'value' => 'x'],
+                        ['type' => 'soft_break'],
+                        ['type' => 'text', 'value' => "| a |\r"],
+                    ],
+                ],
+            ],
+            "x\n\\| a |\r\n",
+            ['field-unspellable /children/0/children/2/value'],
+        ];
+
+        yield 'row behind a break and in front of a lost CR' => [
+            [
+                [
+                    'type' => 'paragraph',
+                    'children' => [['type' => 'soft_break'], ['type' => 'text', 'value' => "| t |\r"]],
+                ],
+            ],
+            "\n\\| t |\r\n",
+            ['structure-unspellable /children/0/children/0', 'field-unspellable /children/0/children/1/value'],
+        ];
+
+        yield 'heading behind a lost CR' => [
+            [
+                [
+                    'type' => 'paragraph',
+                    'children' => [
+                        ['type' => 'text', 'value' => "\r"],
+                        ['type' => 'soft_break'],
+                        ['type' => 'text', 'value' => "== h\r"],
+                    ],
+                ],
+            ],
+            "\r\n\\== h\r\n",
+            [
+                'field-unspellable /children/0/children/0/value',
+                'field-unspellable /children/0/children/2/value',
+            ],
+        ];
+
+        yield 'reference behind a lost break in a caption' => [
+            [
+                [
+                    'type' => 'table',
+                    'columns' => [['type' => 'table_column']],
+                    'caption' => [
+                        'type' => 'caption',
+                        'children' => [
+                            [
+                                'type' => 'paragraph',
+                                'children' => [['type' => 'soft_break'], ['type' => 'text', 'value' => ' [a][k]']],
+                            ],
+                        ],
+                    ],
+                    'children' => [
+                        [
+                            'type' => 'table_body',
+                            'children' => [
+                                [
+                                    'type' => 'table_row',
+                                    'children' => [
+                                        [
+                                            'type' => 'table_cell',
+                                            'header' => false,
+                                            'children' => [
+                                                ['type' => 'cell_paragraph', 'children' => [['type' => 'text', 'value' => 'a']]],
+                                            ],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                ['type' => 'link_reference_definition', 'key' => 'k', 'namespace' => 'link', 'href' => '/u'],
+            ],
+            "| a |\n^  \\[a]\\[k]\n\n[k]: /u\n",
+            [
+                'structure-unspellable /children/0/caption/children/0/children/0',
+                'field-unspellable /children/0/caption/children/0/children/1/value',
+            ],
+        ];
+
+        yield 'reference without a definition in front of a link' => [
+            [
+                [
+                    'type' => 'paragraph',
+                    'children' => [
+                        ['type' => 'text', 'value' => ' [text][nope]'],
+                        [
+                            'type' => 'link',
+                            'key' => 'ref',
+                            'namespace' => 'link',
+                            'refForm' => 'full',
+                            'href' => 'u',
+                            'children' => [
+                                [
+                                    'type' => 'image',
+                                    'key' => 'ref',
+                                    'namespace' => 'link',
+                                    'refForm' => 'full',
+                                    'src' => 'u',
+                                    'alt' => 'i',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                ['type' => 'link_reference_definition', 'key' => 'ref', 'namespace' => 'link', 'href' => 'u'],
+                ['type' => 'link_reference_definition', 'key' => 'two', 'namespace' => 'link', 'href' => 'u'],
+            ],
+            "\\[text]\\[nope][![i][ref]][ref]\n\n[ref]: u\n\n[two]: u\n",
+            ['field-unspellable /children/0/children/0/value'],
+        ];
+
         yield 'small caps with two empty texts' => [
             [
                 [
@@ -53,6 +172,33 @@ final class GeneratedLosses7806Test extends TestCase
             ],
             "*x*\n",
             ['structure-unspellable /children/0/children/0'],
+        ];
+
+        yield 'quote behind a lost break' => [
+            [
+                [
+                    'type' => 'paragraph',
+                    'children' => [['type' => 'soft_break'], ['type' => 'text', 'value' => '> q']],
+                ],
+            ],
+            "\n\\> q\n",
+            ['structure-unspellable /children/0/children/0'],
+        ];
+
+        yield 'list marker behind two soft breaks' => [
+            [
+                [
+                    'type' => 'paragraph',
+                    'children' => [
+                        ['type' => 'text', 'value' => 'a'],
+                        ['type' => 'soft_break'],
+                        ['type' => 'soft_break'],
+                        ['type' => 'text', 'value' => '- i'],
+                    ],
+                ],
+            ],
+            "a\n\n\\- i\n",
+            ['structure-unspellable /children/0/children/2'],
         ];
 
         yield 'paragraph between two that write nothing' => [
