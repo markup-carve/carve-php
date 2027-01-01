@@ -552,8 +552,9 @@ trait InlineRules2
 
     /**
      * C2-W-117: no parse gives an empty text. In a run of texts that holds other text it joins that (C2-A-040); a run
-     * of only empty texts reads back as none, reported at its first node. Content of nothing else, or ending in such a
-     * run, is the loss of its parent (`loseEmptyContent`, `endsInLoneEmptyText`).
+     * of only empty texts reads back as none, reported at its first node, and at the value of that where the run starts the
+     * content. Content of nothing else, or ending in such a run, is the loss of its parent (`loseEmptyContent`,
+     * `endsInLoneEmptyText`).
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
@@ -571,7 +572,7 @@ trait InlineRules2
         if ($run === null || $run[1] === count($nodes) - 1 || self::onlyEmptyText($nodes)) {
             return;
         }
-        $this->w->lose($path . '/' . $at, 'text', 'value');
+        $this->w->lose($path . '/' . $at, 'text', $run[0] === 0 ? 'value' : null);
     }
 
     /**
