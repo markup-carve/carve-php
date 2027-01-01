@@ -141,6 +141,16 @@ final class SharedCases8736Test extends TestCase
     }
 
     /**
+     * C2-W-124: an include whose path no source holds reads back as a paragraph, so the node is the loss.
+     */
+    public function testAnIncludeWithoutAPathIsReportedAsANode(): void
+    {
+        $lost = ['structure-unspellable /children/0'];
+        $this->assertWritten([['type' => 'include', 'path' => '']], "{{ \"\" }}\n", $lost);
+        $this->assertWritten([['type' => 'include', 'path' => "a\nb"]], "{{ a\nb }}\n", $lost);
+    }
+
+    /**
      * C2-I-025, C2-I-047, C2-W-069: the comment ends at the first closer, and no bare mark opens in front of the blank
      * that its source leaves behind it.
      */

@@ -314,8 +314,9 @@ trait BlocksRules4
         $read = $this->w->read;
         $fields = (new ReadonlyInput(kinds: true))->fields($node);
         $includePath = $read->string($node, 'path') ?? '';
+        // C2-W-124: it reads back as a paragraph.
         if ($includePath === '' || str_contains($includePath, "\n")) {
-            $this->w->lose($path, 'include', 'path');
+            $this->w->lose($path, 'include', null);
         }
         $spellings = $this->w->entry($path)?->optionSpelling?->spellings;
         $this->w->emit($prefix, (new IncludeDirective())->text($fields, $spellings === [] ? null : $spellings));
