@@ -8,7 +8,6 @@ use Djot\Node\Block\DefinitionDescription;
 use Djot\Node\Block\DefinitionList;
 use Djot\Node\Block\DefinitionTerm;
 use Djot\Node\Block\Footnote;
-use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\ListItem;
 use Djot\Node\Block\Paragraph;
 use Djot\Node\Node;
@@ -41,10 +40,7 @@ trait DjotBlockDefinitions
         if ($isNote) {
             $this->noteStack[] = StringUtil::normalizeLabel($matches[1]);
         }
-        $view = $isNote && $parent !== null ? $this->noteColumns($lines, $start, $lineMap) : null;
-        $consumed = $view === null
-            ? parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap)
-            : parent::tryParseFootnoteDefinition($view[0], 0, $parent, $view[1]);
+        $consumed = parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap);
         if ($consumed !== null && $parent !== null) {
             $this->holdNoteBlanks($lines, $start, $consumed, $lineMap);
             $this->placeNote($parent, $before, $lines[$start], $line);
@@ -63,12 +59,6 @@ trait DjotBlockDefinitions
     }
 
     /**
-     * djot.js starts an empty term for a description marker holding only a list marker or reference definition.
-     * The PHP library instead makes the marker a term, and gives `: +` a separate continuation meaning. Feed its
-     * definition reader the equivalent empty-term block with a nested list; keep a map back to the original lines.
-     * A bare marker opens the item's blocks on the next line; the library would read an indented line there as more
-     * term text, so the view puts a blank line between them.
-     *
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
      * @param int $start
@@ -76,290 +66,180 @@ trait DjotBlockDefinitions
      */
     protected function tryParseDjotDefinitionList(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
     {
-        $lines[$start] = (new DjotTermAttributes())->stripLine($lines[$start]);
-        $rawBoundary = $this->markerLineRawBoundary($lines, $start, $lineMap);
-        if ($rawBoundary !== null) {
-            $consumed = $this->parseRawDefinitionBeforeBoundary($parent, $lines, $start, $lineMap, $rawBoundary);
-
-            return $consumed === null ? null : $consumed + $this->continueDefinitionList($parent, $lines, $rawBoundary, $lineMap);
+        // Without a map the library names the first line of the list for each term.
+        $lineMap ??= $this->documentMap;
+        // The items of this list can hold lists of their own.
+        $before = $this->definitionsEnd;
+        $open = $this->openDefinitions ?? [];
+        $view = $lines;
+        $marked = $this->markItemBlocks($view, $start);
+        $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $view, $start, $lineMap));
+        $end = $this->dropDescriptionAttributes($parent, $lines, $start, $consumed);
+        foreach ($marked as $at) {
+            $this->unmarkSource($this->sourceIndex($at));
         }
-        $region = $this->attributeLines->region($lines, $start, count($lines), null);
-        if ($region !== null) {
-            [$view, $map] = $this->view($lines, $start, $region[0], $lineMap, $region[1]);
 
-            return $this->tryParseDjotDefinitionListAt($parent, $view, 0, $map);
-        }
-
-        return $this->tryParseDjotDefinitionListAt($parent, $lines, $start, $lineMap);
-    }
-
-    /**
-     * @param \Djot\Node\Node $parent
-     * @param array<string> $lines
-     * @param int $start
-     * @param array<int>|null $lineMap
-     */
-    private function tryParseDjotDefinitionListAt(Node $parent, array $lines, int $start, ?array $lineMap): ?int
-    {
-        [$end, $changed] = $this->definitionViewEnd($lines, $start);
-        $fenceAt = (new DjotDefinitionFenceBoundary($this->sourceLines))->at($parent, $lines, $start, $end, $lineMap);
-        if ($fenceAt !== null) {
-            $lines = array_slice($lines, 0, $fenceAt);
-            $end = $fenceAt;
-        }
-        if (!$changed) {
-            $columns = $this->descriptionColumns($lines, $start);
-            $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $columns, $start, $lineMap));
-
-            $this->restoreDefinitionSiblingList($parent, $lines, $start, $consumed, $lineMap);
-
-            return $this->dropDescriptionAttributes($parent, $lines, $start, $consumed);
-        }
-        $view = [];
-        $map = [];
-        $origin = [];
-        for ($at = $start; $at < $end; $at++) {
-            $line = self::definitionViewLine($lines, $start, $at);
-            $body = $this->definitionMarkerBody($line);
-            if (preg_match(self::BLOCK_MARKER_LINE, $line, $match) === 1) {
-                foreach ([':', '', '  ' . $match[1]] as $replacement) {
-                    $view[] = $replacement;
-                    $map[] = $lineMap[$at] ?? $at;
-                    $origin[] = $at;
-                }
-            } elseif ($body !== null) {
-                foreach ([':', '', '  ' . $body] as $replacement) {
-                    $view[] = $replacement;
-                    $map[] = $lineMap[$at] ?? $at;
-                    $origin[] = $at;
-                }
-            } elseif (self::bareMarkerAbove($lines, $at)) {
-                foreach ([':', ''] as $replacement) {
-                    $view[] = $replacement;
-                    $map[] = $lineMap[$at] ?? $at;
-                    $origin[] = $at;
-                }
-            } else {
-                $view[] = $line;
-                $map[] = $lineMap[$at] ?? $at;
-                $origin[] = $at;
-            }
-        }
-        $view = $this->descriptionColumns($view, 0);
-        $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $view, 0, $map));
-
-        $this->restoreDefinitionSiblingList($parent, $lines, $start, $consumed, $lineMap);
-
-        return $this->dropDescriptionAttributes($parent, $lines, $start, $consumed === null ? null : $origin[$consumed - 1] + 1 - $start);
-    }
-
-    /**
-     * A list after a blank belongs to the enclosing item when it does not reach the description's content column.
-     *
-     * @param \Djot\Node\Node $parent
-     * @param array<string> $lines
-     * @param int $start
-     * @param int|null $consumed
-     * @param array<int>|null $lineMap
-     */
-    private function restoreDefinitionSiblingList(Node $parent, array $lines, int $start, ?int $consumed, ?array $lineMap): void
-    {
-        if (!$parent instanceof ListItem || $consumed === null) {
-            return;
-        }
-        $siblingAt = $this->definitionSiblingStart($lines, $start, $consumed, $lineMap);
-        if ($siblingAt === null) {
-            return;
-        }
-        $children = $parent->getChildren();
-        $definitions = $children[array_key_last($children)] ?? null;
-        if (!$definitions instanceof DefinitionList) {
-            return;
-        }
-        $ownership = new DjotDefinitionSiblingOwnership($this->sourceLines, $this->djotLists);
-        $inner = $ownership->move($parent, $definitions, $lineMap[$start] ?? $start, $lineMap[$siblingAt] ?? $siblingAt);
-        if ($inner !== null && $ownership->isLoose($lineMap[$siblingAt] ?? $siblingAt)) {
-            $this->movedDefinitionLists[] = $inner;
-        }
-    }
-
-    /**
-     * @param array<string> $lines
-     * @param int $start
-     * @param int $consumed
-     * @param array<int>|null $lineMap
-     */
-    private function definitionSiblingStart(array $lines, int $start, int $consumed, ?array $lineMap): ?int
-    {
-        $opener = $this->sourceLines[$lineMap[$start] ?? $start] ?? $lines[$start];
-        $outer = $this->djotLists->parseListItemMarker(ltrim($opener, " \t"));
-        if ($outer === null || $outer['type'] === ListBlock::TYPE_DEFINITION) {
+        if ($end === null) {
             return null;
         }
-        $description = preg_match('/^:[ \t]+(.+)$/', $outer['content'], $inline) === 1 ? $inline[1] : '';
-        if ($this->djotLists->parseListItemMarker($description) !== null) {
-            return null;
-        }
-        $contentColumn = strlen($opener) - strlen($outer['content']);
-        $blank = false;
-        $deepList = false;
-        $fence = null;
-        for ($at = $start; $at < $start + $consumed && isset($lines[$at]); $at++) {
-            $source = $this->sourceLines[$lineMap[$at] ?? $at] ?? $lines[$at];
-            $content = ltrim($source, " \t");
-            if ($fence !== null) {
-                if ($this->djotFences->isCodeFenceCloser($content, $fence['char'], $fence['length'])) {
-                    $fence = null;
-                }
+        $end += $this->takeMarkerFence($parent, $lines, $start + $end);
+        $this->joinDefinitions($before, $open, $parent, $lines, $start, $end);
+        $this->definitionsEnd = [$parent, $start + $end];
 
-                continue;
-            }
-            $fence = $this->djotFences->parseCodeFenceOpener($content);
-            if ($fence !== null) {
-                $blank = false;
-
-                continue;
-            }
-            if (trim($source) === '') {
-                $blank = true;
-
-                continue;
-            }
-            $indent = strspn($source, " \t");
-            $marker = $this->djotLists->parseListItemMarker(ltrim($source, " \t"));
-            if (($blank || $deepList) && $marker !== null && $marker['type'] !== ListBlock::TYPE_DEFINITION) {
-                if ($indent <= $contentColumn) {
-                    return $at;
-                }
-                $deepList = true;
-            }
-            $blank = false;
-        }
-
-        return null;
+        return $end;
     }
 
     /**
-     * The library strips up to two spaces from each description line, so a line indented by one column would end up
-     * level with deeper lines. In a description with such a line, every indented line gets one more space, and each
-     * loses one column net.
+     * djot.js compares source columns: a `:` right of the item above it is inside that item, any other is the next one.
+     * The library reads every `:` that starts its line as the next item, though the containers of two lines can take
+     * different widths off them, such as white space in front of a quote marker. It also ends the list at a `:` inside
+     * an item that is not right of the first item; `joinDefinitions()` puts the list that starts there in its place.
      *
      * @param array<string> $lines
-     * @param int $start
+     * @param array<int> $lineMap
      *
      * @return array<string>
      */
-    private function descriptionColumns(array $lines, int $start): array
+    private function alignDefinitions(array $lines, array $lineMap): array
     {
-        $count = count($lines);
-        $from = $start;
-        $blank = false;
-        $shallow = false;
-        for ($at = $start; $at <= $count; $at++) {
-            $line = $lines[$at] ?? null;
-            $marker = $line !== null && preg_match('/^:(?: |$)/', $line) === 1;
-            $ends = $line === null || ($line !== '' && !$marker && !str_contains(" \t", $line[0])
-                && ($blank || ($this->opensBlock)($line)));
-            if ($marker || $ends) {
-                if ($shallow) {
-                    for ($i = $from; $i < $at; $i++) {
-                        if ($lines[$i] !== '' && $lines[$i][0] === ' ' && trim($lines[$i]) !== '') {
-                            $lines[$i] = ' ' . $lines[$i];
-                        }
-                    }
-                }
-                if ($ends) {
-                    break;
-                }
-                $from = $at + 1;
-                $shallow = false;
-                $blank = false;
-
+        $first = $item = PHP_INT_MAX;
+        $started = false;
+        $outer = [];
+        $indent = 0;
+        foreach ($lines as $at => $line) {
+            if (preg_match('/\A[ \t]*+:(?:[ \t]|\z)/', $line) !== 1) {
                 continue;
             }
-            if (trim($line) === '') {
-                $blank = true;
+            $lead = strspn($line, " \t");
+            $column = max(0, strlen($this->sourceLines[$lineMap[$at] ?? -1] ?? '') - strlen($line)) + $lead;
+            if (!$started) {
+                $started = true;
+                $first = $item = $column;
+                $indent = $lead;
+            } elseif ($column > $item && $column <= $first) {
+                if ($this->isTermText($lines[$at - 1])) {
+                    // The NUL keeps the library from reading the line as an item.
+                    $lines[$at] = "\0" . substr($line, $lead);
 
-                continue;
+                    continue;
+                }
+                $outer[] = $item;
+                $first = $item = $column;
+                $indent++;
+            } elseif ($outer !== [] && $column <= $outer[array_key_last($outer)]) {
+                while ($outer !== [] && $column <= $outer[array_key_last($outer)]) {
+                    array_pop($outer);
+                }
+                $first = $item = $column;
+                $indent++;
             }
-            $blank = false;
-            $shallow = $shallow || strspn($line, ' ') === 1;
+            $item = min($item, $column);
+            $width = $indent + $column - $item;
+            if ($lead !== $width) {
+                $lines[$at] = str_repeat(' ', $width) . substr($line, $lead);
+            }
         }
 
         return $lines;
     }
 
     /**
-     * Normalize a definition-view line while preserving term continuation after a tabbed marker.
-     *
-     * @param array<string> $lines
-     * @param int $start
-     * @param int $at
+     * Whether the line is a term, which goes on below it, or such a line itself.
      */
-    private static function definitionViewLine(array $lines, int $start, int $at): string
+    private function isTermText(string $line): bool
     {
-        $line = preg_replace('/^:\t+/', ': ', $lines[$at]) ?? $lines[$at];
-        if ($at > $start && preg_match('/^:\t+/', $lines[$at - 1]) === 1) {
-            return preg_replace('/^\t/', '  ', $line) ?? $line;
-        }
-
-        return $line;
+        return str_starts_with($line, "\0")
+            || (preg_match('/\A[ \t]*+:[ \t]++(?=[^\[ \t])(.*)\z/', $line, $term) === 1 && !$this->isBlockElementStart($term[1]));
     }
 
     /**
-     * The end of a definition run, including lazy term lines but not a paragraph after a closed marker body.
+     * @var array{\Djot\Node\Node|null, int} The container of the last definition list, and the line after the list.
+     */
+    private array $definitionsEnd = [null, 0];
+
+    /**
+     * @var non-empty-list<array{\Djot\Node\Block\DefinitionList, int}>|null The last definition list and the lists that are open
+     *     in its last items, each with the column of its last item.
+     */
+    private ?array $openDefinitions = null;
+
+    /**
+     * The library ends a definition list at a `:` that its first item does not hold, and opens another list for it. The
+     * new list holds items of the list before it, or is inside the last item there.
      *
+     * @param array{\Djot\Node\Node|null, int} $end Where the list before it ended.
+     * @param array<array{\Djot\Node\Block\DefinitionList, int}> $open
+     * @param \Djot\Node\Node $parent
      * @param array<string> $lines
      * @param int $start
-     *
-     * @return array{int, bool}
+     * @param int $consumed
      */
-    private function definitionViewEnd(array $lines, int $start): array
+    private function joinDefinitions(array $end, array $open, Node $parent, array $lines, int $start, int $consumed): void
     {
-        $changed = false;
-        $end = $start;
-        $lazyTerm = false;
-        $closedMarker = false;
-        while (isset($lines[$end])) {
-            $line = $lines[$end];
-            $markerLine = $line !== '' && str_contains(': \t', $line[0]);
-            if ($line !== '' && !$markerLine && (!$lazyTerm || ($this->opensBlock)($line))) {
-                break;
-            }
-            $blockMarker = preg_match(self::BLOCK_MARKER_LINE, $line) === 1 || self::bareMarkerAbove($lines, $end);
-            $bodyOpener = $this->definitionMarkerBody($line) !== null;
-            if (preg_match('/^:\t/', $line) === 1 || $blockMarker || $bodyOpener) {
-                $changed = true;
-            }
-            if ($line === '') {
-                $lazyTerm = false;
-            } elseif ($line[0] === ':') {
-                $closedMarker = preg_match('/^: +\[(?!\^)[^\]]*\]:/', $line) === 1;
-                $lazyTerm = !$closedMarker && ($bodyOpener || self::bareMarkerAbove($lines, $end)
-                    || rtrim($line, " \t") !== ':');
-            } elseif (!$closedMarker && str_contains(" \t", $line[0])) {
-                $lazyTerm = true;
-            }
-            $end++;
-        }
+        $children = $parent->getChildren();
+        $list = $children[(int)array_key_last($children)] ?? null;
+        if (!$list instanceof DefinitionList) {
+            $this->openDefinitions = null;
 
-        return [$end, $changed];
+            return;
+        }
+        $first = $last = $this->textColumnOf($lines, $start);
+        for ($at = $start + 1; $at < $start + $consumed; $at++) {
+            if (preg_match('/\A[ \t]*+:(?:[ \t]|\z)/', $lines[$at]) === 1) {
+                $last = min($last, $this->textColumnOf($lines, $at));
+            }
+        }
+        if ($end !== [$parent, $start]) {
+            $open = [];
+        }
+        do {
+            [$before, $column] = array_pop($open) ?? [null, 0];
+            $outer = $open[(int)array_key_last($open)][1] ?? null;
+        } while ($outer !== null && $first <= $outer);
+        if ($before !== null) {
+            $parent->removeChild($list);
+            $items = $before->getChildren();
+            $description = $items[(int)array_key_last($items)] ?? null;
+            if ($first <= $column || !$description instanceof DefinitionDescription) {
+                foreach ($list->getChildren() as $item) {
+                    $before->appendChild($item);
+                }
+                $list = $before;
+            } else {
+                $open[] = [$before, $column];
+                $description->appendChild($list);
+            }
+        }
+        $open[] = [$list, $last];
+        $this->openDefinitions = array_values($open);
     }
 
     /**
-     * The block that begins directly after a description marker, if any.
+     * A bare marker in a list item owns a fence indented past it on the next line, also where the fence is not indented
+     * past the first marker of the definition list.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $at The line after the definition list.
+     *
+     * @return int The number of lines read.
      */
-    private function definitionMarkerBody(string $line): ?string
+    private function takeMarkerFence(Node $parent, array $lines, int $at): int
     {
-        if (preg_match('/^:[ \t]+(\S.*)$/', $line, $match) !== 1) {
-            return null;
+        // djot.js reads it so for no item. The import tests expect it for a plain one.
+        if (!$parent instanceof ListItem || $parent->isTask() || !isset($lines[$at]) || trim($lines[$at - 1]) !== ':') {
+            return 0;
         }
-
-        if (preg_match('/^\{[^{}]*\}$/', $match[1]) === 1) {
-            return null;
+        if ($this->textColumnOf($lines, $at) <= $this->textColumnOf($lines, $at - 1)) {
+            return 0;
         }
+        $children = $parent->getChildren();
+        $items = ($children[(int)array_key_last($children)] ?? null)?->getChildren() ?? [];
+        $last = $items[(int)array_key_last($items)] ?? null;
 
-        return ($this->opensBlock)($match[1]) ? $match[1] : null;
+        return $last instanceof DefinitionDescription
+            ? $this->tryParseRawBlock($last, $lines, $at) ?? $this->tryParseCodeBlock($last, $lines, $at) ?? 0
+            : 0;
     }
 
     /**
@@ -378,7 +258,7 @@ trait DjotBlockDefinitions
             return null;
         }
         $children = $parent->getChildren();
-        $list = $children[array_key_last($children)] ?? null;
+        $list = $children[(int)array_key_last($children)] ?? null;
         if (!$list instanceof DefinitionList) {
             return $consumed;
         }
@@ -440,140 +320,6 @@ trait DjotBlockDefinitions
     }
 
     /**
-     * Parse the definition with a synthetic closer so its raw block is empty when ownership ends before the next
-     * physical line. The enclosing parser still sees that line and its following source lines.
-     *
-     * @param \Djot\Node\Node $parent
-     * @param array<string> $lines
-     * @param int $start
-     * @param array<int>|null $lineMap
-     * @param int $boundary
-     */
-    private function parseRawDefinitionBeforeBoundary(
-        Node $parent,
-        array $lines,
-        int $start,
-        ?array $lineMap,
-        int $boundary,
-    ): ?int {
-        $opener = $this->djotFences->parseRawBlockOpener(ltrim(substr($lines[$start], 1)));
-        if ($opener === null) {
-            return null;
-        }
-        $view = array_slice($lines, $start, $boundary - $start);
-        $view[0] = preg_replace('/^:\t+/', ': ', $view[0]) ?? $view[0];
-        $view[] = str_repeat($opener['char'], $opener['length']);
-        $map = array_slice($lineMap ?? array_keys($lines), $start, $boundary - $start);
-        $map[] = -1;
-        $consumed = parent::tryParseDjotDefinitionList($parent, $view, 0, $map);
-        if ($consumed === null) {
-            return null;
-        }
-        $this->oneTermPerItem($parent, $consumed);
-
-        return $boundary - $start;
-    }
-
-    /**
-     * carve-php#6989: definition markers from the boundary line on continue the list, as djot.js reads it. Iterative,
-     * so a run of marker-line raw definitions does not nest parser calls.
-     *
-     * @param \Djot\Node\Node $parent
-     * @param array<string> $lines
-     * @param int $at
-     * @param array<int>|null $lineMap
-     */
-    private function continueDefinitionList(Node $parent, array $lines, int $at, ?array $lineMap): int
-    {
-        $children = $parent->getChildren();
-        $list = $children[array_key_last($children)] ?? null;
-        if (!$list instanceof DefinitionList) {
-            return 0;
-        }
-        $from = $at;
-        while (preg_match('/^:(?:[ \t]|$)/', $lines[$at] ?? '') === 1) {
-            $boundary = $this->markerLineRawBoundary($lines, $at, $lineMap);
-            $consumed = $boundary === null
-                ? $this->tryParseDjotDefinitionList($parent, $lines, $at, $lineMap)
-                : $this->parseRawDefinitionBeforeBoundary($parent, $lines, $at, $lineMap, $boundary);
-            if (!$consumed) {
-                break;
-            }
-            $at += $consumed;
-            $children = $parent->getChildren();
-            $next = $children[array_key_last($children)] ?? null;
-            if (!$next instanceof DefinitionList || $next === $list) {
-                break;
-            }
-            foreach ($next->getChildren() as $item) {
-                $list->appendChild($item);
-            }
-            $parent->removeChild($next);
-        }
-
-        return $at - $from;
-    }
-
-    /**
-     * A marker-line definition takes only lines indented past its authored `:` column. The library's normalized
-     * two-space test can otherwise pull an enclosing task's line into an open raw fence.
-     *
-     * @param array<string> $lines
-     * @param int $start
-     * @param array<int>|null $lineMap
-     */
-    private function markerLineRawBoundary(array $lines, int $start, ?array $lineMap): ?int
-    {
-        $line = $lines[$start];
-        if (preg_match('/^:[ \t]+(?:`{3,}|~{3,})[ \t]*=\S+[ \t]*$/', $line) !== 1) {
-            return null;
-        }
-        $opener = $this->djotFences->parseRawBlockOpener(ltrim(substr($line, 1)));
-        if ($opener === null) {
-            return null;
-        }
-        $sourceIndex = $lineMap[$start] ?? $start;
-        $source = self::withoutQuotePrefixes($this->sourceLines[$sourceIndex] ?? '');
-        if (!str_ends_with($source, $line)) {
-            return null;
-        }
-        $column = strlen($source) - strlen($line);
-        for ($i = $start + 1, $count = count($lines); $i < $count; $i++) {
-            $at = $lineMap[$i] ?? $i;
-            $original = self::withoutQuotePrefixes($this->sourceLines[$at] ?? '');
-            if (
-                $original !== '' && !IndentationHelper::isBlankLine($original)
-                && strspn($original, " \t") <= $column
-            ) {
-                return $i;
-            }
-            if ($this->fencedBlockParser->isCodeFenceCloser($lines[$i], $opener['char'], $opener['length'])) {
-                return null;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * A quote prefix is a container marker, so its columns do not count as definition indentation.
-     */
-    private static function withoutQuotePrefixes(string $line): string
-    {
-        return preg_replace('/^(?:[ \t]*>[ \t]?)+/', '', $line) ?? $line;
-    }
-
-    /**
-     * @param array<string> $lines
-     * @param int $at
-     */
-    private static function bareMarkerAbove(array $lines, int $at): bool
-    {
-        return preg_match('/^:[ \t]*$/', $lines[$at]) === 1
-            && preg_match('/^[ \t]+\S/', $lines[$at + 1] ?? '') === 1;
-    }
-
-    /**
      * Each Djot `:` marker starts its own item; the library groups consecutive terms over one description. Give every
      * term that another term follows an empty description of its own.
      */
@@ -583,7 +329,7 @@ trait DjotBlockDefinitions
             return null;
         }
         $children = $parent->getChildren();
-        $list = $children[array_key_last($children)] ?? null;
+        $list = $children[(int)array_key_last($children)] ?? null;
         if (!$list instanceof DefinitionList) {
             return $consumed;
         }
@@ -725,16 +471,79 @@ trait DjotBlockDefinitions
     }
 
     /**
+     * The column of a line's text in the source, as djot.js compares it, or in the body where the source differs.
+     *
+     * @param array<string> $lines
+     * @param int $at
+     */
+    private function textColumnOf(array $lines, int $at): int
+    {
+        $source = $this->sourceLines[$this->sourceIndex($at)] ?? '';
+        $text = ltrim($lines[$at], " \t");
+
+        return str_ends_with($source, $text) ? strlen($source) - strlen($text) : strspn($lines[$at], " \t");
+    }
+
+    /**
+     * @param array<string> $lines
+     * @param int $start
+     */
+    private function attributeRun(array $lines, int $start): DjotAttributeRun
+    {
+        return DjotAttributeRun::at(
+            $lines,
+            $start,
+            fn (int $at): int => $this->textColumnOf($lines, $at),
+            fn (int $at, bool $failed) => $this->groupBlanks($lines, $start, $at, $failed),
+        );
+    }
+
+    /**
+     * The blank source lines below a line that djot.js reads with the open attribute group, and whether the last of them
+     * refuses it: one that does not go past the column of the `{`, or any line with a blank line below it once the group
+     * failed. The library cuts such lines off a body.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     * @param int $at
+     * @param bool $failed
+     *
+     * @return array{int, bool}
+     */
+    private function groupBlanks(array $lines, int $start, int $at, bool $failed): array
+    {
+        $source = $this->sourceIndex($at);
+        if ($source < 0) {
+            return [0, false];
+        }
+        $brace = $this->textColumnOf($lines, $start);
+        $quotes = substr_count(substr($this->sourceLines[$source] ?? '', 0, $this->textColumnOf($lines, $at)), '>');
+        $isBlank = '/\A[ \t]*+(?:>[ \t]*+){' . $quotes . '}\z/';
+        for ($count = 1; preg_match($isBlank, $this->sourceLines[$source + $count] ?? 'x') === 1; $count++) {
+            $isAboveBlank = trim($this->sourceLines[$source + $count + 1] ?? 'x', " \t") === '';
+            if (strlen($this->sourceLines[$source + $count]) <= $brace || ($failed && $isAboveBlank)) {
+                return [$count, true];
+            }
+        }
+
+        return [$count - 1, false];
+    }
+
+    /**
      * @param array<string> $lines
      * @param int $start
      */
     private function readBlockAttributes(array $lines, int $start): ?int
     {
         $this->refusedLines = null;
-        if (!str_starts_with($lines[$start], '{')) {
+        if (!str_starts_with(ltrim($lines[$start], " \t"), '{')) {
             return null;
         }
-        $run = DjotAttributeRun::at($lines, $start);
+        $run = $this->attributeRun($lines, $start);
+        for ($blank = 0, $below = $this->sourceIndex($start) + $run->lines; $blank < $run->blanks; $blank++) {
+            // djot.js reads the line with the group, so it is no blank line of a list.
+            $this->noteBlanks[$below + $blank] = true;
+        }
         if (!$run->taken) {
             $this->refusedLines = $run->lines > 0 ? [$start, $run->lines, $run->dedented] : null;
 
@@ -753,9 +562,18 @@ trait DjotBlockDefinitions
      * @param int $start
      * @param array<int, int>|null $lineMap
      * @param string|null $firstLine
+     * @param int $takeLines
+     * @param string|null $braceLine
      */
-    protected function tryParseParagraph(Node $parent, array $lines, int $start, ?array $lineMap = null, ?string $firstLine = null): int
-    {
+    protected function tryParseParagraph(
+        Node $parent,
+        array $lines,
+        int $start,
+        ?array $lineMap = null,
+        ?string $firstLine = null,
+        int $takeLines = 1,
+        ?string $braceLine = null,
+    ): int {
         if ($this->refusedLines !== null && $this->refusedLines[0] === $start) {
             [, $count, $dedented] = $this->refusedLines;
             $this->djotInline->withoutAttributesInLines($count);
@@ -768,7 +586,7 @@ trait DjotBlockDefinitions
 
         $this->readingParagraph = true;
         try {
-            return parent::tryParseParagraph($parent, $lines, $start, $lineMap, $firstLine);
+            return parent::tryParseParagraph($parent, $lines, $start, $lineMap, $firstLine, $takeLines, $braceLine);
         } finally {
             $this->readingParagraph = false;
         }

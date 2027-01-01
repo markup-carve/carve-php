@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\Node\Block\Heading;
+use Djot\Node\Block\Paragraph;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
 use Djot\Node\Inline\SoftBreak;
@@ -42,14 +43,38 @@ final class DjotInlineParser extends InlineParser
      */
     public WeakMap $referenceSources;
 
+    /**
+     * @var \WeakMap<\Djot\Node\Block\Paragraph, int>
+     */
+    private WeakMap $firstLines;
+
     private DjotReferenceText $referenceText;
+
+    /**
+     * @var array<\Djot\Node\Inline\SoftBreak>
+     */
+    private array $headingBreaks = [];
 
     public function __construct(private readonly DjotBlockParser $djotBlocks)
     {
         parent::__construct($djotBlocks);
         $this->attributeIds = new WeakMap();
+        $this->firstLines = new WeakMap();
         $this->referenceSources = new WeakMap();
         $this->referenceText = new DjotReferenceText();
+    }
+
+    /**
+     * The line breaks that end the last heading, which the library removes.
+     *
+     * @return array<\Djot\Node\Inline\SoftBreak>
+     */
+    public function takeHeadingBreaks(): array
+    {
+        $breaks = $this->headingBreaks;
+        $this->headingBreaks = [];
+
+        return $breaks;
     }
 
     /**
@@ -60,6 +85,15 @@ final class DjotInlineParser extends InlineParser
         $this->attributeFreeLines = $lines;
     }
 
+    /**
+     * @param \Djot\Node\Node $parent
+     * @param string $text
+     * @param int $sourceLine
+     * @param array<int, int>|null $sourceLineMap
+     * @param int|null $sourceColumn
+     * @param bool $endsLine
+     * @param array<int, int>|null $segmentBreaks
+     */
     public function parse(
         Node $parent,
         string $text,
@@ -67,8 +101,13 @@ final class DjotInlineParser extends InlineParser
         ?array $sourceLineMap = null,
         ?int $sourceColumn = null,
         bool $endsLine = true,
+        ?array $segmentBreaks = null,
     ): void {
-        $text = DjotAttributeLines::untagText($text) . ($endsLine ? "\n" : '');
+        if ($parent instanceof Paragraph && !$parent->hasChildren()) {
+            $this->firstLines[$parent] = $sourceLine;
+        }
+        $text = $this->djotBlocks->authoredTabs($text, $sourceLine, $sourceLineMap);
+        $text = DjotAttributeLines::untag($text) . ($endsLine ? "\n" : '');
         $attributeFreeEnd = $this->attributeFreeLines > 0 ? $this->refusedRunEnd($text) : 0;
         $this->attributeFreeLines = 0;
         if ($attributeFreeEnd === 0 && preg_match(self::PLAIN, $text) === 1) {
@@ -80,11 +119,23 @@ final class DjotInlineParser extends InlineParser
         $tree->build((new DjotInlineMatcher($text, $attributeFreeEnd))->matches());
         if ($parent instanceof Heading) {
             $this->referenceText->keep($parent);
+            $nodes = $parent->getChildren();
+            for ($last = count($nodes) - 1; ($nodes[$last] ?? null) instanceof SoftBreak; $last--) {
+                $this->headingBreaks[] = $nodes[$last];
+            }
         }
         foreach ($tree->references as $reference) {
             $this->referenceSources[$reference->node] = substr($text, $reference->labelEnd, $reference->end - $reference->labelEnd);
             $this->resolve($reference, $sourceLine);
         }
+    }
+
+    /**
+     * The source line a paragraph starts at.
+     */
+    public function firstLine(Node $paragraph): ?int
+    {
+        return $paragraph instanceof Paragraph ? $this->firstLines[$paragraph] ?? null : null;
     }
 
     /**

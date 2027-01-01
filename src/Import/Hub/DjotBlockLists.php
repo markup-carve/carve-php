@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\Node\Block\Comment;
-use Djot\Node\Block\Footnote;
+use Djot\Node\Block\DefinitionDescription;
 use Djot\Node\Block\ListBlock;
+use Djot\Node\Block\ListItem;
+use Djot\Node\Block\Paragraph;
 use Djot\Node\Block\Table;
 use Djot\Node\Document;
 use Djot\Node\Node;
@@ -23,8 +25,6 @@ use MarkupCarve\Carve\Option\ImportFormat;
  */
 trait DjotBlockLists
 {
-    use DjotTaskListView;
-
     /**
      * Djot treats a tab after the caption marker as its separating space. The library's caption parser only accepts
      * a literal space, so hand it the equivalent marker line while preserving its usual host and inline handling.
@@ -36,7 +36,8 @@ trait DjotBlockLists
      */
     protected function tryParseCaption(Node $parent, array $lines, int $start): ?int
     {
-        if (($lines[$start][0] ?? '') !== '^' || !in_array($lines[$start][1] ?? '', [' ', "\t"], true)) {
+        $line = ltrim($lines[$start], " \t");
+        if (!self::isCaretLine($line)) {
             return null;
         }
         $children = $parent->getChildren();
@@ -46,9 +47,7 @@ trait DjotBlockLists
             // Only a table with an empty caption slot owns this line. Otherwise it begins paragraph text.
             return null;
         }
-        if (preg_match('/^\^[ \t]+/', $lines[$start], $lead) === 1) {
-            $lines[$start] = '^ ' . substr($lines[$start], strlen($lead[0]));
-        }
+        $lines[$start] = '^ ' . ltrim(substr($line, 1), " \t");
         // Djot ignores indentation before each caption continuation; only whitespace after inline content survives.
         for ($offset = $start + 1; isset($lines[$offset]) && trim($lines[$offset]) !== ''; $offset++) {
             $lines[$offset] = ltrim($lines[$offset], " \t");
@@ -121,6 +120,14 @@ trait DjotBlockLists
         if (str_starts_with($line, '%%%')) {
             return false;
         }
+        // The library needs a space after the colon of a definition, and reads a row with an open cell as text. It passes
+        // no lines for a line that its container no longer holds; inside a paragraph both are text.
+        if (
+            $lines === null && !$this->readingParagraph && !$this->readingCaption
+            && preg_match('/\A[ \t]*(?:\[[^\]]*\]:[^ \t]+|\|.*\|)[ \t]*\z/', $line) === 1
+        ) {
+            return true;
+        }
 
         return parent::startsNewBlock($line, $lines, $index);
     }
@@ -159,372 +166,26 @@ trait DjotBlockLists
         if ($opener !== $lines[$start]) {
             $lines[$start] = $opener;
         }
-        $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
-        $removed = 0;
-        if ($marker !== null && str_starts_with($marker['content'], '{')) {
-            $group = (new DjotMarkerAttributeGroup())->join($lines, $lineMap, $start, $marker['content']);
-            if ($group !== null) {
-                [$lines, $lineMap, $removed] = $group;
-                $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
-            }
-        }
-        $rewrites = [];
-        $spacing = null;
-        $end = $marker === null ? null : $this->listEnd($lines, $start, $marker, $rewrites, $spacing);
-        if ($rewrites !== []) {
-            $lines = array_replace($lines, $rewrites);
-            $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
-        }
-        $region = $marker !== null
-            ? $this->attributeLines->region($lines, $start, $end ?? count($lines), $marker)
-            : null;
-        $end = $region[0] ?? $end;
-        if ($end === null) {
-            $consumed = $this->parseListTaskView($parent, $lines, $start, $lineMap, $marker);
-        } else {
-            [$view, $map] = $this->view($lines, $start, $end, $lineMap, $region[1] ?? []);
-            $consumed = $this->parseListTaskView($parent, $view, 0, $map, $marker);
-        }
-        if ($spacing !== null && $consumed !== null && $spacing < $start + $consumed) {
+
+        $consumed = parent::tryParseList($parent, $lines, $start, $lineMap);
+        if ($consumed !== null) {
             $children = $parent->getChildren();
-            $list = end($children);
-            if ($list instanceof ListBlock) {
-                $list->setTight(false);
+            $list = $children[(int)array_key_last($children)] ?? null;
+            $this->tightenList($list);
+            if ($list instanceof ListBlock && $list->getListType() === ListBlock::TYPE_TASK) {
+                DjotTaskQuoteParagraphs::join($list, $this->endsMarkerFence(...));
             }
-        }
-
-        return $consumed === null ? null : $consumed + $removed;
-    }
-
-    /**
-     * djot.js does not count a blank before an item opening a nested list, or one inside a fence, as spacing between outer items.
-     *
-     * @param \Djot\Node\Node $parent
-     * @param array<string> $lines
-     * @param int $start
-     * @param int|null $consumed
-     * @param array{content: string}|null $marker
-     */
-    private function keepNestedStartListTight(Node $parent, array $lines, int $start, ?int $consumed, ?array $marker): ?int
-    {
-        if ($consumed === null || $marker === null) {
-            return $consumed;
-        }
-        $children = $parent->getChildren();
-        $list = end($children);
-        if (!$list instanceof ListBlock || !$this->reviewListTightness($list, $lines, $start, $consumed, $marker)) {
-            return $consumed;
-        }
-        $base = strspn($lines[$start], " \t");
-        $blank = false;
-        $spaced = false;
-        $nestedStart = false;
-        $inner = $this->nestedMarker($marker['content']);
-        $nestedContent = $inner === null ? null : $base + strlen(ltrim($lines[$start])) - strlen($inner['content']);
-        [$fence, $paragraph, $owner] = $this->fenceAfter($lines[$start], $marker, false, $base, $base);
-        for ($i = $start + 1; $i < $start + $consumed; $i++) {
-            if ($this->skipFencedListLine($lines[$i], $fence, $owner)) {
-                continue;
-            }
-            if (IndentationHelper::isBlankLine($lines[$i])) {
-                $blank = $blank || !isset($this->noteBlanks[$this->sourceIndex($i)]);
-                $paragraph = false;
-
-                continue;
-            }
-            $indent = strspn($lines[$i], " \t");
-            $item = $this->lineMarker(ltrim($lines[$i], " \t"), $indent <= $base, $marker);
-            $base = $this->siblingBase($base, $indent, $item, $marker);
-            $nextItem = $indent === $base && $item !== null && $this->listParser->itemMatchesList($marker, $item);
-            $inner = $nextItem ? $this->nestedMarker($item['content']) ?? $this->markerBelow($lines, $i, $indent, $item) : null;
-            $nextNested = $inner !== null;
-            if ($blank && $nestedContent === null && !$nextNested && !($indent > $base && $item !== null)) {
-                return $consumed;
-            }
-            $afterBlank = $blank;
-            $spaced = $spaced || $blank;
-            $nestedStart = $nestedStart || ($blank && ($nestedContent !== null || $nextNested || $item !== null));
-            $blank = false;
-            if ($nextItem) {
-                $nestedContent = $inner === null ? null : $indent + strlen(ltrim($lines[$i])) - strlen($inner['content']);
-            } elseif ($afterBlank && $indent > $base && $item !== null) {
-                $nestedContent = $indent + strlen(ltrim($lines[$i])) - strlen($item['content']);
-            } elseif ($nestedContent !== null && $indent < $nestedContent) {
-                $nestedContent = null;
-            }
-            // A fence left of the paragraph's item is no lazy line: it closes that item.
-            $continues = $indent > $base && $paragraph
-                && ($indent > $owner || $this->fencedBlockParser->parseCodeFenceOpener(ltrim($lines[$i], " \t")) === null);
-            [$fence, $paragraph, $owner] = $this->fenceAfter($lines[$i], $item, $continues, $base, $owner);
-        }
-        // A blank line inside a fence is code, so it spaces no items (carve-php#7111).
-        if ($nestedStart || !$spaced) {
-            $list->setTight(true);
         }
 
         return $consumed;
     }
 
-    /**
-     * The list marker the line below an empty item opens inside it, which djot.js treats like a sublist on the item's
-     * marker line.
-     *
-     * @param array<string> $lines
-     * @param int $at
-     * @param int $indent
-     * @param array{content: string} $item
-     *
-     * @return array{content: string}|null
-     */
-    private function markerBelow(array $lines, int $at, int $indent, array $item): ?array
+    private function endsMarkerFence(ListItem $item, Paragraph $paragraph): bool
     {
-        $below = $lines[$at + 1] ?? '';
-        if (trim($item['content']) !== '' || IndentationHelper::getLeadingSpaces($below) <= $indent) {
-            return null;
-        }
-        $marker = $this->nestedMarker(ltrim($below, " \t"));
+        $line = $this->itemBody($item)['line'] ?? -1;
 
-        return $marker === null ? null : ['content' => ''];
-    }
-
-    /**
-     * The list marker an item's first line opens inside it; a thematic break such as `- ***` opens none.
-     *
-     * @param string $content
-     *
-     * @return array{content: string}|null
-     */
-    private function nestedMarker(string $content): ?array
-    {
-        if (preg_match('/\A[ \t]*(?:[-*][ \t]*){3,}\z/', $content) === 1) {
-            return null;
-        }
-
-        return $this->listParser->parseListItemMarker($content);
-    }
-
-    /**
-     * The list marker a list line opens. Inside the open list a line that also reads as a thematic break (`- - -`) is
-     * its next item, as djot.js tries only item starts there.
-     *
-     * @param string $text
-     * @param bool $outer Whether the line is at or left of the list's column.
-     * @param array{content: string} $marker The list's first marker.
-     *
-     * @return array{content: string}|null
-     */
-    private function lineMarker(string $text, bool $outer, array $marker): ?array
-    {
-        $item = $this->nestedMarker($text);
-        if ($item !== null || !$outer) {
-            return $item;
-        }
-        $item = $this->listParser->parseListItemMarker($text);
-
-        return $item !== null && $this->listParser->itemMatchesList($marker, $item) ? $item : null;
-    }
-
-    /**
-     * Like the list parser, a less indented matching marker continues the list at its own column.
-     *
-     * @param int $base
-     * @param int $indent
-     * @param array{content: string}|null $item
-     * @param array{content: string} $marker
-     */
-    private function siblingBase(int $base, int $indent, ?array $item, array $marker): int
-    {
-        return $item !== null && $indent < $base && $this->listParser->itemMatchesList($marker, $item) ? $indent : $base;
-    }
-
-    /**
-     * The dependency keeps a parent-column paragraph inside the last nested item after its fence has closed.
-     *
-     * @param \Djot\Node\Node $parent
-     * @param array<string> $lines
-     * @param int $start
-     * @param int|null $consumed
-     */
-    private function restoreNestedItemOwnership(Node $parent, array $lines, int $start, ?int $consumed): void
-    {
-        if ($consumed === null) {
-            return;
-        }
-        $children = $parent->getChildren();
-        $list = end($children);
-        if (!$list instanceof ListBlock) {
-            return;
-        }
-        DjotNestedItemOwnership::restore($list, $lines, $start, $consumed, $this->listParser);
-    }
-
-    /**
-     * Lines `$start` to `$end` with their line map and the given attribute lines tagged. A view from `$start`, as
-     * slicing from 0 would copy every line above each such block.
-     *
-     * @param array<string> $lines
-     * @param int $start
-     * @param int $end
-     * @param array<int>|null $lineMap
-     * @param array<int, string> $tagged The tag of each attribute line, by index into `$lines`.
-     *
-     * @return array{array<string>, array<int, int>}
-     */
-    private function view(array $lines, int $start, int $end, ?array $lineMap, array $tagged): array
-    {
-        $map = [];
-        for ($i = $start; $i < $end; $i++) {
-            $map[] = $lineMap === null ? $i : ($lineMap[$i] ?? -1);
-        }
-        $view = array_slice($lines, $start, $end - $start);
-
-        $tags = [];
-        foreach ($tagged as $at => $tag) {
-            $tags[$at - $start] = $tag;
-        }
-
-        return [$this->attributeLines->tag($view, $tags), $map];
-    }
-
-    /**
-     * A tagged attribute line opens the item's blocks when the item has no text of its own.
-     *
-     * @param string $line
-     */
-    protected function isBlockElementStart(string $line): bool
-    {
-        if (str_ends_with($line, DjotAttributeLines::TAG)) {
-            return true;
-        }
-
-        // An item that starts with an attribute group is read as blocks, which tell a refused group.
-        return str_starts_with($line, '{') || parent::isBlockElementStart($line);
-    }
-
-    /**
-     * The line that opens such an attribute block below the list at `$start`, looked for until the list has ended.
-     * Collects the item lines whose content is a thematic break, rewritten so the library does not read a sublist, and
-     * the lines `DjotSublistLines` moves. djot.js keeps a list at its first item's column, so after a less indented
-     * item the list still ends at a line back at that column; the library measures from the less indented item.
-     *
-     * @param array<string> $lines
-     * @param int $start
-     * @param array{type: string, content: string} $marker
-     * @param array<int, string> $rewrites
-     * @param int|null $spacing
-     */
-    private function listEnd(array $lines, int $start, array $marker, array &$rewrites, ?int &$spacing): ?int
-    {
-        $base = strspn($lines[$start], " \t");
-        $sublist = $this->sublistLines;
-        $active = $this->startListItem($lines, $start, $base, $marker, $rewrites);
-        $this->listTip->reset();
-        $read = $start;
-        $resumed = false;
-        // djot.js columns: a tab counts as one, unlike in the library.
-        $first = $base;
-        $low = $first;
-        $blank = false;
-        $count = count($lines);
-        for ($i = $start + 1; $i < $count; $i++) {
-            if (IndentationHelper::isBlankLine($lines[$i])) {
-                $blank = true;
-                if ($active) {
-                    $sublist->collectBlank($lines, $i, $rewrites);
-                }
-
-                continue;
-            }
-            if ($blank && $resumed) {
-                $spacing ??= $i;
-            }
-            $resumed = false;
-            $indent = strspn($lines[$i], " \t");
-            if ($indent > $base) {
-                $blank = false;
-                if ($active) {
-                    $sublist->collect($lines, $i, $indent, $rewrites);
-                }
-
-                continue;
-            }
-            $text = ltrim($lines[$i], " \t");
-            if (DjotAttributeOpener::opens($text)) {
-                return $i;
-            }
-            $item = $this->listParser->parseListItemMarker($text);
-            $column = strlen($lines[$i]) - strlen($text);
-            if ($item !== null ? !$this->listParser->itemMatchesList($marker, $item) : $blank || ($this->opensBlock)($text)) {
-                return $column > $low && $column <= $first ? $i : null;
-            }
-            if ($item === null) {
-                if (!$this->listStaysOpen($lines, $read, $i, $active, $resumed)) {
-                    return $i;
-                }
-                if ($this->listTip->lazyAfterEndedFence()) {
-                    $rewrites[$i] = str_repeat(' ', $base + 1) . $text;
-                }
-            } else {
-                $low = min($column, $low);
-                $active = $this->startListItem($lines, $i, $indent, $item, $rewrites);
-            }
-            $blank = false;
-        }
-
-        return null;
-    }
-
-    /**
-     * Whether djot.js keeps the list open at line `$to`, reading the lines from `$next` on. Only an unindented line the
-     * library would take as lazy text asks, so most lists are never read.
-     *
-     * @param array<string> $lines
-     * @param int $next
-     * @param int $to
-     * @param bool $active
-     * @param bool $resumed
-     */
-    private function listStaysOpen(array $lines, int &$next, int $to, bool $active, bool &$resumed): bool
-    {
-        $open = true;
-        while ($next <= $to) {
-            $open = $this->listTip->read($lines[$next++]);
-        }
-
-        if (!$open) {
-            return false;
-        }
-        $resumed = $this->listTip->continuesParagraphAfterCode(ltrim($lines[$to], " \t"));
-        if ($active && $this->sublistLines->leavesNoParagraph()) {
-            if (!$resumed) {
-                return false;
-            }
-            // The apparent fence belongs to the paragraph. Do not carry it across a later blank.
-            $this->sublistLines->resumeParagraph();
-        }
-
-        return true;
-    }
-
-    /**
-     * Records the rewrite of an item line whose content is a thematic break, and starts the item's sublist lines.
-     *
-     * @param array<string> $lines
-     * @param int $at
-     * @param int $indent
-     * @param array{type: string, content: string} $item
-     * @param array<int, string> $rewrites
-     *
-     * @return bool Whether the item's marker line opens a sublist.
-     */
-    private function startListItem(array $lines, int $at, int $indent, array $item, array &$rewrites): bool
-    {
-        $first = $item['content'][0] ?? '_';
-        if ($first === '-' || $first === '*') {
-            $this->djotLists->collectBreakItem($lines, $at, $item, $rewrites);
-        }
-
-        return $this->sublistLines->item($lines[$at], $indent, $item, isset($rewrites[$at]));
+        return $this->djotInline->firstLine($paragraph) === $line + 1
+            && preg_match('/[-*+] \[[ xX]\][ \t]+>/', $this->sourceLines[$line] ?? '') === 1;
     }
 
     /**
@@ -534,9 +195,16 @@ trait DjotBlockLists
      *
      * @param array<string> $lines
      * @param int $start
+     * @param array<string>|null $rawLines
+     * @param array<int, int>|null $lineMap
      */
-    protected function tryParseBlockAttributes(array $lines, int $start): ?int
+    protected function tryParseBlockAttributes(array $lines, int $start, ?array $rawLines = null, ?array $lineMap = null): ?int
     {
+        $this->bodyStarts[(int)array_key_last($this->bodyStarts)][$start] = true;
+        if ($rawLines === null && $lines[$start][0] !== '{' && ltrim($lines[$start], " \t")[0] === '{') {
+            // The library asks again for an indented group.
+            return null;
+        }
         $this->settleGroups(false);
         $this->groupSets = false;
         $consumed = $this->readBlockAttributes($lines, $start);
@@ -654,10 +322,10 @@ trait DjotBlockLists
         }
         $line = $lines[$start];
         $text = ltrim($line, ' ');
-        // The library retries an indented attribute line dedented; a comment-only block sets no attribute (0.1).
-        if ($text === '' || IndentationHelper::isBlankLine($line) || ($text[0] === '{' && $text !== $line)) {
+        if ($text === '' || IndentationHelper::isBlankLine($line)) {
             return;
         }
+        // A comment-only block sets no attribute (0.1).
         if (str_starts_with($text, '{%') && DjotNoteAttributes::setsNothing(rtrim($text))) {
             return;
         }
@@ -665,6 +333,60 @@ trait DjotBlockLists
         $this->blockGroups = $this->attributeGroups;
         $this->blockLine = $this->sourceIndex($start);
         $this->attributeGroups = [];
+    }
+
+    /**
+     * @var array<int, string> The document lines with the tabs of their container markers.
+     */
+    private array $codeLines = [];
+
+    /**
+     * @return array<string>
+     */
+    protected function splitLines(string $input): array
+    {
+        $lines = array_values(parent::splitLines($input));
+        $this->openGroups = DjotAttributeLines::open($lines);
+        $this->blockMark = $this->newBlockMark($input, $lines);
+        $this->djotTables->marked = [];
+
+        $this->spacedLines = [];
+        $this->codeLines = DjotAttributeLines::tag($lines);
+
+        $spaced = str_contains($input, "\t") ? $this->spaceQuotes($this->codeLines) : $this->codeLines;
+        $this->documentMap = $this->spacedLines === [] ? null : array_keys($lines);
+
+        return $spaced;
+    }
+
+    /**
+     * An item that starts with an attribute group is read as blocks, which tell a refused group. The library wants one
+     * character in all of a thematic break, no white space behind a `>`, and no end of a table row.
+     *
+     * @param string $line
+     */
+    protected function isBlockElementStart(string $line): bool
+    {
+        if (str_starts_with($line, '>')) {
+            return $line === '>' || $line[1] === ' ' || $line[1] === "\t";
+        }
+        if (str_starts_with($line, '|')) {
+            return $this->djotTables->isTableRow($line);
+        }
+
+        return str_starts_with($line, '{') || $this->opensIndentedGroup($line) || parent::isBlockElementStart($line)
+            || preg_match('/\A(?:[-*][ \t]*+){3,}+\z/', $line) === 1;
+    }
+
+    /**
+     * The library passes the line below a term with its white space, and knows an open group there only without it.
+     */
+    private function opensIndentedGroup(string $line): bool
+    {
+        $text = ltrim($line, " \t");
+
+        return str_starts_with($text, '{')
+            && !in_array(DjotAttributeOpener::advance('scan', $text . "\n", 1)[0], ['done', 'fail'], true);
     }
 
     /**
@@ -680,6 +402,10 @@ trait DjotBlockLists
         if ($parent instanceof Document) {
             $this->document = $parent;
         }
+        if ($parent instanceof DefinitionDescription && str_ends_with($lines[0] ?? '', $this->blockMark)) {
+            $lines[0] = substr($lines[0], 0, -strlen($this->blockMark));
+            $this->unmarkSource($lineMap[0] ?? -1);
+        }
         // The library writes containers past its limit as text, which the tree limit (C2-A-171) would never see.
         if (count($this->lineMaps) >= Tables::BLOCK_DEPTH && trim(implode('', $lines)) !== '') {
             throw new ImportInputError(
@@ -688,90 +414,22 @@ trait DjotBlockLists
                 'The input exceeds the nesting limits of a tree (C2-A-171)',
             );
         }
-        if ($parent instanceof Footnote && str_starts_with($lines[0] ?? '', ' ')) {
-            $lines[0] = $this->noteListColumn($lines[0], $parent->getLabel());
+        if ($lineMap !== null) {
+            $lines = $this->alignDefinitions($lines, $lineMap);
         }
         $this->lineMaps[] = $lineMap;
         $this->groupFrames[] = [];
+        $this->bodyStarts[] = [];
         try {
-            parent::parseBlocks($parent, $this->tabColumns(DjotAttributeLines::untag($lines)), $indent, $lineMap);
+            parent::parseBlocks($parent, $lines, $indent, $lineMap);
         } finally {
+            $starts = array_pop($this->bodyStarts);
+            if ($parent instanceof ListItem) {
+                $this->recordItemBody($parent, $lines, $starts, $lineMap);
+            }
             array_pop($this->lineMaps);
-            $this->dropGroups(array_pop($this->groupFrames));
+            $this->dropGroups(array_pop($this->groupFrames) ?? []);
         }
-    }
-
-    /**
-     * djot.js counts the columns before a list on the marker line of a note in UTF-16 units, the library in bytes.
-     */
-    private function noteListColumn(string $line, string $label): string
-    {
-        $excess = strlen($label) - intdiv(strlen(mb_convert_encoding($label, 'UTF-16LE', 'UTF-8')), 2);
-
-        return substr($line, min($excess, strspn($line, ' ')));
-    }
-
-    /**
-     * djot.js counts a tab as one column of indentation, the library as two: leading tabs reach it as spaces.
-     * Code and raw blocks read their tabs back from the source.
-     *
-     * @param array<string> $lines
-     *
-     * @return array<string>
-     */
-    private function tabColumns(array $lines): array
-    {
-        foreach ($lines as $at => $line) {
-            $lead = strspn($line, " \t");
-            if ($lead > 0 && strcspn($line, "\t") < $lead) {
-                $lines[$at] = str_repeat(' ', $lead) . substr($line, $lead);
-            }
-        }
-
-        return $lines;
-    }
-
-    /**
-     * A note strips up to two columns from each line, so a line indented by one column would end up level with
-     * deeper lines. When the note has such a line, its lines are handed over with a tab in the first column of each
-     * indented line, and the library strips one column from all of them. The view ends at an unindented line the note
-     * cannot take: one after a blank, or one that opens a block.
-     *
-     * @param array<string> $lines
-     * @param int $start
-     * @param array<int>|null $lineMap
-     *
-     * @return array{array<string>, array<int>}|null The note's lines and their line map, null where none is shallow.
-     */
-    private function noteColumns(array $lines, int $start, ?array $lineMap): ?array
-    {
-        $count = count($lines);
-        $end = $start + 1;
-        $blank = false;
-        $shallow = false;
-        for (; $end < $count; $end++) {
-            $indent = strspn($lines[$end], ' ');
-            if (trim($lines[$end]) === '') {
-                $blank = true;
-            } elseif ($indent === 0 && ($blank || ($this->opensBlock)($lines[$end]))) {
-                break;
-            } else {
-                $blank = false;
-                $shallow = $shallow || $indent === 1;
-            }
-        }
-        if (!$shallow) {
-            return null;
-        }
-        $view = [];
-        $map = [];
-        for ($i = $start; $i < $end; $i++) {
-            $line = $lines[$i];
-            $view[] = $i > $start && trim($line) !== '' && $line[0] === ' ' ? "\t" . substr($line, 1) : $line;
-            $map[] = $lineMap === null ? $i : ($lineMap[$i] ?? -1);
-        }
-
-        return [$view, $map];
     }
 
     /**
@@ -779,7 +437,7 @@ trait DjotBlockLists
      */
     private function sourceIndex(int $index): int
     {
-        $map = $this->lineMaps[array_key_last($this->lineMaps)] ?? null;
+        $map = $this->lineMaps[(int)array_key_last($this->lineMaps)] ?? null;
 
         return $map === null ? $index : ($map[$index] ?? -1);
     }

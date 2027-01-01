@@ -104,9 +104,15 @@ if ($baseRef !== '') {
     ), $previousLines, $status);
     $previous = $status === 0 ? $ratchet->decodeCounts(implode("\n", $previousLines), true) : null;
 }
-// Counting the base takes seconds, and it matters only where something differs.
-$baseCounts = $previous !== null && ($counts !== $baseline || $baseline !== $previous)
-    ? countsOfCommit($root, $baseRef) : null;
+// Counting the base takes seconds, and it matters only where a count differs or the baseline rises. The old source may
+// not even load beside new dependencies.
+$rises = false;
+foreach ($baseline as $scope => $metrics) {
+    foreach ($metrics as $metric => $count) {
+        $rises = $rises || $count > ($previous[$scope][$metric] ?? $count);
+    }
+}
+$baseCounts = $previous !== null && ($counts !== $baseline || $rises) ? countsOfCommit($root, $baseRef) : null;
 $own = $ratchet->ownDifferences($counts, $baseline, $previous, $baseCounts);
 $warnOnly = getenv('TYPE_RATCHET_WARN') === '1';
 foreach ($counts as $scope => $metrics) {
