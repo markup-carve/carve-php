@@ -100,6 +100,24 @@ final class LostPartStability7806Test extends TestCase
                 'field-unspellable /children/0/children/0/children/0/caption/children/0/children/0/value',
             ],
         ];
+
+        $comment = static fn (string $value, string $form = 'line'): array => ['type' => 'comment', 'form' => $form, 'value' => $value];
+
+        yield 'second comment opener in front of a lost line comment' => [
+            [self::node('paragraph', self::node('insert', self::text('{% {%'), $comment('k %} S')))],
+            "{+\\{% \\{% %% k %} S+}\n",
+            [
+                'structure-unspellable /children/0/children/0',
+                'structure-unspellable /children/0/children/0/children/0',
+                'field-unspellable /children/0/children/0/children/1/value',
+            ],
+        ];
+
+        yield 'comments of the tree beside a loss' => [
+            [self::node('paragraph', self::text("\r"), ['type' => 'soft_break'], self::text('a {% y'), $comment('b', 'braced'))],
+            "\r\na \\{% y{% b %}\n",
+            ['field-unspellable /children/0/children/0/value'],
+        ];
     }
 
     /**
