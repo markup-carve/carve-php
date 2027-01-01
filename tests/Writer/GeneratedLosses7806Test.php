@@ -375,5 +375,10 @@ final class GeneratedLosses7806Test extends TestCase
                 'structure-unspellable /children/0/children/0/children/0/children/1',
             ],
         ];
+        yield 'raw block that loses its format and its value' => [
+            [['type' => 'raw_block', 'format' => 'a b', 'value' => 'x']],
+            "```=a b\nx\n```\n",
+            ['field-unspellable /children/0/value', 'field-unspellable /children/0/format'],
+        ];
     }
 }
