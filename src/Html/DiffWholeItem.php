@@ -21,6 +21,20 @@ final readonly class DiffWholeItem
     }
 
     /**
+     * C2-H-133: an unexpanded include without a caption is laid out as a paragraph.
+     *
+     * @phpstan-param DiffNode|null $node
+     *
+     * @param array<mixed>|null $node
+     */
+    public static function leads(?array $node): bool
+    {
+        $type = $node['type'] ?? null;
+
+        return $type === NodeType::Paragraph->value || ($type === NodeType::IncludeNode->value && !isset($node['caption']));
+    }
+
+    /**
      * @phpstan-param \Closure(DiffNode, bool=, bool=, bool=): string $fragment
      *
      * @param string $kind
@@ -38,7 +52,7 @@ final readonly class DiffWholeItem
         $lead = ltrim(substr($lead, strlen($control)), ' ');
         $first = $control === '' ? '' : $this->markup->mark($kind, $control . ' ');
         $head = $children[0] ?? null;
-        $onLine = ($head['type'] ?? null) === NodeType::Paragraph->value && $lead !== '' && !str_starts_with($lead, "\n");
+        $onLine = self::leads($head) && $lead !== '' && !str_starts_with($lead, "\n");
         if ($onLine) {
             $paragraph = $this->leadParagraph($children, $lead, $open[1], $kind === 'old', $fragment);
             if (preg_match('~^(<p\b[^>]*>)(.*?)</p>~s', $paragraph, $parts)) {

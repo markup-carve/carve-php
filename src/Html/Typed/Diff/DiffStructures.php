@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
@@ -226,6 +227,14 @@ final readonly class DiffStructures
     }
 
     /**
+     * C2-H-133: an unexpanded include without a caption is laid out as a paragraph.
+     */
+    private function leads(Node|string|null $node): bool
+    {
+        return $node instanceof Paragraph || ($node instanceof IncludeNode && $node->caption === null);
+    }
+
+    /**
      * A whole inserted or deleted item, term or description, its element kept.
      */
     private function whole(DiffStep $step, string $before, string $after): string
@@ -258,7 +267,7 @@ final readonly class DiffStructures
         $checkbox = $control === '' ? '' : $control . ' ';
         $deleted = $kind === DiffStepKind::Old;
         $head = $children[0] ?? null;
-        $found = $head instanceof Paragraph && $lead !== '' && !str_starts_with($lead, "\n")
+        $found = $this->leads($head) && $lead !== '' && !str_starts_with($lead, "\n")
             && preg_match(self::LEAD_PARAGRAPH, $this->leadHtml($children, $lead, $open[1], $deleted), $paragraph);
         $first = $this->markup->mark($kind, $checkbox);
         if ($found) {
@@ -315,7 +324,7 @@ final readonly class DiffStructures
         $control = $task && preg_match('/^<input\b[^>]*>/', substr($html, strlen($open[0])), $input) ? $input[0] : null;
         $lead = substr($html, strlen($open[0]) + strlen($control ?? ''));
         $lead = str_starts_with($lead, ' ') ? substr($lead, 1) : $lead;
-        $onLine = ($b[0] ?? null) instanceof Paragraph && $lead !== '' && !str_starts_with($lead, "\n");
+        $onLine = $this->leads($b[0] ?? null) && $lead !== '' && !str_starts_with($lead, "\n");
         [$first, $rest] = $onLine ? $this->liftedLead($a, $b, preg_match('/^<p[\s>]/', $lead) === 1)
             : ['', $this->diff->blockSteps($a, $b, true)];
         if ($control !== null) {
@@ -354,7 +363,7 @@ final readonly class DiffStructures
         if ($lead === null) {
             return ['', $this->blocks($steps)];
         }
-        if ($lead->old instanceof Paragraph) {
+        if ($this->leads($lead->old)) {
             if (!preg_match(self::LEAD_PARAGRAPH, $this->diff->blockStep($lead, true), $found)) {
                 return ['', $this->blocks($steps)];
             }
