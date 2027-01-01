@@ -71,7 +71,7 @@ final class NoteScannersTest extends TestCase
             $hidden = 0;
             for ($at = 0; $at < 2 * $count; $at += 2) {
                 $last->end = $at + 2;
-                $hidden += count($images->hidden($last));
+                $hidden += count($images->hidden($last, -1) ?? []);
                 $images->endPart($at + 2);
             }
 

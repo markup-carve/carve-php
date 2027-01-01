@@ -17,6 +17,13 @@ use function strlen;
 final class NoteImages extends AltImages
 {
     /**
+     * So many hidden `%%` of a part may be asked about, which bounds the memory.
+     *
+     * @var int
+     */
+    private const MAX_HIDDEN = 1 << 14;
+
+    /**
      * How many of the open images opened in front of the first loose `%%`, and the first one that opened behind it.
      */
     private int $covering = 0;
@@ -60,9 +67,9 @@ final class NoteImages extends AltImages
     private ?LineRecords $records;
 
     /**
-     * @var array<int, int> How many `%%` were settled when a scan last kept the one at an offset.
+     * @var array<int, true> What was kept when `startPasses()` was called.
      */
-    private array $seen = [];
+    private array $keptBefore = [];
 
     /**
      * Where the part starts.
@@ -136,13 +143,30 @@ final class NoteImages extends AltImages
     protected function startAhead(): void
     {
         parent::startAhead();
-        $this->seen = [];
+        $this->keptBefore = [];
         $this->records = null;
         $this->before = [];
         $this->nextBefore = 0;
         $this->hiddenLoose = [];
         $this->formed = [];
         $this->openers = [];
+    }
+
+    /**
+     * Scans that settle the notes start, from those that the first scan has read so far.
+     */
+    public function startPasses(): void
+    {
+        $this->keptBefore = $this->kept;
+    }
+
+    /**
+     * The first scan has to read on, and may find that other notes close. What the later ones kept since `startPasses()` is
+     * no part of the read then: a code span may hold it in each scan that goes by the right notes.
+     */
+    public function dropPasses(): void
+    {
+        $this->kept = $this->keptBefore;
     }
 
     public function doubt(int $to): void
@@ -259,7 +283,6 @@ final class NoteImages extends AltImages
     protected function keep(int $at, int $brackets, int $delimiters): void
     {
         $loose = $this->loose;
-        $this->seen[$at] = count($this->comments);
         parent::keep($at, $brackets, $delimiters);
         if ($this->loose !== $loose) {
             $this->loosen();
@@ -332,27 +355,54 @@ final class NoteImages extends AltImages
     }
 
     /**
-     * The `%%` in front of the first misread one that an earlier scan kept and that an atom outside every image hides from
-     * the last one. Maps each to whether that scan belongs to this read.
+     * The `%%` in front of the first misread one that no scan of the read kept and no image of the last one holds, where one
+     * that reads by other notes may keep it. Only those behind an offset, or null where they are too many.
      *
-     * @return array<int, bool>
+     * @return list<int>|null
      */
-    public function hidden(Scanner $last): array
+    public function hidden(Scanner $last, int $behind): ?array
     {
         $end = $this->misread($last)[0] ?? $last->end;
-        $settled = count($this->comments);
-        $unkept = [];
-        for ($at = $this->percentFrom($this->partStart); $at < $end; $at = $this->percentFrom($at + 2)) {
-            if (isset($this->seen[$at]) && !isset($this->kept[$at]) && !isset($this->comments[$at])) {
-                $unkept[$at] = true;
-            }
-        }
+        $images = $this->outermost();
         $hidden = [];
-        foreach ($unkept === [] ? [] : $this->outsideOf(array_reverse($unkept, true), $this->formed) as $at) {
-            $hidden[$at] = $this->seen[$at] === $settled;
+        for ($at = $this->percentFrom(max($this->partStart, min($behind, $end) + 1)); $at < $end; $at = $this->percentFrom($at + 2)) {
+            while ($images !== [] && end($images) <= $at) {
+                array_pop($images);
+            }
+            if ($images !== [] && key($images) < $at) {
+                $at = end($images) - 2;
+
+                continue;
+            }
+            if (!isset($this->kept[$at]) && !isset($this->comments[$at]) && $this->inBounds($at)) {
+                $hidden[] = $at;
+                if (count($hidden) > self::MAX_HIDDEN) {
+                    return null;
+                }
+            }
         }
 
         return $hidden;
+    }
+
+    /**
+     * The images of the last scan that stand in no other one, from the last to the first: the closing bracket by the `!`.
+     *
+     * @return array<int, int>
+     */
+    private function outermost(): array
+    {
+        $outermost = [];
+        $open = PHP_INT_MAX;
+        for ($close = end($this->formed); $close !== false; $close = prev($this->formed)) {
+            $at = (int)key($this->formed);
+            if ($at < $open) {
+                $outermost[$at] = $close;
+                $open = $at;
+            }
+        }
+
+        return $outermost;
     }
 
     /**
