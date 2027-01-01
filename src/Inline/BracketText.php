@@ -27,7 +27,7 @@ final class BracketText
     /**
      * @var string
      */
-    private const PLACES = "[]`%\n";
+    private const PLACES = "[]`%<{\n";
 
     /**
      * @var array<int> The offset of each place, in source order: a line start, a backtick or the first of some brackets.
@@ -56,6 +56,18 @@ final class BracketText
     public int $lastUnsure = -1;
 
     /**
+     * @var array<int, int> How many brackets an atom that starts at a place may hide, by its number.
+     */
+    public array $hidden = [];
+
+    private int $hiddenTo = -1;
+
+    /**
+     * The next opening bracket behind the last atom.
+     */
+    private int $opener = -1;
+
+    /**
      * The end of the last of them that was counted.
      */
     private int $unsureTo = -1;
@@ -82,17 +94,25 @@ final class BracketText
                 // The character behind the line end is read with it.
                 $at += strspn($text, '[]`', $at, 1);
                 $joins = false;
+                if ($text[$at - 1] === '[' && ($text[$at] ?? '') === '^') {
+                    $this->addReference($at);
+                }
                 if ($text[$at - 1] === ']') {
                     $this->addTail($at);
                 }
             } elseif ($char === '%') {
                 $joins = false;
                 $at++;
+            } elseif ($char === '<' || $char === '{') {
+                $joins = !$this->addAtom($at) && $joins;
+                $at++;
             } else {
                 $joins = $this->addStep($at, $this->stepOf($text, $at), $joins);
                 $at++;
                 if ($char === ']' && $this->addTail($at)) {
                     $joins = false;
+                } elseif ($char === '[' && ($text[$at] ?? '') === '^') {
+                    $this->addReference($at);
                 }
             }
         }
@@ -154,6 +174,53 @@ final class BracketText
     }
 
     /**
+     * C2-I-087: the brackets in the label of a footnote reference, whose caret stands at an offset, are text. Without a label
+     * its own opening bracket is.
+     */
+    private function addReference(int $at): void
+    {
+        $this->addHidden($at, $this->labelEnd($at + 1), 1);
+    }
+
+    /**
+     * Adds an autolink, or attributes, where brackets follow on the line, and returns whether it did.
+     */
+    private function addAtom(int $at): bool
+    {
+        $this->findLineEnd($at);
+        if ($at > $this->opener) {
+            $this->opener = $at + strcspn($this->text, '[', $at);
+        }
+        if ($this->opener >= $this->lineEnd) {
+            return false;
+        }
+        $this->add($at, 0, false);
+        $this->addHidden($at, $this->lineEnd, 0);
+
+        return true;
+    }
+
+    /**
+     * The atom at the last place may hide the openers up to an offset, or at least that many.
+     */
+    private function addHidden(int $at, int $end, int $least): void
+    {
+        // Nested ones are not worth counting each.
+        $opens = $at < $this->hiddenTo ? self::ANY : substr_count($this->text, '[', $at, max(0, $end - $at));
+        $this->hiddenTo = max($this->hiddenTo, $end);
+        $number = count($this->offsets) - 1;
+        $this->hidden[$number] = ($this->hidden[$number] ?? 0) + max($least, $opens);
+    }
+
+    private function findLineEnd(int $at): void
+    {
+        if ($at > $this->lineEnd) {
+            $lineEnd = strpos($this->text, "\n", $at);
+            $this->lineEnd = $lineEnd === false ? strlen($this->text) : $lineEnd;
+        }
+    }
+
+    /**
      * The end of what a link, a reference or a span takes behind its closing bracket, or -1.
      */
     private function tailEnd(int $at): int
@@ -163,29 +230,23 @@ final class BracketText
             return $this->tails->read($at)[2] ?? -1;
         }
         if ($next === '[') {
-            return $this->labelEnd($at);
+            return strspn($this->text, '^@', $at + 1, 1) === 1 ? -1 : $this->labelEnd($at + 1);
         }
         if ($next !== '{') {
             return -1;
         }
-        if ($at > $this->lineEnd) {
-            $lineEnd = strpos($this->text, "\n", $at);
-            $this->lineEnd = $lineEnd === false ? strlen($this->text) : $lineEnd;
-        }
+        $this->findLineEnd($at);
 
         return AttributeParser::readRun($this->text, $at, $this->lineEnd, new Attrs(), true, $this->attributes);
     }
 
     /**
-     * C2-I-076, C2-I-078: the end of the label whose opening bracket stands at an offset, or -1.
+     * C2-I-076: the end of the label that starts at an offset, its closing bracket included, or -1.
      */
     private function labelEnd(int $at): int
     {
-        if (strspn($this->text, '^@', $at + 1, 1) === 1) {
-            return -1;
-        }
         $length = strlen($this->text);
-        for ($end = $at + 1; ($end += strcspn($this->text, ']\\', $end)) < $length; $end += 2) {
+        for ($end = $at; ($end += strcspn($this->text, ']\\', $end)) < $length; $end += 2) {
             if ($this->text[$end] === ']') {
                 return $end + 1;
             }

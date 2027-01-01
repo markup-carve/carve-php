@@ -53,6 +53,15 @@ final class NotePartsTest extends TestCase
         self::assertSame(0, self::countImages("^[![ %%]\n[^\n%%[]]()[\n%%[^\n!][[ %%]]"));
     }
 
+    /**
+     * Once the third `%%` is a comment, a footnote reference on the last line hides openers that were read before.
+     */
+    public function testAReferenceThatHidesOpenersTellsOfNoOpenNote(): void
+    {
+        self::assertSame(0, self::countImages("x^[![ %%]\n[^\ny %%[]]()[\ny %%[^\n!][^[[ %%]]"));
+        self::assertSame(0, self::countImages("x^[![ %%]\n[^\ny %%[]]()[\ny %%[^\n!] %%^[[^]]"));
+    }
+
     private static function countImages(string $text): int
     {
         $spans = [];

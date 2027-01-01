@@ -110,6 +110,10 @@ final class WorstFall
         $this->below = max(0, $this->below - $step);
         $this->textFall = max($this->textFall, $this->textBelow);
         $this->textBelow = max(0, $this->textBelow - ($text === null ? 0 : $this->text->steps[$text]));
+        if ($text !== null && isset($this->text->hidden[$text])) {
+            $this->textBelow += $this->text->hidden[$text];
+            $this->textFall = max($this->textFall, $this->textBelow);
+        }
         if ($isPercent) {
             $this->hideLine();
         }
