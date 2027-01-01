@@ -14,6 +14,26 @@ use MarkupCarve\Carve\Ast\Node\IncludeNode;
 final readonly class IncludedBlocks
 {
     /**
+     * With `$apart` the blocks stay apart from those around the include, so a move across its border is a change.
+     *
+     * @template T
+     *
+     * @param list<T> $items
+     *
+     * @return list<T|array{include:T, blocks:list<\MarkupCarve\Carve\Ast\BlockContent>}>
+     */
+    public function apart(array $items): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            $out[] = $item instanceof IncludeNode && $item->children !== null
+                ? ['include' => $item, 'blocks' => $item->children] : $item;
+        }
+
+        return $out;
+    }
+
+    /**
      * @template T
      *
      * @param list<T> $items

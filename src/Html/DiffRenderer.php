@@ -129,7 +129,10 @@ final class DiffRenderer
             $old = (new DiffProfileView($opts))->of($oldView);
             $next = (new DiffProfileView($opts))->of($nextView);
         }
-        if (self::equal($old, $next)) {
+        if (
+            TreeEquality::normalize(self::normalized($old, metadata: false, apart: true))
+            === TreeEquality::normalize(self::normalized($next, metadata: false, apart: true))
+        ) {
             return $nextRender->html(clone $opts);
         }
         $diff = new self($old, $next, $options, $oldView, $nextView, $opts);
@@ -198,14 +201,20 @@ final class DiffRenderer
      * @param bool $children
      * @param bool $text
      * @param bool $metadata
+     * @param bool $apart Whether the blocks of an expanded include stay part of that include.
      */
-    private static function normalized(mixed $value, bool $children = true, bool $text = true, bool $metadata = true): mixed
-    {
+    private static function normalized(
+        mixed $value,
+        bool $children = true,
+        bool $text = true,
+        bool $metadata = true,
+        bool $apart = false,
+    ): mixed {
         if (!is_array($value)) {
             return $value;
         }
         if (array_is_list($value)) {
-            $value = (new IncludedChildren())->of($value);
+            $value = (new IncludedChildren())->of($value, $apart);
         }
         $out = [];
         foreach ($value as $key => $part) {
@@ -221,7 +230,7 @@ final class DiffRenderer
             if (!$text && $key === 'value' && ($value['type'] ?? null) === 'text') {
                 continue;
             }
-            $out[$key] = self::normalized($part, $children, $text, $metadata);
+            $out[$key] = self::normalized($part, $children, $text, $metadata, $apart);
         }
 
         return $out;

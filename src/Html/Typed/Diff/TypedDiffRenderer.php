@@ -128,7 +128,8 @@ final class TypedDiffRenderer
     public function render(): ?string
     {
         try {
-            if ($this->keys->equal($this->old, $this->next)) {
+            $files = new DiffNodeKeys(joinsTexts: $this->nextHtml->o->profile !== RenderProfile::Full, keepsIncludes: true);
+            if ($files->equal($this->old, $this->next)) {
                 return (new OpaqueHtml())->show($this->documentHtml($this->nextHtml, $this->next, $this->nextView));
             }
             $this->oldTitleIds();
@@ -673,7 +674,7 @@ final class TypedDiffRenderer
             }
             if (str_starts_with($after, '<figure') || str_starts_with($after, '<img')) {
                 // A lone image has no text to mark inline, so a change to its inlines replaces the block.
-                return $this->sameNodes($left, $this->children($next) ?? [])
+                return $this->sameNodes($left, $this->children($next) ?? []) && $this->markup->sameImage($before, $after)
                     ? $this->captionDiff($after, $old, $next) : $this->markup->replaced($before, $after);
             }
 

@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
@@ -525,24 +526,26 @@ final readonly class DiffStructures
         if ($step->kind === DiffStepKind::Same && $this->markup->inert($left) === $this->markup->inert($right)) {
             return $right;
         }
-        $oldText = $this->firstChildInlines($this->diff->node($step->old));
-        $newText = $this->firstChildInlines($this->diff->node($step->next));
+        $oldText = $this->cellText($this->diff->node($step->old));
+        $newText = $this->cellText($this->diff->node($step->next));
 
         return $oldText !== null && $newText !== null
             ? $this->markup->withInside($right, $this->diff->inlineSteps($oldText, $newText))
-            : $this->markup->withInside($left, $this->markup->mark(DiffStepKind::Old, $this->markup->inside($left)));
+            : $this->markup->withInside($right, $this->markup->mark(DiffStepKind::Old, $this->markup->inside($left))
+                . $this->markup->mark(DiffStepKind::New, $this->markup->inside($right)));
     }
 
     /**
-     * The children of the first child of `$node`, as a cell's or a description's text.
+     * The text of a cell that holds one paragraph of its own; null for other blocks.
      *
      * @return list<\MarkupCarve\Carve\Ast\Node>|null
      */
-    private function firstChildInlines(Node $node): ?array
+    private function cellText(Node $node): ?array
     {
-        $first = ($this->diff->children($node) ?? [])[0] ?? null;
+        $blocks = $node instanceof TableCell ? $node->children : [];
+        $first = count($blocks) === 1 ? $blocks[0] : null;
 
-        return $first === null ? null : $this->diff->children($first);
+        return $first instanceof Paragraph || $first instanceof CellParagraph ? $this->diff->children($first) : null;
     }
 
     /**

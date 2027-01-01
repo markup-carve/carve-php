@@ -14,18 +14,23 @@ use MarkupCarve\Carve\Ast\NodeType;
 final readonly class IncludedChildren
 {
     /**
+     * With `$apart` the blocks stay apart from those around the include, so a move across its border is a change.
+     *
      * @template T
      *
      * @param list<T> $items
+     * @param bool $apart
      *
-     * @return list<T>
+     * @return list<T|array{include:T, blocks:list<T>}>
      */
-    public function of(array $items): array
+    public function of(array $items, bool $apart = false): array
     {
         $out = [];
         foreach ($items as $item) {
             $blocks = is_array($item) && ($item['type'] ?? null) === NodeType::IncludeNode->value ? $item['children'] ?? null : null;
-            if (is_array($blocks)) {
+            if (is_array($blocks) && $apart) {
+                $out[] = ['include' => $item, 'blocks' => array_values($blocks)];
+            } elseif (is_array($blocks)) {
                 array_push($out, ...$this->of(array_values($blocks)));
             } else {
                 $out[] = $item;

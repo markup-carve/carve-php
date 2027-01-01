@@ -111,7 +111,7 @@ trait DiffRendererBlocks
                 return $this->markup->replaced($before, $after);
             }
             if (str_starts_with($after, '<figure') || str_starts_with($after, '<img')) {
-                return self::equal($old['children'], $next['children'])
+                return self::equal($old['children'], $next['children']) && $this->markup->sameImage($before, $after)
                     ? $this->captionDiff($after, $old, $next) : $this->markup->replaced($before, $after);
             }
 
@@ -258,7 +258,7 @@ trait DiffRendererBlocks
     }
 
     /**
-     * The blocks of an item or description, without those an included file writes nothing for before its lead.
+     * The blocks of an item or description, without those before its lead that write nothing.
      *
      * @phpstan-param DiffNode|null $node
      *
@@ -270,7 +270,7 @@ trait DiffRendererBlocks
     private function blocksOf(?array $node, DiffDefinitions $file): array
     {
         $blocks = $file->inPlace($node['children'] ?? []);
-        while (isset($blocks[0][DiffDefinitions::FIELD]) && !$this->writes($blocks[0])) {
+        while ($blocks !== [] && !$this->writes($blocks[0])) {
             array_shift($blocks);
         }
 
@@ -632,12 +632,13 @@ trait DiffRendererBlocks
         if ($step['kind'] === 'same' && $this->markup->inert($left) === $this->markup->inert($right)) {
             return $right;
         }
-        $oldText = $step['old']['children'][0]['children'] ?? null;
-        $newText = $step['next']['children'][0]['children'] ?? null;
+        $oldText = (new DiffWholeItem($this->markup))->cellText($step['old']);
+        $newText = (new DiffWholeItem($this->markup))->cellText($step['next']);
 
         return $oldText !== null && $newText !== null
             ? $this->markup->withInside($right, $this->inlineSteps($oldText, $newText))
-            : $this->markup->withInside($left, $this->markup->mark('old', $this->markup->inside($left)));
+            : $this->markup->withInside($right, $this->markup->mark('old', $this->markup->inside($left))
+                . $this->markup->mark('new', $this->markup->inside($right)));
     }
 
     /**

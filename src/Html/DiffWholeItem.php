@@ -36,6 +36,23 @@ final readonly class DiffWholeItem
     }
 
     /**
+     * The text of a cell that holds one paragraph of its own; null for other blocks.
+     *
+     * @phpstan-param DiffNode $cell
+     *
+     * @param array<string, Json> $cell
+     *
+     * @return list<DiffNode>|null
+     */
+    public function cellText(array $cell): ?array
+    {
+        $blocks = $cell['children'] ?? [];
+        $paragraph = in_array($blocks[0]['type'] ?? null, [NodeType::Paragraph->value, NodeType::CellParagraph->value], true);
+
+        return $paragraph && count($blocks) === 1 ? $blocks[0]['children'] ?? null : null;
+    }
+
+    /**
      * @phpstan-param \Closure(DiffNode, bool=, bool=, bool=): string $fragment
      *
      * @param string $kind

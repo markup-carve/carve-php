@@ -254,6 +254,102 @@ final class DiffIncludedBlocksTest extends TestCase
         }
     }
 
+    public function testALinkThatLeavesTheFileOfItsDefinitionIsMarked(): void
+    {
+        $html = '<p><del class="carve-diff"><a href="/local">x</a></del><ins class="carve-diff"><a href="/main">x</a></ins></p>';
+        $this->assertDiff(
+            $html,
+            $this->parse("{{ f }}\n\n[k]: /main", ['f' => "[k]: /local\n\n[x][k]\n"]),
+            $this->parse("{{ f }}\n\n[x][k]\n\n[k]: /main", ['f' => "[k]: /local\n"]),
+        );
+    }
+
+    public function testAnImageWithTheDefinitionOfAnotherFileIsMarked(): void
+    {
+        $image = static fn (string $src): string => "\n      <img src=\"$src\" alt=\"text\">\n    ";
+        $this->assertDiff(
+            "<ul>\n  <li><p>lead</p>\n    <del class=\"carve-diff\">" . $image('/s') . "</del>\n    <ins class=\"carve-diff\">"
+                . $image('/t') . "</ins>\n  </li>\n</ul>",
+            $this->parse("- lead\n\n  {{ f }}", ['f' => "[k]: /s\n\n![text][k]\n"]),
+            $this->parse("- lead\n\n  {{ g }}", ['g' => "[k]: /t\n\n![text][k]\n"]),
+        );
+    }
+
+    public function testACommentBeforeAnIncludedLeadWritesNothing(): void
+    {
+        $source = "- {% c %}\n\n  {{ f }}";
+        $this->assertDiff(
+            "<ul>\n  <li>" . self::TEXT . "</li>\n</ul>",
+            $this->parse($source, ['f' => "old text\n"]),
+            $this->parse($source, ['f' => "new text\n"]),
+        );
+    }
+
+    public function testACellWithAnIncludeIsReplaced(): void
+    {
+        $cell = function (string $text): Document {
+            $tree = json_decode(Carve::encodeTree($this->parse("| a |\n\n{{ f }}", ['f' => $text])), true);
+            $tree['children'][0]['children'][0]['children'][0]['children'][0]['children'] = [$tree['children'][1]];
+            array_pop($tree['children']);
+
+            return Carve::decodeTree((string)json_encode($tree));
+        };
+        foreach (["{#par}\n%s\n" => '<p id="par">new</p>', "a\n\n%s\n" => '<p>new</p>'] as $text => $html) {
+            foreach ([false, true] as $transform) {
+                $diff = Carve::renderDiff($cell(sprintf($text, 'old')), $cell(sprintf($text, 'new')), $this->options($transform));
+                self::assertStringContainsString($html, $diff);
+                self::assertStringContainsString('<p>old</p>', $diff);
+            }
+        }
+    }
+
+    public function testDeepIncludesAreCompared(): void
+    {
+        foreach ([198, 199, 200] as $depth) {
+            $source = str_repeat('> ', $depth) . '{{ f }}';
+            [$old, $next] = [$this->parse($source, ['f' => "old text\n"]), $this->parse($source, ['f' => "new text\n"])];
+            self::assertStringContainsString(self::TEXT, Carve::renderDiff($old, $next));
+        }
+        $files = static function (string $word): array {
+            $out = [];
+            for ($at = 0; $at < 3; $at++) {
+                $out['f' . $at] = str_repeat('> ', 100) . ($at === 2 ? $word : '{{ f' . ($at + 1) . ' }}') . "\n";
+            }
+
+            return $out;
+        };
+        $html = Carve::renderDiff($this->parse('{{ f0 }}', $files('old')), $this->parse('{{ f0 }}', $files('new')));
+        self::assertStringContainsString('old', $html);
+        self::assertStringContainsString('new', $html);
+    }
+
+    public function testTheSnippetTemplateOfAFileIsThatOfTheRender(): void
+    {
+        $sources = [
+            ["x\n\n{{ f }}", "{\$a}: apple\n\n[k]: /%s\n", false],
+            ["{\$a}: apple\n\n{{ f }}", "{\$b}: berry\n\n%s\n", true],
+        ];
+        foreach ($sources as [$source, $file, $marked]) {
+            $old = $this->parse($source, ['f' => sprintf($file, 'old')]);
+            $next = $this->parse($source, ['f' => sprintf($file, 'new')]);
+            $html = Carve::render($next, $this->options(false, roundtrip: true));
+            $marks = '<del class="carve-diff">old</del><ins class="carve-diff">new</ins>';
+            foreach ([false, true] as $transform) {
+                self::assertSame(
+                    $marked ? str_replace('new', $marks, $html) : $html,
+                    Carve::renderDiff($old, $next, $this->options($transform, roundtrip: true)),
+                );
+            }
+        }
+    }
+
+    private function assertDiff(string $expected, Document $old, Document $next): void
+    {
+        foreach ([false, true] as $transform) {
+            self::assertSame($expected, Carve::renderDiff($old, $next, $this->options($transform)));
+        }
+    }
+
     public function testTreeEqualityStillSkipsTheIncludedBlocks(): void
     {
         $old = $this->parse('{{ f }}', ['f' => "old\n"]);
