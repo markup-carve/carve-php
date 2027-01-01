@@ -38,6 +38,18 @@ final class GeneratedLosses7806Test extends TestCase
      */
     public static function trees(): iterable
     {
+        yield 'columns of a table without rows, beside a comment' => [
+            [
+                [
+                    'type' => 'table',
+                    'columns' => [['type' => 'table_column']],
+                    'children' => [['type' => 'table_body', 'children' => [['type' => 'comment', 'form' => 'line', 'value' => 'c']]]],
+                ],
+            ],
+            "{table body-rows=0}\n```csv\n```\n",
+            ['field-unspellable /children/0/columns', 'structure-unspellable /children/0/children/0/children/0'],
+        ];
+
         $blank = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => ' x']]];
         $snippet = [
             'type' => 'paragraph',

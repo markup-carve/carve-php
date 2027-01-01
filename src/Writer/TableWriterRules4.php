@@ -161,6 +161,9 @@ trait TableWriterRules4
     {
         if (array_sum($this->shape->rowCounts($this->shape->groups($node))) === 0) {
             $this->loseEmptyGroups($node, $path);
+            if ($this->w->read->columns($node) !== []) {
+                $this->w->lose($path, 'table', 'columns');
+            }
         }
         if (!$prewritten) {
             $this->w->emit($prefix, $this->attributeLine($node, $path, true));
