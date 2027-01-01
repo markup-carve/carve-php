@@ -384,7 +384,8 @@ trait CommandOutput
      */
     private static function flatten(string $source, array $options, string $display, ?string $root, $out, ErrorOutput $err): int
     {
-        $parseOptions = (new CliOptions($options, CliOptions::PARSE))->options;
+        // A claimed block records its source with the directive, so the blocks are written as the source has them.
+        $parseOptions = (new CliOptions(['extensions' => []] + $options, CliOptions::PARSE))->options;
         $result = Carve::parseWithDiagnostics($source, $parseOptions);
         $unresolved = array_values(array_filter(
             $result->diagnostics,
@@ -398,7 +399,8 @@ trait CommandOutput
         }
         $sources = TypedSources::origin($result->tree)->includeSources ?? [];
         $flat = Carve::write((new IncludeSplice($sources))->document($result->tree));
-        if (Carve::render($flat) !== Carve::render($source, (new CliOptions($options, CliOptions::RENDER))->options)) {
+        $renderOptions = (new CliOptions($options, CliOptions::RENDER))->options;
+        if (Carve::render($flat, $renderOptions) !== Carve::render($source, $renderOptions)) {
             $err->fail('flatten-changed', "{$display}: flattened source renders differently");
 
             return 1;

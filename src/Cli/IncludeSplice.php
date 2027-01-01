@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 use MarkupCarve\Carve\Ast\ChildListRewriter;
-use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\CitationDefinition;
@@ -53,6 +52,8 @@ final class IncludeSplice
 
     public function document(Document $doc): Document
     {
+        $this->top = true;
+        $this->lifted = [];
         $order = [];
         foreach ($doc->extensions ?? [] as $extension) {
             $order[$extension->name] = $extension->slots;
@@ -64,7 +65,7 @@ final class IncludeSplice
 
     private function isOpen(Node $node): bool
     {
-        return !$node instanceof InlineContent && !isset($this->done[$node]);
+        return !isset($this->done[$node]);
     }
 
     /**
@@ -130,9 +131,6 @@ final class IncludeSplice
      */
     private function entered(Node $node): Node
     {
-        if ($node instanceof InlineContent) {
-            return $node;
-        }
         $node = $this->rewriter->rewrite($node);
         $this->done[$node] = true;
 

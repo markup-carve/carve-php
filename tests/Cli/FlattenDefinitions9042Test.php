@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Table;
@@ -173,12 +174,38 @@ final class FlattenDefinitions9042Test extends TestCase
         self::assertEquals($text('end'), $flat->children[4] ?? null);
     }
 
+    public function testAnExtensionThatClaimsTheContainerKeepsNoDirective(): void
+    {
+        self::assertSame(
+            [0, "::: details \"T\"\nhi[^n]\n:::\n\n[^n]: note\n", ''],
+            $this->flatten("::: details \"T\"\n{{ a.crv }}\n:::\n", ['--option', 'extensions=["carve.details"]']),
+        );
+    }
+
+    public function testALongDescriptionIsSplicedAndEachDocumentStartsAfresh(): void
+    {
+        $text = static fn (string $value): Paragraph => new Paragraph([new Text($value)]);
+        $note = new Footnote([$text('note')], 'a', 'footnote');
+        $include = new IncludeNode('a.crv', file: 'a.crv', children: [$text('a'), $note]);
+        $image = new Image('u', 'alt', longDescription: [$include]);
+        $splice = new IncludeSplice([]);
+        $document = new Document([new Paragraph([$image])], AstVersion::CURRENT);
+        $expected = [
+            new Paragraph([new Image('u', 'alt', longDescription: [$text('a')])]),
+            $note,
+        ];
+
+        self::assertEquals($expected, $splice->document($document)->children);
+        self::assertEquals($expected, $splice->document($document)->children);
+    }
+
     /**
      * @param string $source
+     * @param list<string> $flags
      *
      * @return array{int, string, string}
      */
-    private function flatten(string $source): array
+    private function flatten(string $source, array $flags = []): array
     {
         file_put_contents($this->dir . '/main.crv', $source);
         $in = fopen('php://temp', 'r+');
@@ -187,7 +214,7 @@ final class FlattenDefinitions9042Test extends TestCase
         self::assertIsResource($in);
         self::assertIsResource($out);
         self::assertIsResource($err);
-        $status = Command::main(['flatten', 'main.crv'], $in, $out, $err);
+        $status = Command::main(['flatten', ...$flags, 'main.crv'], $in, $out, $err);
 
         return [$status, (string)stream_get_contents($out, offset: 0), (string)stream_get_contents($err, offset: 0)];
     }
