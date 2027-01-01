@@ -60,7 +60,7 @@ final class GeneratedLosses7806Test extends TestCase
                     'children' => [['type' => 'soft_break'], ['type' => 'text', 'value' => "| t |\r"]],
                 ],
             ],
-            "\n\\| t |\r\n",
+            "\\| t |\r\n",
             ['structure-unspellable /children/0/children/0', 'field-unspellable /children/0/children/1/value'],
         ];
 
@@ -190,7 +190,7 @@ final class GeneratedLosses7806Test extends TestCase
                     'children' => [['type' => 'soft_break'], ['type' => 'text', 'value' => '> q']],
                 ],
             ],
-            "\n\\> q\n",
+            "\\> q\n",
             ['structure-unspellable /children/0/children/0'],
         ];
 

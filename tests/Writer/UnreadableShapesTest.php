@@ -112,7 +112,7 @@ final class UnreadableShapesTest extends TestCase
     {
         $tree = self::tree(self::paragraph(self::SOFT, self::text('a '), self::SOFT, self::text('^[[{k="]"}]')));
         $written = Writer::writeWithDiagnostics($tree);
-        $this->assertSame("\na\n^[[{k=\"]\"}]\n", $written->source);
+        $this->assertSame("a\n^[[{k=\"]\"}]\n", $written->source);
         $this->assertSame(
             ['/children/0/children/0'],
             array_map(static fn (Diagnostic $entry): ?string => $entry->path, $written->diagnostics),

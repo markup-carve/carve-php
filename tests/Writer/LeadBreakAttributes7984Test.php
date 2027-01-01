@@ -150,7 +150,7 @@ final class LeadBreakAttributes7984Test extends TestCase
 
         yield 'direction only' => [
             '"dir":"rtl","children":[{"type":"soft_break"},' . $a . ']',
-            "\na\n",
+            "a\n",
             '/children/0/dir ' . $first,
         ];
     }
@@ -191,7 +191,7 @@ final class LeadBreakAttributes7984Test extends TestCase
         $this->assertSame([$break], array_column($written->diagnostics, 'path'));
     }
 
-    public function testWithoutAttributesTheBlankLineStays(): void
+    public function testWithoutAttributesNoBlankLineStays(): void
     {
         $tree = Carve::decodeTree((string)json_encode([
             'type' => 'document',
@@ -199,7 +199,7 @@ final class LeadBreakAttributes7984Test extends TestCase
             'children' => [['type' => 'paragraph', 'children' => [self::SOFT, self::text('... a')]]],
         ]));
 
-        $this->assertSame("\n\\... a\n", Carve::writeWithDiagnostics($tree)->source);
+        $this->assertSame("\\... a\n", Carve::writeWithDiagnostics($tree)->source);
     }
 
     /**

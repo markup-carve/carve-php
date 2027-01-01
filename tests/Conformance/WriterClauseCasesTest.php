@@ -39,7 +39,6 @@ final class WriterClauseCasesTest extends TestCase
         'CC-9389' => 'carve-php#7806: a link beside a cell that a code span takes in is reported instead of the columns',
         'CC-9390' => 'carve#8736: a lost comment in a span also reports the span',
         'CC-9392' => 'carve#8736: a lost comment in the emphasis of a caption also reports the emphasis',
-        'CC-9502' => 'carve#8736: a lost soft break at the start of a paragraph leaves a blank line',
         'CC-9530' => 'carve-php#7806: a reference without a definition stays live in front of a link after a loss',
         'CC-9545' => 'carve-php#7806: a strong around a blank line takes a backslash in front of its first asterisk',
     ];

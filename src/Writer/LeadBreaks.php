@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * C2-B-146, C2-W-117: the caption line needs content, so the soft breaks that lead a caption of one paragraph are left
- * out and reported. A caption left with nothing is written without content, which loses it. The same goes for a paragraph
- * with attributes, which the blank line of such a break would cut off; one with nothing else keeps its breaks and loses
- * them. Each change is a copy of the nodes on its path, so the tree passed in stays as it is.
+ * out and reported. A caption left with nothing is written without content, which loses it. The same goes for a paragraph,
+ * in front of which such a break would leave a blank line; one with nothing else keeps its breaks and loses them. Each
+ * change is a copy of the nodes on its path, so the tree passed in stays as it is.
  *
  * @internal
  */
@@ -48,7 +49,7 @@ final class LeadBreaks
 
     /**
      * The children of the root without the dropped breaks, which the caller copies the root with; null where no
-     * caption or paragraph with attributes starts with a soft break.
+     * caption or paragraph starts with a soft break.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      *
@@ -122,22 +123,27 @@ final class LeadBreaks
         }
         $caption = $this->nodeRead->node($node, 'caption');
         $changed = $caption !== null ? $this->caption($caption, $path . '/caption') : null;
-        $written = $this->cutsAttributes($node) ? $this->paragraph($node, $path) : null;
+        $written = $this->leadsParagraph($node) ? $this->paragraph($node, $path) : null;
 
         return $changed === null ? $written : $this->nodeRead->with($written ?? $node, ['caption' => $changed]);
     }
 
     /**
-     * Whether a soft break stands in front of the content of a paragraph with an attribute line.
+     * Whether a soft break stands in front of the content of a paragraph. A text that opens with a blank, or an
+     * empty one in front, keeps the line of the break, unless that would cut off an attribute line.
      */
-    public function cutsAttributes(Node $paragraph): bool
+    public function leadsParagraph(Node $paragraph): bool
     {
-        if (BraceBlock::of($paragraph, [], $this->nodeRead) === '') {
+        $inlines = $this->nodeRead->childList($paragraph);
+        [$breaks, $hasContent] = $this->leading($inlines);
+        if (!$hasContent || $breaks === []) {
             return false;
         }
-        [$breaks, $hasContent] = $this->leading($this->nodeRead->childList($paragraph));
+        $first = $inlines[count($breaks)] ?? null;
+        $keepsLine = $breaks !== array_keys($breaks)
+            || ($first instanceof Text && ($first->value === '' || strspn($first->value, " \t") > 0));
 
-        return $hasContent && $breaks !== [];
+        return !$keepsLine || BraceBlock::of($paragraph, [], $this->nodeRead) !== '';
     }
 
     /**
@@ -183,7 +189,7 @@ final class LeadBreaks
     }
 
     /**
-     * A paragraph with attributes without the soft breaks that lead it.
+     * A paragraph without the soft breaks that lead it.
      */
     private function paragraph(Node $paragraph, string $path): Node
     {

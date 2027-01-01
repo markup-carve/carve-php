@@ -87,6 +87,22 @@ final class SharedCases8736Test extends TestCase
     }
 
     /**
+     * C2-W-002, C2-W-117: a break that opens a paragraph is left out, with no blank line in its place.
+     */
+    public function testALostBreakLeavesNoBlankLineInFrontOfAParagraph(): void
+    {
+        $break = ['type' => 'soft_break'];
+        $text = self::text('<===>');
+        $lost = ['structure-unspellable /children/0/children/0', 'structure-unspellable /children/0/children/1'];
+        $this->assertWritten([self::node('paragraph', [$break, $break, $text])], "\\<\\=\\=\\=\\>\n", $lost);
+        $this->assertWritten(
+            [self::node('paragraph', [self::text('a')]), self::node('paragraph', [$break, self::text('b')])],
+            "a\n\nb\n",
+            ['structure-unspellable /children/1/children/0'],
+        );
+    }
+
+    /**
      * C2-I-025, C2-I-047, C2-W-069: the comment ends at the first closer, and no bare mark opens in front of the blank
      * that its source leaves behind it.
      */
