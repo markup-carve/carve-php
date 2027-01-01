@@ -97,8 +97,8 @@ trait DjotMarkerDefinitions
         $run = $this->attributeRun($lines, $at);
         $lines[$at] = $line;
 
-        // A group left open by a line outside the item is a paragraph that takes no lazy line.
-        return $run->taken || ($run->dedented && $this->textColumnOf($lines, $at + $run->lines) <= $item) ? $at : null;
+        // A group refused by a line that is not right of it is a paragraph; the library can still take it as a group.
+        return $run->taken || $run->dedented ? $at : null;
     }
 
     /**
