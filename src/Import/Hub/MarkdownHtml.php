@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Event\DocumentPreParsedEvent;
-use League\CommonMark\Extension\Autolink\AutolinkExtension;
+use League\CommonMark\Extension\Autolink\UrlAutolinkParser;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
@@ -237,7 +237,8 @@ final class MarkdownHtml
         (new ImageAltText())->register($environment, $gfm, $input);
         // GFM without the tag filter: raw HTML stays raw in the tree, and the render decides what reaches the output.
         if ($gfm) {
-            $environment->addExtension(new AutolinkExtension());
+            // Not the autolink extension: its email parser ends an address at an escape, before GfmTextEmails reads it.
+            $environment->addInlineParser(new UrlAutolinkParser(['http', 'https', 'ftp'], 'http'));
             if (str_contains($input, '@')) {
                 $emails = new GfmTextEmails();
                 $environment->addInlineParser($emails, self::PRIORITY + 1);
