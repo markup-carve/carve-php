@@ -221,15 +221,6 @@ final class UnhostedFields
     }
 
     /**
-     * Whether `$node` is a break with more than one of its text fields. The writer names the first one where it drops it.
-     */
-    public static function isBreakWithFields(Node $node): bool
-    {
-        return ($node instanceof HardBreak || $node instanceof SoftBreak)
-            && count(array_filter([$node->attrs, $node->lang, $node->dir], static fn (mixed $field): bool => $field !== null)) > 1;
-    }
-
-    /**
      * The fields of the node that no source holds. The write itself reports the `metadata` of a text.
      *
      * @return list<string>
@@ -239,7 +230,7 @@ final class UnhostedFields
         return match (true) {
             $node instanceof Document => [],
             $node instanceof Text => [...self::TEXT_FIELDS, 'data'],
-            $node instanceof NonBreakingSpace || self::isBreakWithFields($node) => [...self::TEXT_FIELDS, ...self::NODE_FIELDS],
+            $node instanceof NonBreakingSpace || $this->read->isBreakWithFields($node) => [...self::TEXT_FIELDS, ...self::NODE_FIELDS],
             default => self::NODE_FIELDS,
         };
     }

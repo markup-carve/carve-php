@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
@@ -117,6 +118,21 @@ trait InlineRules9
         }
 
         return Atom::MENTION . ($this->read->str($node, 'target'));
+    }
+
+    /**
+     * C2-W-124: with a format that no marker spells, the node reads back as a code span and a text. The read-back finds
+     * that, but not beside the report of a field of the node.
+     */
+    private function rawInline(Node $node, string $path, Context $c): string
+    {
+        $format = $this->read->str($node, 'format');
+        $hasField = $this->read->hasAny($node, UnhostedFields::TEXT_FIELDS);
+        if ($hasField && preg_match('/^[' . Tables::RAW_NAME_FIRST . '][' . Tables::RAW_NAME_REST . ']*+$/D', $format) !== 1) {
+            $this->w->lose($path, 'raw_inline', null);
+        }
+
+        return $this->spanValue($node, $path, $c, '') . Position::RAW_SUFFIX . $format . '}';
     }
 
     /**

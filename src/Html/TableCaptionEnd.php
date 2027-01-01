@@ -23,7 +23,7 @@ final class TableCaptionEnd
      * @param string $html The table, its caption in front of its cells.
      * @param \Closure(): string $inlines The caption as the table holds it. A caption without a second tag never asks.
      */
-    public static function find(string $html, Closure $inlines): int|false
+    public function find(string $html, Closure $inlines): int|false
     {
         $end = strpos($html, self::TAG);
         if ($end === false || strpos($html, self::TAG, $end + 1) === false) {

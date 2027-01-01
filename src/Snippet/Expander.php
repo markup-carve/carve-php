@@ -645,8 +645,8 @@ final class Expander
         $place = $this->slotRefusals->place();
         self::eachList($node, function (array &$nodes, string $field) use ($outer, $place): void {
             $this->inFallback = $outer || $field === 'fallback';
-            if (!$outer && $this->inFallback) {
-                $this->slotRefusals->enterFallback($place);
+            if ($this->inFallback) {
+                $this->slotRefusals->enterFallback($place, $outer);
             }
             $this->walkRange($nodes, 0, count($nodes));
         }, skipCaption: $captions !== null);

@@ -143,11 +143,12 @@ trait HubImporterBodies
             $value = $node['value'] ?? null;
             $type = $node['type'] ?? null;
             $kept = null;
-            if (($type === 'raw_block' || $type === 'raw_inline') && is_string($value)) {
-                $kept = $raw->fromComment($value, $type === 'raw_block');
+            $isBlock = $type === 'raw_block';
+            if (($isBlock || $type === 'raw_inline') && is_string($value)) {
+                $kept = $raw->fromComment($value, $isBlock);
             }
             if ($type === 'code_block' && !$gfm && is_string($value)) {
-                $nodes[$i] = self::attributedRaw($node, $raw->fromComment($value, true));
+                $nodes[$i] = $raw->attributed($node, $value);
 
                 continue;
             }
@@ -169,29 +170,6 @@ trait HubImporterBodies
         }
 
         return $nodes;
-    }
-
-    /**
-     * A code block that stands for a raw block with attributes.
-     *
-     * @param array<mixed> $node
-     * @param array{format: string, value: string, title?: string}|null $kept
-     *
-     * @return array<mixed>
-     */
-    private static function attributedRaw(array $node, ?array $kept): array
-    {
-        if ($kept === null) {
-            return $node;
-        }
-        if (isset($kept['title'])) {
-            $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
-            $keyValues = is_array($attrs['keyValues'] ?? null) ? $attrs['keyValues'] : [];
-            $node['attrs'] = ['keyValues' => [...$keyValues, ['title', $kept['title']]]] + $attrs;
-        }
-        $value = str_ends_with($kept['value'], "\n") ? $kept['value'] : $kept['value'] . "\n";
-
-        return ['type' => 'raw_block', 'format' => $kept['format'], 'value' => $value] + $node;
     }
 
     /**

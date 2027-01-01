@@ -318,4 +318,13 @@ trait NodeReadInline
 
         return $last instanceof HardBreak ? $path . '/' . count($nodes) : null;
     }
+
+    /**
+     * Whether `$node` is a break with more than one of its text fields. The writer names the first one where it drops it.
+     */
+    public function isBreakWithFields(Node $node): bool
+    {
+        return ($node instanceof HardBreak || $node instanceof SoftBreak)
+            && (int)($node->attrs !== null) + (int)($node->lang !== null) + (int)($node->dir !== null) > 1;
+    }
 }
