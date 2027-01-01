@@ -44,6 +44,17 @@ final class NoteScanners
         return $notes === null ? $scanner->withCaretsOpen() : $scanner->withNotes($notes);
     }
 
+    /**
+     * Others for a scan that leaves these as they are.
+     */
+    public function aside(): self
+    {
+        $images = clone $this->images;
+        $images->keepAll();
+
+        return new self($this->content, $this->ctx, $this->depth, $this->mode, $this->closer, $images, new NoteRecord());
+    }
+
     public function scan(ScanMark $mark, ?NotePasses $notes, int $goal, int $mostNotes = -1): NoteScan
     {
         $scanner = $this->make($mark, $notes, $goal, $mostNotes);

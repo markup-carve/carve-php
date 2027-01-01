@@ -115,7 +115,7 @@ final class NoteParts
             return null;
         }
         // One read of the whole content, as if nothing were known of its notes, builds the tokens.
-        $this->images->startPart();
+        $this->images->startLastRead();
         $this->record->forget();
         $last = $this->settlePart(new PartMark(), $this->length);
 
@@ -185,11 +185,56 @@ final class NoteParts
             if ($last === null) {
                 return null;
             }
+            if ($this->settleHidden($mark, $last)) {
+                continue;
+            }
             if (!$this->images->isUnsettled() || !$this->images->settle($last->scanner)) {
                 return $this->images->stopped ? null : $last;
             }
             $this->walkNote($mark, $last);
         }
+    }
+
+    /**
+     * A read of the whole content that knows no note keeps the first open one open, and then each caret pair behind it is an
+     * ordinary bracket (C2-I-089). So it may read a `%%` that an atom hides from these scans. One that stands in no image
+     * then is a comment (C2-I-074). Returns whether there was one.
+     */
+    private function settleHidden(PartMark $mark, NoteScan $last): bool
+    {
+        $hidden = $this->images->hidden($last->scanner);
+        $note = min([PHP_INT_MAX, ...array_keys($this->endedIn), ...($last->notes?->texts->starts() ?? [])]);
+        $asked = array_filter(array_keys($hidden), static fn (int $at): bool => $at > $note);
+        $images = in_array(false, $hidden, true) && $asked !== [] ? $this->readInNote($mark, $last, $note, max($asked)) : null;
+        foreach ($hidden as $at => $isOfRead) {
+            if ($isOfRead || ($at > $note && $images?->isKept($at) === true)) {
+                $this->images->settleInNote($at);
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Reads the part up to an offset with that note open.
+     */
+    private function readInNote(PartMark $mark, NoteScan $last, int $note, int $to): NoteImages
+    {
+        $aside = $this->scanners->aside();
+        $open = array_fill_keys([...($last->notes?->starts() ?? []), $note], -1);
+        $scanner = $aside->make($mark->scan, new NotePasses(new ReadBudget(0, 0, 0), new NoteRecord(), $open));
+        $at = $scanner->start();
+        if ($note < $at) {
+            $scanner->resumeNote($note);
+        }
+        $this->scanners->read += max(0, $to - $at);
+        while ($at <= $to) {
+            $at = $scanner->next($at);
+        }
+
+        return $aside->images;
     }
 
     /**

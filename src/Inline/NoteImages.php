@@ -60,6 +60,16 @@ final class NoteImages extends AltImages
     private ?LineRecords $records;
 
     /**
+     * @var array<int, int> How many `%%` were settled when a scan last kept the one at an offset.
+     */
+    private array $seen = [];
+
+    /**
+     * Where the part starts.
+     */
+    private int $partStart = 0;
+
+    /**
      * The last `%%` that the scan met and that is not settled, or -1.
      */
     public int $met = -1;
@@ -241,6 +251,7 @@ final class NoteImages extends AltImages
     protected function keep(int $at, int $brackets, int $delimiters): void
     {
         $loose = $this->loose;
+        $this->seen[$at] = count($this->comments);
         parent::keep($at, $brackets, $delimiters);
         if ($this->loose !== $loose) {
             $this->loosen();
@@ -295,6 +306,66 @@ final class NoteImages extends AltImages
             $this->doubt($at);
             $this->records?->forgetScan();
         }
+    }
+
+    public function endPart(int $end): void
+    {
+        parent::endPart($end);
+        $this->partStart = $end;
+    }
+
+    /**
+     * Starts the last read, of the whole content.
+     */
+    public function startLastRead(): void
+    {
+        $this->startPart();
+        $this->partStart = 0;
+    }
+
+    /**
+     * The `%%` in front of the first misread one that an earlier scan kept and that an atom outside every image hides from
+     * the last one. Maps each to whether that scan belongs to this read.
+     *
+     * @return array<int, bool>
+     */
+    public function hidden(Scanner $last): array
+    {
+        $end = $this->misread($last)[0] ?? $last->end;
+        $settled = count($this->comments);
+        $hidden = [];
+        for ($at = strpos($this->text, '%%', $this->partStart); $at !== false && $at < $end; $at = strpos($this->text, '%%', $at + 2)) {
+            if (isset($this->seen[$at]) && !isset($this->kept[$at]) && !isset($this->comments[$at]) && !$this->isInImage($at)) {
+                $hidden[$at] = $this->seen[$at] === $settled;
+            }
+        }
+
+        return $hidden;
+    }
+
+    /**
+     * For a scan on the side: every `%%` behind an image opener that it reads is kept.
+     */
+    public function keepAll(): void
+    {
+        $this->startRead();
+        $this->doubtNotes(-1);
+    }
+
+    public function isKept(int $at): bool
+    {
+        return isset($this->kept[$at]);
+    }
+
+    private function isInImage(int $at): bool
+    {
+        foreach ($this->formed as $start => $close) {
+            if ($start < $at && $at < $close) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

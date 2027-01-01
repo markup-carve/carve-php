@@ -159,6 +159,20 @@ final class ImagesBehindOpenNotes8723Test extends TestCase
     }
 
     /**
+     * The first `%%` is text where the open note reads its caret pair as a bracket, and hidden in a code span once the note
+     * is text. It stands in no image there, so it is a comment in front of the second one (C2-I-074, C2-I-089).
+     */
+    #[TestWith([self::TEXT_NOTE, 20])]
+    #[TestWith([self::TEXT_NOTE, 36])]
+    #[TestWith([self::OPEN_NOTE, 40])]
+    public function testAPercentThatACodeSpanHidesIsAComment(string $front, int $groups): void
+    {
+        $html = Carve::render(str_repeat($front, $groups) . "x^[![[^[[`]`] %%]` %%[[\n]]()\n");
+
+        self::assertSame($groups, substr_count($html, '<img '));
+    }
+
+    /**
      * Brackets in a code span take no memory of their own.
      */
     public function testManyBracketsInACodeSpanTakeLittleMemory(): void
