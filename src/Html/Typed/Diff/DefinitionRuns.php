@@ -34,6 +34,11 @@ final class DefinitionRuns
     private int $first = 0;
 
     /**
+     * How many of them `at()` gave.
+     */
+    private int $given = 0;
+
+    /**
      * @var class-string<\MarkupCarve\Carve\Ast\BlockContent>|null
      */
     private ?string $kind = null;
@@ -102,6 +107,6 @@ final class DefinitionRuns
     public function at(Node|string|null $node): ?array
     {
         return $node instanceof AbbreviationDef || $node instanceof SnippetDefinition || $node instanceof Frontmatter
-            ? array_shift($this->runs) : null;
+            ? $this->runs[$this->given++] ?? null : null;
     }
 }

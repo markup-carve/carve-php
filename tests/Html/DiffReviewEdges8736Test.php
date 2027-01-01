@@ -113,6 +113,21 @@ final class DiffReviewEdges8736Test extends TestCase
         self::assertSame(Carve::render($next, $options), $this->after(Carve::renderDiff($old, $next, $options)));
     }
 
+    public function testHostedHtmlWithANulBesideRawHtmlStaysAsItIs(): void
+    {
+        $source = "```php\nx\n```\n\n`<i>`{=html}0`</i>`{=html} `<b>`{=html}notes`</b>`{=html}\n";
+        foreach (['<q>a</q>', "<q>abc\0def</q>"] as $hosted) {
+            foreach ([[], [$this->transform()]] as $extensions) {
+                $options = new Options(rawHtml: true, extensions: $extensions, codeBlockRenderer: static fn (): string => $hosted);
+                $doc = Carve::parse($source);
+                $html = Carve::render($doc, $options);
+                self::assertStringContainsString('<i>0</i> <b>notes</b>', $html);
+                self::assertSame($html, Carve::renderDiff($doc, $doc, $options));
+                $this->assertAfterSide($source . "\nold\n", $source . "\nnew\n", $options);
+            }
+        }
+    }
+
     private function assertAfterSide(string $old, string $next, Options $options): string
     {
         $html = Carve::renderDiff(Carve::parse($old), Carve::parse($next), $options);
