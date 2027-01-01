@@ -41,8 +41,10 @@ final readonly class StrayCode
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param TreeWrite $write
+     * @param (\Closure(\MarkupCarve\Carve\Writer\WriteResult): bool)|null $losesOnlyBlocks Whether a write lost only the blocks
+     *   of table cells, so that its source holds no live text and no stray span.
      */
-    public function without(Document $tree, Closure $write): WriteResult
+    public function without(Document $tree, Closure $write, ?Closure $losesOnlyBlocks = null): WriteResult
     {
         $written = $write($tree, null);
         $limit = $this->holdsColspan($written) ? new SpanLimit($this->read, $tree) : null;
@@ -56,7 +58,8 @@ final readonly class StrayCode
             $write($copy, $moved),
             static fn (Document $changed): WriteResult => $write($changed, $moved),
         );
-        $first = $this->withoutSpans($tree, $written, static fn (Document $changed): WriteResult => $write($changed, null));
+        $first = $losesOnlyBlocks !== null && $losesOnlyBlocks($written) ? new ReadWrite($written)
+            : $this->withoutSpans($tree, $written, static fn (Document $changed): WriteResult => $write($changed, null));
 
         $last = $first->reporting((new KeptNodes())->in($tree, $first, $spelled));
         $kept = $this->withTakenNodes($tree, $last);

@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use Closure;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Writer\StrayCode;
 use MarkupCarve\Carve\Writer\TextWriteContext;
+use MarkupCarve\Carve\Writer\WriteResult;
 use MarkupCarve\Carve\Writer\WriteSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -35,6 +39,47 @@ final class LostCellBlocksTest extends TestCase
         $rows = str_repeat('<tr><td><code>k</code></td><td>it\'s &lt;a href="x"&gt; wait...</td><td>1.5</td></tr>', 5);
         self::assertSame(1, self::passes('<table>' . $rows . '</table>'));
         self::assertSame(1, self::passes('<table>' . $rows . $lossy . '</table>'));
+    }
+
+    /**
+     * @return array<string, array{string, bool}> The cells of a row beside the lossy one, and whether they can lose something.
+     */
+    public static function rows(): array
+    {
+        return [
+            'plain text' => ['<td><code>k_0</code></td><td>a <b>b</b> c</td>', true],
+            'punctuation' => ['<td>it\'s 1... x</td><td>&lt;a href="x"&gt; =x= y</td>', true],
+            'two code spans' => ['<td><code>a</code><code>b</code></td><td>c</td>', false],
+        ];
+    }
+
+    /**
+     * Where the tree with the text of such blocks in place is written without a loss, no other loss is hidden. The passes
+     * that look for one then give the same result without their reads.
+     */
+    #[DataProvider('rows')]
+    public function testAWriteThatLosesOnlyBlocksHidesNothing(string $cells, bool $onlyBlocks): void
+    {
+        $rows = str_repeat('<tr>' . $cells . '</tr>', 3);
+        $tree = Carve::importDocument('<table><tr><td><p>a</p><p>b</p></td></tr>' . $rows . '</table>')->tree;
+        $session = new WriteSession(new TextWriteContext(importing: true));
+        $write = static fn (Document $part): WriteResult => $session->writeWithDiagnostics($part, readsSupplied: false);
+        $written = $write($tree);
+
+        self::assertNotSame([], $written->diagnostics);
+        self::assertSame($onlyBlocks, $session->losesOnlyBlocks($written));
+        self::assertFalse($session->losesOnlyBlocks(new WriteResult($written->source, [])));
+        self::assertEquals(self::settled($tree, $write, null), self::settled($tree, $write, $session->losesOnlyBlocks(...)));
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\Document): \MarkupCarve\Carve\Writer\WriteResult $write
+     * @param (\Closure(\MarkupCarve\Carve\Writer\WriteResult): bool)|null $losesOnlyBlocks
+     */
+    private static function settled(Document $tree, Closure $write, ?Closure $losesOnlyBlocks): WriteResult
+    {
+        return (new StrayCode())->without($tree, $write, $losesOnlyBlocks);
     }
 
     private static function passes(string $html): int

@@ -61,8 +61,9 @@ final class TableRepair
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written The write of `$tree`.
+     * @param bool $onlyBlocks Whether the write lost only the blocks of cells, so a row that reads back hides no loss.
      */
-    public function with(Document $tree, WriteResult $written): WriteResult
+    public function with(Document $tree, WriteResult $written, bool $onlyBlocks = false): WriteResult
     {
         if ($written->diagnostics === []) {
             return $written;
@@ -74,6 +75,12 @@ final class TableRepair
         $read = $this->tables($written->source);
         if (count($read) !== count($list->tables)) {
             return $written;
+        }
+        if (
+            $onlyBlocks && !$this->aligned
+            && $this->differing((new FlatTables($this->read, $list->tables, $written->diagnostics))->tables, $read) === []
+        ) {
+            return new WriteResult($this->withEveryEscape($written, null), $written->diagnostics);
         }
         $frames = new TableFrames($this->read, $this->prints, array_values($list->tables), array_keys($list->tables));
         $split = new SplitTables($this->read, $frames, $written->diagnostics);
@@ -88,8 +95,11 @@ final class TableRepair
      * C2-W-003, C2-W-166: a loss makes the escape rounds of its table fail, which leaves the escapes of the openers that a
      * parse reported alone. The rows of the source itself lose nothing, so their write has the escapes a second format gives.
      * A row that took in a cell, and one below a row span (CC-9362), keep their form.
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param \MarkupCarve\Carve\Writer\TableList|null $list The tables of the tree, null where each row reads back.
      */
-    private function withEveryEscape(WriteResult $written, TableList $list): string
+    private function withEveryEscape(WriteResult $written, ?TableList $list): string
     {
         $source = $written->source;
         // A text takes a backslash before `_` where no parse reports one.
@@ -98,8 +108,10 @@ final class TableRepair
         }
         $read = $this->tables($source);
         $rows = [];
-        foreach ((new FlatTables($this->read, $list->tables, $written->diagnostics))->tables as $at => $table) {
-            $kept = isset($read[$at]) ? array_diff_key($read[$at]->rows, array_flip($table->differing($read[$at], $this->prints))) : [];
+        $differing = $list === null ? []
+            : $this->differing((new FlatTables($this->read, $list->tables, $written->diagnostics))->tables, $read);
+        foreach ($read as $at => $table) {
+            $kept = array_diff_key($table->rows, array_flip($differing[$at] ?? []));
             $rows[$at] = array_filter($kept, static fn (FormRow $row): bool => !$row->marksRowSpan());
         }
         $places = new RowPlaces($source);

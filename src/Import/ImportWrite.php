@@ -112,6 +112,7 @@ final class ImportWrite
         $written = (new StrayCode())->without(
             $writerTree,
             fn (Document $tree): WriteResult => $session->writeWithDiagnostics($tree, readsSupplied: $this->readsSupplied),
+            $session->losesOnlyBlocks(...),
         );
         unset($writerTree);
         $this->json = $parked->take();
