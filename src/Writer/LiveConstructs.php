@@ -317,7 +317,7 @@ final class LiveConstructs
     private function nameOf(Node $node): string
     {
         $read = new NodeRead();
-        foreach (['name', 'path', 'kind', 'href', 'key'] as $field) {
+        foreach (['name', 'path', 'kind', 'key', 'href'] as $field) {
             $name = $read->string($node, $field);
             if ($name !== null) {
                 return mb_strtolower($name);
