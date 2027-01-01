@@ -117,6 +117,10 @@ final class OmittedNodes
      */
     private function isWrittenAsFallback(Node $node, bool $isLast = false): bool
     {
+        if ($node instanceof Section) {
+            return $this->opensSections;
+        }
+
         return ($node instanceof InlineExtension ? !$this->read->spellsExtension($node)
             : $node instanceof BlockExtension && $node->source === null)
             && (!$isLast || !$this->read->hasAny($node, UnhostedFields::TEXT_FIELDS) || !$this->endsLine($node->fallback))
@@ -266,26 +270,33 @@ final class OmittedNodes
             } elseif ($node instanceof Node) {
                 $omits = $this->isNothing($node) ? $canOmit && (!$node instanceof Text || isset($joined[$at]))
                     : ($node instanceof SmallCaps ? $splicesContent
-                        : ($this->opensSections && $node instanceof Section) || $this->isWrittenAsFallback($node, $holdsLines && $at === $last));
+                        : $this->isWrittenAsFallback($node, $holdsLines && $at === $last));
                 if ($omits) {
                     $this->found[$below] = $node instanceof Text ? null : $this->loss($node, $below);
                     if ($node instanceof SmallCaps && $this->holdsNodes($node) && ($takesNests ??= $this->takesNests($nodes))) {
                         $this->nested($node, $below);
                     }
-                    if ($node instanceof Section) {
-                        $this->node($node, $below);
-                    }
-                    if (!$node instanceof Text && $this->isNothing($node)) {
-                        $this->held->lose($this->slotLosses, $node, $below);
-                    }
-                    if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->slots !== null) {
-                        $this->slotFields->scanSlots($node, $below);
-                    }
+                    $this->below($node, $below);
                 } elseif (!$this->read->isOmittedPair($node)) {
                     // The write of a pair without content reports what it holds.
                     $this->node($node, $below);
                 }
             }
+        }
+    }
+
+    /**
+     * Looks for the losses in `$node`, which leaves the tree.
+     */
+    private function below(Node $node, string $path): void
+    {
+        if ($node instanceof Section) {
+            $this->node($node, $path);
+        } elseif (!$node instanceof Text && $this->isNothing($node)) {
+            $this->held->lose($this->slotLosses, $node, $path);
+        }
+        if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->slots !== null) {
+            $this->slotFields->scanSlots($node, $path);
         }
     }
 
