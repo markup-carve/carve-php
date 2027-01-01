@@ -4,51 +4,47 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Closure;
 use Djot\Node\Block\BlockQuote;
 use Djot\Node\Block\CodeBlock;
 use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\ListItem;
 use Djot\Node\Block\Paragraph;
 use Djot\Node\Inline\SoftBreak;
-use Djot\Node\Node;
 
 /**
- * Djot task quotes keep paragraph text after a nested fenced item together across quote-only lines.
+ * The text of a quote on the marker line of a task item stays one paragraph when its first line ends a fence that the
+ * marker line opens.
  *
  * @internal
  */
 final class DjotTaskQuoteParagraphs
 {
     /**
-     * Join quote paragraphs only for task items whose marker line was split.
-     *
-     * @param \Djot\Node\Node $parent
-     * @param array<int> $splitItems
+     * @param \Djot\Node\Block\ListBlock $list
+     * @param \Closure(\Djot\Node\Block\ListItem, \Djot\Node\Block\Paragraph): bool $endsFence Whether the paragraph starts on the line
+     *     below the marker line of the item, which opens a quote.
      */
-    public function join(Node $parent, array $splitItems): void
+    public static function join(ListBlock $list, Closure $endsFence): void
     {
-        $children = $parent->getChildren();
-        $list = end($children);
-        if (!$list instanceof ListBlock) {
-            return;
-        }
-        foreach ($list->getChildren() as $index => $item) {
-            if (!in_array($index, $splitItems, true) || !$item instanceof ListItem || $item->getTaskMarker() === null) {
+        foreach ($list->getChildren() as $item) {
+            if (!$item instanceof ListItem || $item->getTaskMarker() === null) {
                 continue;
             }
             foreach ($item->getChildren() as $block) {
-                if ($block instanceof BlockQuote) {
-                    $this->joinQuote($block);
+                $first = $block->getChildren()[1] ?? null;
+                if ($block instanceof BlockQuote && $first instanceof Paragraph && $endsFence($item, $first)) {
+                    self::joinQuote($block);
                 }
             }
         }
     }
 
-    private function joinQuote(BlockQuote $quote): void
+    private static function joinQuote(BlockQuote $quote): void
     {
         $blocks = $quote->getChildren();
         $list = $blocks[0] ?? null;
-        if (!$list instanceof ListBlock || !$this->hasCodeBlock($list)) {
+        if (!$list instanceof ListBlock || !self::hasCodeBlock($list)) {
             return;
         }
         $count = count($blocks);
@@ -70,7 +66,7 @@ final class DjotTaskQuoteParagraphs
         }
     }
 
-    private function hasCodeBlock(ListBlock $list): bool
+    private static function hasCodeBlock(ListBlock $list): bool
     {
         foreach ($list->getChildren() as $item) {
             foreach ($item->getChildren() as $block) {
