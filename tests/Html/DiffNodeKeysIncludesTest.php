@@ -15,6 +15,9 @@ use PHPUnit\Framework\TestCase;
  */
 final class DiffNodeKeysIncludesTest extends TestCase
 {
+    /**
+     * @var string
+     */
     private const INSIDE = '{"type":"include","path":"a.crv","file":"a.crv","children":[%s]}';
 
     /**
@@ -24,6 +27,7 @@ final class DiffNodeKeysIncludesTest extends TestCase
     {
         $one = '{"type":"paragraph","children":[{"type":"text","value":"one"}]}';
         $two = '{"type":"paragraph","children":[{"type":"text","value":"two"}]}';
+
         yield 'no include' => [$one . ',' . $two, $one . ',' . $two, true, true];
         yield 'no include, another text' => [$one, $two, false, false];
         yield 'same include' => [$one . ',' . sprintf(self::INSIDE, $two), $one . ',' . sprintf(self::INSIDE, $two), true, true];
