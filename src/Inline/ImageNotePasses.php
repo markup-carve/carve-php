@@ -179,7 +179,7 @@ final class ImageNotePasses
 
     private function hasOpenNote(Scanner $scanner): bool
     {
-        return $scanner->noteUnclosed || ($scanner->capHit && $scanner->caretInNote);
+        return $scanner->noteUnclosed || $scanner->caretPairDiffers || ($scanner->capHit && $scanner->caretInNote);
     }
 
     private function scanner(?AltImages $altImages, ?ScanMark $mark, int $goal): Scanner

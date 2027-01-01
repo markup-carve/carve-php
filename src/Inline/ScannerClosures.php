@@ -114,9 +114,25 @@ trait ScannerClosures
             $this->altImages?->closeImage($frame->start);
         }
         $end = $this->pair($frame, $close);
+        if ($this->altImages === null && $this->notesOpen > 0 && $this->notes === null) {
+            $this->caretPairDiffers = $this->caretPairDiffers || $this->differsAsCaretPair($frame->start, $close, $end);
+        }
         $this->altImages?->closed();
 
         return $end;
+    }
+
+    /**
+     * C2-I-089: whether the source behind a caret pair in a note reads otherwise where the pair opens: a note takes no
+     * tail or label, and a footnote reference holds no atom that could take its bracket.
+     */
+    private function differsAsCaretPair(int $start, int $close, int $end): bool
+    {
+        if (($this->t[$start + 1] ?? '') === '^') {
+            return $end > $close + 1 || strcspn($this->t, self::SPECIALS, $start + 2) + $start + 2 < $close;
+        }
+
+        return $end > $close + 1 && $start > 0 && $this->t[$start - 1] === '^';
     }
 
     /**
