@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Html\Typed\EditedCopies;
 use MarkupCarve\Carve\Node;
 use SplObjectStorage;
+use WeakMap;
 use function count;
 use function is_array;
 use function is_int;
@@ -71,11 +72,14 @@ final class TypedNodeMap
      * @param bool $copies A result gets a copy of every engine node it keeps, as the fallback of a claim (C2-X-016).
      * @param \MarkupCarve\Carve\Json\TreeEncoder|null $encoder Shared by the maps of one render, so each text's line
      *   starts are read once.
+     * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Node>|null $seen Shared by the maps of one render: the
+     *   engine node of each readonly node, so a node that a renderer keeps from an earlier call stays the same node.
      */
     public function __construct(
         private readonly array $sources = [],
         private readonly bool $copies = false,
         private ?TreeEncoder $encoder = null,
+        private readonly ?WeakMap $seen = null,
     ) {
         $this->engine = new SplObjectStorage();
         $this->placed = new SplObjectStorage();
@@ -193,7 +197,7 @@ final class TypedNodeMap
     private function kept(TypedNode $node, bool $place): ?Node
     {
         if (!$this->engine->offsetExists($node)) {
-            return null;
+            return $place ? null : $this->seen[$node] ?? null;
         }
         $engine = $this->engine[$node];
         if (!$place) {
@@ -216,6 +220,9 @@ final class TypedNodeMap
      */
     private function graft(TypedNode $typed, Node $engine, bool $place): void
     {
+        if ($this->seen !== null && !$place) {
+            $this->seen[$typed] = $engine;
+        }
         $this->packPosition($engine);
         $this->keepFacts($typed, $engine);
         foreach (get_object_vars($typed) as $field => $value) {
@@ -315,8 +322,11 @@ final class TypedNodeMap
         $engine->layout = $origin->layout;
     }
 
-    private function rememberPosition(TypedNode $typed, Node $node): void
+    private function remember(TypedNode $typed, Node $node): void
     {
+        if ($this->seen !== null) {
+            $this->seen[$typed] = $node;
+        }
         $pos = property_exists($typed, 'pos') ? $typed->pos : null;
         if ($pos instanceof Position) {
             $this->positions[$pos] = $node;
@@ -326,7 +336,7 @@ final class TypedNodeMap
     private function pair(TypedNode $typed, Node $node): void
     {
         $this->engine[$typed] = $node;
-        $this->rememberPosition($typed, $node);
+        $this->remember($typed, $node);
         $this->carries = $this->carries || $this->hasCarried($node);
         foreach (get_object_vars($typed) as $field => $value) {
             if ($field === 'children' && is_array($value)) {

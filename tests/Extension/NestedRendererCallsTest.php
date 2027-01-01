@@ -88,6 +88,32 @@ final class NestedRendererCallsTest extends TestCase
         self::assertSame(256, $this->calls);
     }
 
+    /**
+     * A node that a renderer keeps from its first call, or builds once, is the same node in every later call.
+     */
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testAKeptNodeIsTheSameNode(bool $built): void
+    {
+        $kept = null;
+        $options = $this->options(function (Node $node, RenderHost $host) use (&$kept, $built): OutputNode {
+            assert($node instanceof BlockExtension);
+            $kept ??= $built ? self::block('x.loop') : $node;
+
+            return $this->calls > 1000 ? new Element('hr') : $host->blocks([new BlockQuote([$kept]), $kept]);
+        });
+        $source = "::: loop\nf\n:::\n";
+
+        $html = Carve::renderWithDiagnostics($source, $options)->html;
+        $calls = $this->calls;
+        self::assertLessThanOrEqual(257, $calls);
+
+        $kept = null;
+        $this->calls = 0;
+        self::assertSame($html, Engine::render($source, $options));
+        self::assertSame($calls, $this->calls);
+    }
+
     public function testAnotherUseOfTheNodeOutsideItsOwnCallIsCalledAgain(): void
     {
         $inner = null;

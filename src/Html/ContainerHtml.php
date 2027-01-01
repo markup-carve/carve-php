@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Placement;
 use MarkupCarve\Carve\Writer\IncludeDirective;
 use Throwable;
+use WeakMap;
 
 /**
  * HTML rendering methods for the mutable tree.
@@ -278,7 +279,11 @@ trait ContainerHtml
         bool $captioned = false,
         bool $block = false,
     ): string {
-        $map = new TypedNodeMap($this->sourceTexts(), encoder: $this->extensionEncoder ??= new TreeEncoder());
+        $map = new TypedNodeMap(
+            $this->sourceTexts(),
+            encoder: $this->extensionEncoder ??= new TreeEncoder(),
+            seen: $this->rendererNodes ??= new WeakMap(),
+        );
         $services = $this->services($map);
         $host = new RenderHost(
             $services,

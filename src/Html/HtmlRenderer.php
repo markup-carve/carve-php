@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\WalkView;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use WeakMap;
 
 /**
  * Renders a resolved tree to an HTML fragment (C2-H). Block elements and their layout live here,
@@ -98,6 +99,12 @@ final class HtmlRenderer
      * The encoder behind the readonly nodes extension renderers read; it reads each text's line starts once.
      */
     private ?TreeEncoder $extensionEncoder = null;
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Node>|null The engine node of each node that an extension
+     *   renderer got or handed back in this render.
+     */
+    private ?WeakMap $rendererNodes = null;
 
     private ?UrlPolicyOption $urlPolicy = null;
 
