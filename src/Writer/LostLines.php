@@ -7,9 +7,12 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
@@ -97,14 +100,34 @@ final class LostLines
     }
 
     /**
-     * @return \MarkupCarve\Carve\Ast\Node|null Null where the paragraph stays as it is.
+     * A paragraph, a heading or a term. A heading or term of blanks and breaks alone is lost as a whole, so it stays.
+     *
+     * @return \MarkupCarve\Carve\Ast\Node|null Null where the leaf stays as it is.
      */
-    public function paragraph(Node $paragraph, string $path): ?Node
+    public function leaf(Node $leaf, string $path): ?Node
     {
+        $nodes = $this->read->childList($leaf);
+        if (!$leaf instanceof Paragraph && (!($leaf instanceof Heading || $leaf instanceof DefinitionTerm) || $this->isBlank($nodes))) {
+            return null;
+        }
         $starts = true;
-        $trimmed = $this->trimmed($this->read->childList($paragraph), $path . '/children', $starts, false);
+        $trimmed = $this->trimmed($nodes, $path . '/children', $starts, false);
 
-        return $trimmed === null ? null : $this->read->withChildren($paragraph, $trimmed);
+        return $trimmed === null ? null : $this->read->withChildren($leaf, $trimmed);
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function isBlank(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if (!$node instanceof SoftBreak && (!$node instanceof Text || trim($node->value, " \t") !== '')) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
