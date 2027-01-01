@@ -68,6 +68,25 @@ final class SilentLosses7806Test extends TestCase
                 $caption . '/children/0/children/1/children/0/children/2',
             ],
         ];
+
+        $cell = '/children/0/children/0/children/0/children/0';
+        $code = ['type' => 'code_block', 'title' => [self::text("a\nb")], 'value' => "x\n"];
+
+        yield 'line feed in the title of a code block in a cell' => [
+            [self::table(1, self::cell([$code], ['valign' => 'baseline']))],
+            "| a b x |\n",
+            [
+                'structure-unspellable ' . $cell,
+                'field-unspellable ' . $cell . '/valign',
+                'field-unspellable ' . $cell . '/children/0/title/0/value',
+            ],
+        ];
+
+        yield 'line feed in the title of a code block in a quoted field' => [
+            [self::table(1, self::cell([$code]))],
+            "{table header-rows=0}\n```csv\n\"a\nb x\"\n```\n",
+            ['structure-unspellable ' . $cell],
+        ];
     }
 
     /**
