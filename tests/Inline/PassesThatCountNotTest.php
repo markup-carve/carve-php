@@ -42,6 +42,17 @@ final class PassesThatCountNotTest extends TestCase
     }
 
     /**
+     * While the first note is open, the `%%` on the third line stands outside every code span. No read but one that knows
+     * nothing of that note shows it, and only once the `%%` in front is a comment.
+     */
+    public function testAPercentThatOnlyASkippedPassShowsIsSettledInItsTurn(): void
+    {
+        $html = Carve::render(self::front() . "^[[^]\n[![^[[^[][[``] %%`[[\n[]] %%[`[\n``] %%]()[[\n]]\n");
+
+        self::assertSame(1, substr_count($html, '<img '));
+    }
+
+    /**
      * Text so long and with so many comments that the first reading would have to guess.
      */
     private static function front(): string

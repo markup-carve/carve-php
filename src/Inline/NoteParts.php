@@ -202,15 +202,14 @@ final class NoteParts
      */
     private function settleHidden(PartMark $mark, NoteScan $last): bool
     {
-        $hidden = $this->images->hidden($last->scanner);
+        $note = min([PHP_INT_MAX, ...array_keys($this->endedIn), ...($last->notes?->texts->starts() ?? [])]);
+        $hidden = array_filter($this->images->hidden($last->scanner), static fn (int $at): bool => $at > $note);
         if ($hidden === []) {
             return false;
         }
-        $note = min([PHP_INT_MAX, ...array_keys($this->endedIn), ...($last->notes?->texts->starts() ?? [])]);
-        $asked = array_filter(array_keys($hidden), static fn (int $at): bool => $at > $note);
-        $images = in_array(false, $hidden, true) && $asked !== [] ? $this->readInNote($mark, $last, $note, max($asked)) : null;
-        foreach ($hidden as $at => $isOfRead) {
-            if ($isOfRead || ($at > $note && $images?->isKept($at) === true)) {
+        $images = $this->readInNote($mark, $last, $note, max($hidden));
+        foreach ($hidden as $at) {
+            if ($images->isKept($at)) {
                 $this->images->settleInNote($at);
 
                 return true;
@@ -254,8 +253,6 @@ final class NoteParts
                 $before = $this->scanners->read;
                 (new NoteWalk($this->scanners, $last->notes, $start, $close, $this->length, $this->walked))->walk($mark);
                 $this->walked += $this->scanners->read - $before;
-                // The walk reads in place of whole passes and may end within one, so the next read has to show it all again.
-                $this->images->dropPasses();
 
                 return;
             }

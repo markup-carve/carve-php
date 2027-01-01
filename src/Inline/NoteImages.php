@@ -17,13 +17,6 @@ use function strlen;
 final class NoteImages extends AltImages
 {
     /**
-     * Only scans that went by the wrong notes kept the `%%`.
-     *
-     * @var int
-     */
-    private const UNPROVEN = -1;
-
-    /**
      * How many of the open images opened in front of the first loose `%%`, and the first one that opened behind it.
      */
     private int $covering = 0;
@@ -67,19 +60,7 @@ final class NoteImages extends AltImages
     private ?LineRecords $records;
 
     /**
-     * @var array<int, int> How many `%%` were settled when a scan last kept the one at an offset, or `UNPROVEN`.
-     */
-    private array $seen = [];
-
-    /**
-     * The same for the scans since the last `startPasses()`, which may turn out to read by the wrong notes.
-     *
-     * @var array<int, int>
-     */
-    private array $seenNow = [];
-
-    /**
-     * @var array<int, true> What was kept when those scans began.
+     * @var array<int, true> What was kept when `startPasses()` was called.
      */
     private array $keptBefore = [];
 
@@ -155,8 +136,6 @@ final class NoteImages extends AltImages
     protected function startAhead(): void
     {
         parent::startAhead();
-        $this->seen = [];
-        $this->seenNow = [];
         $this->keptBefore = [];
         $this->records = null;
         $this->before = [];
@@ -171,30 +150,16 @@ final class NoteImages extends AltImages
      */
     public function startPasses(): void
     {
-        $this->learnSeen();
         $this->keptBefore = $this->kept;
     }
 
     /**
      * The first scan has to read on, and may find that other notes close. What the later ones kept since `startPasses()` is
-     * no part of the read then: a code span may hold it in each scan that goes by the right notes. But the read may skip a
-     * pass that showed it, so `hidden()` still asks about it.
+     * no part of the read then: a code span may hold it in each scan that goes by the right notes.
      */
     public function dropPasses(): void
     {
         $this->kept = $this->keptBefore;
-        foreach ($this->seenNow as $at => $_) {
-            $this->seen[$at] ??= self::UNPROVEN;
-        }
-        $this->seenNow = [];
-    }
-
-    private function learnSeen(): void
-    {
-        foreach ($this->seenNow as $at => $settled) {
-            $this->seen[$at] = $settled;
-        }
-        $this->seenNow = [];
     }
 
     public function doubt(int $to): void
@@ -220,7 +185,6 @@ final class NoteImages extends AltImages
      */
     public function finishNotes(int $end, int $peak): void
     {
-        $this->learnSeen();
         $this->records?->finishScan($end, $end === strlen($this->text), $peak, $this->formed);
     }
 
@@ -312,7 +276,6 @@ final class NoteImages extends AltImages
     protected function keep(int $at, int $brackets, int $delimiters): void
     {
         $loose = $this->loose;
-        $this->seenNow[$at] = count($this->comments);
         parent::keep($at, $brackets, $delimiters);
         if ($this->loose !== $loose) {
             $this->loosen();
@@ -385,27 +348,22 @@ final class NoteImages extends AltImages
     }
 
     /**
-     * The `%%` in front of the first misread one that an earlier scan kept and that an atom outside every image hides from
-     * the last one. Maps each to whether that scan belongs to this read.
+     * The `%%` in front of the first misread one that no scan of the read kept and no image of the last one holds, where one
+     * that reads by other notes may keep it.
      *
-     * @return array<int, bool>
+     * @return array<int>
      */
     public function hidden(Scanner $last): array
     {
         $end = $this->misread($last)[0] ?? $last->end;
-        $settled = count($this->comments);
-        $unkept = [];
+        $hidden = [];
         for ($at = $this->percentFrom($this->partStart); $at < $end; $at = $this->percentFrom($at + 2)) {
             if (!isset($this->kept[$at]) && !isset($this->comments[$at]) && $this->inBounds($at)) {
-                $unkept[$at] = true;
+                $hidden[$at] = true;
             }
         }
-        $hidden = [];
-        foreach ($unkept === [] ? [] : $this->outsideOf(array_reverse($unkept, true), $this->formed) as $at) {
-            $hidden[$at] = ($this->seen[$at] ?? -1) === $settled;
-        }
 
-        return $hidden;
+        return $hidden === [] ? [] : $this->outsideOf(array_reverse($hidden, true), $this->formed);
     }
 
     /**
