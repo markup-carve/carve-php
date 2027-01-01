@@ -294,6 +294,10 @@ final class DiffIncludedBlocksTest extends TestCase
 
             return Carve::decodeTree((string)json_encode($tree));
         };
+        foreach ([false, true] as $transform) {
+            $diff = Carve::renderDiff($cell("a\n\n{% old %}\n"), $cell("a\n\n{% new %}\n"), $this->options($transform));
+            self::assertStringNotContainsString('carve-diff', $diff);
+        }
         foreach (["{#par}\n%s\n" => '<p id="par">new</p>', "a\n\n%s\n" => '<p>new</p>'] as $text => $html) {
             foreach ([false, true] as $transform) {
                 $diff = Carve::renderDiff($cell(sprintf($text, 'old')), $cell(sprintf($text, 'new')), $this->options($transform));

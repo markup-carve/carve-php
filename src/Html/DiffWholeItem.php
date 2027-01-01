@@ -64,17 +64,15 @@ final readonly class DiffWholeItem
     }
 
     /**
-     * The blocks of a cell that the render writes.
+     * The blocks that the render writes.
      *
-     * @phpstan-param DiffNode $cell
-     *
-     * @param array<string, Json> $cell
+     * @param list<DiffNode> $blocks
      *
      * @return list<DiffNode>
      */
-    public function shown(array $cell): array
+    public function shown(array $blocks): array
     {
-        return array_values(array_filter($cell['children'] ?? [], $this->writes(...)));
+        return array_values(array_filter($blocks, $this->writes(...)));
     }
 
     /**

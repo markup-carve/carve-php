@@ -627,7 +627,10 @@ trait DiffRendererBlocks
         [$old, $new] = [$this->markup->inside($left), $this->markup->inside($right)];
         $shown = (new DiffWholeItem($this->markup))->shown(...);
         $same = $this->markup->inert($old) === $this->markup->inert($new)
-            && self::equal($shown($step['old']), $shown($step['next']));
+            && self::equal(
+                $shown($this->oldDefinitions->inPlace($step['old']['children'] ?? [])),
+                $shown($this->nextDefinitions->inPlace($step['next']['children'] ?? [])),
+            );
 
         return $same ? $right
             : $this->markup->withInside($right, $this->markup->mark('old', $old) . $this->markup->mark('new', $new));
