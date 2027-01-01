@@ -30,9 +30,9 @@ final class DjotAttributeLines
     private const REFUSED = "\0\x01";
 
     /**
-     * @param array<string> $lines
+     * @param array<int, string> $lines
      *
-     * @return array<string>
+     * @return array<int, string>
      */
     public static function tag(array $lines): array
     {
