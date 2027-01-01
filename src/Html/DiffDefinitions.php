@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * The definitions of one diff tree, indexed once so each fragment carries only those it names.
  *
@@ -60,9 +62,10 @@ final class DiffDefinitions
     /**
      * @phpstan-param DiffNode $doc
      *
-     * @param array<string, array|string|int|float|bool|null> $doc
+     * @param array<string, array|string|int|float|bool|null> $doc A document or an expanded include.
+     * @param self|null $parent The definitions around the include.
      */
-    public function __construct(array $doc)
+    public function __construct(private readonly array $doc, private readonly ?self $parent = null)
     {
         foreach ($doc['children'] ?? [] as $child) {
             if (!isset(self::TYPES[$child['type']])) {
@@ -78,6 +81,46 @@ final class DiffDefinitions
             }
             $this->inner[$at] = $this->keys($child);
         }
+    }
+
+    /**
+     * Each block as the render writes them, those of an expanded include in its place (C2-N-075), with the definitions of
+     * its file.
+     *
+     * @return list<array{DiffNode, self}>
+     */
+    public function blocks(): array
+    {
+        $out = [];
+        foreach ($this->doc['children'] ?? [] as $node) {
+            if (NodeType::tryFrom($node['type']) === NodeType::IncludeNode && isset($node['children'])) {
+                array_push($out, ...(new self($node, $this))->blocks());
+            } else {
+                $out[] = [$node, $this];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The blocks of a document that holds this node and the definitions it needs, each in the include it comes from, so
+     * the resolver reads every key in its scope (C2-N-054).
+     *
+     * @phpstan-param DiffNode $node
+     *
+     * @param array<string, array|string|int|float|bool|null> $node
+     *
+     * @return list<DiffNode>
+     */
+    public function around(array $node): array
+    {
+        $blocks = [$node, ...$this->for($node)];
+        if ($this->parent === null) {
+            return $blocks;
+        }
+
+        return $this->parent->around(array_replace($this->doc, ['children' => $blocks]));
     }
 
     /**

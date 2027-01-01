@@ -123,17 +123,6 @@ final readonly class DiffMarkup
         return $end === false || $end < $start ? $html : substr($html, 0, $start) . $value . substr($html, $end);
     }
 
-    public function withoutNotes(string $html): string
-    {
-        $start = strrpos($html, '<section role="doc-endnotes"');
-        if ($start === false) {
-            return $html;
-        }
-        $end = strpos($html, '</section>', $start);
-
-        return $end === false ? $html : rtrim(substr($html, 0, $start)) . substr($html, $end + 10);
-    }
-
     /**
      * The old content deleted and the new one inserted inside the after element.
      */

@@ -299,13 +299,15 @@ final class RenderState
             $this->scan();
         }
         ksort($this->notes);
-        if ($this->notes === []) {
+        $fragment = $o->fragmentTargets;
+        if ($fragment?->isBlock === true ? !$fragment->placesNotes : $this->notes === []) {
             // C2-H-158: with no section to place, the directive is a plain `<div class="footnotes">`.
             $this->placingDirective = null;
         }
         $notes = new BodyNoteRanges($this->nodes, $this->end);
         $body = Walk::bodyRanges($doc, $this->pos, $this->end, $notes);
         $this->allAdmonitionIds($body, $notes);
+        $fragment?->noteTitles($this);
         $this->allRefs($body, $notes);
         $this->nodes = [];
         $this->end = [];
@@ -379,9 +381,7 @@ final class RenderState
     private function firstNotesDirective(array $blocks): ?Node
     {
         foreach ($blocks as $block) {
-            // A diff takes the notes out of each fragment, and with them the title of a directive it does not know to place.
-            $found = $block->type === 'include' && $this->o->fragmentTargets === null
-                ? $this->firstNotesDirective($block->children ?? []) : null;
+            $found = $block->type === 'include' ? $this->firstNotesDirective($block->children ?? []) : null;
             if ($block->type === 'directive' && ($block->f['kind'] ?? null) === 'footnotes') {
                 $found = $block;
             }
