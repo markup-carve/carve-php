@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html\Typed\Diff;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
@@ -193,14 +194,35 @@ final readonly class DiffStructures
         if ($this->diff->writesSame(fn (): string => $this->itemHtml($old, $item, false, true), $before, $after)) {
             return $after;
         }
-        $left = $this->diff->children($item) ?? [];
+        $left = $this->blocksOf($item);
         $nextItem = $this->diff->node($step->next);
-        $right = $this->diff->children($nextItem) ?? [];
+        $right = $this->blocksOf($nextItem);
         $task = $nextItem instanceof ListItem && $nextItem->task !== null;
         $text = $this->diff->loneText($left, $right);
 
         return $text === null ? $this->nestedBlocks($left, $right, $task, $after)
             : $this->markup->replaceItemText($after, $text, $task);
+    }
+
+    /**
+     * The blocks of an item or description from the first that writes more than comments, which render lays out as the lead.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function blocksOf(Node $node): array
+    {
+        $blocks = $this->diff->children($node) ?? [];
+        while ($blocks !== [] && $this->isComment($blocks[0])) {
+            array_shift($blocks);
+        }
+
+        return $blocks;
+    }
+
+    private function isComment(Node $node): bool
+    {
+        return $node instanceof Comment || ($node instanceof Paragraph && $node->children !== [] && $node->caption === null
+            && array_filter($node->children, static fn (object $child): bool => !$child instanceof Comment) === []);
     }
 
     /**
@@ -214,7 +236,7 @@ final readonly class DiffStructures
 
         return $node instanceof DefinitionTerm
             ? $this->markup->markInside($step->kind, $html)
-            : $this->markedBlocks($step->kind, $this->diff->children($node) ?? [], $html);
+            : $this->markedBlocks($step->kind, $this->blocksOf($node), $html);
     }
 
     /**
@@ -565,7 +587,7 @@ final readonly class DiffStructures
             return $this->markup->withInside($after, $text);
         }
         if ($a instanceof DefinitionDescription && $b instanceof DefinitionDescription) {
-            return $this->nestedBlocks($this->diff->children($a) ?? [], $this->diff->children($b) ?? [], false, $after);
+            return $this->nestedBlocks($this->blocksOf($a), $this->blocksOf($b), false, $after);
         }
 
         return $this->markup->withInside($after, $this->markup->mark(DiffStepKind::Old, $this->markup->inside($before))
