@@ -32,6 +32,8 @@ final class FlattenDefinitions9042Test extends TestCase
      * @var array<string, string>
      */
     private const FILES = [
+        'title1.crv' => "::: list-table \"t[^n]\"\n- - a\n:::\n\n[^n]: one\n",
+        'title2.crv' => "::: list-table \"t[^n]\"\n- - a\n:::\n\n[^n]: two\n",
         'a.crv' => "hi[^n]\n\n[^n]: note\n",
         'b.crv' => "ho[^m]\n\n[^m]: more\n",
         's.crv' => "v {{ \$v }}\n\n{\$v}: one\n",
@@ -180,6 +182,21 @@ final class FlattenDefinitions9042Test extends TestCase
             [0, "::: details \"T\"\nhi[^n]\n:::\n\n[^n]: note\n", ''],
             $this->flatten("::: details \"T\"\n{{ a.crv }}\n:::\n", ['--option', 'extensions=["carve.details"]']),
         );
+    }
+
+    public function testAnExtensionHidesNoChangeOfThePlainRender(): void
+    {
+        $source = "{{ title1.crv }}\n\n{{ title2.crv }}\n";
+
+        self::assertSame(1, $this->flatten($source)[0]);
+        self::assertSame(1, $this->flatten($source, ['--option', 'extensions=["carve.listTable"]'])[0]);
+    }
+
+    public function testAnUnknownExtensionIsAUsageErrorWhateverTheIncludesDo(): void
+    {
+        foreach (['{{ a.crv }}', '{{ missing.crv }}'] as $source) {
+            self::assertSame(2, $this->flatten($source . "\n", ['--option', 'extensions=["bad"]'])[0]);
+        }
     }
 
     public function testALongDescriptionIsSplicedAndEachDocumentStartsAfresh(): void
