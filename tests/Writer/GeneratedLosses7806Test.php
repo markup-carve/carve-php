@@ -50,6 +50,31 @@ final class GeneratedLosses7806Test extends TestCase
             ['field-unspellable /children/0/columns', 'structure-unspellable /children/0/children/0/children/0'],
         ];
 
+        $break = ['type' => 'soft_break'];
+
+        yield 'breaks of a lost heading behind the content of a caption' => [
+            [
+                [
+                    'type' => 'block_quote',
+                    'children' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'a']]]],
+                    'caption' => [
+                        'type' => 'caption',
+                        'children' => [
+                            ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'b']]],
+                            ['type' => 'heading', 'level' => 1, 'children' => [$break, $break, ['type' => 'emphasis', 'children' => []]]],
+                        ],
+                    ],
+                ],
+            ],
+            "> a\n^ b\n",
+            [
+                'structure-unspellable /children/0/caption',
+                'structure-unspellable /children/0/caption/children/1',
+                'structure-unspellable /children/0/caption/children/1/children/0',
+                'structure-unspellable /children/0/caption/children/1/children/1',
+            ],
+        ];
+
         $blank = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => ' x']]];
         $snippet = [
             'type' => 'paragraph',
