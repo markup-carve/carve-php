@@ -38,6 +38,73 @@ final class GeneratedLosses7806Test extends TestCase
      */
     public static function trees(): iterable
     {
+        yield 'small caps with two empty texts' => [
+            [
+                [
+                    'type' => 'paragraph',
+                    'children' => [
+                        [
+                            'type' => 'small_caps',
+                            'children' => [['type' => 'text', 'value' => ''], ['type' => 'text', 'value' => '']],
+                        ],
+                        ['type' => 'strong', 'children' => [['type' => 'text', 'value' => 'x']]],
+                    ],
+                ],
+            ],
+            "*x*\n",
+            ['structure-unspellable /children/0/children/0'],
+        ];
+
+        yield 'paragraph between two that write nothing' => [
+            [
+                [
+                    'type' => 'block_quote',
+                    'children' => [
+                        ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'z']]],
+                        ['type' => 'paragraph', 'children' => [['type' => 'strong', 'children' => []]]],
+                        ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'y']]],
+                        ['type' => 'paragraph', 'children' => [['type' => 'strong', 'children' => []]]],
+                        [
+                            'type' => 'block_quote',
+                            'children' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'z']]]],
+                        ],
+                    ],
+                ],
+            ],
+            "> z\n>\n>\n>\n> y\n>\n>\n>\n> > z\n",
+            [
+                'structure-unspellable /children/0/children/1/children/0',
+                'structure-unspellable /children/0/children/3/children/0',
+            ],
+        ];
+
+        yield 'code span behind another span' => [
+            [
+                [
+                    'type' => 'line_block',
+                    'children' => [
+                        [
+                            'type' => 'line',
+                            'children' => [
+                                [
+                                    'type' => 'underline',
+                                    'children' => [
+                                        ['type' => 'math', 'display' => false, 'value' => 'c d'],
+                                        ['type' => 'code', 'value' => "c\n\nd"],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            "::: |\n{_\$`c d``c  d`_}\n:::\n",
+            [
+                'field-unspellable /children/0/children/0/children/0/children/0/value',
+                'structure-unspellable /children/0/children/0/children/0/children/1',
+            ],
+        ];
+
         yield 'paragraph behind a lost extension and a line comment' => [
             [
                 [
@@ -68,6 +135,58 @@ final class GeneratedLosses7806Test extends TestCase
                 'structure-unspellable /children/0/children/2/children/0',
                 'field-unspellable /children/1/children/1/value',
                 'structure-unspellable /children/1/children/2',
+            ],
+        ];
+
+        yield 'CR LF in an autolink' => [
+            [
+                [
+                    'type' => 'paragraph',
+                    'children' => [['type' => 'text', 'value' => 'p '], ['type' => 'autolink', 'href' => "https://a.b/\r\nc"]],
+                ],
+            ],
+            "p <https://a.b/\r\nc>\n",
+            ['structure-unspellable /children/0/children/1'],
+        ];
+
+        yield 'CR LF in a symbol' => [
+            [
+                [
+                    'type' => 'paragraph',
+                    'children' => [['type' => 'text', 'value' => 'p '], ['type' => 'symbol', 'name' => "a\r\nb"]],
+                ],
+            ],
+            "p :a\r\nb:\n",
+            ['structure-unspellable /children/0/children/1'],
+        ];
+
+        yield 'blank behind a left-out comment' => [
+            [
+                [
+                    'type' => 'block_quote',
+                    'children' => [
+                        [
+                            'type' => 'line_block',
+                            'children' => [
+                                [
+                                    'type' => 'line',
+                                    'children' => [
+                                        ['type' => 'text', 'value' => 'c', 'lang' => 'de'],
+                                        ['type' => 'comment', 'form' => 'line', 'value' => 'x'],
+                                        ['type' => 'text', 'value' => ' '],
+                                        ['type' => 'hard_break'],
+                                        ['type' => 'comment', 'form' => 'line', 'value' => 'y'],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            "> ::: |\n> c \\\n%% y\n> :::\n",
+            [
+                'field-unspellable /children/0/children/0/children/0/children/0/lang',
+                'structure-unspellable /children/0/children/0/children/0/children/1',
             ],
         ];
     }

@@ -71,7 +71,9 @@ final readonly class StrayCode
         $named = $last->reporting($named);
         $settled = $named->reporting((new LostCaptions($this->read, $alone))->with($tree, $named));
 
-        return (new StandingHosts($this->read))->settled($tree, $settled);
+        $hosts = $settled->reporting((new StandingHosts($this->read))->settled($tree, $settled));
+
+        return (new StandingTexts($this->read))->settled($tree, $hosts);
     }
 
     /**
