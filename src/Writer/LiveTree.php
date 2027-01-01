@@ -380,7 +380,7 @@ final class LiveTree
         }
         foreach ($byKey as $key => $same) {
             foreach ($this->surplus((string)$key, $same, $standing, $orders) as $construct) {
-                if ($this->comesFromText($construct) && ($construct->isActive || !$this->isReported($construct, $source))) {
+                if ($this->comesFromText($construct, $source) && ($construct->isActive || !$this->isReported($construct, $source))) {
                     $live[] = $construct;
                 }
             }
@@ -597,7 +597,7 @@ final class LiveTree
      * a div can stand at a fence of the writer, a term where the writer splits a list, and a reference where a footnote lost
      * its body.
      */
-    private function comesFromText(LiveConstruct $construct): bool
+    private function comesFromText(LiveConstruct $construct, string $source): bool
     {
         if ($construct->place->inCell && isset($this->split[$construct->key])) {
             return false;
@@ -610,11 +610,25 @@ final class LiveTree
             LivePart::Node => match ($construct->type) {
                 NodeType::Div => $this->isFenced,
                 NodeType::DefinitionTerm => $this->count($construct->key) === 0,
+                NodeType::Comment => $this->cutsComment($construct, $source),
                 NodeType::FootnoteRef => $this->isNoted || !$this->hasFootnote,
                 default => true,
             },
             default => true,
         };
+    }
+
+    /**
+     * Whether what stands behind a braced comment on its line, closing marks aside, is the rest of a comment of the tree. The
+     * line comment in front of any other text would take that text in without the brace.
+     */
+    private function cutsComment(LiveConstruct $construct, string $source): bool
+    {
+        $end = $construct->range[1] ?? strlen($source);
+        $rest = substr($source, $end, strcspn($source, "\r\n", $end));
+        $rest = $this->unescaped((string)preg_replace('~(?:[-+*/_\~=^,]?\})+$~D', '', $rest));
+
+        return $rest !== '' && str_contains($this->lost, $rest);
     }
 
     /**
