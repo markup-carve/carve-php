@@ -183,6 +183,25 @@ final class DjotContainerBorders8040Test extends TestCase
         self::assertSame($expected, self::import($input)->source);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function groupsBelowQuotedItems(): iterable
+    {
+        yield 'a comment below an open group' => ["> - x\n > {\n{%\n", "> - x\n>   {\n\n{%\n"];
+        yield 'a comment below an open code span' => ["> - x\n>  ``` y\n{% d\n", "> - x\n>   ` y`\n\n{% d\n"];
+        yield 'a group that fails on its line' => ["> - x\n>  ``` y\n{d e\n", "> - x\n>   ` y\n>   {d e`\n"];
+    }
+
+    /**
+     * A line that leaves an attribute group open ends the quote of the item above it, as in djot.js.
+     */
+    #[DataProvider('groupsBelowQuotedItems')]
+    public function testOpenGroupBelowQuotedItem(string $input, string $expected): void
+    {
+        self::assertSame($expected, self::import($input)->source);
+    }
+
     private static function import(string $input): ImportResult
     {
         return Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
