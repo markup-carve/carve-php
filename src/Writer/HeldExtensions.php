@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmallCaps;
 use MarkupCarve\Carve\Ast\Node\Text;
 
@@ -22,7 +23,7 @@ final readonly class HeldExtensions
     }
 
     /**
-     * Loses in `$state` each extension below `$node`, which stands at `$path`, and what its fallback holds.
+     * Loses in `$state` each extension and empty ruby below `$node`, which stands at `$path`, and what a fallback holds.
      */
     public function lose(State $state, Node $node, string $path): void
     {
@@ -32,7 +33,8 @@ final readonly class HeldExtensions
     }
 
     /**
-     * @return array<string, \MarkupCarve\Carve\Ast\Node> Each extension below `$node` and what its fallback holds, by path.
+     * @return array<string, \MarkupCarve\Carve\Ast\Node> Each extension and empty ruby below `$node` and what a
+     *   fallback holds, by path.
      */
     public function in(Node $node, string $path): array
     {
@@ -49,12 +51,20 @@ final readonly class HeldExtensions
         foreach ($this->read->nodes($node, $field) ?? [] as $at => $child) {
             $below = $path . '/' . $field . '/' . $at;
             $isExtension = $child instanceof InlineExtension;
-            if ($isExtension || ($inFallback && !$child instanceof Text)) {
+            if ($isExtension || $this->isEmptyRuby($child) || ($inFallback && !$child instanceof Text)) {
                 $found[$below] = $child;
             }
             $found += $this->below($child, $below, $isExtension || ($inFallback && $child instanceof SmallCaps));
         }
 
         return $found;
+    }
+
+    /**
+     * C2-W-117: a ruby without pairs is a node of its own loss, as it is outside of a pair without content.
+     */
+    private function isEmptyRuby(Node $node): bool
+    {
+        return $node instanceof Ruby && $node->pairs === [];
     }
 }
