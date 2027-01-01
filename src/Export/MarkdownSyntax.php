@@ -613,19 +613,20 @@ final class MarkdownSyntax
         $lines = explode("\n", $text);
         $out = [];
         $first = true;
+        $above = '';
         foreach ($lines as $at => $line) {
             $written = self::protectLine($line, $first);
             $first = $first && $written === '';
             if (str_starts_with($written, '|') && isset($lines[$at + 1]) && self::isDelimiterRow($lines[$at + 1], $line)) {
                 $written = '\\' . $written;
             }
-            // Without a line above, such as behind a dropped one, there is no table for the row to make.
-            $above = $lines[$at - 1] ?? '';
             if ($above !== '' && !str_starts_with($written, '\\') && self::isDelimiterRow($line, $above)) {
                 $pipe = strpos($written, '|');
                 $written = $pipe === false ? '\\' . $written : substr_replace($written, '\\|', $pipe, 1);
             }
             $out[] = $written;
+            // A line that writes nothing is dropped, so the row below it stands under the line before it.
+            $above = $written === '' ? $above : $line;
         }
 
         return $out;
