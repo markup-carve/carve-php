@@ -68,6 +68,29 @@ final class ReportPaths
     }
 
     /**
+     * @param array<string, string> $reports The path of each report flag, by the name of the flag.
+     * @param array<string> $included The files the includes of an input read.
+     *
+     * @throws \MarkupCarve\Carve\Cli\UsageError
+     */
+    public function checkIncluded(array $reports, array $included): void
+    {
+        $reports = array_filter($reports, static fn (string $path): bool => $path !== '-');
+        $read = [];
+        foreach ($included as $path) {
+            $read[] = [$this->absolute($path), $this->file($path, true)];
+        }
+        foreach ($reports as $flag => $path) {
+            $report = [$this->absolute($path), $this->file($path, false)];
+            foreach ($read as $file) {
+                if ($this->same($report, $file)) {
+                    throw new UsageError('--' . $flag . ' names an included file: ' . $path);
+                }
+            }
+        }
+    }
+
+    /**
      * A directory import reads every file of its folder.
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
