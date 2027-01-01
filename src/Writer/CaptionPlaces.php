@@ -38,6 +38,11 @@ final class CaptionPlaces
     private const HARD_BREAKS = 'hardbreaks';
 
     /**
+     * @var string
+     */
+    private const TEXT = ' as text';
+
+    /**
      * @var array<\MarkupCarve\Carve\Writer\CaptionPlace>
      */
     private array $found = [];
@@ -45,9 +50,13 @@ final class CaptionPlaces
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param array<string, true> $lost The paths of the lost nodes.
+     * @param bool $withText Whether the paragraphs and headings that are written count too, by a type of their own.
      */
-    public function __construct(private readonly NodeRead $read, private readonly array $lost = [])
-    {
+    public function __construct(
+        private readonly NodeRead $read,
+        private readonly array $lost = [],
+        private readonly bool $withText = false,
+    ) {
     }
 
     /**
@@ -59,7 +68,12 @@ final class CaptionPlaces
         $this->blocks($this->read->childList($tree), '/children', new CaptionPlace($tree, '', null));
         $places = [];
         foreach ($this->found as $place) {
-            $places[$place->host::class][] = $place;
+            if ($this->isHost($place->host)) {
+                $places[$place->host::class][] = $place;
+            }
+            if ($this->isText($place->host)) {
+                $places[$place->host::class . self::TEXT][] = $place;
+            }
         }
 
         return $places;
@@ -79,7 +93,7 @@ final class CaptionPlaces
 
     private function block(Node $node, string $path, CaptionPlace $around): void
     {
-        if ($this->isHost($node)) {
+        if ($this->isHost($node) || ($this->isText($node) && $this->isWritten($node, $path))) {
             $caption = $this->read->node($node, 'caption');
             $caption = $caption instanceof Caption ? $caption : null;
             $this->found[] = new CaptionPlace($node, $path, $caption, $around->isBelowLost, $around->holder, $around->hardBreaks);
@@ -117,6 +131,26 @@ final class CaptionPlaces
     {
         return $around->isBelowLost ? $around
             : new CaptionPlace($around->host, $around->path, null, true, $around->holder, $around->hardBreaks);
+    }
+
+    private function isText(Node $node): bool
+    {
+        return $this->withText && ($node instanceof Paragraph || $node instanceof Heading);
+    }
+
+    /**
+     * Whether anything but blanks is left of a block without its lost nodes.
+     */
+    private function isWritten(Node $node, string $path): bool
+    {
+        foreach ($this->read->childList($node) as $at => $child) {
+            $isBlank = $child instanceof SoftBreak || ($child instanceof Text && trim($child->value) === '');
+            if (!$isBlank && !isset($this->lost[$path . '/children/' . $at])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
