@@ -36,6 +36,13 @@ final class GeneratedImport7806Test extends TestCase
         yield 'definition with a lang key alone' => [
             ImportFormat::Html, $carrier('{lang=en_US}', 'en_US'), "[a][l]\n\n{lang=en_US}\n[l]: /u\n", [],
         ];
+
+        yield 'collapsed reference beside the key 1' => [
+            ImportFormat::Html,
+            '<a href=u data-carve-ref=1>x</a> <a href=v data-carve-ref=- data-carve-ref-collapsed>-</a>',
+            "[x][1] [-][]\n\n[1]: u\n\n[-]: v\n",
+            [],
+        ];
     }
 
     /**
