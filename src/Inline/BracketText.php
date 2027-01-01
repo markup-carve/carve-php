@@ -76,6 +76,13 @@ final class BracketText
 
     private int $lastOpener = -1;
 
+    /**
+     * Where the last label that was read starts, and its end, or one behind the text: many openers may share one.
+     */
+    private int $labelFrom = 0;
+
+    private int $labelTo = -1;
+
     private readonly LinkTail $tails;
 
     private readonly AttributeMemo $attributes;
@@ -245,14 +252,19 @@ final class BracketText
      */
     private function labelEnd(int $at): int
     {
-        $length = strlen($this->text);
-        for ($end = $at; ($end += strcspn($this->text, ']\\', $end)) < $length; $end += 2) {
-            if ($this->text[$end] === ']') {
-                return $end + 1;
-            }
+        if ($at >= $this->labelFrom && $at < $this->labelTo) {
+            return $this->labelTo > strlen($this->text) ? -1 : $this->labelTo;
         }
+        $length = strlen($this->text);
+        $end = $at + strcspn($this->text, ']\\', $at);
+        while ($end < $length && $this->text[$end] !== ']') {
+            $end += 2;
+            $end += $end < $length ? strcspn($this->text, ']\\', $end) : 0;
+        }
+        $this->labelFrom = $at;
+        $this->labelTo = $end < $length ? $end + 1 : $length + 1;
 
-        return -1;
+        return $end < $length ? $end + 1 : -1;
     }
 
     /**
