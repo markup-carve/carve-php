@@ -338,10 +338,10 @@ trait WriteAuthoredReferences
         // A heading keeps its written marker; only its content is taken as authored (carve#7701).
         $written = $this->nodeAt($writtenRead, $path);
         $heading = Kinds::name($written) === 'heading';
-        // A block whose written attribute lines read as its text takes only its content as authored (carve-php#7130).
-        $swallowed = str_starts_with($slice, Marks::LBRACE) && $written !== null && ($this->inlineRange($written)[0] ?? null) === $span[0];
+        // The attributes of a block keep their written line (C2-W-047), also where that line reads as text (carve-php#7130).
+        $attributed = str_starts_with($slice, Marks::LBRACE) && $written !== null;
         if (
-            !$heading && !$swallowed && ($block[0] === 0 || $authored[$block[0] - 1] === "\n")
+            !$heading && !$attributed && ($block[0] === 0 || $authored[$block[0] - 1] === "\n")
             && preg_match('/\n[ \t>]/', $slice) !== 1
         ) {
             return $slice;
