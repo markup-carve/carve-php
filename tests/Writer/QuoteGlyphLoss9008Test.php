@@ -93,10 +93,12 @@ final class QuoteGlyphLoss9008Test extends TestCase
         $tree = Carve::decodeTree(json_encode([
             'type' => 'document',
             'astVersion' => '3.0',
-            'children' => [[
-                'type' => 'paragraph',
-                'children' => [['type' => 'text', 'value' => $before], ...$signs, ['type' => 'text', 'value' => $after]],
-            ]],
+            'children' => [
+                [
+                    'type' => 'paragraph',
+                    'children' => [['type' => 'text', 'value' => $before], ...$signs, ['type' => 'text', 'value' => $after]],
+                ],
+            ],
         ], JSON_THROW_ON_ERROR));
 
         return self::paths(Carve::writeWithDiagnostics($tree)->diagnostics);

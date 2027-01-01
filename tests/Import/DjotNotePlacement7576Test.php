@@ -25,6 +25,7 @@ final class DjotNotePlacement7576Test extends TestCase
         yield 'empty span paragraph' => ["[]{}\n", []];
         yield 'empty math paragraph' => ["$``\n", []];
         yield 'empty display math paragraph' => ["$$``\n", []];
+        yield 'empty math with an id' => ["[\\\\(\\\\)]{.math .inline #x}\n", ['import-structure-repaired']];
         yield 'empty math in a heading' => ["# $``\n", ['import-structure-repaired']];
         yield 'empty span before empty math' => ["[]{}$``\n", []];
         yield 'two empty blocks' => ["#\n\n[]{}\n", ['structure-unspellable']];

@@ -411,8 +411,7 @@ trait TextContextRules2
             && ($this->isRawBehindCode($value, $span) || $this->escapedBehindNode($next, $later, array_slice($span[5], $span[6], 1)))
         ) {
             // C2-I-036, C2-W-166: a block that reads on into a node behind the text may not form: the read-back decides.
-            return $later !== null || isset(Tables::BARE_DELIMITERS[$next]) || $this->isRawBehindCode($value, $span)
-                || $this->undecided();
+            return $later !== null || isset(Tables::BARE_DELIMITERS[$next]) || $this->isRawBehindCode($value, $span) || $this->undecided();
         }
         // A later node of the brace's mark takes the closer it spells; the span's own closer of that mark stays free.
         if ($later === null) {
