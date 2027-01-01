@@ -6,6 +6,9 @@ namespace MarkupCarve\Carve\Test\Html;
 
 use Generator;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Options;
@@ -88,6 +91,20 @@ final class DiffReviewEdges8736Test extends TestCase
             $html = $this->assertAfterSide(sprintf($source, 'x'), sprintf($source, 'y'), $options);
             self::assertSame(1, substr_count($html, '<del'), $html);
         }
+    }
+
+    public function testOneDefinitionObjectMayStandTwiceInARun(): void
+    {
+        [$s, $v] = Carve::parse('{$s}: x' . "\n\n" . '{$v}: y' . "\n\na")->children;
+        self::assertInstanceOf(SnippetDefinition::class, $s);
+        self::assertInstanceOf(SnippetDefinition::class, $v);
+        [$old, $next] = array_map(
+            static fn (string $text): Document => new Document([$s, $v, $s, new Paragraph([new Text($text)])]),
+            ['old', 'new'],
+        );
+        $options = new Options(roundtrip: true);
+
+        self::assertSame(Carve::render($next, $options), $this->after(Carve::renderDiff($old, $next, $options)));
     }
 
     private function assertAfterSide(string $old, string $next, Options $options): string

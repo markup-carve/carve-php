@@ -21,15 +21,15 @@ use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 final class DefinitionRuns
 {
     /**
-     * The run as the blocks of a document at its first node, by object id; an empty list at a node that writes no
-     * template of its own.
+     * For each definition and frontmatter block, in order: the run that starts there as the blocks of a document, or an
+     * empty list. One object may stand at two places, so none is a key.
      *
-     * @var array<int, list<\MarkupCarve\Carve\Ast\BlockContent>>
+     * @var list<list<\MarkupCarve\Carve\Ast\BlockContent>>
      */
     private array $runs = [];
 
     /**
-     * The first definition of the open run, by object id.
+     * The position in `$runs` of the open run.
      */
     private int $first = 0;
 
@@ -45,7 +45,7 @@ final class DefinitionRuns
                 $this->included($block, $block);
             } elseif ($block instanceof Frontmatter) {
                 $this->kind = null;
-                $this->runs[spl_object_id($block)] = [$block];
+                $this->runs[] = [$block];
             } else {
                 $this->add($block, $block);
             }
@@ -69,7 +69,7 @@ final class DefinitionRuns
             } else {
                 $this->kind = null;
                 if ($block instanceof AbbreviationDef || $block instanceof Frontmatter) {
-                    $this->runs[spl_object_id($block)] = [];
+                    $this->runs[] = [];
                 }
             }
         }
@@ -86,20 +86,22 @@ final class DefinitionRuns
 
             return;
         }
-        $id = spl_object_id($block);
         if ($this->kind !== $block::class) {
             $this->kind = $block::class;
-            $this->first = $id;
+            $this->first = count($this->runs);
         }
-        $this->runs[$id] = [];
+        $this->runs[] = [];
         $this->runs[$this->first][] = $owned;
     }
 
     /**
-     * @return list<\MarkupCarve\Carve\Ast\BlockContent>|null Null for any other block of the after tree.
+     * The run at the next block of the after tree; the caller passes them in order.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\BlockContent>|null Null for any other block.
      */
     public function at(Node|string|null $node): ?array
     {
-        return $node instanceof Node ? $this->runs[spl_object_id($node)] ?? null : null;
+        return $node instanceof AbbreviationDef || $node instanceof SnippetDefinition || $node instanceof Frontmatter
+            ? array_shift($this->runs) : null;
     }
 }
