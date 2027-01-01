@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html\Typed\Diff;
 
 use BackedEnum;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -64,6 +65,11 @@ final class DiffNodeKeys
     private WeakMap $shallow;
 
     /**
+     * Whether a list that was read so far holds an expanded include.
+     */
+    private bool $foundIncludes = false;
+
+    /**
      * @param bool $contentOnly Whether attributes, language, direction and metadata make no change either.
      * @param bool $joinsTexts Whether adjacent texts read as one, as in a tree a profile rewrote.
      * @param bool $placesIncludes Whether an expanded include reads as its blocks, as the render writes it.
@@ -82,6 +88,16 @@ final class DiffNodeKeys
     public function equal(Node $a, Node $b): bool
     {
         return $a === $b || $this->key($a, true) === $this->key($b, true);
+    }
+
+    /**
+     * Whether two nodes are equal and their included blocks stand in the same includes. Blocks that differ in place differ
+     * with their includes too, so only equal trees with an include are read a second time.
+     */
+    public function equalInFiles(Node $a, Node $b): bool
+    {
+        return $this->equal($a, $b)
+            && (!$this->foundIncludes || (new self($this->contentOnly, $this->joinsTexts, keepsIncludes: true))->equal($a, $b));
     }
 
     /**
@@ -201,10 +217,10 @@ final class DiffNodeKeys
         if (!is_array($value)) {
             return is_scalar($value) ? $this->scalar($value) : 'n';
         }
-        if ($this->placesIncludes && array_is_list($value)) {
-            $value = (new IncludedBlocks())->of($value);
-        } elseif ($this->keepsIncludes && array_is_list($value)) {
-            $value = (new IncludedBlocks())->apart($value);
+        if (($this->placesIncludes || $this->keepsIncludes) && $this->holdsInclude($value)) {
+            $this->foundIncludes = true;
+            $included = new IncludedBlocks();
+            $value = $this->placesIncludes ? $included->of(array_values($value)) : $included->apart(array_values($value));
         }
         if ($this->joinsTexts && array_is_list($value)) {
             $value = (new JoinedTexts())->of($value);
@@ -218,6 +234,22 @@ final class DiffNodeKeys
         }
 
         return $out . ']';
+    }
+
+    /**
+     * @template T
+     *
+     * @param array<T> $items
+     */
+    private function holdsInclude(array $items): bool
+    {
+        foreach ($items as $item) {
+            if ($item instanceof IncludeNode && $item->children !== null) {
+                return array_is_list($items);
+            }
+        }
+
+        return false;
     }
 
     private function scalar(string|float|int|bool $value): string
