@@ -596,7 +596,7 @@ trait ParseOperations
             if ($opts->extensions !== []) {
                 $linkKeys = (new LinkKeysByFile())->of($doc);
                 $openers = new UnclaimedOpeners($opts->extensions);
-                $written = new ClaimedSource($doc);
+                $written = new ClaimedSource($doc, $readScope);
                 Extensions::apply(
                     $doc,
                     $opts->extensions,

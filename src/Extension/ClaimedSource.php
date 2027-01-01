@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 
@@ -39,7 +40,12 @@ final class ClaimedSource
      */
     private array $headings = [];
 
-    public function __construct(private readonly AstNode|Node $document)
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Node $document
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope The definitions of the outer document where the writer
+     *   reads back a part of it.
+     */
+    public function __construct(private readonly AstNode|Node $document, private readonly ?ReadbackScope $scope = null)
     {
     }
 
@@ -53,7 +59,7 @@ final class ClaimedSource
     public function of(array $holder, array $linkKeys, ?Layout $layout): string
     {
         $blocks = is_array($holder['children'] ?? null) ? $holder['children'] : [];
-        $options = ['linkKeys' => $linkKeys];
+        $options = ['linkKeys' => $linkKeys + ($this->scope->linkKeys ?? [])];
         $written = Writer::writeBlocksWithDiagnostics($blocks, $options, $layout);
         if (Writer::refusing($written->diagnostics) !== []) {
             $context = $this->context($blocks);
@@ -125,7 +131,7 @@ final class ClaimedSource
         if ($terms === [] && $targets === []) {
             return [];
         }
-        $this->abbreviations ??= $this->definitions();
+        $this->abbreviations ??= $this->definitions() + ($this->scope->abbreviations ?? []);
         $context = [];
         foreach (array_intersect_key($this->abbreviations, $terms) as $key => $expansion) {
             $context[] = [
