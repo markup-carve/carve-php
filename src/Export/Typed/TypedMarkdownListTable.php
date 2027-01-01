@@ -468,6 +468,13 @@ final class TypedMarkdownListTable
      */
     private function flatBlock(object $block, array &$hosts): ?array
     {
+        if ($block instanceof BlockExtension || $block instanceof Div) {
+            $rows = $this->rows($block);
+            if ($rows !== null) {
+                return $this->flatTable($block, $rows, $hosts);
+            }
+        }
+
         return match (true) {
             $block instanceof Paragraph, $block instanceof Heading => $block->children,
             // The closing line ending writes no space before the next block of the cell, as 0.1.17.
@@ -482,6 +489,27 @@ final class TypedMarkdownListTable
             $block instanceof BlockQuote, $block instanceof Div, $block instanceof Section => $this->flatBlocks($block->children, $hosts),
             default => null,
         };
+    }
+
+    /**
+     * A list table in a cell, the same with and without the extension: its cells, then its caption.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node\BlockExtension|\MarkupCarve\Carve\Ast\Node\Div $node
+     * @param \MarkupCarve\Carve\Ast\Node\ListNode $rows
+     * @param array<\MarkupCarve\Carve\Ast\Node> $hosts
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    private function flatTable(BlockExtension|Div $node, ListNode $rows, array &$hosts): ?array
+    {
+        $cells = $this->flatList($rows, $hosts);
+        $caption = $node instanceof Div ? $node->title ?? [] : (new TypedListTableTitle())->caption($node);
+        if ($cells === null || $caption === []) {
+            return $cells;
+        }
+        $hosts[] = $node;
+
+        return [...$cells, ...$cells === [] ? [] : [new Text(' ')], ...$caption];
     }
 
     /**
