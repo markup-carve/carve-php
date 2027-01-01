@@ -32,6 +32,19 @@ trait InlineRules6
     ];
 
     /**
+     * C2-I-025, C2-I-047: whether the text that a comment with a closer in its value leaves lets a bare mark open.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param string $mark
+     */
+    private function leftLetsOpen(array $children, string $mark): bool
+    {
+        $left = $this->leftOfComments($children, true);
+
+        return $left === '' || (Chars::at($left, 0) !== ord($mark) && !Chars::isSpace(Chars::at($left, 0)));
+    }
+
+    /**
      * Whether the visible child beside a transparent comment allows the bare opener or closer.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
@@ -45,6 +58,9 @@ trait InlineRules6
         $edge = $children[$leading ? 0 : count($children) - 1] ?? null;
         if (!$this->isBracedComment($edge)) {
             return true;
+        }
+        if ($this->leftOfComments($children, $leading) !== '') {
+            return !$leading || $this->leftLetsOpen($children, $mark);
         }
         $visible = $this->visibleChildPastComments($children, $leading);
         if ($visible === null) {

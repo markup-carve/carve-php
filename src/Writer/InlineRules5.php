@@ -539,7 +539,7 @@ trait InlineRules5
     ): bool {
         $mark = self::PAIRED[$type->value] ?? '';
         if (is_bool($form)) {
-            if ($form) {
+            if ($form || !$this->leftLetsOpen($children, $mark)) {
                 return false;
             }
             if ($this->bareFits($inner, $mark, $around[0], $around[1])) {
@@ -582,7 +582,8 @@ trait InlineRules5
             return '';
         }
         // C2-I-026 also hides comments outside the pair when testing its delimiters.
-        $hidden = $this->isBracedComment($children[0]) && $this->visibleChildPastComments($children, true) === null;
+        $hidden = $this->isBracedComment($children[0]) && $this->visibleChildPastComments($children, true) === null
+            && $this->leftOfComments($children, true) === '';
         $prev = $hidden || $this->isFlankPast($this->commentBefore, $this->visibleLast, $mark) ? $this->visibleLast : $c->last;
         if ($hidden || $this->isFlankPast($this->commentBehind, $this->visibleNext, $mark)) {
             $next = $this->visibleNext;
