@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Node;
 
 /**
  * The definitions of one diff tree, indexed once so each fragment carries only those it names.
@@ -30,6 +31,13 @@ final class DiffDefinitions
         'citation_definition' => true,
         'snippet_definition' => true,
     ];
+
+    /**
+     * The field of an included block that holds the definitions of its file.
+     *
+     * @var string
+     */
+    public const FIELD = 'diffFile';
 
     /**
      * The definitions in tree order.
@@ -84,23 +92,48 @@ final class DiffDefinitions
     }
 
     /**
-     * Each block as the render writes them, those of an expanded include in its place (C2-N-075), with the definitions of
-     * its file.
+     * The blocks as the render writes them, those of an expanded include in its place (C2-N-075), each of which holds the
+     * definitions of its file.
      *
-     * @return list<array{DiffNode, self}>
+     * @param list<DiffNode> $blocks Blocks of this file.
+     *
+     * @return list<DiffNode>
      */
-    public function blocks(): array
+    public function inPlace(array $blocks): array
     {
         $out = [];
-        foreach ($this->doc['children'] ?? [] as $node) {
-            if (NodeType::tryFrom($node['type']) === NodeType::IncludeNode && isset($node['children'])) {
-                array_push($out, ...(new self($node, $this))->blocks());
-            } else {
-                $out[] = [$node, $this];
+        foreach ($blocks as $node) {
+            if (self::expands($node)) {
+                array_push($out, ...(new self($node, $this))->inPlace($node['children'] ?? []));
+
+                continue;
             }
+            if ($this->parent !== null) {
+                $node[self::FIELD] ??= $this;
+            }
+            $out[] = $node;
         }
 
         return $out;
+    }
+
+    /**
+     * Whether the render writes something at the place of a block of this type.
+     *
+     * @phpstan-param DiffNode $node
+     *
+     * @param array<string, array|string|int|float|bool|null> $node
+     */
+    public static function writes(array $node): bool
+    {
+        $children = array_map(static fn (array $child): Node => new Node($child['type']), $node['children'] ?? []);
+
+        return HtmlRenderer::visible(new Node($node['type'], $children));
+    }
+
+    public static function expands(mixed $node): bool
+    {
+        return is_array($node) && ($node['type'] ?? null) === NodeType::IncludeNode->value && isset($node['children']);
     }
 
     /**

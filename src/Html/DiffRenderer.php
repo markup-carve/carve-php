@@ -25,7 +25,7 @@ use UnexpectedValueException;
  *     type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,
  *     task?:array<string, string>,key?:string,name?:string,marker?:array{kind:string,start?:int|null},
  *     href?:string,fallback?:list<DiffNode>,role?:string,attrs?:Json,pos?:array{startOffset?:int,endOffset?:int,file?:string},diffTaskName?:string,
- *     diffKey?:string,
+ *     diffKey?:string,diffFile?:\MarkupCarve\Carve\Html\DiffDefinitions,
  * }
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *
@@ -204,9 +204,15 @@ final class DiffRenderer
         if (!is_array($value)) {
             return $value;
         }
+        if (array_is_list($value)) {
+            $value = self::inPlace($value);
+        }
         $out = [];
         foreach ($value as $key => $part) {
-            if ($key === 'diffTaskName' || ($metadata && in_array($key, ['pos', 'segments', 'srcByteLength', 'generatedId'], true))) {
+            if (in_array($key, ['diffTaskName', DiffDefinitions::FIELD], true)) {
+                continue;
+            }
+            if ($metadata && in_array($key, ['pos', 'segments', 'srcByteLength', 'generatedId'], true)) {
                 continue;
             }
             if (!$children && in_array($key, ['children', 'fallback', 'title', 'short', 'prefix', 'suffix'], true)) {
@@ -219,6 +225,49 @@ final class DiffRenderer
         }
 
         return $out;
+    }
+
+    /**
+     * The items of a list, the blocks of an expanded include in its place (C2-N-075).
+     *
+     * @param list<mixed> $items
+     *
+     * @return list<mixed>
+     */
+    private static function inPlace(array $items): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            if (is_array($item) && is_array($item['children'] ?? null) && DiffDefinitions::expands($item)) {
+                array_push($out, ...self::inPlace(array_values($item['children'])));
+            } else {
+                $out[] = $item;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Calls `$write` while the definitions of each side are those of the file its block stands in.
+     *
+     * @phpstan-param DiffNode|null $old
+     * @phpstan-param DiffNode|null $next
+     * @phpstan-param \Closure(): string $write
+     *
+     * @param array<mixed>|null $old
+     * @param array<mixed>|null $next
+     * @param \Closure $write
+     */
+    private function inFiles(?array $old, ?array $next, Closure $write): string
+    {
+        $around = [$this->oldDefinitions, $this->nextDefinitions];
+        $this->oldDefinitions = $old[DiffDefinitions::FIELD] ?? $around[0];
+        $this->nextDefinitions = $next[DiffDefinitions::FIELD] ?? $around[1];
+        $html = $write();
+        [$this->oldDefinitions, $this->nextDefinitions] = $around;
+
+        return $html;
     }
 
     /**
@@ -371,7 +420,8 @@ final class DiffRenderer
         bool $places = false,
     ): string {
         $doc = $deleted || $oldLive ? $this->old : $this->next;
-        $definitions = $deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions;
+        $definitions = $node[DiffDefinitions::FIELD] ?? ($deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions);
+        unset($node[DiffDefinitions::FIELD]);
         $doc['children'] = $definitions->around($node);
         $options = $deleted ? $this->oldOptions() : $this->options;
         if ($inner) {
@@ -564,7 +614,7 @@ final class DiffRenderer
     private function blockSteps(array $a, array $b): string
     {
         $out = [];
-        foreach (self::align($a, $b) as $step) {
+        foreach (self::align($this->oldDefinitions->inPlace($a), $this->nextDefinitions->inPlace($b)) as $step) {
             $html = $this->blockStep($step, true);
             if ($html !== '') {
                 $out[] = $html;
@@ -579,21 +629,14 @@ final class DiffRenderer
      */
     private function documentSteps(): string
     {
-        $old = $this->oldDefinitions->blocks();
-        $next = $this->nextDefinitions->blocks();
-        $steps = self::align(array_column($old, 0), array_column($next, 0));
+        $steps = self::align(
+            $this->oldDefinitions->inPlace($this->old['children'] ?? []),
+            $this->nextDefinitions->inPlace($this->next['children'] ?? []),
+        );
         $templates = $this->runTemplates($steps);
         $out = [];
         $levels = [];
-        [$oldAt, $nextAt] = [0, 0];
         foreach ($steps as $at => $step) {
-            // The steps hold the blocks of each side in order.
-            if (isset($step['old'])) {
-                $this->oldDefinitions = $old[$oldAt++][1];
-            }
-            if (isset($step['next'])) {
-                $this->nextDefinitions = $next[$nextAt++][1];
-            }
             if (($this->options['sections'] ?? true) !== false && $this->appendHeadingStep($step, $levels, $out)) {
                 continue;
             }
