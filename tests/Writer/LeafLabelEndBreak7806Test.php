@@ -32,5 +32,8 @@ final class LeafLabelEndBreak7806Test extends TestCase
         yield 'behind a reference' => ["::foo[[a][none]\\ ]\n"];
         yield 'with attributes' => ["::foo[a\\ ]{#i .k}\n"];
         yield 'behind another break' => ["::foo[a\\ b\\ ]\n"];
+        yield 'behind a backslash' => ["::foo[a\\\\\\ ]\n"];
+        yield 'in a hard-break block' => ["::: \\\n::foo[a\\ ]\n:::\n"];
+        yield 'behind a backslash in a hard-break block' => ["::: \\\n::foo[a\\\\\\ b\\ ]\n:::\n"];
     }
 }

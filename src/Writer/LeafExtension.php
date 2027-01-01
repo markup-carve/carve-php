@@ -108,7 +108,10 @@ final class LeafExtension
      */
     private function label(array $children, string $path): string
     {
-        $label = $this->inline->content($children, $path, ($this->context)($children), Atom::CLOSE_CODE);
+        $context = ($this->context)($children);
+        // C2-W-080: the bare line ending of a hard-break block is no spelling in a label.
+        $context->bareBreaks = false;
+        $label = $this->inline->content($children, $path, $context, Atom::CLOSE_CODE);
         // C2-I-102, C2-W-160: no line ending stands behind a hard break that ends the label.
         if (end($children) instanceof HardBreak && str_ends_with($label, "\\\n")) {
             $label = substr($label, 0, -1) . ' ';
