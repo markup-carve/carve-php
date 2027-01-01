@@ -38,6 +38,53 @@ final class GeneratedLosses7806Test extends TestCase
      */
     public static function trees(): iterable
     {
+        $blank = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => ' x']]];
+        $snippet = [
+            'type' => 'paragraph',
+            'attrs' => ['id' => 'a'],
+            'children' => [['type' => 'snippet_use', 'name' => 'v', 'mode' => 'inline']],
+        ];
+
+        yield 'attributes above a snippet that stands alone' => [
+            [$blank, $snippet],
+            " x\n\n{#a}\n{{ \$v }}\n",
+            [
+                'field-unspellable /children/0/children/0/value',
+                'field-unspellable /children/1/attrs',
+                'structure-unspellable /children/1/children/0',
+            ],
+        ];
+
+        yield 'attributes above a snippet, beside a paragraph with the same attributes' => [
+            [['type' => 'paragraph', 'attrs' => ['id' => 'a'], 'children' => [['type' => 'text', 'value' => ' x']]], $snippet],
+            "{#a}\n x\n\n{#a}\n{{ \$v }}\n",
+            [
+                'field-unspellable /children/0/children/0/value',
+                'structure-unspellable /children/1/children/0',
+            ],
+        ];
+
+        foreach (['a' => false, '> b' => true, '# b' => true] as $line => $isMoved) {
+            yield 'attributes above a line comment with `' . $line . '` behind it' => [
+                [
+                    [
+                        'type' => 'paragraph',
+                        'attrs' => ['id' => 'a'],
+                        'children' => [
+                            ['type' => 'comment', 'form' => 'line', 'value' => 'k'],
+                            ['type' => 'text', 'value' => "a\n" . $line],
+                        ],
+                    ],
+                ],
+                "{#a}\n%% ka\n" . $line . "\n",
+                [
+                    ...($isMoved ? ['field-unspellable /children/0/attrs'] : []),
+                    'field-unspellable /children/0/children/0/value',
+                    'field-unspellable /children/0/children/1/value',
+                ],
+            ];
+        }
+
         yield 'row behind a soft break in front of a lost CR' => [
             [
                 [

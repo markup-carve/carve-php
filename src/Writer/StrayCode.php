@@ -75,7 +75,9 @@ final readonly class StrayCode
 
         $standing = $hosts->reporting((new StandingTexts($this->read))->settled($tree, $hosts));
 
-        return (new StableEscapes($this->read))->in($tree, $standing);
+        $moved = $standing->reporting((new MovedFields($this->read))->with($tree, $standing));
+
+        return (new StableEscapes($this->read))->in($tree, $moved);
     }
 
     /**
