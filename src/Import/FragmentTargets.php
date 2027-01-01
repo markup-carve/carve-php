@@ -47,6 +47,9 @@ final class FragmentTargets
     {
         $anchored = $this->anchors[$fragment] ?? $this->anchors[(new GfmAnchors())->normal($fragment)] ?? null;
         $isId = isset($this->ids[$fragment]);
+        if ($isId && $anchored === $fragment) {
+            return $fragment;
+        }
         if ($anchored !== null && isset($this->ids[$anchored]) && !($isId && $this->isAuthored($fragment))) {
             return $anchored;
         }
