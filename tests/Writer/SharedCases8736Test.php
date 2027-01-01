@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Tests\Writer;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Supplied trees whose source or losses several engines got wrong. A row states the children of the document, the
+ * source and every loss.
+ */
+final class SharedCases8736Test extends TestCase
+{
+    /**
+     * @return array<string, array{array<int, array<string, mixed>>, string|null, array<int, string>}>
+     */
+    public static function lostBreaks(): array
+    {
+        $break = ['type' => 'soft_break', 'attrs' => ['classes' => ['x']], 'lang' => 'en'];
+
+        return [
+            'at the end of a paragraph' => [
+                [self::node('paragraph', [self::text('w'), $break])],
+                "w\n",
+                ['structure-unspellable /children/0/children/1'],
+            ],
+            'at the start of a paragraph' => [
+                [self::node('paragraph', [$break, self::text('w')])],
+                null,
+                ['structure-unspellable /children/0/children/0'],
+            ],
+        ];
+    }
+
+    /**
+     * C2-W-124: the report of a break that does not read back covers its fields.
+     *
+     * @param array<int, array<string, mixed>> $children
+     * @param string|null $source
+     * @param array<int, string> $losses
+     */
+    #[DataProvider('lostBreaks')]
+    public function testALostBreakIsReportedOnce(array $children, ?string $source, array $losses): void
+    {
+        $this->assertWritten($children, $source, $losses);
+    }
+
+    /**
+     * @param string $type
+     * @param array<int, array<string, mixed>> $children
+     * @param array<string, mixed> $fields
+     *
+     * @return array<string, mixed>
+     */
+    private static function node(string $type, array $children, array $fields = []): array
+    {
+        return ['type' => $type, ...$fields, 'children' => $children];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function text(string $value): array
+    {
+        return ['type' => 'text', 'value' => $value];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $children
+     * @param string|null $source
+     * @param array<int, string> $losses
+     */
+    private function assertWritten(array $children, ?string $source, array $losses): void
+    {
+        $tree = Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
+        $result = Carve::writeWithDiagnostics($tree);
+        if ($source !== null) {
+            $this->assertSame($source, $result->source);
+        }
+        $this->assertSame($losses, array_map(
+            static fn ($loss): string => $loss->code->value . ' ' . $loss->path,
+            $result->diagnostics,
+        ));
+    }
+}
