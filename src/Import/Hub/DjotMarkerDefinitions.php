@@ -176,6 +176,8 @@ trait DjotMarkerDefinitions
      * Spaces for the tabs between the container markers of the lines that have a quote or list marker. A tab is one
      * column, but the library counts the columns of such a line from its innermost container only.
      *
+     * @phpstan-impure
+     *
      * @param array<int, string> $lines
      *
      * @return array<int, string>
